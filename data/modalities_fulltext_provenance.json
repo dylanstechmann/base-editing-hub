@@ -1,0 +1,45 @@
+{
+  "entries": [
+    {
+      "doi": "10.1016/j.cell.2021.12.021",
+      "id": "evlp-banskota-2022",
+      "pmc_article_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8809250/",
+      "pmcid": "PMC8809250",
+      "pmid": "35021064",
+      "response_bytes": 272113,
+      "response_sha256": "bfb08a2205ed96e5eb565b9dffac77e228e9e03dcc8b96b8c3f66ef2f13ee3d0",
+      "review_path": "case-studies/EVLP_BANSKOTA_2022_REVIEW.md",
+      "section_headings": [
+        "Abstract",
+        "Introduction",
+        "Results",
+        "Discussion",
+        "STAR\u2605Methods"
+      ],
+      "title": "Engineered virus-like particles for efficient in\u00a0vivo delivery of therapeutic proteins",
+      "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC8809250/fullTextXML"
+    },
+    {
+      "doi": "10.1038/s41587-021-01039-7",
+      "id": "epeg-nelson-2022",
+      "pmc_article_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8930418/",
+      "pmcid": "PMC8930418",
+      "pmid": "34608327",
+      "response_bytes": 131483,
+      "response_sha256": "3d8cc92f3a3afd2badfe311d4fb358b9ff14077485d6345e82ee3e5078476b96",
+      "review_path": "case-studies/EPEG_NELSON_2022_REVIEW.md",
+      "section_headings": [
+        "Abstract",
+        "Results",
+        "Discussion",
+        "Online Methods",
+        "Supplementary Material"
+      ],
+      "title": "Engineered pegRNAs improve prime editing efficiency",
+      "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC8930418/fullTextXML"
+    }
+  ],
+  "retrieved_at_utc": "2026-12-06T08:17:59Z",
+  "schema_id": "baseevidence-modalities-fulltext-provenance/1",
+  "source": "Europe PMC REST API (fullTextXML)"
+}

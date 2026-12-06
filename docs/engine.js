@@ -1,6 +1,6 @@
 /**
  * Pure ES-module browser/Node computational engine for Base Editing Hub.
- * Mirrors src/baseevidence/{site_analysis,prime_editing,reversible_editors,offtarget_scanner,mosaicism}.py
+ * Mirrors src/baseevidence/{site_analysis,prime_editing,reversible_editors,offtarget_scanner,mosaicism,multiplex}.py
  * and is verified for exact parity via tests/test_web_parity.py.
  */
 
@@ -128,10 +128,20 @@ function gcFraction(seq) {
   return roundTo(gc / seq.length, 4);
 }
 
-function codonImpacts(sequence, frame, edits) {
+function codonImpacts(sequence, frame, edits, codingStrand = "+") {
   const seqLen = sequence.length;
-  const codonsTouched = new Map();
+  const codingSeq = codingStrand === "+" ? sequence : reverseComplement(sequence);
+  const codingEdits = {};
   for (const [posStr, newBase] of Object.entries(edits)) {
+    const pos = Number(posStr);
+    if (codingStrand === "+") {
+      codingEdits[pos] = newBase;
+    } else {
+      codingEdits[seqLen - pos + 1] = COMPLEMENT[newBase];
+    }
+  }
+  const codonsTouched = new Map();
+  for (const [posStr, newBase] of Object.entries(codingEdits)) {
     const idx = Number(posStr) - 1;
     if (idx < frame) continue;
     const codonStart = frame + Math.floor((idx - frame) / 3) * 3;
@@ -141,7 +151,7 @@ function codonImpacts(sequence, frame, edits) {
   }
   const starts = [...codonsTouched.keys()].sort((a, b) => a - b);
   return starts.map((codonStart) => {
-    const refCodon = sequence.slice(codonStart, codonStart + 3);
+    const refCodon = codingSeq.slice(codonStart, codonStart + 3);
     const altArr = [...refCodon];
     for (const [off, nb] of Object.entries(codonsTouched.get(codonStart))) {
       altArr[Number(off)] = nb;
@@ -153,9 +163,14 @@ function codonImpacts(sequence, frame, edits) {
       refAa === altAa ? "synonymous" :
       altAa === "*" ? "nonsense" :
       refAa === "*" ? "stop_loss" : "missense";
+    const fwdSpan =
+      codingStrand === "+"
+        ? [codonStart + 1, codonStart + 3]
+        : [seqLen - (codonStart + 3) + 1, seqLen - codonStart];
     return {
-      codon_forward_span: [codonStart + 1, codonStart + 3],
+      codon_forward_span: fwdSpan,
       codon_index: Math.floor((codonStart - frame) / 3) + 1,
+      coding_strand: codingStrand,
       ref_codon: refCodon,
       alt_codon: altCodon,
       ref_aa: refAa,
@@ -177,7 +192,7 @@ function classifyBaseEdit(ref, alt) {
   return ["transversion", null, null, null, modalities];
 }
 
-export function analyzeSite({ sequence, position, alt, editors = null, frame = null }) {
+export function analyzeSite({ sequence, position, alt, editors = null, frame = null, codingStrand = "+" }) {
   const seq = normalizeDna(sequence);
   if (!Number.isInteger(position) || position < 1 || position > seq.length) {
     throw new Error(`position must be an integer between 1 and ${seq.length}`);
@@ -187,12 +202,15 @@ export function analyzeSite({ sequence, position, alt, editors = null, frame = n
   if (frame !== null && frame !== undefined && ![0, 1, 2].includes(frame)) {
     throw new Error("frame must be 0, 1, or 2");
   }
+  if (codingStrand !== "+" && codingStrand !== "-") {
+    throw new Error("codingStrand must be '+' or '-'");
+  }
   const selected = editors ? [...editors] : Object.keys(EDITOR_PRESETS);
   const refBase = seq[position - 1];
   const [chemistry, requiredStrand, deamFrom, deamTo, modalities] = classifyBaseEdit(refBase, altBase);
   const targetCodonImpact =
     frame !== null && frame !== undefined && refBase !== altBase
-      ? (codonImpacts(seq, frame, { [position]: altBase })[0] || null)
+      ? (codonImpacts(seq, frame, { [position]: altBase }, codingStrand)[0] || null)
       : null;
 
   const candidates = [];
@@ -251,7 +269,7 @@ export function analyzeSite({ sequence, position, alt, editors = null, frame = n
             forward_change: `${fwdFrom}>${fwdTo}`,
           };
           if (frame !== null && frame !== undefined) {
-            bEntry.codon_impact = codonImpacts(seq, frame, { [fwdPos]: fwdTo })[0] || null;
+            bEntry.codon_impact = codonImpacts(seq, frame, { [fwdPos]: fwdTo }, codingStrand)[0] || null;
           }
           bystanders.push(bEntry);
         }
@@ -271,7 +289,7 @@ export function analyzeSite({ sequence, position, alt, editors = null, frame = n
           bystanders,
         };
         if (frame !== null && frame !== undefined) {
-          cand.combined_window_codon_impacts = codonImpacts(seq, frame, combinedEdits);
+          cand.combined_window_codon_impacts = codonImpacts(seq, frame, combinedEdits, codingStrand);
         }
         candidates.push(cand);
       }
@@ -298,6 +316,7 @@ export function analyzeSite({ sequence, position, alt, editors = null, frame = n
     required_strand: requiredStrand,
     recommended_modalities: modalities,
     frame: frame ?? null,
+    coding_strand: codingStrand,
     target_codon_impact: targetCodonImpact,
     editors_checked: editorsChecked,
     candidates,
@@ -799,5 +818,86 @@ export function simulateMosaicism({
     mosaicism_profile: profile,
     grid_100_counts: gridCounts,
     grid_100_cells: gridCells,
+  };
+}
+
+export function simulateMultiplex({
+  lociCount,
+  perLocusCellEfficiency,
+  purityPerLocus = 1.0,
+  confidence = 0.95,
+  ploidy = 2,
+}) {
+  if (!Number.isInteger(lociCount) || lociCount < 1 || lociCount > 10) {
+    throw new Error("lociCount must be an integer between 1 and 10");
+  }
+  const q = Number(purityPerLocus);
+  const c = Number(confidence);
+  if (!Number.isFinite(q) || q < 0 || q > 1) throw new Error("purityPerLocus must be in [0, 1]");
+  if (!Number.isFinite(c) || c <= 0 || c >= 1) throw new Error("confidence must be in (0, 1)");
+  if (ploidy !== 1 && ploidy !== 2) throw new Error("ploidy must be 1 or 2");
+
+  const efficiencies = Array.isArray(perLocusCellEfficiency)
+    ? perLocusCellEfficiency.map(Number)
+    : Array.from({ length: lociCount }, () => Number(perLocusCellEfficiency));
+  if (efficiencies.length !== lociCount) {
+    throw new Error(`perLocusCellEfficiency length (${efficiencies.length}) must match lociCount (${lociCount})`);
+  }
+  for (const eff of efficiencies) {
+    if (!Number.isFinite(eff) || eff < 0 || eff > 1) throw new Error("efficiency must be in [0, 1]");
+  }
+
+  let jointEdited = 1.0;
+  let jointClean = 1.0;
+  for (const eff of efficiencies) {
+    jointEdited *= eff;
+    jointClean *= eff * q;
+  }
+
+  let expectedClones = null;
+  let clonesForConf = null;
+  if (jointClean >= 1.0) {
+    expectedClones = 1.0;
+    clonesForConf = 1;
+  } else if (jointClean > 0.0) {
+    expectedClones = roundTo(1.0 / jointClean, 2);
+    clonesForConf = Math.ceil(Math.log(1.0 - c) / Math.log(1.0 - jointClean));
+  }
+
+  const nDsbs = ploidy * lociCount;
+  const pairwisePairs = (nDsbs * (nDsbs - 1)) / 2;
+
+  let strategyNote;
+  if (lociCount === 1) {
+    strategyNote = "Single-locus edit: no inter-locus translocation pairs; focus on on-target bystander purity and delivery.";
+  } else if (clonesForConf !== null && clonesForConf <= 24) {
+    strategyNote = "Simultaneous pooled base/prime editing is feasible within routine clonal screening while avoiding Cas9 DSB translocation pairs.";
+  } else {
+    strategyNote = "Joint clean yield drops exponentially with k; consider sequential editing rounds with clonal QC or enriching edited cells.";
+  }
+
+  return {
+    schema_id: "baseevidence-multiplex-simulation/1",
+    in_silico_only: true,
+    inputs: {
+      loci_count: lociCount,
+      per_locus_cell_efficiencies: efficiencies.map((e) => roundTo(e, 6)),
+      purity_per_locus: q,
+      confidence: c,
+      ploidy,
+    },
+    yield_metrics: {
+      joint_all_loci_edited_fraction: roundTo(jointEdited, 6),
+      joint_all_loci_clean_fraction: roundTo(jointClean, 6),
+      expected_clones_for_1_clean_hit: expectedClones,
+      clones_needed_for_confidence: clonesForConf,
+    },
+    dsb_translocation_comparison: {
+      cas9_nuclease_simultaneous_dsbs: nDsbs,
+      cas9_nuclease_pairwise_rearrangement_pairs: pairwisePairs,
+      base_editor_deliberate_dsbs: 0,
+      summary: `At k=${lociCount} (${ploidy}n), active Cas9 nucleases create ${nDsbs} simultaneous DSBs (${pairwisePairs} distinct break-end pairings capable of translocations/deletions), whereas nickase base editors introduce 0 deliberate DSBs.`,
+    },
+    strategy_note: strategyNote,
   };
 }

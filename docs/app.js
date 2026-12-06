@@ -6,14 +6,19 @@ import {
   analyzeSite,
   scanOfftargets,
   simulateMosaicism,
+  simulateMultiplex,
 } from "./engine.js";
 
 const REPO_URL = "https://github.com/dylanstechmann/base-editing-hub";
 const STATE = {
   bundle: null,
   activeLocus: null,
+  activeTabKey: "workbench",
   lastReport: null,
+  lastMosaicism: null,
+  lastMultiplex: null,
   selectedCandidateIdx: 0,
+  suppressHashWrite: false,
 };
 
 function el(tag, props = {}, children = []) {
@@ -69,6 +74,7 @@ function setupTabs() {
 
   function activateTab(targetTab, focusTab = false) {
     const panelId = targetTab.dataset.panel;
+    STATE.activeTabKey = targetTab.dataset.tabKey || "workbench";
     for (const tab of tabs) {
       const selected = tab === targetTab;
       tab.setAttribute("aria-selected", String(selected));
@@ -84,6 +90,7 @@ function setupTabs() {
     }
     targetTab.scrollIntoView({ block: "nearest", inline: "nearest" });
     if (focusTab) targetTab.focus();
+    writeHashState();
   }
 
   for (const tab of tabs) {
@@ -157,6 +164,7 @@ function loadLocusIntoWorkbench(locusId) {
   document.getElementById("pos-input").value = loc.tss_position ?? loc.position;
   document.getElementById("alt-input").value = loc.target_alt;
   document.getElementById("frame-select").value = loc.frame !== null && loc.frame !== undefined ? String(loc.frame) : "";
+  document.getElementById("coding-strand-select").value = loc.coding_strand || "+";
   document.getElementById("gene-strand-select").value = loc.gene_strand || "+";
 
   banner.textContent = "";
@@ -172,6 +180,7 @@ function loadLocusIntoWorkbench(locusId) {
   banner.hidden = false;
   syncModeFields();
   runWorkbench();
+  writeHashState();
 }
 
 function syncModeFields() {
@@ -184,6 +193,7 @@ function syncModeFields() {
   document.getElementById("pos-label").textContent = isProm ? "TSS Position (1-based)" : "Target Pos (1-based)";
   document.getElementById("alt-field").hidden = isAdar || isProm;
   document.getElementById("frame-field").hidden = isPrime || isProm;
+  document.getElementById("coding-strand-field").hidden = !isBase;
   document.getElementById("strand-field").hidden = !isProm;
   document.getElementById("pbs-field").hidden = !isPrime;
   document.getElementById("rtt-field").hidden = !isPrime;
@@ -320,7 +330,7 @@ function renderWorkbenchResults(mode, report) {
     if (report.target_codon_impact) {
       summary.append(
         el("span", {
-          textContent: `Codon: ${report.target_codon_impact.ref_codon}(${report.target_codon_impact.ref_aa})→${report.target_codon_impact.alt_codon}(${report.target_codon_impact.alt_aa}) [${report.target_codon_impact.consequence}]`,
+          textContent: `Codon (${report.target_codon_impact.coding_strand || "+"}): ${report.target_codon_impact.ref_codon}(${report.target_codon_impact.ref_aa})→${report.target_codon_impact.alt_codon}(${report.target_codon_impact.alt_aa}) [${report.target_codon_impact.consequence}]`,
         })
       );
     }
@@ -481,12 +491,13 @@ function runWorkbench() {
   const alt = document.getElementById("alt-input").value;
   const frameRaw = document.getElementById("frame-select").value;
   const frame = frameRaw === "" ? null : Number(frameRaw);
+  const codingStrand = document.getElementById("coding-strand-select").value || "+";
   const editors = getCheckedEditors();
 
   try {
     let report;
     if (mode === "base_editing") {
-      report = analyzeSite({ sequence, position, alt, editors: editors.length ? editors : null, frame });
+      report = analyzeSite({ sequence, position, alt, editors: editors.length ? editors : null, frame, codingStrand });
     } else if (mode === "prime_editing") {
       const pbsLength = Number(document.getElementById("pbs-input").value);
       const rttOverhang = Number(document.getElementById("rtt-input").value);
@@ -570,6 +581,7 @@ function renderMosaicism() {
   document.getElementById("sim-purity-out").textContent = `${Math.round(q * 100)}%`;
 
   const res = simulateMosaicism({ deliveryFraction: d, perAlleleEditProb: p, bystanderFreeProb: q, ploidy, totalCells: 1000 });
+  STATE.lastMosaicism = { d, p, q, ploidy, report: res };
   const bm = res.bulk_metrics;
   const cf = res.cell_fractions;
 
@@ -638,6 +650,170 @@ function renderMosaicism() {
     dot.style.borderColor = color;
     leg.append(el("li", {}, [dot, `${label}: ${res.grid_100_counts[key]}%`]));
   }
+}
+
+function renderMultiplex() {
+  const k = Number(document.getElementById("mpx-k").value);
+  const eff = Number(document.getElementById("mpx-eff").value) / 100;
+  const purity = Number(document.getElementById("mpx-purity").value) / 100;
+  const confidence = Number(document.getElementById("mpx-conf").value);
+  const ploidy = Number(document.getElementById("mpx-ploidy").value);
+
+  document.getElementById("mpx-k-out").textContent = `${k} ${k === 1 ? "locus" : "loci"}`;
+  document.getElementById("mpx-eff-out").textContent = `${Math.round(eff * 100)}%`;
+  document.getElementById("mpx-purity-out").textContent = `${Math.round(purity * 100)}%`;
+
+  const res = simulateMultiplex({
+    lociCount: k,
+    perLocusCellEfficiency: eff,
+    purityPerLocus: purity,
+    confidence,
+    ploidy,
+  });
+  STATE.lastMultiplex = { k, eff, purity, confidence, ploidy, report: res };
+
+  const ym = res.yield_metrics;
+  const dsb = res.dsb_translocation_comparison;
+  const metrics = document.getElementById("mpx-metrics");
+  metrics.textContent = "";
+  const cards = [
+    ["Joint Clean Cell Yield", `${(ym.joint_all_loci_clean_fraction * 100).toFixed(2)}%`],
+    [`Clones for ${Math.round(confidence * 100)}% Hit`, ym.clones_needed_for_confidence !== null ? `${ym.clones_needed_for_confidence}` : "∞"],
+    ["Cas9 Simultaneous DSBs", `${dsb.cas9_nuclease_simultaneous_dsbs} (vs 0 BE)`],
+    ["Cas9 Translocation Pairs", `${dsb.cas9_nuclease_pairwise_rearrangement_pairs} pairs`],
+  ];
+  for (const [label, val] of cards) {
+    metrics.append(el("div", { className: "metric-box" }, [el("dt", { textContent: label }), el("dd", { textContent: val })]));
+  }
+
+  const callout = document.getElementById("mpx-callout");
+  callout.textContent = "";
+  callout.append(
+    el("p", { textContent: res.strategy_note }),
+    el("p", { textContent: dsb.summary })
+  );
+}
+
+/* ---------- URL Hash Deep-Linking, CLI Copy & JSON Export ---------- */
+function writeHashState() {
+  if (STATE.suppressHashWrite || !STATE.bundle) return;
+  const params = new URLSearchParams();
+  params.set("tab", STATE.activeTabKey || "workbench");
+  if (STATE.activeTabKey === "workbench") {
+    const locusId = document.getElementById("locus-select").value;
+    const mode = document.getElementById("mode-select").value;
+    if (locusId) params.set("locus", locusId);
+    if (mode) params.set("mode", mode);
+  }
+  const nextHash = `#${params.toString()}`;
+  if (window.location.hash !== nextHash) {
+    try {
+      window.history.replaceState(null, "", nextHash);
+    } catch (_) {}
+  }
+}
+
+function applyHashState(activateTab) {
+  const raw = window.location.hash.replace(/^#/, "");
+  if (!raw) return false;
+  const params = new URLSearchParams(raw);
+  const tabKey = params.get("tab");
+  const locusId = params.get("locus");
+  const mode = params.get("mode");
+  STATE.suppressHashWrite = true;
+  try {
+    let loadedLocus = false;
+    if (locusId && STATE.bundle.loci.some((l) => l.id === locusId)) {
+      loadLocusIntoWorkbench(locusId);
+      loadedLocus = true;
+    }
+    if (mode && ["base_editing", "prime_editing", "adar_rna", "crispri", "crispra"].includes(mode)) {
+      document.getElementById("mode-select").value = mode;
+      syncModeFields();
+      runWorkbench();
+    }
+    if (tabKey) {
+      const targetTab = document.querySelector(`[role="tab"][data-tab-key="${tabKey}"]`);
+      if (targetTab) activateTab(targetTab, false);
+    }
+    return loadedLocus;
+  } finally {
+    STATE.suppressHashWrite = false;
+  }
+}
+
+function buildWorkbenchCliCommand() {
+  const mode = document.getElementById("mode-select").value;
+  const locusId = document.getElementById("locus-select").value;
+  const seq = document.getElementById("seq-input").value.replace(/\s+/g, "").toUpperCase();
+  const pos = document.getElementById("pos-input").value;
+  const alt = document.getElementById("alt-input").value.trim().toUpperCase();
+  const frame = document.getElementById("frame-select").value;
+  const codingStrand = document.getElementById("coding-strand-select").value;
+  const geneStrand = document.getElementById("gene-strand-select").value;
+
+  if (mode === "base_editing") {
+    const parts = ["basehub analyze-site"];
+    if (locusId) {
+      parts.push(`--locus ${locusId}`);
+    } else {
+      parts.push(`--sequence ${seq}`, `--position ${pos}`, `--alt ${alt}`);
+      if (frame !== "") parts.push(`--frame ${frame}`, `--coding-strand ${codingStrand}`);
+    }
+    return parts.join(" ");
+  }
+  if (mode === "prime_editing") {
+    const pbs = document.getElementById("pbs-input").value;
+    const rtt = document.getElementById("rtt-input").value;
+    const base = locusId ? `basehub analyze-prime --locus ${locusId}` : `basehub analyze-prime --sequence ${seq} --position ${pos} --alt ${alt}`;
+    return `${base} --pbs-length ${pbs} --rtt-overhang ${rtt}`;
+  }
+  if (mode === "adar_rna") {
+    const parts = [`basehub analyze-rna-adar --sequence ${seq} --position ${pos}`];
+    if (frame !== "") parts.push(`--frame ${frame}`);
+    return parts.join(" ");
+  }
+  if (locusId && STATE.activeLocus?.tss_position) {
+    return `basehub analyze-promoter --locus ${locusId} --mode ${mode}`;
+  }
+  return `basehub analyze-promoter --sequence ${seq} --tss ${pos} --mode ${mode} --gene-strand ${geneStrand}`;
+}
+
+async function copyWithFeedback(btn, text) {
+  const orig = btn.textContent;
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.append(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+    }
+    btn.textContent = "Copied ✓";
+  } catch (_) {
+    btn.textContent = "Copy failed";
+  }
+  setTimeout(() => {
+    btn.textContent = orig;
+  }, 1800);
+}
+
+function downloadJson(filename, payload) {
+  if (!payload) return;
+  const blob = new Blob([`${JSON.stringify(payload, null, 2)}\n`], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 /* ---------- Panel 4: Evidence Catalog Explorer ---------- */
@@ -788,11 +964,22 @@ async function init() {
   document.getElementById("mode-select").addEventListener("change", () => {
     syncModeFields();
     runWorkbench();
+    writeHashState();
   });
-  for (const id of ["seq-input", "pos-input", "alt-input", "frame-select", "gene-strand-select", "pbs-input", "rtt-input"]) {
+  for (const id of ["seq-input", "pos-input", "alt-input", "frame-select", "coding-strand-select", "gene-strand-select", "pbs-input", "rtt-input"]) {
     document.getElementById(id).addEventListener("input", runWorkbench);
+    document.getElementById(id).addEventListener("change", runWorkbench);
   }
   document.getElementById("ot-run-btn").addEventListener("click", runOfftargetScan);
+
+  document.getElementById("wb-copy-cli").addEventListener("click", (ev) => {
+    copyWithFeedback(ev.currentTarget, buildWorkbenchCliCommand());
+  });
+  document.getElementById("wb-export-json").addEventListener("click", () => {
+    const mode = document.getElementById("mode-select").value;
+    const locus = document.getElementById("locus-select").value || "custom";
+    downloadJson(`base-editing-hub-${mode}-${locus}.json`, STATE.lastReport);
+  });
 
   for (const id of ["mod-goal", "mod-rev", "mod-delivery"]) {
     document.getElementById(id).addEventListener("change", renderModalities);
@@ -801,7 +988,7 @@ async function init() {
   for (const id of ["sim-delivery", "sim-edit", "sim-purity", "sim-ploidy"]) {
     document.getElementById(id).addEventListener("input", renderMosaicism);
   }
-  for (const btn of document.querySelectorAll(".preset-btn")) {
+  for (const btn of document.querySelectorAll(".preset-btn:not(.mpx-preset-btn)")) {
     btn.addEventListener("click", () => {
       document.getElementById("sim-delivery").value = String(Math.round(Number(btn.dataset.d) * 100));
       document.getElementById("sim-edit").value = String(Math.round(Number(btn.dataset.p) * 100));
@@ -810,16 +997,57 @@ async function init() {
       renderMosaicism();
     });
   }
+  document.getElementById("sim-copy-cli").addEventListener("click", (ev) => {
+    const s = STATE.lastMosaicism;
+    if (!s) return;
+    copyWithFeedback(
+      ev.currentTarget,
+      `basehub simulate-mosaicism --delivery ${s.d.toFixed(2)} --edit-prob ${s.p.toFixed(2)} --purity ${s.q.toFixed(2)} --ploidy ${s.ploidy}`
+    );
+  });
+  document.getElementById("sim-export-json").addEventListener("click", () => {
+    downloadJson("base-editing-hub-mosaicism.json", STATE.lastMosaicism?.report);
+  });
+
+  for (const id of ["mpx-k", "mpx-eff", "mpx-purity", "mpx-conf", "mpx-ploidy"]) {
+    document.getElementById(id).addEventListener("input", renderMultiplex);
+    document.getElementById(id).addEventListener("change", renderMultiplex);
+  }
+  for (const btn of document.querySelectorAll(".mpx-preset-btn")) {
+    btn.addEventListener("click", () => {
+      document.getElementById("mpx-k").value = btn.dataset.k;
+      document.getElementById("mpx-eff").value = btn.dataset.eff;
+      document.getElementById("mpx-purity").value = btn.dataset.pur;
+      document.getElementById("mpx-ploidy").value = btn.dataset.ploidy;
+      renderMultiplex();
+    });
+  }
+  document.getElementById("mpx-copy-cli").addEventListener("click", (ev) => {
+    const m = STATE.lastMultiplex;
+    if (!m) return;
+    copyWithFeedback(
+      ev.currentTarget,
+      `basehub simulate-multiplex --loci ${m.k} --efficiency ${m.eff.toFixed(2)} --purity ${m.purity.toFixed(2)} --confidence ${m.confidence.toFixed(2)} --ploidy ${m.ploidy}`
+    );
+  });
+  document.getElementById("mpx-export-json").addEventListener("click", () => {
+    downloadJson("base-editing-hub-multiplex.json", STATE.lastMultiplex?.report);
+  });
 
   for (const id of ["cat-search", "cat-source", "cat-stage", "cat-domain"]) {
     document.getElementById(id).addEventListener("input", renderCatalog);
     document.getElementById(id).addEventListener("change", renderCatalog);
   }
 
-  // Load PCSK9 or COL7A1 or HERC2 as the initial live benchmark locus
-  loadLocusIntoWorkbench("col7a1-c5047c-t");
+  window.addEventListener("hashchange", () => applyHashState(activateTab));
+
+  const restoredFromHash = applyHashState(activateTab);
+  if (!restoredFromHash) {
+    loadLocusIntoWorkbench("col7a1-c5047c-t");
+  }
   renderModalities();
   renderMosaicism();
+  renderMultiplex();
   renderCatalog();
   renderApplications(activateTab);
 }

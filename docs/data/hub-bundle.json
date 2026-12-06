@@ -4,6 +4,7 @@
       "doc_path": "applications/iris-color-change.md",
       "featured_loci": [
         "herc2-rs12913832",
+        "oca2-rs1800407",
         "tyr-c1205g-a"
       ],
       "id": "iris-color-change",
@@ -19,6 +20,7 @@
       "featured_loci": [
         "ar-promoter-tss",
         "dkk1-promoter-tss",
+        "srd5a2-exon1-splice",
         "col7a1-c5047c-t"
       ],
       "id": "balding-and-hair-follicles",
@@ -33,6 +35,9 @@
       "doc_path": "applications/regenerative-medicine-and-aging.md",
       "featured_loci": [
         "pcsk9-exon1-splice",
+        "apoc3-ivs2-splice",
+        "b2m-exon1-splice",
+        "ciita-exon3-splice",
         "lmna-c1824c-t",
         "col7a1-c5047c-t",
         "kcnj13-c158g-a"
@@ -76,7 +81,7 @@
   ],
   "assembly": "GRCh38",
   "counts": {
-    "loci": 10,
+    "loci": 15,
     "modality_supplement_studies": 6,
     "observations": 54,
     "plant_errata_records": 0,
@@ -177,7 +182,7 @@
   "ensembl_release": 116,
   "in_silico_and_literature_only": true,
   "input_digests": {
-    "data/loci.json": "091434691c570aafba7a6f28cd648874de2888b9408a489fa245e49703424bb9",
+    "data/loci.json": "c0a09d7ec0c7e486a0e92b2983a12fd569072fc4caac01171a65df98eab5e123",
     "data/modalities_supplement.json": "3065a409b06aae314bda24c3512be3f46c35e2d082add0f0935eb6374209a8b6",
     "data/outcomes.json": "aaca627e4df181ced100fe5d3fd7e775390abbb48f182131829234ea2323729f",
     "data/plant_addendum.json": "bffc1c0e10a1daa4ee3d374d4dacef9c87bcde2fa93da81ac6663b0994917880",
@@ -190,6 +195,7 @@
         "tyr-ipsc-correction-2025"
       ],
       "chromosome": "15",
+      "coding_strand": "+",
       "default_mode": "base_editing",
       "frame": null,
       "gene": "HERC2",
@@ -226,6 +232,7 @@
         "tyr-ipsc-correction-2025"
       ],
       "chromosome": "11",
+      "coding_strand": "+",
       "default_mode": "base_editing",
       "frame": 2,
       "gene": "TYR",
@@ -264,6 +271,7 @@
         "pcsk9-yolt101-humans-2026"
       ],
       "chromosome": "1",
+      "coding_strand": "+",
       "default_mode": "base_editing",
       "frame": null,
       "gene": "PCSK9",
@@ -299,6 +307,7 @@
         "progeria-mice-2021"
       ],
       "chromosome": "1",
+      "coding_strand": "+",
       "default_mode": "base_editing",
       "frame": 1,
       "gene": "LMNA",
@@ -334,6 +343,7 @@
         "sickle-beacon-risto-2026"
       ],
       "chromosome": "11",
+      "coding_strand": "-",
       "default_mode": "base_editing",
       "frame": null,
       "gene": "HBG1",
@@ -367,8 +377,9 @@
         "col7a1-rdeb-2022"
       ],
       "chromosome": "3",
+      "coding_strand": "-",
       "default_mode": "base_editing",
-      "frame": null,
+      "frame": 0,
       "gene": "COL7A1",
       "gene_strand": "-",
       "genomic_end": 48580646,
@@ -403,8 +414,9 @@
         "kcnj13-retina-2023"
       ],
       "chromosome": "2",
+      "coding_strand": "-",
       "default_mode": "base_editing",
-      "frame": null,
+      "frame": 2,
       "gene": "KCNJ13",
       "gene_strand": "-",
       "genomic_end": 232771265,
@@ -439,8 +451,9 @@
         "sickle-beacon-risto-2026"
       ],
       "chromosome": "11",
+      "coding_strand": "-",
       "default_mode": "prime_editing",
-      "frame": null,
+      "frame": 2,
       "gene": "HBB",
       "gene_strand": "-",
       "genomic_end": 5227062,
@@ -472,6 +485,7 @@
       "assembly": "GRCh38",
       "catalog_study_ids": [],
       "chromosome": "X",
+      "coding_strand": "+",
       "default_mode": "crispri",
       "frame": null,
       "gene": "AR",
@@ -504,6 +518,7 @@
       "assembly": "GRCh38",
       "catalog_study_ids": [],
       "chromosome": "10",
+      "coding_strand": "+",
       "default_mode": "crispri",
       "frame": null,
       "gene": "DKK1",
@@ -531,6 +546,182 @@
       "target_genomic_pos": 52314281,
       "transcript": "ENST00000373970",
       "tss_position": 301
+    },
+    {
+      "assembly": "GRCh38",
+      "catalog_study_ids": [],
+      "chromosome": "15",
+      "coding_strand": "+",
+      "default_mode": "base_editing",
+      "frame": null,
+      "gene": "B2M",
+      "gene_strand": "+",
+      "genomic_end": 44711675,
+      "genomic_start": 44711555,
+      "grch38_reference_base": "T",
+      "grch38_reference_sequence": "CTCCGTGGCCTTAGCTGTGCTCGCGCTACTCTCTCTTTCTGGCCTGGAGGCTATCCAGCGTGAGTCTCTCCTACCCTCCCGCTCTGGTCCTTCCTCTCCCGCTCTGCACCCTCTGTGGCCC",
+      "grch38_sequence_sha256": "06e5173c28cd3674d851b753d8b241e2c4342560db14b3921836341df5858eab",
+      "id": "b2m-exon1-splice",
+      "label": "B2M exon 1 splice donor (HLA class I KO for hypoimmune grafts)",
+      "position": 61,
+      "recommended_modalities": [
+        "abe",
+        "cbe",
+        "prime_editing"
+      ],
+      "sibling_repos": [
+        "bioprinting-workbench",
+        "regen-workbench"
+      ],
+      "starting_allele_note": "Exact GRCh38 reference sequence; target pos 61 is the 'T' of the canonical GT splice donor immediately 3' of B2M exon 1. ABE T>C (antisense A>G) disrupts splicing to eliminate HLA class I without DSBs.",
+      "starting_base": "T",
+      "starting_sequence": "CTCCGTGGCCTTAGCTGTGCTCGCGCTACTCTCTCTTTCTGGCCTGGAGGCTATCCAGCGTGAGTCTCTCCTACCCTCCCGCTCTGGTCCTTCCTCTCCCGCTCTGCACCCTCTGTGGCCC",
+      "summary": "Beta-2-microglobulin (B2M) exon 1 splice-donor knockout target used in DSB-free multiplexed hypoimmunogenic iPSC/bioprinted tissue engineering.",
+      "target_alt": "C",
+      "target_genomic_pos": 44711615,
+      "transcript": "ENST00000648006",
+      "tss_position": null
+    },
+    {
+      "assembly": "GRCh38",
+      "catalog_study_ids": [],
+      "chromosome": "16",
+      "coding_strand": "+",
+      "default_mode": "base_editing",
+      "frame": null,
+      "gene": "CIITA",
+      "gene_strand": "+",
+      "genomic_end": 10895826,
+      "genomic_start": 10895706,
+      "grch38_reference_base": "T",
+      "grch38_reference_sequence": "CAGGCTGTTGTGTGACATGGAAGGTGATGAAGAGACCAGGGAGGCTTATGCCAATATCGGTGAGGAAGCACCTGAGCCCAGAAAAGGACAATCAAGGGCAAGAGTTCTTTGCTGCCACTTG",
+      "grch38_sequence_sha256": "071dbd8c01fc058083508f982af87d66d90b4e345b736c6b608a74d7a89ea608",
+      "id": "ciita-exon3-splice",
+      "label": "CIITA exon 3 splice donor (HLA class II KO for hypoimmune grafts)",
+      "position": 61,
+      "recommended_modalities": [
+        "abe",
+        "cbe",
+        "prime_editing"
+      ],
+      "sibling_repos": [
+        "bioprinting-workbench",
+        "regen-workbench"
+      ],
+      "starting_allele_note": "Exact GRCh38 reference sequence; target pos 61 is the 'T' of the canonical GT splice donor immediately 3' of CIITA exon 3. ABE T>C (antisense A>G) silences HLA class II transactivation cleanly in multiplex edits alongside B2M.",
+      "starting_base": "T",
+      "starting_sequence": "CAGGCTGTTGTGTGACATGGAAGGTGATGAAGAGACCAGGGAGGCTTATGCCAATATCGGTGAGGAAGCACCTGAGCCCAGAAAAGGACAATCAAGGGCAAGAGTTCTTTGCTGCCACTTG",
+      "summary": "Class II Major Histocompatibility Complex Transactivator (CIITA) exon 3 splice donor paired with B2M in multiplexed universal-donor graft designs.",
+      "target_alt": "C",
+      "target_genomic_pos": 10895766,
+      "transcript": "ENST00000324288",
+      "tss_position": null
+    },
+    {
+      "assembly": "GRCh38",
+      "catalog_study_ids": [],
+      "chromosome": "2",
+      "coding_strand": "-",
+      "default_mode": "base_editing",
+      "frame": null,
+      "gene": "SRD5A2",
+      "gene_strand": "-",
+      "genomic_end": 31580678,
+      "genomic_start": 31580558,
+      "grch38_reference_base": "A",
+      "grch38_reference_sequence": "CTCCTGGACGCCGGGAGCAGGGCAGTGCGCTGCACTGGGCGCCCGCAAGGGAAAAACGCTACCTGTGGAAGTAATGTAGGCAGAAGAGGCCCAGAAGTACCGTCCCAGGTGGCCCGAAGAG",
+      "grch38_sequence_sha256": "efce7c778e93ebbedb2c9fe3f6144c91325065f46789af90f3f5b6318b9e408b",
+      "id": "srd5a2-exon1-splice",
+      "label": "SRD5A2 exon 1 splice donor (5-alpha-reductase type II KO)",
+      "position": 61,
+      "recommended_modalities": [
+        "abe",
+        "crispri",
+        "adar_rna"
+      ],
+      "sibling_repos": [
+        "anagen"
+      ],
+      "starting_allele_note": "Exact GRCh38 reference sequence (SRD5A2 is on the '-' strand); forward-strand A>G converts the '-' coding-strand exon 1 GT splice donor to GC to disrupt local testosterone-to-DHT conversion.",
+      "starting_base": "A",
+      "starting_sequence": "CTCCTGGACGCCGGGAGCAGGGCAGTGCGCTGCACTGGGCGCCCGCAAGGGAAAAACGCTACCTGTGGAAGTAATGTAGGCAGAAGAGGCCCAGAAGTACCGTCCCAGGTGGCCCGAAGAG",
+      "summary": "Steroid 5-alpha-reductase type II (SRD5A2) exon 1 splice donor benchmark for hair-follicle / dermal-papilla androgen pathway modeling (finasteride pharmacological target).",
+      "target_alt": "G",
+      "target_genomic_pos": 31580618,
+      "transcript": "ENST00000622030",
+      "tss_position": null
+    },
+    {
+      "assembly": "GRCh38",
+      "catalog_study_ids": [],
+      "chromosome": "15",
+      "coding_strand": "-",
+      "default_mode": "base_editing",
+      "frame": 2,
+      "gene": "OCA2",
+      "gene_strand": "-",
+      "genomic_end": 27985232,
+      "genomic_start": 27985112,
+      "grch38_reference_base": "C",
+      "grch38_reference_sequence": "AAGGCAGAGAGGACGGCCGCGATGAGACAGAGCATGATGATCATGGCCCACACCCGTCCCCGGGAGAGCCGGTATGCCTGGCCACACACACACAGAGAGAGTACAAGCCAGAGTGAGCAGG",
+      "grch38_sequence_sha256": "77f38789b83901b98514d022dc706e9a8c1b7bfe77f2b521fa412fc18896a2ea",
+      "id": "oca2-rs1800407",
+      "label": "OCA2 c.1256G>A (p.Arg419Gln, rs1800407 iris pigmentation)",
+      "position": 61,
+      "recommended_modalities": [
+        "small_molecule_tyr",
+        "crispri",
+        "cbe",
+        "prime_editing"
+      ],
+      "sibling_repos": [
+        "reversible-iris-color-change"
+      ],
+      "starting_allele_note": "Exact GRCh38 reference allele 'C' ('G' on '-' coding strand, CGG p.419Arg); CBE C>T installs the common green/hazel-associated missense allele CAG (p.419Gln). Contrasts permanent CBE editing against reversible ocular pigmentation approaches.",
+      "starting_base": "C",
+      "starting_sequence": "AAGGCAGAGAGGACGGCCGCGATGAGACAGAGCATGATGATCATGGCCCACACCCGTCCCCGGGAGAGCCGGTATGCCTGGCCACACACACACAGAGAGAGTACAAGCCAGAGTGAGCAGG",
+      "summary": "Coding missense variant in melanosomal P-protein (OCA2) modulating human iris color alongside the HERC2 rs12913832 enhancer; provides a verified forward-strand CBE benchmark.",
+      "target_alt": "T",
+      "target_genomic_pos": 27985172,
+      "transcript": "ENST00000354638",
+      "tss_position": null
+    },
+    {
+      "assembly": "GRCh38",
+      "catalog_study_ids": [
+        "pcsk9-vereve102-humans-2026"
+      ],
+      "chromosome": "11",
+      "coding_strand": "+",
+      "default_mode": "base_editing",
+      "frame": null,
+      "gene": "APOC3",
+      "gene_strand": "+",
+      "genomic_end": 116830698,
+      "genomic_start": 116830578,
+      "grch38_reference_base": "G",
+      "grch38_reference_sequence": "GTGCCATGCAGCCCCGGGTACTCCTTGTTGTTGCCCTCCTGGCGCTCCTGGCCTCTGCCCGTAAGCACTTGGTGGGACTGGGCTGGGGGCAGGGTGGAGGCAACTTGGGGATCCCAGTCCC",
+      "grch38_sequence_sha256": "7c58c5b7b2ef1721bcb4761386e440adad0f75cc2a9250cae2c353a13ac8bd31",
+      "id": "apoc3-ivs2-splice",
+      "label": "APOC3 IVS2+1G>A (rs138326449 cardioprotective CBE splice KO)",
+      "position": 61,
+      "recommended_modalities": [
+        "cbe",
+        "prime_editing",
+        "crispri"
+      ],
+      "sibling_repos": [
+        "geroscience-compound-atlas",
+        "regen-workbench"
+      ],
+      "starting_allele_note": "Exact GRCh38 reference sequence; target pos 61 is the 'G' of the canonical exon 2 GT splice donor. CBE G>A (antisense C>T) installs the naturally occurring cardioprotective rs138326449 loss-of-function splice variant lowering triglycerides.",
+      "starting_base": "G",
+      "starting_sequence": "GTGCCATGCAGCCCCGGGTACTCCTTGTTGTTGCCCTCCTGGCGCTCCTGGCCTCTGCCCGTAAGCACTTGGTGGGACTGGGCTGGGGGCAGGGTGGAGGCAACTTGGGGATCCCAGTCCC",
+      "summary": "Human cardioprotective lipid-lowering splice-donor variant (APOC3 IVS2+1G>A, rs138326449) modeled as a liver LNP cytosine base-editing (CBE) benchmark alongside PCSK9 ABE.",
+      "target_alt": "A",
+      "target_genomic_pos": 116830638,
+      "transcript": "ENST00000227667",
+      "tss_position": null
     }
   ],
   "modalities": [

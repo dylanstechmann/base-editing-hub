@@ -9,6 +9,7 @@ import unittest
 from pathlib import Path
 
 from baseevidence.mosaicism import simulate_mosaicism
+from baseevidence.multiplex import simulate_multiplex
 from baseevidence.offtarget_scanner import scan_offtargets
 from baseevidence.prime_editing import analyze_prime_site
 from baseevidence.reversible_editors import analyze_adar_rna, analyze_promoter_crispri_a
@@ -45,13 +46,15 @@ process.stdout.write(JSON.stringify(out));
         )
         return json.loads(proc.stdout)
 
-    def test_exact_parity_across_all_10_grch38_loci_and_all_engines(self):
+    def test_exact_parity_across_all_15_grch38_loci_and_all_engines(self):
         loci = load_loci()
+        self.assertEqual(len(loci), 15)
         tasks = {}
         py_results = {}
 
         for loc in loci:
             lid = loc["id"]
+            coding_strand = loc.get("coding_strand", "+")
             if loc["default_mode"] == "base_editing":
                 tasks[f"site:{lid}"] = {
                     "fn": "analyzeSite",
@@ -60,6 +63,7 @@ process.stdout.write(JSON.stringify(out));
                         "position": loc["position"],
                         "alt": loc["target_alt"],
                         "frame": loc["frame"],
+                        "codingStrand": coding_strand,
                     },
                 }
                 py_results[f"site:{lid}"] = analyze_site(
@@ -67,6 +71,7 @@ process.stdout.write(JSON.stringify(out));
                     position=loc["position"],
                     alt=loc["target_alt"],
                     frame=loc["frame"],
+                    coding_strand=coding_strand,
                 )
             elif loc["default_mode"] == "prime_editing":
                 tasks[f"prime:{lid}"] = {
@@ -111,6 +116,12 @@ process.stdout.write(JSON.stringify(out));
         tasks["mos"] = {"fn": "simulateMosaicism", "args": {"deliveryFraction": 0.45, "perAlleleEditProb": 0.65, "bystanderFreeProb": 0.82, "ploidy": 2, "totalCells": 1000}}
         py_results["mos"] = simulate_mosaicism(delivery_fraction=0.45, per_allele_edit_prob=0.65, bystander_free_prob=0.82, ploidy=2, total_cells=1000)
 
+        tasks["mpx_hom"] = {"fn": "simulateMultiplex", "args": {"lociCount": 3, "perLocusCellEfficiency": 0.8, "purityPerLocus": 0.9, "confidence": 0.95, "ploidy": 2}}
+        py_results["mpx_hom"] = simulate_multiplex(loci_count=3, per_locus_cell_efficiency=0.8, purity_per_locus=0.9, confidence=0.95, ploidy=2)
+
+        tasks["mpx_het"] = {"fn": "simulateMultiplex", "args": {"lociCount": 3, "perLocusCellEfficiency": [0.85, 0.72, 0.65], "purityPerLocus": 0.88, "confidence": 0.95, "ploidy": 2}}
+        py_results["mpx_het"] = simulate_multiplex(loci_count=3, per_locus_cell_efficiency=[0.85, 0.72, 0.65], purity_per_locus=0.88, confidence=0.95, ploidy=2)
+
         js_results = self._run_js(tasks)
 
         for key, py_res in py_results.items():
@@ -138,6 +149,10 @@ process.stdout.write(JSON.stringify(out));
                 self.assertEqual(js_res["bulk_metrics"], py_res["bulk_metrics"])
                 self.assertEqual(js_res["grid_100_counts"], py_res["grid_100_counts"])
                 self.assertEqual(js_res["mosaicism_profile"], py_res["mosaicism_profile"])
+            elif key.startswith("mpx_"):
+                self.assertEqual(js_res["yield_metrics"], py_res["yield_metrics"], key)
+                self.assertEqual(js_res["dsb_translocation_comparison"], py_res["dsb_translocation_comparison"], key)
+                self.assertEqual(js_res["strategy_note"], py_res["strategy_note"], key)
 
 
 if __name__ == "__main__":

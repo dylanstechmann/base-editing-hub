@@ -23,3 +23,10 @@ line-length = 200
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/baseevidence/settlement_004_contract.py" = ["I001"]
+"src/baseevidence/settlement_005_contract.py" = ["I001"]
+"src/baseevidence/settlement_006_contract.py" = ["I001"]
+"src/baseevidence/settlement_007_contract.py" = ["I001"]
+"src/baseevidence/settlement_operations.py" = ["I001"]

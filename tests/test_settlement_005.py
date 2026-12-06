@@ -20,10 +20,10 @@ from baseevidence.settlement_005 import (
 )
 from baseevidence.settlement_005_contract import (
     CONTRIBUTION_SCHEMA,
-    ContractError,
     RETIRED_REPOS,
     SCENARIO_ID,
     SCENARIO_SCHEMA,
+    ContractError,
     load_scenario,
     validate_contribution,
 )

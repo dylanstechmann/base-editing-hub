@@ -17,9 +17,11 @@ from pathlib import Path
 
 from baseevidence.agriculture_rollup import (
     COUNT_CATEGORIES,
-    SCHEMA as AGRICULTURE_ROLLUP_SCHEMA,
     build_agriculture_rollup,
     encode_agriculture_rollup,
+)
+from baseevidence.agriculture_rollup import (
+    SCHEMA as AGRICULTURE_ROLLUP_SCHEMA,
 )
 from baseevidence.audit import load
 from baseevidence.plant_addendum import REQUIRED_ADDENDUM_BOUNDARIES

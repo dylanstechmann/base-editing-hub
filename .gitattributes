@@ -23,5 +23,6 @@ data/loci.json text eol=lf
 data/loci_provenance.json text eol=lf
 data/modalities_supplement.json text eol=lf
 data/modalities_epmc_provenance.json text eol=lf
+data/modalities_fulltext_provenance.json text eol=lf
 docs/data/hub-bundle.json text eol=lf
 CORRECTION_SCOPE.md text eol=crlf

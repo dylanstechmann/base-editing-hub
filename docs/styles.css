@@ -666,6 +666,58 @@ input:focus, select:focus, textarea:focus {
 }
 .primary-btn:hover { filter: brightness(1.06); }
 
+.action-bar {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.subtle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+.subtle-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--surface-2);
+}
+
+.multiplex-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 20px;
+  align-items: start;
+}
+.strategy-callout {
+  margin-top: 12px;
+  padding: 11px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border-left: 3px solid var(--accent);
+  font-size: 13px;
+  color: var(--fg);
+}
+.strategy-callout p {
+  margin: 0;
+}
+.strategy-callout p + p {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .ot-results {
   margin-top: 14px;
   display: flex;
@@ -996,7 +1048,7 @@ tbody tr:hover th, tbody tr:hover td {
 .site-footer a { color: var(--fg); }
 
 @media (max-width: 900px) {
-  .hero-strip, .results-grid, .mosaicism-layout {
+  .hero-strip, .results-grid, .mosaicism-layout, .multiplex-layout {
     grid-template-columns: 1fr;
   }
 }

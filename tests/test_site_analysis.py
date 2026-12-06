@@ -148,6 +148,23 @@ class SiteAnalysisChecks(unittest.TestCase):
         self.assertEqual(stop_report["target_codon_impact"]["consequence"], "nonsense")
         self.assertEqual(stop_report["target_codon_impact"]["alt_aa"], "*")
 
+    def test_minus_strand_coding_frame_translation(self):
+        # Real COL7A1 c.5047..5052 motif on GRCh38 '+' strand: ...ATTTCA... (revcomp = TGAAAT: TGA stop + AAT Asn)
+        # Put ATTTCA at pos 5..10 of a 29-nt sequence so revcomp has TGAAAT at rc pos 20..25 (0-based 19..24 -> frame=1)
+        # Target A at forward pos 10 (rc pos 20 = 'T' of TGA) -> G (rc 'C' -> CGA Arg, stop_loss!)
+        # Bystander A at forward pos 5 (rc pos 25 = 'T' of AAT) -> G (rc 'C' -> AAC Asn, synonymous!)
+        seq = "GGGGATTTCATCCATCCTCTCCAGGTTTT"
+        # Verify: len=29, seq[4:10] = 'ATTTCA', revcomp('ATTTCA') = 'TGAAAT'
+        # Forward pos 10 = 'A' -> rc 0-based index = 29 - 10 = 19 -> frame = 19 % 3 = 1
+        rep = analyze_site(seq, position=10, alt="G", editors=["spcas9_ngg"], frame=1, coding_strand="-")
+        self.assertEqual(rep["coding_strand"], "-")
+        self.assertEqual(rep["target_codon_impact"]["ref_codon"], "TGA")
+        self.assertEqual(rep["target_codon_impact"]["alt_codon"], "CGA")
+        self.assertEqual(rep["target_codon_impact"]["ref_aa"], "*")
+        self.assertEqual(rep["target_codon_impact"]["alt_aa"], "R")
+        self.assertEqual(rep["target_codon_impact"]["consequence"], "stop_loss")
+        self.assertEqual(rep["target_codon_impact"]["codon_forward_span"], [8, 10])
+
     def test_validation_and_normalization(self):
         # Lowercase and whitespace are normalized
         rep = analyze_site("  ttt gct cga tgc tgc tgc tgc tgt ggc cc ", position=9, alt="g", editors=["spcas9_ngg"])

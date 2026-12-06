@@ -9,8 +9,11 @@ All reviews were compiled with AI coding/retrieval assistance and are not indepe
 - **[FOUNDATIONAL_METHODS_REVIEW.md](FOUNDATIONAL_METHODS_REVIEW.md)** — Komor et al. (2016) CBE, Gaudelli et al. (2017) ABE, and Anzalone et al. (2019) Prime Editing: cell-line editing denominators, bystander/indel profiles, and early off-target measurements.
 - **[CBE_FIDELITY_REVIEW.md](CBE_FIDELITY_REVIEW.md)** — Doman et al. (2020): engineering cytosine base editors (e.g., YE1, R33A) to cut Cas9-independent DNA off-targets 10–100× while retaining on-target activity.
 - **[ABE8E_Y149V_REVIEW.md](ABE8E_Y149V_REVIEW.md)** — Sun et al. (2026): narrowed-window adenine base editor (`ABE8e-Y149V`), embryo GOTI whole-genome off-target comparison vs `ABE8e`, and mouse HTI bypass editing (`Hpd`).
+- **[EPEG_NELSON_2022_REVIEW.md](EPEG_NELSON_2022_REVIEW.md)** — Nelson et al. (2022, `PMC8930418`): structured 3′-pseudoknot engineered pegRNAs (`epegRNAs` / `tevopreQ1` + `pegLIT`) boosting prime editing 1.5–5.6× across cell lines and primary fibroblasts without raising targeted off-targets.
 
-## Preclinical & translational disease models
+## Delivery engineering & preclinical disease models
+
+- **[EVLP_BANSKOTA_2022_REVIEW.md](EVLP_BANSKOTA_2022_REVIEW.md)** — Banskota et al. (2022, `PMC8809250`): DNA-free fourth-generation engineered virus-like particles (`v4 BE-eVLPs`) delivering base editor RNPs to primary human RDEB fibroblasts (`COL7A1`), primary T cells (`B2M`/`CIITA`), mouse liver (`Pcsk9`), brain (`Dnmt1`), and `rd12` retina (`Rpe65`).
 
 - **[COL7A1_REVIEW.md](COL7A1_REVIEW.md)** — Sheriff et al. (2022): `ABE8e` correction of a recurrent `COL7A1` nonsense mutation in patient fibroblasts and 3D engineered human skin equivalents (RDEB).
 - **[KCNJ13_REVIEW.md](KCNJ13_REVIEW.md)** — Kabra et al. (2023): nonviral base editing in patient iPSC-RPE and localized mouse RPE (`KCNJ13` / LCA16) with Kir7.1 channel and ERG c-wave recovery.

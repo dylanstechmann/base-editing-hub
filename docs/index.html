@@ -56,7 +56,7 @@
       <dl class="hero-stats" aria-label="Catalog summary counts">
         <div class="stat-pill">
           <dt>Verified GRCh38 Loci</dt>
-          <dd id="stat-loci">10</dd>
+          <dd id="stat-loci">15</dd>
         </div>
         <div class="stat-pill">
           <dt>Primary Studies</dt>
@@ -75,19 +75,19 @@
 
     <div class="tabs-shell">
       <div class="tablist-scroller" role="tablist" aria-label="Base Editing Hub tools">
-        <button type="button" role="tab" id="tab-workbench" aria-selected="true" tabindex="0" data-panel="panel-workbench">
+        <button type="button" role="tab" id="tab-workbench" aria-selected="true" tabindex="0" data-panel="panel-workbench" data-tab-key="workbench">
           1. Sequence &amp; Editor Workbench
         </button>
-        <button type="button" role="tab" id="tab-modalities" aria-selected="false" tabindex="-1" data-panel="panel-modalities">
+        <button type="button" role="tab" id="tab-modalities" aria-selected="false" tabindex="-1" data-panel="panel-modalities" data-tab-key="modalities">
           2. Modality Matrix
         </button>
-        <button type="button" role="tab" id="tab-mosaicism" aria-selected="false" tabindex="-1" data-panel="panel-mosaicism">
-          3. Delivery &amp; Mosaicism
+        <button type="button" role="tab" id="tab-mosaicism" aria-selected="false" tabindex="-1" data-panel="panel-mosaicism" data-tab-key="mosaicism">
+          3. Delivery, Mosaicism &amp; Multiplex
         </button>
-        <button type="button" role="tab" id="tab-catalog" aria-selected="false" tabindex="-1" data-panel="panel-catalog">
+        <button type="button" role="tab" id="tab-catalog" aria-selected="false" tabindex="-1" data-panel="panel-catalog" data-tab-key="catalog">
           4. Evidence Catalog (23 + 6)
         </button>
-        <button type="button" role="tab" id="tab-applications" aria-selected="false" tabindex="-1" data-panel="panel-applications">
+        <button type="button" role="tab" id="tab-applications" aria-selected="false" tabindex="-1" data-panel="panel-applications" data-tab-key="applications">
           5. Sibling Applications
         </button>
       </div>
@@ -132,12 +132,19 @@
                 <input type="text" id="alt-input" value="G" maxlength="20" spellcheck="false" />
               </div>
               <div class="field" id="frame-field">
-                <label for="frame-select">Coding Frame (+)</label>
+                <label for="frame-select">Coding Frame</label>
                 <select id="frame-select">
                   <option value="">None / Non-coding</option>
                   <option value="0">Frame 0</option>
                   <option value="1">Frame 1</option>
                   <option value="2">Frame 2</option>
+                </select>
+              </div>
+              <div class="field" id="coding-strand-field">
+                <label for="coding-strand-select">Coding Strand</label>
+                <select id="coding-strand-select">
+                  <option value="+">+ (forward)</option>
+                  <option value="-">- (reverse)</option>
                 </select>
               </div>
               <div class="field" id="strand-field" hidden>
@@ -186,7 +193,11 @@
             <div class="card">
               <div class="stage-header">
                 <h3 class="card-title" id="results-title">Candidate Guides &amp; Analysis</h3>
-                <span id="results-badge" class="badge"></span>
+                <div class="action-bar">
+                  <span id="results-badge" class="badge"></span>
+                  <button type="button" id="wb-copy-cli" class="subtle-btn">Copy CLI</button>
+                  <button type="button" id="wb-export-json" class="subtle-btn">Export JSON</button>
+                </div>
               </div>
               <div id="analysis-summary" class="summary-strip"></div>
               <div id="candidate-list" class="candidate-list"></div>
@@ -196,7 +207,7 @@
               <div class="stage-header">
                 <div>
                   <h3 class="card-title">Local Off-Target Mismatch Check</h3>
-                  <p class="muted-note">Scans the active protospacer against all 10 curated GRCh38 benchmark windows (or pasted DNA) for PAM-matched sites within ≤4 mismatches. Local check only — not whole-genome Cas-OFFinder.</p>
+                  <p class="muted-note">Scans the active protospacer against all 15 curated GRCh38 benchmark windows (or pasted DNA) for PAM-matched sites within ≤4 mismatches. Local check only — not whole-genome Cas-OFFinder.</p>
                 </div>
               </div>
               <div class="control-row compact-fields">
@@ -215,7 +226,7 @@
               </div>
               <div class="field">
                 <label for="ot-custom-ref">Optional extra DNA reference to include (plain ACGT)</label>
-                <textarea id="ot-custom-ref" rows="2" placeholder="Leave blank to scan the 10 curated GRCh38 loci..." spellcheck="false"></textarea>
+                <textarea id="ot-custom-ref" rows="2" placeholder="Leave blank to scan the 15 curated GRCh38 loci..." spellcheck="false"></textarea>
               </div>
               <button type="button" id="ot-run-btn" class="primary-btn">Run Local Mismatch Scan</button>
               <div id="ot-results" class="ot-results"></div>
@@ -321,6 +332,10 @@
               </div>
 
               <dl id="sim-metrics" class="metric-grid"></dl>
+              <div class="action-bar" style="margin-top: 14px;">
+                <button type="button" id="sim-copy-cli" class="subtle-btn">Copy CLI</button>
+                <button type="button" id="sim-export-json" class="subtle-btn">Export JSON</button>
+              </div>
             </div>
 
             <div class="card waffle-card">
@@ -333,6 +348,79 @@
               </div>
               <div id="waffle-wrap" class="waffle-wrap" aria-live="polite"></div>
               <ul id="waffle-legend" class="waffle-legend"></ul>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="stage-header">
+              <div>
+                <h3 class="card-title">Multiplexed Graft Yield &amp; Cas9 DSB Translocation Comparator</h3>
+                <p class="muted-note">
+                  Model simultaneous multi-locus editing (for universal-donor bioprinted grafts or dual pathway targets) assuming independent per-locus probabilities, and contrast Cas9 nuclease break-end pairings against DSB-free base editors.
+                </p>
+              </div>
+              <div class="action-bar">
+                <button type="button" id="mpx-copy-cli" class="subtle-btn">Copy CLI</button>
+                <button type="button" id="mpx-export-json" class="subtle-btn">Export JSON</button>
+              </div>
+            </div>
+
+            <div class="preset-bar" role="group" aria-label="Multiplex scenario presets">
+              <button type="button" class="preset-btn mpx-preset-btn" data-k="3" data-eff="75" data-pur="90" data-ploidy="2">Hypoimmune Graft: B2M + CIITA + TRAC (k=3)</button>
+              <button type="button" class="preset-btn mpx-preset-btn" data-k="2" data-eff="75" data-pur="90" data-ploidy="2">Dual HLA KO: B2M + CIITA (k=2)</button>
+              <button type="button" class="preset-btn mpx-preset-btn" data-k="2" data-eff="65" data-pur="88" data-ploidy="2">Follicle Dual Target: AR + DKK1 (k=2)</button>
+              <button type="button" class="preset-btn mpx-preset-btn" data-k="5" data-eff="70" data-pur="90" data-ploidy="2">Complex 5-Locus Edit (k=5)</button>
+            </div>
+
+            <div class="multiplex-layout">
+              <div class="slider-stack">
+                <div class="slider-field">
+                  <div class="slider-head">
+                    <label for="mpx-k">Simultaneous Target Loci (k)</label>
+                    <output id="mpx-k-out" for="mpx-k">3 loci</output>
+                  </div>
+                  <input type="range" id="mpx-k" min="1" max="8" value="3" />
+                </div>
+
+                <div class="slider-field">
+                  <div class="slider-head">
+                    <label for="mpx-eff">Per-Locus Cell Editing Efficiency</label>
+                    <output id="mpx-eff-out" for="mpx-eff">75%</output>
+                  </div>
+                  <input type="range" id="mpx-eff" min="5" max="100" value="75" />
+                </div>
+
+                <div class="slider-field">
+                  <div class="slider-head">
+                    <label for="mpx-purity">Bystander-Free Purity per Locus</label>
+                    <output id="mpx-purity-out" for="mpx-purity">90%</output>
+                  </div>
+                  <input type="range" id="mpx-purity" min="10" max="100" value="90" />
+                </div>
+
+                <div class="control-row compact-fields">
+                  <div class="field">
+                    <label for="mpx-conf">Screening Confidence</label>
+                    <select id="mpx-conf">
+                      <option value="0.90">90%</option>
+                      <option value="0.95" selected>95%</option>
+                      <option value="0.99">99%</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="mpx-ploidy">Ploidy</label>
+                    <select id="mpx-ploidy">
+                      <option value="2" selected>Diploid (2n)</option>
+                      <option value="1">Haploid (1n)</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <dl id="mpx-metrics" class="metric-grid" style="margin-top: 0;"></dl>
+                <div id="mpx-callout" class="strategy-callout" aria-live="polite"></div>
+              </div>
             </div>
           </div>
         </div>

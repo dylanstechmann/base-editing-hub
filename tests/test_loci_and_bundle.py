@@ -18,7 +18,7 @@ class LociAndBundleChecks(unittest.TestCase):
         prov_doc = json.loads((REPO_ROOT / "data/loci_provenance.json").read_text(encoding="utf-8"))
         self.assertEqual(loci_doc["schema_id"], "baseevidence-loci-catalog/1")
         self.assertEqual(prov_doc["schema_id"], "baseevidence-loci-provenance/1")
-        self.assertEqual(len(loci_doc["loci"]), 10)
+        self.assertEqual(len(loci_doc["loci"]), 15)
 
         prov_by_id = {e["id"]: e for e in prov_doc["entries"]}
         self.assertEqual(set(prov_by_id), {loc["id"] for loc in loci_doc["loci"]})
@@ -42,12 +42,14 @@ class LociAndBundleChecks(unittest.TestCase):
         # End-to-end CLI smoke tests across all new subcommands
         for argv, expected_key in [
             (["list-loci", "--json"], "loci"),
+            (["compare-panel", "--json"], "rows"),
             (["analyze-site", "--locus", "col7a1-c5047c-t"], "candidates"),
             (["analyze-prime", "--locus", "hbb-e6v-rs334"], "candidates"),
             (["analyze-promoter", "--locus", "ar-promoter-tss", "--mode", "crispri"], "candidates"),
             (["analyze-rna-adar", "--sequence", "GCCCGGCCGGCCGGCTAGCCGGCCGGCCGGCC", "--position", "17"], "arrna_sequence"),
             (["scan-offtargets", "--protospacer", "GCTCGATGCTGCTGCTGCTG", "--reference", "TTTGCTCGATGCTGCTGCTGCTGTGGCCC"], "hits"),
             (["simulate-mosaicism", "--delivery", "0.5", "--edit-prob", "0.6", "--purity", "0.85"], "grid_100_counts"),
+            (["simulate-multiplex", "--loci", "3", "--efficiency", "0.8", "--purity", "0.9"], "yield_metrics"),
         ]:
             buf = io.StringIO()
             with redirect_stdout(buf):
@@ -56,22 +58,65 @@ class LociAndBundleChecks(unittest.TestCase):
             parsed = json.loads(buf.getvalue())
             self.assertIn(expected_key, parsed)
 
-        # Track filter on list-loci
+        # Minus-strand codon impact verification via CLI (--locus auto-loads coding_strand='-')
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            main(["analyze-site", "--locus", "col7a1-c5047c-t"])
+        col_rep = json.loads(buf.getvalue())
+        self.assertEqual(col_rep["coding_strand"], "-")
+        self.assertEqual(col_rep["target_codon_impact"]["ref_codon"], "TGA")
+        self.assertEqual(col_rep["target_codon_impact"]["alt_codon"], "CGA")
+        self.assertEqual(col_rep["target_codon_impact"]["consequence"], "stop_loss")
+        bystander_impacts = [
+            b["codon_impact"]
+            for c in col_rep["candidates"]
+            for b in c["bystanders"]
+            if b["forward_position"] == 56
+        ]
+        self.assertTrue(bystander_impacts)
+        self.assertEqual(bystander_impacts[0]["ref_codon"], "AAT")
+        self.assertEqual(bystander_impacts[0]["alt_codon"], "AAC")
+        self.assertEqual(bystander_impacts[0]["consequence"], "synonymous")
+
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            main(["analyze-site", "--locus", "oca2-rs1800407"])
+        oca2_rep = json.loads(buf.getvalue())
+        self.assertEqual(oca2_rep["chemistry"], "CBE")
+        self.assertEqual(oca2_rep["coding_strand"], "-")
+        self.assertEqual(oca2_rep["target_codon_impact"]["ref_codon"], "CGG")
+        self.assertEqual(oca2_rep["target_codon_impact"]["alt_codon"], "CAG")
+        self.assertEqual(oca2_rep["target_codon_impact"]["consequence"], "missense")
+
+        # Track filter on list-loci and compare-panel
         buf = io.StringIO()
         with redirect_stdout(buf):
             main(["list-loci", "--track", "anagen", "--json"])
         anagen_loci = json.loads(buf.getvalue())["loci"]
-        self.assertGreaterEqual(len(anagen_loci), 2)
+        self.assertGreaterEqual(len(anagen_loci), 3)
         self.assertTrue(all("anagen" in item["sibling_repos"] for item in anagen_loci))
+
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            main(["compare-panel", "--track", "bioprinting-workbench", "--json"])
+        bio_panel = json.loads(buf.getvalue())
+        self.assertEqual(bio_panel["locus_count"], 3)
+        self.assertEqual({r["id"] for r in bio_panel["rows"]}, {"b2m-exon1-splice", "ciita-exon3-splice", "col7a1-c5047c-t"})
 
     def test_web_bundle_byte_parity_check(self):
         res = check_web_bundle(repo_root=REPO_ROOT)
         self.assertEqual(res["status"], "ok")
-        self.assertEqual(len(load_loci()), 10)
+        self.assertEqual(len(load_loci()), 15)
         # Ensure analyze_site works on every base-editing locus cleanly
         for loc in load_loci():
             if loc["default_mode"] == "base_editing":
-                rep = analyze_site(loc["starting_sequence"], position=loc["position"], alt=loc["target_alt"], frame=loc["frame"])
+                rep = analyze_site(
+                    loc["starting_sequence"],
+                    position=loc["position"],
+                    alt=loc["target_alt"],
+                    frame=loc["frame"],
+                    coding_strand=loc.get("coding_strand", "+"),
+                )
                 self.assertGreaterEqual(rep["summary"]["total_candidates"], 1)
 
     def test_modalities_supplement_audit_and_cli(self):
@@ -86,6 +131,13 @@ class LociAndBundleChecks(unittest.TestCase):
         self.assertIn("crispri_epigenetic", parsed["counts_by_modality"])
         self.assertIn("adar_rna", parsed["counts_by_modality"])
         self.assertIn("evlp_delivery", parsed["counts_by_modality"])
+
+        ft_prov = json.loads((REPO_ROOT / "data/modalities_fulltext_provenance.json").read_text(encoding="utf-8"))
+        self.assertEqual(ft_prov["schema_id"], "baseevidence-modalities-fulltext-provenance/1")
+        self.assertEqual({e["pmcid"] for e in ft_prov["entries"]}, {"PMC8809250", "PMC8930418"})
+        for entry in ft_prov["entries"]:
+            self.assertEqual(len(entry["response_sha256"]), 64)
+            self.assertTrue((REPO_ROOT / entry["review_path"]).is_file(), entry["review_path"])
 
 
 if __name__ == "__main__":

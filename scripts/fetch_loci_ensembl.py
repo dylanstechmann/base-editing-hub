@@ -45,6 +45,7 @@ LOCUS_SPECS: tuple[dict[str, Any], ...] = (
         "starting_allele_note": "GRCh38 reference allele 'A' (ancestral/brown-associated); editing A>G installs the derived blue-associated enhancer allele (or reverse G>A). Permanent DNA editing conflicts with reversible eye-color goals.",
         "default_mode": "base_editing",
         "frame": None,
+        "coding_strand": "+",
         "sibling_repos": ["reversible-iris-color-change"],
         "catalog_study_ids": ["tyr-ipsc-correction-2025"],
         "recommended_modalities": ["small_molecule_tyr", "crispri", "adar_rna", "abe"],
@@ -65,6 +66,7 @@ LOCUS_SPECS: tuple[dict[str, Any], ...] = (
         "target_alt": "G",
         "expected_ref_codon": "CGA",
         "frame": 2,
+        "coding_strand": "+",
         "starting_allele_note": "Variant allele 'A' (CAA, p.402Gln) installed onto GRCh38 reference flank so analyze-site models ABE correction A>G back to wild-type CGA (p.402Arg).",
         "default_mode": "base_editing",
         "sibling_repos": ["reversible-iris-color-change"],
@@ -88,6 +90,7 @@ LOCUS_SPECS: tuple[dict[str, Any], ...] = (
         "starting_allele_note": "Exact GRCh38 reference sequence; target pos 61 is the 'T' of the canonical GT splice donor immediately 3' of exon 1. ABE T>C (antisense A>G) disrupts splicing to lower PCSK9/LDL.",
         "default_mode": "base_editing",
         "frame": None,
+        "coding_strand": "+",
         "sibling_repos": ["regen-workbench", "geroscience-compound-atlas"],
         "catalog_study_ids": [
             "pcsk9-primates-2021",
@@ -113,6 +116,7 @@ LOCUS_SPECS: tuple[dict[str, Any], ...] = (
         "target_alt": "C",
         "expected_ref_codon": "GGC",
         "frame": 1,
+        "coding_strand": "+",
         "starting_allele_note": "Hutchinson-Gilford progeria pathogenic allele 'T' (GGT cryptic splice donor) installed onto GRCh38 flank so analyze-site models ABE correction T>C back to wild-type GGC (Koblan et al., 2021).",
         "default_mode": "base_editing",
         "sibling_repos": ["regen-workbench", "geroscience-compound-atlas"],
@@ -136,6 +140,7 @@ LOCUS_SPECS: tuple[dict[str, Any], ...] = (
         "starting_allele_note": "Exact GRCh38 reference sequence (HBG1 is on the '-' strand); forward-strand T>C installs the -113 A>G substitution inside the BCL11A-binding TGACCA motif to reactivate fetal hemoglobin (HbF).",
         "default_mode": "base_editing",
         "frame": None,
+        "coding_strand": "-",
         "sibling_repos": ["regen-workbench"],
         "catalog_study_ids": ["sickle-beacon-risto-2026"],
         "recommended_modalities": ["abe"],
@@ -154,9 +159,11 @@ LOCUS_SPECS: tuple[dict[str, Any], ...] = (
         "expected_grch38_base": "G",
         "starting_base": "A",
         "target_alt": "G",
+        "expected_ref_codon": "CGA",
         "starting_allele_note": "Recurrent RDEB nonsense allele c.5047C>T ('A' on GRCh38 '+' strand; TGA stop on '-' coding strand) installed onto GRCh38 flank to model ABE A>G correction. The nearby '+'-strand 'A' at pos 56 (c.5052, chr3:48580581) is the exact silent Asn->Asn bystander reported by Sheriff et al. (2022).",
         "default_mode": "base_editing",
-        "frame": None,
+        "frame": 0,
+        "coding_strand": "-",
         "sibling_repos": ["bioprinting-workbench", "anagen", "regen-workbench"],
         "catalog_study_ids": ["col7a1-rdeb-2022"],
         "recommended_modalities": ["abe", "prime_editing"],
@@ -175,9 +182,11 @@ LOCUS_SPECS: tuple[dict[str, Any], ...] = (
         "expected_grch38_base": "C",
         "starting_base": "T",
         "target_alt": "C",
+        "expected_ref_codon": "TGG",
         "starting_allele_note": "LCA16 nonsense allele c.158G>A ('T' on GRCh38 '+' strand; TAG stop on '-' coding strand) installed onto GRCh38 flank to model ABE T>C correction back to TGG (p.Trp53) as in Kabra et al. (2023).",
         "default_mode": "base_editing",
-        "frame": None,
+        "frame": 2,
+        "coding_strand": "-",
         "sibling_repos": ["regen-workbench"],
         "catalog_study_ids": ["kcnj13-retina-2023"],
         "recommended_modalities": ["abe", "adar_rna", "prime_editing"],
@@ -196,9 +205,11 @@ LOCUS_SPECS: tuple[dict[str, Any], ...] = (
         "expected_grch38_base": "T",
         "starting_base": "A",
         "target_alt": "T",
+        "expected_ref_codon": "GAG",
         "starting_allele_note": "Sickle-cell pathogenic allele c.20A>T ('A' on GRCh38 '+' strand; GTG Val on '-' coding strand) installed onto GRCh38 flank. Direct reversion A>T is a transversion outside classical ABE/CBE — demonstrating Prime Editing (whereas ABE A>G creates the benign Hb-Makassar GCG Ala variant).",
         "default_mode": "prime_editing",
-        "frame": None,
+        "frame": 2,
+        "coding_strand": "-",
         "sibling_repos": ["artificial-womb-models", "regen-workbench"],
         "catalog_study_ids": ["prime-2019", "sickle-beacon-risto-2026"],
         "recommended_modalities": ["prime_editing", "abe"],
@@ -221,6 +232,7 @@ LOCUS_SPECS: tuple[dict[str, Any], ...] = (
         "starting_allele_note": "Exact GRCh38 promoter window (-300 to +150 bp around canonical TSS at pos 301 on '+' strand) for reversible CRISPRi (dCas9-KRAB / CRISPRoff) silencing studies in dermal papilla cells.",
         "default_mode": "crispri",
         "frame": None,
+        "coding_strand": "+",
         "sibling_repos": ["anagen"],
         "catalog_study_ids": [],
         "recommended_modalities": ["crispri", "adar_rna"],
@@ -243,10 +255,126 @@ LOCUS_SPECS: tuple[dict[str, Any], ...] = (
         "starting_allele_note": "Exact GRCh38 promoter window (-300 to +150 bp around canonical TSS at pos 301 on '+' strand) for reversible CRISPRi modulation of DHT-induced Wnt inhibitor DKK1.",
         "default_mode": "crispri",
         "frame": None,
+        "coding_strand": "+",
         "sibling_repos": ["anagen"],
         "catalog_study_ids": [],
         "recommended_modalities": ["crispri", "adar_rna"],
         "summary": "Dickkopf-1 (DKK1) Wnt-inhibitor promoter window relevant to dermal papilla trichogenicity and anagen-phase maintenance.",
+    },
+    {
+        "id": "b2m-exon1-splice",
+        "label": "B2M exon 1 splice donor (HLA class I KO for hypoimmune grafts)",
+        "gene": "B2M",
+        "transcript": "ENST00000648006",
+        "chromosome": "15",
+        "start": 44711555,
+        "end": 44711675,
+        "target_genomic_pos": 44711615,
+        "gene_strand": "+",
+        "expected_grch38_base": "T",
+        "starting_base": "T",
+        "target_alt": "C",
+        "expected_splice_donor_gt": True,
+        "starting_allele_note": "Exact GRCh38 reference sequence; target pos 61 is the 'T' of the canonical GT splice donor immediately 3' of B2M exon 1. ABE T>C (antisense A>G) disrupts splicing to eliminate HLA class I without DSBs.",
+        "default_mode": "base_editing",
+        "frame": None,
+        "coding_strand": "+",
+        "sibling_repos": ["bioprinting-workbench", "regen-workbench"],
+        "catalog_study_ids": [],
+        "recommended_modalities": ["abe", "cbe", "prime_editing"],
+        "summary": "Beta-2-microglobulin (B2M) exon 1 splice-donor knockout target used in DSB-free multiplexed hypoimmunogenic iPSC/bioprinted tissue engineering.",
+    },
+    {
+        "id": "ciita-exon3-splice",
+        "label": "CIITA exon 3 splice donor (HLA class II KO for hypoimmune grafts)",
+        "gene": "CIITA",
+        "transcript": "ENST00000324288",
+        "chromosome": "16",
+        "start": 10895706,
+        "end": 10895826,
+        "target_genomic_pos": 10895766,
+        "gene_strand": "+",
+        "expected_grch38_base": "T",
+        "starting_base": "T",
+        "target_alt": "C",
+        "expected_splice_donor_gt": True,
+        "starting_allele_note": "Exact GRCh38 reference sequence; target pos 61 is the 'T' of the canonical GT splice donor immediately 3' of CIITA exon 3. ABE T>C (antisense A>G) silences HLA class II transactivation cleanly in multiplex edits alongside B2M.",
+        "default_mode": "base_editing",
+        "frame": None,
+        "coding_strand": "+",
+        "sibling_repos": ["bioprinting-workbench", "regen-workbench"],
+        "catalog_study_ids": [],
+        "recommended_modalities": ["abe", "cbe", "prime_editing"],
+        "summary": "Class II Major Histocompatibility Complex Transactivator (CIITA) exon 3 splice donor paired with B2M in multiplexed universal-donor graft designs.",
+    },
+    {
+        "id": "srd5a2-exon1-splice",
+        "label": "SRD5A2 exon 1 splice donor (5-alpha-reductase type II KO)",
+        "gene": "SRD5A2",
+        "transcript": "ENST00000622030",
+        "chromosome": "2",
+        "start": 31580558,
+        "end": 31580678,
+        "target_genomic_pos": 31580618,
+        "gene_strand": "-",
+        "expected_grch38_base": "A",
+        "starting_base": "A",
+        "target_alt": "G",
+        "expected_splice_donor_gt": True,
+        "starting_allele_note": "Exact GRCh38 reference sequence (SRD5A2 is on the '-' strand); forward-strand A>G converts the '-' coding-strand exon 1 GT splice donor to GC to disrupt local testosterone-to-DHT conversion.",
+        "default_mode": "base_editing",
+        "frame": None,
+        "coding_strand": "-",
+        "sibling_repos": ["anagen"],
+        "catalog_study_ids": [],
+        "recommended_modalities": ["abe", "crispri", "adar_rna"],
+        "summary": "Steroid 5-alpha-reductase type II (SRD5A2) exon 1 splice donor benchmark for hair-follicle / dermal-papilla androgen pathway modeling (finasteride pharmacological target).",
+    },
+    {
+        "id": "oca2-rs1800407",
+        "label": "OCA2 c.1256G>A (p.Arg419Gln, rs1800407 iris pigmentation)",
+        "gene": "OCA2",
+        "transcript": "ENST00000354638",
+        "chromosome": "15",
+        "start": 27985112,
+        "end": 27985232,
+        "target_genomic_pos": 27985172,
+        "gene_strand": "-",
+        "expected_grch38_base": "C",
+        "starting_base": "C",
+        "target_alt": "T",
+        "expected_ref_codon": "CGG",
+        "starting_allele_note": "Exact GRCh38 reference allele 'C' ('G' on '-' coding strand, CGG p.419Arg); CBE C>T installs the common green/hazel-associated missense allele CAG (p.419Gln). Contrasts permanent CBE editing against reversible ocular pigmentation approaches.",
+        "default_mode": "base_editing",
+        "frame": 2,
+        "coding_strand": "-",
+        "sibling_repos": ["reversible-iris-color-change"],
+        "catalog_study_ids": [],
+        "recommended_modalities": ["small_molecule_tyr", "crispri", "cbe", "prime_editing"],
+        "summary": "Coding missense variant in melanosomal P-protein (OCA2) modulating human iris color alongside the HERC2 rs12913832 enhancer; provides a verified forward-strand CBE benchmark.",
+    },
+    {
+        "id": "apoc3-ivs2-splice",
+        "label": "APOC3 IVS2+1G>A (rs138326449 cardioprotective CBE splice KO)",
+        "gene": "APOC3",
+        "transcript": "ENST00000227667",
+        "chromosome": "11",
+        "start": 116830578,
+        "end": 116830698,
+        "target_genomic_pos": 116830638,
+        "gene_strand": "+",
+        "expected_grch38_base": "G",
+        "starting_base": "G",
+        "target_alt": "A",
+        "expected_splice_donor_gt": True,
+        "starting_allele_note": "Exact GRCh38 reference sequence; target pos 61 is the 'G' of the canonical exon 2 GT splice donor. CBE G>A (antisense C>T) installs the naturally occurring cardioprotective rs138326449 loss-of-function splice variant lowering triglycerides.",
+        "default_mode": "base_editing",
+        "frame": None,
+        "coding_strand": "+",
+        "sibling_repos": ["geroscience-compound-atlas", "regen-workbench"],
+        "catalog_study_ids": ["pcsk9-vereve102-humans-2026"],
+        "recommended_modalities": ["cbe", "prime_editing", "crispri"],
+        "summary": "Human cardioprotective lipid-lowering splice-donor variant (APOC3 IVS2+1G>A, rs138326449) modeled as a liver LNP cytosine base-editing (CBE) benchmark alongside PCSK9 ABE.",
     },
 )
 
@@ -298,15 +426,32 @@ def fetch_all() -> tuple[dict[str, Any], dict[str, Any]]:
                 f"{spec['id']}: expected GRCh38 base '{spec['expected_grch38_base']}' at chr{spec['chromosome']}:{spec['target_genomic_pos']}, got '{actual_ref_base}'"
             )
 
+        coding_strand = spec.get("coding_strand", "+")
         if "expected_ref_codon" in spec and spec["frame"] is not None:
             frame = spec["frame"]
-            idx0 = pos_1based - 1
+            if coding_strand == "+":
+                coding_seq = grch38_seq
+                idx0 = pos_1based - 1
+            else:
+                coding_seq = reverse_complement(grch38_seq)
+                idx0 = len(grch38_seq) - pos_1based
             c_start = frame + ((idx0 - frame) // 3) * 3
-            actual_codon = grch38_seq[c_start : c_start + 3]
+            actual_codon = coding_seq[c_start : c_start + 3]
             if actual_codon != spec["expected_ref_codon"]:
                 raise RuntimeError(
-                    f"{spec['id']}: expected ref codon {spec['expected_ref_codon']} at frame={frame}, got {actual_codon}"
+                    f"{spec['id']}: expected ref codon {spec['expected_ref_codon']} at frame={frame} ({coding_strand}), got {actual_codon}"
                 )
+
+        if spec.get("expected_splice_donor_gt"):
+            idx0 = pos_1based - 1
+            if spec["gene_strand"] == "+":
+                dinuc = grch38_seq[idx0 : idx0 + 2] if actual_ref_base == "G" else grch38_seq[idx0 - 1 : idx0 + 1]
+            else:
+                rc_seq = reverse_complement(grch38_seq)
+                rc_idx0 = len(grch38_seq) - pos_1based
+                dinuc = rc_seq[rc_idx0 : rc_idx0 + 2] if rc_seq[rc_idx0] == "G" else rc_seq[rc_idx0 - 1 : rc_idx0 + 1]
+            if dinuc != "GT":
+                raise RuntimeError(f"{spec['id']}: expected canonical splice donor GT, got {dinuc}")
 
         # Extra sanity check on COL7A1 c.5047..5052 coding motif (CGAAAT)
         if spec["id"] == "col7a1-c5047c-t":
@@ -340,6 +485,7 @@ def fetch_all() -> tuple[dict[str, Any], dict[str, Any]]:
             "starting_allele_note": spec["starting_allele_note"],
             "default_mode": spec["default_mode"],
             "frame": spec["frame"],
+            "coding_strand": coding_strand,
             "tss_position": spec.get("tss_position"),
             "sibling_repos": spec["sibling_repos"],
             "catalog_study_ids": spec["catalog_study_ids"],

@@ -11,6 +11,7 @@ from baseevidence.correction import correction
 from baseevidence.coverage_audit import build_coverage_audit
 from baseevidence.fetch import write_receipt
 from baseevidence.mosaicism import simulate_mosaicism
+from baseevidence.multiplex import simulate_multiplex
 from baseevidence.offtarget_scanner import load_fasta, scan_offtargets
 from baseevidence.outcomes import DESIGNS, DOMAINS, HIERARCHIES, SIGNAL_ROLES, STATUSES, domain_rollup, outcome_report
 from baseevidence.perturbation_request_pack import check_perturbation_pack, emit_perturbation_pack
@@ -60,7 +61,7 @@ from baseevidence.settlement_multisite import (
     build_settlement_multisite_bundle,
     write_settlement_multisite_outputs,
 )
-from baseevidence.site_analysis import EDITOR_PRESETS, analyze_site, get_locus, load_loci
+from baseevidence.site_analysis import EDITOR_PRESETS, analyze_locus_panel, analyze_site, get_locus, load_loci
 from baseevidence.variants import variant_batch_report
 from baseevidence.web_bundle import audit_modalities_supplement, check_web_bundle, write_web_bundle
 
@@ -97,7 +98,13 @@ def main(argv=None):
         type=int,
         choices=(0, 1, 2),
         default=None,
-        help="Optional 0-based forward-strand reading-frame offset for codon impact annotation",
+        help="Optional 0-based reading-frame offset on --coding-strand for codon impact annotation",
+    )
+    site.add_argument(
+        "--coding-strand",
+        choices=("+", "-"),
+        default=None,
+        help="Coding strand ('+' or '-') used with --frame; auto-loaded from locus catalog when --locus is given",
     )
     site.add_argument("--out", default=None, help="Optional append-only destination JSON file path")
 
@@ -159,6 +166,31 @@ def main(argv=None):
     mos.add_argument("--ploidy", type=int, choices=(1, 2), default=2)
     mos.add_argument("--cells", type=int, default=1000)
     mos.add_argument("--out", default=None, help="Optional append-only destination JSON file path")
+
+    mpx = actions.add_parser(
+        "simulate-multiplex",
+        help="Analytical multi-locus clean-cell yield, clonal screening effort, and Cas9 DSB translocation comparator",
+    )
+    mpx.add_argument("--loci", required=True, type=int, help="Number of simultaneously targeted loci (1..10)")
+    mpx.add_argument(
+        "--efficiency",
+        required=True,
+        nargs="+",
+        type=float,
+        help="Per-locus cell editing probability (single value applied to all loci, or one value per locus)",
+    )
+    mpx.add_argument("--purity", type=float, default=1.0, help="Bystander-free purity per locus (0..1)")
+    mpx.add_argument("--confidence", type=float, default=0.95, help="Target probability of recovering >=1 clean clone (0..1)")
+    mpx.add_argument("--ploidy", type=int, choices=(1, 2), default=2)
+    mpx.add_argument("--out", default=None, help="Optional append-only destination JSON file path")
+
+    panel_cmd = actions.add_parser(
+        "compare-panel",
+        help="Side-by-side in-silico comparison across all curated GRCh38 loci (or a sibling-repo track)",
+    )
+    panel_cmd.add_argument("--track", default=None, help="Filter by sibling repository slug (e.g., anagen, bioprinting-workbench)")
+    panel_cmd.add_argument("--json", action="store_true", help="Emit full machine-readable JSON comparison report")
+    panel_cmd.add_argument("--out", default=None, help="Optional append-only destination JSON file path")
 
     loci_cmd = actions.add_parser("list-loci", help="List curated GRCh38 benchmark loci from data/loci.json")
     loci_cmd.add_argument("--track", default=None, help="Filter by sibling repository slug (e.g., anagen, reversible-iris-color-change)")
@@ -339,6 +371,7 @@ def main(argv=None):
                 pos_val = args.position if args.position is not None else loc["position"]
                 alt_val = args.alt if args.alt is not None else loc["target_alt"]
                 frame_val = args.frame if args.frame is not None else loc.get("frame")
+                coding_strand_val = args.coding_strand if args.coding_strand is not None else loc.get("coding_strand", "+")
                 locus_meta = {
                     "id": loc["id"],
                     "label": loc["label"],
@@ -351,12 +384,14 @@ def main(argv=None):
                 if args.sequence is None or args.position is None or args.alt is None:
                     raise ValueError("Provide either --locus or all of --sequence, --position, and --alt")
                 seq_val, pos_val, alt_val, frame_val = args.sequence, args.position, args.alt, args.frame
+                coding_strand_val = args.coding_strand if args.coding_strand is not None else "+"
             report = analyze_site(
                 seq_val,
                 position=pos_val,
                 alt=alt_val,
                 editors=args.editors,
                 frame=frame_val,
+                coding_strand=coding_strand_val,
             )
             if locus_meta is not None:
                 report["locus"] = locus_meta
@@ -485,6 +520,44 @@ def main(argv=None):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(encoded)
             print(encoded.decode("utf-8"), end="")
+            return 0
+        if args.command == "simulate-multiplex":
+            eff_arg = args.efficiency[0] if len(args.efficiency) == 1 else args.efficiency
+            report = simulate_multiplex(
+                loci_count=args.loci,
+                per_locus_cell_efficiency=eff_arg,
+                purity_per_locus=args.purity,
+                confidence=args.confidence,
+                ploidy=args.ploidy,
+            )
+            encoded = (json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
+            if args.out is not None:
+                target = Path(args.out)
+                if target.exists():
+                    raise ValueError(f"Output path already exists: {target}")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(encoded)
+            print(encoded.decode("utf-8"), end="")
+            return 0
+        if args.command == "compare-panel":
+            report = analyze_locus_panel(track=args.track)
+            encoded = (json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
+            if args.out is not None:
+                target = Path(args.out)
+                if target.exists():
+                    raise ValueError(f"Output path already exists: {target}")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(encoded)
+            if args.json:
+                print(encoded.decode("utf-8"), end="")
+            else:
+                print(f"{'Locus':22s} {'Coord':18s} {'Chem':12s} {'BE (0-bys)':12s} {'PE':4s} {'CRISPRi':7s} Codon")
+                for row in report["rows"]:
+                    imp = row["target_codon_impact"]
+                    codon_txt = "-" if imp is None else f"{imp['ref_codon']}({imp['ref_aa']})->{imp['alt_codon']}({imp['alt_aa']}) [{imp['consequence']}]"
+                    be_txt = f"{row['base_editor_candidates']} ({row['zero_bystander_candidates']})"
+                    ci_txt = "-" if row["crispri_candidates"] is None else str(row["crispri_candidates"])
+                    print(f"{row['id']:22s} {row['genomic_coordinate']:18s} {row['chemistry']:12s} {be_txt:12s} {row['prime_candidates']:<4d} {ci_txt:7s} {codon_txt}")
             return 0
         if args.command == "list-loci":
             loci = load_loci()

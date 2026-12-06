@@ -28,15 +28,17 @@ from baseevidence.settlement_006 import (
     build_settlement_006_contribution,
     encode_owner_s3_worksheet,
     encode_settlement_006_contribution,
+)
+from baseevidence.settlement_006 import (
     main as s06_main,
 )
 from baseevidence.settlement_006_contract import (
     CONTRIBUTION_SCHEMA,
-    ContractError,
     OWNER_S3_WORKSHEET_SCHEMA,
     RETIRED_REPOS,
     SCENARIO_ID,
     SCENARIO_SCHEMA,
+    ContractError,
     load_scenario,
     validate_contribution,
     validate_owner_s3_worksheet,

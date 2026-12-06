@@ -36,14 +36,13 @@ from baseevidence.receipts import verification_summary
 from baseevidence.settlement import REPO_NAME, ZONE_ID, _check_safe_output_path
 from baseevidence.settlement_006_contract import (
     CONTRIBUTION_SCHEMA,
-    ContractError,
     OWNER_S3_WORKSHEET_SCHEMA,
+    ContractError,
     canonical_json_bytes,
     canonicalize_contribution,
     load_scenario,
     load_strict_json,
     sha256_bytes,
-    sha256_file,
     validate_contribution,
     validate_owner_s3_worksheet,
 )

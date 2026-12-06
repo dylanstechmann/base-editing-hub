@@ -170,11 +170,22 @@ def _normalize_sequence(sequence: str) -> str:
     return cleaned
 
 
-def _codon_impact(sequence: str, frame: int, edits: dict[int, str]) -> list[dict[str, Any]]:
-    """Compute amino-acid impact for every codon touched by `edits` (1-based forward positions)."""
+def _codon_impact(sequence: str, frame: int, edits: dict[int, str], coding_strand: str = "+") -> list[dict[str, Any]]:
+    """Compute amino-acid impact for every codon touched by `edits` (1-based forward positions).
+
+    When `coding_strand == "-"`, positions and bases are projected onto `reverse_complement(sequence)`
+    using 0-based `frame` on the minus strand, and codon coordinates are mapped back to 1-based forward spans.
+    """
     seq_len = len(sequence)
+    if coding_strand == "+":
+        coding_seq = sequence
+        coding_edits = edits
+    else:
+        coding_seq = reverse_complement(sequence)
+        coding_edits = {seq_len - pos + 1: COMPLEMENT[base] for pos, base in edits.items()}
+
     codons_touched: dict[int, dict[int, str]] = {}
-    for pos_1based, new_base in edits.items():
+    for pos_1based, new_base in coding_edits.items():
         idx = pos_1based - 1
         if idx < frame:
             continue
@@ -185,7 +196,7 @@ def _codon_impact(sequence: str, frame: int, edits: dict[int, str]) -> list[dict
 
     impacts: list[dict[str, Any]] = []
     for codon_start in sorted(codons_touched):
-        ref_codon = sequence[codon_start : codon_start + 3]
+        ref_codon = coding_seq[codon_start : codon_start + 3]
         alt_bases = list(ref_codon)
         for offset, new_base in codons_touched[codon_start].items():
             alt_bases[offset] = new_base
@@ -200,10 +211,12 @@ def _codon_impact(sequence: str, frame: int, edits: dict[int, str]) -> list[dict
             consequence = "stop_loss"
         else:
             consequence = "missense"
+        fwd_span = [codon_start + 1, codon_start + 3] if coding_strand == "+" else [seq_len - (codon_start + 3) + 1, seq_len - codon_start]
         impacts.append(
             {
-                "codon_forward_span": [codon_start + 1, codon_start + 3],
+                "codon_forward_span": fwd_span,
                 "codon_index": (codon_start - frame) // 3 + 1,
+                "coding_strand": coding_strand,
                 "ref_codon": ref_codon,
                 "alt_codon": alt_codon,
                 "ref_aa": ref_aa,
@@ -241,6 +254,7 @@ def analyze_site(
     alt: str,
     editors: Sequence[str] | None = None,
     frame: int | None = None,
+    coding_strand: str = "+",
 ) -> dict[str, Any]:
     """Scan a DNA sequence for candidate base-editor protospacers, PAMs, windows, and bystanders."""
     seq = _normalize_sequence(sequence)
@@ -251,6 +265,8 @@ def analyze_site(
     alt_base = alt.strip().upper()
     if frame is not None and (type(frame) is not int or frame not in (0, 1, 2)):
         raise ValueError("frame must be 0, 1, or 2 when specified")
+    if coding_strand not in ("+", "-"):
+        raise ValueError("coding_strand must be '+' or '-'")
 
     if editors is None:
         selected_names = list(EDITOR_PRESETS.keys())
@@ -268,7 +284,7 @@ def analyze_site(
 
     target_codon_impact = None
     if frame is not None and ref_base != alt_base:
-        impacts = _codon_impact(seq, frame, {position: alt_base})
+        impacts = _codon_impact(seq, frame, {position: alt_base}, coding_strand=coding_strand)
         target_codon_impact = impacts[0] if impacts else None
 
     candidates: list[dict[str, Any]] = []
@@ -325,7 +341,7 @@ def analyze_site(
                         "forward_change": f"{fwd_from}>{fwd_to}",
                     }
                     if frame is not None:
-                        b_impacts = _codon_impact(seq, frame, {fwd_pos: fwd_to})
+                        b_impacts = _codon_impact(seq, frame, {fwd_pos: fwd_to}, coding_strand=coding_strand)
                         b_entry["codon_impact"] = b_impacts[0] if b_impacts else None
                     bystanders.append(b_entry)
 
@@ -345,7 +361,7 @@ def analyze_site(
                     "bystanders": bystanders,
                 }
                 if frame is not None:
-                    cand["combined_window_codon_impacts"] = _codon_impact(seq, frame, combined_edits)
+                    cand["combined_window_codon_impacts"] = _codon_impact(seq, frame, combined_edits, coding_strand=coding_strand)
                 candidates.append(cand)
 
         candidates.sort(
@@ -370,6 +386,7 @@ def analyze_site(
         "required_strand": required_strand,
         "recommended_modalities": modalities,
         "frame": frame,
+        "coding_strand": coding_strand,
         "target_codon_impact": target_codon_impact,
         "editors_checked": editors_checked,
         "candidates": candidates,
@@ -380,4 +397,73 @@ def analyze_site(
         "notes": [
             "In-silico geometric PAM/window/bystander analysis only; chromatin accessibility, genome-wide off-targets, delivery coverage, and functional rescue require separate evaluation.",
         ],
+    }
+
+
+def analyze_locus_panel(path: str | Path | None = None, *, track: str | None = None) -> dict[str, Any]:
+    """Run a side-by-side in-silico summary across all curated GRCh38 loci (or a sibling-repo track)."""
+    from baseevidence.prime_editing import analyze_prime_site
+    from baseevidence.reversible_editors import analyze_promoter_crispri_a
+
+    loci = load_loci(path)
+    if track is not None:
+        loci = [item for item in loci if track in item.get("sibling_repos", [])]
+
+    rows: list[dict[str, Any]] = []
+    for loc in loci:
+        coding_strand = loc.get("coding_strand", "+")
+        site_rep = analyze_site(
+            loc["starting_sequence"],
+            position=loc["position"],
+            alt=loc["target_alt"],
+            frame=loc.get("frame"),
+            coding_strand=coding_strand,
+        )
+        prime_rep = analyze_prime_site(
+            loc["starting_sequence"],
+            position=loc["position"],
+            alt=loc["target_alt"],
+        )
+        crispri_count = None
+        if loc.get("tss_position") is not None:
+            prom_rep = analyze_promoter_crispri_a(
+                loc["starting_sequence"],
+                tss_position=loc["tss_position"],
+                mode="crispri",
+                gene_strand=loc["gene_strand"],
+            )
+            crispri_count = prom_rep["summary"]["total_candidates"]
+
+        best_site = site_rep["candidates"][0] if site_rep["candidates"] else None
+        rows.append(
+            {
+                "id": loc["id"],
+                "gene": loc["gene"],
+                "genomic_coordinate": f"chr{loc['chromosome']}:{loc['target_genomic_pos']}",
+                "default_mode": loc["default_mode"],
+                "chemistry": site_rep["chemistry"],
+                "coding_strand": coding_strand,
+                "target_codon_impact": site_rep["target_codon_impact"],
+                "base_editor_candidates": site_rep["summary"]["total_candidates"],
+                "zero_bystander_candidates": site_rep["summary"]["zero_bystander_candidates"],
+                "best_base_editor": None
+                if best_site is None
+                else {
+                    "editor": best_site["editor"],
+                    "pam": best_site["pam"],
+                    "target_window_position": best_site["target_window_position"],
+                    "bystander_count": best_site["bystander_count"],
+                },
+                "prime_candidates": prime_rep["summary"]["total_candidates"],
+                "crispri_candidates": crispri_count,
+                "sibling_repos": loc["sibling_repos"],
+            }
+        )
+
+    return {
+        "schema_id": "baseevidence-locus-panel-comparison/1",
+        "in_silico_only": True,
+        "track_filter": track,
+        "locus_count": len(rows),
+        "rows": rows,
     }

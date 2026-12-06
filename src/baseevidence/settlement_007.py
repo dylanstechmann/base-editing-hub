@@ -27,15 +27,19 @@ from typing import Any
 from baseevidence.coverage_audit import build_coverage_audit
 from baseevidence.perturbation_request_pack import (
     DEFAULT_OUT_DIR_REL as DEFAULT_PACK_DIR_REL,
+)
+from baseevidence.perturbation_request_pack import (
     MANIFEST_FILENAME as PACK_MANIFEST_FILENAME,
+)
+from baseevidence.perturbation_request_pack import (
     check_perturbation_pack,
 )
 from baseevidence.receipts import verification_summary
 from baseevidence.settlement import REPO_NAME, ZONE_ID, _check_safe_output_path
 from baseevidence.settlement_007_contract import (
     CONTRIBUTION_SCHEMA,
-    ContractError,
     VIRTUAL_CELL_EVIDENCE_DEPTH_CAP,
+    ContractError,
     canonical_json_bytes,
     canonicalize_contribution,
     load_scenario,

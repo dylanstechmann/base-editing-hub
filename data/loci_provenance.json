@@ -1,7 +1,7 @@
 {
   "assembly": "GRCh38",
   "batch_endpoint": "https://rest.ensembl.org/sequence/region/human",
-  "batch_response_sha256": "5a811aaa8f3d63ab25de815373b32b43de6ce1b67c11de990e62e5dc74c10e36",
+  "batch_response_sha256": "f70af8b1e347e313afead7488df8b9cd52eda3258e6802c10ee5314952c20a0f",
   "ensembl_release": 116,
   "entries": [
     {
@@ -93,9 +93,54 @@
       "query": "10:52313981..52314431:1",
       "url": "https://rest.ensembl.org/sequence/region/human/10:52313981..52314431:1?content-type=application/json",
       "verified_ref_base": "G"
+    },
+    {
+      "ensembl_id": "chromosome:GRCh38:15:44711555:44711675:1",
+      "grch38_sequence_sha256": "06e5173c28cd3674d851b753d8b241e2c4342560db14b3921836341df5858eab",
+      "id": "b2m-exon1-splice",
+      "length": 121,
+      "query": "15:44711555..44711675:1",
+      "url": "https://rest.ensembl.org/sequence/region/human/15:44711555..44711675:1?content-type=application/json",
+      "verified_ref_base": "T"
+    },
+    {
+      "ensembl_id": "chromosome:GRCh38:16:10895706:10895826:1",
+      "grch38_sequence_sha256": "071dbd8c01fc058083508f982af87d66d90b4e345b736c6b608a74d7a89ea608",
+      "id": "ciita-exon3-splice",
+      "length": 121,
+      "query": "16:10895706..10895826:1",
+      "url": "https://rest.ensembl.org/sequence/region/human/16:10895706..10895826:1?content-type=application/json",
+      "verified_ref_base": "T"
+    },
+    {
+      "ensembl_id": "chromosome:GRCh38:2:31580558:31580678:1",
+      "grch38_sequence_sha256": "efce7c778e93ebbedb2c9fe3f6144c91325065f46789af90f3f5b6318b9e408b",
+      "id": "srd5a2-exon1-splice",
+      "length": 121,
+      "query": "2:31580558..31580678:1",
+      "url": "https://rest.ensembl.org/sequence/region/human/2:31580558..31580678:1?content-type=application/json",
+      "verified_ref_base": "A"
+    },
+    {
+      "ensembl_id": "chromosome:GRCh38:15:27985112:27985232:1",
+      "grch38_sequence_sha256": "77f38789b83901b98514d022dc706e9a8c1b7bfe77f2b521fa412fc18896a2ea",
+      "id": "oca2-rs1800407",
+      "length": 121,
+      "query": "15:27985112..27985232:1",
+      "url": "https://rest.ensembl.org/sequence/region/human/15:27985112..27985232:1?content-type=application/json",
+      "verified_ref_base": "C"
+    },
+    {
+      "ensembl_id": "chromosome:GRCh38:11:116830578:116830698:1",
+      "grch38_sequence_sha256": "7c58c5b7b2ef1721bcb4761386e440adad0f75cc2a9250cae2c353a13ac8bd31",
+      "id": "apoc3-ivs2-splice",
+      "length": 121,
+      "query": "11:116830578..116830698:1",
+      "url": "https://rest.ensembl.org/sequence/region/human/11:116830578..116830698:1?content-type=application/json",
+      "verified_ref_base": "G"
     }
   ],
-  "retrieved_at_utc": "2026-12-06T07:48:29Z",
+  "retrieved_at_utc": "2026-12-06T08:15:31Z",
   "schema_id": "baseevidence-loci-provenance/1",
   "source": "Ensembl REST API (rest.ensembl.org)"
 }
