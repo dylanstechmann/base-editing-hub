@@ -1,0 +1,91 @@
+import unittest
+
+from baseevidence.prime_editing import analyze_prime_site
+
+
+class PrimeEditingChecks(unittest.TestCase):
+    def test_forward_transversion_pegrna_pbs_rtt_geometry(self):
+        # Construct forward sequence with SpCas9 PAM TGG right after 20 nt protospacer:
+        # Prefix (5 nt): AAAAA (pos 1..5)
+        # Protospacer (20 nt, pos 6..25): GCTCGATGCTGCTGCTGCTG
+        #   - pos 17 of protospacer = forward pos 22 ('C') -> nick between pos 22 and pos 23!
+        #   - pos 18 of protospacer = forward pos 23 ('T') -> nick_to_edit_distance = 1
+        #   - pos 20 of protospacer = forward pos 25 ('G') -> nick_to_edit_distance = 3
+        # PAM (pos 26..28): TGG
+        # Downstream (20 nt, pos 29..48): AACCGGTTAACCGGTTAACC
+        seq = "AAAAAGCTCGATGCTGCTGCTGCTGTGGAACCGGTTAACCGGTTAACC"
+        # Edit forward pos 25 ('G' -> 'T', a transversion!)
+        report = analyze_prime_site(
+            seq,
+            position=25,
+            alt="T",
+            editors=("spcas9_ngg",),
+            pbs_length=13,
+            rtt_overhang=10,
+            max_nick_distance=15,
+        )
+        self.assertEqual(report["schema_id"], "baseevidence-prime-analysis/1")
+        self.assertTrue(report["in_silico_only"])
+        self.assertEqual(report["ref_base"], "G")
+        self.assertEqual(report["alt_base"], "T")
+        self.assertEqual(report["edit_type"], "transversion")
+        self.assertGreaterEqual(len(report["candidates"]), 1)
+
+        fwd = [c for c in report["candidates"] if c["strand"] == "+" and c["protospacer"] == "GCTCGATGCTGCTGCTGCTG"]
+        self.assertEqual(len(fwd), 1)
+        cand = fwd[0]
+        self.assertEqual(cand["pam"], "TGG")
+        self.assertEqual(cand["nick_forward_position"], 22)
+        self.assertEqual(cand["nick_to_edit_distance"], 3)
+        self.assertEqual(len(cand["pbs_sequence"]), 13)
+        # Flap 13 nt ending at pos 22 (0-based indices 9..22): seq[9:22] = "GATGCTGCTGCTG" -> revcomp = "CAGCAGCAGCATC"
+        self.assertEqual(cand["pbs_sequence"], "CAGCAGCAGCATC")
+        # Edited flap starts at pos 23 (idx 22), edit idx 24 ('G'->'T'), overhang 10 nt (indices 25..35):
+        # seq[22:24]='CT' + 'T' + seq[25:35]='TGGAACCGGT' -> 'CTTTGGAACCGGT' (len 13)
+        # revcomp('CTTTGGAACCGGT') = 'ACCGGTTCCAAAG'
+        self.assertEqual(cand["rtt_sequence"], "ACCGGTTCCAAAG")
+        self.assertFalse(cand["rtt_starts_with_c"])
+
+    def test_rtt_starts_with_c_warning_and_reverse_strand(self):
+        # Put 'G' as last base of overhang -> revcomp starts with 'C'!
+        # seq[25:35] ending in 'G': 'TGGAACCGGG' -> edited flap ends with 'G' -> rtt_sequence[0] == 'C'
+        seq = "AAAAAGCTCGATGCTGCTGCTGCTGTGGAACCGGGAACCGGTTAACC"
+        report = analyze_prime_site(seq, position=25, alt="T", editors=("spcas9_ngg",), pbs_length=13, rtt_overhang=10)
+        fwd = [c for c in report["candidates"] if c["strand"] == "+" and c["protospacer"] == "GCTCGATGCTGCTGCTGCTG"][0]
+        self.assertTrue(fwd["rtt_starts_with_c"])
+        self.assertTrue(any("5'-C" in w for w in fwd["warnings"]))
+
+    def test_pe3_secondary_nick_detection(self):
+        # Add an opposite-strand PAM ('CCA' on + strand = 'TGG' on - strand) ~55 bp downstream of primary nick
+        # Primary nick at pos 22; put 'CCA' at pos 75..77 -> - strand nick near pos 80 (delta = +58 bp -> in PE3 range 40..90!)
+        prefix = "AAAAAGCTCGATGCTGCTGCTGCTGTGGAACCGGTTAACCGGTTAACC"  # len 48
+        spacer = "ATATATATATATATATATATATATAT"  # len 26 (pos 49..74)
+        opp_site = "CCAGCTAGCTAGCTAGCTAGCTAAAA"  # pos 75..77 = CCA (rc PAM TGG), protospacer pos 78..97
+        seq = prefix + spacer + opp_site
+        report = analyze_prime_site(seq, position=25, alt="T", editors=("spcas9_ngg",))
+        fwd = [c for c in report["candidates"] if c["strand"] == "+" and c["protospacer"] == "GCTCGATGCTGCTGCTGCTG"][0]
+        self.assertGreaterEqual(len(fwd["pe3_nick_guides"]), 1)
+        pe3 = fwd["pe3_nick_guides"][0]
+        self.assertEqual(pe3["strand"], "-")
+        self.assertTrue(40 <= abs(pe3["nick_offset_from_primary"]) <= 90)
+
+    def test_small_insertion_and_deletion_and_validation(self):
+        seq = "AAAAAGCTCGATGCTGCTGCTGCTGTGGAACCGGTTAACCGGTTAACC"
+        ins = analyze_prime_site(seq, position=25, alt="GAT", editors=("spcas9_ngg",))
+        self.assertEqual(ins["edit_type"], "insertion_or_replacement")
+        self.assertGreaterEqual(len(ins["candidates"]), 1)
+
+        dele = analyze_prime_site(seq, position=25, alt="", editors=("spcas9_ngg",))
+        self.assertEqual(dele["edit_type"], "deletion")
+        self.assertGreaterEqual(len(dele["candidates"]), 1)
+
+        with self.assertRaises(ValueError):
+            analyze_prime_site(seq, position=25, alt="G")  # identical no-op
+        with self.assertRaises(ValueError):
+            analyze_prime_site("ACGT", position=0, alt="T")
+        with self.assertRaises(ValueError):
+            analyze_prime_site(seq, position=25, alt="T", pbs_length=4)
+
+
+if __name__ == "__main__":
+    unittest.main()
