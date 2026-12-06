@@ -13,7 +13,7 @@
     } catch (_) {}
   </script>
   <title>Base Editing Hub — CRISPR, Base/Prime/RNA Editing Workbench &amp; Evidence Atlas</title>
-  <meta name="description" content="Personal hobby &amp; learning CRISPR and base-editing workbench: GRCh38/IRGSP-1.0 PAM/window/bystander &amp; OPTI-CGBE analysis, Prime pegRNA/epegRNA + silent helpers, reversible ADAR/CRISPRi, unified strategy triage, mosaicism/multiplex simulators, and 23+8 evidence catalog." />
+  <meta name="description" content="Personal hobby &amp; learning CRISPR and base-editing workbench: GRCh38/IRGSP-1.0 PAM/window/bystander &amp; OPTI-CGBE analysis, Prime pegRNA/epegRNA + silent helpers, reversible ADAR/CRISPRi, unified strategy triage, mosaicism/multiplex simulators, and 23+13 evidence catalog." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230c141d'/%3E%3Cpath d='M18 16c10 8 18 24 28 32M46 16c-10 8-18 24-28 32' stroke='%2334d399' stroke-width='4.5' stroke-linecap='round' fill='none'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23fbbf24'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -56,11 +56,11 @@
       <dl class="hero-stats" aria-label="Catalog summary counts">
         <div class="stat-pill">
           <dt>Verified Ensembl Loci</dt>
-          <dd id="stat-loci">24</dd>
+          <dd id="stat-loci">26</dd>
         </div>
         <div class="stat-pill">
           <dt>Primary Studies</dt>
-          <dd id="stat-studies">23 + 10</dd>
+          <dd id="stat-studies">23 + 13</dd>
         </div>
         <div class="stat-pill">
           <dt>Outcome Rows</dt>
@@ -85,10 +85,10 @@
           3. Delivery, Mosaicism &amp; Multiplex
         </button>
         <button type="button" role="tab" id="tab-catalog" aria-selected="false" tabindex="-1" data-panel="panel-catalog" data-tab-key="catalog">
-          4. Evidence Catalog (23 + 10)
+          4. Evidence Catalog (23 + 13)
         </button>
         <button type="button" role="tab" id="tab-applications" aria-selected="false" tabindex="-1" data-panel="panel-applications" data-tab-key="applications">
-          5. Sibling Apps &amp; 24-Locus Panel
+          5. Sibling Apps &amp; 26-Locus Panel
         </button>
       </div>
 
@@ -98,7 +98,7 @@
           <div class="workbench-controls card">
             <div class="control-row">
               <div class="field grow-2">
-                <label for="locus-select">Curated Ensembl Benchmark Locus (22 GRCh38 + 2 IRGSP-1.0)</label>
+                <label for="locus-select">Curated Ensembl Benchmark Locus (24 GRCh38 + 2 IRGSP-1.0)</label>
                 <select id="locus-select"></select>
               </div>
               <div class="field grow-1">
@@ -285,7 +285,7 @@
               <div class="stage-header">
                 <div>
                   <h3 class="card-title">Local Off-Target Mismatch Check</h3>
-                  <p class="muted-note">Scans the active protospacer against all 24 curated Ensembl benchmark windows (or pasted DNA) within ≤4 mismatches, reporting Hsu et al. (2013) MIT position-weighted scores and window 4–8 A/C base-editor hazards. Local check only — not whole-genome Cas-OFFinder.</p>
+                  <p class="muted-note">Scans the active protospacer against all 26 curated Ensembl benchmark windows (or pasted DNA) within ≤4 mismatches, reporting Hsu et al. (2013) MIT position-weighted scores and window 4–8 A/C base-editor hazards. Local check only — not whole-genome Cas-OFFinder.</p>
                 </div>
               </div>
               <div class="control-row compact-fields">
@@ -304,12 +304,62 @@
               </div>
               <div class="field">
                 <label for="ot-custom-ref">Optional extra DNA reference to include (plain ACGT)</label>
-                <textarea id="ot-custom-ref" rows="2" placeholder="Leave blank to scan the 24 curated Ensembl loci..." spellcheck="false"></textarea>
+                <textarea id="ot-custom-ref" rows="2" placeholder="Leave blank to scan the 26 curated Ensembl loci..." spellcheck="false"></textarea>
               </div>
               <button type="button" id="ot-run-btn" class="primary-btn">Run Local Mismatch Scan</button>
               <div id="ot-results" class="ot-results"></div>
             </div>
           </div>
+
+          <section id="bench-card" class="card bench-card" aria-labelledby="bench-title" aria-describedby="bench-desc">
+            <div class="stage-header">
+              <div>
+                <h3 class="card-title" id="bench-title">Bench-Ready Oligo &amp; Primer</h3>
+                <p id="bench-desc" class="muted-note">
+                  In-silico order-ready oligos for the current edit span and selected guide route, plus Sanger/NGS amplicon primers.
+                  Every row carries strand, scale, purification, phosphate, and ligation provenance. Not a wet-lab protocol.
+                </p>
+              </div>
+              <div class="action-bar bench-actions">
+                <button type="button" id="bench-copy-tsv" class="subtle-btn">Copy TSV</button>
+                <button type="button" id="bench-csv-idt" class="subtle-btn">IDT CSV</button>
+                <button type="button" id="bench-csv-twist" class="subtle-btn">Twist CSV</button>
+                <button type="button" id="bench-copy-cli" class="subtle-btn">Copy CLI</button>
+                <button type="button" id="bench-export-json" class="subtle-btn">Export JSON</button>
+              </div>
+            </div>
+
+            <div class="bench-controls">
+              <div class="field">
+                <label for="bench-vector">Guide Vector Override</label>
+                <select id="bench-vector"></select>
+              </div>
+              <p class="bench-in-silico badge prime">In-silico only</p>
+            </div>
+
+            <p id="bench-error-line" class="bench-error" role="alert" hidden></p>
+            <div id="bench-summary" class="bench-summary" aria-live="polite"></div>
+            <div id="bench-warnings" class="bench-warnings"></div>
+
+            <div id="bench-table-region" tabindex="0" role="region" aria-labelledby="bench-table-caption" class="table-wrapper bench-table-wrapper">
+              <table id="bench-table" class="bench-table">
+                <caption id="bench-table-caption">Bench-ready oligo order rows (guide route plus amplicon primers, in-silico)</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Name</th>
+                    <th scope="col">Sequence 5′→3′</th>
+                    <th scope="col">Role</th>
+                    <th scope="col">Length (nt)</th>
+                    <th scope="col">Tm (°C)</th>
+                    <th scope="col">GC %</th>
+                    <th scope="col">Purification</th>
+                    <th scope="col">Notes</th>
+                  </tr>
+                </thead>
+                <tbody id="bench-tbody"></tbody>
+              </table>
+            </div>
+          </section>
         </div>
       </section>
 
@@ -546,15 +596,15 @@
           <div class="card filter-card">
             <div class="control-row">
               <div class="field grow-2">
-                <label for="cat-search">Search 23 Core Studies + 10 Modality Supplement Papers (14 Full-Text Reviews)</label>
+                <label for="cat-search">Search 23 Core Studies + 13 Modality Supplement Papers (16 Full-Text Reviews)</label>
                 <input type="search" id="cat-search" placeholder="Filter by gene, title, modality, model, tissue, or PMID..." />
               </div>
               <div class="field">
                 <label for="cat-source">Catalog Tranche</label>
                 <select id="cat-source">
-                  <option value="all">All (23 core + 10 supplement)</option>
+                  <option value="all">All (23 core + 13 supplement)</option>
                   <option value="core">Byte-pinned core catalog (23)</option>
-                  <option value="supplement">Modality supplement (10)</option>
+                  <option value="supplement">Modality supplement (13)</option>
                 </select>
               </div>
               <div class="field">
@@ -618,14 +668,14 @@
             <div style="padding: 16px 20px 10px;">
               <div class="stage-header" style="margin-bottom: 10px;">
                 <div>
-                  <h3 class="card-title">24-Locus Ensembl Benchmark Panel Comparison</h3>
-                  <p class="muted-note">Live client-side equivalent of <code>basehub compare-panel</code> across 22 GRCh38 human + 2 IRGSP-1.0 rice loci. Click any locus to open it directly in the Sequence Workbench.</p>
+                  <h3 class="card-title">26-Locus Ensembl Benchmark Panel Comparison</h3>
+                  <p class="muted-note">Live client-side equivalent of <code>basehub compare-panel</code> across 24 GRCh38 human + 2 IRGSP-1.0 rice loci. Click any locus to open it directly in the Sequence Workbench.</p>
                 </div>
                 <div class="panel-header-controls">
                   <div class="field" style="flex: 1 1 220px;">
                     <label for="panel-track-filter">Filter by Sibling Track</label>
                     <select id="panel-track-filter">
-                      <option value="">All 24 Ensembl loci</option>
+                      <option value="">All 26 Ensembl loci</option>
                       <option value="reversible-iris-color-change">reversible-iris-color-change</option>
                       <option value="anagen">anagen</option>
                       <option value="regen-workbench">regen-workbench</option>
@@ -646,7 +696,7 @@
             <div tabindex="0" role="region" aria-labelledby="panel-table-caption" class="table-wrapper">
               <table id="panel-table" class="panel-compare-table">
                 <caption id="panel-table-caption">
-                  Cross-Modality In-Silico Benchmark Summary (<span id="panel-match-count">24</span> Ensembl loci)
+                  Cross-Modality In-Silico Benchmark Summary (<span id="panel-match-count">26</span> Ensembl loci)
                 </caption>
                 <thead>
                   <tr>

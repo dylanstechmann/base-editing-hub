@@ -803,8 +803,9 @@ def _validate_common(
         _require(target_position is not None, "target_position is required for guide design")
         _require(type(target_position) is int and 1 <= target_position <= len(seq),
                  "target_position must be within the sequence")
-        _require(isinstance(alt, str) and alt.strip().upper() in "ACGT",
-                 "alt must be a single A/C/G/T base")
+        _require(isinstance(alt, str) and alt.strip().upper() and
+                 all(base in "ACGT" for base in alt.strip().upper()) and len(alt.strip()) <= 20,
+                 "alt must be A/C/G/T (single base for sgRNA; <=20 nt for prime)")
     if guide_type == "twinPE":
         _require(edit_start is not None and edit_end is not None,
                  "edit_start and edit_end are required for twinPE")

@@ -2,6 +2,8 @@ import {
   DELIVERY_MODALITIES,
   DELIVERY_TISSUES,
   EDITOR_PRESETS,
+  OLIGO_CSV_COLUMNS,
+  OLIGO_ENZYMES,
   analyzeAdarRna,
   analyzeLocusPanel,
   analyzePrimeSite,
@@ -9,6 +11,9 @@ import {
   analyzeSite,
   analyzeTwinPe,
   compareDelivery,
+  designAmpliconPrimers,
+  designGuideOligos,
+  formatOligoOrderCsv,
   inferDefaultTissue,
   recommendStrategy,
   runBatchTriage,
@@ -42,6 +47,12 @@ const STATE = {
   lastMultiplex: null,
   lastDelivery: null,
   selectedCandidateIdx: 0,
+  benchDesign: null,
+  benchPrimers: null,
+  benchGuideType: null,
+  benchVector: null,
+  benchMode: null,
+  benchCandidateIndex: 0,
   suppressHashWrite: false,
   activateTabFn: null,
 };
@@ -371,6 +382,46 @@ function renderDnaTrack(sequence, mode, report, candIdx) {
   }
 }
 
+function tmBadge(value, basis, low, high, preferred) {
+  if (value === null || value === undefined) {
+    return el("span", { className: "badge tm-badge", textContent: `Tm — (${basis})` });
+  }
+  const danger = value < low || value > high;
+  const preferredText = preferred ? `, pref ${preferred}` : "";
+  return el("span", {
+    className: `badge tm-badge ${danger ? "is-danger" : ""}`,
+    textContent: `Tm ${value.toFixed(1)} °C (${basis}; policy ${low}–${high}${preferredText})`,
+  });
+}
+
+function aybeChips(context) {
+  if (!context) return null;
+  const products = context.target_products || {};
+  const priors = context.product_priors || {};
+  const profile = ["C", "T", "G"].filter((product) => products[product]).map((product) =>
+    el("span", {
+      className: `aybe-product is-${product.toLowerCase()}`,
+      textContent: `${product} ${products[product]}${priors[product] !== undefined ? ` (${Number(priors[product]).toFixed(2)})` : ""}`,
+    })
+  );
+  return el("div", { className: "aybe-chips" }, [
+    el("span", {
+      className: `aybe-chip aybe-tier is-${context.window_tier || "none"}`,
+      textContent: `Window ${context.window_position ?? "—"} · ${context.window_tier || "n/a"}`,
+    }),
+    el("span", {
+      className: `aybe-chip aybe-context is-${context.context_class}`,
+      textContent: `Context ${context.centered_trinucleotide} · ${context.context_class}`,
+    }),
+    context.pam_class_weakness ? el("span", { className: "aybe-chip aybe-pam-weak", textContent: "PAM-class weakness (relaxed PAM)" }) : null,
+    el("span", { className: "aybe-product-profile" }, profile),
+    el("p", {
+      className: `aybe-purity ${context.purity_caution ? "is-caution" : ""}`,
+      textContent: context.purity_note,
+    }),
+  ].filter(Boolean));
+}
+
 function renderWorkbenchResults(mode, report) {
   const badge = document.getElementById("results-badge");
   const summary = document.getElementById("analysis-summary");
@@ -444,6 +495,7 @@ function renderWorkbenchResults(mode, report) {
           STATE.selectedCandidateIdx = idx;
           renderDnaTrack(document.getElementById("seq-input").value, mode, report, idx);
           renderWorkbenchResults(mode, report);
+          renderBenchPanel(mode, report, idx);
           syncOfftargetInputsFromCandidate({ protospacer: t.best_protospacer, pam_pattern: t.best_pam_pattern });
           runOfftargetScan();
         },
@@ -513,6 +565,7 @@ function renderWorkbenchResults(mode, report) {
           STATE.selectedCandidateIdx = idx;
           renderDnaTrack(document.getElementById("seq-input").value, mode, report, idx);
           renderWorkbenchResults(mode, report);
+          renderBenchPanel(mode, report, idx);
           syncOfftargetInputsFromCandidate(pair.peg_a);
           runOfftargetScan();
         },
@@ -529,7 +582,16 @@ function renderWorkbenchResults(mode, report) {
           top,
           el("div", { className: "cand-seq", textContent: `pegRNA_A (+ nick ${pair.peg_a.nick_forward_position}): ${pair.peg_a.protospacer} [${pair.peg_a.pam}] · PBS ${pair.peg_a.pbs_sequence} | RTT(${pair.peg_a.rtt_length}) ${pair.peg_a.rtt_sequence}` }),
           el("div", { className: "cand-seq", textContent: `pegRNA_B (- nick ${pair.peg_b.nick_forward_position}): ${pair.peg_b.protospacer} [${pair.peg_b.pam}] · PBS ${pair.peg_b.pbs_sequence} | RTT(${pair.peg_b.rtt_length}) ${pair.peg_b.rtt_sequence}` }),
-          el("div", { className: "cand-seq", textContent: `3′-Flap Overlap (${pair.overlap_length} nt, GC ${(pair.overlap_gc_fraction * 100).toFixed(0)}%): ${pair.overlap_sequence}` }),
+          el("div", { className: "cand-seq" }, [
+            el("span", { textContent: `3′-Flap Overlap (${pair.overlap_length} nt, GC ${(pair.overlap_gc_fraction * 100).toFixed(0)}%): ${pair.overlap_sequence} ` }),
+            tmBadge(pair.overlap_tm_c, "DNA:DNA", 50, 85, null),
+          ]),
+          el("div", { className: "cand-meta tm-row" }, [
+            el("span", { textContent: `A PBS GC: ${(pair.peg_a.pbs_gc_fraction * 100).toFixed(0)}%` }),
+            tmBadge(pair.peg_a.pbs_tm_c, "RNA:DNA", 32, 58, "35–42"),
+            el("span", { textContent: `B PBS GC: ${(pair.peg_b.pbs_gc_fraction * 100).toFixed(0)}%` }),
+            tmBadge(pair.peg_b.pbs_tm_c, "RNA:DNA", 32, 58, "35–42"),
+          ]),
           pair.peg_a.epeg_motif
             ? el("div", {
                 className: "cand-meta",
@@ -566,6 +628,12 @@ function renderWorkbenchResults(mode, report) {
           textContent: `Codon (${report.target_codon_impact.coding_strand || "+"}): ${report.target_codon_impact.ref_codon}(${report.target_codon_impact.ref_aa})→${report.target_codon_impact.alt_codon}(${report.target_codon_impact.alt_aa}) [${report.target_codon_impact.consequence}]`,
         })
       );
+    }
+    if (report.aybe_context) {
+      summary.append(el("div", { className: "aybe-report-context" }, [
+        el("strong", { textContent: "AYBE product context: " }),
+        aybeChips(report.aybe_context),
+      ]));
     }
   } else if (mode === "prime_editing") {
     badge.className = "badge prime";
@@ -613,6 +681,7 @@ function renderWorkbenchResults(mode, report) {
         STATE.selectedCandidateIdx = idx;
         renderDnaTrack(document.getElementById("seq-input").value, mode, report, idx);
         renderWorkbenchResults(mode, report);
+        renderBenchPanel(mode, report, idx);
         syncOfftargetInputsFromCandidate(cand);
       },
     });
@@ -638,6 +707,7 @@ function renderWorkbenchResults(mode, report) {
                 textContent: `OPTI-CGBE Motif: ${cand.cgbe_motif.triplet} (${cand.cgbe_motif.motif_class}) · ${cand.cgbe_motif.recommended_editor}`,
               })
             : null,
+          cand.aybe_context ? aybeChips(cand.aybe_context) : null,
           el("div", { className: "cand-meta" }, [
             el("span", { textContent: `Target at window pos ${cand.target_window_position} (window ${cand.editing_window[0]}-${cand.editing_window[1]})` }),
             el("span", { textContent: `Span ${cand.protospacer_forward_span[0]}..${cand.protospacer_forward_span[1]}` }),
@@ -684,6 +754,7 @@ function renderWorkbenchResults(mode, report) {
             : null,
           el("div", { className: "cand-meta" }, [
             el("span", { textContent: `PBS GC: ${(cand.pbs_gc_fraction * 100).toFixed(0)}%` }),
+            tmBadge(cand.pbs_tm_c, "RNA:DNA", 32, 58, "35–42"),
             el("span", { textContent: `PE3 nicks: ${cand.pe3_nick_guides.length}` }),
             cand.warnings.length ? el("span", { textContent: cand.warnings.join(" ") }) : null,
           ]),
@@ -944,6 +1015,8 @@ function runWorkbench() {
     STATE.selectedCandidateIdx = 0;
     renderDnaTrack(sequence, mode, report, 0);
     renderWorkbenchResults(mode, report);
+    STATE.benchVector = null;
+    renderBenchPanel(mode, report, 0);
     renderStrategyTriage();
     if (mode === "knockout_scan" && report.targets?.length) {
       syncOfftargetInputsFromCandidate({ protospacer: report.targets[0].best_protospacer, pam_pattern: report.targets[0].best_pam_pattern });
@@ -959,6 +1032,342 @@ function runWorkbench() {
     errBox.textContent = err.message;
     errBox.hidden = false;
     renderDnaTrack(sequence, mode, null, 0);
+    STATE.benchVector = null;
+    renderBenchPanel(mode, null, 0);
+  }
+}
+
+/* ---------- Bench-ready oligo & primer panel ---------- */
+function benchSequence() {
+  return document.getElementById("seq-input").value.replace(/\s+/g, "").toUpperCase();
+}
+
+function benchSpan(mode, report, candidateIndex) {
+  const seq = benchSequence();
+  const position = Number(document.getElementById("pos-input").value);
+  if (mode === "twinpe") {
+    const start = Number(document.getElementById("tpe-start-input").value);
+    const end = Number(document.getElementById("tpe-end-input").value);
+    if (!Number.isInteger(start) || !Number.isInteger(end)) return null;
+    return { editStart: start, editEnd: end, warnings: [] };
+  }
+  if (mode === "knockout_scan") {
+    const target = (report?.targets || [])[candidateIndex];
+    if (!target) return null;
+    return { editStart: target.forward_position, editEnd: target.forward_position, warnings: [] };
+  }
+  if (mode === "crispri" || mode === "crispra") {
+    if (!Number.isInteger(position)) return null;
+    return {
+      editStart: Math.max(1, position - 40),
+      editEnd: Math.min(seq.length, position + 40),
+      warnings: ["Promoter mode: TSS ±40 bp is shown only as a warning-labelled convenience amplicon span."],
+    };
+  }
+  if (!Number.isInteger(position)) return null;
+  return { editStart: position, editEnd: position, warnings: [] };
+}
+
+function benchDefaultVector(mode) {
+  if (mode === "prime_editing" || mode === "twinpe") {
+    const motif = document.getElementById("epeg-motif-select").value || null;
+    return motif === "tevopreQ1" ? "pU6-tevopreq1-GG-acceptor" : "pU6-pegRNA-GG-acceptor";
+  }
+  return "pU6-pegRNA-GG-acceptor";
+}
+
+function benchGuideConfig(mode, report, candidateIndex, span) {
+  if (mode === "adar_rna" || mode === "crispri" || mode === "crispra") return null;
+  const position = Number(document.getElementById("pos-input").value);
+  const alt = document.getElementById("alt-input").value.trim().toUpperCase();
+  if (mode === "knockout_scan") {
+    const target = (report?.targets || [])[candidateIndex];
+    if (!target) return null;
+    return {
+      guideType: "sgRNA", vector: "pU6-pegRNA-GG-acceptor",
+      targetPosition: target.forward_position, alt: target.alt_base, candidateIndex: 0,
+      editStart: null, editEnd: null, includePe3: false,
+    };
+  }
+  if (!(report?.candidates || [])[candidateIndex]) return null;
+  if (mode === "base_editing") {
+    return {
+      guideType: "sgRNA", vector: "pU6-pegRNA-GG-acceptor",
+      targetPosition: position, alt, candidateIndex, editStart: null, editEnd: null, includePe3: false,
+    };
+  }
+  const motif = document.getElementById("epeg-motif-select").value || null;
+  const guideType = mode === "twinpe" ? "twinPE" : (motif ? "epegRNA" : "pegRNA");
+  const vector = motif === "tevopreQ1" ? "pU6-tevopreq1-GG-acceptor" : "pU6-pegRNA-GG-acceptor";
+  if (mode === "prime_editing") {
+    return {
+      guideType, vector, targetPosition: position, alt, candidateIndex,
+      editStart: null, editEnd: null, includePe3: true,
+    };
+  }
+  const presetVal = document.getElementById("tpe-preset-select").value;
+  const payloadPreset = presetVal === "bxb1_attb_38bp" || presetVal === "bxb1_attp_48bp" ? presetVal : null;
+  const payload = presetVal === "deletion" ? "" : presetVal === "custom"
+    ? document.getElementById("tpe-payload-input").value.trim().toUpperCase() : "";
+  return {
+    guideType, vector, editStart: span?.editStart, editEnd: span?.editEnd,
+    payload, payloadPreset, candidateIndex, includePe3: true,
+  };
+}
+
+function benchCsvNumber(value) {
+  return typeof value === "number" && Number.isInteger(value) ? `${value}.0` : value;
+}
+
+function benchExportDesign(vendor) {
+  const guide = STATE.benchDesign;
+  const primers = STATE.benchPrimers;
+  const guideRoute = guide?.order_route && Object.keys(guide.order_route).length ? guide.order_route : null;
+  const route = guideRoute || { vector: "amplicon", enzyme: "-", strategy: "amplicon PCR" };
+  return {
+    schema_id: "baseevidence-oligo-order/1",
+    in_silico_only: true,
+    guide,
+    primers,
+    oligos: [...(guide?.oligos || []), ...(primers?.oligos || [])],
+    order_route: route,
+    notes: [...(guide?.notes || []), ...(primers?.notes || [])],
+    vendor,
+  };
+}
+
+function benchCsvPayload(vendor) {
+  const design = benchExportDesign(vendor);
+  const route = design.order_route;
+  const vector = route.vector || design.vector_profile?.name || "unknown-vector";
+  const enzyme = route.enzyme || "unknown-enzyme";
+  const routeNote = `vendor=${vendor}; vector=${vector}; enzyme=${enzyme}; route=${route.strategy || "in-silico"}`;
+  const rows = design.oligos.map((item) => {
+    const combined = `${item.notes || ""}; ${routeNote}`.replace(/^[; ]+|[; ]+$/g, "");
+    const sequence = item.role === "synthetic_rna" ? item.sequence_rna_5to3 : item.sequence_5to3;
+    return [
+      item.name, sequence, item.scale, item.purification, item.role,
+      item.length_nt, benchCsvNumber(item.tm_c), benchCsvNumber(item.gc_pct), combined,
+    ];
+  });
+  const text = formatOligoOrderCsv(design);
+  return { design, rows, text };
+}
+
+function benchTsv() {
+  const design = benchExportDesign("TSV");
+  const lines = [OLIGO_CSV_COLUMNS.join("\t")];
+  for (const item of design.oligos) {
+    const sequence = item.role === "synthetic_rna" ? item.sequence_rna_5to3 : item.sequence_5to3;
+    const route = design.order_route;
+    const routeNote = `vendor=TSV; vector=${route.vector}; enzyme=${route.enzyme}; route=${route.strategy}`;
+    lines.push([
+      item.name, sequence, item.scale, item.purification, item.role,
+      item.length_nt, item.tm_c, item.gc_pct, `${item.notes || ""}; ${routeNote}`,
+    ].map((v) => String(v ?? "").replace(/[\t\r\n]+/g, " ")).join("\t"));
+  }
+  return lines.join("\n");
+}
+
+function benchCliCommand() {
+  const locus = document.getElementById("locus-select").value;
+  const seq = benchSequence();
+  const mode = STATE.benchMode;
+  const guideType = STATE.benchGuideType;
+  const primerOnly = !guideType;
+  const parts = ["basehub design-oligos"];
+  if (locus) parts.push(`--locus ${locus}`);
+  else parts.push(`--sequence ${seq}`);
+  parts.push("--mode", primerOnly ? "primer" : "all");
+  if (guideType) {
+    parts.push("--guide-type", guideType);
+    parts.push("--candidate-index", String(STATE.benchCandidateIndex));
+    const vector = STATE.bundle.oligo_vector_profiles.vectors[STATE.benchVector || ""];
+    if (vector?.cloning_enzyme) parts.push("--cloning-enzyme", vector.cloning_enzyme);
+    if (guideType === "sgRNA") {
+      parts.push("--position", document.getElementById("pos-input").value);
+      parts.push("--alt", document.getElementById("alt-input").value.trim().toUpperCase());
+    }
+    if (guideType === "twinPE") {
+      parts.push("--edit-start", document.getElementById("tpe-start-input").value);
+      parts.push("--edit-end", document.getElementById("tpe-end-input").value);
+      const preset = document.getElementById("tpe-preset-select").value;
+      if (preset === "bxb1_attb_38bp" || preset === "bxb1_attp_48bp") parts.push("--payload-preset", preset);
+      else if (preset === "custom") parts.push("--payload", document.getElementById("tpe-payload-input").value.trim().toUpperCase());
+    } else if (guideType === "epegRNA") {
+      const motif = document.getElementById("epeg-motif-select").value;
+      if (motif) parts.push("--epeg-motif", motif);
+    }
+    if (STATE.benchDesign?.pe3_guides || StatePe3Wanted()) parts.push("--include-pe3");
+  }
+  const span = STATE.benchSpan;
+  if (span) parts.push("--edit-start", String(span.editStart), "--edit-end", String(span.editEnd));
+  return parts.join(" ");
+}
+
+function StatePe3Wanted() {
+  return STATE.benchMode === "prime_editing" || STATE.benchMode === "twinpe";
+}
+
+function renderBenchPanel(mode, report, candidateIndex = 0) {
+  const errLine = document.getElementById("bench-error-line");
+  const summary = document.getElementById("bench-summary");
+  const warningsBox = document.getElementById("bench-warnings");
+  const tbody = document.getElementById("bench-tbody");
+  const vectorSelect = document.getElementById("bench-vector");
+  if (!errLine || !summary || !tbody || !vectorSelect) return;
+
+  STATE.benchDesign = null;
+  STATE.benchPrimers = null;
+  STATE.benchGuideType = null;
+  STATE.benchMode = mode;
+  STATE.benchCandidateIndex = candidateIndex;
+  STATE.benchSpan = null;
+  errLine.textContent = "";
+  errLine.hidden = true;
+  summary.textContent = "";
+  warningsBox.textContent = "";
+  tbody.textContent = "";
+  vectorSelect.textContent = "";
+
+  const profiles = STATE.bundle?.oligo_vector_profiles;
+  if (!profiles) {
+    errLine.textContent = "Bundled vector profiles are unavailable.";
+    errLine.hidden = false;
+    return;
+  }
+  const validVectors = Object.entries(profiles.vectors)
+    .filter(([, vector]) => OLIGO_ENZYMES.includes(vector.cloning_enzyme))
+    .map(([name]) => name);
+  for (const name of validVectors) {
+    const vector = profiles.vectors[name];
+    vectorSelect.append(el("option", { value: name, textContent: `${name} (#${vector.addgene_id}, ${vector.cloning_enzyme})` }));
+  }
+
+  const sequence = benchSequence();
+  const span = benchSpan(mode, report, candidateIndex);
+  STATE.benchSpan = span;
+  const warnings = span ? [...span.warnings] : [];
+  let guideError = null;
+  let primerError = null;
+
+  const config = benchGuideConfig(mode, report, candidateIndex, span);
+  let guideDesign = null;
+  if (config) {
+    const chosen = STATE.benchVector && validVectors.includes(STATE.benchVector) ? STATE.benchVector : benchDefaultVector(mode);
+    config.vector = chosen;
+    vectorSelect.value = chosen;
+    vectorSelect.disabled = false;
+    try {
+      guideDesign = designGuideOligos({
+        sequence,
+        guideType: config.guideType,
+        vectorProfile: config.vector,
+        profiles,
+        targetPosition: config.targetPosition,
+        alt: config.alt,
+        editStart: config.editStart,
+        editEnd: config.editEnd,
+        payload: config.payload || "",
+        payloadPreset: config.payloadPreset || null,
+        frame: document.getElementById("frame-select").value === ""
+          ? null : Number(document.getElementById("frame-select").value),
+        codingStrand: document.getElementById("coding-strand-select").value || "+",
+        editors: getCheckedEditors(),
+        candidateIndex: config.candidateIndex,
+        includePe3: config.includePe3,
+      });
+      STATE.benchDesign = guideDesign;
+      STATE.benchGuideType = config.guideType;
+      STATE.benchVector = config.vector;
+      warnings.push(...(guideDesign.warnings || []));
+    } catch (err) {
+      guideError = err.message;
+    }
+  } else {
+    vectorSelect.disabled = true;
+    vectorSelect.append(el("option", { value: "", textContent: "Primers only for this mode" }));
+  }
+
+  let primers = null;
+  if (span) {
+    try {
+      primers = designAmpliconPrimers({
+        sequence, editStart: span.editStart, editEnd: span.editEnd,
+      });
+      STATE.benchPrimers = primers;
+      warnings.push(...(primers.warnings || []));
+    } catch (err) {
+      primerError = err.message;
+    }
+  }
+
+  const guideOligos = guideDesign?.oligos || [];
+  const primerOligos = primers?.oligos || [];
+  const oligos = [...guideOligos, ...primerOligos];
+  const junctions = guideDesign?.ligation
+    ? (guideDesign.ligation.inserts || [guideDesign.ligation]).reduce((n, item) => n + (item.junction_count || 0), 0)
+    : 0;
+  const roundTrip = guideDesign?.ligation
+    ? (guideDesign.ligation.inserts || [guideDesign.ligation]).every((item) => item.reconstruction_round_trip)
+    : null;
+  const vectorName = guideDesign?.vector_profile?.name || null;
+  const vector = vectorName ? profiles.vectors[vectorName] : null;
+  const primerPairs = primers?.pairs?.length || 0;
+  const compact = primers?.compact_window_mode ? "yes (auto/requested)" : "no";
+
+  summary.append(
+    el("p", { className: "bench-in-silico-note", textContent: "In-silico bench order only — confirm vector maps, junctions, and primers before ordering." }),
+    el("p", {}, [
+      el("strong", { textContent: guideDesign ? "Guide route: " : "Primer-only route: " }),
+      guideDesign
+        ? `${guideDesign.guide_type} into ${vectorName} (#${vector?.addgene_id}, ${vector?.cloning_enzyme})`
+        : "amplicon primers from the current edit span",
+    ]),
+    el("p", {
+      textContent: `Guide rows: ${guideOligos.length} · Primer pairs: ${primerPairs} · Ligation junctions: ${junctions}` +
+        ` · Round-trip: ${roundTrip === null ? "n/a" : roundTrip ? "verified" : "failed"} · Compact primer window: ${compact}`,
+    }),
+  );
+  if (vector) {
+    summary.append(el("p", {
+      className: "bench-vector-line",
+      textContent: `Vector #${vector.addgene_id} · enzyme ${vector.cloning_enzyme} · scaffold ${profiles.scaffold.length_nt} nt · ligation provenance recorded per junction.`,
+    }));
+  }
+
+  if (guideError) {
+    errLine.textContent = `Guide design: ${guideError}`;
+    errLine.hidden = false;
+  }
+  if (primerError) {
+    errLine.textContent = `${errLine.textContent}${errLine.textContent ? " · " : ""}Primer design: ${primerError}`;
+    errLine.hidden = false;
+  }
+
+  warningsBox.append(
+    el("p", { className: "muted-note", textContent: warnings.length ? "Design warnings:" : "No design warnings." }),
+    ...warnings.map((warning) => el("p", { className: "bench-warning", textContent: warning })),
+  );
+
+  for (const item of oligos) {
+    const sequenceCell = item.role === "synthetic_rna" ? item.sequence_rna_5to3 : item.sequence_5to3;
+    const notes = item.notes || "";
+    tbody.append(el("tr", {}, [
+      el("th", { scope: "row", textContent: item.name }),
+      el("td", {}, [el("code", { className: "bench-seq", textContent: sequenceCell })]),
+      el("td", { textContent: item.role }),
+      el("td", { textContent: String(item.length_nt) }),
+      el("td", { textContent: item.tm_c === null || item.tm_c === undefined ? "—" : String(item.tm_c) }),
+      el("td", { textContent: item.gc_pct === null || item.gc_pct === undefined ? "—" : String(item.gc_pct) }),
+      el("td", {}, [el("span", { className: item.purification === "PAGE_5Phos" ? "badge warn" : "badge", textContent: item.purification })]),
+      el("td", { className: "bench-notes", textContent: notes }),
+    ]));
+  }
+  if (!oligos.length) {
+    tbody.append(el("tr", {}, [
+      el("td", { colSpan: "8", className: "muted-note", textContent: "No guide rows available for this candidate; primer rows are shown when the span permits." }),
+    ]));
   }
 }
 
@@ -1377,13 +1786,14 @@ function escapeCsvCell(val) {
   return /[",\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
 }
 
-function downloadCsv(filename, headers, rows) {
+function downloadCsv(filename, headers, rows, options = {}) {
   if (!rows || !rows.length) return;
+  const eol = options.crlf ? "\r\n" : "\n";
   const lines = [headers.map(escapeCsvCell).join(",")];
   for (const row of rows) {
     lines.push(row.map(escapeCsvCell).join(","));
   }
-  const blob = new Blob([`${lines.join("\n")}\n`], { type: "text/csv;charset=utf-8" });
+  const blob = new Blob([`${lines.join(eol)}${eol}`], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -1427,12 +1837,12 @@ function exportWorkbenchCsv() {
     if (!pairs.length) return;
     downloadCsv(
       `base-editing-hub-twinpe-${locus}.csv`,
-      ["operation", "inter_nick_distance", "overlap_length", "overlap_gc_fraction", "overlap_sequence", "peg_a_editor", "peg_a_spacer", "peg_a_pam", "peg_a_pbs", "peg_a_rtt", "peg_b_editor", "peg_b_spacer", "peg_b_pam", "peg_b_pbs", "peg_b_rtt", "warnings"],
+      ["operation", "inter_nick_distance", "overlap_length", "overlap_gc_fraction", "overlap_sequence", "peg_a_editor", "peg_a_spacer", "peg_a_pam", "peg_a_pbs", "peg_a_rtt", "peg_b_editor", "peg_b_spacer", "peg_b_pam", "peg_b_pbs", "peg_b_rtt", "warnings", "overlap_tm_c", "peg_a_pbs_tm_c", "peg_b_pbs_tm_c"],
       pairs.map((p) => [
         rep.operation, p.inter_nick_distance, p.overlap_length, p.overlap_gc_fraction, p.overlap_sequence,
         p.peg_a.editor, p.peg_a.protospacer, p.peg_a.pam, p.peg_a.pbs_sequence, p.peg_a.rtt_sequence,
         p.peg_b.editor, p.peg_b.protospacer, p.peg_b.pam, p.peg_b.pbs_sequence, p.peg_b.rtt_sequence,
-        (p.warnings || []).join("; "),
+        (p.warnings || []).join("; "), p.overlap_tm_c, p.peg_a.pbs_tm_c, p.peg_b.pbs_tm_c,
       ])
     );
     return;
@@ -1460,7 +1870,7 @@ function exportWorkbenchCsv() {
   } else if (mode === "prime_editing") {
     downloadCsv(
       `base-editing-hub-prime-${locus}.csv`,
-      ["editor", "strand", "protospacer", "pam", "nick_to_edit_nt", "pbs_sequence", "rtt_sequence", "epeg_motif", "epeg_linker", "pe3_nick_count", "silent_helper_count", "warnings"],
+      ["editor", "strand", "protospacer", "pam", "nick_to_edit_nt", "pbs_sequence", "rtt_sequence", "epeg_motif", "epeg_linker", "pe3_nick_count", "silent_helper_count", "warnings", "pbs_tm_c"],
       cands.map((c) => [
         c.editor,
         c.strand,
@@ -1474,6 +1884,7 @@ function exportWorkbenchCsv() {
         c.pe3_nick_guides.length,
         (c.silent_helper_mutations || []).length,
         (c.warnings || []).join("; "),
+        c.pbs_tm_c,
       ])
     );
   } else {
@@ -1658,7 +2069,7 @@ function renderLocusPanelTable(activateTab) {
       ? `${imp.ref_codon}(${imp.ref_aa})→${imp.alt_codon}(${imp.alt_aa}) [${imp.consequence}]`
       : "Non-coding / splice / promoter";
     const otherMods = [
-      `PE: ${row.prime_candidates}`,
+      `PE: ${row.prime_candidates ?? "—"}`,
       row.adar_rna ? `ADAR: ${row.adar_rna.triplet_context} (${row.adar_rna.preference_score.toFixed(2)})` : null,
       row.crispri_candidates !== null ? `CRISPRi: ${row.crispri_candidates}` : null,
     ].filter(Boolean).join(" · ");
@@ -1779,7 +2190,7 @@ function runBrowserBatchTriage(activateTab) {
               ? "prime"
               : "";
       const otherTxt = [
-        `PE: ${row.prime_candidates} (${row.prime_warning_free_candidates} ok${row.silent_helper_count ? `, ${row.silent_helper_count} helpers` : ""})`,
+        `PE: ${row.prime_candidates ?? "—"} (${row.prime_warning_free_candidates ?? "—"} ok${row.silent_helper_count ? `, ${row.silent_helper_count} helpers` : ""})`,
         row.adar_triplet ? `ADAR: ${row.adar_triplet}` : null,
         row.crispri_candidates !== null ? `CRISPRi: ${row.crispri_candidates}` : null,
       ]
@@ -1938,6 +2349,32 @@ async function init() {
     const mode = document.getElementById("mode-select").value;
     const locus = document.getElementById("locus-select").value || "custom";
     downloadJson(`base-editing-hub-${mode}-${locus}.json`, STATE.lastReport);
+  });
+
+  document.getElementById("bench-vector").addEventListener("change", (ev) => {
+    STATE.benchVector = ev.currentTarget.value || null;
+    renderBenchPanel(STATE.benchMode, STATE.lastReport, STATE.benchCandidateIndex);
+  });
+  document.getElementById("bench-copy-tsv").addEventListener("click", (ev) => {
+    if (!STATE.benchDesign && !STATE.benchPrimers) return;
+    copyWithFeedback(ev.currentTarget, benchTsv());
+  });
+  for (const [id, vendor, slug] of [["bench-csv-idt", "IDT", "idt"], ["bench-csv-twist", "Twist", "twist"]]) {
+    document.getElementById(id).addEventListener("click", () => {
+      const { rows } = benchCsvPayload(vendor);
+      if (!rows.length) return;
+      const locus = document.getElementById("locus-select").value || "custom";
+      downloadCsv(`base-editing-hub-bench-order-${locus}-${slug}.csv`, OLIGO_CSV_COLUMNS, rows, { crlf: true });
+    });
+  }
+  document.getElementById("bench-copy-cli").addEventListener("click", (ev) => {
+    if (!STATE.benchDesign && !STATE.benchPrimers) return;
+    copyWithFeedback(ev.currentTarget, benchCliCommand());
+  });
+  document.getElementById("bench-export-json").addEventListener("click", () => {
+    if (!STATE.benchDesign && !STATE.benchPrimers) return;
+    const locus = document.getElementById("locus-select").value || "custom";
+    downloadJson(`base-editing-hub-bench-order-${locus}.json`, benchExportDesign("IDT"));
   });
 
   for (const id of ["mod-goal", "mod-rev", "mod-delivery"]) {

@@ -653,6 +653,128 @@ input:focus, select:focus, textarea:focus {
   gap: 8px 14px;
 }
 
+/* Bench-ready oligo panel */
+.bench-card {
+  margin-top: 18px;
+  min-width: 0;
+  max-width: 100%;
+}
+.bench-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.bench-controls .field { flex: 1 1 280px; min-width: 0; max-width: 100%; }
+.bench-controls select { width: 100%; max-width: 100%; min-width: 0; }
+.bench-in-silico { margin: 0 0 3px; }
+.bench-error {
+  margin: 0 0 10px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--bystander);
+  background: var(--bystander-soft);
+  color: var(--fg);
+  font-size: 13px;
+}
+.bench-summary {
+  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+.bench-summary p { margin: 0 0 5px; }
+.bench-summary p:last-child { margin-bottom: 0; }
+.bench-in-silico-note { color: var(--muted); }
+.bench-vector-line { font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
+.bench-warnings { margin-bottom: 10px; font-size: 12px; }
+.bench-warnings p { margin: 0 0 4px; }
+.bench-warning { color: var(--bystander); }
+.bench-table-wrapper {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.bench-table {
+  width: 100%;
+  min-width: 720px;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.bench-table caption {
+  text-align: left;
+  padding: 6px 2px 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.bench-table th, .bench-table td {
+  border-bottom: 1px solid var(--border);
+  padding: 6px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+.bench-table thead th { white-space: nowrap; }
+.bench-seq {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  word-break: break-all;
+}
+.bench-notes { min-width: 200px; color: var(--muted); }
+
+/* AYBE context chips and product profile */
+.aybe-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0;
+  align-items: center;
+}
+.aybe-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+}
+.aybe-tier.is-primary { border-color: var(--accent); color: var(--accent); }
+.aybe-tier.is-minor { border-color: var(--pam); color: var(--pam); }
+.aybe-tier.is-tail, .aybe-tier.is-off_window { border-color: var(--bystander); color: var(--bystander); }
+.aybe-context.is-favored { border-color: var(--accent); color: var(--accent); }
+.aybe-context.is-intermediate { border-color: var(--pam); color: var(--pam); }
+.aybe-context.is-weak { border-color: var(--bystander); color: var(--bystander); }
+.aybe-pam-weak { border-color: var(--bystander); color: var(--bystander); }
+.aybe-product-profile { display: inline-flex; flex-wrap: wrap; gap: 5px; }
+.aybe-product {
+  padding: 2px 7px;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.aybe-product.is-c { border-color: var(--accent); }
+.aybe-product.is-g { border-color: var(--bystander); }
+.aybe-purity {
+  flex-basis: 100%;
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.aybe-purity.is-caution { color: var(--bystander); }
+.aybe-report-context { flex-basis: 100%; }
+.tm-badge { white-space: normal; }
+.tm-badge.is-danger {
+  background: var(--bystander-soft);
+  color: var(--bystander);
+  border-color: var(--bystander);
+}
+.tm-row { align-items: center; }
+
 .primary-btn {
   display: inline-flex;
   align-items: center;
@@ -1180,4 +1302,13 @@ tbody tr:hover th, tbody tr:hover td {
   .brand-eyebrow { display: none; }
   .header-inner { padding: 10px 14px; }
   .brand-title { font-size: 18px; }
+}
+
+@media (max-width: 680px) {
+  .bench-controls { flex-direction: column; align-items: stretch; }
+  .bench-controls .field { flex-basis: auto; width: 100%; }
+  .bench-actions { width: 100%; }
+  .bench-actions .subtle-btn { flex: 1 1 auto; }
+  .bench-card .stage-header { flex-direction: column; align-items: stretch; }
+  .bench-table { min-width: 680px; }
 }

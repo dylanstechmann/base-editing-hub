@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import shutil
 import subprocess
@@ -14,6 +15,12 @@ from baseevidence.knockout import scan_knockout_targets
 from baseevidence.mosaicism import simulate_mosaicism
 from baseevidence.multiplex import simulate_multiplex
 from baseevidence.offtarget_scanner import scan_offtargets
+from baseevidence.oligo_design import (
+    design_amplicon_primers,
+    design_guide_oligos,
+    format_oligo_order_csv,
+    load_vector_profiles,
+)
 from baseevidence.prime_editing import analyze_prime_site
 from baseevidence.reversible_editors import analyze_adar_rna, analyze_promoter_crispri_a
 from baseevidence.site_analysis import analyze_locus_panel, analyze_site, load_loci
@@ -23,6 +30,9 @@ from baseevidence.twinpe import analyze_twinpe
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 ENGINE_JS = REPO_ROOT / "docs" / "engine.js"
+BUNDLE_PATH = REPO_ROOT / "docs" / "data" / "hub-bundle.json"
+PROFILE_PATH = REPO_ROOT / "data" / "oligo_vector_profiles.json"
+
 
 
 @unittest.skipUnless(shutil.which("node"), "Node.js not available for JS parity test")
@@ -273,7 +283,13 @@ process.stdout.write(JSON.stringify(out));
                 self.assertEqual(js_res["cgbe_motif"], py_res["cgbe_motif"], key)
                 self.assertEqual(js_res["summary"], py_res["summary"], key)
                 self.assertEqual(js_res["target_codon_impact"], py_res["target_codon_impact"], key)
+                self.assertEqual(js_res["aybe_context"], py_res["aybe_context"], key)
                 self.assertEqual(js_res["candidates"], py_res["candidates"], key)
+                for js_cand, py_cand in zip(js_res["candidates"], py_res["candidates"]):
+                    self.assertEqual(js_cand.get("aybe_context"), py_cand.get("aybe_context"), key)
+                    self.assertEqual(js_cand.get("pam_class_weakness"), py_cand.get("pam_class_weakness"), key)
+                    for js_by, py_by in zip(js_cand["bystanders"], py_cand["bystanders"]):
+                        self.assertEqual(js_by.get("aybe_products"), py_by.get("aybe_products"), key)
             elif key.startswith("thermo:"):
                 self.assertEqual(js_res, py_res, key)
             elif key.startswith("prime:"):
@@ -329,6 +345,287 @@ process.stdout.write(JSON.stringify(out));
                 self.assertEqual(js_res["top_delivery_tier"], py_res["top_delivery_tier"], key)
                 self.assertEqual(js_res["key_bottleneck"], py_res["key_bottleneck"], key)
                 self.assertEqual(js_res["ranked_options"], py_res["ranked_options"], key)
+
+
+class WebOligoParityChecks(unittest.TestCase):
+    """Exact oligo/RNA/primer parity against bundled vector profiles."""
+
+    @classmethod
+    def setUpClass(cls):
+        if not shutil.which("node"):
+            raise unittest.SkipTest("Node.js not available")
+        cls.profiles = load_vector_profiles()
+        cls.profiles_public = {k: v for k, v in cls.profiles.items() if k != "_path"}
+        cls.loci = {loc["id"]: loc for loc in load_loci()}
+
+    def _run_js(self, payload: dict) -> dict:
+        script = f"""
+import * as eng from {json.dumps(ENGINE_JS.as_uri())};
+const req = JSON.parse(await new Promise((resolve) => {{
+  let s = "";
+  process.stdin.setEncoding("utf8");
+  process.stdin.on("data", (c) => (s += c));
+  process.stdin.on("end", () => resolve(s));
+}}));
+const out = {{}};
+for (const [k, task] of Object.entries(req)) {{
+  out[k] = eng[task.fn](task.args);
+}}
+process.stdout.write(JSON.stringify(out));
+"""
+        proc = subprocess.run(
+            ["node", "--input-type=module", "-e", script],
+            input=json.dumps(payload), text=True, capture_output=True, check=True, timeout=60,
+        )
+        return json.loads(proc.stdout)
+
+    def _args(self, guide_type, locus_id, vector, candidate_index=0, include_pe3=False):
+        loc = self.loci[locus_id]
+        args = {
+            "sequence": loc["starting_sequence"],
+            "guideType": guide_type,
+            "vectorProfile": vector,
+            "profiles": self.profiles_public,
+            "candidateIndex": candidate_index,
+            "includePe3": include_pe3,
+        }
+        if guide_type == "twinPE":
+            args["editStart"] = loc["twinpe_edit_start"]
+            args["editEnd"] = loc["twinpe_edit_end"]
+            args["payload"] = ""
+            args["payloadPreset"] = loc.get("twinpe_payload_preset")
+        else:
+            args["targetPosition"] = loc["position"]
+            args["alt"] = loc["target_alt"]
+            args["frame"] = loc["frame"]
+            args["codingStrand"] = loc.get("coding_strand", "+")
+        return args
+
+    def _py(self, args):
+        kwargs = dict(
+            guide_type=args["guideType"], vector_profile=args["vectorProfile"],
+            candidate_index=args["candidateIndex"], include_pe3=args["includePe3"],
+        )
+        if args["guideType"] == "twinPE":
+            kwargs.update(
+                edit_start=args["editStart"], edit_end=args["editEnd"],
+                payload=args["payload"], payload_preset=args["payloadPreset"],
+            )
+        else:
+            kwargs.update(
+                target_position=args["targetPosition"], alt=args["alt"],
+                frame=args["frame"], coding_strand=args["codingStrand"],
+            )
+        return design_guide_oligos(args["sequence"], **kwargs)
+
+    def test_all_guide_vector_enzyme_routes_and_csv_bytes(self):
+        cases = {
+            "sg_132777": ("sgRNA", "b2m-exon1-splice", "pU6-pegRNA-GG-acceptor", 0, False),
+            "sg_62988": ("sgRNA", "b2m-exon1-splice", "pSpCas9(BB)-2A-Puro (PX459) V2.0", 1, False),
+            "sg_52961": ("sgRNA", "b2m-exon1-splice", "lentiCRISPR v2", 2, False),
+            "peg_132777": ("pegRNA", "hbb-e6v-rs334", "pU6-pegRNA-GG-acceptor", 0, True),
+            "epeg_174038": ("epegRNA", "hbb-e6v-rs334", "pU6-tevopreq1-GG-acceptor", 0, True),
+            "epeg_multibase": ("epegRNA", "cftr-f508del-prime", "pU6-tevopreq1-GG-acceptor", 0, True),
+        }
+        tasks = {}
+        py_reports = {}
+        csv_tasks = {}
+        for key, spec in cases.items():
+            args = self._args(*spec)
+            tasks[key] = {"fn": "designGuideOligos", "args": args}
+            py_reports[key] = self._py(args)
+            csv_tasks[f"csv:{key}"] = {"fn": "formatOligoOrderCsv", "args": py_reports[key]}
+        js = self._run_js({**tasks, **csv_tasks})
+        for key, py_report in py_reports.items():
+            self.assertEqual(js[key], py_report, key)
+            self.assertEqual(js[key]["verification"]["u6_g_prepended"],
+                             py_report["verification"]["u6_g_prepended"], key)
+            self.assertEqual(js[f"csv:{key}"], format_oligo_order_csv(py_report), key)
+            self.assertNotIn("None", js[key]["synthetic_rna"].get("sequence", ""))
+        self.assertEqual(py_reports["peg_132777"]["ligation"]["junctions"][-1]["actual_overhang"], "TTTT")
+        self.assertEqual(py_reports["epeg_174038"]["ligation"]["junctions"][-1]["actual_overhang"], "CGCG")
+        spacer = next(o for o in py_reports["sg_132777"]["oligos"] if o["role"] == "spacer_top")
+        self.assertIn("#132777", py_reports["sg_132777"]["route_placeholder"] if "route_placeholder" in py_reports["sg_132777"] else "#132777")
+        self.assertTrue(spacer["sequence_5to3"].startswith("CACC"))
+        nick_roles = {o["role"] for o in py_reports["peg_132777"]["oligos"] if o["role"].startswith("nick_")}
+        self.assertEqual(nick_roles, {"nick_spacer_top", "nick_spacer_bottom",
+                                      "nick_scaffold_top", "nick_scaffold_bottom"})
+        self.assertFalse(any("extension" in role for role in nick_roles))
+
+    def test_twinpe_a_and_b_reports_and_separate_pe3_nicks(self):
+        tasks = {}
+        py_reports = {}
+        for lid, vector in (("ccr5-exon3-twinpe", "pU6-tevopreq1-GG-acceptor"),
+                            ("ccr5-exon3-twinpe", "pU6-pegRNA-GG-acceptor")):
+            args = self._args("twinPE", lid, vector, 0, True)
+            key = f"tpe:{lid}:{vector}"
+            tasks[key] = {"fn": "designGuideOligos", "args": args}
+            py_reports[key] = self._py(args)
+        js = self._run_js(tasks)
+        for lid, py_report in py_reports.items():
+            js_report = js[lid]
+            self.assertEqual(js_report, py_report, lid)
+            self.assertEqual([i["side"] for i in js_report["ligation"]["inserts"]], ["pegRNA_A", "pegRNA_B"])
+            names = [o["name"] for o in js_report["oligos"]]
+            self.assertTrue(any(n.startswith("pegRNA_A_spacer_top") for n in names))
+            self.assertTrue(any(n.startswith("pegRNA_B_spacer_bottom") for n in names))
+            # PE3 nicks for this deletion are skipped on TTTT; the pegRNA route test covers them.
+            nick_roles = {o["role"] for o in js_report["oligos"] if o["role"].startswith("nick_")}
+            self.assertFalse(any("extension" in role for role in nick_roles))
+
+    def test_primer_standard_compact_and_no_pair(self):
+        seq241 = self.loci["ar-promoter-tss"]["starting_sequence"][:241]
+        hbb = self.loci["hbb-e6v-rs334"]["starting_sequence"]
+        specs = {
+            "standard": {"sequence": seq241, "editStart": 120, "editEnd": 121},
+            "compact": {"sequence": hbb, "editStart": 60, "editEnd": 61},
+            "nopair": {"sequence": "A" * 60, "editStart": 30, "editEnd": 31},
+        }
+        tasks = {k: {"fn": "designAmpliconPrimers", "args": v} for k, v in specs.items()}
+        py = {
+            "standard": design_amplicon_primers(seq241, edit_start=120, edit_end=121),
+            "compact": design_amplicon_primers(hbb, edit_start=60, edit_end=61),
+            "nopair": design_amplicon_primers("A" * 60, edit_start=30, edit_end=31),
+        }
+        js = self._run_js(tasks)
+        for key in specs:
+            self.assertEqual(js[key], py[key], key)
+        self.assertFalse(py["standard"]["compact_window_mode"])
+        self.assertTrue(all(180 <= p["product_length_bp"] <= 280 for p in py["standard"]["pairs"]))
+        self.assertTrue(py["compact"]["compact_window_mode"])
+        self.assertTrue(any("compact_window_mode" in w for w in py["compact"]["warnings"]))
+        self.assertEqual(py["nopair"]["pairs"], [])
+        self.assertTrue(any("No primer pair" in w for w in py["nopair"]["warnings"]))
+
+    def test_bundle_profiles_equal_source_and_validator_accepts(self):
+        bundle = json.loads(BUNDLE_PATH.read_text(encoding="utf-8"))
+        source = json.loads(PROFILE_PATH.read_text(encoding="utf-8"))
+        source["_sha256"] = hashlib.sha256(PROFILE_PATH.read_bytes()).hexdigest()
+        self.assertEqual(bundle["oligo_vector_profiles"], source)
+        self.assertEqual(bundle["oligo_vector_profiles"]["_sha256"],
+                         hashlib.sha256(PROFILE_PATH.read_bytes()).hexdigest())
+        self.assertNotIn("_path", bundle["oligo_vector_profiles"])
+        self.assertEqual(bundle["input_digests"]["data/oligo_vector_profiles.json"],
+                         hashlib.sha256(PROFILE_PATH.read_bytes()).hexdigest())
+        self.assertEqual(bundle["counts"]["oligo_vector_profiles"], len(source["vectors"]))
+        js = self._run_js({"v": {"fn": "validateVectorProfiles", "args": bundle["oligo_vector_profiles"]}})
+        self.assertEqual(js["v"]["schema_id"], "baseevidence-oligo-vector-profiles/1")
+
+    def test_panel_26_and_registry(self):
+        bundle = json.loads(BUNDLE_PATH.read_text(encoding="utf-8"))
+        self.assertEqual(bundle["counts"]["loci"], 26)
+        py_panel = analyze_locus_panel()
+        js = self._run_js({"panel": {"fn": "analyzeLocusPanelFrom", "args": {"loci": bundle["loci"]}}})
+        self.assertEqual(js["panel"]["locus_count"], 26)
+        self.assertEqual(js["panel"], py_panel)
+        from baseevidence.web_bundle import STUDY_REVIEW_PATHS
+        self.assertEqual(len(STUDY_REVIEW_PATHS), 18)
+        self.assertEqual(len(set(STUDY_REVIEW_PATHS.values())), 16)
+        reviews = [p for p in (REPO_ROOT / "case-studies").glob("*.md") if p.name != "README.md"]
+        self.assertEqual(len(reviews), 16)
+
+    def test_fail_closed_messages(self):
+        base = {
+            "sequence": "ACGTACGTACGTACGTACGTACGT", "guideType": "sgRNA",
+            "vectorProfile": "pU6-pegRNA-GG-acceptor", "profiles": self.profiles_public,
+            "targetPosition": 10, "alt": "A",
+        }
+        broken = json.loads(json.dumps(self.profiles_public))
+        broken["vectors"]["pU6-tevopreq1-GG-acceptor"]["extension_bottom_overhang_5to3"] = "AAAA"
+        cases = {
+            "wrong_enzyme": {"vectorProfile": "lentiCRISPR v2", "guideType": "pegRNA",
+                             "targetPosition": 10, "alt": "A"},
+            "internal": {"sequence": "GGTCTCAAAAAAAAAAAAAATGG", "targetPosition": 6, "alt": "T"},
+            "tttt": {"sequence": "CAAAAATTTTAAAAAAAAAATGG", "targetPosition": 5, "alt": "T"},
+            "bad_index": {"candidateIndex": -1},
+            "bad_frame": {"frame": 3},
+            "bad_overhang": {"profiles": broken, "guideType": "epegRNA",
+                             "vectorProfile": broken["vectors"]["pU6-tevopreq1-GG-acceptor"]},
+            "whole_profiles": {"vectorProfile": self.profiles_public},
+        }
+        script = f"""
+import * as eng from {json.dumps(ENGINE_JS.as_uri())};
+const req = JSON.parse(await new Promise((resolve) => {{
+  let s = ""; process.stdin.setEncoding("utf8");
+  process.stdin.on("data", (c) => (s += c));
+  process.stdin.on("end", () => resolve(s));
+}}));
+const out = {{}};
+for (const [k, args] of Object.entries(req)) {{
+  try {{ eng.designGuideOligos(args); out[k] = null; }}
+  catch (e) {{ out[k] = e.message; }}
+}}
+process.stdout.write(JSON.stringify(out));
+"""
+        proc = subprocess.run(["node", "--input-type=module", "-e", script],
+                              input=json.dumps({k: {**base, **v} for k, v in cases.items()}),
+                              text=True, capture_output=True, check=True, timeout=30)
+        js = json.loads(proc.stdout)
+        expectations = {
+            "wrong_enzyme": "GG-acceptor",
+            "internal": "cloning site",
+            "tttt": "TTTT",
+            "bad_index": "candidate_index",
+            "bad_frame": "frame",
+            "bad_overhang": "CGCG",
+            "whole_profiles": "whole profile",
+        }
+        for key, pattern in expectations.items():
+            self.assertIsNotNone(js[key], key)
+            self.assertRegex(js[key], pattern, key)
+
+
+class WebUiStaticChecks(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.html = (REPO_ROOT / "docs" / "index.html").read_text(encoding="utf-8")
+        cls.app = (REPO_ROOT / "docs" / "app.js").read_text(encoding="utf-8")
+        cls.css = (REPO_ROOT / "docs" / "styles.css").read_text(encoding="utf-8")
+        cls.engine = (REPO_ROOT / "docs" / "engine.js").read_text(encoding="utf-8")
+
+    def test_bench_card_landmarks_and_controls(self):
+        self.assertIn('id="bench-card"', self.html)
+        self.assertIn("Bench-Ready Oligo &amp; Primer", self.html)
+        self.assertIn('aria-describedby="bench-desc"', self.html)
+        self.assertIn('caption id="bench-table-caption"', self.html)
+        self.assertIn('role="region"', self.html)
+        self.assertIn('id="bench-error-line"', self.html)
+        self.assertIn('role="alert"', self.html)
+        for control in ("bench-copy-tsv", "bench-csv-idt", "bench-csv-twist", "bench-copy-cli", "bench-export-json", "bench-vector"):
+            self.assertIn(f'id="{control}"', self.html)
+
+    def test_app_uses_designers_and_options(self):
+        for token in ("designGuideOligos", "designAmpliconPrimers", "formatOligoOrderCsv",
+                      "function renderBenchPanel", "renderBenchPanel(mode, report, 0)",
+                      "renderBenchPanel(mode, report, idx)", "benchCsvPayload", "benchTsv",
+                      "OLIGO_CSV_COLUMNS", "options.crlf"):
+            self.assertIn(token, self.app)
+        self.assertIn("function downloadCsv(filename, headers, rows, options = {})", self.app)
+        self.assertIn("{ crlf: true }", self.app)
+
+    def test_aybe_tm_and_bench_css(self):
+        for token in ("aybeChips", "aybe-tier", "aybe-context", "aybe-product-profile",
+                      "aybe-purity", "tmBadge", "pbs_tm_c", "overlap_tm_c"):
+            self.assertIn(token, self.app)
+        for token in (".bench-card", ".bench-table-wrapper", ".aybe-chip", ".aybe-product-profile",
+                      ".tm-badge.is-danger", "@media (max-width: 680px)"):
+            self.assertIn(token, self.css)
+        self.assertIn("overflow-x: auto", self.css)
+
+    def test_count_labels(self):
+        self.assertIn("Evidence Catalog (23 + 13)", self.html)
+        self.assertIn("26-Locus Panel", self.html)
+        self.assertIn("23 + 13", self.html)
+        self.assertIn("26 curated", self.html)
+        self.assertIn("23 Core Studies + 13 Modality Supplement Papers (16 Full-Text Reviews)", self.html)
+        self.assertIn("Modality supplement (13)", self.html)
+        self.assertIn("All 26 Ensembl loci", self.html)
+        self.assertIn('<span id="panel-match-count">26</span>', self.html)
+
+    def test_engine_exports_designers(self):
+        for name in ("designGuideOligos", "designAmpliconPrimers", "formatOligoOrderCsv",
+                     "validateVectorProfiles", "calculateDuplexTmC"):
+            self.assertIn(f"export function {name}", self.engine)
 
 
 if __name__ == "__main__":

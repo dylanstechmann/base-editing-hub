@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from baseevidence.audit import load
+from baseevidence.oligo_design import load_vector_profiles
 from baseevidence.site_analysis import EDITOR_PRESETS
 
 BUNDLE_SCHEMA_ID = "baseevidence-web-bundle/1"
@@ -267,12 +268,17 @@ def build_web_bundle(repo_root: str | Path | None = None) -> dict[str, Any]:
     loci_path = root / "data" / "loci.json"
     plant_path = root / "data" / "plant_addendum.json"
     mod_supp_path = root / "data" / "modalities_supplement.json"
+    vector_profiles_path = root / "data" / "oligo_vector_profiles.json"
 
     studies_doc, _ = load(studies_path)
     outcomes_doc, _ = load(outcomes_path)
     loci_doc, _ = load(loci_path)
     plant_doc, _ = load(plant_path)
     mod_supp_doc, _ = load(mod_supp_path)
+    vector_profiles = load_vector_profiles(vector_profiles_path)
+    vector_profiles_public = {k: v for k, v in vector_profiles.items() if k != "_path"}
+    for vector in vector_profiles_public["vectors"].values():
+        vector.pop("_left_overhang", None)
 
     obs_by_study: dict[str, list[dict[str, Any]]] = {}
     for obs in outcomes_doc["observations"]:
@@ -343,6 +349,7 @@ def build_web_bundle(repo_root: str | Path | None = None) -> dict[str, Any]:
             "data/loci.json": _sha256_file(loci_path),
             "data/modalities_supplement.json": _sha256_file(mod_supp_path),
             "data/plant_addendum.json": _sha256_file(plant_path),
+            "data/oligo_vector_profiles.json": _sha256_file(vector_profiles_path),
         },
         "ensembl_release": loci_doc.get("ensembl_release"),
         "assembly": loci_doc.get("assembly"),
@@ -354,8 +361,10 @@ def build_web_bundle(repo_root: str | Path | None = None) -> dict[str, Any]:
             "undocumented_denominators": sum(1 for o in observations_compact if o["n_independent_units"] is None),
             "loci": len(loci_doc["loci"]),
             "plant_errata_records": len(plant_doc.get("corrections", plant_doc.get("errata", []))),
+            "oligo_vector_profiles": len(vector_profiles["vectors"]),
         },
         "editor_presets": presets_out,
+        "oligo_vector_profiles": vector_profiles_public,
         "loci": loci_doc["loci"],
         "modalities": MODALITY_MATRIX,
         "modality_supplement_studies": [
