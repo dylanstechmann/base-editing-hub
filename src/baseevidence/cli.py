@@ -12,6 +12,7 @@ from baseevidence.correction import correction
 from baseevidence.coverage_audit import build_coverage_audit
 from baseevidence.delivery import DELIVERY_MODALITIES, DELIVERY_TISSUES, compare_delivery
 from baseevidence.fetch import write_receipt
+from baseevidence.knockout import scan_knockout_targets
 from baseevidence.mosaicism import simulate_mosaicism
 from baseevidence.multiplex import simulate_multiplex
 from baseevidence.offtarget_scanner import load_fasta, scan_offtargets
@@ -65,6 +66,7 @@ from baseevidence.settlement_multisite import (
 )
 from baseevidence.site_analysis import EDITOR_PRESETS, analyze_locus_panel, analyze_site, get_locus, load_loci
 from baseevidence.strategy import recommend_strategy
+from baseevidence.twinpe import TWINPE_PAYLOAD_PRESETS, analyze_twinpe
 from baseevidence.variants import variant_batch_report
 from baseevidence.web_bundle import audit_modalities_supplement, check_web_bundle, write_web_bundle
 
@@ -243,6 +245,35 @@ def main(argv=None):
     batch_cmd.add_argument("--json", action="store_true", help="Emit full machine-readable JSON batch report")
     batch_cmd.add_argument("--out", default=None, help="Optional append-only destination JSON file path")
     batch_cmd.add_argument("--csv-out", default=None, help="Optional append-only destination RFC-4180 CSV file path")
+
+    ko_cmd = actions.add_parser(
+        "scan-knockout",
+        help="Whole-sequence de novo base-editing knockout scanner (iSTOP premature stops & canonical splice-site disruption)",
+    )
+    ko_cmd.add_argument("--locus", default=None, help="Curated Ensembl locus ID from data/loci.json")
+    ko_cmd.add_argument("--sequence", default=None, help="Forward-strand DNA sequence")
+    ko_cmd.add_argument("--frame", type=int, choices=(0, 1, 2), default=None, help="0-based reading frame offset (auto-loaded with --locus; defaults to 0 for custom sequence)")
+    ko_cmd.add_argument("--coding-strand", choices=("+", "-"), default=None, help="Coding strand ('+' or '-')")
+    ko_cmd.add_argument("--editors", nargs="+", default=None, choices=sorted(EDITOR_PRESETS))
+    ko_cmd.add_argument("--no-splice", action="store_true", help="Disable putative canonical GT/AG splice-motif scanning")
+    ko_cmd.add_argument("--json", action="store_true", help="Emit full machine-readable JSON report")
+    ko_cmd.add_argument("--out", default=None, help="Optional append-only destination JSON file path")
+
+    tpe_cmd = actions.add_parser(
+        "analyze-twinpe",
+        help="Paired-flap twinPE designer for programmable deletions, replacements, and Bxb1 attB/attP recombinase landing pads",
+    )
+    tpe_cmd.add_argument("--locus", default=None, help="Curated Ensembl locus ID from data/loci.json")
+    tpe_cmd.add_argument("--sequence", default=None, help="Forward-strand DNA sequence")
+    tpe_cmd.add_argument("--edit-start", required=True, type=int, help="1-based start of forward-strand span to replace/delete")
+    tpe_cmd.add_argument("--edit-end", required=True, type=int, help="1-based inclusive end of forward-strand span to replace/delete")
+    tpe_cmd.add_argument("--payload", default="", help="Replacement DNA payload (empty string '' for deletion)")
+    tpe_cmd.add_argument("--payload-preset", choices=sorted(TWINPE_PAYLOAD_PRESETS), default=None, help="Built-in Bxb1 attB/attP recombinase landing-pad preset")
+    tpe_cmd.add_argument("--editors", nargs="+", default=("spcas9_ngg", "spg_ngn"), choices=sorted(EDITOR_PRESETS))
+    tpe_cmd.add_argument("--pbs-length", type=int, default=13)
+    tpe_cmd.add_argument("--overlap-length", type=int, default=20)
+    tpe_cmd.add_argument("--epeg-motif", choices=("none", "tevopreQ1", "mpknot"), default="tevopreQ1")
+    tpe_cmd.add_argument("--out", default=None, help="Optional append-only destination JSON file path")
 
     loci_cmd = actions.add_parser("list-loci", help="List curated GRCh38 benchmark loci from data/loci.json")
     loci_cmd.add_argument("--track", default=None, help="Filter by sibling repository slug (e.g., anagen, reversible-iris-color-change)")
@@ -722,6 +753,85 @@ def main(argv=None):
                         f"{row['id']:26s} {row['chemistry']:12s} {row['recommended_modality']:20s} "
                         f"{row['top_delivery_vehicle']:26s} {be_txt:8s} {pe_txt:8s}"
                     )
+            return 0
+        if args.command == "scan-knockout":
+            locus_meta = None
+            if args.locus is not None:
+                loc = get_locus(args.locus)
+                seq_val = args.sequence if args.sequence is not None else loc["starting_sequence"]
+                frame_val = args.frame if args.frame is not None else loc.get("frame")
+                cs_val = args.coding_strand if args.coding_strand is not None else loc.get("coding_strand", "+")
+                locus_meta = {"id": loc["id"], "label": loc["label"], "genomic_coordinate": f"chr{loc['chromosome']}:{loc['target_genomic_pos']}"}
+            else:
+                if args.sequence is None:
+                    raise ValueError("Provide either --locus or --sequence")
+                seq_val = args.sequence
+                frame_val = 0 if args.frame is None else args.frame
+                cs_val = "+" if args.coding_strand is None else args.coding_strand
+            report = scan_knockout_targets(
+                seq_val,
+                frame=frame_val,
+                coding_strand=cs_val,
+                editors=args.editors,
+                include_splice_motifs=not args.no_splice,
+            )
+            if locus_meta is not None:
+                report["locus"] = locus_meta
+            encoded = (json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
+            if args.out is not None:
+                target = Path(args.out)
+                if target.exists():
+                    raise ValueError(f"Output path already exists: {target}")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(encoded)
+            if args.json:
+                print(encoded.decode("utf-8"), end="")
+            else:
+                label = locus_meta["id"] if locus_meta else "custom-sequence"
+                sm = report["summary"]
+                print(
+                    f"Knockout scan ({label}): {sm['total_targetable_sites']} targetable site(s) "
+                    f"({sm['istop_sites']} iSTOP, {sm['splice_donor_sites']} donor, {sm['splice_acceptor_sites']} acceptor; {sm['zero_bystander_sites']} zero-bystander)"
+                )
+                for t in report["targets"][:20]:
+                    nmd = " [NMD-CAUTION]" if t["nmd_escape_caution"] else ""
+                    print(
+                        f"- pos {t['forward_position']:<4d} {t['ref_base']}>{t['alt_base']} [{t['mechanism']:15s}] "
+                        f"{t['codon_change']:24s} {t['best_editor']:18s} {t['best_protospacer']}[{t['best_pam']}] "
+                        f"({t['zero_bystander_candidates']}/{t['total_candidates']} 0-bys){nmd}"
+                    )
+            return 0
+        if args.command == "analyze-twinpe":
+            locus_meta = None
+            if args.locus is not None:
+                loc = get_locus(args.locus)
+                seq_val = args.sequence if args.sequence is not None else loc["starting_sequence"]
+                locus_meta = {"id": loc["id"], "label": loc["label"], "genomic_coordinate": f"chr{loc['chromosome']}:{loc['target_genomic_pos']}"}
+            else:
+                if args.sequence is None:
+                    raise ValueError("Provide either --locus or --sequence")
+                seq_val = args.sequence
+            report = analyze_twinpe(
+                seq_val,
+                edit_start=args.edit_start,
+                edit_end=args.edit_end,
+                payload=args.payload,
+                payload_preset=args.payload_preset,
+                editors=args.editors,
+                pbs_length=args.pbs_length,
+                overlap_length=args.overlap_length,
+                epeg_motif=None if args.epeg_motif == "none" else args.epeg_motif,
+            )
+            if locus_meta is not None:
+                report["locus"] = locus_meta
+            encoded = (json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
+            if args.out is not None:
+                target = Path(args.out)
+                if target.exists():
+                    raise ValueError(f"Output path already exists: {target}")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(encoded)
+            print(encoded.decode("utf-8"), end="")
             return 0
         if args.command == "list-loci":
             loci = load_loci()

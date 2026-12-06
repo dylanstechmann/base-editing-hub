@@ -71,12 +71,30 @@
       "pmid": "34385461",
       "pubmed_url": "https://pubmed.ncbi.nlm.nih.gov/34385461/",
       "title": "Optimization of C-to-G base editors with sequence context preference predictable by machine learning methods"
+    },
+    {
+      "doi": "10.1038/s41587-021-01133-w",
+      "id": "twinpe-anzalone-2022",
+      "is_open_access": true,
+      "pmcid": "PMC9117393",
+      "pmid": "34887556",
+      "pubmed_url": "https://pubmed.ncbi.nlm.nih.gov/34887556/",
+      "title": "Programmable deletion, replacement, integration and inversion of large DNA sequences with twin prime editing"
+    },
+    {
+      "doi": "10.1038/s41467-019-13007-6",
+      "id": "multiplex-tcell-webber-2019",
+      "is_open_access": true,
+      "pmcid": "PMC6864045",
+      "pmid": "31745080",
+      "pubmed_url": "https://pubmed.ncbi.nlm.nih.gov/31745080/",
+      "title": "Highly efficient multiplex human T cell engineering without double-strand breaks using Cas9 base editors"
     }
   ],
-  "query_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?format=json&resultType=core&pageSize=25&query=EXT_ID%3A33838111%20OR%20EXT_ID%3A31308540%20OR%20EXT_ID%3A35021064%20OR%20EXT_ID%3A33125898%20OR%20EXT_ID%3A32217751%20OR%20EXT_ID%3A34608327%20OR%20EXT_ID%3A34653350%20OR%20EXT_ID%3A34385461",
-  "response_bytes": 102017,
-  "response_sha256": "4997611d7460d30eb43ce2634b5c645b369ce3684847c32676f5cb155bbe5b39",
-  "retrieved_at_utc": "2026-12-06T08:37:39Z",
+  "query_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?format=json&resultType=core&pageSize=25&query=EXT_ID%3A33838111%20OR%20EXT_ID%3A31308540%20OR%20EXT_ID%3A35021064%20OR%20EXT_ID%3A33125898%20OR%20EXT_ID%3A32217751%20OR%20EXT_ID%3A34608327%20OR%20EXT_ID%3A34653350%20OR%20EXT_ID%3A34385461%20OR%20EXT_ID%3A34887556%20OR%20EXT_ID%3A31745080",
+  "response_bytes": 124941,
+  "response_sha256": "97b93002d9c2380eee28976b250bf1c8d52fffd8b9d679c156039d3ddb0f8a13",
+  "retrieved_at_utc": "2026-12-06T15:39:41Z",
   "schema_id": "baseevidence-modalities-provenance/1",
   "source": "Europe PMC REST API (ebi.ac.uk)"
 }

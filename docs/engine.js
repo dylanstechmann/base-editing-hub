@@ -1464,9 +1464,9 @@ export function inferDefaultTissue(locus) {
   if (repos.has("rural-florida-agriculture") || repos.has("habitat-resource-sandbox")) return "plant_protoplast";
   if (repos.has("reversible-iris-color-change")) return "iris_stroma";
   if (["ar-promoter-tss", "dkk1-promoter-tss", "srd5a2-exon1-splice"].includes(lid)) return "dermal_papilla_hair";
-  if (["pcsk9-exon1-splice", "apoc3-ivs2-splice"].includes(lid)) return "liver";
+  if (["pcsk9-exon1-splice", "apoc3-ivs2-splice", "angptl3-q135-istop", "pah-r408w-prime"].includes(lid)) return "liver";
   if (lid === "kcnj13-c158g-a") return "retina_rpe";
-  if (["b2m-exon1-splice", "ciita-exon3-splice", "col7a1-c5047c-t", "hbg1-promoter-bcl11a"].includes(lid)) return "ex_vivo_cells";
+  if (["b2m-exon1-splice", "ciita-exon3-splice", "trac-exon1-splice", "col7a1-c5047c-t", "hbg1-promoter-bcl11a"].includes(lid)) return "ex_vivo_cells";
   if (repos.has("artificial-womb-models")) return "preimplantation_embryo";
   return "ex_vivo_cells";
 }
@@ -1827,5 +1827,546 @@ export function runBatchTriage({
       counts_by_delivery_tier: Object.fromEntries(Object.entries(countsByTier).sort(([a], [b]) => (a < b ? -1 : 1))),
     },
     results,
+  };
+}
+
+const DEFAULT_KNOCKOUT_EDITORS = [
+  "spcas9_ngg",
+  "spcas9_ye1_cbe",
+  "spcas9_abe8e_y149v",
+  "spg_ngn",
+  "spry_nrn",
+  "sacas9_nngrrt",
+];
+
+const ISTOP_CODON_RULES = {
+  CAA: [[0, "T", "TAA", "Q"]],
+  CAG: [[0, "T", "TAG", "Q"]],
+  CGA: [[0, "T", "TGA", "R"]],
+  TGG: [
+    [1, "A", "TAG", "W"],
+    [2, "A", "TGA", "W"],
+  ],
+};
+
+export function scanKnockoutTargets({
+  sequence,
+  frame = 0,
+  codingStrand = "+",
+  editors = null,
+  includeSpliceMotifs = true,
+  spliceDonorPositions = null,
+  spliceAcceptorPositions = null,
+}) {
+  const seq = normalizeDna(sequence);
+  if (seq.length < 25) throw new Error("sequence must be at least 25 nt for PAM/window scanning");
+  if (frame !== null && frame !== undefined && ![0, 1, 2].includes(frame)) {
+    throw new Error("frame must be 0, 1, 2, or null");
+  }
+  if (codingStrand !== "+" && codingStrand !== "-") {
+    throw new Error("codingStrand must be '+' or '-'");
+  }
+  const editorList = editors ? [...editors] : [...DEFAULT_KNOCKOUT_EDITORS];
+  if (!editorList.length) throw new Error("editors cannot be empty");
+  for (const name of editorList) {
+    if (!EDITOR_PRESETS[name]) throw new Error(`Unknown editor preset: ${name}`);
+  }
+
+  const seqLen = seq.length;
+  const codingSeq = codingStrand === "+" ? seq : reverseComplement(seq);
+  const rawSpecs = [];
+
+  if (frame !== null && frame !== undefined) {
+    const totalCodons = Math.max(1, Math.floor((seqLen - frame) / 3));
+    for (let codonIdx = 0; codonIdx < totalCodons; codonIdx += 1) {
+      const cStart = frame + codonIdx * 3;
+      const codon = codingSeq.slice(cStart, cStart + 3);
+      if (codon.length < 3) break;
+      const rules = ISTOP_CODON_RULES[codon];
+      if (!rules) continue;
+      const cdsFrac = roundTo((codonIdx + 1) / totalCodons, 4);
+      const nmdCaution = cdsFrac > 0.9;
+      for (const [offset, codingAlt, stopCodon, refAa] of rules) {
+        const codingPos = cStart + offset + 1;
+        const fwdPos = codingStrand === "+" ? codingPos : seqLen - codingPos + 1;
+        const fwdAlt = codingStrand === "+" ? codingAlt : COMPLEMENT[codingAlt];
+        rawSpecs.push({
+          mechanism: "istop_nonsense",
+          forward_position: fwdPos,
+          ref_base: seq[fwdPos - 1],
+          alt_base: fwdAlt,
+          codon_change: `${codon}(${refAa})->${stopCodon}(*)`,
+          codon_index_1based: codonIdx + 1,
+          cds_fraction: cdsFrac,
+          nmd_escape_caution: nmdCaution,
+          splice_motif_status: null,
+        });
+      }
+    }
+  }
+
+  const addDonor = (fwdG, fwdT, status) => {
+    if (fwdG >= 1 && fwdG <= seqLen) {
+      rawSpecs.push({
+        mechanism: "splice_donor",
+        forward_position: fwdG,
+        ref_base: seq[fwdG - 1],
+        alt_base: codingStrand === "+" ? "A" : "T",
+        codon_change: "GT->AT (donor G CBE)",
+        codon_index_1based: null,
+        cds_fraction: roundTo(codingStrand === "+" ? fwdG / seqLen : (seqLen - fwdG + 1) / seqLen, 4),
+        nmd_escape_caution: false,
+        splice_motif_status: status,
+      });
+    }
+    if (fwdT >= 1 && fwdT <= seqLen) {
+      rawSpecs.push({
+        mechanism: "splice_donor",
+        forward_position: fwdT,
+        ref_base: seq[fwdT - 1],
+        alt_base: codingStrand === "+" ? "C" : "G",
+        codon_change: "GT->GC (donor T ABE)",
+        codon_index_1based: null,
+        cds_fraction: roundTo(codingStrand === "+" ? fwdT / seqLen : (seqLen - fwdT + 1) / seqLen, 4),
+        nmd_escape_caution: false,
+        splice_motif_status: status,
+      });
+    }
+  };
+
+  const addAcceptor = (fwdA, fwdG, status) => {
+    if (fwdA >= 1 && fwdA <= seqLen) {
+      rawSpecs.push({
+        mechanism: "splice_acceptor",
+        forward_position: fwdA,
+        ref_base: seq[fwdA - 1],
+        alt_base: codingStrand === "+" ? "G" : "C",
+        codon_change: "AG->GG (acceptor A ABE)",
+        codon_index_1based: null,
+        cds_fraction: roundTo(codingStrand === "+" ? fwdA / seqLen : (seqLen - fwdA + 1) / seqLen, 4),
+        nmd_escape_caution: false,
+        splice_motif_status: status,
+      });
+    }
+    if (fwdG >= 1 && fwdG <= seqLen) {
+      rawSpecs.push({
+        mechanism: "splice_acceptor",
+        forward_position: fwdG,
+        ref_base: seq[fwdG - 1],
+        alt_base: codingStrand === "+" ? "A" : "T",
+        codon_change: "AG->AA (acceptor G CBE)",
+        codon_index_1based: null,
+        cds_fraction: roundTo(codingStrand === "+" ? fwdG / seqLen : (seqLen - fwdG + 1) / seqLen, 4),
+        nmd_escape_caution: false,
+        splice_motif_status: status,
+      });
+    }
+  };
+
+  const hasExplicitSplice = (spliceDonorPositions && spliceDonorPositions.length) || (spliceAcceptorPositions && spliceAcceptorPositions.length);
+  if (spliceDonorPositions) {
+    for (const pos of spliceDonorPositions) {
+      if (codingStrand === "+") {
+        if (seq.slice(pos - 1, pos + 1) !== "GT") throw new Error(`Expected '+'-strand GT splice donor at position ${pos}`);
+        addDonor(pos, pos + 1, "annotated_junction");
+      } else if (pos - 1 >= 1 && seq.slice(pos - 2, pos) === "AC") {
+        addDonor(pos, pos - 1, "annotated_junction");
+      } else if (pos + 1 <= seqLen && seq.slice(pos - 1, pos + 1) === "AC") {
+        addDonor(pos + 1, pos, "annotated_junction");
+      } else {
+        throw new Error(`Expected '-'-strand GT (forward AC) splice donor at position ${pos}`);
+      }
+    }
+  }
+  if (spliceAcceptorPositions) {
+    for (const pos of spliceAcceptorPositions) {
+      if (codingStrand === "+") {
+        if (seq.slice(pos - 1, pos + 1) !== "AG") throw new Error(`Expected '+'-strand AG splice acceptor at position ${pos}`);
+        addAcceptor(pos, pos + 1, "annotated_junction");
+      } else if (pos - 1 >= 1 && seq.slice(pos - 2, pos) === "CT") {
+        addAcceptor(pos, pos - 1, "annotated_junction");
+      } else if (pos + 1 <= seqLen && seq.slice(pos - 1, pos + 1) === "CT") {
+        addAcceptor(pos + 1, pos, "annotated_junction");
+      } else {
+        throw new Error(`Expected '-'-strand AG (forward CT) splice acceptor at position ${pos}`);
+      }
+    }
+  }
+  if (includeSpliceMotifs && !hasExplicitSplice) {
+    for (let i = 2; i < seqLen - 3; i += 1) {
+      if (codingSeq.slice(i, i + 2) === "GT" && codingSeq[i - 1] === "G" && (codingSeq[i + 2] === "A" || codingSeq[i + 2] === "G")) {
+        const gPos = i + 1;
+        const tPos = i + 2;
+        if (codingStrand === "+") addDonor(gPos, tPos, "putative_consensus_motif");
+        else addDonor(seqLen - gPos + 1, seqLen - tPos + 1, "putative_consensus_motif");
+      }
+      if (codingSeq.slice(i, i + 2) === "AG" && (codingSeq[i - 1] === "C" || codingSeq[i - 1] === "T") && codingSeq[i + 2] === "G") {
+        const aPos = i + 1;
+        const gPos = i + 2;
+        if (codingStrand === "+") addAcceptor(aPos, gPos, "putative_consensus_motif");
+        else addAcceptor(seqLen - aPos + 1, seqLen - gPos + 1, "putative_consensus_motif");
+      }
+    }
+  }
+
+  const seen = new Set();
+  const targets = [];
+  for (const spec of rawSpecs) {
+    const key = `${spec.mechanism}|${spec.forward_position}|${spec.alt_base}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const siteRep = analyzeSite({
+      sequence: seq,
+      position: spec.forward_position,
+      alt: spec.alt_base,
+      editors: editorList,
+      frame: spec.mechanism === "istop_nonsense" ? frame : null,
+      codingStrand,
+    });
+    const totalC = siteRep.summary.total_candidates;
+    if (totalC === 0) continue;
+    const best = siteRep.candidates[0];
+    targets.push({
+      mechanism: spec.mechanism,
+      chemistry: siteRep.chemistry,
+      forward_position: spec.forward_position,
+      ref_base: spec.ref_base,
+      alt_base: spec.alt_base,
+      codon_change: spec.codon_change,
+      codon_index_1based: spec.codon_index_1based,
+      cds_fraction: spec.cds_fraction,
+      nmd_escape_caution: spec.nmd_escape_caution,
+      splice_motif_status: spec.splice_motif_status,
+      total_candidates: totalC,
+      zero_bystander_candidates: siteRep.summary.zero_bystander_candidates,
+      best_editor: best.editor,
+      best_cas_scaffold: best.cas_scaffold,
+      best_strand: best.strand,
+      best_protospacer: best.protospacer,
+      best_pam: best.pam,
+      best_pam_pattern: best.pam_pattern,
+      best_window_position: best.target_window_position,
+      best_bystander_count: best.bystander_count,
+      best_protospacer_forward_span: best.protospacer_forward_span,
+      best_pam_forward_span: best.pam_forward_span,
+    });
+  }
+
+  const mechRank = { istop_nonsense: 0, splice_donor: 1, splice_acceptor: 2 };
+  targets.sort((a, b) => {
+    const za = a.zero_bystander_candidates > 0 ? 0 : 1;
+    const zb = b.zero_bystander_candidates > 0 ? 0 : 1;
+    if (za !== zb) return za - zb;
+    const na = a.nmd_escape_caution ? 1 : 0;
+    const nb = b.nmd_escape_caution ? 1 : 0;
+    if (na !== nb) return na - nb;
+    if (mechRank[a.mechanism] !== mechRank[b.mechanism]) return mechRank[a.mechanism] - mechRank[b.mechanism];
+    if (a.cds_fraction !== b.cds_fraction) return a.cds_fraction - b.cds_fraction;
+    if (a.forward_position !== b.forward_position) return a.forward_position - b.forward_position;
+    return a.alt_base < b.alt_base ? -1 : a.alt_base > b.alt_base ? 1 : 0;
+  });
+
+  return {
+    schema_id: "baseevidence-knockout-scan/1",
+    in_silico_only: true,
+    sequence_length: seqLen,
+    frame,
+    coding_strand: codingStrand,
+    editors_checked: editorList,
+    targets,
+    summary: {
+      total_targetable_sites: targets.length,
+      istop_sites: targets.filter((t) => t.mechanism === "istop_nonsense").length,
+      splice_donor_sites: targets.filter((t) => t.mechanism === "splice_donor").length,
+      splice_acceptor_sites: targets.filter((t) => t.mechanism === "splice_acceptor").length,
+      zero_bystander_sites: targets.filter((t) => t.zero_bystander_candidates > 0).length,
+    },
+  };
+}
+
+export const TWINPE_PAYLOAD_PRESETS = {
+  bxb1_attb_38bp: {
+    label: "Bxb1 attB minimal landing pad (38 bp)",
+    sequence: "GGCTTGTCGACGACGGCGGTCTCCGTCGTCAGGATCAT",
+    reference: "Anzalone et al., Nat Biotechnol 2022 (PMC9117393)",
+  },
+  bxb1_attp_48bp: {
+    label: "Bxb1 attP minimal landing pad (48 bp)",
+    sequence: "GTGGTTTGTCTGGTCAACCACCGCGGTCTCAGTGGTGTACGGTACAAA",
+    reference: "Anzalone et al., Nat Biotechnol 2022 (PMC9117393)",
+  },
+};
+
+function buildTwinPeSide({
+  editorName, casScaffold, strand, protospacer, pam, pamPattern,
+  protoFwdSpan, pamFwdSpan, nickFwdPos, pbsSequence, rttSequence, epegMotif,
+}) {
+  const pbsGc = gcFraction(pbsSequence);
+  const rttStartsWithC = rttSequence.length > 0 && rttSequence[0] === "C";
+  const ext3p = rttSequence + pbsSequence;
+  const warnings = [];
+  if (rttStartsWithC) warnings.push(`pegRNA(${strand}) RTT starts with 5'-C (scaffold G81 pairing risk).`);
+  if (pbsGc < 0.35 || pbsGc > 0.65) warnings.push(`pegRNA(${strand}) PBS GC (${pbsGc.toFixed(2)}) outside 0.35-0.65.`);
+  if (protospacer.includes("TTTT") || ext3p.includes("TTTT")) {
+    warnings.push(`pegRNA(${strand}) contains TTTT Pol III terminator motif.`);
+  }
+  const side = {
+    editor: editorName,
+    cas_scaffold: casScaffold,
+    strand,
+    protospacer,
+    pam,
+    pam_pattern: pamPattern,
+    protospacer_forward_span: protoFwdSpan,
+    pam_forward_span: pamFwdSpan,
+    nick_forward_position: nickFwdPos,
+    pbs_length: pbsSequence.length,
+    pbs_sequence: pbsSequence,
+    pbs_gc_fraction: pbsGc,
+    rtt_length: rttSequence.length,
+    rtt_sequence: rttSequence,
+    extension_3p_sequence: ext3p,
+    rtt_starts_with_c: rttStartsWithC,
+  };
+  if (epegMotif !== null && epegMotif !== undefined) {
+    const motifSeq = EPEG_MOTIFS[epegMotif];
+    const [linker, pbsMm, spMm] = selectEpegLinker(pbsSequence, protospacer, motifSeq);
+    const fullExt = ext3p + linker + motifSeq;
+    side.epeg_motif = epegMotif;
+    side.epeg_linker = linker;
+    side.epeg_linker_pbs_max_match = pbsMm;
+    side.epeg_linker_spacer_max_match = spMm;
+    side.epeg_extension_length = fullExt.length;
+    side.epeg_synthesis_caution = fullExt.length > 75;
+    if (fullExt.length > 75) {
+      warnings.push(`pegRNA(${strand}) 3' epegRNA extension (${fullExt.length} nt) exceeds 75 nt synthesis caution threshold.`);
+    }
+  }
+  return [side, warnings];
+}
+
+export function analyzeTwinPe({
+  sequence,
+  editStart,
+  editEnd,
+  payload = "",
+  payloadPreset = null,
+  editors = ["spcas9_ngg", "spg_ngn"],
+  pbsLength = 13,
+  overlapLength = 20,
+  minNickDistance = 25,
+  maxNickDistance = 200,
+  epegMotif = "tevopreQ1",
+  maxCandidates = 30,
+}) {
+  const seq = normalizeDna(sequence);
+  const seqLen = seq.length;
+  if (!Number.isInteger(editStart) || !Number.isInteger(editEnd) || editStart < 1 || editEnd < editStart || editEnd > seqLen) {
+    throw new Error(`Require 1 <= editStart (${editStart}) <= editEnd (${editEnd}) <= sequence length (${seqLen})`);
+  }
+  if (!Number.isInteger(pbsLength) || pbsLength < 8 || pbsLength > 20) throw new Error("pbsLength must be 8..20");
+  if (!Number.isInteger(overlapLength) || overlapLength < 12 || overlapLength > 45) throw new Error("overlapLength must be 12..45");
+  if (epegMotif !== null && epegMotif !== undefined && !EPEG_MOTIFS[epegMotif]) {
+    throw new Error(`Unknown epegMotif: ${epegMotif}`);
+  }
+
+  let payloadClean;
+  if (payloadPreset !== null && payloadPreset !== undefined && payloadPreset !== "") {
+    if (!TWINPE_PAYLOAD_PRESETS[payloadPreset]) throw new Error(`Unknown payloadPreset: ${payloadPreset}`);
+    payloadClean = TWINPE_PAYLOAD_PRESETS[payloadPreset].sequence;
+  } else {
+    payloadClean = String(payload || "").replace(/\s+/g, "").toUpperCase();
+    for (const ch of payloadClean) if (!COMPLEMENT[ch]) throw new Error("payload must contain only A/C/G/T");
+  }
+
+  const editorList = [...editors];
+  if (!editorList.length) throw new Error("editors cannot be empty");
+  for (const name of editorList) {
+    if (!EDITOR_PRESETS[name]) throw new Error(`Unknown editor preset: ${name}`);
+  }
+
+  const rcSeq = reverseComplement(seq);
+  const deletedLen = editEnd - editStart + 1;
+  const insertedLen = payloadClean.length;
+  const operation =
+    insertedLen === 0 ? "deletion" :
+    payloadPreset ? `recombinase_landing_pad_${payloadPreset}` : "replacement_or_insertion";
+  const predictedEditedSequence = seq.slice(0, editStart - 1) + payloadClean + seq.slice(editEnd);
+
+  const pegASites = [];
+  for (const name of editorList) {
+    const preset = EDITOR_PRESETS[name];
+    const pLen = preset.protospacer_length;
+    const pamLen = preset.pam.length;
+    for (let pStart = 0; pStart <= seqLen - pLen - pamLen; pStart += 1) {
+      const pEnd = pStart + pLen;
+      const nickRight = pEnd - 3;
+      if (nickRight > editStart - 1) continue;
+      if (nickRight - pbsLength < 0) continue;
+      if (editEnd - nickRight > maxNickDistance) continue;
+      const pamSeq = seq.slice(pEnd, pEnd + pamLen);
+      if (!matchesIupac(pamSeq, preset.pam)) continue;
+      pegASites.push({
+        editor: preset.name,
+        cas_scaffold: preset.cas_scaffold,
+        pam_pattern: preset.pam,
+        protospacer: seq.slice(pStart, pEnd),
+        pam: pamSeq,
+        proto_fwd_span: [pStart + 1, pEnd],
+        pam_fwd_span: [pEnd + 1, pEnd + pamLen],
+        nick_right: nickRight,
+        pbs: reverseComplement(seq.slice(nickRight - pbsLength, nickRight)),
+      });
+    }
+  }
+
+  const pegBSites = [];
+  for (const name of editorList) {
+    const preset = EDITOR_PRESETS[name];
+    const pLen = preset.protospacer_length;
+    const pamLen = preset.pam.length;
+    for (let qStart = 0; qStart <= seqLen - pLen - pamLen; qStart += 1) {
+      const qEnd = qStart + pLen;
+      const qNickRight = qEnd - 3;
+      const nickB0 = seqLen - qNickRight;
+      if (nickB0 < editEnd) continue;
+      if (qNickRight - pbsLength < 0) continue;
+      if (nickB0 - (editStart - 1) > maxNickDistance) continue;
+      const pamSeq = rcSeq.slice(qEnd, qEnd + pamLen);
+      if (!matchesIupac(pamSeq, preset.pam)) continue;
+      pegBSites.push({
+        editor: preset.name,
+        cas_scaffold: preset.cas_scaffold,
+        pam_pattern: preset.pam,
+        protospacer: rcSeq.slice(qStart, qEnd),
+        pam: pamSeq,
+        proto_fwd_span: [seqLen - qEnd + 1, seqLen - qStart],
+        pam_fwd_span: [seqLen - (qEnd + pamLen) + 1, seqLen - qEnd],
+        nick_b_0based: nickB0,
+        pbs: reverseComplement(rcSeq.slice(qNickRight - pbsLength, qNickRight)),
+      });
+    }
+  }
+
+  let candidates = [];
+  for (const a of pegASites) {
+    for (const b of pegBSites) {
+      const interNick = b.nick_b_0based - a.nick_right;
+      if (interNick < minNickDistance || interNick > maxNickDistance) continue;
+      const leftBridge = seq.slice(a.nick_right, editStart - 1);
+      const rightBridge = seq.slice(editEnd, b.nick_b_0based);
+      const editedSpan = leftBridge + payloadClean + rightBridge;
+      const spanLen = editedSpan.length;
+      if (spanLen === 0) continue;
+
+      const pairWarnings = [];
+      let actualOv; let flapAFwd; let flapBFwd; let overlapSeq;
+      if (spanLen < overlapLength) {
+        actualOv = spanLen;
+        flapAFwd = editedSpan;
+        flapBFwd = editedSpan;
+        overlapSeq = editedSpan;
+        if (actualOv < 15) {
+          pairWarnings.push(`Flap overlap (${actualOv} nt) is shorter than 15 nt; widen inter-nick span for stable 3'-flap annealing.`);
+        }
+      } else {
+        actualOv = overlapLength;
+        const ovStart = Math.floor((spanLen - overlapLength) / 2);
+        const ovEnd = ovStart + overlapLength;
+        flapAFwd = editedSpan.slice(0, ovEnd);
+        flapBFwd = editedSpan.slice(ovStart);
+        overlapSeq = editedSpan.slice(ovStart, ovEnd);
+      }
+
+      const rttA = reverseComplement(flapAFwd);
+      const rttB = flapBFwd;
+      const ovGc = gcFraction(overlapSeq);
+      if (ovGc < 0.35 || ovGc > 0.7) {
+        pairWarnings.push(`Flap overlap GC (${ovGc.toFixed(2)}) lies outside typical 0.35-0.70 annealing range.`);
+      }
+
+      const [sideA, warnA] = buildTwinPeSide({
+        editorName: a.editor,
+        casScaffold: a.cas_scaffold,
+        strand: "+",
+        protospacer: a.protospacer,
+        pam: a.pam,
+        pamPattern: a.pam_pattern,
+        protoFwdSpan: a.proto_fwd_span,
+        pamFwdSpan: a.pam_fwd_span,
+        nickFwdPos: a.nick_right,
+        pbsSequence: a.pbs,
+        rttSequence: rttA,
+        epegMotif,
+      });
+      const [sideB, warnB] = buildTwinPeSide({
+        editorName: b.editor,
+        casScaffold: b.cas_scaffold,
+        strand: "-",
+        protospacer: b.protospacer,
+        pam: b.pam,
+        pamPattern: b.pam_pattern,
+        protoFwdSpan: b.proto_fwd_span,
+        pamFwdSpan: b.pam_fwd_span,
+        nickFwdPos: b.nick_b_0based + 1,
+        pbsSequence: b.pbs,
+        rttSequence: rttB,
+        epegMotif,
+      });
+      candidates.push({
+        inter_nick_distance: interNick,
+        edited_span_length: spanLen,
+        overlap_length: actualOv,
+        overlap_sequence: overlapSeq,
+        overlap_gc_fraction: ovGc,
+        peg_a: sideA,
+        peg_b: sideB,
+        warnings: [...pairWarnings, ...warnA, ...warnB],
+      });
+    }
+  }
+
+  candidates.sort((a, b) => {
+    if (a.warnings.length !== b.warnings.length) return a.warnings.length - b.warnings.length;
+    const da = Math.abs(a.inter_nick_distance - 70);
+    const db = Math.abs(b.inter_nick_distance - 70);
+    if (da !== db) return da - db;
+    const ga = roundTo(Math.abs(a.overlap_gc_fraction - 0.5), 4);
+    const gb = roundTo(Math.abs(b.overlap_gc_fraction - 0.5), 4);
+    if (ga !== gb) return ga - gb;
+    if (a.peg_a.editor !== b.peg_a.editor) return a.peg_a.editor < b.peg_a.editor ? -1 : 1;
+    if (a.peg_b.editor !== b.peg_b.editor) return a.peg_b.editor < b.peg_b.editor ? -1 : 1;
+    if (a.peg_a.nick_forward_position !== b.peg_a.nick_forward_position) {
+      return a.peg_a.nick_forward_position - b.peg_a.nick_forward_position;
+    }
+    return a.peg_b.nick_forward_position - b.peg_b.nick_forward_position;
+  });
+
+  const totalFound = candidates.length;
+  const warningFreeTotal = candidates.filter((c) => !c.warnings.length).length;
+  candidates = candidates.slice(0, maxCandidates);
+
+  return {
+    schema_id: "baseevidence-twinpe-analysis/1",
+    in_silico_only: true,
+    operation,
+    sequence_length: seqLen,
+    edit_span_1based: [editStart, editEnd],
+    deleted_length: deletedLen,
+    inserted_length: insertedLen,
+    net_length_change: insertedLen - deletedLen,
+    payload_preset: payloadPreset || null,
+    payload_sequence: payloadClean,
+    predicted_edited_sequence: predictedEditedSequence,
+    epeg_motif: epegMotif ?? null,
+    editors_checked: editorList,
+    candidates,
+    summary: {
+      total_pairs_found: totalFound,
+      returned_pairs: candidates.length,
+      warning_free_pairs: warningFreeTotal,
+      peg_a_nick_sites: pegASites.length,
+      peg_b_nick_sites: pegBSites.length,
+    },
   };
 }

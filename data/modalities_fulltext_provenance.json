@@ -88,9 +88,57 @@
       ],
       "title": "Optimization of C-to-G base editors with sequence context preference predictable by machine learning methods",
       "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC8361092/fullTextXML"
+    },
+    {
+      "doi": "10.1038/s41587-021-01133-w",
+      "id": "twinpe-anzalone-2022",
+      "pmc_article_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9117393/",
+      "pmcid": "PMC9117393",
+      "pmid": "34887556",
+      "response_bytes": 149743,
+      "response_sha256": "e07b3a6b70764a631b691b77ca8dc1519c84dd05cd645d68af74d656891516a1",
+      "review_path": "case-studies/TWINPE_ANZALONE_2022_REVIEW.md",
+      "section_headings": [
+        "Abstract",
+        "Results",
+        "Discussion",
+        "Methods",
+        "Extended Data",
+        "Supplementary Material"
+      ],
+      "title": "Programmable deletion, replacement, integration, and inversion of large DNA sequences with twin prime editing",
+      "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC9117393/fullTextXML"
+    },
+    {
+      "doi": "10.1038/s41467-019-13007-6",
+      "id": "multiplex-tcell-webber-2019",
+      "pmc_article_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6864045/",
+      "pmcid": "PMC6864045",
+      "pmid": "31745080",
+      "response_bytes": 133062,
+      "response_sha256": "fa1befd9dd7f11efe031b5c57edf77276f07f1c3937c40cf755f43d8843f4640",
+      "review_path": "case-studies/MULTIPLEX_TCELL_WEBBER_2019_REVIEW.md",
+      "section_headings": [
+        "Abstract",
+        "Introduction",
+        "Results",
+        "Discussion",
+        "Methods",
+        "Supplementary information",
+        "Acknowledgements",
+        "Author contributions",
+        "Data availability",
+        "Competing interests",
+        "Footnotes",
+        "Supplementary information",
+        "References",
+        "Associated Data"
+      ],
+      "title": "Highly efficient multiplex human T cell engineering without double-strand breaks using Cas9 base editors",
+      "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC6864045/fullTextXML"
     }
   ],
-  "retrieved_at_utc": "2026-12-06T08:38:00Z",
+  "retrieved_at_utc": "2026-12-06T15:42:25Z",
   "schema_id": "baseevidence-modalities-fulltext-provenance/1",
   "source": "Europe PMC REST API (fullTextXML)"
 }

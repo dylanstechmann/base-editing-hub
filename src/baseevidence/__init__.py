@@ -1,3 +1,3 @@
 """Base-editing scope and denominator audits; no editor selection or evidence grade."""
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"

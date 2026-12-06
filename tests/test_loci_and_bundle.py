@@ -18,7 +18,7 @@ class LociAndBundleChecks(unittest.TestCase):
         prov_doc = json.loads((REPO_ROOT / "data/loci_provenance.json").read_text(encoding="utf-8"))
         self.assertEqual(loci_doc["schema_id"], "baseevidence-loci-catalog/1")
         self.assertEqual(prov_doc["schema_id"], "baseevidence-loci-provenance/1")
-        self.assertEqual(len(loci_doc["loci"]), 21)
+        self.assertEqual(len(loci_doc["loci"]), 24)
 
         prov_by_id = {e["id"]: e for e in prov_doc["entries"]}
         self.assertEqual(set(prov_by_id), {loc["id"] for loc in loci_doc["loci"]})
@@ -46,6 +46,8 @@ class LociAndBundleChecks(unittest.TestCase):
             (["compare-delivery", "--modality", "abe", "--tissue", "liver", "--json"], "routes"),
             (["recommend-strategy", "--locus", "fgfr3-g380r-cgbe", "--json"], "ranked_options"),
             (["batch-analyze", "--input", str(REPO_ROOT / "examples" / "batch_targets_demo.json"), "--json"], "results"),
+            (["scan-knockout", "--locus", "angptl3-q135-istop", "--json"], "targets"),
+            (["analyze-twinpe", "--locus", "pah-r408w-prime", "--edit-start", "55", "--edit-end", "65", "--payload-preset", "bxb1_attb_38bp"], "candidates"),
             (["analyze-site", "--locus", "col7a1-c5047c-t"], "candidates"),
             (["analyze-site", "--locus", "osals-p171-cbe"], "candidates"),
             (["analyze-prime", "--locus", "cftr-f508del-prime", "--epeg-motif", "tevopreQ1"], "candidates"),
@@ -104,8 +106,8 @@ class LociAndBundleChecks(unittest.TestCase):
         with redirect_stdout(buf):
             main(["compare-panel", "--track", "bioprinting-workbench", "--json"])
         bio_panel = json.loads(buf.getvalue())
-        self.assertEqual(bio_panel["locus_count"], 3)
-        self.assertEqual({r["id"] for r in bio_panel["rows"]}, {"b2m-exon1-splice", "ciita-exon3-splice", "col7a1-c5047c-t"})
+        self.assertEqual(bio_panel["locus_count"], 4)
+        self.assertEqual({r["id"] for r in bio_panel["rows"]}, {"b2m-exon1-splice", "ciita-exon3-splice", "trac-exon1-splice", "col7a1-c5047c-t"})
 
         # CGBE CCN motif on FGFR3 and IRGSP-1.0 rice crop loci
         buf = io.StringIO()
@@ -127,7 +129,7 @@ class LociAndBundleChecks(unittest.TestCase):
     def test_web_bundle_byte_parity_check(self):
         res = check_web_bundle(repo_root=REPO_ROOT)
         self.assertEqual(res["status"], "ok")
-        self.assertEqual(len(load_loci()), 21)
+        self.assertEqual(len(load_loci()), 24)
         # Ensure analyze_site works on every base-editing locus cleanly
         for loc in load_loci():
             if loc["default_mode"] == "base_editing":
@@ -148,15 +150,19 @@ class LociAndBundleChecks(unittest.TestCase):
         parsed = json.loads(buf.getvalue())
         self.assertEqual(parsed["schema_id"], "baseevidence-modalities-audit/1")
         self.assertEqual(parsed["status"], "verified")
-        self.assertEqual(parsed["study_count"], 8)
+        self.assertEqual(parsed["study_count"], 10)
         self.assertIn("crispri_epigenetic", parsed["counts_by_modality"])
         self.assertIn("adar_rna", parsed["counts_by_modality"])
         self.assertIn("evlp_delivery", parsed["counts_by_modality"])
         self.assertIn("cgbe_aybe", parsed["counts_by_modality"])
+        self.assertIn("multiplex_base_editing", parsed["counts_by_modality"])
 
         ft_prov = json.loads((REPO_ROOT / "data/modalities_fulltext_provenance.json").read_text(encoding="utf-8"))
         self.assertEqual(ft_prov["schema_id"], "baseevidence-modalities-fulltext-provenance/1")
-        self.assertEqual({e["pmcid"] for e in ft_prov["entries"]}, {"PMC8809250", "PMC8930418", "PMC8584034", "PMC8361092"})
+        self.assertEqual(
+            {e["pmcid"] for e in ft_prov["entries"]},
+            {"PMC8809250", "PMC8930418", "PMC8584034", "PMC8361092", "PMC9117393", "PMC6864045"},
+        )
         for entry in ft_prov["entries"]:
             self.assertEqual(len(entry["response_sha256"]), 64)
             self.assertTrue((REPO_ROOT / entry["review_path"]).is_file(), entry["review_path"])

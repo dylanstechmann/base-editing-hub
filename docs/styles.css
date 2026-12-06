@@ -1072,6 +1072,26 @@ tbody tr:hover th, tbody tr:hover td {
 }
 .study-link:hover { color: var(--accent); text-decoration-color: var(--accent); }
 
+.review-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.review-pill:hover {
+  background: var(--accent);
+  color: light-dark(#ffffff, #071410);
+}
+
 .obs-details summary {
   cursor: pointer;
   color: var(--accent);

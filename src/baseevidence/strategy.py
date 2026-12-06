@@ -47,11 +47,11 @@ def infer_default_tissue(locus: dict[str, Any]) -> str:
         return "iris_stroma"
     if lid in ("ar-promoter-tss", "dkk1-promoter-tss", "srd5a2-exon1-splice"):
         return "dermal_papilla_hair"
-    if lid in ("pcsk9-exon1-splice", "apoc3-ivs2-splice"):
+    if lid in ("pcsk9-exon1-splice", "apoc3-ivs2-splice", "angptl3-q135-istop", "pah-r408w-prime"):
         return "liver"
     if lid == "kcnj13-c158g-a":
         return "retina_rpe"
-    if lid in ("b2m-exon1-splice", "ciita-exon3-splice", "col7a1-c5047c-t", "hbg1-promoter-bcl11a"):
+    if lid in ("b2m-exon1-splice", "ciita-exon3-splice", "trac-exon1-splice", "col7a1-c5047c-t", "hbg1-promoter-bcl11a"):
         return "ex_vivo_cells"
     if "artificial-womb-models" in repos:
         return "preimplantation_embryo"

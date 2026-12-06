@@ -10,6 +10,7 @@ from pathlib import Path
 
 from baseevidence.batch import load_batch_targets, run_batch_triage
 from baseevidence.delivery import compare_delivery
+from baseevidence.knockout import scan_knockout_targets
 from baseevidence.mosaicism import simulate_mosaicism
 from baseevidence.multiplex import simulate_multiplex
 from baseevidence.offtarget_scanner import scan_offtargets
@@ -17,6 +18,7 @@ from baseevidence.prime_editing import analyze_prime_site
 from baseevidence.reversible_editors import analyze_adar_rna, analyze_promoter_crispri_a
 from baseevidence.site_analysis import analyze_locus_panel, analyze_site, load_loci
 from baseevidence.strategy import recommend_strategy
+from baseevidence.twinpe import analyze_twinpe
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 ENGINE_JS = REPO_ROOT / "docs" / "engine.js"
@@ -49,9 +51,9 @@ process.stdout.write(JSON.stringify(out));
         )
         return json.loads(proc.stdout)
 
-    def test_exact_parity_across_all_21_ensembl_loci_and_all_engines(self):
+    def test_exact_parity_across_all_24_ensembl_loci_and_all_engines(self):
         loci = load_loci()
-        self.assertEqual(len(loci), 21)
+        self.assertEqual(len(loci), 24)
         tasks = {}
         py_results = {}
 
@@ -159,9 +161,9 @@ process.stdout.write(JSON.stringify(out));
             tasks[dkey] = {"fn": "compareDelivery", "args": {"modality": mod, "tissue": tis, "requireReversible": rev}}
             py_results[dkey] = compare_delivery(modality=mod, tissue=tis, require_reversible=rev)
 
-        # Panel parity check across all 21 loci
+        # Panel parity check across all 24 loci
         py_panel = analyze_locus_panel()
-        self.assertEqual(py_panel["locus_count"], 21)
+        self.assertEqual(py_panel["locus_count"], 24)
 
         # Unified strategy triage parity across 5 key scenarios
         loc_by_id = {loc["id"]: loc for loc in loci}
@@ -180,6 +182,38 @@ process.stdout.write(JSON.stringify(out));
         demo_targets = load_batch_targets(REPO_ROOT / "examples" / "batch_targets_demo.json")
         tasks["batch"] = {"fn": "runBatchTriage", "args": {"targets": demo_targets, "lociById": loc_by_id}}
         py_results["batch"] = run_batch_triage(demo_targets)
+
+        # De novo Knockout Scanner parity (+ strand ANGPTL3 iSTOP and - strand COL7A1)
+        for lid in ("angptl3-q135-istop", "col7a1-c5047c-t"):
+            loc = loc_by_id[lid]
+            kkey = f"ko:{lid}"
+            tasks[kkey] = {
+                "fn": "scanKnockoutTargets",
+                "args": {
+                    "sequence": loc["starting_sequence"],
+                    "frame": loc["frame"],
+                    "codingStrand": loc.get("coding_strand", "+"),
+                },
+            }
+            py_results[kkey] = scan_knockout_targets(
+                loc["starting_sequence"],
+                frame=loc["frame"],
+                coding_strand=loc.get("coding_strand", "+"),
+            )
+
+        # Paired-flap twinPE parity (Bxb1 attB landing pad + clean deletion)
+        pah_seq = loc_by_id["pah-r408w-prime"]["starting_sequence"]
+        tasks["tpe:attb"] = {
+            "fn": "analyzeTwinPe",
+            "args": {"sequence": pah_seq, "editStart": 55, "editEnd": 65, "payloadPreset": "bxb1_attb_38bp"},
+        }
+        py_results["tpe:attb"] = analyze_twinpe(pah_seq, edit_start=55, edit_end=65, payload_preset="bxb1_attb_38bp")
+
+        tasks["tpe:del"] = {
+            "fn": "analyzeTwinPe",
+            "args": {"sequence": pah_seq, "editStart": 52, "editEnd": 68, "payload": "", "epegMotif": None},
+        }
+        py_results["tpe:del"] = analyze_twinpe(pah_seq, edit_start=52, edit_end=68, payload="", epeg_motif=None)
 
         js_results = self._run_js(tasks)
 
@@ -210,6 +244,14 @@ process.stdout.write(JSON.stringify(out));
             elif key == "batch":
                 self.assertEqual(js_res["summary"], py_res["summary"])
                 self.assertEqual(js_res["results"], py_res["results"])
+            elif key.startswith("ko:"):
+                self.assertEqual(js_res["summary"], py_res["summary"], key)
+                self.assertEqual(js_res["targets"], py_res["targets"], key)
+            elif key.startswith("tpe:"):
+                self.assertEqual(js_res["operation"], py_res["operation"], key)
+                self.assertEqual(js_res["predicted_edited_sequence"], py_res["predicted_edited_sequence"], key)
+                self.assertEqual(js_res["summary"], py_res["summary"], key)
+                self.assertEqual(js_res["candidates"], py_res["candidates"], key)
             elif key == "mos":
                 self.assertEqual(js_res["cell_fractions"], py_res["cell_fractions"])
                 self.assertEqual(js_res["bulk_metrics"], py_res["bulk_metrics"])

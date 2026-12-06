@@ -46,10 +46,11 @@ Even without double-strand breaks, embryo-stage base editing faces three hard te
 ## 4. Relevance to `artificial-womb-models`
 
 - Keep **ectogenesis hardware/physiology engineering** (`artificial-womb-models`) strictly modular and decoupled from upstream embryo genetics: the ectogenesis unit receives a viable embryo regardless of whether upstream genetics used standard IVF, PGT screening, or (in future/animal research models) edited progenitors.
-- In comparative animal validation models (e.g., mouse/lamb/NHP ectogenesis research), `basehub recommend-strategy`, `basehub analyze-site`, `basehub analyze-prime`, and the catalog's [`ABE8E_Y149V_REVIEW.md`](../case-studies/ABE8E_Y149V_REVIEW.md), [`CGBE_YUAN_2021_REVIEW.md`](../case-studies/CGBE_YUAN_2021_REVIEW.md) (mouse embryo GOTI WGS + F0 `Tyr` mosaicism), and [`PEMAX_CHEN_2021_REVIEW.md`](../case-studies/PEMAX_CHEN_2021_REVIEW.md) benchmarks document DSB-free off-target and mosaicism bounds:
+- In comparative animal validation models (e.g., mouse/lamb/NHP ectogenesis research), `basehub recommend-strategy`, `basehub analyze-site`, `basehub analyze-prime`, `basehub analyze-twinpe`, and the catalog's [`ABE8E_Y149V_REVIEW.md`](../case-studies/ABE8E_Y149V_REVIEW.md), [`CGBE_YUAN_2021_REVIEW.md`](../case-studies/CGBE_YUAN_2021_REVIEW.md) (mouse embryo GOTI WGS + F0 `Tyr` mosaicism), [`PEMAX_CHEN_2021_REVIEW.md`](../case-studies/PEMAX_CHEN_2021_REVIEW.md), and [`TWINPE_ANZALONE_2022_REVIEW.md`](../case-studies/TWINPE_ANZALONE_2022_REVIEW.md) benchmarks document DSB-free off-target, mosaicism, and structural-variant bounds:
   ```sh
   basehub compare-panel --track artificial-womb-models
   basehub recommend-strategy --locus hbb-e6v-rs334 --tissue preimplantation_embryo
   basehub analyze-site --locus fgfr3-g380r-cgbe
   basehub analyze-prime --locus cftr-f508del-prime --epeg-motif tevopreQ1
+  basehub analyze-twinpe --locus pah-r408w-prime --edit-start 55 --edit-end 65 --payload-preset bxb1_attb_38bp
   ```

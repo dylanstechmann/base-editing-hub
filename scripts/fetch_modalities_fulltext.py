@@ -52,6 +52,20 @@ TARGETS: tuple[dict[str, str], ...] = (
         "doi": "10.1038/s41467-021-25217-y",
         "review_path": "case-studies/CGBE_YUAN_2021_REVIEW.md",
     },
+    {
+        "id": "twinpe-anzalone-2022",
+        "pmcid": "PMC9117393",
+        "pmid": "34887556",
+        "doi": "10.1038/s41587-021-01133-w",
+        "review_path": "case-studies/TWINPE_ANZALONE_2022_REVIEW.md",
+    },
+    {
+        "id": "multiplex-tcell-webber-2019",
+        "pmcid": "PMC6864045",
+        "pmid": "31745080",
+        "doi": "10.1038/s41467-019-13007-6",
+        "review_path": "case-studies/MULTIPLEX_TCELL_WEBBER_2019_REVIEW.md",
+    },
 )
 
 

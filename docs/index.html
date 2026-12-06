@@ -56,11 +56,11 @@
       <dl class="hero-stats" aria-label="Catalog summary counts">
         <div class="stat-pill">
           <dt>Verified Ensembl Loci</dt>
-          <dd id="stat-loci">21</dd>
+          <dd id="stat-loci">24</dd>
         </div>
         <div class="stat-pill">
           <dt>Primary Studies</dt>
-          <dd id="stat-studies">23 + 8</dd>
+          <dd id="stat-studies">23 + 10</dd>
         </div>
         <div class="stat-pill">
           <dt>Outcome Rows</dt>
@@ -85,10 +85,10 @@
           3. Delivery, Mosaicism &amp; Multiplex
         </button>
         <button type="button" role="tab" id="tab-catalog" aria-selected="false" tabindex="-1" data-panel="panel-catalog" data-tab-key="catalog">
-          4. Evidence Catalog (23 + 8)
+          4. Evidence Catalog (23 + 10)
         </button>
         <button type="button" role="tab" id="tab-applications" aria-selected="false" tabindex="-1" data-panel="panel-applications" data-tab-key="applications">
-          5. Sibling Apps &amp; 21-Locus Panel
+          5. Sibling Apps &amp; 24-Locus Panel
         </button>
       </div>
 
@@ -98,14 +98,16 @@
           <div class="workbench-controls card">
             <div class="control-row">
               <div class="field grow-2">
-                <label for="locus-select">Curated Ensembl Benchmark Locus (19 GRCh38 + 2 IRGSP-1.0)</label>
+                <label for="locus-select">Curated Ensembl Benchmark Locus (22 GRCh38 + 2 IRGSP-1.0)</label>
                 <select id="locus-select"></select>
               </div>
               <div class="field grow-1">
                 <label for="mode-select">Analysis Modality</label>
                 <select id="mode-select">
                   <option value="base_editing">DNA Base Editing (ABE / CBE / CGBE)</option>
+                  <option value="knockout_scan">De Novo Knockout Scanner (iSTOP + Splice KO)</option>
                   <option value="prime_editing">Prime Editing (epegRNA + Silent Helpers + PE3)</option>
+                  <option value="twinpe">twinPE Paired-Flap &amp; Bxb1 attB / Deletion</option>
                   <option value="adar_rna">Reversible ADAR RNA (A→I / G)</option>
                   <option value="crispri">Reversible CRISPRi (dCas9-KRAB TSS)</option>
                   <option value="crispra">Reversible CRISPRa (dCas9-VP64 TSS)</option>
@@ -123,7 +125,7 @@
             </div>
 
             <div class="control-row compact-fields">
-              <div class="field">
+              <div class="field" id="pos-field">
                 <label for="pos-input" id="pos-label">Target Pos (1-based)</label>
                 <input type="number" id="pos-input" min="1" value="61" />
               </div>
@@ -176,6 +178,38 @@
                   <input type="checkbox" id="adar-shield-check" checked />
                   <span>Shield bystander As (A–G)</span>
                 </label>
+              </div>
+              <div class="field" id="ko-splice-field" hidden>
+                <label for="ko-splice-check">Splice-Site Scan</label>
+                <label class="chip-label" style="padding: 6px 0;">
+                  <input type="checkbox" id="ko-splice-check" checked />
+                  <span>Include putative GT/AG splice motifs</span>
+                </label>
+              </div>
+              <div class="field" id="twinpe-start-field" hidden>
+                <label for="tpe-start-input">Edit Start (1-based)</label>
+                <input type="number" id="tpe-start-input" min="1" value="55" />
+              </div>
+              <div class="field" id="twinpe-end-field" hidden>
+                <label for="tpe-end-input">Edit End (1-based)</label>
+                <input type="number" id="tpe-end-input" min="1" value="65" />
+              </div>
+              <div class="field" id="twinpe-preset-field" hidden>
+                <label for="tpe-preset-select">twinPE Payload / Landing Pad</label>
+                <select id="tpe-preset-select">
+                  <option value="bxb1_attb_38bp" selected>Bxb1 attB landing pad (38 bp)</option>
+                  <option value="bxb1_attp_48bp">Bxb1 attP landing pad (48 bp)</option>
+                  <option value="deletion">Clean Deletion (excise span)</option>
+                  <option value="custom">Custom DNA Payload</option>
+                </select>
+              </div>
+              <div class="field" id="twinpe-payload-field" hidden>
+                <label for="tpe-payload-input">Custom Payload (ACGT)</label>
+                <input type="text" id="tpe-payload-input" placeholder="e.g. GACTACAAAGACGATGACGACAAG" spellcheck="false" />
+              </div>
+              <div class="field" id="twinpe-overlap-field" hidden>
+                <label for="tpe-overlap-input">3′-Flap Overlap (nt)</label>
+                <input type="number" id="tpe-overlap-input" min="12" max="45" value="20" />
               </div>
             </div>
 
@@ -251,7 +285,7 @@
               <div class="stage-header">
                 <div>
                   <h3 class="card-title">Local Off-Target Mismatch Check</h3>
-                  <p class="muted-note">Scans the active protospacer against all 21 curated Ensembl benchmark windows (or pasted DNA) within ≤4 mismatches, reporting Hsu et al. (2013) MIT position-weighted scores and window 4–8 A/C base-editor hazards. Local check only — not whole-genome Cas-OFFinder.</p>
+                  <p class="muted-note">Scans the active protospacer against all 24 curated Ensembl benchmark windows (or pasted DNA) within ≤4 mismatches, reporting Hsu et al. (2013) MIT position-weighted scores and window 4–8 A/C base-editor hazards. Local check only — not whole-genome Cas-OFFinder.</p>
                 </div>
               </div>
               <div class="control-row compact-fields">
@@ -270,7 +304,7 @@
               </div>
               <div class="field">
                 <label for="ot-custom-ref">Optional extra DNA reference to include (plain ACGT)</label>
-                <textarea id="ot-custom-ref" rows="2" placeholder="Leave blank to scan the 21 curated Ensembl loci..." spellcheck="false"></textarea>
+                <textarea id="ot-custom-ref" rows="2" placeholder="Leave blank to scan the 24 curated Ensembl loci..." spellcheck="false"></textarea>
               </div>
               <button type="button" id="ot-run-btn" class="primary-btn">Run Local Mismatch Scan</button>
               <div id="ot-results" class="ot-results"></div>
@@ -512,15 +546,15 @@
           <div class="card filter-card">
             <div class="control-row">
               <div class="field grow-2">
-                <label for="cat-search">Search 23 Core Studies + 8 Modality Supplement Papers</label>
+                <label for="cat-search">Search 23 Core Studies + 10 Modality Supplement Papers (14 Full-Text Reviews)</label>
                 <input type="search" id="cat-search" placeholder="Filter by gene, title, modality, model, tissue, or PMID..." />
               </div>
               <div class="field">
                 <label for="cat-source">Catalog Tranche</label>
                 <select id="cat-source">
-                  <option value="all">All (23 core + 8 supplement)</option>
+                  <option value="all">All (23 core + 10 supplement)</option>
                   <option value="core">Byte-pinned core catalog (23)</option>
-                  <option value="supplement">Modality supplement (8)</option>
+                  <option value="supplement">Modality supplement (10)</option>
                 </select>
               </div>
               <div class="field">
@@ -584,14 +618,14 @@
             <div style="padding: 16px 20px 10px;">
               <div class="stage-header" style="margin-bottom: 10px;">
                 <div>
-                  <h3 class="card-title">21-Locus Ensembl Benchmark Panel Comparison</h3>
-                  <p class="muted-note">Live client-side equivalent of <code>basehub compare-panel</code> across 19 GRCh38 human + 2 IRGSP-1.0 rice loci. Click any locus to open it directly in the Sequence Workbench.</p>
+                  <h3 class="card-title">24-Locus Ensembl Benchmark Panel Comparison</h3>
+                  <p class="muted-note">Live client-side equivalent of <code>basehub compare-panel</code> across 22 GRCh38 human + 2 IRGSP-1.0 rice loci. Click any locus to open it directly in the Sequence Workbench.</p>
                 </div>
                 <div class="panel-header-controls">
                   <div class="field" style="flex: 1 1 220px;">
                     <label for="panel-track-filter">Filter by Sibling Track</label>
                     <select id="panel-track-filter">
-                      <option value="">All 21 Ensembl loci</option>
+                      <option value="">All 24 Ensembl loci</option>
                       <option value="reversible-iris-color-change">reversible-iris-color-change</option>
                       <option value="anagen">anagen</option>
                       <option value="regen-workbench">regen-workbench</option>
@@ -612,7 +646,7 @@
             <div tabindex="0" role="region" aria-labelledby="panel-table-caption" class="table-wrapper">
               <table id="panel-table" class="panel-compare-table">
                 <caption id="panel-table-caption">
-                  Cross-Modality In-Silico Benchmark Summary (<span id="panel-match-count">21</span> Ensembl loci)
+                  Cross-Modality In-Silico Benchmark Summary (<span id="panel-match-count">24</span> Ensembl loci)
                 </caption>
                 <thead>
                   <tr>

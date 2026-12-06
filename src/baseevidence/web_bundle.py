@@ -13,6 +13,26 @@ from baseevidence.site_analysis import EDITOR_PRESETS
 BUNDLE_SCHEMA_ID = "baseevidence-web-bundle/1"
 DEFAULT_BUNDLE_RELPATH = "docs/data/hub-bundle.json"
 
+# Direct map from core & supplement study IDs to committed OA full-text case studies (14 reviews total)
+STUDY_REVIEW_PATHS: dict[str, str] = {
+    "cbe-2016": "case-studies/FOUNDATIONAL_METHODS_REVIEW.md",
+    "abe-2017": "case-studies/FOUNDATIONAL_METHODS_REVIEW.md",
+    "prime-2019": "case-studies/FOUNDATIONAL_METHODS_REVIEW.md",
+    "cbe-fidelity-2020": "case-studies/CBE_FIDELITY_REVIEW.md",
+    "abe8e-y149v-2026": "case-studies/ABE8E_Y149V_REVIEW.md",
+    "col7a1-rdeb-2022": "case-studies/COL7A1_REVIEW.md",
+    "kcnj13-retina-2023": "case-studies/KCNJ13_REVIEW.md",
+    "progeria-mice-2021": "case-studies/PROGERIA_REVIEW.md",
+    "pcsk9-macaques-2021": "case-studies/MACAQUE_REVIEW.md",
+    "car-t-pik3cd-2026": "case-studies/CART_PIK3CD_REVIEW.md",
+    "evlp-banskota-2022": "case-studies/EVLP_BANSKOTA_2022_REVIEW.md",
+    "epeg-nelson-2022": "case-studies/EPEG_NELSON_2022_REVIEW.md",
+    "pemax-chen-2021": "case-studies/PEMAX_CHEN_2021_REVIEW.md",
+    "cgbe-yuan-2021": "case-studies/CGBE_YUAN_2021_REVIEW.md",
+    "twinpe-anzalone-2022": "case-studies/TWINPE_ANZALONE_2022_REVIEW.md",
+    "multiplex-tcell-webber-2019": "case-studies/MULTIPLEX_TCELL_WEBBER_2019_REVIEW.md",
+}
+
 MODALITY_MATRIX: list[dict[str, Any]] = [
     {
         "id": "abe",
@@ -149,7 +169,21 @@ APPLICATION_BRIDGES: list[dict[str, Any]] = [
         "title": "Regenerative Medicine & Aging",
         "sibling_repos": ["regen-workbench", "geroscience-compound-atlas", "bioprinting-workbench"],
         "doc_path": "applications/regenerative-medicine-and-aging.md",
-        "featured_loci": ["pcsk9-exon1-splice", "apoc3-ivs2-splice", "b2m-exon1-splice", "ciita-exon3-splice", "idua-w402x-adar", "cftr-f508del-prime", "fgfr3-g380r-cgbe", "lmna-c1824c-t", "col7a1-c5047c-t", "kcnj13-c158g-a"],
+        "featured_loci": [
+            "pcsk9-exon1-splice",
+            "apoc3-ivs2-splice",
+            "angptl3-q135-istop",
+            "b2m-exon1-splice",
+            "ciita-exon3-splice",
+            "trac-exon1-splice",
+            "pah-r408w-prime",
+            "idua-w402x-adar",
+            "cftr-f508del-prime",
+            "fgfr3-g380r-cgbe",
+            "lmna-c1824c-t",
+            "col7a1-c5047c-t",
+            "kcnj13-c158g-a",
+        ],
         "verdict": "Strong fit for single-locus protective liver targets (PCSK9), ex vivo engineered/hypoimmunogenic grafts (COL7A1, KCNJ13), and transient CRISPRa reprogramming — not whole-genome mosaic aging write-back.",
         "key_question": "Where does single-locus monogenic repair end and somatic mosaicism (~40 mutations/year/adult stem cell) begin?",
     },
@@ -158,7 +192,7 @@ APPLICATION_BRIDGES: list[dict[str, Any]] = [
         "title": "Artificial Wombs & Pre-Implantation IVF",
         "sibling_repos": ["artificial-womb-models"],
         "doc_path": "applications/artificial-wombs-and-ivf.md",
-        "featured_loci": ["hbb-e6v-rs334", "cftr-f508del-prime", "fgfr3-g380r-cgbe", "hbg1-promoter-bcl11a"],
+        "featured_loci": ["hbb-e6v-rs334", "cftr-f508del-prime", "pah-r408w-prime", "fgfr3-g380r-cgbe", "hbg1-promoter-bcl11a"],
         "verdict": "PGT embryo selection avoids editor off-targets for heterozygous monogenic risks; nickase base/prime editing literature addresses Cas9 DSB chromothripsis while embryo GOTI SNVs and mosaicism remain key hurdles.",
         "key_question": "Why did embryo research move from Cas9 nucleases to high-fidelity base and prime editors (e.g., ABE8e-Y149V GOTI benchmarks)?",
     },
@@ -260,6 +294,7 @@ def build_web_bundle(repo_root: str | Path | None = None) -> dict[str, Any]:
                 "domains": sorted({r["domain"] for r in rows}),
                 "signal_roles": sorted({r["signal_role"] for r in rows}),
                 "recorded_unit_counts": sum(1 for r in rows if r.get("n_independent_units") is not None),
+                "review_path": STUDY_REVIEW_PATHS.get(st["id"]),
             }
         )
 
@@ -319,7 +354,10 @@ def build_web_bundle(repo_root: str | Path | None = None) -> dict[str, Any]:
         "editor_presets": presets_out,
         "loci": loci_doc["loci"],
         "modalities": MODALITY_MATRIX,
-        "modality_supplement_studies": mod_supp_doc["studies"],
+        "modality_supplement_studies": [
+            {**st, "review_path": STUDY_REVIEW_PATHS.get(st["id"])}
+            for st in mod_supp_doc["studies"]
+        ],
         "applications": APPLICATION_BRIDGES,
         "studies": study_cards,
         "observations": observations_compact,

@@ -1,9 +1,9 @@
 {
   "notes": [
-    "Additive primary-literature supplement covering CRISPRoff/CRISPRi, LEAPER ADAR RNA editing, eVLP delivery, embryo Cas9 DSB chromosomal loss, SpG/SpRY PAM scaffolds, epegRNAs, PE4/PE5/PEmax MMR inhibition, and CGBE1 C->G transversion editing.",
+    "Additive primary-literature supplement covering CRISPRoff/CRISPRi, LEAPER ADAR RNA editing, eVLP delivery, embryo Cas9 DSB chromosomal loss, SpG/SpRY PAM scaffolds, epegRNAs, PE4/PE5/PEmax MMR inhibition, OPTI-CGBE C->G transversion editing, twinPE/Bxb1 integration, and DSB-free multiplex T-cell editing.",
     "Kept separate from byte-pinned data/studies.json (23 core studies) and data/outcomes.json (54 observations) so historical settlement digests remain unchanged."
   ],
-  "retrieved_at_utc": "2026-12-06T08:37:39Z",
+  "retrieved_at_utc": "2026-12-06T15:39:41Z",
   "schema_id": "baseevidence-modalities-supplement/1",
   "studies": [
     {
@@ -202,6 +202,55 @@
       "target_tissue": "Cultured human cells",
       "title": "Optimization of C-to-G base editors with sequence context preference predictable by machine learning methods",
       "year": "2021"
+    },
+    {
+      "access_level": "Europe PMC indexed metadata retrieved live; additive modality supplement (separate from byte-pinned 23-study core catalog)",
+      "doi": "10.1038/s41587-021-01133-w",
+      "first_author": "Anzalone AV",
+      "functional_scope": "Uses paired opposite-strand pegRNAs (twinPE) synthesizing complementary 3' DNA flaps to install programmable large deletions, exon replacements, 38-bp Bxb1 attB/attP landing pads for 5.6 kb gene-sized recombinase integration, and a 40 kb IDS/IDS2 inversion without double-strand breaks.",
+      "id": "twinpe-anzalone-2022",
+      "is_open_access": true,
+      "journal": "Nat Biotechnol",
+      "limits": "In vitro human cell-line demonstrations; co-delivery of prime editor, two epegRNAs, Bxb1 integrase, and donor DNA increases cargo complexity for in vivo translation.",
+      "modality": "prime_editing",
+      "model": "Human cell lines (HEK293T, HeLa, K562, U2OS; in vitro)",
+      "pmcid": "PMC9117393",
+      "pmid": "34887556",
+      "sibling_repos": [
+        "regen-workbench",
+        "bioprinting-workbench",
+        "artificial-womb-models"
+      ],
+      "source_report": "Anzalone AV et al., Nat Biotechnol 2022 (PMID 34887556)",
+      "source_url": "https://pubmed.ncbi.nlm.nih.gov/34887556/",
+      "stage": "human_cells",
+      "target_tissue": "Cultured human cells",
+      "title": "Programmable deletion, replacement, integration and inversion of large DNA sequences with twin prime editing",
+      "year": "2022"
+    },
+    {
+      "access_level": "Europe PMC indexed metadata retrieved live; additive modality supplement (separate from byte-pinned 23-study core catalog)",
+      "doi": "10.1038/s41467-019-13007-6",
+      "first_author": "Webber BR",
+      "functional_scope": "Demonstrates simultaneous triple-gene splice-site base editing (TRAC, B2M, PDCD1) in primary human T cells achieving >90% protein knockout per locus with undetectable ddPCR chromosomal translocations compared with Cas9 nuclease cleavage (linked Author Correction PMID 31811147).",
+      "id": "multiplex-tcell-webber-2019",
+      "is_open_access": true,
+      "journal": "Nat Commun",
+      "limits": "Ex vivo primary human T-cell engineering; Cas-independent DNA/RNA off-target screening and long-term clinical safety remain required per editor variant.",
+      "modality": "multiplex_base_editing",
+      "model": "Primary human T cells (ex vivo)",
+      "pmcid": "PMC6864045",
+      "pmid": "31745080",
+      "sibling_repos": [
+        "bioprinting-workbench",
+        "regen-workbench"
+      ],
+      "source_report": "Webber BR et al., Nat Commun 2019 (PMID 31745080)",
+      "source_url": "https://pubmed.ncbi.nlm.nih.gov/31745080/",
+      "stage": "human_cells",
+      "target_tissue": "Primary human T cells (TRAC, B2M, PDCD1)",
+      "title": "Highly efficient multiplex human T cell engineering without double-strand breaks using Cas9 base editors",
+      "year": "2019"
     }
   ]
 }

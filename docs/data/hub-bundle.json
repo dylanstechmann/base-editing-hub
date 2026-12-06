@@ -37,8 +37,11 @@
       "featured_loci": [
         "pcsk9-exon1-splice",
         "apoc3-ivs2-splice",
+        "angptl3-q135-istop",
         "b2m-exon1-splice",
         "ciita-exon3-splice",
+        "trac-exon1-splice",
+        "pah-r408w-prime",
         "idua-w402x-adar",
         "cftr-f508del-prime",
         "fgfr3-g380r-cgbe",
@@ -61,6 +64,7 @@
       "featured_loci": [
         "hbb-e6v-rs334",
         "cftr-f508del-prime",
+        "pah-r408w-prime",
         "fgfr3-g380r-cgbe",
         "hbg1-promoter-bcl11a"
       ],
@@ -90,8 +94,8 @@
   ],
   "assembly": "GRCh38 + IRGSP-1.0",
   "counts": {
-    "loci": 21,
-    "modality_supplement_studies": 8,
+    "loci": 24,
+    "modality_supplement_studies": 10,
     "observations": 54,
     "plant_errata_records": 0,
     "recorded_denominators": 27,
@@ -219,8 +223,8 @@
   "ensembl_release": 116,
   "in_silico_and_literature_only": true,
   "input_digests": {
-    "data/loci.json": "fbcf9d7334ae5d1ad9abefbf50dfc0167edfa5560f9554435966def1df7add36",
-    "data/modalities_supplement.json": "54954335ad2003010edcbf017f4a7c6b59446c7482dd67daa0b4b735230b78aa",
+    "data/loci.json": "3533faabb9bf2d35ee2273cab96267f0979739b89c937d474c98f8f9dbe57cd0",
+    "data/modalities_supplement.json": "22584d8d214b6da3507eb57385f66376fe47670e014ea5aee53fcd6e3478c0d3",
     "data/outcomes.json": "aaca627e4df181ced100fe5d3fd7e775390abbb48f182131829234ea2323729f",
     "data/plant_addendum.json": "bffc1c0e10a1daa4ee3d374d4dacef9c87bcde2fa93da81ac6663b0994917880",
     "data/studies.json": "1ab4ad29c47f7001cd88eddfed709a8286f6b9ed00764d05bd961486cd98fb58"
@@ -993,6 +997,120 @@
       "target_genomic_pos": 38383024,
       "transcript": "Os01t0883800-02",
       "tss_position": null
+    },
+    {
+      "assembly": "GRCh38",
+      "catalog_study_ids": [
+        "car-t-pik3cd-2026"
+      ],
+      "chromosome": "14",
+      "coding_strand": "+",
+      "default_mode": "base_editing",
+      "frame": null,
+      "gene": "TRAC",
+      "gene_strand": "+",
+      "genomic_end": 22547840,
+      "genomic_start": 22547720,
+      "grch38_reference_base": "T",
+      "grch38_reference_sequence": "ATGTGCAAACGCCTTCAACAACAGCATTATTCCAGAAGACACCTTCTTCCCCAGCCCAGGTAAGGGCAGCTTTGGTGCCTTCGCAGGCTGTTTCCTTGCTTCAGGAATGGCCAGGTTCTGC",
+      "grch38_sequence_sha256": "1490fedfc0b46232abc43332ef3c6f21e7a7ec1e1a8e639a7cbd611a801a53c7",
+      "id": "trac-exon1-splice",
+      "label": "TRAC exon 1 splice donor (TCR-alpha KO for hypoimmune T-cell / iPSC grafts)",
+      "position": 61,
+      "recommended_modalities": [
+        "abe",
+        "cbe",
+        "prime_editing"
+      ],
+      "sibling_repos": [
+        "bioprinting-workbench",
+        "regen-workbench"
+      ],
+      "species": "Homo sapiens",
+      "starting_allele_note": "Exact GRCh38 reference sequence; target pos 61 is the 'T' of the canonical GT splice donor immediately 3' of TRAC exon 1 (chr14:22547779-22547780). Completes the canonical B2M + CIITA + TRAC universal-donor multiplex knockout triad (Webber et al., 2019).",
+      "starting_base": "T",
+      "starting_sequence": "ATGTGCAAACGCCTTCAACAACAGCATTATTCCAGAAGACACCTTCTTCCCCAGCCCAGGTAAGGGCAGCTTTGGTGCCTTCGCAGGCTGTTTCCTTGCTTCAGGAATGGCCAGGTTCTGC",
+      "summary": "T-cell receptor alpha constant (TRAC) exon 1 splice-donor knockout benchmark completing the DSB-free B2M + CIITA + TRAC universal-donor triad.",
+      "target_alt": "C",
+      "target_genomic_pos": 22547780,
+      "transcript": "ENST00000611116",
+      "tss_position": null
+    },
+    {
+      "assembly": "GRCh38",
+      "catalog_study_ids": [
+        "pcsk9-vereve102-humans-2026"
+      ],
+      "chromosome": "1",
+      "coding_strand": "+",
+      "default_mode": "base_editing",
+      "frame": 0,
+      "gene": "ANGPTL3",
+      "gene_strand": "+",
+      "genomic_end": 62598029,
+      "genomic_start": 62597909,
+      "grch38_reference_base": "C",
+      "grch38_reference_sequence": "AATATGTCACTTGAACTCAACTCAAAACTTGAAAGCCTCCTAGAAGAAAAAATTCTACTTCAACAAAAAGTGAAATATTTAGAAGAGCAACTAACTAACTTAATTCAAAATCAACCTGAAA",
+      "grch38_sequence_sha256": "326adfd14df954236ab070e4cdabe861aa8ead5d1881c46590873ae63eba10c4",
+      "id": "angptl3-q135-istop",
+      "label": "ANGPTL3 c.403C>T (p.Gln135Ter cardioprotective CBE iSTOP knockout)",
+      "position": 61,
+      "recommended_modalities": [
+        "cbe",
+        "prime_editing",
+        "crispri"
+      ],
+      "sibling_repos": [
+        "geroscience-compound-atlas",
+        "regen-workbench"
+      ],
+      "species": "Homo sapiens",
+      "starting_allele_note": "Exact GRCh38 reference sequence inside ANGPTL3 exon 1; pos 61 is the first 'C' of codon 135 CAA (p.Gln135), immediately followed by CAA (p.Gln136). CBE C>T installs a premature stop (p.Gln135Ter) to lower LDL and triglycerides without DSBs, completing the PCSK9 + APOC3 + ANGPTL3 liver-lipid triad.",
+      "starting_base": "C",
+      "starting_sequence": "AATATGTCACTTGAACTCAACTCAAAACTTGAAAGCCTCCTAGAAGAAAAAATTCTACTTCAACAAAAAGTGAAATATTTAGAAGAGCAACTAACTAACTTAATTCAAAATCAACCTGAAA",
+      "summary": "Cardioprotective liver angiopoietin-like 3 (ANGPTL3 Gln135) premature-stop CBE (iSTOP) knockout target rich in exon 1 CAA/CAG stop sites.",
+      "target_alt": "T",
+      "target_genomic_pos": 62597969,
+      "transcript": "ENST00000371129",
+      "tss_position": null
+    },
+    {
+      "assembly": "GRCh38",
+      "catalog_study_ids": [
+        "cps1-case-2025",
+        "prime-2019"
+      ],
+      "chromosome": "12",
+      "coding_strand": "-",
+      "default_mode": "base_editing",
+      "frame": 0,
+      "gene": "PAH",
+      "gene_strand": "-",
+      "genomic_end": 102840553,
+      "genomic_start": 102840433,
+      "grch38_reference_base": "G",
+      "grch38_reference_sequence": "GGGTATTGTCCAAGACCTCAATCCTTTGGGTGTATGGGTCGTAGCGAACTGAGAAGGGCCGAGGTATTGTGGCAGCAAAGTTCCTAAGACCAAAACCACAGGCTTGAGTGAAGGGCACCAT",
+      "grch38_sequence_sha256": "cfd74551840a33b844cf4c108aca09d8d0674a382c5e9c1918b4e6f7c3432c01",
+      "id": "pah-r408w-prime",
+      "label": "PAH c.1222C>T (p.Arg408Trp PKU liver ABE / Prime / twinPE target)",
+      "position": 61,
+      "recommended_modalities": [
+        "abe",
+        "prime_editing"
+      ],
+      "sibling_repos": [
+        "regen-workbench",
+        "artificial-womb-models"
+      ],
+      "species": "Homo sapiens",
+      "starting_allele_note": "Most common phenylketonuria (PKU) pathogenic allele c.1222C>T ('A' on GRCh38 '+' strand; TGG p.408Trp on '-' coding strand) installed onto GRCh38 exon 12 flank. Models ABE A>G correction (or Prime/twinPE Bxb1 exon replacement) back to wild-type CGG (p.408Arg) in liver hepatocytes.",
+      "starting_base": "A",
+      "starting_sequence": "GGGTATTGTCCAAGACCTCAATCCTTTGGGTGTATGGGTCGTAGCGAACTGAGAAGGGCCAAGGTATTGTGGCAGCAAAGTTCCTAAGACCAAAACCACAGGCTTGAGTGAAGGGCACCAT",
+      "summary": "Phenylalanine hydroxylase (PAH R408W) recurrent liver metabolic-disease benchmark supporting ABE, epegRNA Prime Editing, and twinPE Bxb1 landing-pad modeling.",
+      "target_alt": "G",
+      "target_genomic_pos": 102840493,
+      "transcript": "ENST00000553106",
+      "tss_position": null
     }
   ],
   "modalities": [
@@ -1196,6 +1314,7 @@
       "model": "Human cell lines and iPSC-derived neurons (in vitro)",
       "pmcid": "PMC8376083",
       "pmid": "33838111",
+      "review_path": null,
       "sibling_repos": [
         "reversible-iris-color-change",
         "anagen",
@@ -1221,6 +1340,7 @@
       "model": "Human primary cells and cell lines (in vitro)",
       "pmcid": null,
       "pmid": "31308540",
+      "review_path": null,
       "sibling_repos": [
         "reversible-iris-color-change",
         "anagen",
@@ -1246,6 +1366,7 @@
       "model": "Mouse liver, brain, and retina (in vivo) plus cultured cells",
       "pmcid": "PMC8809250",
       "pmid": "35021064",
+      "review_path": "case-studies/EVLP_BANSKOTA_2022_REVIEW.md",
       "sibling_repos": [
         "regen-workbench",
         "reversible-iris-color-change",
@@ -1271,6 +1392,7 @@
       "model": "Pre-implantation human embryos (research-only in vitro study)",
       "pmcid": null,
       "pmid": "33125898",
+      "review_path": null,
       "sibling_repos": [
         "artificial-womb-models"
       ],
@@ -1294,6 +1416,7 @@
       "model": "Human cell lines (HEK293T) base-editing and nuclease assays",
       "pmcid": "PMC7297043",
       "pmid": "32217751",
+      "review_path": null,
       "sibling_repos": [
         "regen-workbench",
         "reversible-iris-color-change",
@@ -1319,6 +1442,7 @@
       "model": "Human cell lines and primary fibroblasts (in vitro)",
       "pmcid": "PMC8930418",
       "pmid": "34608327",
+      "review_path": "case-studies/EPEG_NELSON_2022_REVIEW.md",
       "sibling_repos": [
         "regen-workbench",
         "artificial-womb-models",
@@ -1344,6 +1468,7 @@
       "model": "Human cell lines, iPSCs, primary T cells, and fibroblasts (in vitro)",
       "pmcid": "PMC8584034",
       "pmid": "34653350",
+      "review_path": "case-studies/PEMAX_CHEN_2021_REVIEW.md",
       "sibling_repos": [
         "regen-workbench",
         "artificial-womb-models",
@@ -1369,6 +1494,7 @@
       "model": "Human cell lines (HEK293T, HeLa, K562, U2OS, in vitro)",
       "pmcid": "PMC8361092",
       "pmid": "34385461",
+      "review_path": "case-studies/CGBE_YUAN_2021_REVIEW.md",
       "sibling_repos": [
         "regen-workbench",
         "artificial-womb-models"
@@ -1379,6 +1505,57 @@
       "target_tissue": "Cultured human cells",
       "title": "Optimization of C-to-G base editors with sequence context preference predictable by machine learning methods",
       "year": "2021"
+    },
+    {
+      "access_level": "Europe PMC indexed metadata retrieved live; additive modality supplement (separate from byte-pinned 23-study core catalog)",
+      "doi": "10.1038/s41587-021-01133-w",
+      "first_author": "Anzalone AV",
+      "functional_scope": "Uses paired opposite-strand pegRNAs (twinPE) synthesizing complementary 3' DNA flaps to install programmable large deletions, exon replacements, 38-bp Bxb1 attB/attP landing pads for 5.6 kb gene-sized recombinase integration, and a 40 kb IDS/IDS2 inversion without double-strand breaks.",
+      "id": "twinpe-anzalone-2022",
+      "is_open_access": true,
+      "journal": "Nat Biotechnol",
+      "limits": "In vitro human cell-line demonstrations; co-delivery of prime editor, two epegRNAs, Bxb1 integrase, and donor DNA increases cargo complexity for in vivo translation.",
+      "modality": "prime_editing",
+      "model": "Human cell lines (HEK293T, HeLa, K562, U2OS; in vitro)",
+      "pmcid": "PMC9117393",
+      "pmid": "34887556",
+      "review_path": "case-studies/TWINPE_ANZALONE_2022_REVIEW.md",
+      "sibling_repos": [
+        "regen-workbench",
+        "bioprinting-workbench",
+        "artificial-womb-models"
+      ],
+      "source_report": "Anzalone AV et al., Nat Biotechnol 2022 (PMID 34887556)",
+      "source_url": "https://pubmed.ncbi.nlm.nih.gov/34887556/",
+      "stage": "human_cells",
+      "target_tissue": "Cultured human cells",
+      "title": "Programmable deletion, replacement, integration and inversion of large DNA sequences with twin prime editing",
+      "year": "2022"
+    },
+    {
+      "access_level": "Europe PMC indexed metadata retrieved live; additive modality supplement (separate from byte-pinned 23-study core catalog)",
+      "doi": "10.1038/s41467-019-13007-6",
+      "first_author": "Webber BR",
+      "functional_scope": "Demonstrates simultaneous triple-gene splice-site base editing (TRAC, B2M, PDCD1) in primary human T cells achieving >90% protein knockout per locus with undetectable ddPCR chromosomal translocations compared with Cas9 nuclease cleavage (linked Author Correction PMID 31811147).",
+      "id": "multiplex-tcell-webber-2019",
+      "is_open_access": true,
+      "journal": "Nat Commun",
+      "limits": "Ex vivo primary human T-cell engineering; Cas-independent DNA/RNA off-target screening and long-term clinical safety remain required per editor variant.",
+      "modality": "multiplex_base_editing",
+      "model": "Primary human T cells (ex vivo)",
+      "pmcid": "PMC6864045",
+      "pmid": "31745080",
+      "review_path": "case-studies/MULTIPLEX_TCELL_WEBBER_2019_REVIEW.md",
+      "sibling_repos": [
+        "bioprinting-workbench",
+        "regen-workbench"
+      ],
+      "source_report": "Webber BR et al., Nat Commun 2019 (PMID 31745080)",
+      "source_url": "https://pubmed.ncbi.nlm.nih.gov/31745080/",
+      "stage": "human_cells",
+      "target_tissue": "Primary human T cells (TRAC, B2M, PDCD1)",
+      "title": "Highly efficient multiplex human T cell engineering without double-strand breaks using Cas9 base editors",
+      "year": "2019"
     }
   ],
   "observations": [
@@ -2154,6 +2331,7 @@
       "model": "Cultured cells in the original base-editor study",
       "observation_count": 1,
       "recorded_unit_counts": 0,
+      "review_path": "case-studies/FOUNDATIONAL_METHODS_REVIEW.md",
       "signal_roles": [
         "context"
       ],
@@ -2175,6 +2353,7 @@
       "model": "Cultured-cell editing experiments",
       "observation_count": 1,
       "recorded_unit_counts": 0,
+      "review_path": "case-studies/FOUNDATIONAL_METHODS_REVIEW.md",
       "signal_roles": [
         "context"
       ],
@@ -2196,6 +2375,7 @@
       "model": "Human cell-line experiments",
       "observation_count": 1,
       "recorded_unit_counts": 0,
+      "review_path": null,
       "signal_roles": [
         "harm"
       ],
@@ -2217,6 +2397,7 @@
       "model": "Cultured-cell prime-editing experiments",
       "observation_count": 1,
       "recorded_unit_counts": 0,
+      "review_path": "case-studies/FOUNDATIONAL_METHODS_REVIEW.md",
       "signal_roles": [
         "context"
       ],
@@ -2239,6 +2420,7 @@
       "model": "One infant with severe CPS1 deficiency",
       "observation_count": 2,
       "recorded_unit_counts": 2,
+      "review_path": null,
       "signal_roles": [
         "benefit",
         "harm"
@@ -2265,6 +2447,7 @@
       "model": "Transgenic mice carrying the human progeria-causing LMNA allele",
       "observation_count": 7,
       "recorded_unit_counts": 3,
+      "review_path": "case-studies/PROGERIA_REVIEW.md",
       "signal_roles": [
         "benefit",
         "context",
@@ -2289,6 +2472,7 @@
       "model": "Bacterial screens, human-cell assays and whole-genome-sequencing validation",
       "observation_count": 2,
       "recorded_unit_counts": 0,
+      "review_path": "case-studies/CBE_FIDELITY_REVIEW.md",
       "signal_roles": [
         "context",
         "harm"
@@ -2313,6 +2497,7 @@
       "model": "Primary fibroblasts from one person with recessive dystrophic epidermolysis bullosa and engineered human skin equivalents",
       "observation_count": 3,
       "recorded_unit_counts": 0,
+      "review_path": "case-studies/COL7A1_REVIEW.md",
       "signal_roles": [
         "benefit",
         "context",
@@ -2338,6 +2523,7 @@
       "model": "Patient-derived fibroblasts and iPSC-derived retinal pigment epithelium, plus a knock-in mouse model of LCA16 with targeted RPE editing",
       "observation_count": 3,
       "recorded_unit_counts": 2,
+      "review_path": "case-studies/KCNJ13_REVIEW.md",
       "signal_roles": [
         "benefit",
         "context"
@@ -2362,6 +2548,7 @@
       "model": "HEK293T target-library and disease-variant assays, mouse-embryo GOTI whole-genome sequencing, and hereditary tyrosinemia type I mice",
       "observation_count": 4,
       "recorded_unit_counts": 0,
+      "review_path": "case-studies/ABE8E_Y149V_REVIEW.md",
       "signal_roles": [
         "benefit",
         "harm"
@@ -2384,6 +2571,7 @@
       "model": "Rice and wheat protoplasts and regenerated rice, wheat and maize plants",
       "observation_count": 1,
       "recorded_unit_counts": 0,
+      "review_path": null,
       "signal_roles": [
         "context"
       ],
@@ -2405,6 +2593,7 @@
       "model": "Whole-genome-sequenced rice plants treated with BE3, HF1-BE3 or ABE",
       "observation_count": 1,
       "recorded_unit_counts": 0,
+      "review_path": null,
       "signal_roles": [
         "harm"
       ],
@@ -2426,6 +2615,7 @@
       "model": "Cell and in vivo cancer functional-genomics screens with split-engineered base editors; the in vivo organism is not specified in the accessed abstract",
       "observation_count": 1,
       "recorded_unit_counts": 0,
+      "review_path": null,
       "signal_roles": [
         "context"
       ],
@@ -2449,6 +2639,7 @@
       "model": "Human CAR T cells edited by base editing and assessed in preclinical in vivo tumor models",
       "observation_count": 3,
       "recorded_unit_counts": 1,
+      "review_path": "case-studies/CART_PIK3CD_REVIEW.md",
       "signal_roles": [
         "benefit",
         "harm"
@@ -2473,6 +2664,7 @@
       "model": "Whole-exome sequencing of peripheral-blood DNA from 17,182 persons unselected for hematologic phenotypes, analyzing 160 genes recurrently mutated in hematologic cancers",
       "observation_count": 3,
       "recorded_unit_counts": 3,
+      "review_path": null,
       "signal_roles": [
         "context",
         "harm"
@@ -2495,6 +2687,7 @@
       "model": "Genome-wide sequencing of clonal organoid cultures derived from primary adult stem cells of the small intestine, colon and liver, from human donors aged 3 to 87 years",
       "observation_count": 1,
       "recorded_unit_counts": 0,
+      "review_path": null,
       "signal_roles": [
         "context"
       ],
@@ -2517,6 +2710,7 @@
       "model": "An iPSC line generated from one affected individual homozygous for the TYR c.1205G>A (p.Arg402Gln) variant (UMANi255-A) and a CRISPR-Cas9-corrected derivative line (UMANi255-A-1)",
       "observation_count": 2,
       "recorded_unit_counts": 2,
+      "review_path": null,
       "signal_roles": [
         "context"
       ],
@@ -2538,6 +2732,7 @@
       "model": "Cytidine-deaminase base editing of point mutations controlling grain size and seed coat color in rice, presented as a methods chapter",
       "observation_count": 1,
       "recorded_unit_counts": 0,
+      "review_path": null,
       "signal_roles": [
         "context"
       ],
@@ -2560,6 +2755,7 @@
       "model": "Single-infusion lipid-nanoparticle in vivo base editing of PCSK9 in living cynomolgus monkeys (Macaca fascicularis)",
       "observation_count": 2,
       "recorded_unit_counts": 0,
+      "review_path": null,
       "signal_roles": [
         "benefit",
         "context"
@@ -2584,6 +2780,7 @@
       "model": "Lipid-nanoparticle delivery of adenine-base-editor mRNA and a single-guide RNA targeting PCSK9 in mouse and cynomolgus-macaque livers",
       "observation_count": 4,
       "recorded_unit_counts": 4,
+      "review_path": "case-studies/MACAQUE_REVIEW.md",
       "signal_roles": [
         "context",
         "harm"
@@ -2608,6 +2805,7 @@
       "model": "Phase 1 open-label single-ascending-dose trial of one intravenous lipid-nanoparticle infusion of an adenine base-editor mRNA and a PCSK9 guide RNA in adults with heterozygous familial hypercholesterolemia or premature coronary artery disease",
       "observation_count": 3,
       "recorded_unit_counts": 3,
+      "review_path": null,
       "signal_roles": [
         "benefit",
         "harm"
@@ -2631,6 +2829,7 @@
       "model": "Phase 1 interim report of a single intravenous dose of an investigational in vivo adenine base-editing gene therapy in adults with heterozygous familial hypercholesterolemia and uncontrolled LDL cholesterol",
       "observation_count": 2,
       "recorded_unit_counts": 2,
+      "review_path": null,
       "signal_roles": [
         "benefit",
         "harm"
@@ -2657,6 +2856,7 @@
       "model": "Phase 1-2 multicenter study of ex vivo base-edited autologous CD34+ hematopoietic stem and progenitor cells (ristoglogene autogetemcel) targeting the HBG1 and HBG2 promoters in patients 12 to 35 years of age with sickle cell disease and at least four severe vaso-occlusive crises in the previous two years",
       "observation_count": 5,
       "recorded_unit_counts": 5,
+      "review_path": null,
       "signal_roles": [
         "benefit",
         "context",

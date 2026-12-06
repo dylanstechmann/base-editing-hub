@@ -769,12 +769,126 @@
       "target_genomic_pos": 38383024,
       "transcript": "Os01t0883800-02",
       "tss_position": null
+    },
+    {
+      "assembly": "GRCh38",
+      "catalog_study_ids": [
+        "car-t-pik3cd-2026"
+      ],
+      "chromosome": "14",
+      "coding_strand": "+",
+      "default_mode": "base_editing",
+      "frame": null,
+      "gene": "TRAC",
+      "gene_strand": "+",
+      "genomic_end": 22547840,
+      "genomic_start": 22547720,
+      "grch38_reference_base": "T",
+      "grch38_reference_sequence": "ATGTGCAAACGCCTTCAACAACAGCATTATTCCAGAAGACACCTTCTTCCCCAGCCCAGGTAAGGGCAGCTTTGGTGCCTTCGCAGGCTGTTTCCTTGCTTCAGGAATGGCCAGGTTCTGC",
+      "grch38_sequence_sha256": "1490fedfc0b46232abc43332ef3c6f21e7a7ec1e1a8e639a7cbd611a801a53c7",
+      "id": "trac-exon1-splice",
+      "label": "TRAC exon 1 splice donor (TCR-alpha KO for hypoimmune T-cell / iPSC grafts)",
+      "position": 61,
+      "recommended_modalities": [
+        "abe",
+        "cbe",
+        "prime_editing"
+      ],
+      "sibling_repos": [
+        "bioprinting-workbench",
+        "regen-workbench"
+      ],
+      "species": "Homo sapiens",
+      "starting_allele_note": "Exact GRCh38 reference sequence; target pos 61 is the 'T' of the canonical GT splice donor immediately 3' of TRAC exon 1 (chr14:22547779-22547780). Completes the canonical B2M + CIITA + TRAC universal-donor multiplex knockout triad (Webber et al., 2019).",
+      "starting_base": "T",
+      "starting_sequence": "ATGTGCAAACGCCTTCAACAACAGCATTATTCCAGAAGACACCTTCTTCCCCAGCCCAGGTAAGGGCAGCTTTGGTGCCTTCGCAGGCTGTTTCCTTGCTTCAGGAATGGCCAGGTTCTGC",
+      "summary": "T-cell receptor alpha constant (TRAC) exon 1 splice-donor knockout benchmark completing the DSB-free B2M + CIITA + TRAC universal-donor triad.",
+      "target_alt": "C",
+      "target_genomic_pos": 22547780,
+      "transcript": "ENST00000611116",
+      "tss_position": null
+    },
+    {
+      "assembly": "GRCh38",
+      "catalog_study_ids": [
+        "pcsk9-vereve102-humans-2026"
+      ],
+      "chromosome": "1",
+      "coding_strand": "+",
+      "default_mode": "base_editing",
+      "frame": 0,
+      "gene": "ANGPTL3",
+      "gene_strand": "+",
+      "genomic_end": 62598029,
+      "genomic_start": 62597909,
+      "grch38_reference_base": "C",
+      "grch38_reference_sequence": "AATATGTCACTTGAACTCAACTCAAAACTTGAAAGCCTCCTAGAAGAAAAAATTCTACTTCAACAAAAAGTGAAATATTTAGAAGAGCAACTAACTAACTTAATTCAAAATCAACCTGAAA",
+      "grch38_sequence_sha256": "326adfd14df954236ab070e4cdabe861aa8ead5d1881c46590873ae63eba10c4",
+      "id": "angptl3-q135-istop",
+      "label": "ANGPTL3 c.403C>T (p.Gln135Ter cardioprotective CBE iSTOP knockout)",
+      "position": 61,
+      "recommended_modalities": [
+        "cbe",
+        "prime_editing",
+        "crispri"
+      ],
+      "sibling_repos": [
+        "geroscience-compound-atlas",
+        "regen-workbench"
+      ],
+      "species": "Homo sapiens",
+      "starting_allele_note": "Exact GRCh38 reference sequence inside ANGPTL3 exon 1; pos 61 is the first 'C' of codon 135 CAA (p.Gln135), immediately followed by CAA (p.Gln136). CBE C>T installs a premature stop (p.Gln135Ter) to lower LDL and triglycerides without DSBs, completing the PCSK9 + APOC3 + ANGPTL3 liver-lipid triad.",
+      "starting_base": "C",
+      "starting_sequence": "AATATGTCACTTGAACTCAACTCAAAACTTGAAAGCCTCCTAGAAGAAAAAATTCTACTTCAACAAAAAGTGAAATATTTAGAAGAGCAACTAACTAACTTAATTCAAAATCAACCTGAAA",
+      "summary": "Cardioprotective liver angiopoietin-like 3 (ANGPTL3 Gln135) premature-stop CBE (iSTOP) knockout target rich in exon 1 CAA/CAG stop sites.",
+      "target_alt": "T",
+      "target_genomic_pos": 62597969,
+      "transcript": "ENST00000371129",
+      "tss_position": null
+    },
+    {
+      "assembly": "GRCh38",
+      "catalog_study_ids": [
+        "cps1-case-2025",
+        "prime-2019"
+      ],
+      "chromosome": "12",
+      "coding_strand": "-",
+      "default_mode": "base_editing",
+      "frame": 0,
+      "gene": "PAH",
+      "gene_strand": "-",
+      "genomic_end": 102840553,
+      "genomic_start": 102840433,
+      "grch38_reference_base": "G",
+      "grch38_reference_sequence": "GGGTATTGTCCAAGACCTCAATCCTTTGGGTGTATGGGTCGTAGCGAACTGAGAAGGGCCGAGGTATTGTGGCAGCAAAGTTCCTAAGACCAAAACCACAGGCTTGAGTGAAGGGCACCAT",
+      "grch38_sequence_sha256": "cfd74551840a33b844cf4c108aca09d8d0674a382c5e9c1918b4e6f7c3432c01",
+      "id": "pah-r408w-prime",
+      "label": "PAH c.1222C>T (p.Arg408Trp PKU liver ABE / Prime / twinPE target)",
+      "position": 61,
+      "recommended_modalities": [
+        "abe",
+        "prime_editing"
+      ],
+      "sibling_repos": [
+        "regen-workbench",
+        "artificial-womb-models"
+      ],
+      "species": "Homo sapiens",
+      "starting_allele_note": "Most common phenylketonuria (PKU) pathogenic allele c.1222C>T ('A' on GRCh38 '+' strand; TGG p.408Trp on '-' coding strand) installed onto GRCh38 exon 12 flank. Models ABE A>G correction (or Prime/twinPE Bxb1 exon replacement) back to wild-type CGG (p.408Arg) in liver hepatocytes.",
+      "starting_base": "A",
+      "starting_sequence": "GGGTATTGTCCAAGACCTCAATCCTTTGGGTGTATGGGTCGTAGCGAACTGAGAAGGGCCAAGGTATTGTGGCAGCAAAGTTCCTAAGACCAAAACCACAGGCTTGAGTGAAGGGCACCAT",
+      "summary": "Phenylalanine hydroxylase (PAH R408W) recurrent liver metabolic-disease benchmark supporting ABE, epegRNA Prime Editing, and twinPE Bxb1 landing-pad modeling.",
+      "target_alt": "G",
+      "target_genomic_pos": 102840493,
+      "transcript": "ENST00000553106",
+      "tss_position": null
     }
   ],
   "notes": [
     "All flanking genomic sequences were retrieved verbatim from Ensembl REST API (Homo sapiens GRCh38 and Oryza sativa IRGSP-1.0 forward '+' strand).",
     "For disease-correction benchmarks, starting_sequence installs the declared variant allele onto the exact reference flank so tools model reversing the mutation back to wild-type; grch38_reference_sequence preserves the unmodified reference."
   ],
-  "retrieved_at_utc": "2026-12-06T08:50:10Z",
+  "retrieved_at_utc": "2026-12-06T15:40:56Z",
   "schema_id": "baseevidence-loci-catalog/1"
 }

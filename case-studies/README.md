@@ -12,6 +12,8 @@ All reviews were compiled with AI coding/retrieval assistance and are not indepe
 - **[EPEG_NELSON_2022_REVIEW.md](EPEG_NELSON_2022_REVIEW.md)** — Nelson et al. (2022, `PMC8930418`): structured 3′-pseudoknot engineered pegRNAs (`epegRNAs` / `tevopreQ1` + `pegLIT`) boosting prime editing 1.5–5.6× across cell lines and primary fibroblasts without raising targeted off-targets.
 - **[PEMAX_CHEN_2021_REVIEW.md](PEMAX_CHEN_2021_REVIEW.md)** — Chen et al. (2021, `PMC8584034`): Repair-seq discovery of mismatch-repair antagonism, dominant-negative `MLH1dn` (`PE4`/`PE5`), optimized `PEmax` architecture, and patient iPSC/primary T-cell benchmarks.
 - **[CGBE_YUAN_2021_REVIEW.md](CGBE_YUAN_2021_REVIEW.md)** — Yuan et al. (2021, `PMC8361092`): high-fidelity `YE1` C-to-G transversion base editors (`OPTI-CGBE`), 41,388-sgRNA `WCW`/`TCW`/`CCN` motif profiling, mouse embryo GOTI/RNA-seq safety, and F0 `Tyr` pigmentation mosaicism.
+- **[TWINPE_ANZALONE_2022_REVIEW.md](TWINPE_ANZALONE_2022_REVIEW.md)** — Anzalone et al. (2022, `PMC9117393`): paired opposite-strand `twinPE` complementary 3′ flaps for large deletions (`DMD` exon 51), `PAH` exon recoding, `38-bp` Bxb1 `attB`/`attP` landing pads for `5.6-kb` donor integration, and `40-kb` `IDS`/`IDS2` inversion without DSBs.
+- **[MULTIPLEX_TCELL_WEBBER_2019_REVIEW.md](MULTIPLEX_TCELL_WEBBER_2019_REVIEW.md)** — Webber et al. (2019, `PMC6864045`, correction `PMID 31811147`): simultaneous triple-gene (`TRAC + B2M + PDCD1`) splice-site base editing (`coBE4` mRNA) in primary human T cells achieving `~87–90%` triple-KO with undetectable ddPCR translocations vs `SpCas9` nuclease.
 
 ## Delivery engineering & preclinical disease models
 

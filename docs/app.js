@@ -7,10 +7,12 @@ import {
   analyzePrimeSite,
   analyzePromoterCrispriA,
   analyzeSite,
+  analyzeTwinPe,
   compareDelivery,
   inferDefaultTissue,
   recommendStrategy,
   runBatchTriage,
+  scanKnockoutTargets,
   scanOfftargets,
   simulateMosaicism,
   simulateMultiplex,
@@ -216,19 +218,29 @@ function loadLocusIntoWorkbench(locusId) {
 function syncModeFields() {
   const mode = document.getElementById("mode-select").value;
   const isBase = mode === "base_editing";
+  const isKo = mode === "knockout_scan";
   const isPrime = mode === "prime_editing";
+  const isTwinPe = mode === "twinpe";
   const isAdar = mode === "adar_rna";
   const isProm = mode === "crispri" || mode === "crispra";
+  const tpePreset = document.getElementById("tpe-preset-select")?.value || "bxb1_attb_38bp";
 
+  document.getElementById("pos-field").hidden = isKo || isTwinPe;
   document.getElementById("pos-label").textContent = isProm ? "TSS Position (1-based)" : "Target Pos (1-based)";
-  document.getElementById("alt-field").hidden = isAdar || isProm;
-  document.getElementById("frame-field").hidden = isProm;
-  document.getElementById("coding-strand-field").hidden = isProm;
+  document.getElementById("alt-field").hidden = isAdar || isProm || isKo || isTwinPe;
+  document.getElementById("frame-field").hidden = isProm || isTwinPe;
+  document.getElementById("coding-strand-field").hidden = isProm || isTwinPe;
   document.getElementById("strand-field").hidden = !isProm;
-  document.getElementById("pbs-field").hidden = !isPrime;
+  document.getElementById("pbs-field").hidden = !(isPrime || isTwinPe);
   document.getElementById("rtt-field").hidden = !isPrime;
-  document.getElementById("epeg-field").hidden = !isPrime;
+  document.getElementById("epeg-field").hidden = !(isPrime || isTwinPe);
   document.getElementById("adar-shield-field").hidden = !isAdar;
+  document.getElementById("ko-splice-field").hidden = !isKo;
+  document.getElementById("twinpe-start-field").hidden = !isTwinPe;
+  document.getElementById("twinpe-end-field").hidden = !isTwinPe;
+  document.getElementById("twinpe-preset-field").hidden = !isTwinPe;
+  document.getElementById("twinpe-payload-field").hidden = !(isTwinPe && tpePreset === "custom");
+  document.getElementById("twinpe-overlap-field").hidden = !isTwinPe;
   document.getElementById("editors-fieldset").hidden = isAdar;
 }
 
@@ -243,36 +255,60 @@ function renderDnaTrack(sequence, mode, report, candIdx) {
   document.getElementById("seq-len-label").textContent = `${cleanSeq.length} nt`;
 
   const targetPos = Number(document.getElementById("pos-input").value);
-  const cand = report?.candidates?.[candIdx] || null;
+  const targetSet = new Set();
   const bystanderSet = new Set();
   const windowSet = new Set();
   const protoSet = new Set();
   const pamSet = new Set();
 
   if (mode === "adar_rna" && report) {
+    targetSet.add(targetPos);
     for (let p = report.duplex_window_span[0]; p <= report.duplex_window_span[1]; p += 1) protoSet.add(p);
     for (const b of report.bystanders || []) bystanderSet.add(b.position);
-  } else if (cand) {
-    for (let p = cand.protospacer_forward_span[0]; p <= cand.protospacer_forward_span[1]; p += 1) protoSet.add(p);
-    for (let p = cand.pam_forward_span[0]; p <= cand.pam_forward_span[1]; p += 1) pamSet.add(p);
-    if (mode === "base_editing" && cand.editing_window) {
-      const [wStart, wEnd] = cand.editing_window;
-      const pLen = cand.protospacer.length;
-      const [fStart, fEnd] = cand.protospacer_forward_span;
-      for (let w = wStart; w <= wEnd; w += 1) {
-        const fwd = cand.strand === "+" ? fStart + (w - 1) : fEnd - (w - 1);
-        windowSet.add(fwd);
+  } else if (mode === "knockout_scan" && report) {
+    for (const t of report.targets || []) windowSet.add(t.forward_position);
+    const sel = report.targets?.[candIdx] || null;
+    if (sel) {
+      targetSet.add(sel.forward_position);
+      for (let p = sel.best_protospacer_forward_span[0]; p <= sel.best_protospacer_forward_span[1]; p += 1) protoSet.add(p);
+      for (let p = sel.best_pam_forward_span[0]; p <= sel.best_pam_forward_span[1]; p += 1) pamSet.add(p);
+    }
+  } else if (mode === "twinpe" && report) {
+    const [eStart, eEnd] = report.edit_span_1based || [];
+    for (let p = eStart; p <= eEnd; p += 1) windowSet.add(p);
+    const pair = report.candidates?.[candIdx] || null;
+    if (pair) {
+      for (const side of [pair.peg_a, pair.peg_b]) {
+        for (let p = side.protospacer_forward_span[0]; p <= side.protospacer_forward_span[1]; p += 1) protoSet.add(p);
+        for (let p = side.pam_forward_span[0]; p <= side.pam_forward_span[1]; p += 1) pamSet.add(p);
+        targetSet.add(side.nick_forward_position);
       }
-      for (const b of cand.bystanders || []) bystanderSet.add(b.forward_position);
+    }
+  } else {
+    targetSet.add(targetPos);
+    const cand = report?.candidates?.[candIdx] || null;
+    if (cand) {
+      for (let p = cand.protospacer_forward_span[0]; p <= cand.protospacer_forward_span[1]; p += 1) protoSet.add(p);
+      for (let p = cand.pam_forward_span[0]; p <= cand.pam_forward_span[1]; p += 1) pamSet.add(p);
+      if (mode === "base_editing" && cand.editing_window) {
+        const [wStart, wEnd] = cand.editing_window;
+        const [fStart, fEnd] = cand.protospacer_forward_span;
+        for (let w = wStart; w <= wEnd; w += 1) {
+          const fwd = cand.strand === "+" ? fStart + (w - 1) : fEnd - (w - 1);
+          windowSet.add(fwd);
+        }
+        for (const b of cand.bystanders || []) bystanderSet.add(b.forward_position);
+      }
     }
   }
 
-  // Keep track viewport snappy for 451 bp promoter sequences by showing ±140 nt window around target/TSS
+  // Keep track viewport snappy for 451 bp promoter sequences by showing ±140 nt window around anchor
+  const anchorPos = mode === "twinpe" ? Math.round(((report?.edit_span_1based?.[0] || 61) + (report?.edit_span_1based?.[1] || 61)) / 2) : targetPos;
   let viewStart = 1;
   let viewEnd = cleanSeq.length;
   if (cleanSeq.length > 180) {
-    viewStart = Math.max(1, targetPos - 120);
-    viewEnd = Math.min(cleanSeq.length, targetPos + 140);
+    viewStart = Math.max(1, anchorPos - 120);
+    viewEnd = Math.min(cleanSeq.length, anchorPos + 140);
   }
 
   for (let pos = viewStart; pos <= viewEnd; pos += 1) {
@@ -282,7 +318,7 @@ function renderDnaTrack(sequence, mode, report, candIdx) {
     if (windowSet.has(pos)) classes.push("is-window");
     if (pamSet.has(pos)) classes.push("is-pam");
     if (bystanderSet.has(pos)) classes.push("is-bystander");
-    if (pos === targetPos) classes.push("is-target");
+    if (targetSet.has(pos)) classes.push("is-target");
 
     const cell = el(
       "button",
@@ -300,7 +336,7 @@ function renderDnaTrack(sequence, mode, report, candIdx) {
         },
       },
       [
-        el("span", { className: "base-pos", textContent: pos % 5 === 0 || pos === targetPos ? String(pos) : "·" }),
+        el("span", { className: "base-pos", textContent: pos % 5 === 0 || targetSet.has(pos) ? String(pos) : "·" }),
         el("span", { className: "base-char", textContent: ch }),
       ]
     );
@@ -355,6 +391,129 @@ function renderWorkbenchResults(mode, report) {
       ]),
     ]);
     list.append(guideCard);
+    return;
+  }
+
+  if (mode === "knockout_scan") {
+    const sm = report.summary;
+    const targets = report.targets || [];
+    badge.className = `badge ${sm.zero_bystander_sites > 0 ? "" : "cbe"}`;
+    badge.textContent = `Knockout Scan · ${sm.total_targetable_sites} site${sm.total_targetable_sites === 1 ? "" : "s"}`;
+    summary.append(
+      el("span", { textContent: `iSTOP nonsense: ${sm.istop_sites}` }),
+      el("span", { textContent: `Splice donor/acceptor: ${sm.splice_donor_sites}/${sm.splice_acceptor_sites}` }),
+      el("span", { textContent: `Zero-bystander sites: ${sm.zero_bystander_sites}/${sm.total_targetable_sites}` }),
+      el("span", { textContent: `Frame: ${report.frame === null ? "splice-only" : report.frame} (${report.coding_strand})` })
+    );
+    if (!targets.length) {
+      list.append(el("p", { className: "muted-note", textContent: "No targetable iSTOP (CAA/CAG/CGA/TGG) or canonical GT/AG splice knockout sites found in this sequence for the selected frame and editors." }));
+      return;
+    }
+    targets.slice(0, 35).forEach((t, idx) => {
+      const isSel = idx === STATE.selectedCandidateIdx;
+      const item = el("div", {
+        className: `cand-item ${isSel ? "is-selected" : ""}`,
+        onClick: () => {
+          STATE.selectedCandidateIdx = idx;
+          renderDnaTrack(document.getElementById("seq-input").value, mode, report, idx);
+          renderWorkbenchResults(mode, report);
+          syncOfftargetInputsFromCandidate({ protospacer: t.best_protospacer, pam_pattern: t.best_pam_pattern });
+          runOfftargetScan();
+        },
+      });
+      const mechLabel =
+        t.mechanism === "istop_nonsense" ? "iSTOP" : t.mechanism === "splice_donor" ? "Splice Donor" : "Splice Acceptor";
+      const top = el("div", { className: "cand-top" }, [
+        el("strong", { textContent: `pos ${t.forward_position} (${t.ref_base}→${t.alt_base}) · ${t.codon_change}` }),
+        el("div", { className: "action-bar" }, [
+          el("span", { className: `badge ${t.chemistry === "CBE" ? "cbe" : ""}`, textContent: `${mechLabel} · ${t.chemistry}` }),
+          el("span", {
+            className: `badge ${t.zero_bystander_candidates > 0 ? "" : "warn"}`,
+            textContent: `${t.zero_bystander_candidates}/${t.total_candidates} 0-bys`,
+          }),
+          t.nmd_escape_caution ? el("span", { className: "badge warn", textContent: "3′ NMD caution" }) : null,
+        ]),
+      ]);
+      const jumpBtn = el("button", {
+        type: "button",
+        className: "locus-jump-btn",
+        textContent: "Inspect in Base Editor →",
+        onClick: (ev) => {
+          ev.stopPropagation();
+          document.getElementById("pos-input").value = String(t.forward_position);
+          document.getElementById("alt-input").value = t.alt_base;
+          document.getElementById("mode-select").value = "base_editing";
+          syncModeFields();
+          runWorkbench();
+          writeHashState();
+        },
+      });
+      item.append(
+        top,
+        el("div", { className: "cand-seq", textContent: `Top guide (${t.best_editor}, ${t.best_strand}): 5'-${t.best_protospacer}-3' [${t.best_pam}]` }),
+        el("div", { className: "cand-meta" }, [
+          el("span", { textContent: `CDS pos: ${(t.cds_fraction * 100).toFixed(0)}%` }),
+          el("span", { textContent: `Window pos: ${t.best_window_position}` }),
+          t.splice_motif_status ? el("span", { textContent: t.splice_motif_status.replaceAll("_", " ") }) : null,
+          jumpBtn,
+        ])
+      );
+      list.append(item);
+    });
+    return;
+  }
+
+  if (mode === "twinpe") {
+    const sm = report.summary;
+    const pairs = report.candidates || [];
+    badge.className = "badge prime";
+    badge.textContent = `twinPE (${report.operation.replaceAll("_", " ")}) · ${sm.returned_pairs}/${sm.total_pairs_found} pairs`;
+    summary.append(
+      el("span", { textContent: `Span: ${report.edit_span_1based[0]}..${report.edit_span_1based[1]} (-${report.deleted_length} / +${report.inserted_length} bp, net ${report.net_length_change >= 0 ? "+" : ""}${report.net_length_change} bp)` }),
+      el("span", { textContent: `Warning-free pairs: ${sm.warning_free_pairs}/${sm.total_pairs_found}` }),
+      el("span", { textContent: `Nick sites: ${sm.peg_a_nick_sites} (+) × ${sm.peg_b_nick_sites} (-)` })
+    );
+    if (!pairs.length) {
+      list.append(el("p", { className: "muted-note", textContent: "No valid opposing-strand twinPE nick pairs found flanking this span for the checked editors — try checking SpG/SpRY or adjusting Edit Start/End." }));
+      return;
+    }
+    pairs.slice(0, 25).forEach((pair, idx) => {
+      const isSel = idx === STATE.selectedCandidateIdx;
+      const item = el("button", {
+        type: "button",
+        className: `cand-item ${isSel ? "is-selected" : ""}`,
+        onClick: () => {
+          STATE.selectedCandidateIdx = idx;
+          renderDnaTrack(document.getElementById("seq-input").value, mode, report, idx);
+          renderWorkbenchResults(mode, report);
+          syncOfftargetInputsFromCandidate(pair.peg_a);
+          runOfftargetScan();
+        },
+      });
+      const top = el("div", { className: "cand-top" }, [
+        el("strong", { textContent: `Pair #${idx + 1}: ${pair.peg_a.editor} (+) + ${pair.peg_b.editor} (-) · Δnick ${pair.inter_nick_distance} bp` }),
+        el("span", {
+          className: `badge ${pair.warnings.length ? "warn" : ""}`,
+          textContent: pair.warnings.length ? `${pair.warnings.length} caution${pair.warnings.length > 1 ? "s" : ""}` : "Clean pair",
+        }),
+      ]);
+      item.append(
+        ...[
+          top,
+          el("div", { className: "cand-seq", textContent: `pegRNA_A (+ nick ${pair.peg_a.nick_forward_position}): ${pair.peg_a.protospacer} [${pair.peg_a.pam}] · PBS ${pair.peg_a.pbs_sequence} | RTT(${pair.peg_a.rtt_length}) ${pair.peg_a.rtt_sequence}` }),
+          el("div", { className: "cand-seq", textContent: `pegRNA_B (- nick ${pair.peg_b.nick_forward_position}): ${pair.peg_b.protospacer} [${pair.peg_b.pam}] · PBS ${pair.peg_b.pbs_sequence} | RTT(${pair.peg_b.rtt_length}) ${pair.peg_b.rtt_sequence}` }),
+          el("div", { className: "cand-seq", textContent: `3′-Flap Overlap (${pair.overlap_length} nt, GC ${(pair.overlap_gc_fraction * 100).toFixed(0)}%): ${pair.overlap_sequence}` }),
+          pair.peg_a.epeg_motif
+            ? el("div", {
+                className: "cand-meta",
+                textContent: `epegRNA (${pair.peg_a.epeg_motif}): Linker A ${pair.peg_a.epeg_linker} (${pair.peg_a.epeg_extension_length} nt) · Linker B ${pair.peg_b.epeg_linker} (${pair.peg_b.epeg_extension_length} nt)`,
+              })
+            : null,
+          pair.warnings.length ? el("div", { className: "cand-meta", textContent: pair.warnings.join(" ") }) : null,
+        ].filter(Boolean)
+      );
+      list.append(item);
+    });
     return;
   }
 
@@ -702,6 +861,15 @@ function runWorkbench() {
     let report;
     if (mode === "base_editing") {
       report = analyzeSite({ sequence, position, alt, editors: editors.length ? editors : null, frame, codingStrand });
+    } else if (mode === "knockout_scan") {
+      const includeSpliceMotifs = document.getElementById("ko-splice-check").checked;
+      report = scanKnockoutTargets({
+        sequence,
+        frame,
+        codingStrand,
+        editors: editors.length ? editors : null,
+        includeSpliceMotifs,
+      });
     } else if (mode === "prime_editing") {
       const pbsLength = Number(document.getElementById("pbs-input").value);
       const rttOverhang = Number(document.getElementById("rtt-input").value);
@@ -717,6 +885,27 @@ function runWorkbench() {
         frame,
         codingStrand,
       });
+    } else if (mode === "twinpe") {
+      const editStart = Number(document.getElementById("tpe-start-input").value);
+      const editEnd = Number(document.getElementById("tpe-end-input").value);
+      const presetVal = document.getElementById("tpe-preset-select").value;
+      const customPayload = document.getElementById("tpe-payload-input").value;
+      const pbsLength = Number(document.getElementById("pbs-input").value);
+      const overlapLength = Number(document.getElementById("tpe-overlap-input").value);
+      const epegMotif = document.getElementById("epeg-motif-select").value || null;
+      const payloadPreset = presetVal === "bxb1_attb_38bp" || presetVal === "bxb1_attp_48bp" ? presetVal : null;
+      const payload = presetVal === "deletion" ? "" : presetVal === "custom" ? customPayload : "";
+      report = analyzeTwinPe({
+        sequence,
+        editStart,
+        editEnd,
+        payload,
+        payloadPreset,
+        editors: editors.length ? editors : ["spcas9_ngg", "spg_ngn"],
+        pbsLength,
+        overlapLength,
+        epegMotif,
+      });
     } else if (mode === "adar_rna") {
       const shieldBystanders = document.getElementById("adar-shield-check").checked;
       report = analyzeAdarRna({ sequence, position, duplexHalfWindow: 15, frame, codingStrand, shieldBystanders });
@@ -729,7 +918,13 @@ function runWorkbench() {
     renderDnaTrack(sequence, mode, report, 0);
     renderWorkbenchResults(mode, report);
     renderStrategyTriage();
-    if (report.candidates?.length) {
+    if (mode === "knockout_scan" && report.targets?.length) {
+      syncOfftargetInputsFromCandidate({ protospacer: report.targets[0].best_protospacer, pam_pattern: report.targets[0].best_pam_pattern });
+      runOfftargetScan();
+    } else if (mode === "twinpe" && report.candidates?.length) {
+      syncOfftargetInputsFromCandidate(report.candidates[0].peg_a);
+      runOfftargetScan();
+    } else if (report.candidates?.length) {
       syncOfftargetInputsFromCandidate(report.candidates[0]);
       runOfftargetScan();
     }
@@ -1023,7 +1218,7 @@ function applyHashState(activateTab) {
       loadLocusIntoWorkbench(locusId);
       loadedLocus = true;
     }
-    if (mode && ["base_editing", "prime_editing", "adar_rna", "crispri", "crispra"].includes(mode)) {
+    if (mode && ["base_editing", "knockout_scan", "prime_editing", "twinpe", "adar_rna", "crispri", "crispra"].includes(mode)) {
       document.getElementById("mode-select").value = mode;
       syncModeFields();
       runWorkbench();
@@ -1056,6 +1251,29 @@ function buildWorkbenchCliCommand() {
       parts.push(`--sequence ${seq}`, `--position ${pos}`, `--alt ${alt}`);
       if (frame !== "") parts.push(`--frame ${frame}`, `--coding-strand ${codingStrand}`);
     }
+    return parts.join(" ");
+  }
+  if (mode === "knockout_scan") {
+    const noSplice = !document.getElementById("ko-splice-check").checked;
+    const parts = locusId ? [`basehub scan-knockout --locus ${locusId}`] : [`basehub scan-knockout --sequence ${seq}`];
+    if (!locusId && frame !== "") parts.push(`--frame ${frame}`, `--coding-strand ${codingStrand}`);
+    if (noSplice) parts.push("--no-splice");
+    return parts.join(" ");
+  }
+  if (mode === "twinpe") {
+    const editStart = document.getElementById("tpe-start-input").value;
+    const editEnd = document.getElementById("tpe-end-input").value;
+    const presetVal = document.getElementById("tpe-preset-select").value;
+    const customPayload = document.getElementById("tpe-payload-input").value.trim().toUpperCase();
+    const overlap = document.getElementById("tpe-overlap-input").value;
+    const epeg = document.getElementById("epeg-motif-select").value || "none";
+    const parts = locusId
+      ? [`basehub analyze-twinpe --locus ${locusId}`]
+      : [`basehub analyze-twinpe --sequence ${seq}`];
+    parts.push(`--edit-start ${editStart}`, `--edit-end ${editEnd}`);
+    if (presetVal === "bxb1_attb_38bp" || presetVal === "bxb1_attp_48bp") parts.push(`--payload-preset ${presetVal}`);
+    else if (presetVal === "custom" && customPayload) parts.push(`--payload ${customPayload}`);
+    parts.push(`--overlap-length ${overlap}`, `--epeg-motif ${epeg}`);
     return parts.join(" ");
   }
   if (mode === "prime_editing") {
@@ -1160,6 +1378,35 @@ function exportWorkbenchCsv() {
       `base-editing-hub-adar-${locus}.csv`,
       ["locus", "position", "coding_strand", "triplet_context", "preference_score", "preference_tier", "bystander_count", "shield_bystanders", "arrna_sequence"],
       [[locus, rep.target_position_1based, rep.coding_strand, rep.triplet_context, rep.preference_score, rep.preference_tier, rep.bystander_count, rep.shield_bystanders, rep.arrna_sequence]]
+    );
+    return;
+  }
+  if (mode === "knockout_scan") {
+    const targets = rep.targets || [];
+    if (!targets.length) return;
+    downloadCsv(
+      `base-editing-hub-knockout-${locus}.csv`,
+      ["mechanism", "chemistry", "forward_position", "ref_base", "alt_base", "codon_change", "cds_fraction", "nmd_escape_caution", "zero_bystander_candidates", "total_candidates", "best_editor", "best_protospacer", "best_pam"],
+      targets.map((t) => [
+        t.mechanism, t.chemistry, t.forward_position, t.ref_base, t.alt_base, t.codon_change,
+        t.cds_fraction, t.nmd_escape_caution, t.zero_bystander_candidates, t.total_candidates,
+        t.best_editor, t.best_protospacer, t.best_pam,
+      ])
+    );
+    return;
+  }
+  if (mode === "twinpe") {
+    const pairs = rep.candidates || [];
+    if (!pairs.length) return;
+    downloadCsv(
+      `base-editing-hub-twinpe-${locus}.csv`,
+      ["operation", "inter_nick_distance", "overlap_length", "overlap_gc_fraction", "overlap_sequence", "peg_a_editor", "peg_a_spacer", "peg_a_pam", "peg_a_pbs", "peg_a_rtt", "peg_b_editor", "peg_b_spacer", "peg_b_pam", "peg_b_pbs", "peg_b_rtt", "warnings"],
+      pairs.map((p) => [
+        rep.operation, p.inter_nick_distance, p.overlap_length, p.overlap_gc_fraction, p.overlap_sequence,
+        p.peg_a.editor, p.peg_a.protospacer, p.peg_a.pam, p.peg_a.pbs_sequence, p.peg_a.rtt_sequence,
+        p.peg_b.editor, p.peg_b.protospacer, p.peg_b.pam, p.peg_b.pbs_sequence, p.peg_b.rtt_sequence,
+        (p.warnings || []).join("; "),
+      ])
     );
     return;
   }
@@ -1310,6 +1557,15 @@ function renderCatalog() {
       el("th", { scope: "row" }, [
         el("a", { className: "study-link", href: s.source_url, target: "_blank", rel: "noopener noreferrer", textContent: s.title }),
         el("div", { className: "muted-note", textContent: `${s.id} · ${s.source_report}` }),
+        s.review_path
+          ? el("a", {
+              className: "review-pill",
+              href: `${REPO_URL}/blob/main/${s.review_path}`,
+              target: "_blank",
+              rel: "noopener noreferrer",
+              textContent: "Full-Text Review →",
+            })
+          : null,
       ]),
       el("td", {}, [el("span", { className: "mini-tag", textContent: s.stage })]),
       el("td", { textContent: `${s.model} — ${s.target_tissue}` }),
@@ -1581,10 +1837,14 @@ async function init() {
     runWorkbench();
     writeHashState();
   });
-  for (const id of ["seq-input", "pos-input", "alt-input", "frame-select", "coding-strand-select", "gene-strand-select", "pbs-input", "rtt-input", "epeg-motif-select", "adar-shield-check"]) {
+  for (const id of ["seq-input", "pos-input", "alt-input", "frame-select", "coding-strand-select", "gene-strand-select", "pbs-input", "rtt-input", "epeg-motif-select", "adar-shield-check", "ko-splice-check", "tpe-start-input", "tpe-end-input", "tpe-payload-input", "tpe-overlap-input"]) {
     document.getElementById(id).addEventListener("input", runWorkbench);
     document.getElementById(id).addEventListener("change", runWorkbench);
   }
+  document.getElementById("tpe-preset-select").addEventListener("change", () => {
+    syncModeFields();
+    runWorkbench();
+  });
   document.getElementById("ot-run-btn").addEventListener("click", runOfftargetScan);
 
   for (const id of ["deliv-modality", "deliv-tissue", "deliv-rev"]) {

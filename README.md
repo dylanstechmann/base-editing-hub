@@ -2,7 +2,7 @@
 
 > **Repository name:** `base-editing-hub` (forked and refocused on 2026-12-06 from `base-editing-evidence`). Versioned schema IDs, SHA-256 provenance receipts, cross-repository settlement contracts (`settlement-001`..`settlement-007`), and the `baseevidence` CLI/package entry point intentionally keep their legacy `base-editing-evidence` / `baseevidence` identifiers so pinned digests and sibling checks remain intact.
 
-A general reference hub, interactive browser workbench, and pure-Python computational toolkit for **CRISPR DNA base editing (ABE, CBE, OPTI-CGBE), prime editing (epegRNAs + silent PAM/MMR helpers), epigenetic/transcriptional editing (CRISPRi/CRISPRa), RNA base editing (ADAR), unified target strategy triage, diploid mosaicism & multiplex modeling, and evidence-scope auditing**.
+A general reference hub, interactive browser workbench, and pure-Python computational toolkit for **CRISPR DNA base editing (ABE, CBE, OPTI-CGBE, de novo iSTOP/splice knockout scanning), prime editing (`epegRNA` + silent PAM/MMR helpers + paired-flap `twinPE`/Bxb1 `attB`), epigenetic/transcriptional editing (CRISPRi/CRISPRa), RNA base editing (ADAR), unified & batch target strategy triage, diploid mosaicism & multiplex modeling, and evidence-scope auditing**.
 
 **Interactive Web Explorer (GitHub Pages, zero runtime dependencies):** [https://dylanstechmann.github.io/base-editing-hub/](https://dylanstechmann.github.io/base-editing-hub/) · or serve locally via `python3 -m http.server 8791 --bind 127.0.0.1 --directory docs`.
 
@@ -14,12 +14,12 @@ This is a personal hobby and learning project developed with substantial AI codi
 
 | Directory / File | Purpose |
 |---|---|
-| [`docs/index.html`](docs/index.html) | Zero-dependency interactive web workbench (5 tabs: GRCh38 + IRGSP-1.0 Sequence & Editor Workbench with `+/-` coding-strand translation, `OPTI-CGBE` motif rules, `epegRNA` linker + silent PAM/MMR helper suggestions, ADAR `A–G` bystander shielding, live Unified Strategy Triage, MIT off-target scoring & CSV/JSON exports; Cargo/Tissue Delivery Comparator & Modality Matrix; Delivery / 100-Cell Mosaicism & Multiplex Graft Simulator; 23+8 Study Evidence Catalog with CSV export; and Sibling Applications + 21-Locus Panel + Batch Multi-Target Triage Runner) with automated Python↔JS parity ([`docs/engine.js`](docs/engine.js)) |
+| [`docs/index.html`](docs/index.html) | Zero-dependency interactive web workbench (5 tabs: GRCh38 + IRGSP-1.0 Sequence & Editor Workbench with `+/-` coding-strand translation, `OPTI-CGBE` motif rules, De Novo Knockout Scanner (`iSTOP` + splice-KO), `epegRNA` + silent PAM/MMR helpers, paired-flap `twinPE` / Bxb1 `attB` designer, ADAR `A–G` bystander shielding, live Unified Strategy Triage, MIT off-target scoring & CSV/JSON exports; Cargo/Tissue Delivery Comparator & Modality Matrix; Delivery / 100-Cell Mosaicism & Multiplex Graft Simulator; 23+10 Study Evidence Catalog with 14 direct Full-Text Review links & CSV export; and Sibling Applications + 24-Locus Panel + Batch Multi-Target Triage Runner) with automated Python↔JS parity ([`docs/engine.js`](docs/engine.js)) |
 | [`reference/`](reference/) | Field-level guides: [editing modalities & delivery platforms](reference/editing-modalities.md) (CBE, ABE, prime, CRISPRi/a, ADAR RNA, LNP/AAV/eVLP), [sequence mechanics](reference/window-pam-bystanders.md) (PAMs, editing windows, bystanders, off-targets, cell denominators), and [correction-direction scope](reference/correction-scope.md) |
 | [`applications/`](applications/) | Cross-repository application guides connecting base/CRISPR/RNA editing to sibling projects: [iris color change](applications/iris-color-change.md), [balding & hair follicles](applications/balding-and-hair-follicles.md), [regenerative medicine & aging](applications/regenerative-medicine-and-aging.md), [artificial wombs & IVF](applications/artificial-wombs-and-ivf.md), and [crops & controlled habitats](applications/crops-and-habitats.md) |
-| [`case-studies/`](case-studies/README.md) | Twelve open-access full-text literature reviews (`CBE/ABE/Prime`, `CBE fidelity`, `ABE8e-Y149V`, `epegRNAs` Nelson 2022, `PE4/PE5/PEmax` Chen 2021, `OPTI-CGBE` Yuan 2021, `eVLPs` Banskota 2022, `COL7A1`, `KCNJ13`, `LMNA` progeria, `PCSK9` macaques, `CAR-T PIK3CD`) |
+| [`case-studies/`](case-studies/README.md) | Fourteen open-access full-text literature reviews (`CBE/ABE/Prime`, `CBE fidelity`, `ABE8e-Y149V`, `epegRNAs` Nelson 2022, `PE4/PE5/PEmax` Chen 2021, `OPTI-CGBE` Yuan 2021, `twinPE/Bxb1` Anzalone 2022, `multiplex T-cell BE` Webber 2019, `eVLPs` Banskota 2022, `COL7A1`, `KCNJ13`, `LMNA` progeria, `PCSK9` macaques, `CAR-T PIK3CD`) |
 | [`EDITOR_PRECISION_FUNCTION_COMPARISON.md`](EDITOR_PRECISION_FUNCTION_COMPARISON.md) & [`CORRECTION_SCOPE.md`](CORRECTION_SCOPE.md) | Precision-vs-function readout comparison and legacy byte-pinned scope file retained for `settlement-006` digest verification (see [`reference/correction-scope.md`](reference/correction-scope.md) for the updated hub guide) |
-| [`data/`](data/) | 21 verified Ensembl benchmark loci (19 human GRCh38 + 2 rice IRGSP-1.0 in [`data/loci.json`](data/loci.json) + [`data/loci_provenance.json`](data/loci_provenance.json), Ensembl release 116), 23 curated primary-study cards ([`data/studies.json`](data/studies.json)), 54 domain-linked observations ([`data/outcomes.json`](data/outcomes.json)), 8 Europe PMC additive modality studies ([`data/modalities_supplement.json`](data/modalities_supplement.json)) + 4 OA full-text provenance records ([`data/modalities_fulltext_provenance.json`](data/modalities_fulltext_provenance.json)), plant errata addendum, and 20 SHA-256 Europe PMC provenance receipts |
+| [`data/`](data/) | 24 verified Ensembl benchmark loci (22 human GRCh38 + 2 rice IRGSP-1.0 in [`data/loci.json`](data/loci.json) + [`data/loci_provenance.json`](data/loci_provenance.json), Ensembl release 116), 23 curated primary-study cards ([`data/studies.json`](data/studies.json)), 54 domain-linked observations ([`data/outcomes.json`](data/outcomes.json)), 10 Europe PMC additive modality studies ([`data/modalities_supplement.json`](data/modalities_supplement.json)) + 6 OA full-text provenance records ([`data/modalities_fulltext_provenance.json`](data/modalities_fulltext_provenance.json)), plant errata addendum, and 20 SHA-256 Europe PMC provenance receipts |
 | [`src/baseevidence/`](src/baseevidence/) & [`tests/`](tests/) | Pure-stdlib Python 3.11+ CLI for base/prime/ADAR/CRISPRi sequence analysis, local off-target mismatch scans, diploid mosaicism modeling, cell-denominator auditing, receipt verification, web-bundle compilation, and portfolio settlement/perturbation artifacts |
 | [`NEIGHBORS.md`](NEIGHBORS.md) | Map of how sibling repositories in the workspace link to this hub |
 
@@ -43,7 +43,7 @@ python3 -m pip install -e .
 
 ### 1. In-Silico CRISPR, Base, Prime, ADAR RNA, CRISPRi/a, Off-Target & Mosaicism Tools
 
-Inspect any of the 21 verified Ensembl benchmark loci (`19` human `GRCh38` + `2` rice `IRGSP-1.0` via `list-loci` / `compare-panel`) or supply a custom DNA/RNA sequence:
+Inspect any of the 24 verified Ensembl benchmark loci (`22` human `GRCh38` + `2` rice `IRGSP-1.0` via `list-loci` / `compare-panel`) or supply a custom DNA/RNA sequence:
 
 ```sh
 # End-to-End Unified Target Strategy Triage (single target or multi-target CSV/JSON batch)
@@ -72,9 +72,17 @@ basehub analyze-site \
   --position 15 --alt G \
   --editors spcas9_ngg spcas9_abe8e_y149v spg_ngn --frame 0 --coding-strand +
 
+# Whole-Sequence De Novo Knockout Scanner (iSTOP premature stops + canonical GT/AG splice-site disruption)
+basehub scan-knockout --locus angptl3-q135-istop
+basehub scan-knockout --locus col7a1-c5047c-t
+
 # Prime Editing (pegRNA PBS/RTT + PE3/PE3b nicking + epegRNA 8-nt linkers + silent PAM/MMR helper mutations)
 basehub analyze-prime --locus hbb-e6v-rs334 --epeg-motif tevopreQ1
 basehub analyze-prime --locus cftr-f508del-prime --epeg-motif tevopreQ1
+
+# Paired-Flap twinPE Designer (programmable deletions, exon recoding & Bxb1 attB/attP recombinase landing pads)
+basehub analyze-twinpe --locus pah-r408w-prime --edit-start 55 --edit-end 65 --payload-preset bxb1_attb_38bp
+basehub analyze-twinpe --locus pcsk9-exon1-splice --edit-start 50 --edit-end 70 --payload ""
 
 # Reversible ADAR RNA Base Editing (A->I/G nearest-neighbor score + arRNA A-C flip + optional A-G bystander shielding)
 basehub analyze-rna-adar --locus idua-w402x-adar --shield-bystanders
@@ -93,7 +101,7 @@ basehub simulate-mosaicism --delivery 0.35 --edit-prob 0.65 --purity 0.75 --ploi
 # Multiplexed Graft Yield & Cas9 DSB Translocation Comparator (e.g., B2M + CIITA + TRAC hypoimmune KO)
 basehub simulate-multiplex --loci 3 --efficiency 0.8 0.75 0.7 --purity 0.9 --confidence 0.95
 
-# Verify the 8-paper Europe PMC additive modality supplement
+# Verify the 10-paper Europe PMC additive modality supplement
 basehub audit-modalities
 
 # Rebuild or verify byte-exact parity of the static web explorer bundle
@@ -155,6 +163,6 @@ The committed catalog in [`data/studies.json`](data/studies.json) and [`data/out
 - **Human clinical cases & trials:** `CPS1` infant bespoke in vivo liver base edit (Musunuru et al., 2025), `VERVE-102` phase 1 `PCSK9` LNP trial (n=35, NEJM 2026), `YOLT-101` phase 1 `PCSK9` LNP trial (n=6, Nat Med 2026), and `BEACON` phase 1–2 ex vivo CD34⁺ `HBG1/HBG2` sickle-cell trial (n=31, NEJM 2026).
 - **Observational aging cohorts:** Clonal hematopoiesis (Jaiswal et al., 2014) and adult stem-cell somatic mutation accumulation (Blokzijl et al., 2016).
 - **Crop plants:** Cereal CBE (Zong et al., 2017, with linked 2025 correction `PMID 40275090` in [`data/plant_addendum.json`](data/plant_addendum.json)), rice WGS off-target profiling (Jin et al., 2019), and rice seed-coat color CBE (Tra et al., 2021).
-- **Additive modality supplement (8 Europe PMC–verified papers in [`data/modalities_supplement.json`](data/modalities_supplement.json), keeping the 23-study core catalog byte-pinned):** CRISPRoff/CRISPRon reversible epigenetic silencing (Nuñez et al., *Cell* 2021, `PMID 33838111`), LEAPER endogenous ADAR RNA base editing (Qu et al., *Nat Biotechnol* 2019, `PMID 31308540`), eVLP transient base-editor RNP delivery (Banskota et al., *Cell* 2022, `PMID 35021064`, full-text reviewed), Cas9 DSB chromosomal loss in human embryos (Zuccaro et al., *Cell* 2020, `PMID 33125898`), SpG/SpRY relaxed-PAM Cas9 scaffolds (Walton et al., *Science* 2020, `PMID 32217751`), engineered epegRNAs for Prime Editing (Nelson et al., *Nat Biotechnol* 2022, `PMID 34608327`, full-text reviewed), `PE4/PE5/PEmax` mismatch-repair inhibition (Chen et al., *Cell* 2021, `PMID 34653350`, full-text reviewed), and `OPTI-CGBE` `C→G` transversion editors with GOTI safety & embryo `Tyr` mosaicism (Yuan et al., *Nat Commun* 2021, `PMID 34385461`, full-text reviewed).
+- **Additive modality supplement (10 Europe PMC–verified papers in [`data/modalities_supplement.json`](data/modalities_supplement.json), keeping the 23-study core catalog byte-pinned):** CRISPRoff/CRISPRon reversible epigenetic silencing (Nuñez et al., *Cell* 2021, `PMID 33838111`), LEAPER endogenous ADAR RNA base editing (Qu et al., *Nat Biotechnol* 2019, `PMID 31308540`), eVLP transient base-editor RNP delivery (Banskota et al., *Cell* 2022, `PMID 35021064`, full-text reviewed), Cas9 DSB chromosomal loss in human embryos (Zuccaro et al., *Cell* 2020, `PMID 33125898`), SpG/SpRY relaxed-PAM Cas9 scaffolds (Walton et al., *Science* 2020, `PMID 32217751`), engineered epegRNAs for Prime Editing (Nelson et al., *Nat Biotechnol* 2022, `PMID 34608327`, full-text reviewed), `PE4/PE5/PEmax` mismatch-repair inhibition (Chen et al., *Cell* 2021, `PMID 34653350`, full-text reviewed), `OPTI-CGBE` `C→G` transversion editors with GOTI safety & embryo `Tyr` mosaicism (Yuan et al., *Nat Commun* 2021, `PMID 34385461`, full-text reviewed), paired-flap `twinPE` + Bxb1 gene-sized integration & 40-kb inversion (Anzalone et al., *Nat Biotechnol* 2022, `PMID 34887556`, full-text reviewed), and DSB-free multiplex `TRAC + B2M + PDCD1` human T-cell base editing (Webber et al., *Nat Commun* 2019, `PMID 31745080`, correction `PMID 31811147`, full-text reviewed).
 
-See [`case-studies/README.md`](case-studies/README.md) for all twelve full-text reviews, [`METHODS.md`](METHODS.md) for reproducibility and receipt verification rules, [`REPORT.md`](REPORT.md) for the original software release notes, and [`NEXT.md`](NEXT.md) for recorded open tranches and access boundaries.
+See [`case-studies/README.md`](case-studies/README.md) for all fourteen full-text reviews, [`METHODS.md`](METHODS.md) for reproducibility and receipt verification rules, [`REPORT.md`](REPORT.md) for the original software release notes, and [`NEXT.md`](NEXT.md) for recorded open tranches and access boundaries.
