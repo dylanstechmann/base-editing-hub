@@ -319,19 +319,24 @@ def _oligo(
     }
 
 
-def _synthetic_oligo(sequence: str, *, notes: str) -> dict[str, Any]:
-    thermo = _thermo_tm(sequence, polymer="rna_dna")
-    return _oligo(
+def _synthetic_oligo(sequence_dna: str, *, notes: str) -> dict[str, Any]:
+    dna = sequence_dna.upper()
+    rna = dna.replace("T", "U")
+    thermo = _thermo_tm(dna, polymer="dna_dna")
+    record = _oligo(
         "synthetic_rna",
-        sequence,
+        dna,
         notes=notes,
         scale="synthetic_rna",
         purification="HPLC_RNaseFree",
         orientation="transcribed",
         tm_c=thermo["tm_c"],
         gc_pct=thermo["gc_pct"],
-        tm_polymer="rna_dna",
     )
+    record["sequence_5to3"] = rna
+    record["sequence_rna_5to3"] = rna
+    record["sequence_dna_5to3"] = dna
+    return record
 
 
 def _prefix_oligo(record: dict[str, Any], prefix: str) -> dict[str, Any]:
@@ -373,9 +378,11 @@ def format_oligo_order_csv(design: dict[str, Any]) -> str:
         _require(item.get("role") in ROLES, f"Unknown oligo role {item.get('role')}")
         notes = item.get("notes") or ""
         combined = f"{notes}; {route_note}".strip("; ")
+        sequence = (item.get("sequence_rna_5to3")
+                    if item.get("role") == "synthetic_rna" else item.get("sequence_5to3"))
         row = (
             item.get("name"),
-            item.get("sequence_5to3"),
+            sequence,
             item.get("scale"),
             item.get("purification"),
             item.get("role"),
@@ -431,8 +438,6 @@ def _orient_spacer(candidate: dict[str, Any]) -> tuple[str, str, bool]:
     _require(strand in ("+", "-"), "Candidate strand must be '+' or '-'")
     spacer = candidate.get("protospacer")
     _require(isinstance(spacer, str) and spacer, "Candidate has no protospacer")
-    if strand == "-":
-        spacer = reverse_complement(spacer)
     oriented, prepended = _apply_u6_g(spacer)
     return oriented, strand, prepended
 
@@ -578,17 +583,27 @@ def _build_spacer_only_insert(
     if vector["addgene_id"] == "132777":
         top = "CACC" + spacer + "GTTTT"
         bottom = "CTCTAAAAC" + reverse_complement(spacer)
-        parts = [{"name": "spacer", "top": top, "bottom": bottom}]
+        scaffold_top = "AGAG" + scaffold["sequence_5to3"][9:76]
+        scaffold_bottom = "AAAA" + scaffold["scaffold_bottom_sequence_5to3"]
+        parts = [
+            {"name": "spacer", "top": top, "bottom": bottom},
+            {"name": "scaffold", "top": scaffold_top, "bottom": scaffold_bottom},
+        ]
         junctions = [
             _junction("vector_left", "spacer_top", vector["left_overhang_5to3"], "CACC",
                       phosphate_carrier="vector_left", phosphate_is_5prime_on_carrier=True),
             _junction("spacer_top", "spacer_bottom", "GTTTT", "AAAAC",
                       phosphate_carrier="spacer_top", phosphate_is_5prime_on_carrier=False),
-            _junction("spacer_bottom", "vector_right_scaffold",
-                      "CTCT", scaffold["scaffold_left_overhang_5to3"],
+            _junction("spacer_bottom", "scaffold_top", "CTCT",
+                      scaffold["scaffold_left_overhang_5to3"],
                       phosphate_carrier="spacer_bottom", phosphate_is_5prime_on_carrier=False),
+            _junction("scaffold_top", "scaffold_bottom", "GTGC", "GCAC",
+                      phosphate_carrier="scaffold_bottom", phosphate_is_5prime_on_carrier=True),
+            _junction("scaffold_bottom", "vector_right", "AAAA",
+                      vector["right_overhang_5to3"],
+                      phosphate_carrier="scaffold_bottom", phosphate_is_5prime_on_carrier=True),
         ]
-        right_overhang = "AGAG"
+        right_overhang = "TTTT"
     else:
         _require(enzyme in ("BbsI", "BsmBI"), f"{enzyme} cannot carry a spacer-only sgRNA insert")
         top = "CACC" + spacer
@@ -608,6 +623,16 @@ def _build_spacer_only_insert(
         _prefix_oligo(_oligo("spacer_bottom", bottom, notes="Bottom spacer; anneal with spacer_top."), prefix)
         if prefix else _oligo("spacer_bottom", bottom, notes="Bottom spacer; anneal with spacer_top."),
     ]
+    if vector["addgene_id"] == "132777":
+        for role, sequence, note in (
+            ("scaffold_top", scaffold_top,
+             "Scaffold top; 5-prime phosphorylated; anneal with scaffold_bottom."),
+            ("scaffold_bottom", scaffold_bottom,
+             "Scaffold bottom; 5-prime phosphorylated; supplies terminal AAAA."),
+        ):
+            record = _oligo(role, sequence, notes=note, five_prime_phosphate=True,
+                            scale="100nmol", purification="PAGE_5Phos")
+            oligos.append(_prefix_oligo(record, prefix) if prefix else record)
     return oligos, {"parts": parts, "junctions": junctions, "right_overhang": right_overhang}
 
 
@@ -621,8 +646,6 @@ def _build_nick_guide(
     prefix: str,
 ) -> tuple[list[dict[str, Any]], dict[str, Any], list[str]]:
     spacer = nick["protospacer"]
-    if nick.get("strand") == "-":
-        spacer = reverse_complement(spacer)
     spacer, _ = _apply_u6_g(spacer)
     _validate_spacer(spacer, enzyme, rule, label="nick spacer")
     warnings: list[str] = []
@@ -692,6 +715,15 @@ def _build_nick_guide(
                                           scale="100nmol" if bottom_phos else None,
                                           purification="PAGE_5Phos" if bottom_phos else None), prefix))
     return oligos, {"parts": parts, "junctions": junctions, "right_overhang": right_overhang}, warnings
+
+
+def _full_epeg_extension(side: dict[str, Any]) -> str:
+    extension = side.get("epeg_extension_3p")
+    if extension:
+        return extension
+    motif = side.get("epeg_motif")
+    return (side["extension_3p_sequence"] + side.get("epeg_linker", "") +
+            (EPEG_MOTIFS[motif] if motif else ""))
 
 
 def _synthetic_flags(length: int) -> dict[str, Any]:
@@ -930,14 +962,15 @@ def design_guide_oligos(
             spacer, strand, prepended = _orient_spacer(side)
             _require(side.get("strand") == strand, "Candidate strand drift")
             _validate_spacer(spacer, enzyme, rule, label=f"{side_name} spacer")
-            extension = side.get("epeg_extension_3p")
-            if not extension:
-                extension = (side["extension_3p_sequence"] + side.get("epeg_linker", "") +
-                             EPEG_MOTIFS[side["epeg_motif"]])
-            _require(isinstance(extension, str) and extension, "twinPE side has no epeg extension")
+            full_extension = _full_epeg_extension(side)
+            _require(isinstance(full_extension, str) and full_extension,
+                     "twinPE side has no epeg extension")
+            extension = (side["extension_3p_sequence"]
+                         if vector["addgene_id"] == "174038" else full_extension)
             _validate_extension(extension, enzyme, rule)
-            if "CGCG" in extension and vector["addgene_id"] == "174038":
-                pass
+            if vector["addgene_id"] == "174038":
+                _require("CGCGGTTCTAT" not in extension,
+                         "#174038 insert extension must exclude the vector-supplied motif")
             oligos, lig_parts, _ = _build_three_part_insert(
                 spacer=spacer,
                 extension=extension,
@@ -951,12 +984,12 @@ def design_guide_oligos(
                 vector=vector,
                 right_overhang=lig_parts["right_overhang"],
             )
-            synthetic_seq = spacer + scaffold["sequence_5to3"] + extension
+            synthetic_seq = spacer + scaffold["sequence_5to3"] + full_extension
             flags = _synthetic_flags(len(synthetic_seq))
             synthetic = _synthetic_oligo(
                 synthetic_seq,
-                notes=f"{side_name} full synthetic epegRNA (spacer+scaffold+extension+motif); "
-                      "DNA alphabet, convert T to U at the vendor.",
+                notes=f"{side_name} full synthetic epegRNA (spacer+scaffold+RTT+PBS+motif); "
+                      "RNA alphabet.",
             )
             synthetic["name"] = f"{side_name}_synthetic_rna"
             oligos.append(synthetic)
@@ -996,19 +1029,28 @@ def design_guide_oligos(
             report["oligos"].extend(oligos)
             report["oligos"].append(_synthetic_oligo(
                 synthetic_seq, notes="Full synthetic sgRNA (spacer plus 76-nt SpCas9 scaffold); "
-                                     "DNA alphabet, convert T to U at the vendor."
+                                     "RNA alphabet."
             ))
             report["synthetic_rna"] = _synthetic_flags(len(synthetic_seq))
             report["ligation"] = ligation
         else:
-            extension = (candidate.get("epeg_extension_3p") if guide_type == "epegRNA"
-                         else candidate.get("extension_3p_sequence"))
+            if guide_type == "epegRNA":
+                full_extension = candidate.get("epeg_extension_3p")
+                _require(isinstance(full_extension, str) and full_extension,
+                         "Candidate has no epeg extension sequence")
+                _require(full_extension.endswith("TAGAA"),
+                         "epegRNA extension must carry the selected tevopreQ1 motif")
+                synthetic_extension = full_extension
+                extension = (candidate["extension_3p_sequence"]
+                             if vector["addgene_id"] == "174038" else full_extension)
+                if vector["addgene_id"] == "174038":
+                    _require("CGCGGTTCTAT" not in extension,
+                             "#174038 insert extension must exclude the vector-supplied motif")
+            else:
+                extension = candidate.get("extension_3p_sequence")
+                synthetic_extension = extension
             _require(isinstance(extension, str) and extension, "Candidate has no extension sequence")
             _validate_extension(extension, enzyme, rule)
-            if guide_type == "epegRNA" and vector["addgene_id"] == "174038":
-                _require(extension.endswith("TAGAA") or "tevopreQ1" in candidate.get("epeg_motif", ""),
-                         "epegRNA extension must carry the selected tevopreQ1 motif")
-                _require(extension.count("CGCG") >= 1, "epegRNA extension lost the CGCG junction")
             oligos, lig_parts, _ = _build_three_part_insert(
                 spacer=spacer, extension=extension, vector=vector, scaffold=scaffold, prefix=""
             )
@@ -1018,15 +1060,13 @@ def design_guide_oligos(
                 vector=vector,
                 right_overhang=lig_parts["right_overhang"],
             )
-            synthetic_seq = spacer + scaffold["sequence_5to3"] + extension
+            synthetic_seq = spacer + scaffold["sequence_5to3"] + synthetic_extension
             report["oligos"].extend(oligos)
             report["oligos"].append(_synthetic_oligo(
                 synthetic_seq,
-                notes=("Full synthetic epegRNA (spacer+scaffold+extension+motif); "
-                       "DNA alphabet, convert T to U at the vendor."
+                notes=("Full synthetic epegRNA (spacer+scaffold+RTT+PBS+motif); RNA alphabet."
                        if guide_type == "epegRNA" else
-                       "Full synthetic pegRNA (spacer+scaffold+RTT+PBS); "
-                       "DNA alphabet, convert T to U at the vendor."),
+                       "Full synthetic pegRNA (spacer+scaffold+RTT+PBS); RNA alphabet."),
             ))
             report["synthetic_rna"] = _synthetic_flags(len(synthetic_seq))
             report["ligation"] = ligation
@@ -1062,10 +1102,10 @@ def design_guide_oligos(
         f"Vector {vector_name} (#{vector.get('addgene_id')}); enzyme {enzyme}; route {report['order_route']['strategy']}.",
         "All coordinates are in-silico; confirm the vector map and sequence before ordering.",
     ])
-    if guide_type in ("pegRNA", "epegRNA") and vector["addgene_id"] == "174038":
+    if guide_type in ("pegRNA", "epegRNA", "twinPE") and vector["addgene_id"] == "174038":
         report["notes"].append(
-            "The #174038 acceptor already carries a tevopreQ1-like 3-prime motif; "
-            "the epegRNA extension here also carries the selected motif, so sequence the final junction."
+            "#174038 supplies the trimmed tevopreQ1 after CGCG: the insert extension is RTT+PBS only, "
+            "while the standalone synthetic RNA appends the selected linker+motif."
         )
     report["verification"].update({
         "candidate_found": True,
@@ -1085,7 +1125,7 @@ def design_guide_oligos(
 def _route_strategy(guide_type: str, vector: dict[str, Any]) -> str:
     if guide_type == "sgRNA":
         if vector.get("addgene_id") == "132777":
-            return "BsaI spacer duplex into #132777; vector supplies the scaffold"
+            return "BsaI two-part spacer+scaffold insert into #132777"
         return f"{vector.get('cloning_enzyme')} spacer duplex; vector supplies the scaffold"
     if guide_type == "twinPE":
         return "BsaI three-part epegRNA A and B inserts into #174038/#132777"
@@ -1148,13 +1188,20 @@ def _build_pe3_guides(
     report: dict[str, Any],
 ) -> list[dict[str, Any]]:
     built = []
-    for index, nick in enumerate(nicks[:2], start=1):
-        prefix = f"PE3_nick{index}"
-        oligos, _lig, _warn = _build_nick_guide(
-            nick=nick, vector=vector, scaffold=scaffold, enzyme=enzyme, rule=rule, prefix=prefix
-        )
+    for nick in nicks[:2]:
+        prefix = f"PE3_nick{len(built) + 1}"
+        try:
+            oligos, _lig, _warn = _build_nick_guide(
+                nick=nick, vector=vector, scaffold=scaffold, enzyme=enzyme, rule=rule,
+                prefix=prefix,
+            )
+        except ValueError as exc:
+            report["warnings"].append(f"Skipped PE3 nick guide: {exc}")
+            continue
         built.append({"guide": nick, "oligos": oligos})
         report["oligos"].extend(oligos)
+    if not built:
+        report["warnings"].append("No PE3 nick guide passed spacer/TTTT checks.")
     return built
 
 

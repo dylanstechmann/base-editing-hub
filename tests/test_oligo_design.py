@@ -119,7 +119,7 @@ class GuideRouteChecks(unittest.TestCase):
         candidate = inserted["source_candidate"]
         self.assertTrue(inserted["verification"]["u6_g_prepended"])
         emitted = next(o["sequence_5to3"] for o in inserted["oligos"] if o["role"] == "spacer_top")
-        self.assertEqual(emitted, "CACC" + "G" + reverse_complement(candidate["protospacer"]))
+        self.assertEqual(emitted, "CACC" + "G" + candidate["protospacer"])
 
         no_dup = _design("sgRNA", locus=SRD5A2, vector="pSpCas9(BB)-2A-Puro (PX459) V2.0", candidate_index=1)
         candidate2 = no_dup["source_candidate"]
@@ -131,7 +131,10 @@ class GuideRouteChecks(unittest.TestCase):
         report = _design("sgRNA", locus=B2M, vector="pU6-pegRNA-GG-acceptor")
         scaffold = load_vector_profiles()["scaffold"]["sequence_5to3"]
         synthetic = next(o for o in report["oligos"] if o["role"] == "synthetic_rna")
-        self.assertTrue(synthetic["sequence_5to3"].endswith(scaffold))
+        self.assertTrue(synthetic["sequence_5to3"].endswith(scaffold.replace("T", "U")))
+        self.assertTrue(synthetic["sequence_dna_5to3"].endswith(scaffold))
+        self.assertNotIn("T", synthetic["sequence_5to3"])
+        self.assertIn("T", synthetic["sequence_dna_5to3"])
         self.assertEqual(synthetic["scale"], "synthetic_rna")
         self.assertEqual(synthetic["purification"], "HPLC_RNaseFree")
         self.assertEqual(report["synthetic_rna"]["length_nt"], len(synthetic["sequence_5to3"]))
@@ -141,8 +144,7 @@ class GuideRouteChecks(unittest.TestCase):
         ligation = report["ligation"]
         top = ligation["assembled_insert_top_5to3"]
         bottom = ligation["assembled_insert_bottom_5to3"]
-        oriented = (report["source_candidate"]["protospacer"] if report["strand"] == "+"
-                    else reverse_complement(report["source_candidate"]["protospacer"]))
+        oriented = report["source_candidate"]["protospacer"]
         if not oriented.startswith(("G", "A")):
             oriented = "G" + oriented
         self.assertTrue(top.startswith("CACC" + oriented[:10]))
@@ -171,11 +173,18 @@ class GuideRouteChecks(unittest.TestCase):
         report = _design("epegRNA", vector="pU6-tevopreq1-GG-acceptor")
         extension = next(o["sequence_5to3"] for o in report["oligos"] if o["role"] == "extension_top")
         bottom = next(o["sequence_5to3"] for o in report["oligos"] if o["role"] == "extension_bottom")
-        self.assertIn("CGCGGTTCTATCTAGTTACGCG", extension)
+        self.assertEqual(extension, "GTGC" + report["source_candidate"]["extension_3p_sequence"])
+        self.assertNotIn("CGCGGTTCTAT", extension)
         self.assertTrue(bottom.startswith("CGCG"))
         self.assertEqual(report["ligation"]["junctions"][-1]["actual_overhang"], "CGCG")
         self.assertNotEqual(report["ligation"]["junctions"][-1]["actual_overhang"], "AAAA")
-        self.assertTrue(report["source_candidate"]["epeg_extension_3p"].endswith("TAGAA"))
+        assembled = (report["ligation"]["assembled_insert_top_5to3"] +
+                     report["vector_profile"]["right_overhang_5to3"] +
+                     report["vector_profile"]["right_junction_context_top"])
+        self.assertEqual(assembled.count("CGCGGTTCTATCTAG"), 1)
+        synthetic = next(o for o in report["oligos"] if o["role"] == "synthetic_rna")
+        self.assertIn("CGCGGUUCUAUCUAGUUACGCG", synthetic["sequence_5to3"])
+        self.assertIn("U", synthetic["sequence_5to3"])
 
     def test_twinpe_emits_a_and_b(self):
         report = design_guide_oligos(
@@ -188,6 +197,15 @@ class GuideRouteChecks(unittest.TestCase):
         names = [o["name"] for o in report["oligos"]]
         self.assertTrue(any(name.startswith("pegRNA_A_spacer_top") for name in names))
         self.assertTrue(any(name.startswith("pegRNA_B_spacer_bottom") for name in names))
+        for item in report["ligation"]["inserts"]:
+            side = item["side"]
+            extension_top = next(o["sequence_5to3"] for o in report["oligos"]
+                                 if o["name"] == f"{side}_extension_top")
+            synthetic = next(o["sequence_5to3"] for o in report["oligos"]
+                             if o["name"] == f"{side}_synthetic_rna")
+            self.assertNotIn("CGCGGTTCTAT", extension_top)
+            self.assertIn("CGCGGUUCUAUCUAGUUACGCG", synthetic)
+            self.assertIn("U", synthetic)
 
     def test_pe3_nicks_are_separate_two_part_sets(self):
         report = _design("pegRNA", include_pe3=True)
@@ -203,10 +221,46 @@ class GuideRouteChecks(unittest.TestCase):
         candidate = report["source_candidate"]
         self.assertEqual(report["strand"], "-")
         spacer = next(o["sequence_5to3"] for o in report["oligos"] if o["role"] == "spacer_top")
-        self.assertIn(reverse_complement(candidate["protospacer"]), spacer)
+        expected = ("CACC" + ("G" if candidate["protospacer"][0] not in "GA" else "") +
+                    candidate["protospacer"] + "GTTTT")
+        self.assertEqual(spacer, expected)
+        self.assertNotEqual(spacer, "CACC" + reverse_complement(candidate["protospacer"]))
         scaffold = load_vector_profiles()["scaffold"]
         scaffold_top = next(o["sequence_5to3"] for o in report["oligos"] if o["role"] == "scaffold_top")
         self.assertEqual(scaffold_top, scaffold["scaffold_top_sequence_5to3"])
+
+    def test_minus_strand_synthetic_guide_is_guide_orientation(self):
+        report = _design("sgRNA", locus=PCSK9, vector="pSpCas9(BB)-2A-Puro (PX459) V2.0")
+        candidate = report["source_candidate"]
+        self.assertEqual(report["strand"], "-")
+        synthetic = next(o for o in report["oligos"] if o["role"] == "synthetic_rna")
+        scaffold = load_vector_profiles()["scaffold"]["sequence_5to3"]
+        spacer = candidate["protospacer"]
+        if not spacer.startswith(("G", "A")):
+            spacer = "G" + spacer
+        self.assertEqual(synthetic["sequence_dna_5to3"], spacer + scaffold)
+
+    def test_132777_sgrna_two_part_scaffold_round_trip(self):
+        report = _design("sgRNA", locus=B2M, vector="pU6-pegRNA-GG-acceptor")
+        roles = [o["role"] for o in report["oligos"]]
+        self.assertIn("scaffold_top", roles)
+        self.assertIn("scaffold_bottom", roles)
+        scaffold = load_vector_profiles()["scaffold"]
+        by_role = {o["role"]: o for o in report["oligos"]}
+        self.assertEqual(by_role["scaffold_top"]["sequence_5to3"],
+                         "AGAG" + scaffold["sequence_5to3"][9:76])
+        self.assertEqual(by_role["scaffold_bottom"]["sequence_5to3"],
+                         "AAAA" + scaffold["scaffold_bottom_sequence_5to3"])
+        self.assertTrue(by_role["scaffold_top"]["five_prime_phosphate"])
+        self.assertTrue(by_role["scaffold_bottom"]["five_prime_phosphate"])
+        ligation = report["ligation"]
+        self.assertTrue(ligation["reconstruction_round_trip"])
+        self.assertEqual(ligation["junctions"][-1]["actual_overhang"], "TTTT")
+        self.assertGreater(ligation["insert_length_bp"], 76)
+        self.assertEqual(ligation["circular_size_bp"],
+                         ligation["vector_size_bp"] + ligation["insert_length_bp"])
+        self.assertLessEqual(ligation["insert_length_bp"],
+                             len(by_role["spacer_top"]["sequence_5to3"]) + 80)
 
     def test_all_enzyme_and_vector_routes(self):
         routes = [
@@ -290,6 +344,26 @@ class PrimerChecks(unittest.TestCase):
 
 
 class CsvChecks(unittest.TestCase):
+    def test_synthetic_rna_csv_uses_rna_alphabet(self):
+        design = {
+            "oligos": [{
+                "name": "synthetic_rna",
+                "sequence_5to3": "ACGU",
+                "sequence_rna_5to3": "ACGU",
+                "sequence_dna_5to3": "ACGT",
+                "scale": "synthetic_rna",
+                "purification": "HPLC_RNaseFree",
+                "role": "synthetic_rna",
+                "length_nt": 4,
+                "tm_c": 10.0,
+                "gc_pct": 50.0,
+                "notes": "rna",
+            }],
+            "order_route": {"vector": "v", "enzyme": "BsaI", "strategy": "route"},
+        }
+        rows = list(csv.reader(io.StringIO(format_oligo_order_csv(design))))
+        self.assertEqual(rows[1][1], "ACGU")
+
     def test_header_crlf_and_quoting(self):
         design = {
             "oligos": [{
