@@ -56,6 +56,7 @@ from baseevidence.settlement_multisite import (
     build_settlement_multisite_bundle,
     write_settlement_multisite_outputs,
 )
+from baseevidence.site_analysis import EDITOR_PRESETS, analyze_site
 from baseevidence.variants import variant_batch_report
 
 
@@ -71,6 +72,28 @@ def main(argv=None):
     fix.add_argument("--pathogenic", required=True)
     fix.add_argument("--corrected", required=True)
     fix.add_argument("--coordinate-system", required=True)
+    site = actions.add_parser(
+        "analyze-site",
+        help="In-silico PAM, editing-window, bystander, and optional reading-frame codon analysis for a DNA target site",
+    )
+    site.add_argument("--sequence", required=True, help="Reference forward-strand DNA sequence (A/C/G/T)")
+    site.add_argument("--position", required=True, type=int, help="1-based forward-strand target nucleotide position")
+    site.add_argument("--alt", required=True, help="Desired replacement base on the forward strand (A/C/G/T)")
+    site.add_argument(
+        "--editors",
+        nargs="+",
+        default=None,
+        choices=sorted(EDITOR_PRESETS),
+        help="Optional subset of Cas/editor presets to scan",
+    )
+    site.add_argument(
+        "--frame",
+        type=int,
+        choices=(0, 1, 2),
+        default=None,
+        help="Optional 0-based forward-strand reading-frame offset for codon impact annotation",
+    )
+    site.add_argument("--out", default=None, help="Optional append-only destination JSON file path")
     actions.add_parser("schema", help="Controlled vocabularies only, not validation or interpretation")
     variants = actions.add_parser("audit-variant-batch", help="Classify declared variant corrections; no guide design or protocol")
     variants.add_argument("input")
@@ -225,6 +248,23 @@ def main(argv=None):
         if args.command == "correction-class":
             print(json.dumps(correction(args.pathogenic, args.corrected,
                                         coordinate_system=args.coordinate_system), indent=2, allow_nan=False))
+            return 0
+        if args.command == "analyze-site":
+            report = analyze_site(
+                args.sequence,
+                position=args.position,
+                alt=args.alt,
+                editors=args.editors,
+                frame=args.frame,
+            )
+            encoded = (json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
+            if args.out is not None:
+                target = Path(args.out)
+                if target.exists():
+                    raise ValueError(f"Output path already exists; site analyses are append-only: {target}")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(encoded)
+            print(encoded.decode("utf-8"), end="")
             return 0
         if args.command == "schema":
             print(json.dumps({"schema_version": 1, "status": "vocabulary_export_not_validation",

@@ -1,0 +1,358 @@
+"""In-silico PAM, editing-window, bystander, and codon-impact analysis for DNA base editors."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any, Sequence
+
+from baseevidence.audit import substitution
+
+COMPLEMENT: dict[str, str] = {"A": "T", "C": "G", "G": "C", "T": "A"}
+
+IUPAC_MAP: dict[str, frozenset[str]] = {
+    "A": frozenset("A"),
+    "C": frozenset("C"),
+    "G": frozenset("G"),
+    "T": frozenset("T"),
+    "R": frozenset("AG"),
+    "Y": frozenset("CT"),
+    "S": frozenset("GC"),
+    "W": frozenset("AT"),
+    "K": frozenset("GT"),
+    "M": frozenset("AC"),
+    "B": frozenset("CGT"),
+    "D": frozenset("AGT"),
+    "H": frozenset("ACT"),
+    "V": frozenset("ACG"),
+    "N": frozenset("ACGT"),
+}
+
+STANDARD_CODON_TABLE: dict[str, str] = {
+    "TTT": "F", "TTC": "F", "TTA": "L", "TTG": "L",
+    "TCT": "S", "TCC": "S", "TCA": "S", "TCG": "S",
+    "TAT": "Y", "TAC": "Y", "TAA": "*", "TAG": "*",
+    "TGT": "C", "TGC": "C", "TGA": "*", "TGG": "W",
+    "CTT": "L", "CTC": "L", "CTA": "L", "CTG": "L",
+    "CCT": "P", "CCC": "P", "CCA": "P", "CCG": "P",
+    "CAT": "H", "CAC": "H", "CAA": "Q", "CAG": "Q",
+    "CGT": "R", "CGC": "R", "CGA": "R", "CGG": "R",
+    "ATT": "I", "ATC": "I", "ATA": "I", "ATG": "M",
+    "ACT": "T", "ACC": "T", "ACA": "T", "ACG": "T",
+    "AAT": "N", "AAC": "N", "AAA": "K", "AAG": "K",
+    "AGT": "S", "AGC": "S", "AGA": "R", "AGG": "R",
+    "GTT": "V", "GTC": "V", "GTA": "V", "GTG": "V",
+    "GCT": "A", "GCC": "A", "GCA": "A", "GCG": "A",
+    "GAT": "D", "GAC": "D", "GAA": "E", "GAG": "E",
+    "GGT": "G", "GGC": "G", "GGA": "G", "GGG": "G",
+}
+
+
+@dataclass(frozen=True)
+class EditorPreset:
+    name: str
+    cas_scaffold: str
+    pam: str
+    protospacer_length: int
+    window_start: int
+    window_end: int
+    chemistries: tuple[str, ...]
+    notes: str
+
+
+EDITOR_PRESETS: dict[str, EditorPreset] = {
+    "spcas9_ngg": EditorPreset(
+        name="spcas9_ngg",
+        cas_scaffold="SpCas9",
+        pam="NGG",
+        protospacer_length=20,
+        window_start=4,
+        window_end=8,
+        chemistries=("ABE", "CBE"),
+        notes="Canonical SpCas9 NGG scaffold (BE4max / ABE7.10 / ABE8e core window 4-8).",
+    ),
+    "spcas9_abe8e_y149v": EditorPreset(
+        name="spcas9_abe8e_y149v",
+        cas_scaffold="SpCas9",
+        pam="NGG",
+        protospacer_length=20,
+        window_start=4,
+        window_end=7,
+        chemistries=("ABE",),
+        notes="Narrowed-window ABE8e-Y149V variant (Sun et al., 2026; core window 4-7).",
+    ),
+    "spcas9_ye1_cbe": EditorPreset(
+        name="spcas9_ye1_cbe",
+        cas_scaffold="SpCas9",
+        pam="NGG",
+        protospacer_length=20,
+        window_start=5,
+        window_end=7,
+        chemistries=("CBE",),
+        notes="Narrowed high-fidelity YE1 cytosine base editor (Doman et al., 2020; core window 5-7).",
+    ),
+    "spg_ngn": EditorPreset(
+        name="spg_ngn",
+        cas_scaffold="SpG",
+        pam="NGN",
+        protospacer_length=20,
+        window_start=4,
+        window_end=8,
+        chemistries=("ABE", "CBE"),
+        notes="Relaxed-PAM SpG variant recognizing NGN (Walton et al., 2020).",
+    ),
+    "spry_nrn": EditorPreset(
+        name="spry_nrn",
+        cas_scaffold="SpRY",
+        pam="NRN",
+        protospacer_length=20,
+        window_start=4,
+        window_end=8,
+        chemistries=("ABE", "CBE"),
+        notes="Near-PAMless SpRY preferred NRN motifs (Walton et al., 2020); higher off-target screening burden.",
+    ),
+    "sacas9_nngrrt": EditorPreset(
+        name="sacas9_nngrrt",
+        cas_scaffold="SaCas9",
+        pam="NNGRRT",
+        protospacer_length=21,
+        window_start=4,
+        window_end=12,
+        chemistries=("ABE", "CBE"),
+        notes="Compact SaCas9 scaffold (21 nt protospacer, NNGRRT PAM, broader activity window 4-12).",
+    ),
+}
+
+SCHEMA_ID = "baseevidence-site-analysis/1"
+
+
+def reverse_complement(seq: str) -> str:
+    return "".join(COMPLEMENT[base] for base in reversed(seq))
+
+
+def _matches_iupac(candidate: str, pattern: str) -> bool:
+    return len(candidate) == len(pattern) and all(base in IUPAC_MAP[code] for base, code in zip(candidate, pattern))
+
+
+def _normalize_sequence(sequence: str) -> str:
+    if not isinstance(sequence, str):
+        raise ValueError("sequence must be a string")
+    cleaned = "".join(sequence.split()).upper()
+    if not cleaned:
+        raise ValueError("sequence must be nonempty")
+    invalid = sorted({ch for ch in cleaned if ch not in COMPLEMENT})
+    if invalid:
+        raise ValueError(f"sequence contains non-ACGT characters: {', '.join(invalid)}")
+    return cleaned
+
+
+def _codon_impact(sequence: str, frame: int, edits: dict[int, str]) -> list[dict[str, Any]]:
+    """Compute amino-acid impact for every codon touched by `edits` (1-based forward positions)."""
+    seq_len = len(sequence)
+    codons_touched: dict[int, dict[int, str]] = {}
+    for pos_1based, new_base in edits.items():
+        idx = pos_1based - 1
+        if idx < frame:
+            continue
+        codon_start = frame + ((idx - frame) // 3) * 3
+        if codon_start + 3 > seq_len:
+            continue
+        codons_touched.setdefault(codon_start, {})[idx - codon_start] = new_base
+
+    impacts: list[dict[str, Any]] = []
+    for codon_start in sorted(codons_touched):
+        ref_codon = sequence[codon_start : codon_start + 3]
+        alt_bases = list(ref_codon)
+        for offset, new_base in codons_touched[codon_start].items():
+            alt_bases[offset] = new_base
+        alt_codon = "".join(alt_bases)
+        ref_aa = STANDARD_CODON_TABLE[ref_codon]
+        alt_aa = STANDARD_CODON_TABLE[alt_codon]
+        if ref_aa == alt_aa:
+            consequence = "synonymous"
+        elif alt_aa == "*":
+            consequence = "nonsense"
+        elif ref_aa == "*":
+            consequence = "stop_loss"
+        else:
+            consequence = "missense"
+        impacts.append(
+            {
+                "codon_forward_span": [codon_start + 1, codon_start + 3],
+                "codon_index": (codon_start - frame) // 3 + 1,
+                "ref_codon": ref_codon,
+                "alt_codon": alt_codon,
+                "ref_aa": ref_aa,
+                "alt_aa": alt_aa,
+                "consequence": consequence,
+            }
+        )
+    return impacts
+
+
+def _classify_edit(ref: str, alt: str) -> tuple[str, str | None, str | None, str | None, list[str]]:
+    """Return (chemistry, required_strand, deaminated_base, deaminated_to, recommended_modalities)."""
+    if ref == alt:
+        return "no_sequence_change", None, None, None, []
+    if (ref, alt) == ("A", "G"):
+        return "ABE", "+", "A", "G", ["abe", "prime_editing"]
+    if (ref, alt) == ("T", "C"):
+        return "ABE", "-", "A", "G", ["abe", "prime_editing"]
+    if (ref, alt) == ("C", "T"):
+        return "CBE", "+", "C", "T", ["cbe", "prime_editing"]
+    if (ref, alt) == ("G", "A"):
+        return "CBE", "-", "C", "T", ["cbe", "prime_editing"]
+    modalities = ["prime_editing"]
+    if (ref, alt) in {("C", "G"), ("G", "C")}:
+        modalities.append("cgbe")
+    elif (ref, alt) in {("A", "C"), ("A", "T"), ("T", "G"), ("T", "A")}:
+        modalities.append("aybe")
+    return "transversion", None, None, None, modalities
+
+
+def analyze_site(
+    sequence: str,
+    *,
+    position: int,
+    alt: str,
+    editors: Sequence[str] | None = None,
+    frame: int | None = None,
+) -> dict[str, Any]:
+    """Scan a DNA sequence for candidate base-editor protospacers, PAMs, windows, and bystanders."""
+    seq = _normalize_sequence(sequence)
+    if type(position) is not int or position < 1 or position > len(seq):
+        raise ValueError(f"position must be an integer between 1 and {len(seq)}")
+    if not isinstance(alt, str) or alt.strip().upper() not in COMPLEMENT:
+        raise ValueError("alt must be a single unambiguous DNA base (A, C, G, or T)")
+    alt_base = alt.strip().upper()
+    if frame is not None and (type(frame) is not int or frame not in (0, 1, 2)):
+        raise ValueError("frame must be 0, 1, or 2 when specified")
+
+    if editors is None:
+        selected_names = list(EDITOR_PRESETS.keys())
+    else:
+        selected_names = list(editors)
+        if not selected_names:
+            raise ValueError("editors list cannot be empty when explicitly provided")
+        unknown = [name for name in selected_names if name not in EDITOR_PRESETS]
+        if unknown:
+            raise ValueError(f"Unknown editor preset(s): {', '.join(unknown)}")
+
+    ref_base = seq[position - 1]
+    edit_class = substitution(ref_base, alt_base, coordinate_system="reference_forward_strand")
+    chemistry, required_strand, deam_from, deam_to, modalities = _classify_edit(ref_base, alt_base)
+
+    target_codon_impact = None
+    if frame is not None and ref_base != alt_base:
+        impacts = _codon_impact(seq, frame, {position: alt_base})
+        target_codon_impact = impacts[0] if impacts else None
+
+    candidates: list[dict[str, Any]] = []
+    editors_checked: list[str] = []
+
+    if required_strand is not None and deam_from is not None and deam_to is not None:
+        seq_len = len(seq)
+        scan_seq = seq if required_strand == "+" else reverse_complement(seq)
+        target_idx = (position - 1) if required_strand == "+" else (seq_len - position)
+
+        for name in selected_names:
+            preset = EDITOR_PRESETS[name]
+            if chemistry not in preset.chemistries:
+                continue
+            editors_checked.append(name)
+            p_len = preset.protospacer_length
+            pam_len = len(preset.pam)
+
+            for win_pos in range(preset.window_start, preset.window_end + 1):
+                p_start = target_idx - (win_pos - 1)
+                p_end = p_start + p_len
+                if p_start < 0 or p_end + pam_len > seq_len:
+                    continue
+                pam_seq = scan_seq[p_end : p_end + pam_len]
+                if not _matches_iupac(pam_seq, preset.pam):
+                    continue
+                protospacer = scan_seq[p_start:p_end]
+
+                if required_strand == "+":
+                    proto_fwd_span = [p_start + 1, p_end]
+                    pam_fwd_span = [p_end + 1, p_end + pam_len]
+                else:
+                    proto_fwd_span = [seq_len - p_end + 1, seq_len - p_start]
+                    pam_fwd_span = [seq_len - (p_end + pam_len) + 1, seq_len - p_end]
+
+                bystanders: list[dict[str, Any]] = []
+                combined_edits: dict[int, str] = {position: alt_base}
+                for b_win in range(preset.window_start, preset.window_end + 1):
+                    if b_win == win_pos:
+                        continue
+                    if protospacer[b_win - 1] != deam_from:
+                        continue
+                    scan_b_idx = p_start + b_win - 1
+                    if required_strand == "+":
+                        fwd_pos = scan_b_idx + 1
+                        fwd_from, fwd_to = deam_from, deam_to
+                    else:
+                        fwd_pos = seq_len - scan_b_idx
+                        fwd_from, fwd_to = COMPLEMENT[deam_from], COMPLEMENT[deam_to]
+                    combined_edits[fwd_pos] = fwd_to
+                    b_entry: dict[str, Any] = {
+                        "forward_position": fwd_pos,
+                        "window_position": b_win,
+                        "forward_change": f"{fwd_from}>{fwd_to}",
+                    }
+                    if frame is not None:
+                        b_impacts = _codon_impact(seq, frame, {fwd_pos: fwd_to})
+                        b_entry["codon_impact"] = b_impacts[0] if b_impacts else None
+                    bystanders.append(b_entry)
+
+                bystanders.sort(key=lambda item: item["forward_position"])
+                cand: dict[str, Any] = {
+                    "editor": preset.name,
+                    "cas_scaffold": preset.cas_scaffold,
+                    "strand": required_strand,
+                    "protospacer": protospacer,
+                    "pam": pam_seq,
+                    "pam_pattern": preset.pam,
+                    "editing_window": [preset.window_start, preset.window_end],
+                    "target_window_position": win_pos,
+                    "protospacer_forward_span": proto_fwd_span,
+                    "pam_forward_span": pam_fwd_span,
+                    "bystander_count": len(bystanders),
+                    "bystanders": bystanders,
+                }
+                if frame is not None:
+                    cand["combined_window_codon_impacts"] = _codon_impact(seq, frame, combined_edits)
+                candidates.append(cand)
+
+        candidates.sort(
+            key=lambda c: (
+                c["bystander_count"],
+                abs(c["target_window_position"] - (c["editing_window"][0] + c["editing_window"][1]) / 2.0),
+                c["editor"],
+                c["protospacer_forward_span"][0],
+            )
+        )
+
+    return {
+        "schema_id": SCHEMA_ID,
+        "in_silico_only": True,
+        "coordinate_system": "reference_forward_strand_1based",
+        "sequence_length": len(seq),
+        "position": position,
+        "ref_base": ref_base,
+        "alt_base": alt_base,
+        "chemistry": chemistry,
+        "edit_class": edit_class,
+        "required_strand": required_strand,
+        "recommended_modalities": modalities,
+        "frame": frame,
+        "target_codon_impact": target_codon_impact,
+        "editors_checked": editors_checked,
+        "candidates": candidates,
+        "summary": {
+            "total_candidates": len(candidates),
+            "zero_bystander_candidates": sum(1 for c in candidates if c["bystander_count"] == 0),
+        },
+        "notes": [
+            "In-silico geometric PAM/window/bystander analysis only; chromatin accessibility, genome-wide off-targets, delivery coverage, and functional rescue require separate evaluation.",
+        ],
+    }
