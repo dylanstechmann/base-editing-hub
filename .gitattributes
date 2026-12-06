@@ -19,4 +19,7 @@ src/baseevidence/settlement_005_contract.py text eol=lf
 examples/settlement-006/*.json text eol=lf
 src/baseevidence/settlement_006_contract.py text eol=lf
 data/raw/** -text
+data/loci.json text eol=lf
+data/loci_provenance.json text eol=lf
+docs/data/hub-bundle.json text eol=lf
 CORRECTION_SCOPE.md text eol=crlf

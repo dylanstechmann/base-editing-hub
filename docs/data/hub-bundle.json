@@ -1,0 +1,2005 @@
+{
+  "applications": [
+    {
+      "doc_path": "applications/iris-color-change.md",
+      "featured_loci": [
+        "herc2-rs12913832",
+        "tyr-c1205g-a"
+      ],
+      "id": "iris-color-change",
+      "key_question": "How do partial delivery and permanent DNA mosaicism create sectoral heterochromia compared with diffusible reversible inhibitors?",
+      "sibling_repos": [
+        "reversible-iris-color-change"
+      ],
+      "title": "Reversible Iris Color Change",
+      "verdict": "Reversible small-molecule TYR inhibition & transient RNA/ASO knockdown outrank permanent DNA base editing whenever bidirectional reversibility and uniform appearance are required."
+    },
+    {
+      "doc_path": "applications/balding-and-hair-follicles.md",
+      "featured_loci": [
+        "ar-promoter-tss",
+        "dkk1-promoter-tss",
+        "col7a1-c5047c-t"
+      ],
+      "id": "balding-and-hair-follicles",
+      "key_question": "Which CRISPRi promoter windows repress AR or Wnt-inhibitor DKK1 without permanent systemic anti-androgen exposure?",
+      "sibling_repos": [
+        "anagen"
+      ],
+      "title": "Balding & Hair Follicle Regeneration",
+      "verdict": "Ex vivo editing of expanded dermal papilla cells / follicle germs avoids the ~3-4 mm in vivo dermal delivery barrier and allows intended-only QC prior to grafting."
+    },
+    {
+      "doc_path": "applications/regenerative-medicine-and-aging.md",
+      "featured_loci": [
+        "pcsk9-exon1-splice",
+        "lmna-c1824c-t",
+        "col7a1-c5047c-t",
+        "kcnj13-c158g-a"
+      ],
+      "id": "regenerative-medicine-and-aging",
+      "key_question": "Where does single-locus monogenic repair end and somatic mosaicism (~40 mutations/year/adult stem cell) begin?",
+      "sibling_repos": [
+        "regen-workbench",
+        "geroscience-compound-atlas",
+        "bioprinting-workbench"
+      ],
+      "title": "Regenerative Medicine & Aging",
+      "verdict": "Strong fit for single-locus protective liver targets (PCSK9), ex vivo engineered/hypoimmunogenic grafts (COL7A1, KCNJ13), and transient CRISPRa reprogramming \u2014 not whole-genome mosaic aging write-back."
+    },
+    {
+      "doc_path": "applications/artificial-wombs-and-ivf.md",
+      "featured_loci": [
+        "hbb-e6v-rs334",
+        "hbg1-promoter-bcl11a"
+      ],
+      "id": "artificial-wombs-and-ivf",
+      "key_question": "Why did embryo research move from Cas9 nucleases to high-fidelity base and prime editors (e.g., ABE8e-Y149V GOTI benchmarks)?",
+      "sibling_repos": [
+        "artificial-womb-models"
+      ],
+      "title": "Artificial Wombs & Pre-Implantation IVF",
+      "verdict": "PGT embryo selection avoids editor off-targets for heterozygous monogenic risks; nickase base/prime editing literature addresses Cas9 DSB chromothripsis while embryo GOTI SNVs and mosaicism remain key hurdles."
+    },
+    {
+      "doc_path": "applications/crops-and-habitats.md",
+      "featured_loci": [],
+      "id": "crops-and-habitats",
+      "key_question": "What did rice WGS off-target sequencing (Jin 2019) teach the entire base-editing field about CBE vs ABE Cas-independent SNVs?",
+      "sibling_repos": [
+        "rural-florida-agriculture",
+        "habitat-resource-sandbox"
+      ],
+      "title": "Crops & Controlled Habitats",
+      "verdict": "Clonal crop regeneration bypasses human delivery limits for compact/stress-tolerant traits, while remaining strictly separate from physical ECLSS power, water, and O2 conservation models."
+    }
+  ],
+  "assembly": "GRCh38",
+  "counts": {
+    "loci": 10,
+    "observations": 54,
+    "plant_errata_records": 0,
+    "recorded_denominators": 27,
+    "studies": 23,
+    "undocumented_denominators": 27
+  },
+  "editor_presets": [
+    {
+      "cas_scaffold": "SpCas9",
+      "chemistries": [
+        "ABE",
+        "CBE"
+      ],
+      "name": "spcas9_ngg",
+      "notes": "Canonical SpCas9 NGG scaffold (BE4max / ABE7.10 / ABE8e core window 4-8).",
+      "pam": "NGG",
+      "protospacer_length": 20,
+      "window": [
+        4,
+        8
+      ]
+    },
+    {
+      "cas_scaffold": "SpCas9",
+      "chemistries": [
+        "ABE"
+      ],
+      "name": "spcas9_abe8e_y149v",
+      "notes": "Narrowed-window ABE8e-Y149V variant (Sun et al., 2026; core window 4-7).",
+      "pam": "NGG",
+      "protospacer_length": 20,
+      "window": [
+        4,
+        7
+      ]
+    },
+    {
+      "cas_scaffold": "SpCas9",
+      "chemistries": [
+        "CBE"
+      ],
+      "name": "spcas9_ye1_cbe",
+      "notes": "Narrowed high-fidelity YE1 cytosine base editor (Doman et al., 2020; core window 5-7).",
+      "pam": "NGG",
+      "protospacer_length": 20,
+      "window": [
+        5,
+        7
+      ]
+    },
+    {
+      "cas_scaffold": "SpG",
+      "chemistries": [
+        "ABE",
+        "CBE"
+      ],
+      "name": "spg_ngn",
+      "notes": "Relaxed-PAM SpG variant recognizing NGN (Walton et al., 2020).",
+      "pam": "NGN",
+      "protospacer_length": 20,
+      "window": [
+        4,
+        8
+      ]
+    },
+    {
+      "cas_scaffold": "SpRY",
+      "chemistries": [
+        "ABE",
+        "CBE"
+      ],
+      "name": "spry_nrn",
+      "notes": "Near-PAMless SpRY preferred NRN motifs (Walton et al., 2020); higher off-target screening burden.",
+      "pam": "NRN",
+      "protospacer_length": 20,
+      "window": [
+        4,
+        8
+      ]
+    },
+    {
+      "cas_scaffold": "SaCas9",
+      "chemistries": [
+        "ABE",
+        "CBE"
+      ],
+      "name": "sacas9_nngrrt",
+      "notes": "Compact SaCas9 scaffold (21 nt protospacer, NNGRRT PAM, broader activity window 4-12).",
+      "pam": "NNGRRT",
+      "protospacer_length": 21,
+      "window": [
+        4,
+        12
+      ]
+    }
+  ],
+  "ensembl_release": 116,
+  "in_silico_and_literature_only": true,
+  "input_digests": {
+    "data/loci.json": "091434691c570aafba7a6f28cd648874de2888b9408a489fa245e49703424bb9",
+    "data/outcomes.json": "aaca627e4df181ced100fe5d3fd7e775390abbb48f182131829234ea2323729f",
+    "data/plant_addendum.json": "bffc1c0e10a1daa4ee3d374d4dacef9c87bcde2fa93da81ac6663b0994917880",
+    "data/studies.json": "1ab4ad29c47f7001cd88eddfed709a8286f6b9ed00764d05bd961486cd98fb58"
+  },
+  "loci": [
+    {
+      "assembly": "GRCh38",
+      "catalog_study_ids": [
+        "tyr-ipsc-correction-2025"
+      ],
+      "chromosome": "15",
+      "default_mode": "base_editing",
+      "frame": null,
+      "gene": "HERC2",
+      "gene_strand": "-",
+      "genomic_end": 28120532,
+      "genomic_start": 28120412,
+      "grch38_reference_base": "A",
+      "grch38_reference_sequence": "GTTCTTCATGGCTCTCTGTGTCTGATCCAAGAGGCGAGGCCAGTTTCATTTGAGCATTAAATGTCAAGTTCTGCACGCTATCATCATCAGGGGCCGAGGCTTCTCTTTGTTTTTAATTAAT",
+      "grch38_sequence_sha256": "85d48a7657d7e1cc842ca8294ec9fff3210d4757922037db4a2b904880d75b52",
+      "id": "herc2-rs12913832",
+      "label": "HERC2 rs12913832 (OCA2 iris enhancer)",
+      "position": 61,
+      "recommended_modalities": [
+        "small_molecule_tyr",
+        "crispri",
+        "adar_rna",
+        "abe"
+      ],
+      "sibling_repos": [
+        "reversible-iris-color-change"
+      ],
+      "starting_allele_note": "GRCh38 reference allele 'A' (ancestral/brown-associated); editing A>G installs the derived blue-associated enhancer allele (or reverse G>A). Permanent DNA editing conflicts with reversible eye-color goals.",
+      "starting_base": "A",
+      "starting_sequence": "GTTCTTCATGGCTCTCTGTGTCTGATCCAAGAGGCGAGGCCAGTTTCATTTGAGCATTAAATGTCAAGTTCTGCACGCTATCATCATCAGGGGCCGAGGCTTCTCTTTGTTTTTAATTAAT",
+      "summary": "Intronic enhancer SNP controlling OCA2 transcription and human iris melanin density; classical A>G transition contrasts permanent DNA editing against reversible CRISPRi/ADAR/small-molecule modulation.",
+      "target_alt": "G",
+      "target_genomic_pos": 28120472,
+      "transcript": "ENST00000261609",
+      "tss_position": null
+    },
+    {
+      "assembly": "GRCh38",
+      "catalog_study_ids": [
+        "tyr-ipsc-correction-2025"
+      ],
+      "chromosome": "11",
+      "default_mode": "base_editing",
+      "frame": 2,
+      "gene": "TYR",
+      "gene_strand": "+",
+      "genomic_end": 89284853,
+      "genomic_start": 89284733,
+      "grch38_reference_base": "G",
+      "grch38_reference_sequence": "ACAATATGTTTCTTAGTCTGAATAACCTTTTCCTCTGCAGTATTTTTGAGCAGTGGCTCCGAAGGCACCGTCCTCTTCAAGAAGTTTATCCAGAAGCCAATGCACCCATTGGACATAACCG",
+      "grch38_sequence_sha256": "1789f4e3d9727a1d5b0b88ec106ec26e9de49c8ca9d3544313e6654b85b12cee",
+      "id": "tyr-c1205g-a",
+      "label": "TYR c.1205G>A (p.Arg402Gln, rs1126809)",
+      "position": 61,
+      "recommended_modalities": [
+        "abe",
+        "prime_editing",
+        "adar_rna"
+      ],
+      "sibling_repos": [
+        "reversible-iris-color-change"
+      ],
+      "starting_allele_note": "Variant allele 'A' (CAA, p.402Gln) installed onto GRCh38 reference flank so analyze-site models ABE correction A>G back to wild-type CGA (p.402Arg).",
+      "starting_base": "A",
+      "starting_sequence": "ACAATATGTTTCTTAGTCTGAATAACCTTTTCCTCTGCAGTATTTTTGAGCAGTGGCTCCAAAGGCACCGTCCTCTTCAAGAAGTTTATCCAGAAGCCAATGCACCCATTGGACATAACCG",
+      "summary": "Low-penetrance oculocutaneous albinism / pigmentation variant in human tyrosinase (TYR); catalog precedent tyr-ipsc-correction-2025.",
+      "target_alt": "G",
+      "target_genomic_pos": 89284793,
+      "transcript": "ENST00000263321",
+      "tss_position": null
+    },
+    {
+      "assembly": "GRCh38",
+      "catalog_study_ids": [
+        "pcsk9-primates-2021",
+        "pcsk9-macaques-2021",
+        "pcsk9-vereve102-humans-2026",
+        "pcsk9-yolt101-humans-2026"
+      ],
+      "chromosome": "1",
+      "default_mode": "base_editing",
+      "frame": null,
+      "gene": "PCSK9",
+      "gene_strand": "+",
+      "genomic_end": 55040106,
+      "genomic_start": 55039986,
+      "grch38_reference_base": "T",
+      "grch38_reference_sequence": "ACGGCCTGGCCGAAGCACCCGAGCACGGAACCACAGCCACCTTCCACCGCTGCGCCAAGGTGCGGGTGTAGGGATGGGAGGCCGGGGCGAACCCGCAGCCGGGACGGTGCGGTGCTGTTTC",
+      "grch38_sequence_sha256": "c9b39568364bd11b9af97d15e67693f501506c63e3af99db4aeaf046cf649f18",
+      "id": "pcsk9-exon1-splice",
+      "label": "PCSK9 exon 1 splice donor (GT -> GC knockout)",
+      "position": 61,
+      "recommended_modalities": [
+        "abe",
+        "crispri"
+      ],
+      "sibling_repos": [
+        "regen-workbench",
+        "geroscience-compound-atlas"
+      ],
+      "starting_allele_note": "Exact GRCh38 reference sequence; target pos 61 is the 'T' of the canonical GT splice donor immediately 3' of exon 1. ABE T>C (antisense A>G) disrupts splicing to lower PCSK9/LDL.",
+      "starting_base": "T",
+      "starting_sequence": "ACGGCCTGGCCGAAGCACCCGAGCACGGAACCACAGCCACCTTCCACCGCTGCGCCAAGGTGCGGGTGTAGGGATGGGAGGCCGGGGCGAACCCGCAGCCGGGACGGTGCGGTGCTGTTTC",
+      "summary": "Clinical LNP-delivered liver adenine base-editing target (VERVE-102 and YOLT-101 phase 1 trials) disrupting the exon 1 splice donor.",
+      "target_alt": "C",
+      "target_genomic_pos": 55040046,
+      "transcript": "ENST00000302118",
+      "tss_position": null
+    },
+    {
+      "assembly": "GRCh38",
+      "catalog_study_ids": [
+        "progeria-mice-2021"
+      ],
+      "chromosome": "1",
+      "default_mode": "base_editing",
+      "frame": 1,
+      "gene": "LMNA",
+      "gene_strand": "+",
+      "genomic_end": 156138673,
+      "genomic_start": 156138553,
+      "grch38_reference_base": "C",
+      "grch38_reference_sequence": "CGGGACCTGCGGGCAGCCTGCCGACAAGGCATCTGCCAGCGGCTCAGGAGCCCAGGTGGGCGGACCCATCTCCTCTGGCTCTTCTGCCTCCAGTGTCACGGTCACTCGCAGCTACCGCAGT",
+      "grch38_sequence_sha256": "37093576f278e3c805bc0683214bb5a0ce2e055a018113e8669ac0f31b432a9f",
+      "id": "lmna-c1824c-t",
+      "label": "LMNA c.1824C>T (p.Gly608Gly progeria cryptic splice)",
+      "position": 61,
+      "recommended_modalities": [
+        "abe",
+        "prime_editing"
+      ],
+      "sibling_repos": [
+        "regen-workbench",
+        "geroscience-compound-atlas"
+      ],
+      "starting_allele_note": "Hutchinson-Gilford progeria pathogenic allele 'T' (GGT cryptic splice donor) installed onto GRCh38 flank so analyze-site models ABE correction T>C back to wild-type GGC (Koblan et al., 2021).",
+      "starting_base": "T",
+      "starting_sequence": "CGGGACCTGCGGGCAGCCTGCCGACAAGGCATCTGCCAGCGGCTCAGGAGCCCAGGTGGGTGGACCCATCTCCTCTGGCTCTTCTGCCTCCAGTGTCACGGTCACTCGCAGCTACCGCAGT",
+      "summary": "Monogenic Hutchinson-Gilford progeria laminopathy splice mutation rescued in vivo in mice via ABE (Koblan et al., 2021); distinct from distributed mosaic somatic aging.",
+      "target_alt": "C",
+      "target_genomic_pos": 156138613,
+      "transcript": "ENST00000368300",
+      "tss_position": null
+    },
+    {
+      "assembly": "GRCh38",
+      "catalog_study_ids": [
+        "sickle-beacon-risto-2026"
+      ],
+      "chromosome": "11",
+      "default_mode": "base_editing",
+      "frame": null,
+      "gene": "HBG1",
+      "gene_strand": "-",
+      "genomic_end": 5250030,
+      "genomic_start": 5249910,
+      "grch38_reference_base": "T",
+      "grch38_reference_sequence": "GGCCCCTGGCCTCACTGGATACTCTAAGACTATTGGTCAAGTTTGCCTTGTCAAGGCTATTGGTCAAGGCAAGGCTGGCCAACCCATGGGTGGAGTTTAGCCAGGGACCGTTTCAGACAGA",
+      "grch38_sequence_sha256": "60d51218251425bf5aa3c8cfc05eeae46d851f9f3f64ae971100b64c159816f7",
+      "id": "hbg1-promoter-bcl11a",
+      "label": "HBG1 promoter -113 A>G (BCL11A motif disruption)",
+      "position": 61,
+      "recommended_modalities": [
+        "abe"
+      ],
+      "sibling_repos": [
+        "regen-workbench"
+      ],
+      "starting_allele_note": "Exact GRCh38 reference sequence (HBG1 is on the '-' strand); forward-strand T>C installs the -113 A>G substitution inside the BCL11A-binding TGACCA motif to reactivate fetal hemoglobin (HbF).",
+      "starting_base": "T",
+      "starting_sequence": "GGCCCCTGGCCTCACTGGATACTCTAAGACTATTGGTCAAGTTTGCCTTGTCAAGGCTATTGGTCAAGGCAAGGCTGGCCAACCCATGGGTGGAGTTTAGCCAGGGACCGTTTCAGACAGA",
+      "summary": "Ex vivo CD34+ HSPC promoter base-editing locus modeled on the BEACON sickle-cell clinical trial (ristoglogene autogetemcel).",
+      "target_alt": "C",
+      "target_genomic_pos": 5249970,
+      "transcript": "ENST00000330597",
+      "tss_position": null
+    },
+    {
+      "assembly": "GRCh38",
+      "catalog_study_ids": [
+        "col7a1-rdeb-2022"
+      ],
+      "chromosome": "3",
+      "default_mode": "base_editing",
+      "frame": null,
+      "gene": "COL7A1",
+      "gene_strand": "-",
+      "genomic_end": 48580646,
+      "genomic_start": 48580526,
+      "grch38_reference_base": "G",
+      "grch38_reference_sequence": "AATTGGCTGGTTGGAGGGTTAAGGTTGGGGTGAGGAGTCATAGGCTGGGACTCACATTTCGTCCATCCTCTCCAGGATCTCCCTGGTCTCCCTTTTCACCCACAGGCCCCCGAACTCCAGG",
+      "grch38_sequence_sha256": "30c715e84fb39cf85006f96ffebeec59fa3874db86f98a9cce58ef31a2b83b1e",
+      "id": "col7a1-c5047c-t",
+      "label": "COL7A1 c.5047C>T (p.Arg1683Ter RDEB nonsense)",
+      "position": 61,
+      "recommended_modalities": [
+        "abe",
+        "prime_editing"
+      ],
+      "sibling_repos": [
+        "bioprinting-workbench",
+        "anagen",
+        "regen-workbench"
+      ],
+      "starting_allele_note": "Recurrent RDEB nonsense allele c.5047C>T ('A' on GRCh38 '+' strand; TGA stop on '-' coding strand) installed onto GRCh38 flank to model ABE A>G correction. The nearby '+'-strand 'A' at pos 56 (c.5052, chr3:48580581) is the exact silent Asn->Asn bystander reported by Sheriff et al. (2022).",
+      "starting_base": "A",
+      "starting_sequence": "AATTGGCTGGTTGGAGGGTTAAGGTTGGGGTGAGGAGTCATAGGCTGGGACTCACATTTCATCCATCCTCTCCAGGATCTCCCTGGTCTCCCTTTTCACCCACAGGCCCCCGAACTCCAGG",
+      "summary": "Ex vivo primary fibroblast and 3D human skin-equivalent ABE8e correction benchmark (Sheriff et al., 2022); illustrates silent bystander editing (c.5052) in dermal grafts.",
+      "target_alt": "G",
+      "target_genomic_pos": 48580586,
+      "transcript": "ENST00000681320",
+      "tss_position": null
+    },
+    {
+      "assembly": "GRCh38",
+      "catalog_study_ids": [
+        "kcnj13-retina-2023"
+      ],
+      "chromosome": "2",
+      "default_mode": "base_editing",
+      "frame": null,
+      "gene": "KCNJ13",
+      "gene_strand": "-",
+      "genomic_end": 232771265,
+      "genomic_start": 232771145,
+      "grch38_reference_base": "C",
+      "grch38_reference_sequence": "ACTGCAAAGACAAGCCAGTGGACAACAAAAGAAGCAGAAAAGACCAACATCATCCAACGCCAGCGCATGTCCATTAGGATTCCCCAAGCATCTCGAAGATATGCAAGACCTCTTTGAGCGC",
+      "grch38_sequence_sha256": "92e9f11a8c41381d6a0d6a7568925cbf0af75671a2b9dca05992292656d325f3",
+      "id": "kcnj13-c158g-a",
+      "label": "KCNJ13 c.158G>A (p.Trp53Ter LCA16 retinal)",
+      "position": 61,
+      "recommended_modalities": [
+        "abe",
+        "adar_rna",
+        "prime_editing"
+      ],
+      "sibling_repos": [
+        "regen-workbench"
+      ],
+      "starting_allele_note": "LCA16 nonsense allele c.158G>A ('T' on GRCh38 '+' strand; TAG stop on '-' coding strand) installed onto GRCh38 flank to model ABE T>C correction back to TGG (p.Trp53) as in Kabra et al. (2023).",
+      "starting_base": "T",
+      "starting_sequence": "ACTGCAAAGACAAGCCAGTGGACAACAAAAGAAGCAGAAAAGACCAACATCATCCAACGCTAGCGCATGTCCATTAGGATTCCCCAAGCATCTCGAAGATATGCAAGACCTCTTTGAGCGC",
+      "summary": "Inherited retinal channelopathy (LCA16) rescued in patient iPSC-RPE and localized mouse RPE via nonviral ABE8e nanocapsules; UAG stop codon is also an ADAR RNA-editing benchmark.",
+      "target_alt": "C",
+      "target_genomic_pos": 232771205,
+      "transcript": "ENST00000233826",
+      "tss_position": null
+    },
+    {
+      "assembly": "GRCh38",
+      "catalog_study_ids": [
+        "prime-2019",
+        "sickle-beacon-risto-2026"
+      ],
+      "chromosome": "11",
+      "default_mode": "prime_editing",
+      "frame": null,
+      "gene": "HBB",
+      "gene_strand": "-",
+      "genomic_end": 5227062,
+      "genomic_start": 5226942,
+      "grch38_reference_base": "T",
+      "grch38_reference_sequence": "TCACCACCAACTTCATCCACGTTCACCTTGCCCCACAGGGCAGTAACGGCAGACTTCTCCTCAGGAGTCAGATGCACCATGGTGTCTGTTTGAGGTTGCTAGTGAACACAGTTGTGTCAGA",
+      "grch38_sequence_sha256": "b9b3039bb5935104315e0f0878b66a46447226d7b1b7bb36ecf6fedd21edc511",
+      "id": "hbb-e6v-rs334",
+      "label": "HBB c.20A>T (p.Glu6Val sickle transversion, rs334)",
+      "position": 61,
+      "recommended_modalities": [
+        "prime_editing",
+        "abe"
+      ],
+      "sibling_repos": [
+        "artificial-womb-models",
+        "regen-workbench"
+      ],
+      "starting_allele_note": "Sickle-cell pathogenic allele c.20A>T ('A' on GRCh38 '+' strand; GTG Val on '-' coding strand) installed onto GRCh38 flank. Direct reversion A>T is a transversion outside classical ABE/CBE \u2014 demonstrating Prime Editing (whereas ABE A>G creates the benign Hb-Makassar GCG Ala variant).",
+      "starting_base": "A",
+      "starting_sequence": "TCACCACCAACTTCATCCACGTTCACCTTGCCCCACAGGGCAGTAACGGCAGACTTCTCCACAGGAGTCAGATGCACCATGGTGTCTGTTTGAGGTTGCTAGTGAACACAGTTGTGTCAGA",
+      "summary": "Classic transversion benchmark: shows why Prime Editing is needed for direct T->A reversion while classical ABE can only convert sickle Val to benign Makassar Ala.",
+      "target_alt": "T",
+      "target_genomic_pos": 5227002,
+      "transcript": "ENST00000335295",
+      "tss_position": null
+    },
+    {
+      "assembly": "GRCh38",
+      "catalog_study_ids": [],
+      "chromosome": "X",
+      "default_mode": "crispri",
+      "frame": null,
+      "gene": "AR",
+      "gene_strand": "+",
+      "genomic_end": 67544171,
+      "genomic_start": 67543721,
+      "grch38_reference_base": "A",
+      "grch38_reference_sequence": "AATTTGGTGAGTGCTGGCCTCCAGGAAATCTGGAGCCCTGGCGCCTAAACCTTGGTTTAGGAAAGCAGGAGCTATTCAGGAAGCAGGGGTCCTCCAGGGCTAGAGCTAGCCTCTCCTGCCCTCGCCCACGCTGCGCCAGCACTTGTTTCTCCAAAGCCACTAGGCAGGCGTTAGCGCGCGGTGAGGGGAGGGGAGAAAAGGAAAGGGGAGGGGAGGGAAAAGGAGGTGGGAAGGCAAGGAGGCCGGCCCGGTGGGGGCGGGACCCGACTCGCAAACTGTTGCATTTGCTCTCCACCTCCCAGCGCCCCCTCCGAGATCCCGGGGAGCCAGCTTGCTGGGAGAGCGGGACGGTCCGGAGCAAGCCCAGAGGCAGAGGAGGCGACAGAGGGAAAAAGGGCCGAGCTAGCCGCTCCAGTGCTGTACAGGAGCCGAAGGGACGCACCACGCCAGC",
+      "grch38_sequence_sha256": "d77eef39427b8c4ae43f983b016df5ce6806ee521840f38ce6a737380c66725e",
+      "id": "ar-promoter-tss",
+      "label": "AR canonical promoter TSS (-300..+150 bp)",
+      "position": 301,
+      "recommended_modalities": [
+        "crispri",
+        "adar_rna"
+      ],
+      "sibling_repos": [
+        "anagen"
+      ],
+      "starting_allele_note": "Exact GRCh38 promoter window (-300 to +150 bp around canonical TSS at pos 301 on '+' strand) for reversible CRISPRi (dCas9-KRAB / CRISPRoff) silencing studies in dermal papilla cells.",
+      "starting_base": "A",
+      "starting_sequence": "AATTTGGTGAGTGCTGGCCTCCAGGAAATCTGGAGCCCTGGCGCCTAAACCTTGGTTTAGGAAAGCAGGAGCTATTCAGGAAGCAGGGGTCCTCCAGGGCTAGAGCTAGCCTCTCCTGCCCTCGCCCACGCTGCGCCAGCACTTGTTTCTCCAAAGCCACTAGGCAGGCGTTAGCGCGCGGTGAGGGGAGGGGAGAAAAGGAAAGGGGAGGGGAGGGAAAAGGAGGTGGGAAGGCAAGGAGGCCGGCCCGGTGGGGGCGGGACCCGACTCGCAAACTGTTGCATTTGCTCTCCACCTCCCAGCGCCCCCTCCGAGATCCCGGGGAGCCAGCTTGCTGGGAGAGCGGGACGGTCCGGAGCAAGCCCAGAGGCAGAGGAGGCGACAGAGGGAAAAAGGGCCGAGCTAGCCGCTCCAGTGCTGTACAGGAGCCGAAGGGACGCACCACGCCAGC",
+      "summary": "Androgen receptor (AR) promoter window for exploring localized, reversible dermal-papilla transcriptional repression in androgenetic alopecia.",
+      "target_alt": "G",
+      "target_genomic_pos": 67544021,
+      "transcript": "ENST00000374690",
+      "tss_position": 301
+    },
+    {
+      "assembly": "GRCh38",
+      "catalog_study_ids": [],
+      "chromosome": "10",
+      "default_mode": "crispri",
+      "frame": null,
+      "gene": "DKK1",
+      "gene_strand": "+",
+      "genomic_end": 52314431,
+      "genomic_start": 52313981,
+      "grch38_reference_base": "G",
+      "grch38_reference_sequence": "CTGCCAGGCAAGGGCACCCAAGTTCCCAGAGTTCCTGCTGCCGCCTGCATTTATTAAAGTCGTCTGCTATAACGCTCGCTGGTAGCCTTCACCCCGAAGGTGAGCCGGGCCAGCCGAGCGACTAAGCAAGGGAGGGGCGGGGTGAAGAGTGTCAAAGGCCCCCCTTCATGTACACAAACACACCCCCTCCCAGCCCCTCCCAGCGCTTTGAAATCCCATCCCGGCTTTGTTGTCTCCCTCCCAAGGGGCCGGAATGCTCCGGGCCCGCGGTATAAAGGCAGCCGCGGTGGCGGTGGCGGCGCAGAGCTCTGTGCTCCCTGCAGTCAGGACTCTGGGACCGCAGGGGGCTCCCGGACCCTGACTCTGCAGCCGAACCGGCACGGTTTCGTGGGGACCCAGGCTTGCAAAGTGACGGTCATTTTCTCTTTCTTTCTCCCTCTTGAGTCCTTCT",
+      "grch38_sequence_sha256": "ee1d52c93f1f67aa128af64efaa8364bdf20e1247d6957cacf9944bbe3da56ef",
+      "id": "dkk1-promoter-tss",
+      "label": "DKK1 canonical promoter TSS (-300..+150 bp)",
+      "position": 301,
+      "recommended_modalities": [
+        "crispri",
+        "adar_rna"
+      ],
+      "sibling_repos": [
+        "anagen"
+      ],
+      "starting_allele_note": "Exact GRCh38 promoter window (-300 to +150 bp around canonical TSS at pos 301 on '+' strand) for reversible CRISPRi modulation of DHT-induced Wnt inhibitor DKK1.",
+      "starting_base": "G",
+      "starting_sequence": "CTGCCAGGCAAGGGCACCCAAGTTCCCAGAGTTCCTGCTGCCGCCTGCATTTATTAAAGTCGTCTGCTATAACGCTCGCTGGTAGCCTTCACCCCGAAGGTGAGCCGGGCCAGCCGAGCGACTAAGCAAGGGAGGGGCGGGGTGAAGAGTGTCAAAGGCCCCCCTTCATGTACACAAACACACCCCCTCCCAGCCCCTCCCAGCGCTTTGAAATCCCATCCCGGCTTTGTTGTCTCCCTCCCAAGGGGCCGGAATGCTCCGGGCCCGCGGTATAAAGGCAGCCGCGGTGGCGGTGGCGGCGCAGAGCTCTGTGCTCCCTGCAGTCAGGACTCTGGGACCGCAGGGGGCTCCCGGACCCTGACTCTGCAGCCGAACCGGCACGGTTTCGTGGGGACCCAGGCTTGCAAAGTGACGGTCATTTTCTCTTTCTTTCTCCCTCTTGAGTCCTTCT",
+      "summary": "Dickkopf-1 (DKK1) Wnt-inhibitor promoter window relevant to dermal papilla trichogenicity and anagen-phase maintenance.",
+      "target_alt": "A",
+      "target_genomic_pos": 52314281,
+      "transcript": "ENST00000373970",
+      "tss_position": 301
+    }
+  ],
+  "modalities": [
+    {
+      "category": "dna_base_editing",
+      "changes": [
+        "A>G",
+        "T>C"
+      ],
+      "delivery_fit": [
+        "lnp_liver",
+        "ex_vivo_rnp",
+        "aav_split",
+        "evlp"
+      ],
+      "dsb_risk": "minimal",
+      "edit_types": [
+        "transition"
+      ],
+      "id": "abe",
+      "key_tradeoff": "Bystander As in the editing window (mitigated by narrowed variants like ABE8e-Y149V); permanent DNA change.",
+      "name": "Adenine Base Editor (ABE)",
+      "payload_kb": 4.9,
+      "reference": "Gaudelli et al., Nature 2017; Sun et al., 2026",
+      "reversible": false,
+      "summary": "High-efficiency A\u00b7T -> G\u00b7C transition editor without double-strand breaks; clinical phase 1 precedents in PCSK9 (VERVE-102, YOLT-101) and ex vivo HBG1/HBG2 (BEACON).",
+      "works_post_mitotic": true
+    },
+    {
+      "category": "dna_base_editing",
+      "changes": [
+        "C>T",
+        "G>A"
+      ],
+      "delivery_fit": [
+        "lnp_liver",
+        "ex_vivo_rnp",
+        "aav_split",
+        "evlp",
+        "plant_protoplast"
+      ],
+      "dsb_risk": "minimal",
+      "edit_types": [
+        "transition",
+        "stop_knockout"
+      ],
+      "id": "cbe",
+      "key_tradeoff": "Early BE3 variants showed Cas-independent DNA/RNA C->U off-targets; engineered YE1/R33A variants cut DNA off-targets 10-100x.",
+      "name": "Cytosine Base Editor (CBE)",
+      "payload_kb": 5.1,
+      "reference": "Komor et al., Nature 2016; Doman et al., Nat Biotechnol 2020",
+      "reversible": false,
+      "summary": "C\u00b7G -> T\u00b7A transition editor enabling splice disruption and premature-stop knockouts (CAG/CAA/CGA -> stop) without double-strand breaks.",
+      "works_post_mitotic": true
+    },
+    {
+      "category": "dna_base_editing",
+      "changes": [
+        "C>G",
+        "G>C",
+        "A>C",
+        "A>T",
+        "T>G",
+        "T>A"
+      ],
+      "delivery_fit": [
+        "ex_vivo_rnp",
+        "lnp_liver"
+      ],
+      "dsb_risk": "low",
+      "edit_types": [
+        "transversion"
+      ],
+      "id": "cgbe_aybe",
+      "key_tradeoff": "Higher sequence-context sensitivity, lower product purity, and slightly more indels than classical ABE/CBE.",
+      "name": "Transversion Base Editors (CGBE / AYBE)",
+      "payload_kb": 5.2,
+      "reference": "Kurt et al., Nat Biotechnol 2021; Tong et al., Nat Biotechnol 2023",
+      "reversible": false,
+      "summary": "Deaminase + DNA glycosylase (UNG/MPG) fusions catalyzing select transversions via base-excision repair.",
+      "works_post_mitotic": true
+    },
+    {
+      "category": "prime_editing",
+      "changes": [
+        "all_12_substitutions",
+        "small_insertions",
+        "small_deletions"
+      ],
+      "delivery_fit": [
+        "ex_vivo_rnp",
+        "lnp_liver",
+        "evlp",
+        "aav_split"
+      ],
+      "dsb_risk": "minimal",
+      "edit_types": [
+        "transition",
+        "transversion",
+        "indel"
+      ],
+      "id": "prime_editing",
+      "key_tradeoff": "Large ~6.3 kb cargo complicates AAV delivery; requires pegRNA PBS/RTT optimization and mismatch-repair tuning (PE4/PE5).",
+      "name": "Prime Editing (PE2 / PE3 / PEmax)",
+      "payload_kb": 6.3,
+      "reference": "Anzalone et al., Nature 2019; Chen et al., Cell 2021",
+      "reversible": false,
+      "summary": "Nickase + reverse transcriptase + pegRNA writes any point substitution (including sickle HBB E6V transversion) or small indel with clean bystander avoidance.",
+      "works_post_mitotic": true
+    },
+    {
+      "category": "epigenetic_editing",
+      "changes": [
+        "transcriptional_silencing",
+        "transcriptional_activation"
+      ],
+      "delivery_fit": [
+        "ex_vivo_rnp",
+        "lnp_liver",
+        "aav_split",
+        "local_ocular_dermal"
+      ],
+      "dsb_risk": "none",
+      "edit_types": [
+        "reversible_knockdown",
+        "activation"
+      ],
+      "id": "crispri_epigenetic",
+      "key_tradeoff": "Large protein payload for ocular/dermal delivery; transient CRISPRi fades without sustained expression while CRISPRoff requires targeted CRISPRon to reverse.",
+      "name": "CRISPRi / CRISPRa / CRISPRoff (Epigenetic)",
+      "payload_kb": 4.8,
+      "reference": "Gilbert et al., Cell 2013; Nunez et al., Cell 2021",
+      "reversible": true,
+      "summary": "Catalytically dead Cas9 (dCas9) + KRAB/DNMT3A/3L/TET1/VP64 modulates gene expression without altering genomic DNA sequence.",
+      "works_post_mitotic": true
+    },
+    {
+      "category": "rna_editing",
+      "changes": [
+        "RNA_A>I(G)"
+      ],
+      "delivery_fit": [
+        "local_ocular_dermal",
+        "lnp_liver",
+        "oligo_depot"
+      ],
+      "dsb_risk": "none",
+      "edit_types": [
+        "reversible_knockdown",
+        "transition"
+      ],
+      "id": "adar_rna",
+      "key_tradeoff": "Strong 5'-U/A/C >> 5'-G preference; requires repeat dosing or sustained depot; bystander As in dsRNA duplex must be suppressed.",
+      "name": "ADAR RNA Base Editing (LEAPER / REPAIR)",
+      "payload_kb": 0.2,
+      "reference": "Cox et al., Science 2017; Qu et al., Nat Biotechnol 2019",
+      "reversible": true,
+      "summary": "Recruits endogenous ADAR enzymes using short antisense RNAs (arRNA) to edit mRNA A->I (read as G) transiently; reverses naturally as mRNA turns over.",
+      "works_post_mitotic": true
+    },
+    {
+      "category": "non_crispr_baseline",
+      "changes": [
+        "enzyme_inhibition",
+        "mrna_knockdown"
+      ],
+      "delivery_fit": [
+        "local_ocular_dermal",
+        "oligo_depot",
+        "oral_systemic"
+      ],
+      "dsb_risk": "none",
+      "edit_types": [
+        "reversible_knockdown"
+      ],
+      "id": "small_molecule_oligo",
+      "key_tradeoff": "Requires continuous dosing; cannot permanently cure monogenic loss-of-function mutations.",
+      "name": "Small-Molecule / ASO / siRNA Pharmacology",
+      "payload_kb": 0.01,
+      "reference": "reversible-iris-color-change & anagen sibling tracks",
+      "reversible": true,
+      "summary": "Baseline reversible comparator (e.g., thiamidol-class reversible TYR inhibitors or TYR/OCA2 ASO depots in iris stroma) achieving uniform tissue diffusion.",
+      "works_post_mitotic": true
+    }
+  ],
+  "observations": [
+    {
+      "comparison_design": "uncontrolled_case",
+      "domain": "clinical_function",
+      "endpoint_hierarchy": "not_stated",
+      "follow_up": "Seven weeks in the original report; not a current patient-status update",
+      "id": "cps1-clinical-response",
+      "independent_unit": "patient",
+      "limits": "Cointerventions and single-case design prevent a comparative effect estimate. Clinical response is not a measured whole-liver intended-only cell fraction.",
+      "n_independent_units": 1,
+      "outcome": "Improved protein tolerance and reduced nitrogen-scavenger medication reported during the original follow-up.",
+      "signal_role": "benefit",
+      "status": "source_reports_signal",
+      "study_id": "cps1-case-2025"
+    },
+    {
+      "comparison_design": "uncontrolled_case",
+      "domain": "adverse_events",
+      "endpoint_hierarchy": "not_stated",
+      "follow_up": "Seven weeks in the original report",
+      "id": "cps1-original-adverse-events",
+      "independent_unit": "patient",
+      "limits": "Not absence of all adverse events, zero risk or long-term safety. This row does not establish genomic, RNA or clonal safety.",
+      "n_independent_units": 1,
+      "outcome": "No serious adverse events reported during the original follow-up.",
+      "signal_role": "harm",
+      "status": "source_reports_no_signal",
+      "study_id": "cps1-case-2025"
+    },
+    {
+      "comparison_design": "between_groups",
+      "domain": "rna_outcomes",
+      "endpoint_hierarchy": "not_stated",
+      "follow_up": "Cell-assay intervals; not longitudinal human follow-up",
+      "id": "rna-assay-domain",
+      "independent_unit": "Independent experimental replicate; not audited in this catalog",
+      "limits": "Signal is an adverse assay outcome, not a beneficial tissue response. No pooled rate or assumption about every modern editor.",
+      "n_independent_units": null,
+      "outcome": "RNA editing outside intended DNA targets reported with the tested DNA-editor platforms.",
+      "signal_role": "harm",
+      "status": "source_reports_signal",
+      "study_id": "rna-offtargets-2019"
+    },
+    {
+      "comparison_design": "between_groups",
+      "domain": "dna_product",
+      "endpoint_hierarchy": "not_stated",
+      "follow_up": "Six-month molecular assessment in the abstract",
+      "id": "progeria-molecular-correction",
+      "independent_unit": "mouse; organ assays are nested observations",
+      "limits": "Allele correction varies by organ: aorta and other organs differ from kidney/spleen. Whole-organ allele fractions do not certify cell coverage. Increasing fractions can reflect continued editing or selection of corrected cells; this review does not distinguish them.",
+      "n_independent_units": null,
+      "outcome": "Pathogenic-allele correction reported across organs.",
+      "signal_role": "context",
+      "status": "source_reports_signal",
+      "study_id": "progeria-mice-2021"
+    },
+    {
+      "comparison_design": "between_groups",
+      "domain": "tissue_function",
+      "endpoint_hierarchy": "not_stated",
+      "follow_up": "Six-month aortic histopathology",
+      "id": "progeria-vascular-response",
+      "independent_unit": "mouse; organ assays are nested observations",
+      "limits": "Histopathology and cell-nuclei counts do not directly measure hemodynamic function or native periodontal function. Independent mouse counts for this outcome remain unaudited here; histology replication is distinct from longevity cohorts.",
+      "n_independent_units": null,
+      "outcome": "Vascular smooth-muscle preservation and reduced adventitial fibrosis reported.",
+      "signal_role": "benefit",
+      "status": "source_reports_signal",
+      "study_id": "progeria-mice-2021"
+    },
+    {
+      "comparison_design": "between_groups",
+      "domain": "survival",
+      "endpoint_hierarchy": "not_stated",
+      "follow_up": "Longevity follow-up; one treated mouse still alive at the source report",
+      "id": "progeria-survival",
+      "independent_unit": "mouse",
+      "limits": "Source medians 510 versus 215 days; source Mantel\u2013Cox p<0.0001. No individual survival data or censoring times reanalyzed, hazard ratio computed, or human/ordinary-aging lifespan estimate inferred. Treatment-start cohort is retained as source context, not a regimen.",
+      "n_independent_units": 22,
+      "outcome": "Median survival reported as 510 days in the treated cohort versus 215 days in controls.",
+      "signal_role": "benefit",
+      "status": "source_reports_signal",
+      "study_id": "progeria-mice-2021"
+    },
+    {
+      "comparison_design": "between_groups",
+      "domain": "survival",
+      "endpoint_hierarchy": "not_stated",
+      "follow_up": "Longevity follow-up, separate from the later-start cohort",
+      "id": "progeria-earlier-cohort-survival",
+      "independent_unit": "mouse",
+      "limits": "Source Mantel\u2013Cox p<0.0001; no raw survival reanalysis. Cohort timing and exposure differ: this is not a randomized timing-only comparison or a human regimen. Cohorts are not pooled into a single lifespan estimate.",
+      "n_independent_units": 23,
+      "outcome": "Earlier-start cohort median survival reported as 337 days treated versus 189 days saline.",
+      "signal_role": "benefit",
+      "status": "source_reports_signal",
+      "study_id": "progeria-mice-2021"
+    },
+    {
+      "comparison_design": "no_comparator",
+      "domain": "adverse_events",
+      "endpoint_hierarchy": "not_stated",
+      "follow_up": "At death; nine deceased of ten treated mice, one still alive at source report",
+      "id": "progeria-necropsy-liver-tumors",
+      "independent_unit": "deceased mouse assessed at necropsy",
+      "limits": "Five of nine is a selected necropsy count, not five of ten with complete follow-up, cumulative incidence, or a causal editor-specific risk. Lifespan extension and age at death complicate comparisons. The source discusses vector integration, transgenic RAB25 and other unresolved contributions.",
+      "n_independent_units": 9,
+      "outcome": "Liver tumors reported in five of nine deceased later-start treated mice examined at necropsy; one other had gastrointestinal necrosis and three had no apparent abnormalities.",
+      "signal_role": "harm",
+      "status": "source_reports_signal",
+      "study_id": "progeria-mice-2021"
+    },
+    {
+      "comparison_design": "between_groups",
+      "domain": "structural_dna",
+      "endpoint_hierarchy": "exploratory",
+      "follow_up": "Postmortem liver sampling",
+      "id": "progeria-vector-integration",
+      "independent_unit": "mouse; tissue sections nested within mouse",
+      "limits": "Integration is a structural finding, not proof it caused the tumors. Results describe three tumor-bearing treated mice and two saline mice; the variant-analysis Methods also mention four independent mice in one analysis. This review leaves the analysis-specific denominator unresolved rather than using section counts.",
+      "n_independent_units": null,
+      "outcome": "Rare vector integration detected at mouse genomic regions previously associated with liver tumors in tested treated liver/tumor tissues.",
+      "signal_role": "harm",
+      "status": "source_reports_signal",
+      "study_id": "progeria-mice-2021"
+    },
+    {
+      "comparison_design": "between_groups",
+      "domain": "dna_product",
+      "endpoint_hierarchy": "exploratory",
+      "follow_up": "Postmortem liver sampling",
+      "id": "progeria-liver-snv-composition",
+      "independent_unit": "mouse; genome samples nested within mouse",
+      "limits": "Source FDR-adjusted p=0.28\u20130.50 concerns relative mutation composition; it is not absence of every off-target event, vector integration, RNA outcome or clonal selection. Analysis-specific independent-mouse denominator remains unresolved here. Nonsignificance is not equivalence or a safety guarantee.",
+      "n_independent_units": null,
+      "outcome": "No significant between-sample-type difference in the relative fraction of A\u2022T-to-G\u2022C mutations among detected point mutations in the reported liver analyses.",
+      "signal_role": "context",
+      "status": "source_reports_no_signal",
+      "study_id": "progeria-mice-2021"
+    },
+    {
+      "comparison_design": "between_groups",
+      "domain": "dna_product",
+      "endpoint_hierarchy": "exploratory",
+      "follow_up": "In vitro assays; no clinical or longitudinal tissue follow-up",
+      "id": "cbe-engineering-offtarget-reduction",
+      "independent_unit": "Cell or assay sample; source-specific independent-unit count not audited in this catalog",
+      "limits": "Reductions are assay-, variant- and target-context dependent. Lower signal in these assays is not zero risk or evidence of tissue repair, and the on-target range is not a transferable efficiency estimate. Clone counts per group are not stated in the accessed text, and the 65% ClinVar targeting-scope estimate is computed, not measured accessibility.",
+      "n_independent_units": null,
+      "outcome": "The study reports approximately 10- to 100-fold lower average Cas9-independent off-target DNA editing for its engineered CBE suite; the reviewed full text states a 69-fold lower ssDNA kcat/Km for YE1 than APOBEC1 in vitro, 1.7- to 4.4-fold differences among named variants in a human-cell ssDNA assay, and roughly 50-90% of BE4max average on-target activity retained in the tested comparisons.",
+      "signal_role": "context",
+      "status": "source_reports_signal",
+      "study_id": "cbe-fidelity-2020"
+    },
+    {
+      "comparison_design": "between_groups",
+      "domain": "structural_dna",
+      "endpoint_hierarchy": "exploratory",
+      "follow_up": "Four days of treatment followed by 16-day clonal expansion; not longitudinal",
+      "id": "cbe-wgs-clonal-validation",
+      "independent_unit": "Single-cell-derived HEK293T clone; clone counts per group are not stated in the accessed text",
+      "limits": "The sorting-and-cloning design maximizes detection sensitivity, so the per-bp rate is not directly comparable across studies; a YE1 group indistinguishable from control in this assay is not genome-wide absence across all conditions.",
+      "n_independent_units": null,
+      "outcome": "Clonal whole-genome sequencing of treated HEK293T cells (top ~25% GFP-positive cells sorted, single-cell clones expanded 16 days, ~77x depth, three callers) showed BE4 produced significantly more C\u2022G-to-T\u2022A SNVs than a Cas9 nickase control (8.0\u00d710\u207b\u2076 per bp, higher than two previously reported values), while YE1-BE4 did not differ significantly from the control.",
+      "signal_role": "harm",
+      "status": "source_reports_mixed",
+      "study_id": "cbe-fidelity-2020"
+    },
+    {
+      "comparison_design": "between_groups",
+      "domain": "dna_product",
+      "endpoint_hierarchy": "primary",
+      "follow_up": "Cell-culture interval; not patient follow-up",
+      "id": "col7a1-rdeb-allele-correction",
+      "independent_unit": "Patient-derived fibroblast culture; one patient source, with experiment-level denominator not audited here",
+      "limits": "The 94.6% value is an allele/read fraction and cannot be interpreted as the fraction of corrected cells, a whole-skin correction rate or a clinical effect. The Sanger-based near-complete estimate and the NGS value differ in method and are both retained as source statistics; dose-series values are omitted per charter.",
+      "n_independent_units": null,
+      "outcome": "ABE8e treatment produced 94.6% correction of the targeted pathogenic allele in bulk patient-derived fibroblasts by NGS, while Sanger peak analysis estimated near-complete reversal at the target base together with a silent bystander edit.",
+      "signal_role": "context",
+      "status": "source_reports_signal",
+      "study_id": "col7a1-rdeb-2022"
+    },
+    {
+      "comparison_design": "between_groups",
+      "domain": "molecular_function",
+      "endpoint_hierarchy": "secondary",
+      "follow_up": "20-day engineered skin-equivalent maturation; no treated-person follow-up",
+      "id": "col7a1-rdeb-collagen-restoration",
+      "independent_unit": "Patient-derived fibroblast culture and engineered skin construct; independent construct counts per condition are not stated in the accessed text",
+      "limits": "Protein expression and localization do not establish restored skin mechanics, wound healing or clinical benefit. The construct contains healthy keratinocytes, no in vivo treatment was tested, and the blots carry n = 1 biological replicate.",
+      "n_independent_units": null,
+      "outcome": "Corrected fibroblasts showed restored COL7A1 mRNA and type VII collagen protein (western blots stated as n = 1 biological replicate); 3D skin equivalents matured for 20 days showed collagen VII deposition at the dermal-epidermal junction, with C7 intensity significantly increased versus untreated equivalents and not significantly different from wild-type equivalents.",
+      "signal_role": "benefit",
+      "status": "source_reports_signal",
+      "study_id": "col7a1-rdeb-2022"
+    },
+    {
+      "comparison_design": "between_groups",
+      "domain": "rna_outcomes",
+      "endpoint_hierarchy": "not_stated",
+      "follow_up": "Culture-level RNA assessment after treatment; not longitudinal follow-up",
+      "id": "col7a1-rdeb-rna-outcomes",
+      "independent_unit": "Patient-derived fibroblast culture; replicate counts not stated in the accessed full text",
+      "limits": "Restored transcripts and a no-detected-increase transcriptome result are distinct from whole-transcriptome absence of RNA effects; the source itself allows that differential expression may have been induced by cell culture.",
+      "n_independent_units": null,
+      "outcome": "Treated fibroblasts showed 0.5% of COL7A1 transcripts carrying the c.5047 mutation versus 36% without treatment (the source attributes the untreated sub-50% value to nonsense-mediated decay), and transcriptome-wide RNA sequencing showed no significant increase in A-to-I changes, with 443 differentially expressed genes and no cancer- or metabolic-pathway discrepancies.",
+      "signal_role": "harm",
+      "status": "source_reports_mixed",
+      "study_id": "col7a1-rdeb-2022"
+    },
+    {
+      "comparison_design": "between_groups",
+      "domain": "dna_product",
+      "endpoint_hierarchy": "primary",
+      "follow_up": "Early post-delivery sequencing; separate functional follow-up extended to 10 weeks",
+      "id": "kcnj13-mouse-rpe-editing",
+      "independent_unit": "Eye as reported by the source, four eyes per tested delivery amount; whether eyes cluster within animals is not stated in the accessed text",
+      "limits": "RPE tissue allele/read percentages are not fractions of corrected RPE cells. Four eyes per amount with unreported eye-to-animal clustering is a small denominator that does not establish whole-retina or human delivery coverage.",
+      "n_independent_units": 8,
+      "outcome": "Mean target editing of 9.5% \u00b1 5.0% and 16.8% \u00b1 7.9% in mouse RPE tissue at two tested subretinal delivery amounts, with four eyes per amount; no other A>G substitutions were reported at or around the protospacer and indels were not significantly increased over placebo-treated mice.",
+      "signal_role": "context",
+      "status": "source_reports_signal",
+      "study_id": "kcnj13-retina-2023"
+    },
+    {
+      "comparison_design": "between_groups",
+      "domain": "tissue_function",
+      "endpoint_hierarchy": "primary",
+      "follow_up": "Full-field ERG at weeks 2, 6 and 10; multifocal ERG and OCT at week 10",
+      "id": "kcnj13-retinal-functional-rescue",
+      "independent_unit": "Mouse eye per ERG measurement; group sizes per condition are not stated in the accessed text",
+      "limits": "This is a localized monogenic retinal-disease model, not a human vision outcome or an aging intervention. Group sizes per condition are not stated in the accessed text, localized delivery with localized recovery is not whole-retina coverage, the authors note that per-cell allele combinations were not resolved, and selected off-target panels cannot exclude all unintended edits.",
+      "n_independent_units": null,
+      "outcome": "In the engineered Kcnj13W53X/+\u0394R mouse, normalized ERG c-wave amplitudes were indistinguishable between targeted- and nontargeting-guide eyes at week 2 (0.9 \u00b1 0.2 versus 0.8 \u00b1 0.1, P = 0.9), while at week 10 the targeted-guide eyes showed 1.6 \u00b1 0.1 versus 0.7 \u00b1 0.1 (P = 0.01), an about-55% amplitude increase; OCT showed preserved retinal structure and multifocal ERG waveforms were localized near injection sites.",
+      "signal_role": "benefit",
+      "status": "source_reports_signal",
+      "study_id": "kcnj13-retina-2023"
+    },
+    {
+      "comparison_design": "between_groups",
+      "domain": "molecular_function",
+      "endpoint_hierarchy": "not_stated",
+      "follow_up": "Pool-level clamp after editing; not longitudinal follow-up",
+      "id": "kcnj13-ipsc-rpe-channel-rescue",
+      "independent_unit": "Patch-clamped cell from the base-edited patient iPSC-RPE pool",
+      "limits": "A 13-cell denominator from one edited pool; the source's per-cell genotype explanations are hypotheses and per-cell allele combinations were not resolved. Allele editing (17.8%) is not the fraction of functionally rescued cells.",
+      "n_independent_units": 13,
+      "outcome": "In the base-edited patient iPSC-RPE pool (17.8% \u00b1 1.5% editing of the mutant nucleotide), manual patch clamping of 13 cells showed rescued Kir7.1 currents in 5, no recovery in 4 and intermediate responses in 4.",
+      "signal_role": "benefit",
+      "status": "source_reports_signal",
+      "study_id": "kcnj13-retina-2023"
+    },
+    {
+      "comparison_design": "between_groups",
+      "domain": "structural_dna",
+      "endpoint_hierarchy": "exploratory",
+      "follow_up": "Embryonic-cell sequencing at E14.5; not longitudinal adult-organ follow-up",
+      "id": "abe8e-genomewide-snv-signal",
+      "independent_unit": "Mouse embryo (n \u2265 3 per group); exact per-group counts not stated in the accessed text",
+      "limits": "This is an assay- and editor-condition-specific signal in an embryo model, not an estimated human in vivo mutation burden. It should not be generalized to every ABE or every delivery context. The abstract rounds the 371-versus-13 comparison to approximately 30-fold while the Results state more than 28-fold; both are retained as source statistics.",
+      "n_independent_units": null,
+      "outcome": "In one mouse-embryo GOTI comparison using the same Tyr-targeting guide (n \u2265 3 embryos per group, non-edited blastomere of the same embryo as reference), ABE8e-edited cells averaged 371 genome-wide SNVs per embryo versus 13 in Cre controls, with 94% A-to-G/T-to-C conversions at TA contexts and no shared off-target sites between embryos; replication with three further guides averaged 279, 343 and 387 SNVs per embryo (21- to 30-fold over controls).",
+      "signal_role": "harm",
+      "status": "source_reports_signal",
+      "study_id": "abe8e-y149v-2026"
+    },
+    {
+      "comparison_design": "between_groups",
+      "domain": "structural_dna",
+      "endpoint_hierarchy": "exploratory",
+      "follow_up": "Embryonic-cell sequencing at E14.5; not longitudinal adult-organ follow-up",
+      "id": "abe8e-y149v-goti-background",
+      "independent_unit": "Mouse embryo (n \u2265 3 per group); exact per-group counts not stated in the accessed text",
+      "limits": "Background-level embryo counts in these conditions are not absence of off-target editing in other tissues, delivery contexts or editors; absence of a detected signal is not zero risk.",
+      "n_independent_units": null,
+      "outcome": "In a PCSK9-guide GOTI comparison with more than 80% on-target editing for all variants except ABE9, ABE8e-Y149V induced the fewest genome-wide SNVs (24 per embryo) versus 296 (ABE8eV82G), 175 (ABE8eK20A/R21A), 110 (ABE8eV106W) and 37 (ABE9); a further Tyr-guide GOTI found ABE8e-Y149V at Cre-control background with no detectable A-to-G/T-to-C enrichment.",
+      "signal_role": "harm",
+      "status": "source_reports_no_signal",
+      "study_id": "abe8e-y149v-2026"
+    },
+    {
+      "comparison_design": "between_groups",
+      "domain": "rna_outcomes",
+      "endpoint_hierarchy": "exploratory",
+      "follow_up": "In vitro transcriptome assessment; not longitudinal follow-up",
+      "id": "abe8e-rna-offtarget-signal",
+      "independent_unit": "Cell-culture RNA-seq sample; replicate counts not stated in the accessed text",
+      "limits": "A no-significant-increase result for ABE8e-Y149V in this assay is not absence of RNA editing across conditions; the elevated ABE8e counts are a source-reported harm-domain signal.",
+      "n_independent_units": null,
+      "outcome": "Transcriptome-wide RNA sequencing in HEK293T cells showed ABE8e induced an average of 8,795 RNA SNVs versus 1,463 in vector controls, with ABE8eV82G 12,894, ABE8eK20A/R21A 4,790 and ABE8eV106W 2,444, while ABE8e-Y149V and ABE9 showed no significant increase and no UA-motif enrichment, confirmed at two additional on-target sites.",
+      "signal_role": "harm",
+      "status": "source_reports_signal",
+      "study_id": "abe8e-y149v-2026"
+    },
+    {
+      "comparison_design": "between_groups",
+      "domain": "tissue_function",
+      "endpoint_hierarchy": "primary",
+      "follow_up": "Approximately 30 days for liver sequencing and serum biomarkers",
+      "id": "abe8e-y149v-ht1-model-rescue",
+      "independent_unit": "Mouse; animal counts per group are not stated in the accessed text",
+      "limits": "The intervention disables Hpd to bypass the metabolic defect; it does not correct the causal Fah mutation. Liver allele fractions can reflect selective survival of edited hepatocytes and do not equal initial cell coverage, and animal counts per group are not stated in the accessed text. This is a short-term disease model, not ordinary-aging repair.",
+      "n_independent_units": null,
+      "outcome": "In the hereditary tyrosinemia type I mouse model, an initial medication-maintained cohort showed comparable average on-target editing for ABE8e-Y149V and ABE8e (35.8% versus 35.5%) with lower bystander and indel outcomes for Y149V; after medication withdrawal, saline-injected controls lost an average 20% of body weight by day 32 and were euthanized while Y149V-treated mice gained weight normally and were phenotypically indistinguishable from wild type; day-30 liver sequencing averaged 69.0% target editing with negligible bystander edits or indels, and serum AST, ALT and bilirubin were restored to levels comparable with reference groups.",
+      "signal_role": "benefit",
+      "status": "source_reports_signal",
+      "study_id": "abe8e-y149v-2026"
+    },
+    {
+      "comparison_design": "no_comparator",
+      "domain": "dna_product",
+      "endpoint_hierarchy": "not_stated",
+      "follow_up": "Regenerated plants reported in the original study; no longitudinal field follow-up in the accessed abstract",
+      "id": "plant-cbe-on-target-conversion",
+      "independent_unit": "Plant or protoplast assay; assay-specific denominators are not stated in the accessed abstract",
+      "limits": "A conversion frequency is a target-specific sequence measurement in crop plants, not a cell-coverage estimate, human editing result or agronomic performance claim.",
+      "n_independent_units": null,
+      "outcome": "Targeted C-to-T conversion within protospacer positions 3 to 9 was reported in protoplasts and regenerated rice, wheat and maize plants, with reported frequencies up to 43.48%.",
+      "signal_role": "context",
+      "status": "source_reports_signal",
+      "study_id": "plant-cbe-2017"
+    },
+    {
+      "comparison_design": "between_groups",
+      "domain": "structural_dna",
+      "endpoint_hierarchy": "not_stated",
+      "follow_up": "Sequencing of treated plants in the original study; not longitudinal follow-up",
+      "id": "plant-cbe-genomewide-offtargets",
+      "independent_unit": "Rice plant; per-group counts are not stated in the accessed abstract",
+      "limits": "Plant whole-genome findings are not a human somatic-tissue mutation estimate. The platform contrast is condition-specific to this rice study and does not extend to every editor, species or delivery context.",
+      "n_independent_units": null,
+      "outcome": "Genome-wide off-target single-nucleotide variants, mostly of the C-to-T type and enriched in genic regions, were reported in whole-genome-sequenced rice plants treated with BE3 or HF1-BE3, but not ABE, including in plants treated without single-guide RNA.",
+      "signal_role": "harm",
+      "status": "source_reports_signal",
+      "study_id": "plant-cbe-offtargets-2019"
+    },
+    {
+      "comparison_design": "between_groups",
+      "domain": "molecular_function",
+      "endpoint_hierarchy": "not_stated",
+      "follow_up": "Screen endpoints in the original study; not longitudinal follow-up",
+      "id": "cancer-sebe-inducible-screens",
+      "independent_unit": "Screen; guide-library sizes are not independent biological units",
+      "limits": "Screen-scale findings identify residues in model contexts. Guide counts are library sizes, not biological replication, and the in vivo organism and denominators are not stated in the accessed abstract.",
+      "n_independent_units": null,
+      "outcome": "Small-molecule-controllable split-engineered base editors were reported to reduce cellular toxicity and enable inducible in vivo functional-genomics screens, with guide libraries of about 11,000 in vitro and about 3,700 in vivo, and an Adar1 tiling screen identifying critical residues that elicit non-cell-autonomous cancer dependencies in vivo.",
+      "signal_role": "context",
+      "status": "source_reports_signal",
+      "study_id": "cancer-be-screens-2026"
+    },
+    {
+      "comparison_design": "between_groups",
+      "domain": "tissue_function",
+      "endpoint_hierarchy": "not_stated",
+      "follow_up": "Survival follow-up to remission or morbidity endpoints, with 150-day weight monitoring in a separate safety cohort; intervals per experiment",
+      "id": "car-t-pik3cd-context-mutations",
+      "independent_unit": "Mouse in xenograft models with explicit per-group sizes, and donor-derived CAR T cells (2-4 donors per experiment)",
+      "limits": "These are preclinical engineered-cell potency findings in small immunodeficient-xenograft groups. Base editing deliberately reprograms a signaling allele; it does not correct a tumor-driver mutation, and no human dosing, safety or clinical protocol follows from this row.",
+      "n_independent_units": null,
+      "outcome": "In preclinical in-vivo models with explicit group sizes (Nalm6 leukemia: 18 E81K-edited versus 19 control and 3 untransduced mice; Sh-Sy5y solid tumor: 11/11/4; neuroblastoma B7H3-28z: 9/9/4; T cells from 2-4 healthy donors per experiment with TRBC co-knockout), the activating PIK3CD E81K substitution enhanced proliferation, metabolic fitness, effector function and long-term functional persistence of 4-1BBz CAR T cells with improved survival, while the attenuating L32P substitution improved memory formation and function of 28z CAR T cells.",
+      "signal_role": "benefit",
+      "status": "source_reports_signal",
+      "study_id": "car-t-pik3cd-2026"
+    },
+    {
+      "comparison_design": "between_groups",
+      "domain": "survival",
+      "endpoint_hierarchy": "not_stated",
+      "follow_up": "Survival follow-up with tumor rechallenge assessment; source also reports 150-day weight monitoring in a separate safety cohort",
+      "id": "car-t-pik3cd-nalm6-survival",
+      "independent_unit": "Mouse",
+      "limits": "An immunodeficient xenograft model with CAR T cells from healthy donors; improved survival in 18 versus 19 mice is a preclinical potency signal, not human efficacy or safety.",
+      "n_independent_units": 40,
+      "outcome": "In the Nalm6 leukemia NSG mouse model, E81K-edited TRBC-knockout 19BBz CAR T cells (n = 18 mice) showed enhanced tumor control with long-term remissions and significantly improved survival versus control 19BBz CAR T cells (n = 19) and untransduced T cells (n = 3), using T cells from four unrelated healthy donors and a source Mantel-Cox test; a rechallenge experiment (n = 4 mice per group) showed functional persistence.",
+      "signal_role": "benefit",
+      "status": "source_reports_signal",
+      "study_id": "car-t-pik3cd-2026"
+    },
+    {
+      "comparison_design": "between_groups",
+      "domain": "adverse_events",
+      "endpoint_hierarchy": "not_stated",
+      "follow_up": "150-day body-weight and 66-day necropsy timepoints; long-term culture panels over the source's culture interval",
+      "id": "car-t-pik3cd-safety-panels",
+      "independent_unit": "Mouse or culture sample per panel; group sizes stated per panel in the source captions",
+      "limits": "Selected safety assays in xenografted NSG mice and culture; absence of detected lymphomagenesis or side-effect signals is not zero risk and not long-term human safety.",
+      "n_independent_units": null,
+      "outcome": "The source's safety analyses of E81K-edited 19BBz CAR T cells found no signs of lymphomagenesis or increased side effects: no aberrant antigen-independent growth in long-term culture, no morbidity or weight changes over 150 days (n = 19 per group), 66-day necropsies with intact organ structures and tissue T-cell counts (n = 4 per group), unaffected liver enzymes (n = 4) and no cytokine-release-syndrome-associated serum signatures (n = 5).",
+      "signal_role": "harm",
+      "status": "source_reports_no_signal",
+      "study_id": "car-t-pik3cd-2026"
+    },
+    {
+      "comparison_design": "no_comparator",
+      "domain": "clonal_behavior",
+      "endpoint_hierarchy": "not_stated",
+      "follow_up": "Prevalence measurement in the accessed abstract; outcome associations reported during cohort follow-up",
+      "id": "clonal-hematopoiesis-age-prevalence",
+      "independent_unit": "Person",
+      "limits": "Clone prevalence is an age-associated observation, not a correction target list. Age-band denominators are stated person counts, not edited-cell coverage. No editing intervention appears in this source.",
+      "n_independent_units": 17182,
+      "outcome": "Detectable clonal blood somatic mutations were rare under 40 years of age and rose with age: 9.5% (219 of 2,300 persons) at 70-79, 11.7% (37 of 317) at 80-89 and 18.4% (19 of 103) at 90-108 years, with most variants in DNMT3A, TET2 and ASXL1.",
+      "signal_role": "context",
+      "status": "source_reports_signal",
+      "study_id": "clonal-hematopoiesis-2014"
+    },
+    {
+      "comparison_design": "between_groups",
+      "domain": "adverse_events",
+      "endpoint_hierarchy": "not_stated",
+      "follow_up": "Prospective outcome associations during cohort follow-up; intervals not stated in the accessed abstract",
+      "id": "clonal-hematopoiesis-adverse-associations",
+      "independent_unit": "Person",
+      "limits": "Observational associations do not establish that editing or removing these clones would change any outcome. Hazard ratios are source statistics, not recalculated here, and residual confounding is not excluded by this row.",
+      "n_independent_units": 17182,
+      "outcome": "Presence of a detectable blood somatic mutation was associated in the source with increased risk of hematologic cancer (hazard ratio 11.1; 95% CI 3.9 to 32.6), incident coronary heart disease (2.0; 1.2 to 3.4) and ischemic stroke (2.6; 1.4 to 4.8).",
+      "signal_role": "harm",
+      "status": "source_reports_signal",
+      "study_id": "clonal-hematopoiesis-2014"
+    },
+    {
+      "comparison_design": "between_groups",
+      "domain": "survival",
+      "endpoint_hierarchy": "not_stated",
+      "follow_up": "Prospective survival association during cohort follow-up; intervals not stated in the accessed abstract",
+      "id": "clonal-hematopoiesis-mortality",
+      "independent_unit": "Person",
+      "limits": "An observational mortality association in unselected blood DNA is not an editing endpoint, a lifespan estimate or evidence that clone removal would extend survival.",
+      "n_independent_units": 17182,
+      "outcome": "Presence of a detectable blood somatic mutation was associated in the source with increased all-cause mortality (hazard ratio 1.4; 95% CI 1.1 to 1.8), possibly through cardiovascular risk per the source's conclusion.",
+      "signal_role": "harm",
+      "status": "source_reports_signal",
+      "study_id": "clonal-hematopoiesis-2014"
+    },
+    {
+      "comparison_design": "no_comparator",
+      "domain": "structural_dna",
+      "endpoint_hierarchy": "not_stated",
+      "follow_up": "Cross-sectional sequencing of clonal organoid cultures; not longitudinal follow-up",
+      "id": "stemcell-mutation-accumulation-rates",
+      "independent_unit": "Donor; per-tissue donor counts are not stated in the accessed abstract",
+      "limits": "Accumulation rates describe distributed age-acquired damage in normal stem cells; they are not a targetable lesion list and support no editing, repair or rejuvenation strategy. Donor denominators per tissue are not stated in the accessed abstract.",
+      "n_independent_units": null,
+      "outcome": "Mutations accumulated steadily with donor age in all assessed tissue types at approximately 40 novel mutations per year, with tissue-specific spectra: methylated-cytosine deamination signatures in colon and small intestine, a different predominant signature in liver, and low inter-individual variation.",
+      "signal_role": "context",
+      "status": "source_reports_signal",
+      "study_id": "stemcell-mutation-accumulation-2016"
+    },
+    {
+      "comparison_design": "no_comparator",
+      "domain": "dna_product",
+      "endpoint_hierarchy": "not_stated",
+      "follow_up": "In vitro line characterization; no longitudinal follow-up stated in the accessed abstract",
+      "id": "tyr-ipsc-cas9-correction",
+      "independent_unit": "Donor-derived iPSC line; one affected donor",
+      "limits": "A single-donor in vitro correction of a low-penetrance disease-associated variant is not a treatment, an efficiency estimate or an appearance-modification protocol. The declared correction direction (variant A to reference G on the forward strand) falls in the classical ABE conversion class of this catalog's classifier; the source used CRISPR-Cas9, not a base editor.",
+      "n_independent_units": 1,
+      "outcome": "CRISPR-Cas9 correction of the homozygous TYR c.1205G>A genotype was performed in a derivative iPSC line (UMANi255-A-1) of the patient-derived line UMANi255-A.",
+      "signal_role": "context",
+      "status": "source_reports_signal",
+      "study_id": "tyr-ipsc-correction-2025"
+    },
+    {
+      "comparison_design": "no_comparator",
+      "domain": "molecular_function",
+      "endpoint_hierarchy": "not_stated",
+      "follow_up": "In vitro differentiation-capacity characterization; not longitudinal follow-up",
+      "id": "tyr-ipsc-multilineage-capacity",
+      "independent_unit": "Donor-derived iPSC line; one affected donor",
+      "limits": "Differentiation capacity is a line-quality property, not a pigmentation outcome or a functional rescue of melanin production. No pigment, ocular or tissue-function measurement in a person is reported in the accessed abstract.",
+      "n_independent_units": 1,
+      "outcome": "The resulting iPSC lines were reported to demonstrate capacity for multi-lineage differentiation, providing an in vitro model for studying pigmentation biology.",
+      "signal_role": "context",
+      "status": "source_reports_signal",
+      "study_id": "tyr-ipsc-correction-2025"
+    },
+    {
+      "comparison_design": "no_comparator",
+      "domain": "dna_product",
+      "endpoint_hierarchy": "not_stated",
+      "follow_up": "None; a methods chapter without longitudinal follow-up",
+      "id": "rice-seedcoat-cbe-method",
+      "independent_unit": "Rice editing assay; no assay denominator stated in the accessed abstract",
+      "limits": "The accessed abstract describes a protocol, not a reported quantitative result; no editing frequency, off-target assessment or field performance is transcribed. Plant color-trait editing is not human appearance evidence.",
+      "n_independent_units": null,
+      "outcome": "The chapter presents a cytidine-deaminase base editing method for editing point mutations that control grain size and seed coat color in rice.",
+      "signal_role": "context",
+      "status": "source_reports_signal",
+      "study_id": "rice-seedcoat-cbe-2021"
+    },
+    {
+      "comparison_design": "no_comparator",
+      "domain": "delivery",
+      "endpoint_hierarchy": "not_stated",
+      "follow_up": "Editing assessed after a single infusion; blood biomarkers followed to at least 8 months",
+      "id": "pcsk9-primates-single-dose-delivery",
+      "independent_unit": "Monkey; per-animal counts are not stated in the accessed abstract",
+      "limits": "Liver-targeted lipid-nanoparticle delivery in one nonhuman-primate species is not whole-body somatic delivery to arbitrary adult tissues; no delivery to other organs is reported.",
+      "n_independent_units": null,
+      "outcome": "Lipid-nanoparticle-delivered base editors modified disease-related genes in living cynomolgus monkeys after a single infusion, with near-complete liver PCSK9 knockdown reported.",
+      "signal_role": "context",
+      "status": "source_reports_signal",
+      "study_id": "pcsk9-primates-2021"
+    },
+    {
+      "comparison_design": "no_comparator",
+      "domain": "durability",
+      "endpoint_hierarchy": "not_stated",
+      "follow_up": "At least 8 months after a single dose",
+      "id": "pcsk9-primates-8month-stability",
+      "independent_unit": "Monkey; per-animal counts are not stated in the accessed abstract",
+      "limits": "Biomarker durability in nonhuman primates is not durable human safety or multi-year persistence, and a stable blood biomarker is not whole-liver intended-only cell coverage.",
+      "n_independent_units": null,
+      "outcome": "Blood PCSK9 reductions of approximately 90% and low-density lipoprotein cholesterol reductions of about 60% remained stable for at least 8 months after a single-dose treatment.",
+      "signal_role": "benefit",
+      "status": "source_reports_signal",
+      "study_id": "pcsk9-primates-2021"
+    },
+    {
+      "comparison_design": "between_groups",
+      "domain": "delivery",
+      "endpoint_hierarchy": "not_stated",
+      "follow_up": "Day-1 infusion, repeat dose at a 2-week interval, Day-29 necropsy; six liver biopsies per animal across four lobes",
+      "id": "pcsk9-macaques-lnp-editing",
+      "independent_unit": "Cynomolgus macaque; 12 animals in four groups of three (two ascending intravenous dose levels, single or repeat dosing)",
+      "limits": "Allele-fraction editing magnitude in liver biopsies is not edited-cell coverage, and the mouse-macaque contrast is species- and condition-specific, not a universal delivery efficiency. Dose-level groups are source-assigned groups, not randomized comparator arms.",
+      "n_independent_units": 12,
+      "outcome": "Lipid-nanoparticle delivery of ABE mRNA and a PCSK9 guide RNA induced liver editing of up to 67% (average 61%) in mice and up to 34% (average 26%) in macaques; the reviewed full text states single-dose editing of 2.03 \u00b1 0.85% and 27.6 \u00b1 5.87% at the two intravenous dose levels with indels up to 0.27%, and rapid ABE mRNA clearance.",
+      "signal_role": "context",
+      "status": "source_reports_signal",
+      "study_id": "pcsk9-macaques-2021"
+    },
+    {
+      "comparison_design": "no_comparator",
+      "domain": "structural_dna",
+      "endpoint_hierarchy": "not_stated",
+      "follow_up": "Assay-timepoint testing at Day-29 necropsy; not longitudinal follow-up",
+      "id": "pcsk9-macaques-no-detected-offtargets",
+      "independent_unit": "Cynomolgus macaque; high-dose single- and repeat-dose groups (six animals)",
+      "limits": "A no-detected-off-target result in the source's candidate-site and clonal genomic-DNA testing is not whole-genome absence across every condition or long-term safety. Absence of a detected signal is not zero risk.",
+      "n_independent_units": 6,
+      "outcome": "No off-target mutations above background were found in the source's testing of ABE-edited macaque livers: CIRCLE-seq-, CHANGE-seq- and iGUIDE-nominated top candidate off-target sites showed no substantial A-to-G editing, and mouse clonal whole-genome sequencing showed no increased A-to-G burden or TadA signature.",
+      "signal_role": "harm",
+      "status": "source_reports_no_signal",
+      "study_id": "pcsk9-macaques-2021"
+    },
+    {
+      "comparison_design": "within_subject",
+      "domain": "durability",
+      "endpoint_hierarchy": "not_stated",
+      "follow_up": "Day-22 and Day-29 serum timepoints relative to Day -12 and Day -1 baselines; Day-29 necropsy",
+      "id": "pcsk9-macaques-redose-immune",
+      "independent_unit": "Cynomolgus macaque; 12 animals in four groups of three (two ascending intravenous dose levels, single or repeat dosing)",
+      "limits": "An absent editing increase after repeat dosing and a detected humoral immune response in macaques are repeat-dosing durability caveats, not human immunogenicity estimates or dosing protocols. The abstract-level 32%/14% and Results-level per-group biomarker percentages differ in aggregation and are both retained as source statistics without reconciliation.",
+      "n_independent_units": 12,
+      "outcome": "Re-dosing at a 2-week interval did not increase editing in macaques (3.31 \u00b1 1.73% and 24.14 \u00b1 1.52% after repeat dosing versus 2.03 \u00b1 0.85% and 27.6 \u00b1 5.87% after single dosing at the two dose levels), and SpCas9- and TadA-specific IgG were detected at Day 29 in both repeat-dose groups; in high-dose animals the full text states PCSK9 reductions of 26% (single) and 39% (repeat) and LDL reductions of 9% and 19% from baseline, while the accessed abstract states 32% and 14%.",
+      "signal_role": "context",
+      "status": "source_reports_signal",
+      "study_id": "pcsk9-macaques-2021"
+    },
+    {
+      "comparison_design": "between_groups",
+      "domain": "delivery",
+      "endpoint_hierarchy": "not_stated",
+      "follow_up": "Day-29 necropsy tissue measurements; not longitudinal follow-up",
+      "id": "pcsk9-macaques-organ-distribution",
+      "independent_unit": "Cynomolgus macaque; high-dose single- and repeat-dose groups (six animals)",
+      "limits": "Detected spleen editing is a biodistribution observation in six animals, not a toxicity or safety endpoint. Editing below 1% in eight examined organs is not absence across all tissues or conditions.",
+      "n_independent_units": 6,
+      "outcome": "On-target editing was measured in nine organs of high-dose macaques: below 1% in eight examined organs, and 6.1 \u00b1 2.7% (single-dose) and 12.4 \u00b1 7.8% (repeat-dose) in spleen.",
+      "signal_role": "context",
+      "status": "source_reports_signal",
+      "study_id": "pcsk9-macaques-2021"
+    },
+    {
+      "comparison_design": "between_groups",
+      "domain": "clinical_function",
+      "endpoint_hierarchy": "not_stated",
+      "follow_up": "At least 28 days in all participants; up to at least one year in 15 participants",
+      "id": "verve102-biomarker-reductions",
+      "independent_unit": "Trial participant",
+      "limits": "Blood-biomarker reductions in a patient population are not cardiovascular-outcome evidence, and cohort-level means are not edited-cell coverage. Dose-level details are omitted to avoid reproducing a dosing protocol.",
+      "n_independent_units": 35,
+      "outcome": "Dose-dependent mean blood PCSK9 reductions from 51% in the lowest-dose cohort to 88% in the highest-dose cohort, with corresponding LDL cholesterol reductions from 9% to 62% and an absolute reduction of 78 mg per deciliter in the highest-dose cohort.",
+      "signal_role": "benefit",
+      "status": "source_reports_signal",
+      "study_id": "pcsk9-vereve102-humans-2026"
+    },
+    {
+      "comparison_design": "within_subject",
+      "domain": "durability",
+      "endpoint_hierarchy": "not_stated",
+      "follow_up": "At least 28 days in all participants; at least one year in 15 of 35",
+      "id": "verve102-biomarker-durability",
+      "independent_unit": "Trial participant",
+      "limits": "One-year biomarker persistence in a subset is not multi-year safety or durability in healthy adults, and no clonal, genomic or clinical-outcome durability is established by this row.",
+      "n_independent_units": 35,
+      "outcome": "PCSK9 and LDL cholesterol reductions were reported as durable throughout follow-up, which reached at least one year in 15 participants.",
+      "signal_role": "benefit",
+      "status": "source_reports_signal",
+      "study_id": "pcsk9-vereve102-humans-2026"
+    },
+    {
+      "comparison_design": "no_comparator",
+      "domain": "adverse_events",
+      "endpoint_hierarchy": "not_stated",
+      "follow_up": "Adverse events over the reported follow-up, at least 28 days in all participants",
+      "id": "verve102-adverse-events",
+      "independent_unit": "Trial participant",
+      "limits": "Observed open-label adverse events in 35 patients are not a comparative safety estimate, a genotoxicity assessment or long-term safety. No dose-limiting toxicity reported so far is not absence of risk.",
+      "n_independent_units": 35,
+      "outcome": "No dose-limiting toxic effects occurred; mild-to-moderate infusion-related reactions and transient alanine-aminotransferase elevations were observed, and aspiration pneumonitis occurred in one participant with gastroesophageal reflux disease.",
+      "signal_role": "harm",
+      "status": "source_reports_signal",
+      "study_id": "pcsk9-vereve102-humans-2026"
+    },
+    {
+      "comparison_design": "between_groups",
+      "domain": "clinical_function",
+      "endpoint_hierarchy": "secondary",
+      "follow_up": "24 weeks in the highest-dose cohort; interim analysis of an ongoing trial",
+      "id": "yolt101-biomarker-reductions",
+      "independent_unit": "Trial participant",
+      "limits": "Cohort biomarker figures from 6 dosed participants, with the 24-week figure from 3 participants, are not edited-cell coverage, cardiovascular outcomes or an efficacy estimate. Dose-level details are omitted to avoid reproducing a dosing protocol.",
+      "n_independent_units": 6,
+      "outcome": "A single intravenous infusion induced dose-dependent and durable reductions in circulating PCSK9 and LDL cholesterol, sustained at 74.4% and 52.3% respectively at 24 weeks in the highest-dose cohort of 3 participants.",
+      "signal_role": "benefit",
+      "status": "source_reports_signal",
+      "study_id": "pcsk9-yolt101-humans-2026"
+    },
+    {
+      "comparison_design": "no_comparator",
+      "domain": "adverse_events",
+      "endpoint_hierarchy": "primary",
+      "follow_up": "Interim adverse-event reporting in an ongoing trial",
+      "id": "yolt101-adverse-events",
+      "independent_unit": "Trial participant",
+      "limits": "No detected grade 3 or higher events in 6 participants to date is not zero risk, not a comparative safety estimate and not long-term safety; interim reporting of an ongoing trial can change with further follow-up.",
+      "n_independent_units": 6,
+      "outcome": "No grade 3 or higher adverse events occurred; transient and self-limited infusion-related reactions and liver-enzyme elevations were the most common adverse events.",
+      "signal_role": "harm",
+      "status": "source_reports_no_signal",
+      "study_id": "pcsk9-yolt101-humans-2026"
+    },
+    {
+      "comparison_design": "within_subject",
+      "domain": "dna_product",
+      "endpoint_hierarchy": "secondary",
+      "follow_up": "6-month measurement maintained throughout follow-up; overall mean follow-up 6.6 months (range 0.3 to 20.4)",
+      "id": "beacon-ontarget-alleles",
+      "independent_unit": "Trial patient",
+      "limits": "An edited-allele fraction in peripheral blood is not edited-cell coverage in marrow, organ correction or a clinical endpoint; measured among 13 patients in an unplanned interim analysis.",
+      "n_independent_units": 13,
+      "outcome": "At 6 months, the mean fraction of on-target edited alleles in peripheral blood was 67.4% among 13 patients, with levels maintained throughout follow-up.",
+      "signal_role": "context",
+      "status": "source_reports_signal",
+      "study_id": "sickle-beacon-risto-2026"
+    },
+    {
+      "comparison_design": "within_subject",
+      "domain": "molecular_function",
+      "endpoint_hierarchy": "secondary",
+      "follow_up": "6-month measurements maintained throughout follow-up; overall mean follow-up 6.6 months (range 0.3 to 20.4)",
+      "id": "beacon-hemoglobin-switch",
+      "independent_unit": "Trial patient",
+      "limits": "A hemoglobin-switch biomarker is not a clinical crisis outcome; measured among 13 patients in an unplanned interim analysis, and not extrapolated to organ repair beyond the hematopoietic system.",
+      "n_independent_units": 13,
+      "outcome": "At 6 months, mean fetal hemoglobin exceeded 60% and sickle hemoglobin fell below 40% of total hemoglobin among 13 patients, with levels maintained throughout follow-up.",
+      "signal_role": "benefit",
+      "status": "source_reports_signal",
+      "study_id": "sickle-beacon-risto-2026"
+    },
+    {
+      "comparison_design": "within_subject",
+      "domain": "tissue_function",
+      "endpoint_hierarchy": "not_stated",
+      "follow_up": "Engraftment assessed in the early post-infusion period across 31 treated patients",
+      "id": "beacon-engraftment",
+      "independent_unit": "Trial patient",
+      "limits": "Engraftment timing after myeloablative conditioning is a hematopoietic-reconstitution measurement, not organ repair beyond the blood system and not a comparator-based recovery benefit.",
+      "n_independent_units": 31,
+      "outcome": "Neutrophil engraftment occurred at a median of 17.5 days and platelet engraftment at a median of 19 days after a median of one stem-cell collection cycle.",
+      "signal_role": "benefit",
+      "status": "source_reports_signal",
+      "study_id": "sickle-beacon-risto-2026"
+    },
+    {
+      "comparison_design": "no_comparator",
+      "domain": "clinical_function",
+      "endpoint_hierarchy": "primary",
+      "follow_up": "Mean 6.6 months (range 0.3 to 20.4); crises counted later than 60 days after the last red-cell transfusion",
+      "id": "beacon-no-severe-vocs",
+      "independent_unit": "Trial patient",
+      "limits": "The planned primary end point was freedom from severe crises for 12 consecutive months; this unplanned interim analysis reports none later than 60 days after the last transfusion with short mean follow-up, and does not report the 12-month primary end point as met. Investigator-reported absence of severe crises is not freedom from all crises, anemia control, cure or long-term safety.",
+      "n_independent_units": 31,
+      "outcome": "No investigator-reported severe vaso-occlusive crises occurred later than 60 days after the last red-cell transfusion, during a mean follow-up of 6.6 months (range 0.3 to 20.4).",
+      "signal_role": "benefit",
+      "status": "source_reports_no_signal",
+      "study_id": "sickle-beacon-risto-2026"
+    },
+    {
+      "comparison_design": "no_comparator",
+      "domain": "adverse_events",
+      "endpoint_hierarchy": "not_stated",
+      "follow_up": "Adverse events over the reported interim follow-up",
+      "id": "beacon-adverse-events",
+      "independent_unit": "Trial patient",
+      "limits": "Open-label uncontrolled safety reporting: the death and the grade-3-or-higher fraction are source statistics and this catalog does not attribute them causally to editing, conditioning or infusion. High-grade events in most patients and one death are preserved as negative findings; this is not a comparative safety estimate.",
+      "n_independent_units": 31,
+      "outcome": "All 31 patients had at least one adverse event, 27 (87%) had a grade 3 or higher event, 12 (39%) had a serious adverse event, and one patient died from idiopathic pneumonia syndrome.",
+      "signal_role": "harm",
+      "status": "source_reports_signal",
+      "study_id": "sickle-beacon-risto-2026"
+    },
+    {
+      "comparison_design": "between_groups",
+      "domain": "dna_product",
+      "endpoint_hierarchy": "not_stated",
+      "follow_up": "Cell-culture assessments days after transfection; no tissue or clinical follow-up",
+      "id": "cbe2016-target-conversion",
+      "independent_unit": "Cell-line transfection experiment; replicate counts not stated in the accessed text",
+      "limits": "Cell-line disease-model corrections and product profiles of the tested constructs; the off-target profile covers 2,500 cytosines/guanines around 40 loci, not genome-wide sequencing, and no-detected is not zero risk.",
+      "n_independent_units": null,
+      "outcome": "Second- and third-generation cytidine base editors achieved permanent correction of about 15-75% of total cellular DNA across four transformed human and murine cell lines with indels typically at or below 1% (below 0.1% for the second generation); in disease-model settings, an APOE4-mimic astrocyte locus exceeded 50% correction (4.6-6.1% indels) and a TP53 Tyr163Cys cancer-line locus reached 3.3-7.6% correction (at most 0.7% indels), versus far lower correction and far higher indels in the Cas9-plus-donor comparisons.",
+      "signal_role": "context",
+      "status": "source_reports_signal",
+      "study_id": "cbe-2016"
+    },
+    {
+      "comparison_design": "between_groups",
+      "domain": "dna_product",
+      "endpoint_hierarchy": "not_stated",
+      "follow_up": "Efficiencies measured 5 days post-transfection (HDR comparison also at 48 and 120 hours); no tissue follow-up",
+      "id": "abe2017-target-conversion",
+      "independent_unit": "Cell-culture transfection; three biological replicates per reported efficiency",
+      "limits": "Target- and context-dependent cell-culture statistics; the GUIDE-seq-anchored off-target comparison (9 of 12 loci modified by Cas9 versus 4 of 12 by ABE variants at lower levels) rests on the source's stated assumption, and no comprehensive ABE off-target profiling method existed at the time.",
+      "n_independent_units": null,
+      "outcome": "Seventh-generation adenine base editors converted target A\u2022T to G\u2022C at about 50% average efficiency in human cells (abstract) with product purity typically at or above 99.9% and indels typically at or below 0.1%; the evolution ladder reports six-locus averages of 11\u00b12.9%, 14\u00b12.4% and 29\u00b12.6% (mean\u00b1SD of three biological replicates) with a stated YAC sequence-context preference, and the HDR comparison reports 10-35% (48 h) and 55-68% (120 h) target-mutation frequencies.",
+      "signal_role": "context",
+      "status": "source_reports_signal",
+      "study_id": "abe-2017"
+    },
+    {
+      "comparison_design": "between_groups",
+      "domain": "dna_product",
+      "endpoint_hierarchy": "not_stated",
+      "follow_up": "Cell-culture assessments; no tissue or clinical follow-up",
+      "id": "prime2019-search-replace",
+      "independent_unit": "Cell-culture editing experiment; replicate counts not stated in the accessed text",
+      "limits": "A cell-level capability survey in four human cell lines and primary mouse cortical neurons; off-target comparisons are at known Cas9 off-target sites, not genome-wide profiling, and the up-to-89%-correctable figure is a computed estimate. Prime editing is recorded separately from base editing.",
+      "n_independent_units": null,
+      "outcome": "Prime editing (a Cas9 H840A nickase fused to an engineered reverse transcriptase, programmed by a prime-editing guide RNA) installed more than 175 edits in human cells including all 12 point-mutation types and targeted insertions and deletions; the PE2 pentamutant improved point-mutation efficiency 1.6- to 5.1-fold over PE1; disease-model corrections included HBB (sickle cell), HEXA (Tay-Sachs) and PRNP edits in human cells.",
+      "signal_role": "context",
+      "status": "source_reports_signal",
+      "study_id": "prime-2019"
+    }
+  ],
+  "repo": "base-editing-hub",
+  "schema_id": "baseevidence-web-bundle/1",
+  "studies": [
+    {
+      "access_level": "Primary open-access full text (PMC author manuscript) retrieved via Europe PMC fullTextXML and reviewed in FOUNDATIONAL_METHODS_REVIEW.md; supplementary sequences and tables not independently acquired",
+      "domains": [
+        "dna_product"
+      ],
+      "functional_scope": "Establishes editing chemistry and experimental cell outcomes; this entry makes no tissue-function claim.",
+      "id": "cbe-2016",
+      "intervention_class": "Cytosine base editing",
+      "limits": "The reviewed full text reports permanent correction of about 15-75% of total cellular DNA across four transformed cell lines with indels typically at or below 1%, and an off-target profile over 2,500 cytosines/guanines surrounding 40 loci (14.7 million reads) that is a selected-loci readout rather than genome-wide sequencing. Sequence conversion, targetability, intended-only products and tissue repair remain different questions. Absence of a required double-strand break is not absence of adverse editing outcomes.",
+      "model": "Cultured cells in the original base-editor study",
+      "observation_count": 1,
+      "recorded_unit_counts": 0,
+      "signal_roles": [
+        "context"
+      ],
+      "source_report": "The source introduces programmable conversion of a DNA base without requiring a double-strand break or donor template.",
+      "source_url": "https://www.nature.com/articles/nature17946",
+      "stage": "human_cells",
+      "target_tissue": "No repaired organ established by this entry",
+      "title": "Programmable editing of a target base in genomic DNA without double-stranded DNA cleavage"
+    },
+    {
+      "access_level": "Primary open-access full text retrieved via Europe PMC fullTextXML and reviewed in FOUNDATIONAL_METHODS_REVIEW.md; supplementary tables not independently acquired",
+      "domains": [
+        "dna_product"
+      ],
+      "functional_scope": "The original cell experiments do not establish systemic age-damage repair or successful delivery to an arbitrary organ.",
+      "id": "abe-2017",
+      "intervention_class": "Adenine base editing",
+      "limits": "Efficiencies and byproducts are source-, site- and system-dependent. The reviewed full text reports mean\u00b1SD of three biological replicates per efficiency, a stated target-sequence-context preference, and a GUIDE-seq-anchored off-target comparison in which ABE variants modified fewer known Cas9 off-target sites at lower levels \u2014 an assumption-dependent, selected-site assessment, not genome-wide absence. This catalog does not transfer a reported percentage to a new variant or tissue.",
+      "model": "Cultured-cell editing experiments",
+      "observation_count": 1,
+      "recorded_unit_counts": 0,
+      "signal_roles": [
+        "context"
+      ],
+      "source_report": "The source reports adenine base editors supporting A\u2022T to G\u2022C changes in genomic DNA and cell-level disease-relevant sequence changes.",
+      "source_url": "https://www.nature.com/articles/nature24644",
+      "stage": "human_cells",
+      "target_tissue": "No repaired organ established by this entry",
+      "title": "Programmable base editing of A\u2022T to G\u2022C in genomic DNA without DNA cleavage"
+    },
+    {
+      "access_level": "Primary PMC article and publisher summary",
+      "domains": [
+        "rna_outcomes"
+      ],
+      "functional_scope": "RNA outcome measurements add a distinct assay domain to DNA on-target editing.",
+      "id": "rna-offtargets-2019",
+      "intervention_class": "DNA base editors with RNA outcome assessment",
+      "limits": "This is an adverse-outcome precedent for the tested constructs and conditions, not a claim that every modern editor has the same profile. A DNA-only assay cannot establish the missing RNA outcome.",
+      "model": "Human cell-line experiments",
+      "observation_count": 1,
+      "recorded_unit_counts": 0,
+      "signal_roles": [
+        "harm"
+      ],
+      "source_report": "The source identifies transcriptome-wide RNA edits with tested DNA base-editor platforms and investigates reduced-activity variants.",
+      "source_url": "https://www.nature.com/articles/s41586-019-1161-z",
+      "stage": "human_cells",
+      "target_tissue": "Cell models, not long-term treated patients",
+      "title": "Transcriptome-wide off-target RNA editing induced by CRISPR-guided DNA base editors"
+    },
+    {
+      "access_level": "Primary open-access full text retrieved via Europe PMC fullTextXML and reviewed in FOUNDATIONAL_METHODS_REVIEW.md; supplementary data not independently acquired",
+      "domains": [
+        "dna_product"
+      ],
+      "functional_scope": "Broader change classes do not establish repair efficiency or functional benefit for a newly declared lesion.",
+      "id": "prime-2019",
+      "intervention_class": "Prime editing, recorded separately from base editing",
+      "limits": "Broader change classes do not establish repair efficiency or functional benefit for a newly declared lesion. The reviewed full text states more than 175 cell edits, 1.6- to 5.1-fold PE2 improvements over PE1, off-target comparisons at known Cas9 off-target sites and an up-to-89% in-principle correctability estimate that is computed, not measured accessibility. Prime editing stays recorded separately from base editing in this catalog.",
+      "model": "Cultured-cell prime-editing experiments",
+      "observation_count": 1,
+      "recorded_unit_counts": 0,
+      "signal_roles": [
+        "context"
+      ],
+      "source_report": "The source describes a complementary genome-editing approach for broader sequence changes.",
+      "source_url": "https://www.nature.com/articles/s41586-019-1711-4",
+      "stage": "human_cells",
+      "target_tissue": "No repaired organ established by this entry",
+      "title": "Search-and-replace genome editing without double-strand breaks or donor DNA"
+    },
+    {
+      "access_level": "Official PubMed abstract and Europe PMC core metadata; NEJM page retrieval failed",
+      "domains": [
+        "adverse_events",
+        "clinical_function"
+      ],
+      "functional_scope": "A clinical signal in one severe monogenic-disease case; it does not establish long-term safety, comparative efficacy, periodontal delivery or ordinary-aging repair.",
+      "id": "cps1-case-2025",
+      "intervention_class": "Patient-specific in vivo base editing",
+      "limits": "Single patient, short original follow-up, cointerventions and no randomized comparator. This entry describes the original publication, not the patient's current status.",
+      "model": "One infant with severe CPS1 deficiency",
+      "observation_count": 2,
+      "recorded_unit_counts": 2,
+      "signal_roles": [
+        "benefit",
+        "harm"
+      ],
+      "source_report": "The original report describes improved dietary-protein tolerance and reduced nitrogen-scavenger medication during seven weeks of initial follow-up, with no serious adverse events reported in that interval.",
+      "source_url": "https://pubmed.ncbi.nlm.nih.gov/40373211/",
+      "stage": "human_case",
+      "target_tissue": "Liver-directed monogenic disease intervention",
+      "title": "Patient-Specific In Vivo Gene Editing to Treat a Rare Genetic Disease"
+    },
+    {
+      "access_level": "Exact Europe PMC full-text XML retrieved and focused Results/figure-caption review; supplementary tables/data referenced but not independently retrieved",
+      "domains": [
+        "adverse_events",
+        "dna_product",
+        "structural_dna",
+        "survival",
+        "tissue_function"
+      ],
+      "functional_scope": "A causal genetic-disease rescue precedent; vascular, molecular and survival outcomes remain separate.",
+      "id": "progeria-mice-2021",
+      "intervention_class": "In vivo adenine base editing",
+      "limits": "Not ordinary-aging repair, a human trial or a tooth-regeneration result. Organ allele fractions are not intended-only cell coverage. Survival, necropsy selection and genomic assay denominators remain separate; tumor causation and some assay-specific counts remain unresolved.",
+      "model": "Transgenic mice carrying the human progeria-causing LMNA allele",
+      "observation_count": 7,
+      "recorded_unit_counts": 3,
+      "signal_roles": [
+        "benefit",
+        "context",
+        "harm"
+      ],
+      "source_report": "Two source timing cohorts showed molecular correction, vascular histopathology responses and survival differences. Selected deceased treated mice also had liver tumors and rare vector-integration findings.",
+      "source_url": "https://pubmed.ncbi.nlm.nih.gov/33408413/",
+      "stage": "animal",
+      "target_tissue": "Multiple organs and vascular pathology in a genetic-disease mouse model",
+      "title": "In vivo base editing rescues Hutchinson-Gilford progeria syndrome in mice"
+    },
+    {
+      "access_level": "Primary open-access full text (CC BY) retrieved via Europe PMC fullTextXML and reviewed in CBE_FIDELITY_REVIEW.md; supplementary figures not independently acquired",
+      "domains": [
+        "dna_product",
+        "structural_dna"
+      ],
+      "functional_scope": "Compares molecular editing outcomes and assay performance; it does not establish tissue repair or therapeutic benefit.",
+      "id": "cbe-fidelity-2020",
+      "intervention_class": "Engineered cytosine base editors with narrowed or sequence-dependent activity",
+      "limits": "Reported reductions are variant-, target- and assay-dependent. The reviewed full text states clonal WGS rates for BE4 (8.0\u00d710\u207b\u2076 per bp) above two prior reports, with clone counts per group not stated; a significant on-target decrease for the lowest-off-target variants across six tested sites; and a computed 65%-of-ClinVar targeting-scope estimate that is not measured accessibility. Lower measured off-target activity is not proof of zero risk or universal superiority, and narrowed activity can affect target availability.",
+      "model": "Bacterial screens, human-cell assays and whole-genome-sequencing validation",
+      "observation_count": 2,
+      "recorded_unit_counts": 0,
+      "signal_roles": [
+        "context",
+        "harm"
+      ],
+      "source_report": "The source reports several engineered CBE variants with lower guide-independent DNA deamination and reduced guide-dependent off-target editing in tested assays while retaining a fraction of BE4max on-target activity.",
+      "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7335424/",
+      "stage": "human_cells",
+      "target_tissue": "No repaired tissue or organ established by this entry",
+      "title": "Evaluation and Minimization of Cas9-Independent Off-Target DNA Editing by Cytosine Base Editors"
+    },
+    {
+      "access_level": "Primary open-access full text (CC BY) retrieved via Europe PMC fullTextXML and reviewed in COL7A1_REVIEW.md; supplementary figures and materials not independently acquired",
+      "domains": [
+        "dna_product",
+        "molecular_function",
+        "rna_outcomes"
+      ],
+      "functional_scope": "Molecular restoration and matrix localization were measured in cell and engineered-tissue models; the study did not measure healing or function in a treated person.",
+      "id": "col7a1-rdeb-2022",
+      "intervention_class": "Adenine base editing of a disease-associated COL7A1 allele",
+      "limits": "Read/allele correction is not a fraction of corrected cells. This is one patient-derived cell source and an engineered skin construct; the reviewed full text states n = 1 for the western blots, does not state independent skin-equivalent construct counts, and its top-ten off-target screen tested nine loci (one untestable), which is not genome-wide, long-term or clinical safety. The Discussion's ABE7.10 percentage differs from the Results' and both are retained as source statistics.",
+      "model": "Primary fibroblasts from one person with recessive dystrophic epidermolysis bullosa and engineered human skin equivalents",
+      "observation_count": 3,
+      "recorded_unit_counts": 0,
+      "signal_roles": [
+        "benefit",
+        "context",
+        "harm"
+      ],
+      "source_report": "The paper reports 94.6% correction of the tested pathogenic allele in bulk patient-derived fibroblasts, restored COL7A1 RNA and type VII collagen protein, and collagen deposition at the dermal-epidermal junction in a skin-equivalent model.",
+      "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9666996/",
+      "stage": "human_cells",
+      "target_tissue": "Cell culture and a three-dimensional skin-equivalent construct",
+      "title": "ABE8e adenine base editor precisely and efficiently corrects a recurrent COL7A1 nonsense mutation"
+    },
+    {
+      "access_level": "Primary open-access full text (CC BY as indexed by Europe PMC) retrieved via Europe PMC fullTextXML and reviewed in KCNJ13_REVIEW.md; supplemental data not independently acquired",
+      "domains": [
+        "dna_product",
+        "molecular_function",
+        "tissue_function"
+      ],
+      "functional_scope": "Includes cell-level channel measurements and mouse retinal electrophysiology and imaging; it is a monogenic retinal-disease proof of concept, not a human treatment result.",
+      "id": "kcnj13-retina-2023",
+      "intervention_class": "ABE8e correction delivered with nonviral silica nanocapsules",
+      "limits": "The in vivo mouse model is engineered and locally targeted. The reviewed full text states four eyes per tested delivery amount (eye-to-animal clustering not stated), a 13-cell patch-clamp denominator for iPSC-RPE rescue, and a detected change at one intergenic off-target locus alongside no-significant findings at the other tested sites; selected panels cannot exclude all unintended edits. The abstract's 47% fibroblast editing differs from the Results' 52.3% \u00b1 0.1% and both are retained as source statistics. Per-cell allele combinations were not resolved.",
+      "model": "Patient-derived fibroblasts and iPSC-derived retinal pigment epithelium, plus a knock-in mouse model of LCA16 with targeted RPE editing",
+      "observation_count": 3,
+      "recorded_unit_counts": 2,
+      "signal_roles": [
+        "benefit",
+        "context"
+      ],
+      "source_report": "The source reports Kir7.1 channel-function restoration in edited patient iPSC-RPE and recovery of electroretinogram c-wave amplitudes with preserved retinal structure in an RPE-targeted mouse model.",
+      "source_url": "https://www.jci.org/articles/view/171356",
+      "stage": "animal",
+      "target_tissue": "Retinal pigment epithelium in a localized inherited-disease model",
+      "title": "Nonviral base editing of KCNJ13 mutation preserves vision in a model of inherited retinal channelopathy"
+    },
+    {
+      "access_level": "Primary open-access full text (open access as indexed by Europe PMC) retrieved via Europe PMC fullTextXML and reviewed in ABE8E_Y149V_REVIEW.md; supplementary data not independently acquired",
+      "domains": [
+        "rna_outcomes",
+        "structural_dna",
+        "tissue_function"
+      ],
+      "functional_scope": "Combines sequence-product assays with short-term disease-model liver biomarkers and weight outcomes; it does not test ordinary aging or repair of the causal Fah mutation.",
+      "id": "abe8e-y149v-2026",
+      "intervention_class": "Comparison of ABE8e with engineered high-precision adenine base editor variants including ABE8e-Y149V",
+      "limits": "GOTI is an embryo assay and cannot quantify human somatic-tissue risk. The reviewed full text states n \u2265 3 embryos per group with the non-edited blastomere as reference, ABE8e SNVs of 371 per embryo (Tyr) versus 13 in Cre controls (the abstract rounds this to ~30-fold while the Results state more than 28-fold), ABE8e-Y149V at 24 SNVs per embryo and Cre-control background in a replication, no significant RNA-SNV increase for Y149V versus 8,795 for ABE8e, and HTI mouse groups whose animal counts are not stated. Disease-associated variants inserted into HEK cells are not patient cells. Hpd disruption is a disease bypass strategy in this model, positive selection may affect liver allele fractions, and mouse disease rescue is not evidence of ordinary-aging benefit.",
+      "model": "HEK293T target-library and disease-variant assays, mouse-embryo GOTI whole-genome sequencing, and hereditary tyrosinemia type I mice",
+      "observation_count": 4,
+      "recorded_unit_counts": 0,
+      "signal_roles": [
+        "benefit",
+        "harm"
+      ],
+      "source_report": "The study reports lower bystander and genome-wide off-target editing for ABE8e-Y149V than ABE8e in specified assays, plus functional rescue in hereditary tyrosinemia type I mice through disruption of Hpd.",
+      "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC13225742/",
+      "stage": "animal",
+      "target_tissue": "Liver in an engineered mouse metabolic-disease model; other assays are cell or embryo models",
+      "title": "Therapeutic adenine base editor with minimized off-target effects"
+    },
+    {
+      "access_level": "Official indexed abstract via Europe PMC; full text not accessed",
+      "domains": [
+        "dna_product"
+      ],
+      "functional_scope": "Reports targeted sequence conversion in plants; this entry makes no agronomic, yield, ecological or human-health claim.",
+      "id": "plant-cbe-2017",
+      "intervention_class": "Cytosine base editing in crop plants",
+      "limits": "Crop-plant editing frequencies are species-, construct- and target-specific. This is agricultural-model evidence, not human editing, and no guide design or deployment protocol is provided here.",
+      "model": "Rice and wheat protoplasts and regenerated rice, wheat and maize plants",
+      "observation_count": 1,
+      "recorded_unit_counts": 0,
+      "signal_roles": [
+        "context"
+      ],
+      "source_report": "The source reports targeted cytosine-to-thymine conversion within the protospacer (positions 3 to 9) in protoplasts and regenerated rice, wheat and maize plants, with reported frequencies up to 43.48% in the accessed abstract.",
+      "source_url": "https://www.nature.com/articles/nbt.3811",
+      "stage": "plant",
+      "target_tissue": "Whole regenerated crop plants; no human or animal tissue",
+      "title": "Precise base editing in rice, wheat and maize with a Cas9-cytidine deaminase fusion"
+    },
+    {
+      "access_level": "Official indexed abstract via Europe PMC; full text not accessed",
+      "domains": [
+        "structural_dna"
+      ],
+      "functional_scope": "A DNA off-target outcome assessment in plants; no agronomic yield, ecological or human-safety measurement.",
+      "id": "plant-cbe-offtargets-2019",
+      "intervention_class": "Whole-genome off-target assessment of CBE and ABE platforms in plants",
+      "limits": "Editor- and condition-specific plant findings; not a human somatic-tissue risk estimate and not a claim about every modern editor. The accessed abstract does not state per-group plant counts.",
+      "model": "Whole-genome-sequenced rice plants treated with BE3, HF1-BE3 or ABE",
+      "observation_count": 1,
+      "recorded_unit_counts": 0,
+      "signal_roles": [
+        "harm"
+      ],
+      "source_report": "The source reports that BE3 and HF1-BE3, but not ABE, induced substantial genome-wide off-target mutations, mostly of the C-to-T type and enriched in genic regions, including in plants treated without single-guide RNA, in whole-genome-sequenced rice plants.",
+      "source_url": "https://pubmed.ncbi.nlm.nih.gov/30819931/",
+      "stage": "plant",
+      "target_tissue": "Whole rice plants in an agricultural model; no human or animal tissue",
+      "title": "Cytosine, but not adenine, base editors induce genome-wide off-target mutations in rice"
+    },
+    {
+      "access_level": "Official indexed abstract via Europe PMC; full text not accessed",
+      "domains": [
+        "molecular_function"
+      ],
+      "functional_scope": "Research-screen mutagenesis and toxicity reduction in cancer models; this entry makes no therapeutic, patient-editing or tumor-lesion-correction claim.",
+      "id": "cancer-be-screens-2026",
+      "intervention_class": "Small-molecule-inducible split base editors used as research mutators",
+      "limits": "Screen-scale guide libraries identify residues in model contexts; they are not a human somatic editing protocol, a tumor-correction therapy or a safety demonstration. The in vivo organism and biological denominators are not stated in the accessed abstract.",
+      "model": "Cell and in vivo cancer functional-genomics screens with split-engineered base editors; the in vivo organism is not specified in the accessed abstract",
+      "observation_count": 1,
+      "recorded_unit_counts": 0,
+      "signal_roles": [
+        "context"
+      ],
+      "source_report": "The source describes small-molecule-controllable split-engineered base editors that reduce cellular toxicity and enable inducible in vivo functional-genomics screens, reported with about 11,000 guide RNAs in vitro and about 3,700 in vivo, including an Adar1 tiling screen identifying critical residues with non-cell-autonomous cancer dependencies.",
+      "source_url": "https://www.nature.com/articles/s41587-026-03077-5",
+      "stage": "animal",
+      "target_tissue": "Tumor models for functional genomics; no treated human tissue",
+      "title": "Inducible, split base editors for in vivo cancer functional genomics"
+    },
+    {
+      "access_level": "Official indexed abstract plus primary open-access full text (open access as indexed by Europe PMC) retrieved via Europe PMC fullTextXML and reviewed in CART_PIK3CD_REVIEW.md; supplementary data not independently acquired",
+      "domains": [
+        "adverse_events",
+        "survival",
+        "tissue_function"
+      ],
+      "functional_scope": "Ex vivo T-cell engineering with preclinical in vivo efficacy readouts; not a patient treatment or an approved-therapy claim.",
+      "id": "car-t-pik3cd-2026",
+      "intervention_class": "CAR-adapted base editing of PIK3CD for allelic reprogramming of T-cell signaling",
+      "limits": "Base editing is used here to deliberately reprogram a signaling allele in engineered immune cells, not to correct a tumor-driver lesion. The reviewed full text states a 34-sgRNA screen on T cells of two healthy donors per CAR design, in-vivo group sizes of 18/19/3 (Nalm6), 11/11/4 (B7H3-BBz) and 9/9/4 (B7H3-28z) mice from 2-4 donors, TRBC co-knockout, and safety panels with no detected lymphomagenesis or side-effect signals \u2014 no-detected is not zero risk. Results are CAR-construct- and context-specific preclinical findings; no human dosing, safety or clinical protocol follows.",
+      "model": "Human CAR T cells edited by base editing and assessed in preclinical in vivo tumor models",
+      "observation_count": 3,
+      "recorded_unit_counts": 1,
+      "signal_roles": [
+        "benefit",
+        "harm"
+      ],
+      "source_report": "The source reports a CAR-adapted base-editing screen of PIK3CD identifying context-dependent point mutations: the activating E81K substitution enhanced proliferation, metabolic fitness, effector function and long-term functional persistence of 4-1BBz CAR T cells with enhanced in vivo efficacy, while the attenuating L32P substitution improved memory formation and function of 28z CAR T cells.",
+      "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12948676/",
+      "stage": "animal",
+      "target_tissue": "Ex vivo engineered human T cells assayed in preclinical models; no treated patient",
+      "title": "CAR-adapted PIK3CD base editing enhances T cell anti-tumor potency"
+    },
+    {
+      "access_level": "Official indexed abstract via Europe PMC; full text not accessed",
+      "domains": [
+        "adverse_events",
+        "clonal_behavior",
+        "survival"
+      ],
+      "functional_scope": "Population prevalence and adverse-outcome associations of detectable clonal blood mutations; this entry makes no editing, treatment or causal claim.",
+      "id": "clonal-hematopoiesis-2014",
+      "intervention_class": "No editing intervention; observational somatic-mutation detection in human blood",
+      "limits": "Detectable age-associated clonal mutations are an observational finding, not a correction target list. Hazard ratios are source statistics, not recalculated here, and associations do not establish that editing any listed gene would improve outcomes. Distributed mosaic age-acquired change is distinct from monogenic disease.",
+      "model": "Whole-exome sequencing of peripheral-blood DNA from 17,182 persons unselected for hematologic phenotypes, analyzing 160 genes recurrently mutated in hematologic cancers",
+      "observation_count": 3,
+      "recorded_unit_counts": 3,
+      "signal_roles": [
+        "context",
+        "harm"
+      ],
+      "source_report": "The source reports that detectable blood somatic mutations were rare under 40 years of age and rose with age, observed in 9.5% (219 of 2,300 persons) at 70-79, 11.7% (37 of 317) at 80-89 and 18.4% (19 of 103) at 90-108 years, mostly in DNMT3A, TET2 and ASXL1, with source-reported associations including hematologic cancer (hazard ratio 11.1), all-cause mortality (1.4), coronary heart disease (2.0) and ischemic stroke (2.6).",
+      "source_url": "https://www.nejm.org/doi/full/10.1056/NEJMoa1408617",
+      "stage": "human_cohort",
+      "target_tissue": "Peripheral-blood DNA in an observational cohort; no edited or treated tissue",
+      "title": "Age-related clonal hematopoiesis associated with adverse outcomes"
+    },
+    {
+      "access_level": "Official indexed abstract via Europe PMC; full text not accessed",
+      "domains": [
+        "structural_dna"
+      ],
+      "functional_scope": "Descriptive mutation-rate and spectra measurements in normal human adult stem cells; no editing, treatment or lifespan claim.",
+      "id": "stemcell-mutation-accumulation-2016",
+      "intervention_class": "No editing intervention; observational mutation-landscape measurement in human stem cells",
+      "limits": "Mutation accumulation rates describe distributed age-acquired damage; they are not a targetable lesion list and imply no editing strategy. Donor counts and per-tissue denominators are not stated in the accessed abstract. No reversal, repair or rejuvenation result appears in this source.",
+      "model": "Genome-wide sequencing of clonal organoid cultures derived from primary adult stem cells of the small intestine, colon and liver, from human donors aged 3 to 87 years",
+      "observation_count": 1,
+      "recorded_unit_counts": 0,
+      "signal_roles": [
+        "context"
+      ],
+      "source_report": "The source reports that mutations accumulate steadily with age in all assessed tissue types at approximately 40 novel mutations per year, with liver spectra differing from colon and small intestine, signature differences attributed to spontaneous deamination of methylated cytosines in the gut tissues, low inter-individual variation, and similarity between tissue-specific stem-cell spectra and cancer driver-gene spectra.",
+      "source_url": "https://www.nature.com/articles/nature19768",
+      "stage": "human_cohort",
+      "target_tissue": "Human adult stem cells of small intestine, colon and liver in an observational donor series; no edited or treated tissue",
+      "title": "Tissue-specific mutation accumulation in human adult stem cells during life"
+    },
+    {
+      "access_level": "Official indexed abstract via Europe PMC; full text not accessed",
+      "domains": [
+        "dna_product",
+        "molecular_function"
+      ],
+      "functional_scope": "In vitro disease-model line generation and correction; the accessed abstract reports no pigment phenotype measurement in a person and no treatment.",
+      "id": "tyr-ipsc-correction-2025",
+      "intervention_class": "CRISPR-Cas9 correction of a declared low-penetrance albinism-associated TYR variant in patient-derived iPSCs",
+      "limits": "This is a single-donor iPSC model of a low-penetrance variant that is also associated with normal pigmentation trait variation; it is not an appearance-modification protocol, an efficiency or off-target claim, or a clinical intervention. Editing efficiency and genotype validation details are not stated in the accessed abstract.",
+      "model": "An iPSC line generated from one affected individual homozygous for the TYR c.1205G>A (p.Arg402Gln) variant (UMANi255-A) and a CRISPR-Cas9-corrected derivative line (UMANi255-A-1)",
+      "observation_count": 2,
+      "recorded_unit_counts": 2,
+      "signal_roles": [
+        "context"
+      ],
+      "source_report": "The source reports generation of an iPSC line from an affected individual carrying a homozygous TYR c.1205G>A genotype, CRISPR-Cas9 correction of that variant in a derivative line, and multi-lineage differentiation capacity of the resulting lines as an in vitro model for studying pigmentation biology.",
+      "source_url": "https://doi.org/10.1016/j.scr.2025.103855",
+      "stage": "human_cells",
+      "target_tissue": "Patient-derived iPSCs in vitro; no treated tissue or person",
+      "title": "Genome editing of a low-penetrance albinism-associated variant in TYR in patient-derived pluripotent stem cells"
+    },
+    {
+      "access_level": "Official indexed abstract via Europe PMC; full text not accessed",
+      "domains": [
+        "dna_product"
+      ],
+      "functional_scope": "Protocol description for plant trait modification; the accessed abstract reports no editing frequency, off-target assessment, yield or field-performance outcome.",
+      "id": "rice-seedcoat-cbe-2021",
+      "intervention_class": "Cytosine base editing applied to rice appearance and agronomic trait loci",
+      "limits": "A methods chapter, not a reported quantitative experiment in this entry. Plant color-trait modification is not a human appearance protocol. No guide design, efficiency or deployment guidance is provided here.",
+      "model": "Cytidine-deaminase base editing of point mutations controlling grain size and seed coat color in rice, presented as a methods chapter",
+      "observation_count": 1,
+      "recorded_unit_counts": 0,
+      "signal_roles": [
+        "context"
+      ],
+      "source_report": "The chapter presents a cytidine deaminase base editing method for editing the point mutations that control grain size and seed coat color in rice, motivated by demand for precise tools introducing functional SNPs in breeding programs.",
+      "source_url": "https://doi.org/10.1007/978-1-0716-1068-8_9",
+      "stage": "plant",
+      "target_tissue": "Rice grain and regenerated plants in an agricultural model; no human or animal tissue",
+      "title": "Single Base Editing Using Cytidine Deaminase to Change Grain Size and Seed Coat Color in Rice"
+    },
+    {
+      "access_level": "Official indexed abstract via Europe PMC; full text not accessed",
+      "domains": [
+        "delivery",
+        "durability"
+      ],
+      "functional_scope": "In vivo liver editing with blood-biomarker durability in nonhuman primates; not a patient treatment or a human safety demonstration.",
+      "id": "pcsk9-primates-2021",
+      "intervention_class": "Lipid-nanoparticle-delivered in vivo CRISPR base editing of PCSK9",
+      "limits": "One organ, one delivery route and one disease context in nonhuman primates; 8-month biomarker stability is not multi-year human safety. Per-animal denominators are not stated in the accessed abstract, and no dosing protocol is derivable from this entry.",
+      "model": "Single-infusion lipid-nanoparticle in vivo base editing of PCSK9 in living cynomolgus monkeys (Macaca fascicularis)",
+      "observation_count": 2,
+      "recorded_unit_counts": 0,
+      "signal_roles": [
+        "benefit",
+        "context"
+      ],
+      "source_report": "The source reports that lipid-nanoparticle-delivered CRISPR base editors modified disease-related genes in living cynomolgus monkeys, with near-complete liver PCSK9 knockdown after a single infusion, blood PCSK9 reductions of approximately 90% and low-density lipoprotein cholesterol reductions of about 60%, all stable for at least 8 months after a single-dose treatment, and frames durable editing in nonhuman-primate target organs as a key step before in vivo administration to patients in clinical trials.",
+      "source_url": "https://www.nature.com/articles/s41586-021-03534-y",
+      "stage": "animal",
+      "target_tissue": "Liver in nonhuman primates; no treated patient",
+      "title": "In vivo CRISPR base editing of PCSK9 durably lowers cholesterol in primates"
+    },
+    {
+      "access_level": "Official indexed abstract plus primary open-access full text (CC BY) retrieved via Europe PMC fullTextXML and reviewed in MACAQUE_REVIEW.md; supplementary files not independently acquired",
+      "domains": [
+        "delivery",
+        "durability",
+        "structural_dna"
+      ],
+      "functional_scope": "In vivo editing magnitude, blood biomarkers and selected safety readouts in animal livers; not a patient treatment.",
+      "id": "pcsk9-macaques-2021",
+      "intervention_class": "Lipid-nanoparticle in vivo adenine base editing of PCSK9 with efficacy and selected safety assessment",
+      "limits": "Editing percentages and biomarker reductions are species- and condition-specific source statistics, not universal editor properties. The reviewed full text states 12 cynomolgus macaques in four groups of three (two ascending intravenous dose levels, single or repeat dosing at a 2-week interval, Day-29 necropsy, six liver biopsies per animal) and detected spleen editing of 6.1-12.4% alongside below-1% editing in eight other examined organs; the abstract-level 32%/14% and Results-level 26%/39% PCSK9 and 9%/19% LDL reductions differ in aggregation and are both retained as source statistics. No detected off-target mutations reflects the source's candidate-site and clonal genomic-DNA testing, not whole-genome absence across all conditions. The detected humoral immune response and absent editing increase after repeat dosing limit repeat-dosing durability generalization.",
+      "model": "Lipid-nanoparticle delivery of adenine-base-editor mRNA and a single-guide RNA targeting PCSK9 in mouse and cynomolgus-macaque livers",
+      "observation_count": 4,
+      "recorded_unit_counts": 4,
+      "signal_roles": [
+        "context",
+        "harm"
+      ],
+      "source_report": "The source reports PCSK9 editing of up to 67% (average 61%) in mice and up to 34% (average 26%) in macaques after lipid-nanoparticle delivery of ABE mRNA and guide RNA, plasma PCSK9 and LDL reductions of 95% and 58% in mice and 32% and 14% in macaques, rapid ABE mRNA clearance, no off-target mutations found in genomic DNA, and that re-dosing in macaques did not increase editing, possibly owing to a detected humoral immune response to ABE.",
+      "source_url": "https://www.nature.com/articles/s41587-021-00933-4",
+      "stage": "animal",
+      "target_tissue": "Liver in mice and cynomolgus macaques; no treated patient",
+      "title": "In vivo adenine base editing of PCSK9 in macaques reduces LDL cholesterol levels"
+    },
+    {
+      "access_level": "Official indexed abstract via Europe PMC; subscription full text not accessed",
+      "domains": [
+        "adverse_events",
+        "clinical_function",
+        "durability"
+      ],
+      "functional_scope": "First-in-human in vivo base-editing biomarker and safety evidence in a treated patient population; not a clinical-outcome, multi-year-safety or healthy-adult demonstration.",
+      "id": "pcsk9-vereve102-humans-2026",
+      "intervention_class": "In vivo adenine base editing of PCSK9 delivered in GalNAc-targeted lipid nanoparticles",
+      "limits": "Open-label phase 1 biomarker study in patients; no randomized comparator. Dose-level values are deliberately omitted here to avoid reproducing a dosing protocol. Sustained blood-biomarker reductions through at least one year in 15 participants are not cardiovascular-outcome evidence or multi-year safety, and no card here establishes whole-body delivery or use in healthy adults.",
+      "model": "Phase 1 open-label single-ascending-dose trial of one intravenous lipid-nanoparticle infusion of an adenine base-editor mRNA and a PCSK9 guide RNA in adults with heterozygous familial hypercholesterolemia or premature coronary artery disease",
+      "observation_count": 3,
+      "recorded_unit_counts": 3,
+      "signal_roles": [
+        "benefit",
+        "harm"
+      ],
+      "source_report": "The source reports interim phase 1 results: 35 participants across six ascending-dose cohorts with at least 28 days of follow-up, no dose-limiting toxic effects, mild-to-moderate infusion-related reactions, transient alanine-aminotransferase elevations, one aspiration-pneumonitis event in a participant with gastroesophageal reflux disease, dose-dependent mean blood PCSK9 reductions from 51% in the lowest-dose cohort to 88% in the highest-dose cohort, corresponding LDL cholesterol reductions from 9% to 62% with an absolute reduction of 78 mg per deciliter in the highest-dose cohort, and reductions reported as sustained through follow-up reaching at least one year in 15 participants.",
+      "source_url": "https://www.nejm.org/doi/full/10.1056/NEJMoa2601283",
+      "stage": "human_trial",
+      "target_tissue": "Liver in treated adults; no healthy-adult or non-liver application",
+      "title": "In Vivo Base Editing of PCSK9 with VERVE-102 for Hypercholesterolemia"
+    },
+    {
+      "access_level": "Official indexed abstract via Europe PMC; subscription full text not accessed",
+      "domains": [
+        "adverse_events",
+        "clinical_function"
+      ],
+      "functional_scope": "Human in vivo base-editing biomarker and interim safety evidence in a treated patient population; not a clinical-outcome, multi-year-safety or healthy-adult demonstration.",
+      "id": "pcsk9-yolt101-humans-2026",
+      "intervention_class": "In vivo adenine base editing of PCSK9 delivered in GalNAc-modified lipid nanoparticles",
+      "limits": "Small open-label interim phase 1 analysis with 6 dosed participants and 3 participants in the highest-dose biomarker cohort; no randomized comparator; trial registration NCT06458010. Durable biomarker reductions at 24 weeks are not cardiovascular-outcome evidence, and no dosing protocol, healthy-adult use or whole-body delivery is established here.",
+      "model": "Phase 1 interim report of a single intravenous dose of an investigational in vivo adenine base-editing gene therapy in adults with heterozygous familial hypercholesterolemia and uncontrolled LDL cholesterol",
+      "observation_count": 2,
+      "recorded_unit_counts": 2,
+      "signal_roles": [
+        "benefit",
+        "harm"
+      ],
+      "source_report": "The source reports interim results from an ongoing trial: six participants received escalating single doses, no grade 3 or higher adverse events occurred, transient self-limited infusion-related reactions and liver-enzyme elevations were the most common adverse events, and a single infusion produced dose-dependent and durable reductions in circulating PCSK9 and LDL cholesterol, sustained at 74.4% and 52.3% respectively at 24 weeks in the highest-dose cohort of 3 participants.",
+      "source_url": "https://www.nature.com/articles/s41591-026-04254-4",
+      "stage": "human_trial",
+      "target_tissue": "Liver in treated adults; no healthy-adult or non-liver application",
+      "title": "In vivo base editing gene therapy for heterozygous familial hypercholesterolemia: a phase 1 trial"
+    },
+    {
+      "access_level": "Official indexed abstract via Europe PMC; subscription full text not accessed",
+      "domains": [
+        "adverse_events",
+        "clinical_function",
+        "dna_product",
+        "molecular_function",
+        "tissue_function"
+      ],
+      "functional_scope": "Human ex vivo base-editing engraftment, hemoglobin-switch and interim safety evidence in treated patients; not in vivo delivery evidence, a 12-month primary-end-point result, curative-outcome or multi-year-safety evidence.",
+      "id": "sickle-beacon-risto-2026",
+      "intervention_class": "Ex vivo base editing of autologous CD34+ hematopoietic stem and progenitor cells at the HBG1/HBG2 promoters",
+      "limits": "Unplanned open-label interim analysis with short mean follow-up and no randomized comparator; the 6-month hemoglobin figures are among 13 patients. Myeloablative conditioning is part of the source's treatment context and is described qualitatively only; cell-dose values are omitted to avoid reproducing a dosing protocol. The one death and the high serious-adverse-event fraction are part of the source's safety reporting and are preserved here. No investigator-reported severe crises after 60 days post-transfusion is not freedom from all crises, a cure claim or long-term safety.",
+      "model": "Phase 1-2 multicenter study of ex vivo base-edited autologous CD34+ hematopoietic stem and progenitor cells (ristoglogene autogetemcel) targeting the HBG1 and HBG2 promoters in patients 12 to 35 years of age with sickle cell disease and at least four severe vaso-occlusive crises in the previous two years",
+      "observation_count": 5,
+      "recorded_unit_counts": 5,
+      "signal_roles": [
+        "benefit",
+        "context",
+        "harm"
+      ],
+      "source_report": "The source reports interim phase 1-2 results: 31 patients received a single infusion of risto-cel after myeloablative conditioning with pharmacokinetically guided busulfan and were followed for a mean of 6.6 months (range 0.3 to 20.4); a median of one stem-cell collection cycle was required; neutrophil engraftment occurred at a median of 17.5 days and platelet engraftment at a median of 19 days; at 6 months the mean on-target edited allele fraction in peripheral blood was 67.4%, mean fetal hemoglobin exceeded 60% and sickle hemoglobin fell below 40% of total hemoglobin among 13 patients, maintained throughout follow-up; no investigator-reported severe vaso-occlusive crises occurred later than 60 days after the last red-cell transfusion; all 31 patients had at least one adverse event, 27 (87%) had a grade 3 or higher event, 12 (39%) had a serious adverse event, and one patient died from idiopathic pneumonia syndrome.",
+      "source_url": "https://www.nejm.org/doi/full/10.1056/NEJMoa2504835",
+      "stage": "human_trial",
+      "target_tissue": "Hematopoietic system in treated patients after myeloablative conditioning; no in vivo editing and no non-blood application",
+      "title": "Base Editing of HBG1 and HBG2 Promoters for Sickle Cell Disease"
+    }
+  ]
+}

@@ -1,0 +1,360 @@
+{
+  "assembly": "GRCh38",
+  "ensembl_release": 116,
+  "loci": [
+    {
+      "assembly": "GRCh38",
+      "catalog_study_ids": [
+        "tyr-ipsc-correction-2025"
+      ],
+      "chromosome": "15",
+      "default_mode": "base_editing",
+      "frame": null,
+      "gene": "HERC2",
+      "gene_strand": "-",
+      "genomic_end": 28120532,
+      "genomic_start": 28120412,
+      "grch38_reference_base": "A",
+      "grch38_reference_sequence": "GTTCTTCATGGCTCTCTGTGTCTGATCCAAGAGGCGAGGCCAGTTTCATTTGAGCATTAAATGTCAAGTTCTGCACGCTATCATCATCAGGGGCCGAGGCTTCTCTTTGTTTTTAATTAAT",
+      "grch38_sequence_sha256": "85d48a7657d7e1cc842ca8294ec9fff3210d4757922037db4a2b904880d75b52",
+      "id": "herc2-rs12913832",
+      "label": "HERC2 rs12913832 (OCA2 iris enhancer)",
+      "position": 61,
+      "recommended_modalities": [
+        "small_molecule_tyr",
+        "crispri",
+        "adar_rna",
+        "abe"
+      ],
+      "sibling_repos": [
+        "reversible-iris-color-change"
+      ],
+      "starting_allele_note": "GRCh38 reference allele 'A' (ancestral/brown-associated); editing A>G installs the derived blue-associated enhancer allele (or reverse G>A). Permanent DNA editing conflicts with reversible eye-color goals.",
+      "starting_base": "A",
+      "starting_sequence": "GTTCTTCATGGCTCTCTGTGTCTGATCCAAGAGGCGAGGCCAGTTTCATTTGAGCATTAAATGTCAAGTTCTGCACGCTATCATCATCAGGGGCCGAGGCTTCTCTTTGTTTTTAATTAAT",
+      "summary": "Intronic enhancer SNP controlling OCA2 transcription and human iris melanin density; classical A>G transition contrasts permanent DNA editing against reversible CRISPRi/ADAR/small-molecule modulation.",
+      "target_alt": "G",
+      "target_genomic_pos": 28120472,
+      "transcript": "ENST00000261609",
+      "tss_position": null
+    },
+    {
+      "assembly": "GRCh38",
+      "catalog_study_ids": [
+        "tyr-ipsc-correction-2025"
+      ],
+      "chromosome": "11",
+      "default_mode": "base_editing",
+      "frame": 2,
+      "gene": "TYR",
+      "gene_strand": "+",
+      "genomic_end": 89284853,
+      "genomic_start": 89284733,
+      "grch38_reference_base": "G",
+      "grch38_reference_sequence": "ACAATATGTTTCTTAGTCTGAATAACCTTTTCCTCTGCAGTATTTTTGAGCAGTGGCTCCGAAGGCACCGTCCTCTTCAAGAAGTTTATCCAGAAGCCAATGCACCCATTGGACATAACCG",
+      "grch38_sequence_sha256": "1789f4e3d9727a1d5b0b88ec106ec26e9de49c8ca9d3544313e6654b85b12cee",
+      "id": "tyr-c1205g-a",
+      "label": "TYR c.1205G>A (p.Arg402Gln, rs1126809)",
+      "position": 61,
+      "recommended_modalities": [
+        "abe",
+        "prime_editing",
+        "adar_rna"
+      ],
+      "sibling_repos": [
+        "reversible-iris-color-change"
+      ],
+      "starting_allele_note": "Variant allele 'A' (CAA, p.402Gln) installed onto GRCh38 reference flank so analyze-site models ABE correction A>G back to wild-type CGA (p.402Arg).",
+      "starting_base": "A",
+      "starting_sequence": "ACAATATGTTTCTTAGTCTGAATAACCTTTTCCTCTGCAGTATTTTTGAGCAGTGGCTCCAAAGGCACCGTCCTCTTCAAGAAGTTTATCCAGAAGCCAATGCACCCATTGGACATAACCG",
+      "summary": "Low-penetrance oculocutaneous albinism / pigmentation variant in human tyrosinase (TYR); catalog precedent tyr-ipsc-correction-2025.",
+      "target_alt": "G",
+      "target_genomic_pos": 89284793,
+      "transcript": "ENST00000263321",
+      "tss_position": null
+    },
+    {
+      "assembly": "GRCh38",
+      "catalog_study_ids": [
+        "pcsk9-primates-2021",
+        "pcsk9-macaques-2021",
+        "pcsk9-vereve102-humans-2026",
+        "pcsk9-yolt101-humans-2026"
+      ],
+      "chromosome": "1",
+      "default_mode": "base_editing",
+      "frame": null,
+      "gene": "PCSK9",
+      "gene_strand": "+",
+      "genomic_end": 55040106,
+      "genomic_start": 55039986,
+      "grch38_reference_base": "T",
+      "grch38_reference_sequence": "ACGGCCTGGCCGAAGCACCCGAGCACGGAACCACAGCCACCTTCCACCGCTGCGCCAAGGTGCGGGTGTAGGGATGGGAGGCCGGGGCGAACCCGCAGCCGGGACGGTGCGGTGCTGTTTC",
+      "grch38_sequence_sha256": "c9b39568364bd11b9af97d15e67693f501506c63e3af99db4aeaf046cf649f18",
+      "id": "pcsk9-exon1-splice",
+      "label": "PCSK9 exon 1 splice donor (GT -> GC knockout)",
+      "position": 61,
+      "recommended_modalities": [
+        "abe",
+        "crispri"
+      ],
+      "sibling_repos": [
+        "regen-workbench",
+        "geroscience-compound-atlas"
+      ],
+      "starting_allele_note": "Exact GRCh38 reference sequence; target pos 61 is the 'T' of the canonical GT splice donor immediately 3' of exon 1. ABE T>C (antisense A>G) disrupts splicing to lower PCSK9/LDL.",
+      "starting_base": "T",
+      "starting_sequence": "ACGGCCTGGCCGAAGCACCCGAGCACGGAACCACAGCCACCTTCCACCGCTGCGCCAAGGTGCGGGTGTAGGGATGGGAGGCCGGGGCGAACCCGCAGCCGGGACGGTGCGGTGCTGTTTC",
+      "summary": "Clinical LNP-delivered liver adenine base-editing target (VERVE-102 and YOLT-101 phase 1 trials) disrupting the exon 1 splice donor.",
+      "target_alt": "C",
+      "target_genomic_pos": 55040046,
+      "transcript": "ENST00000302118",
+      "tss_position": null
+    },
+    {
+      "assembly": "GRCh38",
+      "catalog_study_ids": [
+        "progeria-mice-2021"
+      ],
+      "chromosome": "1",
+      "default_mode": "base_editing",
+      "frame": 1,
+      "gene": "LMNA",
+      "gene_strand": "+",
+      "genomic_end": 156138673,
+      "genomic_start": 156138553,
+      "grch38_reference_base": "C",
+      "grch38_reference_sequence": "CGGGACCTGCGGGCAGCCTGCCGACAAGGCATCTGCCAGCGGCTCAGGAGCCCAGGTGGGCGGACCCATCTCCTCTGGCTCTTCTGCCTCCAGTGTCACGGTCACTCGCAGCTACCGCAGT",
+      "grch38_sequence_sha256": "37093576f278e3c805bc0683214bb5a0ce2e055a018113e8669ac0f31b432a9f",
+      "id": "lmna-c1824c-t",
+      "label": "LMNA c.1824C>T (p.Gly608Gly progeria cryptic splice)",
+      "position": 61,
+      "recommended_modalities": [
+        "abe",
+        "prime_editing"
+      ],
+      "sibling_repos": [
+        "regen-workbench",
+        "geroscience-compound-atlas"
+      ],
+      "starting_allele_note": "Hutchinson-Gilford progeria pathogenic allele 'T' (GGT cryptic splice donor) installed onto GRCh38 flank so analyze-site models ABE correction T>C back to wild-type GGC (Koblan et al., 2021).",
+      "starting_base": "T",
+      "starting_sequence": "CGGGACCTGCGGGCAGCCTGCCGACAAGGCATCTGCCAGCGGCTCAGGAGCCCAGGTGGGTGGACCCATCTCCTCTGGCTCTTCTGCCTCCAGTGTCACGGTCACTCGCAGCTACCGCAGT",
+      "summary": "Monogenic Hutchinson-Gilford progeria laminopathy splice mutation rescued in vivo in mice via ABE (Koblan et al., 2021); distinct from distributed mosaic somatic aging.",
+      "target_alt": "C",
+      "target_genomic_pos": 156138613,
+      "transcript": "ENST00000368300",
+      "tss_position": null
+    },
+    {
+      "assembly": "GRCh38",
+      "catalog_study_ids": [
+        "sickle-beacon-risto-2026"
+      ],
+      "chromosome": "11",
+      "default_mode": "base_editing",
+      "frame": null,
+      "gene": "HBG1",
+      "gene_strand": "-",
+      "genomic_end": 5250030,
+      "genomic_start": 5249910,
+      "grch38_reference_base": "T",
+      "grch38_reference_sequence": "GGCCCCTGGCCTCACTGGATACTCTAAGACTATTGGTCAAGTTTGCCTTGTCAAGGCTATTGGTCAAGGCAAGGCTGGCCAACCCATGGGTGGAGTTTAGCCAGGGACCGTTTCAGACAGA",
+      "grch38_sequence_sha256": "60d51218251425bf5aa3c8cfc05eeae46d851f9f3f64ae971100b64c159816f7",
+      "id": "hbg1-promoter-bcl11a",
+      "label": "HBG1 promoter -113 A>G (BCL11A motif disruption)",
+      "position": 61,
+      "recommended_modalities": [
+        "abe"
+      ],
+      "sibling_repos": [
+        "regen-workbench"
+      ],
+      "starting_allele_note": "Exact GRCh38 reference sequence (HBG1 is on the '-' strand); forward-strand T>C installs the -113 A>G substitution inside the BCL11A-binding TGACCA motif to reactivate fetal hemoglobin (HbF).",
+      "starting_base": "T",
+      "starting_sequence": "GGCCCCTGGCCTCACTGGATACTCTAAGACTATTGGTCAAGTTTGCCTTGTCAAGGCTATTGGTCAAGGCAAGGCTGGCCAACCCATGGGTGGAGTTTAGCCAGGGACCGTTTCAGACAGA",
+      "summary": "Ex vivo CD34+ HSPC promoter base-editing locus modeled on the BEACON sickle-cell clinical trial (ristoglogene autogetemcel).",
+      "target_alt": "C",
+      "target_genomic_pos": 5249970,
+      "transcript": "ENST00000330597",
+      "tss_position": null
+    },
+    {
+      "assembly": "GRCh38",
+      "catalog_study_ids": [
+        "col7a1-rdeb-2022"
+      ],
+      "chromosome": "3",
+      "default_mode": "base_editing",
+      "frame": null,
+      "gene": "COL7A1",
+      "gene_strand": "-",
+      "genomic_end": 48580646,
+      "genomic_start": 48580526,
+      "grch38_reference_base": "G",
+      "grch38_reference_sequence": "AATTGGCTGGTTGGAGGGTTAAGGTTGGGGTGAGGAGTCATAGGCTGGGACTCACATTTCGTCCATCCTCTCCAGGATCTCCCTGGTCTCCCTTTTCACCCACAGGCCCCCGAACTCCAGG",
+      "grch38_sequence_sha256": "30c715e84fb39cf85006f96ffebeec59fa3874db86f98a9cce58ef31a2b83b1e",
+      "id": "col7a1-c5047c-t",
+      "label": "COL7A1 c.5047C>T (p.Arg1683Ter RDEB nonsense)",
+      "position": 61,
+      "recommended_modalities": [
+        "abe",
+        "prime_editing"
+      ],
+      "sibling_repos": [
+        "bioprinting-workbench",
+        "anagen",
+        "regen-workbench"
+      ],
+      "starting_allele_note": "Recurrent RDEB nonsense allele c.5047C>T ('A' on GRCh38 '+' strand; TGA stop on '-' coding strand) installed onto GRCh38 flank to model ABE A>G correction. The nearby '+'-strand 'A' at pos 56 (c.5052, chr3:48580581) is the exact silent Asn->Asn bystander reported by Sheriff et al. (2022).",
+      "starting_base": "A",
+      "starting_sequence": "AATTGGCTGGTTGGAGGGTTAAGGTTGGGGTGAGGAGTCATAGGCTGGGACTCACATTTCATCCATCCTCTCCAGGATCTCCCTGGTCTCCCTTTTCACCCACAGGCCCCCGAACTCCAGG",
+      "summary": "Ex vivo primary fibroblast and 3D human skin-equivalent ABE8e correction benchmark (Sheriff et al., 2022); illustrates silent bystander editing (c.5052) in dermal grafts.",
+      "target_alt": "G",
+      "target_genomic_pos": 48580586,
+      "transcript": "ENST00000681320",
+      "tss_position": null
+    },
+    {
+      "assembly": "GRCh38",
+      "catalog_study_ids": [
+        "kcnj13-retina-2023"
+      ],
+      "chromosome": "2",
+      "default_mode": "base_editing",
+      "frame": null,
+      "gene": "KCNJ13",
+      "gene_strand": "-",
+      "genomic_end": 232771265,
+      "genomic_start": 232771145,
+      "grch38_reference_base": "C",
+      "grch38_reference_sequence": "ACTGCAAAGACAAGCCAGTGGACAACAAAAGAAGCAGAAAAGACCAACATCATCCAACGCCAGCGCATGTCCATTAGGATTCCCCAAGCATCTCGAAGATATGCAAGACCTCTTTGAGCGC",
+      "grch38_sequence_sha256": "92e9f11a8c41381d6a0d6a7568925cbf0af75671a2b9dca05992292656d325f3",
+      "id": "kcnj13-c158g-a",
+      "label": "KCNJ13 c.158G>A (p.Trp53Ter LCA16 retinal)",
+      "position": 61,
+      "recommended_modalities": [
+        "abe",
+        "adar_rna",
+        "prime_editing"
+      ],
+      "sibling_repos": [
+        "regen-workbench"
+      ],
+      "starting_allele_note": "LCA16 nonsense allele c.158G>A ('T' on GRCh38 '+' strand; TAG stop on '-' coding strand) installed onto GRCh38 flank to model ABE T>C correction back to TGG (p.Trp53) as in Kabra et al. (2023).",
+      "starting_base": "T",
+      "starting_sequence": "ACTGCAAAGACAAGCCAGTGGACAACAAAAGAAGCAGAAAAGACCAACATCATCCAACGCTAGCGCATGTCCATTAGGATTCCCCAAGCATCTCGAAGATATGCAAGACCTCTTTGAGCGC",
+      "summary": "Inherited retinal channelopathy (LCA16) rescued in patient iPSC-RPE and localized mouse RPE via nonviral ABE8e nanocapsules; UAG stop codon is also an ADAR RNA-editing benchmark.",
+      "target_alt": "C",
+      "target_genomic_pos": 232771205,
+      "transcript": "ENST00000233826",
+      "tss_position": null
+    },
+    {
+      "assembly": "GRCh38",
+      "catalog_study_ids": [
+        "prime-2019",
+        "sickle-beacon-risto-2026"
+      ],
+      "chromosome": "11",
+      "default_mode": "prime_editing",
+      "frame": null,
+      "gene": "HBB",
+      "gene_strand": "-",
+      "genomic_end": 5227062,
+      "genomic_start": 5226942,
+      "grch38_reference_base": "T",
+      "grch38_reference_sequence": "TCACCACCAACTTCATCCACGTTCACCTTGCCCCACAGGGCAGTAACGGCAGACTTCTCCTCAGGAGTCAGATGCACCATGGTGTCTGTTTGAGGTTGCTAGTGAACACAGTTGTGTCAGA",
+      "grch38_sequence_sha256": "b9b3039bb5935104315e0f0878b66a46447226d7b1b7bb36ecf6fedd21edc511",
+      "id": "hbb-e6v-rs334",
+      "label": "HBB c.20A>T (p.Glu6Val sickle transversion, rs334)",
+      "position": 61,
+      "recommended_modalities": [
+        "prime_editing",
+        "abe"
+      ],
+      "sibling_repos": [
+        "artificial-womb-models",
+        "regen-workbench"
+      ],
+      "starting_allele_note": "Sickle-cell pathogenic allele c.20A>T ('A' on GRCh38 '+' strand; GTG Val on '-' coding strand) installed onto GRCh38 flank. Direct reversion A>T is a transversion outside classical ABE/CBE \u2014 demonstrating Prime Editing (whereas ABE A>G creates the benign Hb-Makassar GCG Ala variant).",
+      "starting_base": "A",
+      "starting_sequence": "TCACCACCAACTTCATCCACGTTCACCTTGCCCCACAGGGCAGTAACGGCAGACTTCTCCACAGGAGTCAGATGCACCATGGTGTCTGTTTGAGGTTGCTAGTGAACACAGTTGTGTCAGA",
+      "summary": "Classic transversion benchmark: shows why Prime Editing is needed for direct T->A reversion while classical ABE can only convert sickle Val to benign Makassar Ala.",
+      "target_alt": "T",
+      "target_genomic_pos": 5227002,
+      "transcript": "ENST00000335295",
+      "tss_position": null
+    },
+    {
+      "assembly": "GRCh38",
+      "catalog_study_ids": [],
+      "chromosome": "X",
+      "default_mode": "crispri",
+      "frame": null,
+      "gene": "AR",
+      "gene_strand": "+",
+      "genomic_end": 67544171,
+      "genomic_start": 67543721,
+      "grch38_reference_base": "A",
+      "grch38_reference_sequence": "AATTTGGTGAGTGCTGGCCTCCAGGAAATCTGGAGCCCTGGCGCCTAAACCTTGGTTTAGGAAAGCAGGAGCTATTCAGGAAGCAGGGGTCCTCCAGGGCTAGAGCTAGCCTCTCCTGCCCTCGCCCACGCTGCGCCAGCACTTGTTTCTCCAAAGCCACTAGGCAGGCGTTAGCGCGCGGTGAGGGGAGGGGAGAAAAGGAAAGGGGAGGGGAGGGAAAAGGAGGTGGGAAGGCAAGGAGGCCGGCCCGGTGGGGGCGGGACCCGACTCGCAAACTGTTGCATTTGCTCTCCACCTCCCAGCGCCCCCTCCGAGATCCCGGGGAGCCAGCTTGCTGGGAGAGCGGGACGGTCCGGAGCAAGCCCAGAGGCAGAGGAGGCGACAGAGGGAAAAAGGGCCGAGCTAGCCGCTCCAGTGCTGTACAGGAGCCGAAGGGACGCACCACGCCAGC",
+      "grch38_sequence_sha256": "d77eef39427b8c4ae43f983b016df5ce6806ee521840f38ce6a737380c66725e",
+      "id": "ar-promoter-tss",
+      "label": "AR canonical promoter TSS (-300..+150 bp)",
+      "position": 301,
+      "recommended_modalities": [
+        "crispri",
+        "adar_rna"
+      ],
+      "sibling_repos": [
+        "anagen"
+      ],
+      "starting_allele_note": "Exact GRCh38 promoter window (-300 to +150 bp around canonical TSS at pos 301 on '+' strand) for reversible CRISPRi (dCas9-KRAB / CRISPRoff) silencing studies in dermal papilla cells.",
+      "starting_base": "A",
+      "starting_sequence": "AATTTGGTGAGTGCTGGCCTCCAGGAAATCTGGAGCCCTGGCGCCTAAACCTTGGTTTAGGAAAGCAGGAGCTATTCAGGAAGCAGGGGTCCTCCAGGGCTAGAGCTAGCCTCTCCTGCCCTCGCCCACGCTGCGCCAGCACTTGTTTCTCCAAAGCCACTAGGCAGGCGTTAGCGCGCGGTGAGGGGAGGGGAGAAAAGGAAAGGGGAGGGGAGGGAAAAGGAGGTGGGAAGGCAAGGAGGCCGGCCCGGTGGGGGCGGGACCCGACTCGCAAACTGTTGCATTTGCTCTCCACCTCCCAGCGCCCCCTCCGAGATCCCGGGGAGCCAGCTTGCTGGGAGAGCGGGACGGTCCGGAGCAAGCCCAGAGGCAGAGGAGGCGACAGAGGGAAAAAGGGCCGAGCTAGCCGCTCCAGTGCTGTACAGGAGCCGAAGGGACGCACCACGCCAGC",
+      "summary": "Androgen receptor (AR) promoter window for exploring localized, reversible dermal-papilla transcriptional repression in androgenetic alopecia.",
+      "target_alt": "G",
+      "target_genomic_pos": 67544021,
+      "transcript": "ENST00000374690",
+      "tss_position": 301
+    },
+    {
+      "assembly": "GRCh38",
+      "catalog_study_ids": [],
+      "chromosome": "10",
+      "default_mode": "crispri",
+      "frame": null,
+      "gene": "DKK1",
+      "gene_strand": "+",
+      "genomic_end": 52314431,
+      "genomic_start": 52313981,
+      "grch38_reference_base": "G",
+      "grch38_reference_sequence": "CTGCCAGGCAAGGGCACCCAAGTTCCCAGAGTTCCTGCTGCCGCCTGCATTTATTAAAGTCGTCTGCTATAACGCTCGCTGGTAGCCTTCACCCCGAAGGTGAGCCGGGCCAGCCGAGCGACTAAGCAAGGGAGGGGCGGGGTGAAGAGTGTCAAAGGCCCCCCTTCATGTACACAAACACACCCCCTCCCAGCCCCTCCCAGCGCTTTGAAATCCCATCCCGGCTTTGTTGTCTCCCTCCCAAGGGGCCGGAATGCTCCGGGCCCGCGGTATAAAGGCAGCCGCGGTGGCGGTGGCGGCGCAGAGCTCTGTGCTCCCTGCAGTCAGGACTCTGGGACCGCAGGGGGCTCCCGGACCCTGACTCTGCAGCCGAACCGGCACGGTTTCGTGGGGACCCAGGCTTGCAAAGTGACGGTCATTTTCTCTTTCTTTCTCCCTCTTGAGTCCTTCT",
+      "grch38_sequence_sha256": "ee1d52c93f1f67aa128af64efaa8364bdf20e1247d6957cacf9944bbe3da56ef",
+      "id": "dkk1-promoter-tss",
+      "label": "DKK1 canonical promoter TSS (-300..+150 bp)",
+      "position": 301,
+      "recommended_modalities": [
+        "crispri",
+        "adar_rna"
+      ],
+      "sibling_repos": [
+        "anagen"
+      ],
+      "starting_allele_note": "Exact GRCh38 promoter window (-300 to +150 bp around canonical TSS at pos 301 on '+' strand) for reversible CRISPRi modulation of DHT-induced Wnt inhibitor DKK1.",
+      "starting_base": "G",
+      "starting_sequence": "CTGCCAGGCAAGGGCACCCAAGTTCCCAGAGTTCCTGCTGCCGCCTGCATTTATTAAAGTCGTCTGCTATAACGCTCGCTGGTAGCCTTCACCCCGAAGGTGAGCCGGGCCAGCCGAGCGACTAAGCAAGGGAGGGGCGGGGTGAAGAGTGTCAAAGGCCCCCCTTCATGTACACAAACACACCCCCTCCCAGCCCCTCCCAGCGCTTTGAAATCCCATCCCGGCTTTGTTGTCTCCCTCCCAAGGGGCCGGAATGCTCCGGGCCCGCGGTATAAAGGCAGCCGCGGTGGCGGTGGCGGCGCAGAGCTCTGTGCTCCCTGCAGTCAGGACTCTGGGACCGCAGGGGGCTCCCGGACCCTGACTCTGCAGCCGAACCGGCACGGTTTCGTGGGGACCCAGGCTTGCAAAGTGACGGTCATTTTCTCTTTCTTTCTCCCTCTTGAGTCCTTCT",
+      "summary": "Dickkopf-1 (DKK1) Wnt-inhibitor promoter window relevant to dermal papilla trichogenicity and anagen-phase maintenance.",
+      "target_alt": "A",
+      "target_genomic_pos": 52314281,
+      "transcript": "ENST00000373970",
+      "tss_position": 301
+    }
+  ],
+  "notes": [
+    "All flanking genomic sequences were retrieved verbatim from Ensembl REST API (GRCh38 forward '+' strand).",
+    "For disease-correction benchmarks, starting_sequence installs the single declared variant allele onto the exact GRCh38 flank so tools model reversing the mutation back to wild-type; grch38_reference_sequence preserves the unmodified reference."
+  ],
+  "retrieved_at_utc": "2026-12-06T07:48:29Z",
+  "schema_id": "baseevidence-loci-catalog/1"
+}

@@ -10,10 +10,14 @@ from baseevidence.audit import STAGES, coverage, load, study_report, substitutio
 from baseevidence.correction import correction
 from baseevidence.coverage_audit import build_coverage_audit
 from baseevidence.fetch import write_receipt
+from baseevidence.mosaicism import simulate_mosaicism
+from baseevidence.offtarget_scanner import load_fasta, scan_offtargets
 from baseevidence.outcomes import DESIGNS, DOMAINS, HIERARCHIES, SIGNAL_ROLES, STATUSES, domain_rollup, outcome_report
 from baseevidence.perturbation_request_pack import check_perturbation_pack, emit_perturbation_pack
 from baseevidence.plant_addendum import audit_plant_addendum, export_desk_receipt
+from baseevidence.prime_editing import analyze_prime_site
 from baseevidence.receipts import verification_summary, verify_receipts
+from baseevidence.reversible_editors import analyze_adar_rna, analyze_promoter_crispri_a
 from baseevidence.settlement import (
     build_settlement_contribution,
     encode_settlement_contribution,
@@ -56,8 +60,9 @@ from baseevidence.settlement_multisite import (
     build_settlement_multisite_bundle,
     write_settlement_multisite_outputs,
 )
-from baseevidence.site_analysis import EDITOR_PRESETS, analyze_site
+from baseevidence.site_analysis import EDITOR_PRESETS, analyze_site, get_locus, load_loci
 from baseevidence.variants import variant_batch_report
+from baseevidence.web_bundle import check_web_bundle, write_web_bundle
 
 
 def main(argv=None):
@@ -76,9 +81,10 @@ def main(argv=None):
         "analyze-site",
         help="In-silico PAM, editing-window, bystander, and optional reading-frame codon analysis for a DNA target site",
     )
-    site.add_argument("--sequence", required=True, help="Reference forward-strand DNA sequence (A/C/G/T)")
-    site.add_argument("--position", required=True, type=int, help="1-based forward-strand target nucleotide position")
-    site.add_argument("--alt", required=True, help="Desired replacement base on the forward strand (A/C/G/T)")
+    site.add_argument("--locus", default=None, help="Curated GRCh38 locus ID from data/loci.json (alternative to --sequence/--position/--alt)")
+    site.add_argument("--sequence", default=None, help="Reference forward-strand DNA sequence (A/C/G/T)")
+    site.add_argument("--position", default=None, type=int, help="1-based forward-strand target nucleotide position")
+    site.add_argument("--alt", default=None, help="Desired replacement base on the forward strand (A/C/G/T)")
     site.add_argument(
         "--editors",
         nargs="+",
@@ -94,6 +100,76 @@ def main(argv=None):
         help="Optional 0-based forward-strand reading-frame offset for codon impact annotation",
     )
     site.add_argument("--out", default=None, help="Optional append-only destination JSON file path")
+
+    prime = actions.add_parser(
+        "analyze-prime",
+        help="In-silico Prime Editing (pegRNA PBS/RTT + PE3/PE3b nick) geometry analyzer",
+    )
+    prime.add_argument("--locus", default=None, help="Curated GRCh38 locus ID from data/loci.json")
+    prime.add_argument("--sequence", default=None, help="Reference forward-strand DNA sequence")
+    prime.add_argument("--position", default=None, type=int, help="1-based forward-strand target position")
+    prime.add_argument("--alt", default=None, help="Desired replacement base(s), or empty string '' for 1-bp deletion")
+    prime.add_argument("--editors", nargs="+", default=("spcas9_ngg", "spg_ngn"), choices=sorted(EDITOR_PRESETS))
+    prime.add_argument("--pbs-length", type=int, default=13)
+    prime.add_argument("--rtt-overhang", type=int, default=10)
+    prime.add_argument("--max-nick-distance", type=int, default=15)
+    prime.add_argument("--out", default=None, help="Optional append-only destination JSON file path")
+
+    adar = actions.add_parser(
+        "analyze-rna-adar",
+        help="In-silico reversible ADAR RNA base-editing (A->I/G) nearest-neighbor and arRNA guide analyzer",
+    )
+    adar.add_argument("--sequence", required=True, help="Coding/transcript-strand DNA or RNA sequence")
+    adar.add_argument("--position", required=True, type=int, help="1-based position of target adenosine ('A')")
+    adar.add_argument("--half-window", type=int, default=15, help="Duplex half-window length around target A")
+    adar.add_argument("--frame", type=int, choices=(0, 1, 2), default=None, help="Optional 0-based reading frame")
+    adar.add_argument("--out", default=None, help="Optional append-only destination JSON file path")
+
+    prom = actions.add_parser(
+        "analyze-promoter",
+        help="In-silico reversible CRISPRi (dCas9-KRAB/CRISPRoff) or CRISPRa promoter TSS-window scanner",
+    )
+    prom.add_argument("--locus", default=None, help="Curated promoter locus ID from data/loci.json (e.g., ar-promoter-tss)")
+    prom.add_argument("--sequence", default=None, help="Forward-strand promoter DNA sequence")
+    prom.add_argument("--tss", default=None, type=int, help="1-based TSS position in sequence")
+    prom.add_argument("--mode", default="crispri", choices=("crispri", "crispra"))
+    prom.add_argument("--gene-strand", default="+", choices=("+", "-"))
+    prom.add_argument("--editors", nargs="+", default=("spcas9_ngg", "spg_ngn"), choices=sorted(EDITOR_PRESETS))
+    prom.add_argument("--out", default=None, help="Optional append-only destination JSON file path")
+
+    ot = actions.add_parser(
+        "scan-offtargets",
+        help="Local Cas-dependent off-target mismatch scanner against a reference sequence or FASTA file",
+    )
+    ot.add_argument("--protospacer", required=True, help="Protospacer sequence (18-25 nt)")
+    ot.add_argument("--reference", default=None, help="Inline DNA reference sequence to scan")
+    ot.add_argument("--fasta", default=None, help="Path to local FASTA file to scan")
+    ot.add_argument("--pam", default="NGG", help="IUPAC PAM pattern (default: NGG)")
+    ot.add_argument("--max-mismatches", type=int, default=4)
+    ot.add_argument("--seed-length", type=int, default=8)
+    ot.add_argument("--out", default=None, help="Optional append-only destination JSON file path")
+
+    mos = actions.add_parser(
+        "simulate-mosaicism",
+        help="Diploid allele-to-cell coverage and 100-cell tissue-mosaicism analytical simulator",
+    )
+    mos.add_argument("--delivery", required=True, type=float, help="Fraction of target cells reached (0..1)")
+    mos.add_argument("--edit-prob", required=True, type=float, help="Conditional per-allele edit probability (0..1)")
+    mos.add_argument("--purity", type=float, default=1.0, help="Bystander-free intended-only purity among edited alleles (0..1)")
+    mos.add_argument("--ploidy", type=int, choices=(1, 2), default=2)
+    mos.add_argument("--cells", type=int, default=1000)
+    mos.add_argument("--out", default=None, help="Optional append-only destination JSON file path")
+
+    loci_cmd = actions.add_parser("list-loci", help="List curated GRCh38 benchmark loci from data/loci.json")
+    loci_cmd.add_argument("--track", default=None, help="Filter by sibling repository slug (e.g., anagen, reversible-iris-color-change)")
+    loci_cmd.add_argument("--json", action="store_true", help="Emit full JSON catalog summary")
+
+    bundle_cmd = actions.add_parser(
+        "build-web-bundle",
+        help="Build or verify docs/data/hub-bundle.json for the static web explorer",
+    )
+    bundle_cmd.add_argument("--out", default=None, help="Destination JSON bundle path (default: docs/data/hub-bundle.json)")
+    bundle_cmd.add_argument("--check", action="store_true", help="Verify committed bundle matches inputs byte-for-byte")
     actions.add_parser("schema", help="Controlled vocabularies only, not validation or interpretation")
     variants = actions.add_parser("audit-variant-batch", help="Classify declared variant corrections; no guide design or protocol")
     variants.add_argument("input")
@@ -250,13 +326,34 @@ def main(argv=None):
                                         coordinate_system=args.coordinate_system), indent=2, allow_nan=False))
             return 0
         if args.command == "analyze-site":
+            locus_meta = None
+            if args.locus is not None:
+                loc = get_locus(args.locus)
+                seq_val = args.sequence if args.sequence is not None else loc["starting_sequence"]
+                pos_val = args.position if args.position is not None else loc["position"]
+                alt_val = args.alt if args.alt is not None else loc["target_alt"]
+                frame_val = args.frame if args.frame is not None else loc.get("frame")
+                locus_meta = {
+                    "id": loc["id"],
+                    "label": loc["label"],
+                    "gene": loc["gene"],
+                    "assembly": loc["assembly"],
+                    "genomic_coordinate": f"chr{loc['chromosome']}:{loc['target_genomic_pos']}",
+                    "sibling_repos": loc["sibling_repos"],
+                }
+            else:
+                if args.sequence is None or args.position is None or args.alt is None:
+                    raise ValueError("Provide either --locus or all of --sequence, --position, and --alt")
+                seq_val, pos_val, alt_val, frame_val = args.sequence, args.position, args.alt, args.frame
             report = analyze_site(
-                args.sequence,
-                position=args.position,
-                alt=args.alt,
+                seq_val,
+                position=pos_val,
+                alt=alt_val,
                 editors=args.editors,
-                frame=args.frame,
+                frame=frame_val,
             )
+            if locus_meta is not None:
+                report["locus"] = locus_meta
             encoded = (json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
             if args.out is not None:
                 target = Path(args.out)
@@ -265,6 +362,142 @@ def main(argv=None):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(encoded)
             print(encoded.decode("utf-8"), end="")
+            return 0
+        if args.command == "analyze-prime":
+            locus_meta = None
+            if args.locus is not None:
+                loc = get_locus(args.locus)
+                seq_val = args.sequence if args.sequence is not None else loc["starting_sequence"]
+                pos_val = args.position if args.position is not None else loc["position"]
+                alt_val = args.alt if args.alt is not None else loc["target_alt"]
+                locus_meta = {"id": loc["id"], "label": loc["label"], "genomic_coordinate": f"chr{loc['chromosome']}:{loc['target_genomic_pos']}"}
+            else:
+                if args.sequence is None or args.position is None or args.alt is None:
+                    raise ValueError("Provide either --locus or all of --sequence, --position, and --alt")
+                seq_val, pos_val, alt_val = args.sequence, args.position, args.alt
+            report = analyze_prime_site(
+                seq_val,
+                position=pos_val,
+                alt=alt_val,
+                editors=args.editors,
+                pbs_length=args.pbs_length,
+                rtt_overhang=args.rtt_overhang,
+                max_nick_distance=args.max_nick_distance,
+            )
+            if locus_meta is not None:
+                report["locus"] = locus_meta
+            encoded = (json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
+            if args.out is not None:
+                target = Path(args.out)
+                if target.exists():
+                    raise ValueError(f"Output path already exists: {target}")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(encoded)
+            print(encoded.decode("utf-8"), end="")
+            return 0
+        if args.command == "analyze-rna-adar":
+            report = analyze_adar_rna(
+                args.sequence,
+                position=args.position,
+                duplex_half_window=args.half_window,
+                frame=args.frame,
+            )
+            encoded = (json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
+            if args.out is not None:
+                target = Path(args.out)
+                if target.exists():
+                    raise ValueError(f"Output path already exists: {target}")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(encoded)
+            print(encoded.decode("utf-8"), end="")
+            return 0
+        if args.command == "analyze-promoter":
+            locus_meta = None
+            if args.locus is not None:
+                loc = get_locus(args.locus)
+                if loc.get("tss_position") is None:
+                    raise ValueError(f"Locus '{args.locus}' does not declare a tss_position")
+                seq_val = args.sequence if args.sequence is not None else loc["starting_sequence"]
+                tss_val = args.tss if args.tss is not None else loc["tss_position"]
+                strand_val = loc["gene_strand"]
+                locus_meta = {"id": loc["id"], "label": loc["label"], "genomic_coordinate": f"chr{loc['chromosome']}:{loc['target_genomic_pos']}"}
+            else:
+                if args.sequence is None or args.tss is None:
+                    raise ValueError("Provide either --locus or both --sequence and --tss")
+                seq_val, tss_val, strand_val = args.sequence, args.tss, args.gene_strand
+            report = analyze_promoter_crispri_a(
+                seq_val,
+                tss_position=tss_val,
+                mode=args.mode,
+                gene_strand=strand_val,
+                editors=args.editors,
+            )
+            if locus_meta is not None:
+                report["locus"] = locus_meta
+            encoded = (json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
+            if args.out is not None:
+                target = Path(args.out)
+                if target.exists():
+                    raise ValueError(f"Output path already exists: {target}")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(encoded)
+            print(encoded.decode("utf-8"), end="")
+            return 0
+        if args.command == "scan-offtargets":
+            if bool(args.reference) == bool(args.fasta):
+                raise ValueError("Provide exactly one of --reference or --fasta")
+            refs = load_fasta(args.fasta) if args.fasta is not None else args.reference
+            report = scan_offtargets(
+                args.protospacer,
+                references=refs,
+                pam=args.pam,
+                max_mismatches=args.max_mismatches,
+                seed_length=args.seed_length,
+            )
+            encoded = (json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
+            if args.out is not None:
+                target = Path(args.out)
+                if target.exists():
+                    raise ValueError(f"Output path already exists: {target}")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(encoded)
+            print(encoded.decode("utf-8"), end="")
+            return 0
+        if args.command == "simulate-mosaicism":
+            report = simulate_mosaicism(
+                delivery_fraction=args.delivery,
+                per_allele_edit_prob=args.edit_prob,
+                bystander_free_prob=args.purity,
+                ploidy=args.ploidy,
+                total_cells=args.cells,
+            )
+            encoded = (json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
+            if args.out is not None:
+                target = Path(args.out)
+                if target.exists():
+                    raise ValueError(f"Output path already exists: {target}")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(encoded)
+            print(encoded.decode("utf-8"), end="")
+            return 0
+        if args.command == "list-loci":
+            loci = load_loci()
+            if args.track is not None:
+                loci = [item for item in loci if args.track in item.get("sibling_repos", [])]
+            if args.json:
+                print(json.dumps({"count": len(loci), "loci": loci}, indent=2, sort_keys=True))
+            else:
+                for item in loci:
+                    repos = ", ".join(item.get("sibling_repos", []))
+                    print(f"{item['id']:22s} chr{item['chromosome']}:{item['target_genomic_pos']:<10d} [{item['default_mode']:13s}] {item['label']} ({repos})")
+            return 0
+        if args.command == "build-web-bundle":
+            if args.check:
+                res = check_web_bundle(args.out)
+                print(json.dumps(res, indent=2, sort_keys=True))
+                return 0
+            target, encoded = write_web_bundle(args.out)
+            print(json.dumps({"status": "written", "path": str(target), "bytes": len(encoded)}, indent=2, sort_keys=True))
             return 0
         if args.command == "schema":
             print(json.dumps({"schema_version": 1, "status": "vocabulary_export_not_validation",

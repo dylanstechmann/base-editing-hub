@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Sequence
 
-from baseevidence.audit import substitution
+from baseevidence.audit import load, substitution
 
 COMPLEMENT: dict[str, str] = {"A": "T", "C": "G", "G": "C", "T": "A"}
 
@@ -123,6 +124,30 @@ EDITOR_PRESETS: dict[str, EditorPreset] = {
 }
 
 SCHEMA_ID = "baseevidence-site-analysis/1"
+DEFAULT_LOCI_RELPATH = "data/loci.json"
+
+
+def _default_loci_path() -> Path:
+    return Path(__file__).resolve().parents[2] / DEFAULT_LOCI_RELPATH
+
+
+def load_loci(path: str | Path | None = None) -> list[dict[str, Any]]:
+    """Load the curated GRCh38 benchmark locus catalog from data/loci.json."""
+    target = Path(path) if path is not None else _default_loci_path()
+    doc, _ = load(target)
+    loci = doc.get("loci")
+    if not isinstance(loci, list) or not loci:
+        raise ValueError(f"Locus catalog has no entries: {target}")
+    return loci
+
+
+def get_locus(locus_id: str, path: str | Path | None = None) -> dict[str, Any]:
+    """Return a single curated locus record by ID."""
+    for item in load_loci(path):
+        if item.get("id") == locus_id:
+            return item
+    available = ", ".join(item.get("id", "") for item in load_loci(path))
+    raise ValueError(f"Unknown locus '{locus_id}'. Available: {available}")
 
 
 def reverse_complement(seq: str) -> str:
