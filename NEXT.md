@@ -102,3 +102,23 @@ optional metadata. Missing numerical values can be represented with JSON null.
   and interim safety results in patients; no card here establishes
   cardiovascular outcomes, sickle-cell cure, multi-year safety or
   healthy-adult use.
+
+## Hub evolution (`v0.4.0` → `v0.5.0`, 2026-12-06, agent-run)
+
+- Preserved the byte-pinned 23-study / 54-observation core catalog, 20 Europe
+  PMC receipts, `CORRECTION_SCOPE.md`, and `settlement-001`..`settlement-007`
+  contracts verbatim while adding the `base-editing-hub` computational
+  workbench and static GitHub Pages explorer (`docs/`).
+- Added 21 Ensembl-verified multi-species benchmark loci (`19` human `GRCh38` +
+  `2` rice `IRGSP-1.0` in `data/loci.json`), 8 Europe PMC additive modality
+  records (`data/modalities_supplement.json`), and 4 additional OA full-text
+  reviews (`EVLP`, `EPEG`, `PEMAX`, `CGBE` — 12 full-text reviews total).
+- Added pure-stdlib computational modules mirrored bit-for-bit in
+  `docs/engine.js`: `OPTI-CGBE` motif rules, Prime `epegRNA` + silent PAM/MMR
+  helpers, reversible ADAR (`A–G` shielding) & CRISPRi/a, Hsu et al. (2013) MIT
+  local off-target scoring + window `4–8` hazard flags, diploid mosaicism &
+  multiplex translocation simulators, cargo/tissue delivery comparator, unified
+  strategy triage (`recommend-strategy`), and multi-target batch triage
+  (`batch-analyze`).
+- All software checks and in-silico analyses remain strictly distinct from
+  wet-lab validation, genome-wide off-target assays, or clinical protocols.

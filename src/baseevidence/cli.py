@@ -7,6 +7,7 @@ from pathlib import Path
 from baseevidence import __version__
 from baseevidence.agriculture_rollup import build_agriculture_rollup, encode_agriculture_rollup
 from baseevidence.audit import STAGES, coverage, load, study_report, substitution
+from baseevidence.batch import format_batch_csv, load_batch_targets, run_batch_triage
 from baseevidence.correction import correction
 from baseevidence.coverage_audit import build_coverage_audit
 from baseevidence.delivery import DELIVERY_MODALITIES, DELIVERY_TISSUES, compare_delivery
@@ -230,6 +231,18 @@ def main(argv=None):
     strat_cmd.add_argument("--epeg-motif", choices=("none", "tevopreQ1", "mpknot"), default="tevopreQ1")
     strat_cmd.add_argument("--json", action="store_true", help="Emit full machine-readable JSON triage report")
     strat_cmd.add_argument("--out", default=None, help="Optional append-only destination JSON file path")
+
+    batch_cmd = actions.add_parser(
+        "batch-analyze",
+        help="Batch multi-target strategy triage across a JSON or CSV list of curated loci or custom DNA variants",
+    )
+    batch_cmd.add_argument("--input", required=True, help="Path to batch targets JSON or CSV file")
+    batch_cmd.add_argument("--tissue", default=None, choices=sorted(DELIVERY_TISSUES), help="Optional default tissue override")
+    batch_cmd.add_argument("--require-reversible", action="store_true", help="Default reversibility constraint for targets without an explicit flag")
+    batch_cmd.add_argument("--epeg-motif", choices=("none", "tevopreQ1", "mpknot"), default="tevopreQ1")
+    batch_cmd.add_argument("--json", action="store_true", help="Emit full machine-readable JSON batch report")
+    batch_cmd.add_argument("--out", default=None, help="Optional append-only destination JSON file path")
+    batch_cmd.add_argument("--csv-out", default=None, help="Optional append-only destination RFC-4180 CSV file path")
 
     loci_cmd = actions.add_parser("list-loci", help="List curated GRCh38 benchmark loci from data/loci.json")
     loci_cmd.add_argument("--track", default=None, help="Filter by sibling repository slug (e.g., anagen, reversible-iris-color-change)")
@@ -676,6 +689,39 @@ def main(argv=None):
                 for opt in report["ranked_options"]:
                     rev_flag = " [REV-CONFLICT]" if opt["reversibility_conflict"] else ""
                     print(f"- {opt['modality']:20s} seq={opt['sequence_fit_tier']:14s} deliv={opt['top_delivery_tier']:26s} via {opt['top_delivery_vehicle']}{rev_flag}")
+            return 0
+        if args.command == "batch-analyze":
+            targets = load_batch_targets(args.input)
+            report = run_batch_triage(
+                targets,
+                default_tissue=args.tissue,
+                default_require_reversible=args.require_reversible,
+                epeg_motif=None if args.epeg_motif == "none" else args.epeg_motif,
+            )
+            encoded = (json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
+            if args.out is not None:
+                target = Path(args.out)
+                if target.exists():
+                    raise ValueError(f"Output path already exists: {target}")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(encoded)
+            if args.csv_out is not None:
+                csv_target = Path(args.csv_out)
+                if csv_target.exists():
+                    raise ValueError(f"Output path already exists: {csv_target}")
+                csv_target.parent.mkdir(parents=True, exist_ok=True)
+                csv_target.write_bytes(format_batch_csv(report).encode("utf-8"))
+            if args.json:
+                print(encoded.decode("utf-8"), end="")
+            else:
+                print(f"{'Target':26s} {'Chem':12s} {'Recommended':20s} {'Delivery':26s} {'BE(0b)':8s} {'PE(ok)':8s}")
+                for row in report["results"]:
+                    be_txt = f"{row['base_editor_candidates']}({row['zero_bystander_candidates']})"
+                    pe_txt = f"{row['prime_candidates']}({row['prime_warning_free_candidates']})"
+                    print(
+                        f"{row['id']:26s} {row['chemistry']:12s} {row['recommended_modality']:20s} "
+                        f"{row['top_delivery_vehicle']:26s} {be_txt:8s} {pe_txt:8s}"
+                    )
             return 0
         if args.command == "list-loci":
             loci = load_loci()

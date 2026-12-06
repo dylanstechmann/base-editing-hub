@@ -14,7 +14,7 @@ This is a personal hobby and learning project developed with substantial AI codi
 
 | Directory / File | Purpose |
 |---|---|
-| [`docs/index.html`](docs/index.html) | Zero-dependency interactive web workbench (5 tabs: GRCh38 + IRGSP-1.0 Sequence & Editor Workbench with `+/-` coding-strand translation, `OPTI-CGBE` motif rules, `epegRNA` linker + silent PAM/MMR helper suggestions, ADAR `A–G` bystander shielding, live Unified Strategy Triage & CSV/JSON exports; Cargo/Tissue Delivery Comparator & Modality Matrix; Delivery / 100-Cell Mosaicism & Multiplex Graft Simulator; 23+8 Study Evidence Catalog; and Sibling Applications + 21-Locus Panel Table) with automated Python↔JS parity ([`docs/engine.js`](docs/engine.js)) |
+| [`docs/index.html`](docs/index.html) | Zero-dependency interactive web workbench (5 tabs: GRCh38 + IRGSP-1.0 Sequence & Editor Workbench with `+/-` coding-strand translation, `OPTI-CGBE` motif rules, `epegRNA` linker + silent PAM/MMR helper suggestions, ADAR `A–G` bystander shielding, live Unified Strategy Triage, MIT off-target scoring & CSV/JSON exports; Cargo/Tissue Delivery Comparator & Modality Matrix; Delivery / 100-Cell Mosaicism & Multiplex Graft Simulator; 23+8 Study Evidence Catalog with CSV export; and Sibling Applications + 21-Locus Panel + Batch Multi-Target Triage Runner) with automated Python↔JS parity ([`docs/engine.js`](docs/engine.js)) |
 | [`reference/`](reference/) | Field-level guides: [editing modalities & delivery platforms](reference/editing-modalities.md) (CBE, ABE, prime, CRISPRi/a, ADAR RNA, LNP/AAV/eVLP), [sequence mechanics](reference/window-pam-bystanders.md) (PAMs, editing windows, bystanders, off-targets, cell denominators), and [correction-direction scope](reference/correction-scope.md) |
 | [`applications/`](applications/) | Cross-repository application guides connecting base/CRISPR/RNA editing to sibling projects: [iris color change](applications/iris-color-change.md), [balding & hair follicles](applications/balding-and-hair-follicles.md), [regenerative medicine & aging](applications/regenerative-medicine-and-aging.md), [artificial wombs & IVF](applications/artificial-wombs-and-ivf.md), and [crops & controlled habitats](applications/crops-and-habitats.md) |
 | [`case-studies/`](case-studies/README.md) | Twelve open-access full-text literature reviews (`CBE/ABE/Prime`, `CBE fidelity`, `ABE8e-Y149V`, `epegRNAs` Nelson 2022, `PE4/PE5/PEmax` Chen 2021, `OPTI-CGBE` Yuan 2021, `eVLPs` Banskota 2022, `COL7A1`, `KCNJ13`, `LMNA` progeria, `PCSK9` macaques, `CAR-T PIK3CD`) |
@@ -46,11 +46,12 @@ python3 -m pip install -e .
 Inspect any of the 21 verified Ensembl benchmark loci (`19` human `GRCh38` + `2` rice `IRGSP-1.0` via `list-loci` / `compare-panel`) or supply a custom DNA/RNA sequence:
 
 ```sh
-# End-to-End Unified Target Strategy Triage (sequence fit + reversibility + tissue delivery)
+# End-to-End Unified Target Strategy Triage (single target or multi-target CSV/JSON batch)
 basehub recommend-strategy --locus pcsk9-exon1-splice --tissue liver
 basehub recommend-strategy --locus herc2-rs12913832 --tissue iris_stroma --require-reversible
 basehub recommend-strategy --locus fgfr3-g380r-cgbe --tissue ex_vivo_cells
 basehub recommend-strategy --locus osals-p171-cbe --tissue plant_protoplast
+basehub batch-analyze --input examples/batch_targets_demo.json --csv-out artifacts/batch-summary.csv
 
 # List verified Ensembl benchmark loci or run side-by-side comparison across all 21 targets
 basehub list-loci
@@ -83,7 +84,7 @@ basehub analyze-rna-adar --locus kcnj13-c158g-a --shield-bystanders
 basehub analyze-promoter --locus oca2-promoter-tss --mode crispri
 basehub analyze-promoter --locus ar-promoter-tss --mode crispri
 
-# Local Cas-dependent Off-Target Mismatch Scanner (inline --reference or --fasta)
+# Local Cas-dependent Off-Target Mismatch Scanner (Hsu et al. 2013 MIT score + window 4-8 A/C hazard flags)
 basehub scan-offtargets --protospacer GCTCGATGCTGCTGCTGCTG --reference TTTGCTCGATGCTGCTGCTGCTGTGGCCC --pam NGG --max-mismatches 4
 
 # Diploid Allele-to-Cell Coverage & 100-Cell Tissue Mosaicism Simulator

@@ -14,6 +14,32 @@ from baseevidence.site_analysis import (
 
 SCHEMA_ID = "baseevidence-offtarget-scan/1"
 
+# Hsu et al. (Nat Biotechnol 2013) 20-nt positional mismatch penalty weights (5' PAM-distal -> 3' PAM-proximal).
+MIT_MISMATCH_WEIGHTS_20: tuple[float, ...] = (
+    0.0, 0.0, 0.014, 0.0, 0.0,
+    0.395, 0.317, 0.0, 0.389, 0.079,
+    0.445, 0.508, 0.613, 0.851, 0.732,
+    0.828, 0.615, 0.804, 0.685, 0.583,
+)
+
+
+def compute_mit_score(mismatch_positions_1based: list[int], spacer_length: int) -> float:
+    """Compute Hsu et al. (2013) position-weighted MIT off-target score in [0.0, 1.0]."""
+    m = len(mismatch_positions_1based)
+    if m == 0:
+        return 1.0
+    prod = 1.0
+    for pos in mismatch_positions_1based:
+        # Anchor alignment to the 3' PAM-proximal seed end for 18-25 nt spacers
+        idx20 = max(0, min(19, 20 - (spacer_length - pos + 1)))
+        prod *= 1.0 - MIT_MISMATCH_WEIGHTS_20[idx20]
+    if m == 1:
+        return round(prod, 6)
+    mean_dist = (mismatch_positions_1based[-1] - mismatch_positions_1based[0]) / (m - 1)
+    damping = 1.0 / (((19.0 - min(19.0, mean_dist)) / 19.0) * 4.0 + 1.0)
+    density = 1.0 / (m * m)
+    return round(prod * damping * density, 6)
+
 
 def parse_fasta(text: str) -> dict[str, str]:
     """Parse a simple FASTA string into {record_name: ACGT_sequence}."""
@@ -109,6 +135,8 @@ def scan_offtargets(
                     pam_span = [ref_len - (p_end + pam_len) + 1, ref_len - p_end]
 
                 alignment = "".join("." if a == b else b for a, b in zip(spacer, site_seq))
+                mit_score = compute_mit_score(mm_positions, p_len)
+                win_slice = site_seq[3:8]
                 hits.append(
                     {
                         "reference": ref_name,
@@ -122,15 +150,30 @@ def scan_offtargets(
                         "seed_mismatches": seed_mm,
                         "distal_mismatches": distal_mm,
                         "mismatch_positions": mm_positions,
+                        "mit_score": mit_score,
+                        "window_4_8_has_a": "A" in win_slice,
+                        "window_4_8_has_c": "C" in win_slice,
                         "risk_tier": _classify_risk(total_mm, seed_mm),
                     }
                 )
 
-    hits.sort(key=lambda h: (h["total_mismatches"], h["seed_mismatches"], h["reference"], h["forward_span"][0], h["strand"]))
+    hits.sort(
+        key=lambda h: (
+            h["total_mismatches"],
+            -h["mit_score"],
+            h["seed_mismatches"],
+            h["reference"],
+            h["forward_span"][0],
+            h["strand"],
+        )
+    )
 
     tier_counts: dict[str, int] = {}
     for hit in hits:
         tier_counts[hit["risk_tier"]] = tier_counts.get(hit["risk_tier"], 0) + 1
+
+    offtarget_mit_sum = sum(h["mit_score"] for h in hits if h["total_mismatches"] > 0)
+    local_specificity_score = round(100.0 / (1.0 + offtarget_mit_sum), 2)
 
     return {
         "schema_id": SCHEMA_ID,
@@ -144,9 +187,12 @@ def scan_offtargets(
         "hits": hits,
         "summary": {
             "total_hits": len(hits),
+            "local_specificity_score": local_specificity_score,
+            "offtarget_hits_with_window_a": sum(1 for h in hits if h["total_mismatches"] > 0 and h["window_4_8_has_a"]),
+            "offtarget_hits_with_window_c": sum(1 for h in hits if h["total_mismatches"] > 0 and h["window_4_8_has_c"]),
             "counts_by_risk_tier": dict(sorted(tier_counts.items())),
         },
         "notes": [
-            "Scans only the supplied reference sequences for PAM-matched ungapped mismatches; does not replace whole-genome Cas-OFFinder, CHANGE-seq, or Cas-independent DNA/RNA off-target assays.",
+            "Scans only the supplied reference sequences for PAM-matched ungapped mismatches with Hsu et al. (2013) MIT position weights; local_specificity_score is bounded to the supplied references and does not replace whole-genome Cas-OFFinder, CHANGE-seq, or Cas-independent DNA/RNA off-target assays.",
         ],
     }

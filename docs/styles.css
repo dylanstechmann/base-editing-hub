@@ -757,6 +757,14 @@ input:focus, select:focus, textarea:focus {
   --label-5: "Codon & Action";
 }
 
+.batch-triage-table {
+  --label-1: "Target & Tissue";
+  --label-2: "Recommended & Delivery";
+  --label-3: "Chem & BE (0-bys)";
+  --label-4: "Prime / ADAR / CRISPRi";
+  --label-5: "Bottleneck & Action";
+}
+
 .panel-header-controls {
   display: flex;
   flex-wrap: wrap;

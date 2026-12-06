@@ -10,12 +10,23 @@ import {
   compareDelivery,
   inferDefaultTissue,
   recommendStrategy,
+  runBatchTriage,
   scanOfftargets,
   simulateMosaicism,
   simulateMultiplex,
 } from "./engine.js";
 
 const REPO_URL = "https://github.com/dylanstechmann/base-editing-hub";
+const DEMO_BATCH_CSV = [
+  "id,locus,sequence,position,alt,frame,coding_strand,tissue,require_reversible",
+  "pcsk9-liver-abe,pcsk9-exon1-splice,,,,,,liver,false",
+  "herc2-iris-reversible,herc2-rs12913832,,,,,,iris_stroma,true",
+  "fgfr3-achondroplasia-cgbe,fgfr3-g380r-cgbe,,,,,,ex_vivo_cells,false",
+  "cftr-f508del-insertion,cftr-f508del-prime,,,,,,ex_vivo_cells,false",
+  "idua-w402x-rna-adar,idua-w402x-adar,,,,,,ex_vivo_cells,true",
+  "rice-osals-herbicide-cbe,osals-p171-cbe,,,,,,plant_protoplast,false",
+].join("\n");
+
 const STATE = {
   bundle: null,
   activeLocus: null,
@@ -23,6 +34,8 @@ const STATE = {
   lastReport: null,
   lastStrategy: null,
   lastPanel: null,
+  lastBatch: null,
+  lastCatalogMatches: [],
   lastMosaicism: null,
   lastMultiplex: null,
   lastDelivery: null,
@@ -430,25 +443,27 @@ function renderWorkbenchResults(mode, report) {
         })
       );
       item.append(
-        top,
-        el("div", { className: "cand-seq", textContent: `5'-${cand.protospacer}-3'  [PAM: ${cand.pam}]` }),
-        cand.cgbe_motif
-          ? el("div", {
-              className: "cand-seq",
-              textContent: `OPTI-CGBE Motif: ${cand.cgbe_motif.triplet} (${cand.cgbe_motif.motif_class}) · ${cand.cgbe_motif.recommended_editor}`,
-            })
-          : null,
-        el("div", { className: "cand-meta" }, [
-          el("span", { textContent: `Target at window pos ${cand.target_window_position} (window ${cand.editing_window[0]}-${cand.editing_window[1]})` }),
-          el("span", { textContent: `Span ${cand.protospacer_forward_span[0]}..${cand.protospacer_forward_span[1]}` }),
-          cand.bystander_count
-            ? el("span", {
-                textContent: `Bystanders: ${cand.bystanders
-                  .map((b) => `pos ${b.forward_position} (w${b.window_position}, ${b.forward_change}${b.codon_impact ? ` ${b.codon_impact.consequence}` : ""})`)
-                  .join("; ")}`,
+        ...[
+          top,
+          el("div", { className: "cand-seq", textContent: `5'-${cand.protospacer}-3'  [PAM: ${cand.pam}]` }),
+          cand.cgbe_motif
+            ? el("div", {
+                className: "cand-seq",
+                textContent: `OPTI-CGBE Motif: ${cand.cgbe_motif.triplet} (${cand.cgbe_motif.motif_class}) · ${cand.cgbe_motif.recommended_editor}`,
               })
             : null,
-        ])
+          el("div", { className: "cand-meta" }, [
+            el("span", { textContent: `Target at window pos ${cand.target_window_position} (window ${cand.editing_window[0]}-${cand.editing_window[1]})` }),
+            el("span", { textContent: `Span ${cand.protospacer_forward_span[0]}..${cand.protospacer_forward_span[1]}` }),
+            cand.bystander_count
+              ? el("span", {
+                  textContent: `Bystanders: ${cand.bystanders
+                    .map((b) => `pos ${b.forward_position} (w${b.window_position}, ${b.forward_change}${b.codon_impact ? ` ${b.codon_impact.consequence}` : ""})`)
+                    .join("; ")}`,
+                })
+              : null,
+          ]),
+        ].filter(Boolean)
       );
     } else if (mode === "prime_editing") {
       top.append(
@@ -459,32 +474,34 @@ function renderWorkbenchResults(mode, report) {
       );
       const helpers = cand.silent_helper_mutations || [];
       item.append(
-        top,
-        el("div", { className: "cand-seq", textContent: `Spacer: ${cand.protospacer} [${cand.pam}]  ·  Nick→Edit: +${cand.nick_to_edit_distance} nt` }),
-        el("div", { className: "cand-seq", textContent: `PBS(${cand.pbs_length}): ${cand.pbs_sequence}  |  RTT(${cand.rtt_length}): ${cand.rtt_sequence}` }),
-        cand.epeg_motif
-          ? el("div", {
-              className: "cand-seq",
-              textContent: `epegRNA (${cand.epeg_motif}): 8-nt Linker ${cand.epeg_linker} (max PBS match ${cand.epeg_linker_pbs_max_match} nt) · Total 3′ ext ${cand.epeg_extension_length} nt${cand.epeg_synthesis_caution ? " [>75 nt synth caution]" : ""}`,
-            })
-          : null,
-        helpers.length
-          ? el("div", {
-              className: "cand-seq",
-              textContent: `Silent PAM/MMR helpers (${helpers.length}): ${helpers
-                .slice(0, 3)
-                .map((h) => {
-                  const flags = [h.pam_disrupting ? "PAM" : null, h.mmr_evasion_candidate ? "MMR<=5bp" : null].filter(Boolean).join("+");
-                  return `pos ${h.forward_position} ${h.forward_change} ${h.codon} [${flags}]`;
-                })
-                .join(" · ")}`,
-            })
-          : null,
-        el("div", { className: "cand-meta" }, [
-          el("span", { textContent: `PBS GC: ${(cand.pbs_gc_fraction * 100).toFixed(0)}%` }),
-          el("span", { textContent: `PE3 nicks: ${cand.pe3_nick_guides.length}` }),
-          cand.warnings.length ? el("span", { textContent: cand.warnings.join(" ") }) : null,
-        ])
+        ...[
+          top,
+          el("div", { className: "cand-seq", textContent: `Spacer: ${cand.protospacer} [${cand.pam}]  ·  Nick→Edit: +${cand.nick_to_edit_distance} nt` }),
+          el("div", { className: "cand-seq", textContent: `PBS(${cand.pbs_length}): ${cand.pbs_sequence}  |  RTT(${cand.rtt_length}): ${cand.rtt_sequence}` }),
+          cand.epeg_motif
+            ? el("div", {
+                className: "cand-seq",
+                textContent: `epegRNA (${cand.epeg_motif}): 8-nt Linker ${cand.epeg_linker} (max PBS match ${cand.epeg_linker_pbs_max_match} nt) · Total 3′ ext ${cand.epeg_extension_length} nt${cand.epeg_synthesis_caution ? " [>75 nt synth caution]" : ""}`,
+              })
+            : null,
+          helpers.length
+            ? el("div", {
+                className: "cand-seq",
+                textContent: `Silent PAM/MMR helpers (${helpers.length}): ${helpers
+                  .slice(0, 3)
+                  .map((h) => {
+                    const flags = [h.pam_disrupting ? "PAM" : null, h.mmr_evasion_candidate ? "MMR<=5bp" : null].filter(Boolean).join("+");
+                    return `pos ${h.forward_position} ${h.forward_change} ${h.codon} [${flags}]`;
+                  })
+                  .join(" · ")}`,
+              })
+            : null,
+          el("div", { className: "cand-meta" }, [
+            el("span", { textContent: `PBS GC: ${(cand.pbs_gc_fraction * 100).toFixed(0)}%` }),
+            el("span", { textContent: `PE3 nicks: ${cand.pe3_nick_guides.length}` }),
+            cand.warnings.length ? el("span", { textContent: cand.warnings.join(" ") }) : null,
+          ]),
+        ].filter(Boolean)
       );
     } else {
       top.append(
@@ -530,18 +547,27 @@ function runOfftargetScan() {
     for (const loc of STATE.bundle.loci) refs[loc.id] = loc.starting_sequence;
     if (customRef) refs.custom_reference = customRef;
     const res = scanOfftargets({ protospacer: spacer, references: refs, pam, maxMismatches: maxMm });
-    out.append(el("p", { className: "muted-note", textContent: `Found ${res.hits.length} hit(s) across ${Object.keys(refs).length} local reference window(s).` }));
+    out.append(
+      el("div", { className: "summary-strip", style: "margin-bottom: 8px;" }, [
+        el("span", { textContent: `Local Specificity: ${res.summary.local_specificity_score.toFixed(1)}/100` }),
+        el("span", { textContent: `Hits: ${res.hits.length} across ${Object.keys(refs).length} window(s)` }),
+        el("span", {
+          textContent: `Off-target Win 4–8: ${res.summary.offtarget_hits_with_window_a} A / ${res.summary.offtarget_hits_with_window_c} C`,
+        }),
+      ])
+    );
     for (const hit of res.hits.slice(0, 20)) {
+      const winFlags = [hit.window_4_8_has_a ? "A" : null, hit.window_4_8_has_c ? "C" : null].filter(Boolean).join("+") || "none";
       out.append(
         el("div", { className: "ot-hit" }, [
           el("div", { className: "cand-top" }, [
             el("strong", { textContent: `${hit.reference} (${hit.strand} ${hit.forward_span[0]}..${hit.forward_span[1]})` }),
             el("span", {
               className: `badge ${hit.risk_tier === "high_risk_seed_match" ? "warn" : hit.risk_tier === "exact_match" ? "" : "prime"}`,
-              textContent: `${hit.risk_tier} (${hit.total_mismatches} MM, ${hit.seed_mismatches} seed)`,
+              textContent: `${hit.risk_tier} (${hit.total_mismatches} MM, ${hit.seed_mismatches} seed, MIT ${hit.mit_score.toFixed(3)})`,
             }),
           ]),
-          el("code", { textContent: `${hit.alignment_vs_spacer} [${hit.pam}]` }),
+          el("code", { textContent: `${hit.alignment_vs_spacer} [${hit.pam}] · Win 4–8: ${winFlags}` }),
         ])
       );
     }
@@ -719,19 +745,26 @@ function populateDeliverySelects() {
   const modSel = document.getElementById("deliv-modality");
   const tisSel = document.getElementById("deliv-tissue");
   const stratTisSel = document.getElementById("strat-tissue");
+  const batchTisSel = document.getElementById("batch-tissue");
   modSel.textContent = "";
   tisSel.textContent = "";
   if (stratTisSel) stratTisSel.textContent = "";
+  if (batchTisSel) {
+    batchTisSel.textContent = "";
+    batchTisSel.append(el("option", { value: "", textContent: "Auto-infer per locus (or ex vivo)" }));
+  }
   for (const [id, m] of Object.entries(DELIVERY_MODALITIES)) {
     modSel.append(el("option", { value: id, textContent: `${m.name} (~${m.payload_kb} kb)` }));
   }
   for (const [id, t] of Object.entries(DELIVERY_TISSUES)) {
     tisSel.append(el("option", { value: id, textContent: t.name }));
     if (stratTisSel) stratTisSel.append(el("option", { value: id, textContent: t.name }));
+    if (batchTisSel) batchTisSel.append(el("option", { value: id, textContent: t.name }));
   }
   modSel.value = "abe";
   tisSel.value = "liver";
   if (stratTisSel) stratTisSel.value = "ex_vivo_cells";
+  if (batchTisSel) batchTisSel.value = "";
 }
 
 function renderDeliveryComparator() {
@@ -1245,6 +1278,7 @@ function renderCatalog() {
     return hay.includes(q);
   });
 
+  STATE.lastCatalogMatches = matched;
   document.getElementById("cat-match-count").textContent = String(matched.length);
   const tbody = document.getElementById("catalog-tbody");
   tbody.textContent = "";
@@ -1371,6 +1405,152 @@ function renderLocusPanelTable(activateTab) {
       ]),
     ]);
     tbody.append(tr);
+  }
+}
+
+function parseBatchTextarea(rawText) {
+  const lines = rawText
+    .split(/\r?\n/)
+    .map((ln) => ln.trim())
+    .filter((ln) => ln && !ln.startsWith("#"));
+  if (!lines.length) throw new Error("Enter at least one curated locus ID or CSV target row.");
+
+  const firstLower = lines[0].toLowerCase();
+  const hasCsvHeader = firstLower.includes(",") && (firstLower.includes("locus") || firstLower.includes("sequence"));
+  if (!hasCsvHeader) {
+    return lines.map((ln) => {
+      const cols = ln.split(",").map((c) => c.trim());
+      if (cols.length === 1) return { id: cols[0], locus: cols[0] };
+      return { id: cols[0], locus: cols[1] || cols[0], tissue: cols[2] || undefined };
+    });
+  }
+
+  const headers = lines[0].split(",").map((h) => h.trim());
+  const out = [];
+  for (let i = 1; i < lines.length; i += 1) {
+    const vals = lines[i].split(",").map((v) => v.trim());
+    const row = {};
+    headers.forEach((h, idx) => {
+      const v = vals[idx] ?? "";
+      if (v === "") return;
+      if (["position", "frame", "tss_position"].includes(h)) {
+        const n = Number(v);
+        if (!Number.isInteger(n)) throw new Error(`Row ${i} ${h} must be an integer: ${v}`);
+        row[h] = n;
+      } else if (h === "require_reversible") {
+        const low = v.toLowerCase();
+        if (["true", "1", "yes"].includes(low)) row[h] = true;
+        else if (["false", "0", "no"].includes(low)) row[h] = false;
+        else throw new Error(`Row ${i} require_reversible must be true/false: ${v}`);
+      } else {
+        row[h] = v;
+      }
+    });
+    if (Object.keys(row).length) out.push(row);
+  }
+  if (!out.length) throw new Error("CSV header found, but no target rows followed.");
+  return out;
+}
+
+function runBrowserBatchTriage(activateTab) {
+  const errBox = document.getElementById("batch-error");
+  const sumBox = document.getElementById("batch-summary");
+  const tbody = document.getElementById("batch-tbody");
+  if (!errBox || !sumBox || !tbody) return;
+  errBox.hidden = true;
+
+  try {
+    const rawTargets = parseBatchTextarea(document.getElementById("batch-input").value);
+    const lociById = Object.fromEntries(STATE.bundle.loci.map((loc) => [loc.id, loc]));
+    const defaultTissue = document.getElementById("batch-tissue").value || null;
+    const defaultRequireReversible = document.getElementById("batch-rev").checked;
+    const report = runBatchTriage({
+      targets: rawTargets,
+      lociById,
+      defaultTissue,
+      defaultRequireReversible,
+      epegMotif: "tevopreQ1",
+    });
+    STATE.lastBatch = { targets: rawTargets, report };
+
+    document.getElementById("batch-match-count").textContent = String(report.summary.total_targets);
+    sumBox.textContent = "";
+    const modSummary = Object.entries(report.summary.counts_by_recommended_modality)
+      .map(([k, v]) => `${k}: ${v}`)
+      .join(" · ");
+    sumBox.append(
+      el("span", { textContent: `Targets: ${report.summary.total_targets}` }),
+      el("span", { textContent: `Reversible required: ${report.summary.reversible_required_count}` }),
+      el("span", { textContent: `Recommended mix: ${modSummary}` })
+    );
+
+    tbody.textContent = "";
+    report.results.forEach((row, idx) => {
+      const origSpec = rawTargets[idx] || {};
+      const modCls =
+        row.recommended_modality === "cbe"
+          ? "cbe"
+          : row.recommended_modality === "cgbe_aybe"
+            ? "cgbe"
+            : row.recommended_modality === "prime_editing"
+              ? "prime"
+              : "";
+      const otherTxt = [
+        `PE: ${row.prime_candidates} (${row.prime_warning_free_candidates} ok${row.silent_helper_count ? `, ${row.silent_helper_count} helpers` : ""})`,
+        row.adar_triplet ? `ADAR: ${row.adar_triplet}` : null,
+        row.crispri_candidates !== null ? `CRISPRi: ${row.crispri_candidates}` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+
+      tbody.append(
+        el("tr", {}, [
+          el("th", { scope: "row" }, [
+            el("div", { textContent: row.id }),
+            el("div", { className: "muted-note", textContent: `${row.tissue}${row.require_reversible ? " · reversible" : ""}` }),
+          ]),
+          el("td", {}, [
+            el("span", { className: `badge ${modCls}`, textContent: row.recommended_modality }),
+            el("div", { className: "muted-note", textContent: `${row.top_delivery_vehicle} (${row.top_delivery_tier.replaceAll("_", " ")})` }),
+          ]),
+          el("td", {
+            textContent: `${row.chemistry} · ${row.base_editor_candidates} (${row.zero_bystander_candidates} zero-bys)`,
+          }),
+          el("td", { textContent: otherTxt }),
+          el("td", {}, [
+            el("div", { className: "muted-note", style: "margin-bottom: 6px;", textContent: row.key_bottleneck }),
+            el("button", {
+              type: "button",
+              className: "locus-jump-btn",
+              textContent: "Inspect →",
+              onClick: () => {
+                activateTab(document.getElementById("tab-workbench"), true);
+                if (row.locus) {
+                  loadLocusIntoWorkbench(row.locus);
+                } else if (origSpec.sequence) {
+                  document.getElementById("locus-select").value = "";
+                  STATE.activeLocus = null;
+                  document.getElementById("locus-meta-banner").hidden = true;
+                  document.getElementById("seq-input").value = origSpec.sequence;
+                  document.getElementById("pos-input").value = String(origSpec.position);
+                  document.getElementById("alt-input").value = origSpec.alt ?? "";
+                  document.getElementById("frame-select").value = origSpec.frame !== undefined ? String(origSpec.frame) : "";
+                  document.getElementById("coding-strand-select").value = origSpec.coding_strand || "+";
+                  document.getElementById("mode-select").value = "base_editing";
+                  syncModeFields();
+                }
+                document.getElementById("strat-tissue").value = row.tissue;
+                document.getElementById("strat-rev").checked = row.require_reversible;
+                runWorkbench();
+              },
+            }),
+          ]),
+        ])
+      );
+    });
+  } catch (err) {
+    errBox.textContent = err.message;
+    errBox.hidden = false;
   }
 }
 
@@ -1530,6 +1710,58 @@ async function init() {
     document.getElementById(id).addEventListener("input", renderCatalog);
     document.getElementById(id).addEventListener("change", renderCatalog);
   }
+  document.getElementById("cat-export-csv").addEventListener("click", () => {
+    const matches = STATE.lastCatalogMatches || [];
+    downloadCsv(
+      "base-editing-hub-evidence-catalog.csv",
+      ["id", "tranche", "title", "stage", "model", "target_tissue", "source_report", "pmid", "recorded_unit_counts", "functional_scope", "limits", "source_url"],
+      matches.map((s) => [
+        s.id,
+        s._tranche,
+        s.title,
+        s.stage,
+        s.model,
+        s.target_tissue,
+        s.source_report,
+        s.pmid || "",
+        s.recorded_unit_counts ?? "",
+        s.functional_scope,
+        s.limits,
+        s.source_url,
+      ])
+    );
+  });
+
+  document.getElementById("batch-load-demo").addEventListener("click", () => {
+    document.getElementById("batch-input").value = DEMO_BATCH_CSV;
+    document.getElementById("batch-tissue").value = "";
+    document.getElementById("batch-rev").checked = false;
+    runBrowserBatchTriage(activateTab);
+  });
+  document.getElementById("batch-run-btn").addEventListener("click", () => runBrowserBatchTriage(activateTab));
+  document.getElementById("batch-copy-cli").addEventListener("click", (ev) => {
+    const tis = document.getElementById("batch-tissue").value;
+    const rev = document.getElementById("batch-rev").checked;
+    const cmd = `basehub batch-analyze --input examples/batch_targets_demo.json${tis ? ` --tissue ${tis}` : ""}${rev ? " --require-reversible" : ""}`;
+    copyWithFeedback(ev.currentTarget, cmd);
+  });
+  document.getElementById("batch-export-json").addEventListener("click", () => {
+    downloadJson("base-editing-hub-batch-triage.json", STATE.lastBatch?.report);
+  });
+  document.getElementById("batch-export-csv").addEventListener("click", () => {
+    const rows = STATE.lastBatch?.report?.results || [];
+    downloadCsv(
+      "base-editing-hub-batch-triage.csv",
+      ["id", "locus", "tissue", "require_reversible", "chemistry", "recommended_modality", "top_delivery_vehicle", "top_delivery_tier", "sequence_fit_tier", "base_editor_candidates", "zero_bystander_candidates", "best_base_editor", "best_base_protospacer", "best_base_pam", "prime_candidates", "prime_warning_free_candidates", "silent_helper_count", "adar_triplet", "crispri_candidates", "key_bottleneck"],
+      rows.map((r) => [
+        r.id, r.locus || "", r.tissue, r.require_reversible, r.chemistry, r.recommended_modality,
+        r.top_delivery_vehicle, r.top_delivery_tier, r.sequence_fit_tier, r.base_editor_candidates,
+        r.zero_bystander_candidates, r.best_base_editor || "", r.best_base_protospacer || "", r.best_base_pam || "",
+        r.prime_candidates, r.prime_warning_free_candidates, r.silent_helper_count, r.adar_triplet || "",
+        r.crispri_candidates ?? "", r.key_bottleneck,
+      ])
+    );
+  });
 
   window.addEventListener("hashchange", () => applyHashState(activateTab));
 
@@ -1544,6 +1776,8 @@ async function init() {
   renderCatalog();
   renderApplications(activateTab);
   renderLocusPanelTable(activateTab);
+  document.getElementById("batch-input").value = DEMO_BATCH_CSV;
+  runBrowserBatchTriage(activateTab);
 }
 
 init().catch((err) => {

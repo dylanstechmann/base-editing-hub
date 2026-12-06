@@ -8,6 +8,7 @@ import subprocess
 import unittest
 from pathlib import Path
 
+from baseevidence.batch import load_batch_targets, run_batch_triage
 from baseevidence.delivery import compare_delivery
 from baseevidence.mosaicism import simulate_mosaicism
 from baseevidence.multiplex import simulate_multiplex
@@ -137,7 +138,10 @@ process.stdout.write(JSON.stringify(out));
         tasks["adar"] = {"fn": "analyzeAdarRna", "args": {"sequence": adar_seq, "position": 17, "duplexHalfWindow": 10, "frame": 0}}
         py_results["adar"] = analyze_adar_rna(adar_seq, position=17, duplex_half_window=10, frame=0)
 
-        ot_ref = "TTTGCTCGATGCTGCTGCTGCTGTGGAAAAAACTCGATGCTGCTGCTGCTGAGGAAAAACCTCAGCAGCAGCAGCATCGAGCTTT"
+        ot_ref = (
+            "TTTGCTCGATGCTGCTGCTGCTGTGGAAAAAACTCGATGCTGCTGCTGCTGAGGAAAAA"
+            "GCTCGATGCTGCTGCTGCAATGGAAAAACCTCAGCAGCAGCAGCATCGAGCTTT"
+        )
         tasks["ot"] = {"fn": "scanOfftargets", "args": {"protospacer": "GCTCGATGCTGCTGCTGCTG", "references": {"r1": ot_ref}, "pam": "NGG", "maxMismatches": 3}}
         py_results["ot"] = scan_offtargets("GCTCGATGCTGCTGCTGCTG", references={"r1": ot_ref}, pam="NGG", max_mismatches=3)
 
@@ -172,6 +176,11 @@ process.stdout.write(JSON.stringify(out));
             tasks[skey] = {"fn": "recommendStrategy", "args": {"locus": loc_by_id[lid], "tissue": tis, "requireReversible": rev}}
             py_results[skey] = recommend_strategy(locus_id=lid, tissue=tis, require_reversible=rev)
 
+        # Batch multi-target triage parity on examples/batch_targets_demo.json
+        demo_targets = load_batch_targets(REPO_ROOT / "examples" / "batch_targets_demo.json")
+        tasks["batch"] = {"fn": "runBatchTriage", "args": {"targets": demo_targets, "lociById": loc_by_id}}
+        py_results["batch"] = run_batch_triage(demo_targets)
+
         js_results = self._run_js(tasks)
 
         for key, py_res in py_results.items():
@@ -197,6 +206,10 @@ process.stdout.write(JSON.stringify(out));
                 self.assertEqual(js_res["bystander_count"], py_res["bystander_count"], key)
             elif key == "ot":
                 self.assertEqual(js_res["hits"], py_res["hits"])
+                self.assertEqual(js_res["summary"], py_res["summary"])
+            elif key == "batch":
+                self.assertEqual(js_res["summary"], py_res["summary"])
+                self.assertEqual(js_res["results"], py_res["results"])
             elif key == "mos":
                 self.assertEqual(js_res["cell_fractions"], py_res["cell_fractions"])
                 self.assertEqual(js_res["bulk_metrics"], py_res["bulk_metrics"])

@@ -251,7 +251,7 @@
               <div class="stage-header">
                 <div>
                   <h3 class="card-title">Local Off-Target Mismatch Check</h3>
-                  <p class="muted-note">Scans the active protospacer against all 21 curated Ensembl benchmark windows (or pasted DNA) for PAM-matched sites within ≤4 mismatches. Local check only — not whole-genome Cas-OFFinder.</p>
+                  <p class="muted-note">Scans the active protospacer against all 21 curated Ensembl benchmark windows (or pasted DNA) within ≤4 mismatches, reporting Hsu et al. (2013) MIT position-weighted scores and window 4–8 A/C base-editor hazards. Local check only — not whole-genome Cas-OFFinder.</p>
                 </div>
               </div>
               <div class="control-row compact-fields">
@@ -541,6 +541,9 @@
                   <option value="all">All 11 domains</option>
                 </select>
               </div>
+              <div class="action-bar" style="align-self: flex-end;">
+                <button type="button" id="cat-export-csv" class="subtle-btn">Export CSV</button>
+              </div>
             </div>
           </div>
 
@@ -621,6 +624,68 @@
                   </tr>
                 </thead>
                 <tbody id="panel-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card table-card">
+            <div style="padding: 18px 20px 12px;">
+              <div class="stage-header" style="margin-bottom: 12px;">
+                <div>
+                  <h3 class="card-title">Batch Multi-Target Strategy Triage</h3>
+                  <p class="muted-note">Live client-side equivalent of <code>basehub batch-analyze</code>. Paste curated locus IDs (one per line) or CSV rows with custom DNA sequences to rank editing modalities and delivery barriers in one pass.</p>
+                </div>
+                <div class="action-bar">
+                  <button type="button" id="batch-load-demo" class="subtle-btn">Load 6-Target Demo</button>
+                  <button type="button" id="batch-copy-cli" class="subtle-btn">Copy CLI</button>
+                  <button type="button" id="batch-export-csv" class="subtle-btn">Export CSV</button>
+                  <button type="button" id="batch-export-json" class="subtle-btn">Export JSON</button>
+                </div>
+              </div>
+
+              <div class="control-row">
+                <div class="field grow-3">
+                  <label for="batch-input">Target List (CSV with header <code>id,locus,sequence,position,alt,frame,coding_strand,tissue,require_reversible</code> or one locus ID per line)</label>
+                  <textarea id="batch-input" rows="5" spellcheck="false" autocomplete="off"></textarea>
+                </div>
+              </div>
+
+              <div class="control-row compact-fields" style="align-items: flex-end;">
+                <div class="field">
+                  <label for="batch-tissue">Default Target Tissue</label>
+                  <select id="batch-tissue"></select>
+                </div>
+                <div class="field">
+                  <label for="batch-rev">Default Reversibility</label>
+                  <label class="chip-label" style="padding: 6px 0;">
+                    <input type="checkbox" id="batch-rev" />
+                    <span>Require reversible by default</span>
+                  </label>
+                </div>
+                <div class="action-bar">
+                  <button type="button" id="batch-run-btn" class="primary-btn" style="margin-top: 0;">Run Batch Triage</button>
+                </div>
+              </div>
+
+              <div id="batch-error" class="alert-error" role="alert" style="margin-top: 10px;" hidden></div>
+              <div id="batch-summary" class="summary-strip" style="margin-top: 12px; margin-bottom: 0;"></div>
+            </div>
+
+            <div tabindex="0" role="region" aria-labelledby="batch-table-caption" class="table-wrapper">
+              <table id="batch-table" class="batch-triage-table">
+                <caption id="batch-table-caption">
+                  Batch Strategy Triage Results (<span id="batch-match-count">0</span> targets)
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Target &amp; Tissue</th>
+                    <th scope="col">Recommended &amp; Delivery</th>
+                    <th scope="col">Chem &amp; BE (0-bys)</th>
+                    <th scope="col">Prime / ADAR / CRISPRi</th>
+                    <th scope="col">Bottleneck &amp; Action</th>
+                  </tr>
+                </thead>
+                <tbody id="batch-tbody"></tbody>
               </table>
             </div>
           </div>

@@ -883,6 +883,28 @@ export function analyzePromoterCrispriA({
   };
 }
 
+const MIT_MISMATCH_WEIGHTS_20 = [
+  0.0, 0.0, 0.014, 0.0, 0.0,
+  0.395, 0.317, 0.0, 0.389, 0.079,
+  0.445, 0.508, 0.613, 0.851, 0.732,
+  0.828, 0.615, 0.804, 0.685, 0.583,
+];
+
+export function computeMitScore(mismatchPositions1Based, spacerLength) {
+  const m = mismatchPositions1Based.length;
+  if (m === 0) return 1.0;
+  let prod = 1.0;
+  for (const pos of mismatchPositions1Based) {
+    const idx20 = Math.max(0, Math.min(19, 20 - (spacerLength - pos + 1)));
+    prod *= 1.0 - MIT_MISMATCH_WEIGHTS_20[idx20];
+  }
+  if (m === 1) return roundTo(prod, 6);
+  const meanDist = (mismatchPositions1Based[m - 1] - mismatchPositions1Based[0]) / (m - 1);
+  const damping = 1.0 / (((19.0 - Math.min(19.0, meanDist)) / 19.0) * 4.0 + 1.0);
+  const density = 1.0 / (m * m);
+  return roundTo(prod * damping * density, 6);
+}
+
 export function scanOfftargets({ protospacer, references, pam = "NGG", maxMismatches = 4, seedLength = 8 }) {
   const spacer = normalizeDna(protospacer);
   const pamClean = pam.trim().toUpperCase();
@@ -914,6 +936,8 @@ export function scanOfftargets({ protospacer, references, pam = "NGG", maxMismat
         const fwdSpan = strand === "+" ? [pStart + 1, pEnd] : [refLen - pEnd + 1, refLen - pStart];
         const pamSpan = strand === "+" ? [pEnd + 1, pEnd + pamLen] : [refLen - (pEnd + pamLen) + 1, refLen - pEnd];
         const align = [...siteSeq].map((ch, idx) => (ch === spacer[idx] ? "." : ch)).join("");
+        const mitScore = computeMitScore(mmPos, pLen);
+        const winSlice = siteSeq.slice(3, 8);
         hits.push({
           reference: refName,
           strand,
@@ -926,6 +950,9 @@ export function scanOfftargets({ protospacer, references, pam = "NGG", maxMismat
           seed_mismatches: seedMm,
           distal_mismatches: totalMm - seedMm,
           mismatch_positions: mmPos,
+          mit_score: mitScore,
+          window_4_8_has_a: winSlice.includes("A"),
+          window_4_8_has_c: winSlice.includes("C"),
           risk_tier: riskTier,
         });
       }
@@ -934,11 +961,26 @@ export function scanOfftargets({ protospacer, references, pam = "NGG", maxMismat
 
   hits.sort((a, b) => {
     if (a.total_mismatches !== b.total_mismatches) return a.total_mismatches - b.total_mismatches;
+    if (a.mit_score !== b.mit_score) return b.mit_score - a.mit_score;
     if (a.seed_mismatches !== b.seed_mismatches) return a.seed_mismatches - b.seed_mismatches;
     if (a.reference !== b.reference) return a.reference < b.reference ? -1 : 1;
     if (a.forward_span[0] !== b.forward_span[0]) return a.forward_span[0] - b.forward_span[0];
     return a.strand < b.strand ? -1 : 1;
   });
+
+  let offtargetMitSum = 0;
+  let winACount = 0;
+  let winCCount = 0;
+  const tierCounts = {};
+  for (const h of hits) {
+    tierCounts[h.risk_tier] = (tierCounts[h.risk_tier] || 0) + 1;
+    if (h.total_mismatches > 0) {
+      offtargetMitSum += h.mit_score;
+      if (h.window_4_8_has_a) winACount += 1;
+      if (h.window_4_8_has_c) winCCount += 1;
+    }
+  }
+  const localSpec = roundTo(100.0 / (1.0 + offtargetMitSum), 2);
 
   return {
     schema_id: "baseevidence-offtarget-scan/1",
@@ -946,7 +988,13 @@ export function scanOfftargets({ protospacer, references, pam = "NGG", maxMismat
     protospacer: spacer,
     pam_pattern: pamClean,
     hits,
-    summary: { total_hits: hits.length },
+    summary: {
+      total_hits: hits.length,
+      local_specificity_score: localSpec,
+      offtarget_hits_with_window_a: winACount,
+      offtarget_hits_with_window_c: winCCount,
+      counts_by_risk_tier: Object.fromEntries(Object.entries(tierCounts).sort(([a], [b]) => (a < b ? -1 : 1))),
+    },
   };
 }
 
@@ -1611,5 +1659,173 @@ export function recommendStrategy({
     top_delivery_tier: top.top_delivery_tier,
     key_bottleneck: bottleneck,
     ranked_options: options,
+  };
+}
+
+export function runBatchTriage({
+  targets,
+  lociById = {},
+  defaultTissue = null,
+  defaultRequireReversible = false,
+  epegMotif = "tevopreQ1",
+}) {
+  if (!Array.isArray(targets) || !targets.length) {
+    throw new Error("targets must be a non-empty list");
+  }
+  if (defaultTissue !== null && defaultTissue !== undefined && !DELIVERY_TISSUES[defaultTissue]) {
+    throw new Error(`Unknown defaultTissue: ${defaultTissue}`);
+  }
+
+  const results = [];
+  const countsByMod = {};
+  const countsByTier = {};
+  let revCount = 0;
+
+  targets.forEach((spec, i) => {
+    const idx = i + 1;
+    if (!spec || typeof spec !== "object") throw new Error(`Batch target #${idx} must be an object`);
+    const locusId = typeof spec.locus === "string" && spec.locus.trim() ? spec.locus.trim() : null;
+    const rowId = String(spec.id || locusId || `target_${idx}`).trim();
+    const rowRev =
+      spec.require_reversible === undefined || spec.require_reversible === null || spec.require_reversible === ""
+        ? Boolean(defaultRequireReversible)
+        : Boolean(spec.require_reversible);
+    if (rowRev) revCount += 1;
+    const rowTissue = typeof spec.tissue === "string" && spec.tissue.trim() ? spec.tissue.trim() : null;
+
+    let loc = null;
+    let seqVal; let posVal; let altVal; let frameVal; let csVal; let tssVal; let gsVal; let tissueVal;
+    if (locusId) {
+      loc = lociById[locusId];
+      if (!loc) throw new Error(`Unknown curated locus '${locusId}'`);
+      seqVal = spec.sequence !== undefined && spec.sequence !== null ? spec.sequence : loc.starting_sequence;
+      posVal = spec.position !== undefined && spec.position !== null ? Number(spec.position) : loc.position;
+      altVal = spec.alt !== undefined && spec.alt !== null ? spec.alt : loc.target_alt;
+      frameVal = spec.frame !== undefined && spec.frame !== null ? Number(spec.frame) : (loc.frame ?? null);
+      csVal = spec.coding_strand || loc.coding_strand || "+";
+      tssVal = spec.tss_position !== undefined && spec.tss_position !== null ? Number(spec.tss_position) : (loc.tss_position ?? null);
+      gsVal = spec.gene_strand || loc.gene_strand || "+";
+      tissueVal = rowTissue || defaultTissue || inferDefaultTissue(loc);
+    } else {
+      seqVal = spec.sequence;
+      posVal = spec.position !== undefined && spec.position !== null ? Number(spec.position) : null;
+      altVal = spec.alt;
+      if (seqVal === undefined || seqVal === null || posVal === null || altVal === undefined || altVal === null) {
+        throw new Error(`Target '${rowId}' must declare either 'locus' or all of 'sequence', 'position', and 'alt'`);
+      }
+      frameVal = spec.frame !== undefined && spec.frame !== null && spec.frame !== "" ? Number(spec.frame) : null;
+      csVal = spec.coding_strand || "+";
+      tssVal = spec.tss_position !== undefined && spec.tss_position !== null && spec.tss_position !== "" ? Number(spec.tss_position) : null;
+      gsVal = spec.gene_strand || "+";
+      tissueVal = rowTissue || defaultTissue || "ex_vivo_cells";
+    }
+
+    const strat = recommendStrategy({
+      locus: loc,
+      sequence: seqVal,
+      position: posVal,
+      alt: altVal,
+      frame: frameVal,
+      codingStrand: csVal,
+      tssPosition: tssVal,
+      geneStrand: gsVal,
+      tissue: tissueVal,
+      requireReversible: rowRev,
+      epegMotif,
+    });
+    const topOpt = strat.ranked_options[0];
+
+    const isSingleAlt = String(altVal).trim().length === 1;
+    let chemistry = "indel";
+    let beTotal = 0;
+    let beZero = 0;
+    let bestBeEditor = null;
+    let bestBeProto = null;
+    let bestBePam = null;
+    if (isSingleAlt) {
+      const siteRep = analyzeSite({ sequence: seqVal, position: posVal, alt: altVal, frame: frameVal, codingStrand: csVal });
+      chemistry = siteRep.chemistry;
+      beTotal = siteRep.summary.total_candidates;
+      beZero = siteRep.summary.zero_bystander_candidates;
+      if (siteRep.candidates.length) {
+        bestBeEditor = siteRep.candidates[0].editor;
+        bestBeProto = siteRep.candidates[0].protospacer;
+        bestBePam = siteRep.candidates[0].pam;
+      }
+    }
+
+    const primeRep = analyzePrimeSite({
+      sequence: seqVal,
+      position: posVal,
+      alt: altVal,
+      epegMotif,
+      frame: frameVal,
+      codingStrand: csVal,
+    });
+    const peTotal = primeRep.summary.total_candidates;
+    const peClean = primeRep.summary.warning_free_candidates;
+    const silentHelpers = primeRep.candidates.length ? (primeRep.candidates[0].silent_helper_mutations || []).length : 0;
+
+    const cleanSeq = String(seqVal).replace(/\s+/g, "").toUpperCase();
+    const refBase = cleanSeq[posVal - 1];
+    let adarTriplet = null;
+    if (isSingleAlt && ((csVal === "+" && refBase === "A") || (csVal === "-" && refBase === "T"))) {
+      const adarRep = analyzeAdarRna({ sequence: seqVal, position: posVal, frame: frameVal, codingStrand: csVal, shieldBystanders: true });
+      adarTriplet = adarRep.triplet_context;
+    }
+
+    let crispriCount = null;
+    if (tssVal !== null && tssVal !== undefined) {
+      const promRep = analyzePromoterCrispriA({ sequence: seqVal, tssPosition: tssVal, mode: "crispri", geneStrand: gsVal });
+      crispriCount = promRep.summary.total_candidates;
+    }
+
+    const recMod = strat.recommended_modality;
+    const delivTier = strat.top_delivery_tier;
+    countsByMod[recMod] = (countsByMod[recMod] || 0) + 1;
+    countsByTier[delivTier] = (countsByTier[delivTier] || 0) + 1;
+
+    results.push({
+      id: rowId,
+      locus: locusId,
+      tissue: tissueVal,
+      require_reversible: rowRev,
+      chemistry,
+      recommended_modality: recMod,
+      recommended_modality_name: strat.recommended_modality_name,
+      top_delivery_vehicle: strat.top_delivery_vehicle,
+      top_delivery_vehicle_name: topOpt.top_delivery_vehicle_name,
+      top_delivery_tier: delivTier,
+      sequence_fit_tier: topOpt.sequence_fit_tier,
+      base_editor_candidates: beTotal,
+      zero_bystander_candidates: beZero,
+      best_base_editor: bestBeEditor,
+      best_base_protospacer: bestBeProto,
+      best_base_pam: bestBePam,
+      prime_candidates: peTotal,
+      prime_warning_free_candidates: peClean,
+      silent_helper_count: silentHelpers,
+      adar_triplet: adarTriplet,
+      crispri_candidates: crispriCount,
+      key_bottleneck: strat.key_bottleneck,
+    });
+  });
+
+  return {
+    schema_id: "baseevidence-batch-triage/1",
+    in_silico_and_literature_only: true,
+    inputs: {
+      target_count: results.length,
+      default_tissue: defaultTissue,
+      default_require_reversible: Boolean(defaultRequireReversible),
+      epeg_motif: epegMotif,
+    },
+    summary: {
+      total_targets: results.length,
+      reversible_required_count: revCount,
+      counts_by_recommended_modality: Object.fromEntries(Object.entries(countsByMod).sort(([a], [b]) => (a < b ? -1 : 1))),
+      counts_by_delivery_tier: Object.fromEntries(Object.entries(countsByTier).sort(([a], [b]) => (a < b ? -1 : 1))),
+    },
+    results,
   };
 }

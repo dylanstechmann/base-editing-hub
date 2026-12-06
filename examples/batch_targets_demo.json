@@ -1,0 +1,37 @@
+{
+  "description": "Six-target multi-modality demo batch for basehub batch-analyze (ABE liver, reversible iris, CGBE/Prime achondroplasia, Prime 3-bp insertion, ADAR RNA Hurler, and IRGSP-1.0 rice CBE).",
+  "targets": [
+    {
+      "id": "pcsk9-liver-abe",
+      "locus": "pcsk9-exon1-splice",
+      "tissue": "liver"
+    },
+    {
+      "id": "herc2-iris-reversible",
+      "locus": "herc2-rs12913832",
+      "tissue": "iris_stroma",
+      "require_reversible": true
+    },
+    {
+      "id": "fgfr3-achondroplasia-cgbe",
+      "locus": "fgfr3-g380r-cgbe",
+      "tissue": "ex_vivo_cells"
+    },
+    {
+      "id": "cftr-f508del-insertion",
+      "locus": "cftr-f508del-prime",
+      "tissue": "ex_vivo_cells"
+    },
+    {
+      "id": "idua-w402x-rna-adar",
+      "locus": "idua-w402x-adar",
+      "tissue": "ex_vivo_cells",
+      "require_reversible": true
+    },
+    {
+      "id": "rice-osals-herbicide-cbe",
+      "locus": "osals-p171-cbe",
+      "tissue": "plant_protoplast"
+    }
+  ]
+}

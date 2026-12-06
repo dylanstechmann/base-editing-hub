@@ -2,7 +2,7 @@
 
 How CRISPR base editors locate a target nucleotide in double-stranded DNA, why neighboring bases get co-edited, and how sequence-level analysis connects to cell-level outcome accounting.
 
-This reference pairs directly with the `baseevidence analyze-site` and `baseevidence audit-count-coverage` CLI commands.
+This reference pairs directly with the `basehub analyze-site`, `basehub analyze-prime`, `basehub scan-offtargets`, `basehub recommend-strategy`, `basehub batch-analyze`, and `baseevidence audit-count-coverage` CLI commands.
 
 ---
 
@@ -31,7 +31,8 @@ Given a desired change declared on the **reference forward (`+`) strand**:
 | `G → A` | **CBE** (`C → U → T` on opposite strand) | `C` on reverse (`-`) strand | **Reverse (`-`) strand** (PAM is 3' on `-`, i.e., reverse-complement PAM upstream on `+`) |
 | `A → G` | **ABE** (`A → I → G`) | `A` on forward (`+`) strand | **Forward (`+`) strand** (PAM is 3' / downstream of the target) |
 | `T → C` | **ABE** (`A → I → G` on opposite strand) | `A` on reverse (`-`) strand | **Reverse (`-`) strand** (PAM is 3' on `-`, i.e., reverse-complement PAM upstream on `+`) |
-| Transversions (`A↔T`, `A↔C`, `C↔G`, `G↔T`) | **Prime Editing** (or CGBE/AYBE for select C→G / A→Y) | Template-encoded RT synthesis (PE) or glycosylase excision | Depends on PE pegRNA PBS/RTT geometry |
+| `C → G` / `G → C` | **OPTI-CGBE** (motif-matched) or **Prime Editing** | `C` on `+` (`C→G`) or `-` (`G→C`) strand | Same strand as CBE; `TCW`/`WCW` favors `OPTI-CGBE (YE1)`, `CCN` favors `hA3G-OPTI-CGBE` (Yuan et al., 2021) |
+| Other transversions (`A↔T`, `A↔C`, `G↔T`) & small indels | **Prime Editing** (`epegRNA` + `PEmax`/silent PAM/MMR helpers) | Template-encoded RT synthesis | Depends on pegRNA PBS/RTT geometry and optional PE3/PE3b secondary nick |
 
 ---
 
@@ -47,6 +48,7 @@ Relaxed-PAM Cas9 variants dramatically expand how many target sites have a PAM a
 | **SpG** (Walton et al., 2020) | `NGN` | 20 nt | **4–8** | Targets ~4× more loci than `NGG` with moderate specificity trade-off |
 | **SpRY** (Walton et al., 2020) | `NRN` (prefers), `NYN` (lower) | 20 nt | **4–8** | Near-PAMless; highest off-target screening burden and self-editing risk in plasmid delivery |
 | **SaCas9** | `NNGRRT` | 21 nt | **4–12** (broader window) | Smaller Cas (~3.2 kb) fits single AAV more easily, but stricter PAM and wider bystander window |
+| **SpCas9 / SpG OPTI-CGBE** | `NGG` / `NGN` | 20 nt | **4–7** | Engineered `YE1`/UNG `C→G` transversion editors (`TCW`/`WCW` & `CCN` motif scoring; Yuan et al., 2021) |
 
 *IUPAC nucleotide codes: `N` = A/C/G/T, `R` = A/G, `Y` = C/T.*
 
@@ -68,7 +70,7 @@ Any other editable base of the same chemistry (`C` for CBE, `A` for ABE) sitting
 Evaluating editing precision requires separating four distinct unintended-edit classes:
 
 1. **On-target bystanders & indels** — unwanted edits within or adjacent to the intended protospacer.
-2. **Cas-dependent DNA off-targets** — editing at genomic loci with 1–5 mismatches to the spacer sequence.
+2. **Cas-dependent DNA off-targets** — editing at genomic loci with 1–5 mismatches to the spacer sequence. `basehub scan-offtargets` scores PAM-matched local hits with Hsu et al. (*Nat Biotechnol* 2013) MIT position weights (`mit_score` + guide-level `local_specificity_score`) and flags whether each off-target site carries editable `A`/`C` nucleotides inside canonical window positions `4–8` (explicitly bounded to supplied references — not a replacement for genome-wide Cas-OFFinder or CHANGE-seq).
 3. **Cas-independent DNA off-targets** — stochastic deamination of transient ssDNA across the genome (transcription bubbles, replication forks), measured by unbiased assays such as GOTI or whole-genome sequencing of clones.
 4. **RNA off-targets** — transcriptome-wide `C→U` or `A→I` deamination by the deaminase domain, independent of guide targeting (Grünewald et al., *Nature* 2019).
 
@@ -87,17 +89,16 @@ A 60% conditional edit rate among reached cells (`300 / 500`) with 50% delivery 
 
 ---
 
-## 6. Inspecting a Site with `baseevidence analyze-site`
+## 6. Inspecting Single & Batch Targets with `basehub`
 
 ```sh
-PYTHONPATH=src python3 -m baseevidence.cli analyze-site \
-  --sequence GCTAGCTAGCTAGCACGTAGCTAGCTAGGTGGCTAG \
-  --position 15 \
-  --alt G \
-  --editors spcas9_ngg spcas9_abe8e_y149v spg_ngn
+basehub analyze-site --locus fgfr3-g380r-cgbe
+basehub analyze-prime --locus hbb-e6v-rs334 --epeg-motif tevopreQ1
+basehub recommend-strategy --locus pcsk9-exon1-splice --tissue liver
+basehub batch-analyze --input examples/batch_targets_demo.json --csv-out artifacts/batch.csv
 ```
 
-This reports:
-- The chemistry class (`ABE`, `CBE`, or `transversion` / prime-editing candidate) and required strand,
+These report:
+- The chemistry class (`ABE`, `CBE`, `CGBE` with `TCW`/`WCW`/`CCN` motif scoring, `transversion`, or `indel`) and required strand,
 - Every candidate protospacer/PAM placing the target nucleotide inside each selected editor's window,
-- The exact window position (e.g., pos 5 of 20), PAM sequence, and exact coordinates of any bystander `A`s or `C`s inside the window (plus codon impact if `--frame` is supplied).
+- Exact coordinates and `+`/`-` coding-strand codon consequences of any window bystanders (or Prime `epegRNA` linkers and silent PAM/MMR helper co-edits), plus MIT local off-target scoring and tissue-delivery triage.

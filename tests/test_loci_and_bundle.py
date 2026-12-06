@@ -45,6 +45,7 @@ class LociAndBundleChecks(unittest.TestCase):
             (["compare-panel", "--json"], "rows"),
             (["compare-delivery", "--modality", "abe", "--tissue", "liver", "--json"], "routes"),
             (["recommend-strategy", "--locus", "fgfr3-g380r-cgbe", "--json"], "ranked_options"),
+            (["batch-analyze", "--input", str(REPO_ROOT / "examples" / "batch_targets_demo.json"), "--json"], "results"),
             (["analyze-site", "--locus", "col7a1-c5047c-t"], "candidates"),
             (["analyze-site", "--locus", "osals-p171-cbe"], "candidates"),
             (["analyze-prime", "--locus", "cftr-f508del-prime", "--epeg-motif", "tevopreQ1"], "candidates"),

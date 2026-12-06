@@ -1,6 +1,6 @@
 import unittest
 
-from baseevidence.offtarget_scanner import scan_offtargets
+from baseevidence.offtarget_scanner import compute_mit_score, scan_offtargets
 
 
 class OfftargetScannerChecks(unittest.TestCase):
@@ -41,6 +41,32 @@ class OfftargetScannerChecks(unittest.TestCase):
         self.assertEqual(seed_mm["seed_mismatches"], 2)
         self.assertEqual(seed_mm["mismatch_positions"], [19, 20])
         self.assertEqual(seed_mm["risk_tier"], "low_risk_seed_disrupted")
+
+        # MIT position-weighted scoring monotonicity and BE window flags
+        self.assertEqual(exact[0]["mit_score"], 1.0)
+        self.assertEqual(distal["mit_score"], 1.0)  # pos 1 weight is 0.0 in Hsu et al. 2013
+        self.assertLess(seed_mm["mit_score"], 0.05)
+        self.assertGreater(distal["mit_score"], seed_mm["mit_score"])
+        self.assertTrue(distal["window_4_8_has_a"])  # G-C-T-C-G-A-T-G -> pos 4..8 is CGATG (has C & A)
+        self.assertTrue(distal["window_4_8_has_c"])
+        self.assertGreater(report["summary"]["local_specificity_score"], 0.0)
+        self.assertLess(report["summary"]["local_specificity_score"], 100.0)
+        self.assertEqual(report["summary"]["offtarget_hits_with_window_a"], 2)
+        self.assertEqual(report["summary"]["offtarget_hits_with_window_c"], 2)
+
+    def test_mit_score_seed_vs_distal_and_spacing_damping(self):
+        # Single PAM-distal mismatch (pos 3) scores much higher than PAM-proximal seed mismatch (pos 14)
+        self.assertGreater(compute_mit_score([3], 20), compute_mit_score([14], 20))
+        # Spaced double mismatches (pos 1, 18) score higher than adjacent clustered mismatches (pos 17, 18)
+        self.assertGreater(compute_mit_score([1, 18], 20), compute_mit_score([17, 18], 20))
+        # Window 4-8 without any A (TGGGG inside positions 4..8) flags window_4_8_has_a=False
+        spacer_no_a = "GGTTGGGGTGGGGTTGGGGG"
+        ref = "TTT" + "AGTTGGGGTGGGGTTGGGGGAGG" + "TTT"
+        rep = scan_offtargets(spacer_no_a, references={"r": ref}, pam="NGG", max_mismatches=2)
+        self.assertEqual(len(rep["hits"]), 1)
+        self.assertFalse(rep["hits"][0]["window_4_8_has_a"])
+        self.assertFalse(rep["hits"][0]["window_4_8_has_c"])
+        self.assertEqual(rep["summary"]["offtarget_hits_with_window_a"], 0)
 
     def test_validation(self):
         with self.assertRaises(ValueError):
