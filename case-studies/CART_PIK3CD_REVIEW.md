@@ -6,7 +6,7 @@ text](https://pmc.ncbi.nlm.nih.gov/articles/PMC12948676/) (open access as
 indexed by Europe PMC), retrieved via the [Europe PMC fullTextXML
 endpoint](https://www.ebi.ac.uk/europepmc/webservices/rest/PMC12948676/fullTextXML)
 and recorded in the [retrieval
-receipt](data/cart_pik3cd_fulltext_receipt.json), which binds the retained
+receipt](../data/cart_pik3cd_fulltext_receipt.json), which binds the retained
 response bytes by `response_sha256`. It supersedes this catalog's earlier
 abstract-only access for this card. Guide sequences, effector-to-target
 ratios and cell-dose values are omitted per this catalog's charter.

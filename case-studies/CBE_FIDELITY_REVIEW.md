@@ -6,7 +6,7 @@ text](https://pmc.ncbi.nlm.nih.gov/articles/PMC7335424/), retrieved via the
 [Europe PMC fullTextXML
 endpoint](https://www.ebi.ac.uk/europepmc/webservices/rest/PMC7335424/fullTextXML)
 and recorded in the [retrieval
-receipt](data/cbe_fidelity_fulltext_receipt.json), which binds the retained
+receipt](../data/cbe_fidelity_fulltext_receipt.json), which binds the retained
 response bytes by `response_sha256`. It supersedes this catalog's earlier
 article-page access for this card. Supplementary figures were referenced in
 the manuscript but not separately acquired.

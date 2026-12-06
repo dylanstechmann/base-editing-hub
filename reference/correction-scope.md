@@ -1,0 +1,115 @@
+# Correction-Direction Scope: Monogenic Repair, Aging, Cancer, and Pigmentation
+
+This note maps several recurring genome-editing goals — monogenic disease
+correction, cancer research models, distributed aging mutations, and
+pigmentation/appearance traits — onto the base-editing chemistry classes and
+primary-literature stages cataloged in [`../data/studies.json`](../data/studies.json).
+
+*Accompanies `baseevidence correction-class` and `baseevidence analyze-site`.
+This is an in-silico and literature-scope reference, not a wet-lab or clinical
+protocol.*
+
+---
+
+## 1. Chemistry-Direction Classification
+
+Classical DNA base editors catalyze specific transition directions:
+- **CBE** performs `C·G → T·A` (`C→T` on the forward strand, or `G→A` by editing the complementary `C` on the reverse strand).
+- **ABE** performs `A·T → G·C` (`A→G` on the forward strand, or `T→C` by editing the complementary `A` on the reverse strand).
+
+| Declared single-base change | Classical class | Next engineering step |
+|---|---|---|
+| `C→T` or `G→A` | Classical CBE direction | Check PAM availability, activity window, and bystander Cs (`baseevidence analyze-site`) |
+| `A→G` or `T→C` | Classical ABE direction | Check PAM availability, activity window, and bystander As (`baseevidence analyze-site`) |
+| Transversions (`A↔T`, `A↔C`, `T↔G`, `C↔G`) | Outside classical ABE/CBE | Evaluate Prime Editing (PE2/PE3/PEmax) or specialized transversion editors (CGBE/AYBE) |
+| Identical bases | No sequence change | No edit required |
+
+Examples: nonsense-codon conversions such as `CAG→TAG` or `CGA→TGA` fall in the
+classical CBE/ABE transition classes, whereas `AAA→TAA` requires an `A→T`
+transversion (prime editing). Indels fall outside single-base substitution
+classification and require prime editing or recombinase/nuclease strategies.
+
+---
+
+## 2. Monogenic Disease vs. Distributed Somatic Aging
+
+A core technical distinction across this catalog is **single-locus monogenic
+repair** versus **distributed mosaic somatic mutation accumulation**:
+
+- **Monogenic precedents** (`COL7A1`/RDEB, `KCNJ13`/LCA16, `LMNA`/Hutchinson–Gilford
+  progeria mice, `Hpd`/HTI bypass, `CPS1` infant case, `PCSK9` phase 1 liver
+  trials, `HBG1/HBG2` ex vivo sickle-cell trials) target **one defined locus**
+  in a defined cell population or organ.
+- **Ordinary aging** produces heterogeneous, mosaic, cell-by-cell somatic
+  mutations across tissues. Two `human_cohort` cards in this catalog quantify
+  that baseline observationally:
+  - Age-related clonal hematopoiesis (Jaiswal et al., 2014; 17,182-person cohort;
+    `DNMT3A`, `TET2`, `ASXL1` driver clones).
+  - Adult stem-cell somatic mutation accumulation of ~40 novel mutations per
+    year across donors aged 3–87 (Blokzijl et al., 2016).
+
+Because each aged cell carries a different set of accumulated mutations,
+progeria-model `LMNA` rescue does **not** directly extrapolate to reversing
+ordinary mosaic aging by locus-by-locus DNA base editing. In regenerative and
+geroscience work, base/prime/epigenetic editing is far better matched to
+**high-leverage shared pathway targets** (e.g., lipid/cardiovascular loci like
+`PCSK9`), **ex vivo engineered replacement cells/grafts**, or **programmable
+epigenetic/transcriptional modulation (CRISPRa/CRISPRi)**. See
+[`../applications/regenerative-medicine-and-aging.md`](../applications/regenerative-medicine-and-aging.md).
+
+---
+
+## 3. Cancer Models
+
+Tumors are typically multi-lesional and clonally heterogeneous. The two 2026
+cancer-related cards in this catalog (`cancer-be-screens-2026` and
+`car-t-pik3cd-2026`) use base editors as **functional-genomics screening tools**
+and for **ex vivo CAR-T allelic engineering** (`PIK3CD` enhancement of T-cell
+potency in xenografts), rather than direct in vivo correction of somatic tumor
+driver mutations in patients.
+
+---
+
+## 4. Pigmentation and Appearance Traits
+
+Human eye, hair, and skin pigmentation is predominantly polygenic (see indexed
+reviews in [`../data/pigmentation_metadata_receipt.json`](../data/pigmentation_metadata_receipt.json):
+[Manga & Loftus, 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC12233148/) and
+[Bose et al., 2026](https://pmc.ncbi.nlm.nih.gov/articles/PMC13446898/)), though
+major-effect regulatory variants exist (notably `HERC2` `rs12913832` for blue vs
+brown iris pigmentation).
+
+The catalog includes two pigmentation editing precedents:
+- `tyr-ipsc-correction-2025`: in vitro correction of the albinism-associated
+  `TYR c.1205G>A` variant in patient-derived iPSCs (the `A→G` correction direction
+  is in the classical ABE class; the paper used CRISPR-Cas9).
+- `rice-seedcoat-cbe-2021`: agricultural CBE methods for rice seed-coat color.
+
+For reversible cosmetic applications (such as bidirectional iris-color change in
+`reversible-iris-color-change`), the central technical trade-off is
+**permanence and spatial uniformity**: a DNA base edit permanently alters only
+the reached subset of melanocytes (risking patchy/sectoral mosaicism and
+preventing easy washout), whereas reversible CRISPRi, RNA editing (ADAR), or
+pharmacological tyrosinase inhibition leave genomic DNA unchanged. See
+[`../applications/iris-color-change.md`](../applications/iris-color-change.md).
+
+---
+
+## 5. Evidence-Stage Map Across the Catalog
+
+| Evidence stage | Cataloged studies | Key technical boundary |
+|---|---|---|
+| **Cultured human cells** | CBE 2016, ABE 2017, RNA off-targets 2019, Prime 2019, CBE fidelity 2020, `COL7A1` 2022, `TYR` iPSC 2025 | Establishes chemistry, window precision, and cell-level rescue; does not establish in vivo delivery or organ durability |
+| **Animal models** | Progeria 2021, `KCNJ13` retina 2023, `ABE8e-Y149V` 2026, cancer BE screens 2026, CAR-T `PIK3CD` 2026, `PCSK9` primates/macaques 2021 | Demonstrates localized or organ-tropic in vivo editing and model-specific rescue; species/delivery differences remain |
+| **Single human case** | `CPS1` infant 2025 | First bespoke in vivo liver base-editing clinical case (7-week initial follow-up) |
+| **Human clinical trials** | `VERVE-102` (`PCSK9`, n=35), `YOLT-101` (`PCSK9`, n=6), `BEACON` (`HBG1/HBG2` ex vivo CD34⁺, n=31) | Demonstrates durable human biomarker/clinical-intermediate responses in liver LNP and ex vivo HSPC contexts; multi-year safety and extrahepatic in vivo reach remain open |
+| **Observational human cohorts** | Clonal hematopoiesis 2014; adult stem-cell mutations 2016 | Quantifies natural mosaic aging burden; observational baseline only |
+| **Crop plants** | Zong 2017 CBE crops; Jin 2019 rice WGS off-targets; Tra 2021 seed-coat color | Demonstrates agricultural base editing and plant WGS off-target profiling |
+
+---
+
+## 6. Software Scope
+
+- **`baseevidence analyze-site`** — inspect a DNA sequence, target coordinate, and desired base change for candidate PAMs (`NGG`, `NGN`, `NNGRRT`), editing windows, bystander bases, and optional codon impact.
+- **`baseevidence change-class` / `correction-class` / `audit-variant-batch`** — classify transition vs transversion directions and audit declared variant batches.
+- **`baseevidence audit-studies` / `audit-outcomes` / `audit-coverage` / `audit-count-coverage` / `verify-receipts`** — inspect study stage distributions, cell-level denominators, outcome domains, and SHA-256 literature receipts.

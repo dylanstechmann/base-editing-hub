@@ -2,7 +2,7 @@
 
 This AI-assisted focused review used the actually retrieved [primary full
 text](https://pmc.ncbi.nlm.nih.gov/articles/PMC7872200/), identified in the
-[retrieval receipt](data/progeria_fulltext_receipt.json). It supersedes this
+[retrieval receipt](../data/progeria_fulltext_receipt.json). It supersedes this
 catalog's earlier abstract-only access. Supplementary tables and datasets were
 referenced in the manuscript but not separately acquired or reanalyzed.
 

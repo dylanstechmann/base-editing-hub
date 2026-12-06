@@ -1,22 +1,25 @@
-# Sibling repositories
+# Cross-Repository Hub Map
 
-`AGENTS.md` points here. Directories next to this repository in the shared
-workspace are separate projects with their own Git histories. They are
-pattern sources for keeping evidence, code and claims apart. They are not
-evidence sources for this catalog.
+`base-editing-hub` serves as the shared CRISPR, base-editing, prime-editing,
+RNA-editing, and epigenetic-editing reference for sibling projects in this
+workspace. Each sibling remains an independent Git repository with its own
+history, tests, and domain models; links between repositories stay explicit and
+link-only (no runtime cross-repo imports or silent borrowing of evidence).
 
-Do not import their protocols, scores, dosing language, guide designs or
-rejuvenation claims as base-editing outcomes. A sibling result does not
-fill a missing domain in `data/outcomes.json`.
+## Active sibling links
 
-Local directories beside this repository include `regen-workbench`,
-`regen-benchmark-kit`, `geroscience-compound-atlas`,
-`senescence-module-score`, `senolytic-likeness-screen`,
-`longevity-review-2026-10-03`, `longevity-review-2026-10-04`,
-`iris-color-without-contacts`, `anagen`, `artificial-womb-models`,
-`cell-protocol-compiler`, `organoid-oxygen-lab`, `organoid-phenotyping`,
-`brightfield-colony-qc` and `pbmc3k-atlas-slice`. This list is a workspace
-map, not a review of those projects.
+| Sibling repository | Application guide here | Primary CRISPR / editing questions |
+|---|---|---|
+| [`reversible-iris-color-change`](https://github.com/dylanstechmann/reversible-iris-color-change) | [`applications/iris-color-change.md`](applications/iris-color-change.md) | Permanent DNA edits (`HERC2` `rs12913832`, `TYR`, `OCA2`) vs reversible CRISPRi / epigenetic / ADAR RNA modulation for bidirectional eye-color control |
+| [`anagen`](https://github.com/dylanstechmann/anagen) | [`applications/balding-and-hair-follicles.md`](applications/balding-and-hair-follicles.md) | Follicle signaling targets (`AR`, `SRD5A2`, `DKK1`/`SFRP1`/Wnt, `PTGDS`), dermal papilla / HFSC ex vivo editing, and topical/dermal delivery barriers |
+| [`regen-workbench`](https://github.com/dylanstechmann/regen-workbench), [`geroscience-compound-atlas`](https://github.com/dylanstechmann/geroscience-compound-atlas), [`bioprinting-workbench`](https://github.com/dylanstechmann/bioprinting-workbench) | [`applications/regenerative-medicine-and-aging.md`](applications/regenerative-medicine-and-aging.md) | Monogenic repair & tissue constructs (`COL7A1`, `KCNJ13`, `LMNA`), liver LNP clinical precedents (`PCSK9`), ex vivo engineered grafts, and somatic mosaicism limits |
+| [`artificial-womb-models`](https://github.com/dylanstechmann/artificial-womb-models) | [`applications/artificial-wombs-and-ivf.md`](applications/artificial-wombs-and-ivf.md) | Pre-implantation / embryo & gamete genetics landscape, PGT vs base/prime editing literature, DSB chromothripsis vs mosaicism and embryo GOTI off-target benchmarks |
+| [`rural-florida-agriculture`](https://github.com/dylanstechmann/rural-florida-agriculture), [`habitat-resource-sandbox`](https://github.com/dylanstechmann/habitat-resource-sandbox) | [`applications/crops-and-habitats.md`](applications/crops-and-habitats.md) | Crop-plant base editing (`Zong 2017`, `Jin 2019`, `Tra 2021`), agronomic denominator gaps, and separation from controlled-environment engineering |
 
-The public ResearchDesk dental-track link in the README stays a pointer to
-a separate outcome-domain discussion. It is not a source card.
+## Evidence boundary rule
+
+Sibling repositories may reference guides, tools, and SHA-256 digests from
+`base-editing-hub`, and `applications/` summarizes how editing modalities apply
+to each track — while keeping `data/studies.json` and `data/outcomes.json`
+strictly bound to primary peer-reviewed editing sources rather than sibling
+simulations or hypotheses.

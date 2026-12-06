@@ -1,0 +1,47 @@
+# Base Editing & CRISPR for Regenerative Medicine and Aging
+
+**Sibling repositories:**
+- [`regen-workbench`](https://github.com/dylanstechmann/regen-workbench) (ResearchDesk, virtual-cell perturbation adapters, dental regeneration track)
+- [`geroscience-compound-atlas`](https://github.com/dylanstechmann/geroscience-compound-atlas) (aging hallmarks & compound evidence)
+- [`bioprinting-workbench`](https://github.com/dylanstechmann/bioprinting-workbench) (3D vascularized grafts & [`docs/GENOME_RESTORE.md`](https://github.com/dylanstechmann/bioprinting-workbench/blob/main/docs/GENOME_RESTORE.md))
+
+---
+
+## 1. Where Base & CRISPR Editing Actually Works vs. Where It Hits Hard Limits
+
+Across regenerative medicine and geroscience, four very different regimes get lumped together under "genetic anti-aging" — separating them clarifies where base editing is ready today versus where other tools are required:
+
+### Regime A — High-Leverage Single-Locus In Vivo Edits (Active Clinical Frontier)
+Targeting a single protective or causal gene in an accessible organ (especially the liver via LNP-mRNA):
+- **Cataloged human clinical trials (2026):** `VERVE-102` (n=35, NEJM) and `YOLT-101` (n=6, Nat Med) use liver-tropic LNP adenine base editing of `PCSK9` to durably lower LDL cholesterol (`51%–88%` mean PCSK9 reduction in VERVE-102, sustained ≥1 year in follow-up cohorts).
+- **Monogenic disease precedents:** `CPS1` infant bespoke liver edit (Musunuru et al., 2025), `LMNA` Hutchinson–Gilford progeria mice ([`../case-studies/PROGERIA_REVIEW.md`](../case-studies/PROGERIA_REVIEW.md)), and `HBG1/HBG2` ex vivo CD34⁺ sickle-cell editing (`BEACON`, n=31, NEJM 2026).
+- **Geroscience relevance:** Protective loss-of-function or gain-of-function human variants (`PCSK9`, `APOC3`, `ANGPTL3`, `LPA`, `APOE` protective alleles) represent tractable single-locus healthspan targets wherever organ delivery is solved.
+
+### Regime B — Ex Vivo Cell & Bioprinted Tissue Engineering (Strongest Fit for `bioprinting-workbench` & `regen-workbench`)
+Editing cells **outside the body** before assembling skin, vascular grafts, RPE sheets, or dental/periodontal constructs:
+- **Disease correction in constructs:** `COL7A1` fibroblast base editing → 3D skin equivalent with restored dermal–epidermal collagen VII ([`../case-studies/COL7A1_REVIEW.md`](../case-studies/COL7A1_REVIEW.md)); `KCNJ13` patient iPSC-RPE Kir7.1 channel rescue ([`../case-studies/KCNJ13_REVIEW.md`](../case-studies/KCNJ13_REVIEW.md)).
+- **Multiplexed hypoimmunogenic ("universal donor") iPSCs:** Classic Cas9 nucleases cause chromosomal translocations when multiplexing 3–5 knockouts simultaneously (e.g., `B2M`, `CIITA`, `TRAC`, `PDCD1`). Because **base editors avoid double-strand breaks**, they enable clean multiplexed knockouts (via splice-site or premature-stop edits) for off-the-shelf allogeneic cell therapies and bioprinted tissues — as seen in CAR-T base-editing programs (`car-t-pik3cd-2026`, [`../case-studies/CART_PIK3CD_REVIEW.md`](../case-studies/CART_PIK3CD_REVIEW.md)).
+- **Dental & complex organ boundary:** As tracked in `regen-workbench`'s dental track, correcting a single gene or tuning a lineage factor does not by itself build enamel, dentin, pulp, periodontal ligament, and host vascular integration — base editing supplies engineered cell inputs, while bioprinting/morphogenesis/perfusion supply tissue architecture.
+
+### Regime C — Programmable Epigenetic & Transcriptional Reprogramming (`CRISPRa` / `CRISPRi` / `CRISPRoff`)
+Aging involves widespread epigenetic drift, transcriptional noise, and senescent/SASP phenotypes shared across cells even when their DNA mutations differ:
+- **dCas9-based CRISPRa / CRISPRi** can transiently activate youthful transcriptional modules (e.g., partial reprogramming factors such as `OCT4`/`SOX2`/`KLF4` without permanent viral integration) or repress pro-inflammatory senescence/SASP drivers.
+- Directly pairs with `regen-workbench`'s virtual-cell perturbation adapters (`CellGemma`, `Arc State`, `Tahoe-x1`, `C2S-Scale`) and `geroscience-compound-atlas` hallmark mappings (`genomic_instability`, `epigenetic_alterations`, `cellular_senescence`).
+- Note that `base-editing-hub`'s `perturbation-request-pack` already exports bounded dry-run fixtures anchored to the 10 audited monogenic target symbols in `data/studies.json` (`PCSK9`, `HBG1`, `HBG2`, `COL7A1`, `KCNJ13`, `LMNA`, `HPD`, `PIK3CD`, `TRBC1`, `TRBC2`).
+
+### Regime D — Why "Whole-Genome DNA Backup & Write-Back" Fails With In Vivo Base Editing
+Connects directly to `bioprinting-workbench`'s [`GENOME_RESTORE.md`](https://github.com/dylanstechmann/bioprinting-workbench/blob/main/docs/GENOME_RESTORE.md) and [`../reference/correction-scope.md`](../reference/correction-scope.md):
+- Adult human stem cells accumulate ~40 unique somatic mutations per year (Blokzijl et al., 2016) and undergo clonal expansion (`DNMT3A`/`TET2`/`ASXL1` clonal hematopoiesis; Jaiswal et al., 2014).
+- Because nearly every aged cell has a **different** set of mutations, locus-by-locus DNA base editors cannot rewrite thousands of distinct mutations across trillions of mosaic cells in vivo.
+- **Practical engineering implication:** Rather than whole-genome in vivo write-back, realistic genetic anti-aging architectures combine:
+  1. **Banked young autologous stem cells / iPSCs** (with WGS screening and ex vivo base/prime editing if needed) for periodic **cell/tissue replacement**,
+  2. **Targeted in vivo base/prime edits** on high-leverage protective loci, and
+  3. **Transient epigenetic/small-molecule rejuvenation** (`geroscience-compound-atlas`, `regen-workbench`).
+
+---
+
+## 2. Key Open Bottlenecks Across Regeneration & Aging
+
+1. **Extrahepatic in vivo delivery:** LNPs excel in liver hepatocytes (`PCSK9`), but reaching adult brain, heart, muscle, kidney, bone marrow, and skin stem-cell niches safely at high cell coverage (`reached_cells / target_cells`) remains the primary barrier.
+2. **Clonal & long-term safety:** Multi-year follow-up on Cas-independent DNA SNVs, bystander products, rare nick-induced structural variants, and vector integration (`PROGERIA_REVIEW.md`, `MACAQUE_REVIEW.md`, `VERVE-102`, `BEACON`).
+3. **Repeat-dose immunity:** Humoral/cellular immune responses against LNP components or bacterial Cas/deaminase proteins (noted in `MACAQUE_REVIEW.md`) limit repeated systemic redosing unless transient/stealth carriers or orthogonal Cas enzymes are used.

@@ -6,7 +6,7 @@ text](https://pmc.ncbi.nlm.nih.gov/articles/PMC9666996/), retrieved via the
 [Europe PMC fullTextXML
 endpoint](https://www.ebi.ac.uk/europepmc/webservices/rest/PMC9666996/fullTextXML)
 and recorded in the [retrieval
-receipt](data/col7a1_fulltext_receipt.json), which binds the retained
+receipt](../data/col7a1_fulltext_receipt.json), which binds the retained
 response bytes by `response_sha256`. It supersedes this catalog's earlier
 abstract-and-article-page access for this card. Editor and guide dose
 values are omitted per this catalog's charter; dose levels are described

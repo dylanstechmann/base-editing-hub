@@ -5,13 +5,14 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "base-editing-evidence"
 version = "0.3.0"
-description = "Inspectable sequence-change classes, cell-count denominators and functional-outcome gaps."
+description = "CRISPR and base-editing reference hub: in-silico PAM/window/bystander analysis, conversion classes, cell-count denominators, and evidence audits."
 readme = "README.md"
 requires-python = ">=3.11"
 license = {text = "MIT"}
 
 [project.scripts]
 baseevidence = "baseevidence.cli:main"
+basehub = "baseevidence.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

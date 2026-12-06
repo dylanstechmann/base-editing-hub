@@ -1,0 +1,62 @@
+# CRISPR, Base Editing, and Programmable Genome/RNA Modalities
+
+A general reference on DNA base editors, prime editors, epigenetic/transcriptional editors, RNA base editors, and delivery vehicles. This guide frames which molecular tool actually matches a given biological goal across the workspace's sibling repositories.
+
+*AI-assisted technical synthesis based on published literature. Not a wet-lab protocol or clinical guidance.*
+
+---
+
+## 1. Quick Modality Comparison
+
+| Modality | Core Mechanism | Typical Sequence / State Change | Double-Strand Breaks (DSBs)? | Reversibility | Primary Trade-offs | Key Primary References |
+|---|---|---|---|---|---|---|
+| **CBE** (Cytosine Base Editor) | Cas nickase (nCas9) + cytidine deaminase + UGI | `C·G → T·A` (`C→T` or `G→A`) | Minimal (single-strand nick) | Permanent DNA edit | Bystander Cs in window; Cas-independent DNA/RNA C→U off-targets (reduced in YE1/R33A variants) | Komor et al., *Nature* 2016; Doman et al., *Nat Biotechnol* 2020 |
+| **ABE** (Adenine Base Editor) | Cas nickase + evolved TadA deoxyadenosine deaminase | `A·T → G·C` (`A→G` or `T→C`) | Minimal (single-strand nick) | Permanent DNA edit | Bystander As in window; ABE8e has wide window/RNA edits; engineered variants (e.g., ABE8e-Y149V) narrow window | Gaudelli et al., *Nature* 2017; Richter et al., *Nat Biotechnol* 2020; Sun et al., 2026 |
+| **Transversion / Dual Base Editors** (CGBE, AYBE, A&C-BE) | nCas9 + deaminase + DNA glycosylase (UNG / MPG) or fused ABE+CBE | `C·G → G·C` (CGBE), `A·T → C·G/T·A` (AYBE), or simultaneous C→T & A→G | Low (apurinic/apyrimidinic site processing; higher indels than ABE) | Permanent DNA edit | Lower product purity and higher sequence-context dependence than classical ABE/CBE | Kurt et al., *Nat Biotechnol* 2021; Tong et al., *Nat Biotechnol* 2023 |
+| **Prime Editing** (PE2 / PE3 / PEmax / twinPE) | nCas9 (H840A) + engineered reverse transcriptase + pegRNA | All 12 point substitutions, small indels, or larger site-specific insertions (with recombinases) | Minimal (nicks; PE3 adds opposite-strand nick with modest indels) | Permanent DNA edit | Large payload (~6.3 kb); efficiency strongly depends on pegRNA/PBS/RT template design and MMR inhibition (PE4/PE5) | Anzalone et al., *Nature* 2019; Chen et al., *Cell* 2021 |
+| **CRISPRi / CRISPRa / Epigenetic Editing** (CRISPRoff / CRISPRon) | Catalytically dead Cas9 (dCas9) + transcriptional or chromatin effector (KRAB, DNMT3A/3L, TET1, VP64/p300) | Represses or activates transcription / DNA methylation **without altering DNA sequence** | None | **Reversible** (transient with dCas9-KRAB; durable-yet-reversible via CRISPRon/TET1 for CRISPRoff) | Requires sustained expression (transient CRISPRi) or durable methylation maintenance; chromatin accessibility matters | Gilbert et al., *Cell* 2013; Nuñez et al., *Cell* 2021 |
+| **RNA Base Editing** (ADAR / REPAIR / RESCUE / LEAPER) | Endogenous ADAR recruitment (antisense oligo) or dCas13-ADAR2 | `A → I` (read as `G`) or `C → U` in mRNA transcripts | None | **Naturally reversible** (turns over with mRNA half-life) | Transient effect requires repeat dosing; transcriptome-wide off-target A→I edits; cannot permanently cure inherited DNA defects without redosing | Cox et al., *Science* 2017; Qu et al., *Nat Biotechnol* 2019 |
+| **Classic CRISPR-Cas9 Nuclease** (NHEJ / HDR) | Active Cas9 nuclease (± donor template) | Gene knockout (indels via NHEJ) or templated edit (HDR, mainly dividing cells) | **Yes (DSBs)** | Permanent DNA edit | Large deletions, translocations, p53 activation, chromothripsis risk; HDR inefficient in post-mitotic cells | Jinek et al., *Science* 2012; Kosicki et al., *Nat Biotechnol* 2018 |
+
+---
+
+## 2. Why Base & Prime Editing Replaced Nucleases for Point Changes
+
+Classic Cas9 cuts both strands of DNA, triggering non-homologous end joining (NHEJ, producing heterogeneous indels) or homology-directed repair (HDR, largely restricted to S/G2 dividing cells). Base editors and prime editors avoid double-strand breaks:
+
+1. **Works in non-dividing (post-mitotic) cells** — critical for adult hepatocytes, retinal pigment epithelium (RPE), neurons, cardiomyocytes, and stromal melanocytes.
+2. **Far lower structural-variant risk** — avoiding DSBs sharply reduces large deletions, chromosomal truncations, and translocations compared with nuclease cleavage, though nicks still warrant structural monitoring.
+3. **High product purity for transition point edits** — `C·G → T·A` and `A·T → G·C` account for a large share of known pathogenic human single-nucleotide variants (SNVs), as well as clean premature-stop or splice-site knockouts (e.g., `PCSK9` splice disruption).
+
+### Choosing the right class for a goal
+
+- **Single-base transition (`A→G`, `T→C`, `C→T`, `G→A`) at an accessible PAM without harmful bystanders:** ABE or CBE is typically the highest-efficiency permanent tool.
+- **Transversion (`A↔T`, `A↔C`, `C↔G`, `G↔T`), small indel, or crowded bystander window:** Prime Editing (or CGBE/AYBE for select transversions) trades extra design/delivery complexity for clean product specificity.
+- **Reversible cosmetic or physiological modulation (e.g., iris lightening that can return to baseline, or tunable follicle pathway signaling):** Permanent DNA edits fight reversibility. **CRISPRi / epigenetic editing** or **RNA base editing / ASO / siRNA** (or small-molecule pharmacology) align with reversibility because the underlying genomic sequence stays intact.
+- **Multi-locus or mosaic somatic damage (e.g., ordinary aging):** Base editors act locus-by-locus and cannot rewrite thousands of distinct cell-specific random mutations in vivo; they fit targeted high-leverage pathways (e.g., `PCSK9`, `APOC3`, `ANGPTL3`, progeria `LMNA`), ex vivo engineered grafts, or CRISPRa/epigenetic reprogramming research.
+
+---
+
+## 3. Delivery Platforms & Tissue Reach
+
+Editor chemistry is only half the problem — the cell fraction reached in the target tissue (`reached_cells / target_cells`) is usually the dominant bottleneck in vivo.
+
+| Delivery Vehicle | Typical Cargo | Packaging Limit | Expression Kinetics | Strongest Demonstrated Tissues | Main Constraints |
+|---|---|---|---|---|---|
+| **Lipid Nanoparticles (LNPs)** | mRNA (editor) + synthetic sgRNA | Very high (fits full ABE/CBE/PE mRNAs) | Transient (hours–days; lowers cumulative off-targets) | **Liver** (hepatocytes — clinical phase 1 trials: VERVE-102, YOLT-101, CPS1); emerging extrahepatic SORT LNPs (lung, spleen, bone marrow) | Strong hepatic tropism via ApoE/LDLR; extrahepatic systemic delivery remains hard; repeat-dose immunogenicity can occur |
+| **AAV** (Adeno-Associated Virus) | DNA encoding editor + sgRNA | **~4.7 kb** (requires dual-AAV split-intein for full SpCas9 base/prime editors) | Long-lived episomal expression (months–years) | Retina (subretinal), CNS, skeletal/cardiac muscle, liver | Packaging split reduces co-transduction; persistent editor expression raises cumulative off-target and anti-Cas immune risk; rare genomic integration |
+| **eVLPs** (Engineered Virus-Like Particles) | Pre-assembled base editor RNP protein + sgRNA | Fits full base-editor RNPs | Very transient (protein clears rapidly → lowest off-target exposure) | Retina, brain, liver, hematopoietic cells (preclinical; Banskota et al., *Cell* 2022) | Manufacturing complexity, immunogenicity of envelope proteins, early clinical maturity |
+| **Ex vivo electroporation / LNP** | mRNA or RNP into isolated cells | Unrestricted | Transient | CD34⁺ HSPCs (BEACON phase 1-2 trial), T cells (CAR-T), patient fibroblasts (`COL7A1`), iPSCs (`TYR`, RPE) | Requires cell harvest, ex vivo culture/expansion, QC, and re-implantation or conditioning (e.g., myeloablation for HSCs) |
+| **Local / Topical / Anterior-Chamber / Intradermal** | LNP, RNP + cell-penetrating peptides, viral vectors, or microneedles | Varies | Localizes exposure, lowering systemic dose | Eye (subretinal/intracameral), skin/follicle niches (dermal/microneedle) | Stratum corneum / blood-aqueous / follicular sheath physical barriers; non-uniform spatial distribution |
+
+---
+
+## 4. Mapping to Sibling Repositories
+
+See [`../applications/`](../applications/) for domain-specific analyses linking this modality landscape to each workspace project:
+
+- **[Iris Color Change](../applications/iris-color-change.md)** → `reversible-iris-color-change`
+- **[Balding & Hair Follicles](../applications/balding-and-hair-follicles.md)** → `anagen`
+- **[Regenerative Medicine & Aging](../applications/regenerative-medicine-and-aging.md)** → `regen-workbench`, `geroscience-compound-atlas`, `bioprinting-workbench`
+- **[Artificial Wombs & IVF](../applications/artificial-wombs-and-ivf.md)** → `artificial-womb-models`
+- **[Crops & Controlled Habitats](../applications/crops-and-habitats.md)** → `rural-florida-agriculture`, `habitat-resource-sandbox`

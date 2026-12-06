@@ -312,7 +312,7 @@ reviewed primary open-access full text (CC BY), retrieved live via the
 Europe PMC fullTextXML endpoint with the raw JATS bytes retained under
 `data/raw/` and bound by `response_sha256` in a new full-text receipt that
 `verify-receipts` re-checks locally (12 receipts now, all passing). The
-[review](MACAQUE_REVIEW.md) retains the source's per-animal denominators
+[review](case-studies/MACAQUE_REVIEW.md) retains the source's per-animal denominators
 (12 macaques in four groups of three; six liver biopsies per animal), the
 absent editing increase after repeat dosing, the detected SpCas9/TadA IgG
 in repeat-dose groups, spleen editing of 6.1-12.4% with below-1% editing
@@ -336,11 +336,11 @@ open-access full texts: col7a1-rdeb-2022 and kcnj13-retina-2023, each
 retrieved live via the Europe PMC fullTextXML endpoint with raw JATS bytes
 retained under `data/raw/` and bound by `response_sha256` in new receipts
 that `verify-receipts` re-checks locally (14 receipts, all passing). The
-[RDEB review](COL7A1_REVIEW.md) retains the Sanger-versus-NGS method
+[RDEB review](case-studies/COL7A1_REVIEW.md) retains the Sanger-versus-NGS method
 difference around the 94.6% allele correction, the source's n = 1 western
 blot statement, the nine-of-ten predicted off-target loci actually tested,
 the 0.5%-versus-36% transcript numbers and the Discussion-versus-Results
-ABE7.10 percentage difference. The [retina review](KCNJ13_REVIEW.md)
+ABE7.10 percentage difference. The [retina review](case-studies/KCNJ13_REVIEW.md)
 retains the 13-cell patch-clamp denominator with its 5/4/4 split, the four
 eyes per delivery amount, the 5-of-6 founder and homozygous-lethality
 model facts, the week-2-versus-week-10 ERG values with their source P
@@ -360,13 +360,13 @@ cbe-fidelity-2020 (10.1038/s41587-020-0414-6) and abe8e-y149v-2026
 (10.1093/procel/pwag006), each retrieved live via the Europe PMC fullTextXML
 endpoint with raw JATS bytes retained under `data/raw/` and bound by
 `response_sha256` in new receipts (16 receipts, all passing). The [CBE
-fidelity review](CBE_FIDELITY_REVIEW.md) retains the multi-assay structure
+fidelity review](case-studies/CBE_FIDELITY_REVIEW.md) retains the multi-assay structure
 (rifampin and HSV-TK bacterial screens, in-vitro kinetics with a 69-fold
 ssDNA kcat/Km difference, the 1.7- to 4.4-fold ssDNA-assay comparisons and
 the clonal WGS design with its 8.0×10⁻⁶-per-bp BE4 rate and
 clone counts not stated), the on-target tradeoff across six sites and the
 computed 65%-of-ClinVar scope estimate. The [ABE8e-Y149V
-review](ABE8E_Y149V_REVIEW.md) retains the GOTI denominators (n ≥ 3
+review](case-studies/ABE8E_Y149V_REVIEW.md) retains the GOTI denominators (n ≥ 3
 embryos per group, 371-versus-13 SNVs with the abstract's ~30-fold rounding
 preserved unreconciled), the 152-variant screen, the Y149V 24-SNV GOTI and
 8,795-versus-1,463 RNA-SNV comparisons, the disease-locus perfect-read
@@ -384,7 +384,7 @@ Upgraded the car-t-pik3cd-2026 card from abstract-only access to a
 reviewed open-access full text (10.1038/s43018-025-01099-7), retrieved
 live via the Europe PMC fullTextXML endpoint with raw JATS bytes
 retained under `data/raw/` and bound by `response_sha256` in a new
-receipt (17 receipts, all passing). The [review](CART_PIK3CD_REVIEW.md)
+receipt (17 receipts, all passing). The [review](case-studies/CART_PIK3CD_REVIEW.md)
 retains the 34-sgRNA screen design on T cells of two donors per CAR
 design, the explicit xenograft group sizes (Nalm6 18/19/3 from four
 donors; Sh-Sy5y 11/11/4; B7H3-28z 9/9/4), the TRBC co-knockout, the
@@ -407,7 +407,7 @@ open-access full texts, retrieved live via the Europe PMC fullTextXML
 endpoint with raw JATS bytes retained under `data/raw/` and bound by
 `response_sha256` in three new receipts (20 receipts, all passing; the
 cbe-2016 record is the PMC author manuscript and its receipt says so).
-The [combined review](FOUNDATIONAL_METHODS_REVIEW.md) retains the 2016
+The [combined review](case-studies/FOUNDATIONAL_METHODS_REVIEW.md) retains the 2016
 paper's 15-75% correction range across four transformed cell lines with
 its indel tradeoffs and its 2,500-cytosine/guanine off-target readout
 (14.7 million reads, 40 loci), the 2017 paper's evolution ladder with

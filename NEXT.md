@@ -73,9 +73,9 @@ optional metadata. Missing numerical values can be represented with JSON null.
 
 1. None remain in the full-text-review category: all ten cards with
    open-access full texts are full-text reviewed as of 2026-10-24
-   (PROGERIA_REVIEW.md, MACAQUE_REVIEW.md, COL7A1_REVIEW.md,
-   KCNJ13_REVIEW.md, CBE_FIDELITY_REVIEW.md, ABE8E_Y149V_REVIEW.md,
-   CART_PIK3CD_REVIEW.md and FOUNDATIONAL_METHODS_REVIEW.md). Candidate
+   (case-studies/PROGERIA_REVIEW.md, case-studies/MACAQUE_REVIEW.md, case-studies/COL7A1_REVIEW.md,
+   case-studies/KCNJ13_REVIEW.md, case-studies/CBE_FIDELITY_REVIEW.md, case-studies/ABE8E_Y149V_REVIEW.md,
+   case-studies/CART_PIK3CD_REVIEW.md and case-studies/FOUNDATIONAL_METHODS_REVIEW.md). Candidate
    next tranches: new source cards using `fetch-receipt`, or re-probing
    access for the non-open records.
 

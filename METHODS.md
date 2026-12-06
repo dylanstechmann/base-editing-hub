@@ -9,7 +9,7 @@ A subsequent sixth card adds the 2021 primary progeria-model study. The assistan
 accessed its official indexed abstract and retrieved exact-DOI Europe PMC core
 metadata through Regen Workbench. [The new receipt](data/progeria_metadata_receipt.json)
 identifies that real retrieval. Its molecular, vascular and survival rows retain
-animal scope. A subsequent [full-text review](PROGERIA_REVIEW.md) qualifies
+animal scope. A subsequent [full-text review](case-studies/PROGERIA_REVIEW.md) qualifies
 the separate longevity and selected-necropsy cohort counts and adds structural
 integration and adverse findings. Assay-specific genomic denominators and
 endpoint hierarchy remain unresolved where stated. No delivery regimen or
@@ -277,7 +277,7 @@ fullTextXML endpoint; the raw JATS XML bytes are retained at
 response_sha256 in
 [data/macaque_fulltext_receipt.json](data/macaque_fulltext_receipt.json),
 which `verify-receipts` re-checks locally. The focused review lives in
-[MACAQUE_REVIEW.md](MACAQUE_REVIEW.md). Dose-level values are omitted per
+[MACAQUE_REVIEW.md](case-studies/MACAQUE_REVIEW.md). Dose-level values are omitted per
 charter; supplementary files were not independently acquired.
 
 ## RDEB and retina full-text retrieval — 2026-10-24
@@ -291,8 +291,8 @@ fullTextXML endpoint with retained raw bytes: PMC9666996 (COL7A1/RDEB,
 `response_sha256` in
 [data/col7a1_fulltext_receipt.json](data/col7a1_fulltext_receipt.json) and
 [data/kcnj13_fulltext_receipt.json](data/kcnj13_fulltext_receipt.json).
-The focused reviews live in [COL7A1_REVIEW.md](COL7A1_REVIEW.md) and
-[KCNJ13_REVIEW.md](KCNJ13_REVIEW.md). Editor and guide dose amounts and
+The focused reviews live in [COL7A1_REVIEW.md](case-studies/COL7A1_REVIEW.md) and
+[KCNJ13_REVIEW.md](case-studies/KCNJ13_REVIEW.md). Editor and guide dose amounts and
 guide sequences are omitted per charter; supplementary data were not
 independently acquired. The prime-2019 PMCID in NEXT.md was corrected
 to PMC6907074 against a live record check.
@@ -306,8 +306,8 @@ and PMC13225742 (10.1093/procel/pwag006) at
 [data/raw/PMC13225742.xml](data/raw/PMC13225742.xml), bound by
 `response_sha256` in [data/cbe_fidelity_fulltext_receipt.json](data/cbe_fidelity_fulltext_receipt.json)
 and [data/abe8e_fulltext_receipt.json](data/abe8e_fulltext_receipt.json).
-The focused reviews live in [CBE_FIDELITY_REVIEW.md](CBE_FIDELITY_REVIEW.md)
-and [ABE8E_Y149V_REVIEW.md](ABE8E_Y149V_REVIEW.md). Guide sequences and
+The focused reviews live in [CBE_FIDELITY_REVIEW.md](case-studies/CBE_FIDELITY_REVIEW.md)
+and [ABE8E_Y149V_REVIEW.md](case-studies/ABE8E_Y149V_REVIEW.md). Guide sequences and
 dose values are omitted per charter; supplementary data were not
 independently acquired.
 
@@ -319,7 +319,7 @@ fullTextXML endpoint with retained raw bytes: PMC12948676
 [data/raw/PMC12948676.xml](data/raw/PMC12948676.xml), bound by
 `response_sha256` in
 [data/cart_pik3cd_fulltext_receipt.json](data/cart_pik3cd_fulltext_receipt.json).
-The focused review lives in [CART_PIK3CD_REVIEW.md](CART_PIK3CD_REVIEW.md).
+The focused review lives in [CART_PIK3CD_REVIEW.md](case-studies/CART_PIK3CD_REVIEW.md).
 Guide sequences, effector-to-target ratios and cell-dose values are
 omitted per charter; supplementary data were not independently acquired.
 
@@ -336,6 +336,6 @@ and PMC6907074 (10.1038/s41586-019-1711-4) at
 [data/abe2017_fulltext_receipt.json](data/abe2017_fulltext_receipt.json)
 and [data/prime2019_fulltext_receipt.json](data/prime2019_fulltext_receipt.json).
 The focused review lives in
-[FOUNDATIONAL_METHODS_REVIEW.md](FOUNDATIONAL_METHODS_REVIEW.md). Guide
+[FOUNDATIONAL_METHODS_REVIEW.md](case-studies/FOUNDATIONAL_METHODS_REVIEW.md). Guide
 sequences and transfection/dose values are omitted per charter;
 supplementary files were not independently acquired.

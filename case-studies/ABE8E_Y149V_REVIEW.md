@@ -6,7 +6,7 @@ open-access [full text](https://pmc.ncbi.nlm.nih.gov/articles/PMC13225742/)
 fullTextXML
 endpoint](https://www.ebi.ac.uk/europepmc/webservices/rest/PMC13225742/fullTextXML)
 and recorded in the [retrieval
-receipt](data/abe8e_fulltext_receipt.json), which binds the retained
+receipt](../data/abe8e_fulltext_receipt.json), which binds the retained
 response bytes by `response_sha256`. It supersedes this catalog's earlier
 article-page access for this card. Supplementary data were referenced in
 the manuscript but not separately acquired. Guide sequences and dose

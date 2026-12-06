@@ -5,7 +5,7 @@ open-access [full text](https://www.jci.org/articles/view/171356) (CC BY
 as indexed by Europe PMC), retrieved via the [Europe PMC fullTextXML
 endpoint](https://www.ebi.ac.uk/europepmc/webservices/rest/PMC10541187/fullTextXML)
 and recorded in the [retrieval
-receipt](data/kcnj13_fulltext_receipt.json), which binds the retained
+receipt](../data/kcnj13_fulltext_receipt.json), which binds the retained
 response bytes by `response_sha256`. It supersedes this catalog's
 earlier article-page access for this card. Guide sequences and delivery
 dose values are omitted per this catalog's charter; the two tested

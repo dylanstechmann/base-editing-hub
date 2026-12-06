@@ -1,18 +1,34 @@
 # Agent instructions
 
-This is a personal hobby and learning project with substantial AI assistance.
-Keep source-reported experiments, computational classifications, synthetic
-fixtures and human functional outcomes distinct. No owner source review or
-laboratory work is implied.
+This is a personal hobby and learning project developed with substantial AI
+assistance. No owner wet-lab work, clinical claim, or independent source review
+is implied unless explicitly marked as owner-reviewed.
 
-Run `PYTHONPATH=src python -m unittest discover -s tests -v` before committing.
-The CLI has no guide-design or biological-execution interface. Its first release
-audits study scope and explicit count denominators; it does not identify a
-safe or effective editor. Unknown outcomes stay unknown, not zero. Preserve
-coordinate conventions, source links, source-access limits and negative findings.
-No doses, self-treatment instructions, private patient genomes or credentials.
-Sibling repositories are pattern sources only; see NEIGHBORS.md. Do not import
-their protocols, scores or rejuvenation claims as editing outcomes.
+## Purpose of `base-editing-hub`
+
+This repository is the workspace's shared reference hub and Python toolkit for
+**CRISPR DNA/RNA base editing, prime editing, epigenetic/transcriptional
+editing, and evidence-scope auditing**. Sibling repositories
+(`reversible-iris-color-change`, `anagen`, `regen-workbench`,
+`geroscience-compound-atlas`, `bioprinting-workbench`, `artificial-womb-models`,
+`rural-florida-agriculture`, and `habitat-resource-sandbox`) link here for
+general editing-modality trade-offs, PAM/window/bystander analysis, and curated
+primary-literature benchmarks. See [`NEIGHBORS.md`](NEIGHBORS.md).
+
+## Working conventions
+
+- Run `PYTHONPATH=src python3 -B -m unittest discover -s tests -v` before
+  committing. Keep Ruff clean (`ruff check src tests` if installed).
+- Keep code pure Python standard library (`Python 3.11+`).
+- Preserve scientific distinctions: in-silico sequence/PAM analysis, cell-line
+  experiments, animal disease models, human observational cohorts, clinical
+  trials, and synthetic fixtures must stay clearly labeled. Unknown denominators
+  remain `null`, never `0`.
+- Do not modify byte-pinned catalogs (`data/studies.json`, `data/outcomes.json`,
+  `data/plant_addendum.json`, `data/*receipt*.json`) or legacy
+  `base-editing-evidence` slugs inside versioned settlement/desk receipts
+  unless intentionally cutting a new versioned snapshot.
+- Never commit secrets, credentials, or private personal genomic data.
 
 ## Agent tooling (portable across harnesses)
 

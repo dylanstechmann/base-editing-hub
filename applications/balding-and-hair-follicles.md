@@ -1,0 +1,44 @@
+# Base Editing & CRISPR for Balding and Hair Follicle Regeneration
+
+**Sibling repository:** [`anagen`](https://github.com/dylanstechmann/anagen)
+**Core sibling focus:** Hair follicle (and tooth) mini-organ atlas, androgenetic alopecia (AGA) biology, Norwood VI–VII miniaturization/dropout limits, and de novo follicle neogenesis (`throughput × take × patterning × maturation × cycling`).
+
+---
+
+## 1. Two Very Different Biology Problems
+
+Applying CRISPR / base editing to hair loss depends sharply on whether viable miniaturized follicles still exist:
+
+1. **Preserving / reviving existing miniaturized follicles (early–mid AGA):**
+   Here the target cells — **dermal papilla (DP) cells** and **hair follicle stem cells (HFSCs)** in the bulge — are still present, so modulating local androgen sensitivity or Wnt/BMP signaling could theoretically arrest miniaturization or prolong anagen.
+2. **Regrowing hair on a completely bald or scarred scalp (Norwood VI–VII / neogenesis):**
+   Where terminal follicles have fibrosed or dropped out, editing a single gene in situ cannot assemble a new 3D multi-lineage mini-organ. Here, CRISPR / base / epigenetic editing is most relevant **ex vivo** — engineering expanded autologous DP cells, epithelial progenitors, or iPSC-derived follicular organoids before grafting or bioprinting.
+
+---
+
+## 2. Candidate Pathways & Modality Comparison
+
+| Target / Pathway | Role in Hair Follicle Biology | Relevant Editing Modality | Key Trade-offs |
+|---|---|---|---|
+| **`AR` (Androgen Receptor)** in dermal papilla | Mediates DHT-induced DP miniaturization and downstream `DKK1`/`TGF-β` paracrine inhibition | Local **CRISPRi / RNA editing / siRNA** (reversible) or **ex vivo CBE/ABE** splice/stop knockout in grafted DP cells | Systemic `AR` loss is undesirable; localized knockdown/editing in DP cells avoids systemic endocrine side effects if delivery stays strictly local |
+| **`SRD5A2`** (5α-reductase type 2) | Converts testosterone to DHT locally in scalp follicles | Transient **RNA knockdown / CRISPRi** or localized base-edited disruption | Pharmacological inhibitors (finasteride/dutasteride) already exist; genetic approaches only win if they deliver durable local suppression with lower systemic exposure |
+| **Wnt inhibitors (`DKK1`, `SFRP1`, `CXXC5`)** | Suppress Wnt/β-catenin signaling required for anagen entry and DP trichogenicity | **CRISPRi / base-edited knockout** (repressing inhibitors) or **CRISPRa** on Wnt/Lef1 cues | Chronic over-activation of Wnt/β-catenin carries hyperplasia/pilomatricoma risk — favoring **reversible/transient** CRISPRi/a or tightly bounded ex vivo conditioning over permanent constitutive activation |
+| **`PTGDS` / `GPR44` (PGD₂ pathway)** | Elevated PGD₂ in balding scalp inhibits hair growth | Transient **CRISPRi / RNA editing** or small-molecule antagonism | Secondary pathway compared to androgen/Wnt axes; functional magnitude in humans remains under study |
+| **DP trichogenicity / culture-loss genes** (ex vivo expansion) | Human DP cells rapidly lose hair-inductive capacity in 2D passaging | **Ex vivo CRISPRa / epigenetic editing** (transient transcriptional reprogramming during 3D spheroid / germ assembly) | Directly attacks a bottleneck in `anagen`'s **Regenerate** track without needing in vivo skin delivery |
+
+---
+
+## 3. Why Ex Vivo Follicle Engineering Fits Base/CRISPR Editing Better Than Topical In Vivo Delivery
+
+- **In vivo scalp delivery bottleneck:** Terminal human hair bulbs sit ~3–4 mm deep in the dermis/subcutis beneath an intact stratum corneum and follicular sheath. Large Cas9/base-editor mRNAs (~4.5–5 kb) in LNPs or RNPs do not passively diffuse to the dermal papilla from simple topicals; in vivo delivery requires intradermal microinjection, dissolving microneedles, or targeted viral/eVLP vectors, with steep spatial falloff (`reached_cells / target_cells` denominator!).
+- **Ex vivo workflow advantages (for `anagen` + `bioprinting-workbench`):**
+  1. Expanded patient DP cells / keratinocytes / iPSC-derived follicular progenitors can be edited via transient **electroporation (RNP or mRNA)** with high efficiency and short editor half-life (minimizing off-targets).
+  2. Edited cells can be screened *before* implantation for intended-only edit coverage, karyotype stability, and off-target profiles.
+  3. Directly complements `anagen`'s five-term parity checklist: genetic engineering can improve **maturation/cycling** (e.g., DHT resistance in DP cells), while microfluidics / bioprinting handle **throughput, patterning, and vascular take**.
+
+---
+
+## 4. Relevant Catalog Benchmarks
+
+- **`col7a1-rdeb-2022`** ([`../case-studies/COL7A1_REVIEW.md`](../case-studies/COL7A1_REVIEW.md)): Ex vivo `ABE8e` editing of primary patient skin fibroblasts achieved high allele correction and restored functional collagen VII in a 3D engineered human skin equivalent — a direct proof-of-concept for ex vivo dermal cell base editing prior to 3D skin construct assembly.
+- **`abe8e-y149v-2026`** ([`../case-studies/ABE8E_Y149V_REVIEW.md`](../case-studies/ABE8E_Y149V_REVIEW.md)) & **`cbe-fidelity-2020`** ([`../case-studies/CBE_FIDELITY_REVIEW.md`](../case-studies/CBE_FIDELITY_REVIEW.md)): Highlight why engineered high-fidelity / narrowed-window editors matter if editing self-renewing stem cells (HFSCs) where clonal persistence amplifies any off-target mutations.

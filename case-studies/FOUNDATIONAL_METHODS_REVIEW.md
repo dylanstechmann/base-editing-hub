@@ -9,9 +9,9 @@ original adenine base editor
 prime-editing report
 ([PMC6907074](https://pmc.ncbi.nlm.nih.gov/articles/PMC6907074/)) — each
 retrieved via the Europe PMC fullTextXML endpoint and recorded in
-retrieval receipts ([CBE 2016](data/cbe2016_fulltext_receipt.json), [ABE
-2017](data/abe2017_fulltext_receipt.json), [Prime
-2019](data/prime2019_fulltext_receipt.json)) that bind the retained
+retrieval receipts ([CBE 2016](../data/cbe2016_fulltext_receipt.json), [ABE
+2017](../data/abe2017_fulltext_receipt.json), [Prime
+2019](../data/prime2019_fulltext_receipt.json)) that bind the retained
 bytes by `response_sha256`. These reviews supersede the cards' earlier
 abstract-level access. Guide sequences and transfection/dose values are
 omitted per charter; supplementary files were not separately acquired.

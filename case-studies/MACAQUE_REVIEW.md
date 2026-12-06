@@ -5,7 +5,7 @@ open-access (CC BY) [full text](https://pmc.ncbi.nlm.nih.gov/articles/PMC8352781
 retrieved via the [Europe PMC fullTextXML
 endpoint](https://www.ebi.ac.uk/europepmc/webservices/rest/PMC8352781/fullTextXML)
 and recorded in the [retrieval
-receipt](data/macaque_fulltext_receipt.json), which binds the retained
+receipt](../data/macaque_fulltext_receipt.json), which binds the retained
 response bytes by `response_sha256`. It supersedes this catalog's earlier
 abstract-only access for this card. Dose-level values are omitted per this
 catalog's charter; two ascending intravenous dose levels are described
