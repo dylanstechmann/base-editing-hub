@@ -33,6 +33,30 @@ class ReversibleEditorsChecks(unittest.TestCase):
         with self.assertRaises(ValueError):
             analyze_adar_rna("GCGCGCGC", position=1)
 
+    def test_adar_minus_strand_projection_and_bystander_ag_shielding(self):
+        # Put a UAG target on the '-' strand and a favorable UAC bystander on '-' strand
+        # Sense '-' mRNA (len 32): GCCCGGCCGGCCGGCTAGCCGGCCGTACGCCG -> target A at tx pos 17 (UAG), bystander A at tx pos 27 (UAC)
+        # Forward '+' genomic DNA = reverse complement of sense mRNA
+        from baseevidence.site_analysis import reverse_complement
+
+        sense = "GCCCGGCCGGCCGGCTAGCCGGCCGTACGCCG"
+        fwd_dna = reverse_complement(sense)
+        fwd_pos = len(sense) - 17 + 1  # pos 16 on '+' strand ('T')
+
+        rep = analyze_adar_rna(fwd_dna, position=fwd_pos, duplex_half_window=12, frame=0, coding_strand="-", shield_bystanders=True)
+        self.assertEqual(rep["coding_strand"], "-")
+        self.assertEqual(rep["transcript_position"], 17)
+        self.assertEqual(rep["triplet_context"], "UAG")
+        self.assertEqual(rep["codon_impact"]["consequence"], "stop_loss")
+        self.assertEqual(rep["shielded_bystander_positions"], [27])
+        self.assertNotEqual(rep["arrna_sequence"], rep["arrna_unshielded_sequence"])
+        # Target A remains C-flipped; bystander A at tx pos 27 is G-shielded
+        self.assertEqual(rep["arrna_sequence"][rep["arrna_target_index_0based"]], "C")
+        win_start = rep["duplex_window_span"][0]
+        b_idx = len(rep["sense_window_rna"]) - 1 - (27 - win_start)
+        self.assertEqual(rep["arrna_sequence"][b_idx], "G")
+        self.assertEqual(rep["arrna_unshielded_sequence"][b_idx], "U")
+
     def test_crispri_and_crispra_promoter_windows_and_pol3_flag(self):
         # Build a 450 bp sequence with TSS at pos 301 (+ strand)
         # Put an SpCas9 protospacer+PAM right at +40..+62 (inside CRISPRi optimal peak +25..+75)

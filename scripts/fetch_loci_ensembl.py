@@ -376,6 +376,75 @@ LOCUS_SPECS: tuple[dict[str, Any], ...] = (
         "recommended_modalities": ["cbe", "prime_editing", "crispri"],
         "summary": "Human cardioprotective lipid-lowering splice-donor variant (APOC3 IVS2+1G>A, rs138326449) modeled as a liver LNP cytosine base-editing (CBE) benchmark alongside PCSK9 ABE.",
     },
+    {
+        "id": "idua-w402x-adar",
+        "label": "IDUA c.1205G>A (p.Trp402Ter Hurler ADAR / ABE benchmark)",
+        "gene": "IDUA",
+        "transcript": "ENST00000514224",
+        "chromosome": "4",
+        "start": 1002687,
+        "end": 1002807,
+        "target_genomic_pos": 1002747,
+        "gene_strand": "+",
+        "expected_grch38_base": "G",
+        "starting_base": "A",
+        "target_alt": "G",
+        "expected_ref_codon": "TGG",
+        "starting_allele_note": "Hurler syndrome (MPS-IH) pathogenic nonsense allele c.1205G>A ('A' on '+' coding strand, UAG stop codon) installed onto GRCh38 flank. Optimal 5'-UAG context (ADAR preference 1.0) serves as the canonical LEAPER reversible RNA-editing benchmark (Qu et al., 2019) as well as an ABE A>G correction site.",
+        "default_mode": "adar_rna",
+        "frame": 2,
+        "coding_strand": "+",
+        "sibling_repos": ["regen-workbench"],
+        "catalog_study_ids": [],
+        "recommended_modalities": ["adar_rna", "abe", "prime_editing"],
+        "summary": "Canonical alpha-L-iduronidase (IDUA W402X) premature stop codon benchmarked in endogenous ADAR RNA editing (LEAPER) and eVLP/ABE fibroblast correction.",
+    },
+    {
+        "id": "cftr-f508del-prime",
+        "label": "CFTR c.1521_1523delCTT (p.Phe508del 3-bp Prime insertion)",
+        "gene": "CFTR",
+        "transcript": "ENST00000003084",
+        "chromosome": "7",
+        "start": 117559531,
+        "end": 117559654,
+        "target_genomic_pos": 117559591,
+        "gene_strand": "+",
+        "expected_grch38_base": "T",
+        "starting_base": "T",
+        "starting_deletion_length": 3,
+        "target_alt": "TCTT",
+        "starting_allele_note": "Cystic fibrosis pathogenic 3-bp deletion c.1521_1523delCTT (p.Phe508del, rs113993960) installed onto GRCh38 flank (removing 'CTT' immediately 3' of anchor pos 61 'T'). Replacing anchor 'T' with 'TCTT' models a 3-bp Prime Editing insertion restoring wild-type ATCTTT (Ile507-Phe508) — outside single-base ABE/CBE chemistry.",
+        "default_mode": "prime_editing",
+        "frame": None,
+        "coding_strand": "+",
+        "sibling_repos": ["artificial-womb-models", "regen-workbench"],
+        "catalog_study_ids": ["prime-2019"],
+        "recommended_modalities": ["prime_editing"],
+        "summary": "Most common cystic fibrosis deletion (CFTR F508del); benchmarks multi-base 3-bp insertion pegRNA/epegRNA geometry where classical base editors cannot restore the missing codon.",
+    },
+    {
+        "id": "oca2-promoter-tss",
+        "label": "OCA2 canonical promoter TSS (-300..+150 bp, '-' strand CRISPRi)",
+        "gene": "OCA2",
+        "transcript": "ENST00000354638",
+        "chromosome": "15",
+        "start": 28099165,
+        "end": 28099615,
+        "target_genomic_pos": 28099315,
+        "gene_strand": "-",
+        "expected_grch38_base": "C",
+        "starting_base": "C",
+        "target_alt": "T",
+        "tss_position": 151,
+        "starting_allele_note": "Exact GRCh38 promoter window (-300 to +150 bp relative to '-' strand canonical TSS at pos 151, chr15:28099315) for modeling reversible CRISPRi / CRISPRoff transcriptional repression of OCA2 without permanent DNA sequence mutation.",
+        "default_mode": "crispri",
+        "frame": None,
+        "coding_strand": "-",
+        "sibling_repos": ["reversible-iris-color-change"],
+        "catalog_study_ids": [],
+        "recommended_modalities": ["crispri", "small_molecule_tyr", "adar_rna"],
+        "summary": "OCA2 melanosomal P-protein promoter window providing a reversible epigenetic/CRISPRi benchmark for iris melanin modulation on the minus strand.",
+    },
 )
 
 
@@ -460,8 +529,17 @@ def fetch_all() -> tuple[dict[str, Any], dict[str, Any]]:
                 raise RuntimeError(f"COL7A1 c.5047..5052 coding motif check failed: got {coding_6}")
             assert STANDARD_CODON_TABLE[coding_6[:3]] == "R" and STANDARD_CODON_TABLE[coding_6[3:]] == "N"
 
-        # Install declared starting base (identical to GRCh38 ref for wild-type loci, mutant base for disease-correction loci)
-        starting_seq = grch38_seq[: pos_1based - 1] + spec["starting_base"] + grch38_seq[pos_1based:]
+        # Install declared starting allele (wild-type GRCh38, point mutant, or short pathogenic deletion for Prime insertion benchmarks)
+        del_len = int(spec.get("starting_deletion_length", 0))
+        if del_len > 0:
+            expected_wildtype_span = grch38_seq[pos_1based - 1 : pos_1based - 1 + 1 + del_len]
+            if expected_wildtype_span != spec["target_alt"]:
+                raise RuntimeError(
+                    f"{spec['id']}: expected GRCh38 wild-type span '{spec['target_alt']}' at pos {pos_1based}, got '{expected_wildtype_span}'"
+                )
+            starting_seq = grch38_seq[: pos_1based - 1] + spec["starting_base"] + grch38_seq[pos_1based + del_len :]
+        else:
+            starting_seq = grch38_seq[: pos_1based - 1] + spec["starting_base"] + grch38_seq[pos_1based:]
 
         seq_sha = hashlib.sha256(grch38_seq.encode("utf-8")).hexdigest()
         record: dict[str, Any] = {

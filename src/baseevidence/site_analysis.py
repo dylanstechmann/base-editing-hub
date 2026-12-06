@@ -403,7 +403,7 @@ def analyze_site(
 def analyze_locus_panel(path: str | Path | None = None, *, track: str | None = None) -> dict[str, Any]:
     """Run a side-by-side in-silico summary across all curated GRCh38 loci (or a sibling-repo track)."""
     from baseevidence.prime_editing import analyze_prime_site
-    from baseevidence.reversible_editors import analyze_promoter_crispri_a
+    from baseevidence.reversible_editors import analyze_adar_rna, analyze_promoter_crispri_a
 
     loci = load_loci(path)
     if track is not None:
@@ -412,13 +412,27 @@ def analyze_locus_panel(path: str | Path | None = None, *, track: str | None = N
     rows: list[dict[str, Any]] = []
     for loc in loci:
         coding_strand = loc.get("coding_strand", "+")
-        site_rep = analyze_site(
-            loc["starting_sequence"],
-            position=loc["position"],
-            alt=loc["target_alt"],
-            frame=loc.get("frame"),
-            coding_strand=coding_strand,
-        )
+        is_single_base_alt = len(loc["target_alt"]) == 1
+        if is_single_base_alt:
+            site_rep = analyze_site(
+                loc["starting_sequence"],
+                position=loc["position"],
+                alt=loc["target_alt"],
+                frame=loc.get("frame"),
+                coding_strand=coding_strand,
+            )
+            chemistry = site_rep["chemistry"]
+            target_codon_impact = site_rep["target_codon_impact"]
+            be_total = site_rep["summary"]["total_candidates"]
+            be_zero = site_rep["summary"]["zero_bystander_candidates"]
+            best_site = site_rep["candidates"][0] if site_rep["candidates"] else None
+        else:
+            chemistry = "indel"
+            target_codon_impact = None
+            be_total = 0
+            be_zero = 0
+            best_site = None
+
         prime_rep = analyze_prime_site(
             loc["starting_sequence"],
             position=loc["position"],
@@ -434,18 +448,34 @@ def analyze_locus_panel(path: str | Path | None = None, *, track: str | None = N
             )
             crispri_count = prom_rep["summary"]["total_candidates"]
 
-        best_site = site_rep["candidates"][0] if site_rep["candidates"] else None
+        adar_summary = None
+        if is_single_base_alt and (
+            (coding_strand == "+" and loc["starting_base"] == "A")
+            or (coding_strand == "-" and loc["starting_base"] == "T")
+        ):
+            adar_rep = analyze_adar_rna(
+                loc["starting_sequence"],
+                position=loc["position"],
+                frame=loc.get("frame"),
+                coding_strand=coding_strand,
+            )
+            adar_summary = {
+                "triplet_context": adar_rep["triplet_context"],
+                "preference_score": adar_rep["preference_score"],
+                "preference_tier": adar_rep["preference_tier"],
+            }
+
         rows.append(
             {
                 "id": loc["id"],
                 "gene": loc["gene"],
                 "genomic_coordinate": f"chr{loc['chromosome']}:{loc['target_genomic_pos']}",
                 "default_mode": loc["default_mode"],
-                "chemistry": site_rep["chemistry"],
+                "chemistry": chemistry,
                 "coding_strand": coding_strand,
-                "target_codon_impact": site_rep["target_codon_impact"],
-                "base_editor_candidates": site_rep["summary"]["total_candidates"],
-                "zero_bystander_candidates": site_rep["summary"]["zero_bystander_candidates"],
+                "target_codon_impact": target_codon_impact,
+                "base_editor_candidates": be_total,
+                "zero_bystander_candidates": be_zero,
                 "best_base_editor": None
                 if best_site is None
                 else {
@@ -455,6 +485,7 @@ def analyze_locus_panel(path: str | Path | None = None, *, track: str | None = N
                     "bystander_count": best_site["bystander_count"],
                 },
                 "prime_candidates": prime_rep["summary"]["total_candidates"],
+                "adar_rna": adar_summary,
                 "crispri_candidates": crispri_count,
                 "sibling_repos": loc["sibling_repos"],
             }

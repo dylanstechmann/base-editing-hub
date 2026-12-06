@@ -1,4 +1,4 @@
-"""Fetch verified Europe PMC metadata for the 6-paper additive modality supplement.
+"""Fetch verified Europe PMC metadata for the 8-paper additive modality supplement.
 
 Writes:
   - data/modalities_supplement.json (schema_id: baseevidence-modalities-supplement/1)
@@ -96,6 +96,30 @@ PAPER_SPECS: tuple[dict[str, Any], ...] = (
         "functional_scope": "Adds structured 3' RNA motifs (e.g., tevopreQ1, mpknot) to pegRNAs (epegRNAs) to prevent 3' exonuclease degradation of the PBS/RTT extension, substantially improving prime-editing efficiency across point substitutions and indels.",
         "limits": "In vitro cell-line and fibroblast data; large ~6.3 kb prime-editor payload delivery in vivo remains separate from epegRNA stability.",
     },
+    {
+        "id": "pemax-chen-2021",
+        "pmid": "34653350",
+        "expected_doi": "10.1016/j.cell.2021.09.018",
+        "modality": "prime_editing",
+        "stage": "human_cells",
+        "model": "Human cell lines, iPSCs, primary T cells, and fibroblasts (in vitro)",
+        "target_tissue": "Cultured human cells, iPSCs, and primary T cells",
+        "sibling_repos": ["regen-workbench", "artificial-womb-models", "bioprinting-workbench"],
+        "functional_scope": "Identifies DNA mismatch repair (MMR) as a key antagonist of prime editing and introduces transient dominant-negative MLH1dn co-expression (PE4/PE5) plus optimized PEmax architecture to boost prime-editing efficiency and edit:indel purity.",
+        "limits": "In vitro human cell benchmarks; transient MMR suppression requires careful safety/mutagenesis evaluation for clinical translation and adds cargo complexity in vivo.",
+    },
+    {
+        "id": "cgbe-yuan-2021",
+        "pmid": "34385461",
+        "expected_doi": "10.1038/s41467-021-25217-y",
+        "modality": "cgbe_aybe",
+        "stage": "human_cells",
+        "model": "Human cell lines (HEK293T, HeLa, K562, U2OS, in vitro)",
+        "target_tissue": "Cultured human cells",
+        "sibling_repos": ["regen-workbench", "artificial-womb-models"],
+        "functional_scope": "Systematically optimizes C-to-G base editors (OPTI-CGBEs combining engineered deaminase variants and uracil-DNA glycosylase/BER modules) and maps sequence-context preferences (5'-W-C-W motifs) for DSB-free C->G transversions.",
+        "limits": "Strong target-motif sequence-context dependence, residual C->T/C->A and indel byproducts at non-preferred motifs, and cultured cell-line scope without whole-genome in vivo safety profiling.",
+    },
 )
 
 
@@ -182,7 +206,7 @@ def main() -> int:
         "schema_id": "baseevidence-modalities-supplement/1",
         "retrieved_at_utc": retrieved_at,
         "notes": [
-            "Additive primary-literature supplement covering CRISPRoff/CRISPRi, LEAPER ADAR RNA editing, eVLP delivery, embryo Cas9 DSB chromosomal loss, SpG/SpRY PAM scaffolds, and epegRNAs.",
+            "Additive primary-literature supplement covering CRISPRoff/CRISPRi, LEAPER ADAR RNA editing, eVLP delivery, embryo Cas9 DSB chromosomal loss, SpG/SpRY PAM scaffolds, epegRNAs, PE4/PE5/PEmax MMR inhibition, and CGBE1 C->G transversion editing.",
             "Kept separate from byte-pinned data/studies.json (23 core studies) and data/outcomes.json (54 observations) so historical settlement digests remain unchanged.",
         ],
         "studies": records,

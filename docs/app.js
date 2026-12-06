@@ -1,9 +1,13 @@
 import {
+  DELIVERY_MODALITIES,
+  DELIVERY_TISSUES,
   EDITOR_PRESETS,
   analyzeAdarRna,
+  analyzeLocusPanel,
   analyzePrimeSite,
   analyzePromoterCrispriA,
   analyzeSite,
+  compareDelivery,
   scanOfftargets,
   simulateMosaicism,
   simulateMultiplex,
@@ -17,6 +21,7 @@ const STATE = {
   lastReport: null,
   lastMosaicism: null,
   lastMultiplex: null,
+  lastDelivery: null,
   selectedCandidateIdx: 0,
   suppressHashWrite: false,
 };
@@ -193,10 +198,12 @@ function syncModeFields() {
   document.getElementById("pos-label").textContent = isProm ? "TSS Position (1-based)" : "Target Pos (1-based)";
   document.getElementById("alt-field").hidden = isAdar || isProm;
   document.getElementById("frame-field").hidden = isPrime || isProm;
-  document.getElementById("coding-strand-field").hidden = !isBase;
+  document.getElementById("coding-strand-field").hidden = !(isBase || isAdar);
   document.getElementById("strand-field").hidden = !isProm;
   document.getElementById("pbs-field").hidden = !isPrime;
   document.getElementById("rtt-field").hidden = !isPrime;
+  document.getElementById("epeg-field").hidden = !isPrime;
+  document.getElementById("adar-shield-field").hidden = !isAdar;
   document.getElementById("editors-fieldset").hidden = isAdar;
 }
 
@@ -287,9 +294,13 @@ function renderWorkbenchResults(mode, report) {
     badge.className = `badge ${report.preference_tier === "disfavored" ? "warn" : ""}`;
     badge.textContent = `ADAR ${report.triplet_context} · ${report.preference_tier} (${report.preference_score})`;
     summary.append(
-      el("span", { textContent: `Triplet: ${report.triplet_context}` }),
+      el("span", { textContent: `Triplet (${report.coding_strand || "+"}): ${report.triplet_context}` }),
       el("span", { textContent: `Reversible mRNA A→I(G)` }),
-      el("span", { textContent: `Bystander As in duplex: ${report.bystander_count}` })
+      el("span", {
+        textContent: report.shield_bystanders
+          ? `Bystanders: ${report.bystander_count} (${report.shielded_bystander_positions.length} A–G shielded)`
+          : `Bystander As in duplex: ${report.bystander_count}`,
+      })
     );
     if (report.codon_impact) {
       summary.append(
@@ -300,8 +311,12 @@ function renderWorkbenchResults(mode, report) {
     }
     const guideCard = el("div", { className: "cand-item is-selected" }, [
       el("div", { className: "cand-top" }, [
-        el("strong", { textContent: "Antisense arRNA Guide (5'→3', A–C flip mismatch)" }),
-        el("span", { className: "badge", textContent: `Window ${report.duplex_window_span[0]}..${report.duplex_window_span[1]}` }),
+        el("strong", {
+          textContent: report.shield_bystanders && report.shielded_bystander_positions.length
+            ? "Bystander-Shielded Antisense arRNA Guide (5'→3', target A–C + bystander A–G)"
+            : "Antisense arRNA Guide (5'→3', A–C flip mismatch)",
+        }),
+        el("span", { className: "badge", textContent: `Tx Window ${report.duplex_window_span[0]}..${report.duplex_window_span[1]}` }),
       ]),
       el("div", { className: "cand-seq", textContent: `Sense mRNA: 5'-${report.sense_window_rna}-3'` }),
       el("div", { className: "cand-seq", textContent: `arRNA (5→3): 5'-${report.arrna_sequence}-3'` }),
@@ -309,7 +324,7 @@ function renderWorkbenchResults(mode, report) {
         el("span", { textContent: `Flip C at 0-based arRNA index ${report.arrna_target_index_0based}` }),
         el("span", {
           textContent: report.bystander_count
-            ? `Bystanders at pos: ${report.bystanders.map((b) => `${b.position} (${b.triplet_context})`).join(", ")}`
+            ? `Bystanders at tx pos: ${report.bystanders.map((b) => `${b.position} (${b.triplet_context}${b.shielded_with_ag_mismatch ? " A–G shielded" : ""})`).join(", ")}`
             : "Zero bystander adenosines in duplex window",
         }),
       ]),
@@ -412,6 +427,12 @@ function renderWorkbenchResults(mode, report) {
         top,
         el("div", { className: "cand-seq", textContent: `Spacer: ${cand.protospacer} [${cand.pam}]  ·  Nick→Edit: +${cand.nick_to_edit_distance} nt` }),
         el("div", { className: "cand-seq", textContent: `PBS(${cand.pbs_length}): ${cand.pbs_sequence}  |  RTT(${cand.rtt_length}): ${cand.rtt_sequence}` }),
+        cand.epeg_motif
+          ? el("div", {
+              className: "cand-seq",
+              textContent: `epegRNA (${cand.epeg_motif}): 8-nt Linker ${cand.epeg_linker} (max PBS match ${cand.epeg_linker_pbs_max_match} nt) · Total 3′ ext ${cand.epeg_extension_length} nt${cand.epeg_synthesis_caution ? " [>75 nt synth caution]" : ""}`,
+            })
+          : null,
         el("div", { className: "cand-meta" }, [
           el("span", { textContent: `PBS GC: ${(cand.pbs_gc_fraction * 100).toFixed(0)}%` }),
           el("span", { textContent: `PE3 nicks: ${cand.pe3_nick_guides.length}` }),
@@ -501,9 +522,11 @@ function runWorkbench() {
     } else if (mode === "prime_editing") {
       const pbsLength = Number(document.getElementById("pbs-input").value);
       const rttOverhang = Number(document.getElementById("rtt-input").value);
-      report = analyzePrimeSite({ sequence, position, alt, editors: editors.length ? editors : ["spcas9_ngg", "spg_ngn"], pbsLength, rttOverhang });
+      const epegMotif = document.getElementById("epeg-motif-select").value || null;
+      report = analyzePrimeSite({ sequence, position, alt, editors: editors.length ? editors : ["spcas9_ngg", "spg_ngn"], pbsLength, rttOverhang, epegMotif });
     } else if (mode === "adar_rna") {
-      report = analyzeAdarRna({ sequence, position, duplexHalfWindow: 15, frame });
+      const shieldBystanders = document.getElementById("adar-shield-check").checked;
+      report = analyzeAdarRna({ sequence, position, duplexHalfWindow: 15, frame, codingStrand, shieldBystanders });
     } else {
       const geneStrand = document.getElementById("gene-strand-select").value;
       report = analyzePromoterCrispriA({ sequence, tssPosition: position, mode, geneStrand, editors: editors.length ? editors : ["spcas9_ngg", "spg_ngn"] });
@@ -523,7 +546,75 @@ function runWorkbench() {
   }
 }
 
-/* ---------- Panel 2: Modality Matrix ---------- */
+/* ---------- Panel 2: Modality Matrix & Delivery Comparator ---------- */
+function populateDeliverySelects() {
+  const modSel = document.getElementById("deliv-modality");
+  const tisSel = document.getElementById("deliv-tissue");
+  modSel.textContent = "";
+  tisSel.textContent = "";
+  for (const [id, m] of Object.entries(DELIVERY_MODALITIES)) {
+    modSel.append(el("option", { value: id, textContent: `${m.name} (~${m.payload_kb} kb)` }));
+  }
+  for (const [id, t] of Object.entries(DELIVERY_TISSUES)) {
+    tisSel.append(el("option", { value: id, textContent: t.name }));
+  }
+  modSel.value = "abe";
+  tisSel.value = "liver";
+}
+
+function renderDeliveryComparator() {
+  const modality = document.getElementById("deliv-modality").value;
+  const tissue = document.getElementById("deliv-tissue").value;
+  const requireReversible = document.getElementById("deliv-rev").checked;
+  const res = compareDelivery({ modality, tissue, requireReversible });
+  STATE.lastDelivery = { modality, tissue, requireReversible, report: res };
+
+  const banner = document.getElementById("deliv-banner");
+  banner.className = `strategy-callout ${res.reversibility_conflict ? "is-warn" : ""}`;
+  banner.textContent = "";
+  banner.append(
+    el("p", {
+      textContent: `${res.reversibility_conflict ? "Reversibility conflict: " : ""}${res.reversibility_note} Single-AAV (<=4.7 kb): ${res.summary.fits_single_aav ? "Fits" : "Exceeds 4.7 kb limit"}.`,
+    }),
+    el("p", { textContent: `Tissue barrier: ${res.tissue_barrier_note}` })
+  );
+
+  const grid = document.getElementById("deliv-routes");
+  grid.textContent = "";
+  const tierLabels = {
+    established_precedent: ["Established precedent", "badge"],
+    preclinical_or_conditional: ["Preclinical / conditional", "badge prime"],
+    major_barrier: ["Major barrier", "badge cbe"],
+    incompatible: ["Incompatible", "badge warn"],
+  };
+  for (const r of res.routes) {
+    const [tLabel, tCls] = tierLabels[r.feasibility_tier] || [r.feasibility_tier, "badge"];
+    const cardCls =
+      r.feasibility_tier === "established_precedent"
+        ? "delivery-card tier-established"
+        : r.feasibility_tier === "incompatible"
+          ? "delivery-card tier-incompatible"
+          : "delivery-card";
+    grid.append(
+      el("article", { className: cardCls }, [
+        el("div", { className: "mod-head" }, [
+          el("strong", { textContent: r.vehicle_name }),
+          el("span", { className: tCls, textContent: tLabel }),
+        ]),
+        el("div", { className: "mod-meta-row" }, [
+          el("span", { className: "mini-tag", textContent: `Size: ${r.particle_size_nm}` }),
+          el("span", { className: "mini-tag", textContent: `Packaging: ${r.packaging_status.replaceAll("_", " ")}` }),
+          el("span", { className: "mini-tag", textContent: `Exposure: ${r.exposure_window.replaceAll("_", " ")}` }),
+        ]),
+        el("p", { className: "muted-note", textContent: r.rationale }),
+        r.cited_study_ids.length
+          ? el("div", { className: "muted-note", textContent: `Catalog precedents: ${r.cited_study_ids.join(", ")}` })
+          : null,
+      ])
+    );
+  }
+}
+
 function renderModalities() {
   const goal = document.getElementById("mod-goal").value;
   const rev = document.getElementById("mod-rev").value;
@@ -765,12 +856,17 @@ function buildWorkbenchCliCommand() {
   if (mode === "prime_editing") {
     const pbs = document.getElementById("pbs-input").value;
     const rtt = document.getElementById("rtt-input").value;
+    const epeg = document.getElementById("epeg-motif-select").value;
     const base = locusId ? `basehub analyze-prime --locus ${locusId}` : `basehub analyze-prime --sequence ${seq} --position ${pos} --alt ${alt}`;
-    return `${base} --pbs-length ${pbs} --rtt-overhang ${rtt}`;
+    return `${base} --pbs-length ${pbs} --rtt-overhang ${rtt}${epeg ? ` --epeg-motif ${epeg}` : ""}`;
   }
   if (mode === "adar_rna") {
-    const parts = [`basehub analyze-rna-adar --sequence ${seq} --position ${pos}`];
-    if (frame !== "") parts.push(`--frame ${frame}`);
+    const shield = document.getElementById("adar-shield-check").checked;
+    const parts = locusId
+      ? [`basehub analyze-rna-adar --locus ${locusId}`]
+      : [`basehub analyze-rna-adar --sequence ${seq} --position ${pos} --coding-strand ${codingStrand}`];
+    if (!locusId && frame !== "") parts.push(`--frame ${frame}`);
+    if (shield) parts.push("--shield-bystanders");
     return parts.join(" ");
   }
   if (locusId && STATE.activeLocus?.tss_position) {
@@ -941,6 +1037,51 @@ function renderApplications(activateTab) {
   }
 }
 
+function renderLocusPanelTable(activateTab) {
+  const track = document.getElementById("panel-track-filter").value || null;
+  const panel = analyzeLocusPanel(STATE.bundle.loci, track);
+  document.getElementById("panel-match-count").textContent = String(panel.locus_count);
+  const tbody = document.getElementById("panel-tbody");
+  tbody.textContent = "";
+
+  for (const row of panel.rows) {
+    const imp = row.target_codon_impact;
+    const codonTxt = imp
+      ? `${imp.ref_codon}(${imp.ref_aa})→${imp.alt_codon}(${imp.alt_aa}) [${imp.consequence}]`
+      : "Non-coding / splice / promoter";
+    const otherMods = [
+      `PE: ${row.prime_candidates}`,
+      row.adar_rna ? `ADAR: ${row.adar_rna.triplet_context} (${row.adar_rna.preference_score.toFixed(2)})` : null,
+      row.crispri_candidates !== null ? `CRISPRi: ${row.crispri_candidates}` : null,
+    ].filter(Boolean).join(" · ");
+
+    const tr = el("tr", {}, [
+      el("th", { scope: "row" }, [
+        el("div", { textContent: row.id }),
+        el("div", { className: "muted-note", textContent: `${row.genomic_coordinate} · ${row.sibling_repos.join(", ")}` }),
+      ]),
+      el("td", {}, [
+        el("span", { className: `badge ${row.chemistry === "CBE" ? "cbe" : row.chemistry === "ABE" ? "" : "prime"}`, textContent: `${row.chemistry} (${row.default_mode})` }),
+      ]),
+      el("td", { textContent: `${row.base_editor_candidates} (${row.zero_bystander_candidates} zero-bys)` }),
+      el("td", { textContent: otherMods }),
+      el("td", {}, [
+        el("div", { className: "muted-note", style: "margin-bottom: 6px;", textContent: codonTxt }),
+        el("button", {
+          type: "button",
+          className: "locus-jump-btn",
+          textContent: `Inspect ${row.gene} →`,
+          onClick: () => {
+            activateTab(document.getElementById("tab-workbench"), true);
+            loadLocusIntoWorkbench(row.id);
+          },
+        }),
+      ]),
+    ]);
+    tbody.append(tr);
+  }
+}
+
 /* ---------- Bootstrap ---------- */
 async function init() {
   setupThemeToggle();
@@ -959,6 +1100,7 @@ async function init() {
 
   populateLocusSelect(STATE.bundle.loci);
   populateDomainSelect();
+  populateDeliverySelects();
 
   document.getElementById("locus-select").addEventListener("change", (ev) => loadLocusIntoWorkbench(ev.target.value));
   document.getElementById("mode-select").addEventListener("change", () => {
@@ -966,11 +1108,27 @@ async function init() {
     runWorkbench();
     writeHashState();
   });
-  for (const id of ["seq-input", "pos-input", "alt-input", "frame-select", "coding-strand-select", "gene-strand-select", "pbs-input", "rtt-input"]) {
+  for (const id of ["seq-input", "pos-input", "alt-input", "frame-select", "coding-strand-select", "gene-strand-select", "pbs-input", "rtt-input", "epeg-motif-select", "adar-shield-check"]) {
     document.getElementById(id).addEventListener("input", runWorkbench);
     document.getElementById(id).addEventListener("change", runWorkbench);
   }
   document.getElementById("ot-run-btn").addEventListener("click", runOfftargetScan);
+
+  for (const id of ["deliv-modality", "deliv-tissue", "deliv-rev"]) {
+    document.getElementById(id).addEventListener("change", renderDeliveryComparator);
+  }
+  document.getElementById("deliv-copy-cli").addEventListener("click", (ev) => {
+    const d = STATE.lastDelivery;
+    if (!d) return;
+    copyWithFeedback(
+      ev.currentTarget,
+      `basehub compare-delivery --modality ${d.modality} --tissue ${d.tissue}${d.requireReversible ? " --require-reversible" : ""}`
+    );
+  });
+  document.getElementById("deliv-export-json").addEventListener("click", () => {
+    downloadJson("base-editing-hub-delivery-fit.json", STATE.lastDelivery?.report);
+  });
+  document.getElementById("panel-track-filter").addEventListener("change", () => renderLocusPanelTable(activateTab));
 
   document.getElementById("wb-copy-cli").addEventListener("click", (ev) => {
     copyWithFeedback(ev.currentTarget, buildWorkbenchCliCommand());
@@ -1045,11 +1203,13 @@ async function init() {
   if (!restoredFromHash) {
     loadLocusIntoWorkbench("col7a1-c5047c-t");
   }
+  renderDeliveryComparator();
   renderModalities();
   renderMosaicism();
   renderMultiplex();
   renderCatalog();
   renderApplications(activateTab);
+  renderLocusPanelTable(activateTab);
 }
 
 init().catch((err) => {

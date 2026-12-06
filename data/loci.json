@@ -535,12 +535,115 @@
       "target_genomic_pos": 116830638,
       "transcript": "ENST00000227667",
       "tss_position": null
+    },
+    {
+      "assembly": "GRCh38",
+      "catalog_study_ids": [],
+      "chromosome": "4",
+      "coding_strand": "+",
+      "default_mode": "adar_rna",
+      "frame": 2,
+      "gene": "IDUA",
+      "gene_strand": "+",
+      "genomic_end": 1002807,
+      "genomic_start": 1002687,
+      "grch38_reference_base": "G",
+      "grch38_reference_sequence": "CTGGGCAACGACCCCACGCGGCGACGGCCCCCCCCCGCCCCGCAGATGAGGAGCAGCTCTGGGCCGAAGTGTCGCAGGCCGGGACCGTCCTGGACAGCAACCACACGGTGGGCGTCCTGGC",
+      "grch38_sequence_sha256": "29b871ae4dbbaf3714e9b0494a4a0d12f251d6fdb0a95556ac8891eb09975f53",
+      "id": "idua-w402x-adar",
+      "label": "IDUA c.1205G>A (p.Trp402Ter Hurler ADAR / ABE benchmark)",
+      "position": 61,
+      "recommended_modalities": [
+        "adar_rna",
+        "abe",
+        "prime_editing"
+      ],
+      "sibling_repos": [
+        "regen-workbench"
+      ],
+      "starting_allele_note": "Hurler syndrome (MPS-IH) pathogenic nonsense allele c.1205G>A ('A' on '+' coding strand, UAG stop codon) installed onto GRCh38 flank. Optimal 5'-UAG context (ADAR preference 1.0) serves as the canonical LEAPER reversible RNA-editing benchmark (Qu et al., 2019) as well as an ABE A>G correction site.",
+      "starting_base": "A",
+      "starting_sequence": "CTGGGCAACGACCCCACGCGGCGACGGCCCCCCCCCGCCCCGCAGATGAGGAGCAGCTCTAGGCCGAAGTGTCGCAGGCCGGGACCGTCCTGGACAGCAACCACACGGTGGGCGTCCTGGC",
+      "summary": "Canonical alpha-L-iduronidase (IDUA W402X) premature stop codon benchmarked in endogenous ADAR RNA editing (LEAPER) and eVLP/ABE fibroblast correction.",
+      "target_alt": "G",
+      "target_genomic_pos": 1002747,
+      "transcript": "ENST00000514224",
+      "tss_position": null
+    },
+    {
+      "assembly": "GRCh38",
+      "catalog_study_ids": [
+        "prime-2019"
+      ],
+      "chromosome": "7",
+      "coding_strand": "+",
+      "default_mode": "prime_editing",
+      "frame": null,
+      "gene": "CFTR",
+      "gene_strand": "+",
+      "genomic_end": 117559654,
+      "genomic_start": 117559531,
+      "grch38_reference_base": "T",
+      "grch38_reference_sequence": "GAATTTCATTCTGTTCTCAGTTTTCCTGGATTATGCCTGGCACCATTAAAGAAAATATCATCTTTGGTGTTTCCTATGATGAATATAGATACAGAAGCGTCATCAAAGCATGCCAACTAGAAGA",
+      "grch38_sequence_sha256": "e5d13426cc82ab9fe99ff34712cb4367453ff255f181efd3b0f1ca9ff279ad6c",
+      "id": "cftr-f508del-prime",
+      "label": "CFTR c.1521_1523delCTT (p.Phe508del 3-bp Prime insertion)",
+      "position": 61,
+      "recommended_modalities": [
+        "prime_editing"
+      ],
+      "sibling_repos": [
+        "artificial-womb-models",
+        "regen-workbench"
+      ],
+      "starting_allele_note": "Cystic fibrosis pathogenic 3-bp deletion c.1521_1523delCTT (p.Phe508del, rs113993960) installed onto GRCh38 flank (removing 'CTT' immediately 3' of anchor pos 61 'T'). Replacing anchor 'T' with 'TCTT' models a 3-bp Prime Editing insertion restoring wild-type ATCTTT (Ile507-Phe508) \u2014 outside single-base ABE/CBE chemistry.",
+      "starting_base": "T",
+      "starting_sequence": "GAATTTCATTCTGTTCTCAGTTTTCCTGGATTATGCCTGGCACCATTAAAGAAAATATCATTGGTGTTTCCTATGATGAATATAGATACAGAAGCGTCATCAAAGCATGCCAACTAGAAGA",
+      "summary": "Most common cystic fibrosis deletion (CFTR F508del); benchmarks multi-base 3-bp insertion pegRNA/epegRNA geometry where classical base editors cannot restore the missing codon.",
+      "target_alt": "TCTT",
+      "target_genomic_pos": 117559591,
+      "transcript": "ENST00000003084",
+      "tss_position": null
+    },
+    {
+      "assembly": "GRCh38",
+      "catalog_study_ids": [],
+      "chromosome": "15",
+      "coding_strand": "-",
+      "default_mode": "crispri",
+      "frame": null,
+      "gene": "OCA2",
+      "gene_strand": "-",
+      "genomic_end": 28099615,
+      "genomic_start": 28099165,
+      "grch38_reference_base": "C",
+      "grch38_reference_sequence": "CCCAGGCTAGTCTGGCTCCTCGCCTCCTTCCTCCCGACCGCGGAGCACGTGCACTTTACCTGCGCACTTGCAGATCTTTCTCCAGGAGTGAGTTTAAGGTCCGCACCTCCGCTCTGGATGGTGAGCGGAGCACAGCCTTCGAAGTAAGAACTCAGAGGGAGCTCGGCGCTCCCGCAGCGGGTCCCCCACCCAGGCACGCCCCCGGCCCGGCCCCGCCCACAGCACTCCCCACTCGGCCCCGCCCACAGTGCGGCCACGCCCGTAGCACGCCCCTCCCGGCCACGCCCACAAAGCTGCCCACATGGCCCCGCCCACAGCTCGCCCGCTCCGCACCCCCGGCCCCTCAGCTCCCCAGCCCCCGGCGGCGCGGGCTGAGAGCAGCTCCGTCTAAGGCCACGCCGCCCCGGCGTCCCCGACAGCGCTCTCCGCGGGGATAGTTTCCAGCTTTACC",
+      "grch38_sequence_sha256": "b1f452de0a7b9ded93d5d3c9966d9d883feb07692ba28f8f3b794e7f6597dcd9",
+      "id": "oca2-promoter-tss",
+      "label": "OCA2 canonical promoter TSS (-300..+150 bp, '-' strand CRISPRi)",
+      "position": 151,
+      "recommended_modalities": [
+        "crispri",
+        "small_molecule_tyr",
+        "adar_rna"
+      ],
+      "sibling_repos": [
+        "reversible-iris-color-change"
+      ],
+      "starting_allele_note": "Exact GRCh38 promoter window (-300 to +150 bp relative to '-' strand canonical TSS at pos 151, chr15:28099315) for modeling reversible CRISPRi / CRISPRoff transcriptional repression of OCA2 without permanent DNA sequence mutation.",
+      "starting_base": "C",
+      "starting_sequence": "CCCAGGCTAGTCTGGCTCCTCGCCTCCTTCCTCCCGACCGCGGAGCACGTGCACTTTACCTGCGCACTTGCAGATCTTTCTCCAGGAGTGAGTTTAAGGTCCGCACCTCCGCTCTGGATGGTGAGCGGAGCACAGCCTTCGAAGTAAGAACTCAGAGGGAGCTCGGCGCTCCCGCAGCGGGTCCCCCACCCAGGCACGCCCCCGGCCCGGCCCCGCCCACAGCACTCCCCACTCGGCCCCGCCCACAGTGCGGCCACGCCCGTAGCACGCCCCTCCCGGCCACGCCCACAAAGCTGCCCACATGGCCCCGCCCACAGCTCGCCCGCTCCGCACCCCCGGCCCCTCAGCTCCCCAGCCCCCGGCGGCGCGGGCTGAGAGCAGCTCCGTCTAAGGCCACGCCGCCCCGGCGTCCCCGACAGCGCTCTCCGCGGGGATAGTTTCCAGCTTTACC",
+      "summary": "OCA2 melanosomal P-protein promoter window providing a reversible epigenetic/CRISPRi benchmark for iris melanin modulation on the minus strand.",
+      "target_alt": "T",
+      "target_genomic_pos": 28099315,
+      "transcript": "ENST00000354638",
+      "tss_position": 151
     }
   ],
   "notes": [
     "All flanking genomic sequences were retrieved verbatim from Ensembl REST API (GRCh38 forward '+' strand).",
     "For disease-correction benchmarks, starting_sequence installs the single declared variant allele onto the exact GRCh38 flank so tools model reversing the mutation back to wild-type; grch38_reference_sequence preserves the unmodified reference."
   ],
-  "retrieved_at_utc": "2026-12-06T08:15:31Z",
+  "retrieved_at_utc": "2026-12-06T08:30:41Z",
   "schema_id": "baseevidence-loci-catalog/1"
 }

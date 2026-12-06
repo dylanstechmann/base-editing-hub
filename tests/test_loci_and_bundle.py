@@ -18,7 +18,7 @@ class LociAndBundleChecks(unittest.TestCase):
         prov_doc = json.loads((REPO_ROOT / "data/loci_provenance.json").read_text(encoding="utf-8"))
         self.assertEqual(loci_doc["schema_id"], "baseevidence-loci-catalog/1")
         self.assertEqual(prov_doc["schema_id"], "baseevidence-loci-provenance/1")
-        self.assertEqual(len(loci_doc["loci"]), 15)
+        self.assertEqual(len(loci_doc["loci"]), 18)
 
         prov_by_id = {e["id"]: e for e in prov_doc["entries"]}
         self.assertEqual(set(prov_by_id), {loc["id"] for loc in loci_doc["loci"]})
@@ -43,10 +43,11 @@ class LociAndBundleChecks(unittest.TestCase):
         for argv, expected_key in [
             (["list-loci", "--json"], "loci"),
             (["compare-panel", "--json"], "rows"),
+            (["compare-delivery", "--modality", "abe", "--tissue", "liver", "--json"], "routes"),
             (["analyze-site", "--locus", "col7a1-c5047c-t"], "candidates"),
-            (["analyze-prime", "--locus", "hbb-e6v-rs334"], "candidates"),
-            (["analyze-promoter", "--locus", "ar-promoter-tss", "--mode", "crispri"], "candidates"),
-            (["analyze-rna-adar", "--sequence", "GCCCGGCCGGCCGGCTAGCCGGCCGGCCGGCC", "--position", "17"], "arrna_sequence"),
+            (["analyze-prime", "--locus", "cftr-f508del-prime", "--epeg-motif", "tevopreQ1"], "candidates"),
+            (["analyze-promoter", "--locus", "oca2-promoter-tss", "--mode", "crispri"], "candidates"),
+            (["analyze-rna-adar", "--locus", "idua-w402x-adar", "--shield-bystanders"], "arrna_sequence"),
             (["scan-offtargets", "--protospacer", "GCTCGATGCTGCTGCTGCTG", "--reference", "TTTGCTCGATGCTGCTGCTGCTGTGGCCC"], "hits"),
             (["simulate-mosaicism", "--delivery", "0.5", "--edit-prob", "0.6", "--purity", "0.85"], "grid_100_counts"),
             (["simulate-multiplex", "--loci", "3", "--efficiency", "0.8", "--purity", "0.9"], "yield_metrics"),
@@ -106,7 +107,7 @@ class LociAndBundleChecks(unittest.TestCase):
     def test_web_bundle_byte_parity_check(self):
         res = check_web_bundle(repo_root=REPO_ROOT)
         self.assertEqual(res["status"], "ok")
-        self.assertEqual(len(load_loci()), 15)
+        self.assertEqual(len(load_loci()), 18)
         # Ensure analyze_site works on every base-editing locus cleanly
         for loc in load_loci():
             if loc["default_mode"] == "base_editing":
@@ -127,14 +128,15 @@ class LociAndBundleChecks(unittest.TestCase):
         parsed = json.loads(buf.getvalue())
         self.assertEqual(parsed["schema_id"], "baseevidence-modalities-audit/1")
         self.assertEqual(parsed["status"], "verified")
-        self.assertEqual(parsed["study_count"], 6)
+        self.assertEqual(parsed["study_count"], 8)
         self.assertIn("crispri_epigenetic", parsed["counts_by_modality"])
         self.assertIn("adar_rna", parsed["counts_by_modality"])
         self.assertIn("evlp_delivery", parsed["counts_by_modality"])
+        self.assertIn("cgbe_aybe", parsed["counts_by_modality"])
 
         ft_prov = json.loads((REPO_ROOT / "data/modalities_fulltext_provenance.json").read_text(encoding="utf-8"))
         self.assertEqual(ft_prov["schema_id"], "baseevidence-modalities-fulltext-provenance/1")
-        self.assertEqual({e["pmcid"] for e in ft_prov["entries"]}, {"PMC8809250", "PMC8930418"})
+        self.assertEqual({e["pmcid"] for e in ft_prov["entries"]}, {"PMC8809250", "PMC8930418", "PMC8584034", "PMC8361092"})
         for entry in ft_prov["entries"]:
             self.assertEqual(len(entry["response_sha256"]), 64)
             self.assertTrue((REPO_ROOT / entry["review_path"]).is_file(), entry["review_path"])

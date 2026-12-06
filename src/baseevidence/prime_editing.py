@@ -15,6 +15,48 @@ from baseevidence.site_analysis import (
 SCHEMA_ID = "baseevidence-prime-analysis/1"
 PRIME_EDITORS = ("spcas9_ngg", "spg_ngn", "spry_nrn")
 
+# Structured 3' epegRNA motifs (DNA alphabet 5'->3', Nelson et al., Nat Biotechnol 2022)
+EPEG_MOTIFS: dict[str, str] = {
+    "tevopreQ1": "CGCGGTTCTATCTAGTTACGCGTTAAACCAACTAGAA",
+    "mpknot": "GGGTCAGGAGCCCCCCCCCTGAACCCAGGATAACCCTCAAAGTCGGGG",
+}
+
+EPEG_CANDIDATE_LINKERS: tuple[str, ...] = (
+    "ATCGATGC", "CTAGCTAG", "GCTAGCTA", "TGCATGCA",
+    "ACGTACGT", "GTACGTAC", "CGTACGTA", "TACGTACG",
+    "AACCTTGG", "CCAAGGTT", "GGTTCCAA", "TTGGAACC",
+    "AGTCAGTC", "CTGACTGA", "GACTGACT", "TCAGTCAG",
+    "ACTGGCTA", "CAGTCTGA", "GTCAGACT", "TGACAGTC",
+    "CACTTGAG", "GTGAACTC", "AGACCATG", "TCTGGTAC",
+)
+
+
+def _max_revcomp_match(query: str, subject: str) -> int:
+    """Return the longest contiguous Watson-Crick complementary run between query and subject."""
+    best = 0
+    q_len = len(query)
+    for start in range(q_len):
+        for end in range(q_len, start + best, -1):
+            if reverse_complement(query[start:end]) in subject:
+                best = end - start
+                break
+    return best
+
+
+def _select_epeg_linker(pbs_sequence: str, protospacer: str, motif_seq: str) -> tuple[str, int, int]:
+    """Select an 8-nt linker minimizing Watson-Crick pairing with PBS (first) and protospacer."""
+    best_key: tuple[int, int, int, int] | None = None
+    best_result = (EPEG_CANDIDATE_LINKERS[0], 0, 0)
+    for idx, linker in enumerate(EPEG_CANDIDATE_LINKERS):
+        pbs_mm = _max_revcomp_match(linker, pbs_sequence)
+        sp_mm = _max_revcomp_match(linker, protospacer)
+        pol3 = 1 if "TTTT" in (pbs_sequence[-3:] + linker + motif_seq[:3]) else 0
+        key = (pbs_mm, sp_mm, pol3, idx)
+        if best_key is None or key < best_key:
+            best_key = key
+            best_result = (linker, pbs_mm, sp_mm)
+    return best_result
+
 
 def _gc_fraction(seq: str) -> float:
     return round(sum(1 for b in seq if b in ("G", "C")) / len(seq), 4) if seq else 0.0
@@ -97,6 +139,7 @@ def analyze_prime_site(
     pbs_length: int = 13,
     rtt_overhang: int = 10,
     max_nick_distance: int = 15,
+    epeg_motif: str | None = None,
 ) -> dict[str, Any]:
     """Analyze candidate Prime Editing (pegRNA PBS/RTT + PE3 nick) geometries at a target locus."""
     seq = _normalize_sequence(sequence)
@@ -118,6 +161,8 @@ def analyze_prime_site(
         raise ValueError("rtt_overhang must be an integer between 5 and 30")
     if type(max_nick_distance) is not int or not (1 <= max_nick_distance <= 35):
         raise ValueError("max_nick_distance must be an integer between 1 and 35")
+    if epeg_motif is not None and epeg_motif not in EPEG_MOTIFS:
+        raise ValueError(f"Unknown epeg_motif '{epeg_motif}'. Expected one of: {', '.join(sorted(EPEG_MOTIFS))}")
 
     selected_names = list(editors)
     if not selected_names:
@@ -190,29 +235,40 @@ def analyze_prime_site(
                     protospacer_length=p_len,
                 )
 
-                candidates.append(
-                    {
-                        "editor": preset.name,
-                        "cas_scaffold": preset.cas_scaffold,
-                        "strand": strand,
-                        "protospacer": protospacer,
-                        "pam": pam_seq,
-                        "pam_pattern": preset.pam,
-                        "protospacer_forward_span": proto_fwd_span,
-                        "pam_forward_span": pam_fwd_span,
-                        "nick_forward_position": nick_fwd_pos,
-                        "nick_to_edit_distance": nick_dist,
-                        "pbs_length": pbs_length,
-                        "pbs_sequence": pbs_sequence,
-                        "pbs_gc_fraction": pbs_gc,
-                        "rtt_length": len(rtt_sequence),
-                        "rtt_sequence": rtt_sequence,
-                        "extension_3p_sequence": rtt_sequence + pbs_sequence,
-                        "rtt_starts_with_c": rtt_starts_with_c,
-                        "warnings": warnings,
-                        "pe3_nick_guides": pe3_guides,
-                    }
-                )
+                cand: dict[str, Any] = {
+                    "editor": preset.name,
+                    "cas_scaffold": preset.cas_scaffold,
+                    "strand": strand,
+                    "protospacer": protospacer,
+                    "pam": pam_seq,
+                    "pam_pattern": preset.pam,
+                    "protospacer_forward_span": proto_fwd_span,
+                    "pam_forward_span": pam_fwd_span,
+                    "nick_forward_position": nick_fwd_pos,
+                    "nick_to_edit_distance": nick_dist,
+                    "pbs_length": pbs_length,
+                    "pbs_sequence": pbs_sequence,
+                    "pbs_gc_fraction": pbs_gc,
+                    "rtt_length": len(rtt_sequence),
+                    "rtt_sequence": rtt_sequence,
+                    "extension_3p_sequence": rtt_sequence + pbs_sequence,
+                    "rtt_starts_with_c": rtt_starts_with_c,
+                    "warnings": warnings,
+                    "pe3_nick_guides": pe3_guides,
+                }
+                if epeg_motif is not None:
+                    motif_seq = EPEG_MOTIFS[epeg_motif]
+                    linker, pbs_match, sp_match = _select_epeg_linker(pbs_sequence, protospacer, motif_seq)
+                    full_ext = rtt_sequence + pbs_sequence + linker + motif_seq
+                    cand["epeg_motif"] = epeg_motif
+                    cand["epeg_linker"] = linker
+                    cand["epeg_motif_sequence"] = motif_seq
+                    cand["epeg_extension_3p"] = full_ext
+                    cand["epeg_extension_length"] = len(full_ext)
+                    cand["epeg_linker_pbs_max_match"] = pbs_match
+                    cand["epeg_linker_spacer_max_match"] = sp_match
+                    cand["epeg_synthesis_caution"] = len(full_ext) > 75
+                candidates.append(cand)
 
     candidates.sort(
         key=lambda c: (
@@ -238,6 +294,7 @@ def analyze_prime_site(
             "pbs_length": pbs_length,
             "rtt_overhang": rtt_overhang,
             "max_nick_distance": max_nick_distance,
+            "epeg_motif": epeg_motif,
         },
         "candidates": candidates,
         "summary": {

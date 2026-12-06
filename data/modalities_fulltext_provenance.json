@@ -37,9 +37,60 @@
       ],
       "title": "Engineered pegRNAs improve prime editing efficiency",
       "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC8930418/fullTextXML"
+    },
+    {
+      "doi": "10.1016/j.cell.2021.09.018",
+      "id": "pemax-chen-2021",
+      "pmc_article_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8584034/",
+      "pmcid": "PMC8584034",
+      "pmid": "34653350",
+      "response_bytes": 299765,
+      "response_sha256": "ddfaa6a458eaaf03b60ef9ee4ff43a9dfde30558f2204d2939fbb8e2607e54b6",
+      "review_path": "case-studies/PEMAX_CHEN_2021_REVIEW.md",
+      "section_headings": [
+        "Abstract",
+        "Introduction",
+        "Results",
+        "Discussion",
+        "Limitations of the study",
+        "STAR\u2605Methods"
+      ],
+      "title": "Enhanced prime editing systems by manipulating cellular determinants of editing outcomes",
+      "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC8584034/fullTextXML"
+    },
+    {
+      "doi": "10.1038/s41467-021-25217-y",
+      "id": "cgbe-yuan-2021",
+      "pmc_article_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8361092/",
+      "pmcid": "PMC8361092",
+      "pmid": "34385461",
+      "response_bytes": 121029,
+      "response_sha256": "05ce00736c25939e6c59999c83412b5b95e3b0feb73795fe9125ead26455d03e",
+      "review_path": "case-studies/CGBE_YUAN_2021_REVIEW.md",
+      "section_headings": [
+        "Abstract",
+        "Introduction",
+        "Results",
+        "Discussion",
+        "Methods",
+        "Supplementary information",
+        "Acknowledgements",
+        "Section",
+        "Author contributions",
+        "Data availability",
+        "Code availability",
+        "Competing interests",
+        "Footnotes",
+        "Contributor Information",
+        "Supplementary information",
+        "References",
+        "Associated Data"
+      ],
+      "title": "Optimization of C-to-G base editors with sequence context preference predictable by machine learning methods",
+      "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC8361092/fullTextXML"
     }
   ],
-  "retrieved_at_utc": "2026-12-06T08:17:59Z",
+  "retrieved_at_utc": "2026-12-06T08:38:00Z",
   "schema_id": "baseevidence-modalities-fulltext-provenance/1",
   "source": "Europe PMC REST API (fullTextXML)"
 }

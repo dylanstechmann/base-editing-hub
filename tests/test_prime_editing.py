@@ -85,6 +85,26 @@ class PrimeEditingChecks(unittest.TestCase):
             analyze_prime_site("ACGT", position=0, alt="T")
         with self.assertRaises(ValueError):
             analyze_prime_site(seq, position=25, alt="T", pbs_length=4)
+        with self.assertRaises(ValueError):
+            analyze_prime_site(seq, position=25, alt="T", epeg_motif="nonexistent")
+
+    def test_epegrna_motifs_and_non_interfering_linker_selection(self):
+        seq = "AAAAAGCTCGATGCTGCTGCTGCTGTGGAACCGGTTAACCGGTTAACC"
+        tevo = analyze_prime_site(seq, position=25, alt="T", editors=("spcas9_ngg",), epeg_motif="tevopreQ1")
+        self.assertEqual(tevo["parameters"]["epeg_motif"], "tevopreQ1")
+        cand = [c for c in tevo["candidates"] if c["strand"] == "+" and c["protospacer"] == "GCTCGATGCTGCTGCTGCTG"][0]
+        self.assertEqual(cand["epeg_motif"], "tevopreQ1")
+        self.assertEqual(len(cand["epeg_linker"]), 8)
+        self.assertEqual(len(cand["epeg_motif_sequence"]), 37)
+        self.assertEqual(cand["epeg_extension_3p"], cand["rtt_sequence"] + cand["pbs_sequence"] + cand["epeg_linker"] + cand["epeg_motif_sequence"])
+        self.assertEqual(cand["epeg_extension_length"], len(cand["epeg_extension_3p"]))
+        self.assertLessEqual(cand["epeg_linker_pbs_max_match"], 4)
+        self.assertFalse(cand["epeg_synthesis_caution"])  # 13+13+8+37 = 71 <= 75
+
+        mp = analyze_prime_site(seq, position=25, alt="T", editors=("spcas9_ngg",), epeg_motif="mpknot")
+        mp_cand = [c for c in mp["candidates"] if c["strand"] == "+" and c["protospacer"] == "GCTCGATGCTGCTGCTGCTG"][0]
+        self.assertEqual(len(mp_cand["epeg_motif_sequence"]), 48)
+        self.assertTrue(mp_cand["epeg_synthesis_caution"])  # 13+13+8+48 = 82 > 75
 
 
 if __name__ == "__main__":

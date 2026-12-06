@@ -8,12 +8,13 @@ import subprocess
 import unittest
 from pathlib import Path
 
+from baseevidence.delivery import compare_delivery
 from baseevidence.mosaicism import simulate_mosaicism
 from baseevidence.multiplex import simulate_multiplex
 from baseevidence.offtarget_scanner import scan_offtargets
 from baseevidence.prime_editing import analyze_prime_site
 from baseevidence.reversible_editors import analyze_adar_rna, analyze_promoter_crispri_a
-from baseevidence.site_analysis import analyze_site, load_loci
+from baseevidence.site_analysis import analyze_locus_panel, analyze_site, load_loci
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 ENGINE_JS = REPO_ROOT / "docs" / "engine.js"
@@ -46,9 +47,9 @@ process.stdout.write(JSON.stringify(out));
         )
         return json.loads(proc.stdout)
 
-    def test_exact_parity_across_all_15_grch38_loci_and_all_engines(self):
+    def test_exact_parity_across_all_18_grch38_loci_and_all_engines(self):
         loci = load_loci()
-        self.assertEqual(len(loci), 15)
+        self.assertEqual(len(loci), 18)
         tasks = {}
         py_results = {}
 
@@ -80,12 +81,34 @@ process.stdout.write(JSON.stringify(out));
                         "sequence": loc["starting_sequence"],
                         "position": loc["position"],
                         "alt": loc["target_alt"],
+                        "epegMotif": "tevopreQ1",
                     },
                 }
                 py_results[f"prime:{lid}"] = analyze_prime_site(
                     loc["starting_sequence"],
                     position=loc["position"],
                     alt=loc["target_alt"],
+                    epeg_motif="tevopreQ1",
+                )
+            elif loc["default_mode"] == "adar_rna":
+                tasks[f"adar_loc:{lid}"] = {
+                    "fn": "analyzeAdarRna",
+                    "args": {
+                        "sequence": loc["starting_sequence"],
+                        "position": loc["position"],
+                        "duplexHalfWindow": 15,
+                        "frame": loc["frame"],
+                        "codingStrand": coding_strand,
+                        "shieldBystanders": True,
+                    },
+                }
+                py_results[f"adar_loc:{lid}"] = analyze_adar_rna(
+                    loc["starting_sequence"],
+                    position=loc["position"],
+                    duplex_half_window=15,
+                    frame=loc["frame"],
+                    coding_strand=coding_strand,
+                    shield_bystanders=True,
                 )
             else:
                 tasks[f"prom:{lid}"] = {
@@ -122,6 +145,15 @@ process.stdout.write(JSON.stringify(out));
         tasks["mpx_het"] = {"fn": "simulateMultiplex", "args": {"lociCount": 3, "perLocusCellEfficiency": [0.85, 0.72, 0.65], "purityPerLocus": 0.88, "confidence": 0.95, "ploidy": 2}}
         py_results["mpx_het"] = simulate_multiplex(loci_count=3, per_locus_cell_efficiency=[0.85, 0.72, 0.65], purity_per_locus=0.88, confidence=0.95, ploidy=2)
 
+        for mod, tis, rev in [("abe", "liver", False), ("prime_editing", "iris_stroma", True), ("adar_rna", "iris_stroma", True), ("crispri_epigenetic", "dermal_papilla_hair", True)]:
+            dkey = f"deliv:{mod}:{tis}"
+            tasks[dkey] = {"fn": "compareDelivery", "args": {"modality": mod, "tissue": tis, "requireReversible": rev}}
+            py_results[dkey] = compare_delivery(modality=mod, tissue=tis, require_reversible=rev)
+
+        # Panel parity check across all 18 loci
+        py_panel = analyze_locus_panel()
+        self.assertEqual(py_panel["locus_count"], 18)
+
         js_results = self._run_js(tasks)
 
         for key, py_res in py_results.items():
@@ -137,11 +169,12 @@ process.stdout.write(JSON.stringify(out));
             elif key.startswith("prom:"):
                 self.assertEqual(js_res["summary"], py_res["summary"], key)
                 self.assertEqual(js_res["candidates"][:10], py_res["candidates"][:10], key)
-            elif key == "adar":
-                self.assertEqual(js_res["preference_score"], py_res["preference_score"])
-                self.assertEqual(js_res["arrna_sequence"], py_res["arrna_sequence"])
-                self.assertEqual(js_res["codon_impact"], py_res["codon_impact"])
-                self.assertEqual(js_res["bystander_count"], py_res["bystander_count"])
+            elif key == "adar" or key.startswith("adar_loc:"):
+                self.assertEqual(js_res["preference_score"], py_res["preference_score"], key)
+                self.assertEqual(js_res["arrna_sequence"], py_res["arrna_sequence"], key)
+                self.assertEqual(js_res["shielded_bystander_positions"], py_res["shielded_bystander_positions"], key)
+                self.assertEqual(js_res["codon_impact"], py_res["codon_impact"], key)
+                self.assertEqual(js_res["bystander_count"], py_res["bystander_count"], key)
             elif key == "ot":
                 self.assertEqual(js_res["hits"], py_res["hits"])
             elif key == "mos":
@@ -153,6 +186,10 @@ process.stdout.write(JSON.stringify(out));
                 self.assertEqual(js_res["yield_metrics"], py_res["yield_metrics"], key)
                 self.assertEqual(js_res["dsb_translocation_comparison"], py_res["dsb_translocation_comparison"], key)
                 self.assertEqual(js_res["strategy_note"], py_res["strategy_note"], key)
+            elif key.startswith("deliv:"):
+                self.assertEqual(js_res["reversibility_conflict"], py_res["reversibility_conflict"], key)
+                self.assertEqual(js_res["summary"], py_res["summary"], key)
+                self.assertEqual(js_res["routes"], py_res["routes"], key)
 
 
 if __name__ == "__main__":

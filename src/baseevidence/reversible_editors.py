@@ -86,19 +86,36 @@ def analyze_adar_rna(
     position: int,
     duplex_half_window: int = 15,
     frame: int | None = None,
+    coding_strand: str = "+",
+    shield_bystanders: bool = False,
 ) -> dict[str, Any]:
     """Evaluate an mRNA adenosine for reversible ADAR A->I(G) RNA base editing."""
-    rna = _normalize_rna(sequence)
-    if type(position) is not int or position < 1 or position > len(rna):
-        raise ValueError(f"position must be an integer between 1 and {len(rna)}")
-    if rna[position - 1] != "A":
-        raise ValueError(f"ADAR RNA editing targets adenosine ('A'); base at position {position} is '{rna[position - 1]}'")
+    raw_rna = _normalize_rna(sequence)
+    if type(position) is not int or position < 1 or position > len(raw_rna):
+        raise ValueError(f"position must be an integer between 1 and {len(raw_rna)}")
+    if coding_strand not in ("+", "-"):
+        raise ValueError("coding_strand must be '+' or '-'")
+    if type(shield_bystanders) is not bool:
+        raise ValueError("shield_bystanders must be a boolean")
     if type(duplex_half_window) is not int or not (5 <= duplex_half_window <= 50):
         raise ValueError("duplex_half_window must be an integer between 5 and 50")
     if frame is not None and (type(frame) is not int or frame not in (0, 1, 2)):
         raise ValueError("frame must be 0, 1, or 2 when specified")
 
-    idx = position - 1
+    if coding_strand == "+":
+        rna = raw_rna
+        tx_pos = position
+    else:
+        rna = "".join(RNA_COMPLEMENT[b] for b in reversed(raw_rna))
+        tx_pos = len(raw_rna) - position + 1
+
+    if rna[tx_pos - 1] != "A":
+        raise ValueError(
+            f"ADAR RNA editing targets adenosine ('A') on the '{coding_strand}' coding transcript; "
+            f"base at transcript position {tx_pos} (input pos {position}) is '{rna[tx_pos - 1]}'"
+        )
+
+    idx = tx_pos - 1
     up = rna[idx - 1] if idx > 0 else None
     down = rna[idx + 1] if idx + 1 < len(rna) else None
     triplet = (up or "-") + "A" + (down or "-")
@@ -109,32 +126,42 @@ def analyze_adar_rna(
     sense_window = rna[win_start:win_end]
 
     # Build complementary antisense arRNA (5'->3') with an A-C mismatch opposite the target adenosine
-    arrna_chars = [RNA_COMPLEMENT[b] for b in reversed(sense_window)]
+    arrna_unshielded_chars = [RNA_COMPLEMENT[b] for b in reversed(sense_window)]
     target_in_sense = idx - win_start
     arrna_target_idx = (len(sense_window) - 1) - target_in_sense
-    arrna_chars[arrna_target_idx] = "C"
-    arrna_seq = "".join(arrna_chars)
+    arrna_unshielded_chars[arrna_target_idx] = "C"
+    arrna_unshielded = "".join(arrna_unshielded_chars)
+    arrna_chars = list(arrna_unshielded_chars)
 
     bystanders: list[dict[str, Any]] = []
+    shielded_positions: list[int] = []
     for pos0 in range(win_start, win_end):
         if pos0 == idx or rna[pos0] != "A":
             continue
         b_up = rna[pos0 - 1] if pos0 > 0 else None
         b_down = rna[pos0 + 1] if pos0 + 1 < len(rna) else None
         b_score, b_tier = _adar_score(b_up, b_down)
+        shielded = False
+        if shield_bystanders and b_tier != "disfavored":
+            b_arrna_idx = (len(sense_window) - 1) - (pos0 - win_start)
+            arrna_chars[b_arrna_idx] = "G"
+            shielded = True
+            shielded_positions.append(pos0 + 1)
         b_entry: dict[str, Any] = {
             "position": pos0 + 1,
             "offset_from_target": pos0 - idx,
             "triplet_context": (b_up or "-") + "A" + (b_down or "-"),
             "preference_score": b_score,
             "preference_tier": b_tier,
+            "shielded_with_ag_mismatch": shielded,
             "mitigation_hint": "Place an A-G mismatch in the antisense arRNA opposite high-risk bystanders." if b_tier != "disfavored" else "5'-G context naturally lowers bystander deamination.",
         }
         if frame is not None:
             b_entry["codon_impact"] = _rna_codon_impact(rna, frame, pos0 + 1)
         bystanders.append(b_entry)
 
-    codon_impact = _rna_codon_impact(rna, frame, position) if frame is not None else None
+    arrna_seq = "".join(arrna_chars)
+    codon_impact = _rna_codon_impact(rna, frame, tx_pos) if frame is not None else None
 
     return {
         "schema_id": ADAR_SCHEMA_ID,
@@ -142,6 +169,8 @@ def analyze_adar_rna(
         "reversible_rna_level": True,
         "sequence_length": len(rna),
         "position": position,
+        "transcript_position": tx_pos,
+        "coding_strand": coding_strand,
         "triplet_context": triplet,
         "upstream_5p_base": up,
         "downstream_3p_base": down,
@@ -150,8 +179,11 @@ def analyze_adar_rna(
         "duplex_window_span": [win_start + 1, win_end],
         "sense_window_rna": sense_window,
         "arrna_sequence": arrna_seq,
+        "arrna_unshielded_sequence": arrna_unshielded,
         "arrna_flip_base": "C",
         "arrna_target_index_0based": arrna_target_idx,
+        "shield_bystanders": shield_bystanders,
+        "shielded_bystander_positions": shielded_positions,
         "codon_impact": codon_impact,
         "bystander_count": len(bystanders),
         "bystanders": bystanders,

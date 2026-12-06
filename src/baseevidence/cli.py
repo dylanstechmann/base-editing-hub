@@ -9,6 +9,7 @@ from baseevidence.agriculture_rollup import build_agriculture_rollup, encode_agr
 from baseevidence.audit import STAGES, coverage, load, study_report, substitution
 from baseevidence.correction import correction
 from baseevidence.coverage_audit import build_coverage_audit
+from baseevidence.delivery import DELIVERY_MODALITIES, DELIVERY_TISSUES, compare_delivery
 from baseevidence.fetch import write_receipt
 from baseevidence.mosaicism import simulate_mosaicism
 from baseevidence.multiplex import simulate_multiplex
@@ -120,16 +121,25 @@ def main(argv=None):
     prime.add_argument("--pbs-length", type=int, default=13)
     prime.add_argument("--rtt-overhang", type=int, default=10)
     prime.add_argument("--max-nick-distance", type=int, default=15)
+    prime.add_argument(
+        "--epeg-motif",
+        choices=("none", "tevopreQ1", "mpknot"),
+        default="none",
+        help="Optional 3' epegRNA structured RNA motif (adds non-interfering 8-nt linker)",
+    )
     prime.add_argument("--out", default=None, help="Optional append-only destination JSON file path")
 
     adar = actions.add_parser(
         "analyze-rna-adar",
         help="In-silico reversible ADAR RNA base-editing (A->I/G) nearest-neighbor and arRNA guide analyzer",
     )
-    adar.add_argument("--sequence", required=True, help="Coding/transcript-strand DNA or RNA sequence")
-    adar.add_argument("--position", required=True, type=int, help="1-based position of target adenosine ('A')")
+    adar.add_argument("--locus", default=None, help="Curated GRCh38 locus ID from data/loci.json (e.g., idua-w402x-adar, kcnj13-c158g-a)")
+    adar.add_argument("--sequence", default=None, help="Coding/transcript-strand DNA or RNA sequence (or genomic DNA with --coding-strand -)")
+    adar.add_argument("--position", default=None, type=int, help="1-based position of target base in input sequence")
     adar.add_argument("--half-window", type=int, default=15, help="Duplex half-window length around target A")
     adar.add_argument("--frame", type=int, choices=(0, 1, 2), default=None, help="Optional 0-based reading frame")
+    adar.add_argument("--coding-strand", choices=("+", "-"), default=None, help="Coding strand ('+' or '-') when passing genomic DNA")
+    adar.add_argument("--shield-bystanders", action="store_true", help="Install A-G mismatches in antisense arRNA opposite non-disfavored bystander As")
     adar.add_argument("--out", default=None, help="Optional append-only destination JSON file path")
 
     prom = actions.add_parser(
@@ -191,6 +201,16 @@ def main(argv=None):
     panel_cmd.add_argument("--track", default=None, help="Filter by sibling repository slug (e.g., anagen, bioprinting-workbench)")
     panel_cmd.add_argument("--json", action="store_true", help="Emit full machine-readable JSON comparison report")
     panel_cmd.add_argument("--out", default=None, help="Optional append-only destination JSON file path")
+
+    deliv_cmd = actions.add_parser(
+        "compare-delivery",
+        help="Quantitative cargo-payload, AAV packaging limit, tissue-barrier, and exposure-window delivery comparator",
+    )
+    deliv_cmd.add_argument("--modality", required=True, choices=sorted(DELIVERY_MODALITIES))
+    deliv_cmd.add_argument("--tissue", required=True, choices=sorted(DELIVERY_TISSUES))
+    deliv_cmd.add_argument("--require-reversible", action="store_true", help="Flag modalities that permanently mutate genomic DNA")
+    deliv_cmd.add_argument("--json", action="store_true", help="Emit full machine-readable JSON comparison report")
+    deliv_cmd.add_argument("--out", default=None, help="Optional append-only destination JSON file path")
 
     loci_cmd = actions.add_parser("list-loci", help="List curated GRCh38 benchmark loci from data/loci.json")
     loci_cmd.add_argument("--track", default=None, help="Filter by sibling repository slug (e.g., anagen, reversible-iris-color-change)")
@@ -424,6 +444,7 @@ def main(argv=None):
                 pbs_length=args.pbs_length,
                 rtt_overhang=args.rtt_overhang,
                 max_nick_distance=args.max_nick_distance,
+                epeg_motif=None if args.epeg_motif == "none" else args.epeg_motif,
             )
             if locus_meta is not None:
                 report["locus"] = locus_meta
@@ -437,12 +458,29 @@ def main(argv=None):
             print(encoded.decode("utf-8"), end="")
             return 0
         if args.command == "analyze-rna-adar":
+            locus_meta = None
+            if args.locus is not None:
+                loc = get_locus(args.locus)
+                seq_val = args.sequence if args.sequence is not None else loc["starting_sequence"]
+                pos_val = args.position if args.position is not None else loc["position"]
+                frame_val = args.frame if args.frame is not None else loc.get("frame")
+                coding_strand_val = args.coding_strand if args.coding_strand is not None else loc.get("coding_strand", "+")
+                locus_meta = {"id": loc["id"], "label": loc["label"], "genomic_coordinate": f"chr{loc['chromosome']}:{loc['target_genomic_pos']}"}
+            else:
+                if args.sequence is None or args.position is None:
+                    raise ValueError("Provide either --locus or both --sequence and --position")
+                seq_val, pos_val, frame_val = args.sequence, args.position, args.frame
+                coding_strand_val = args.coding_strand if args.coding_strand is not None else "+"
             report = analyze_adar_rna(
-                args.sequence,
-                position=args.position,
+                seq_val,
+                position=pos_val,
                 duplex_half_window=args.half_window,
-                frame=args.frame,
+                frame=frame_val,
+                coding_strand=coding_strand_val,
+                shield_bystanders=args.shield_bystanders,
             )
+            if locus_meta is not None:
+                report["locus"] = locus_meta
             encoded = (json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
             if args.out is not None:
                 target = Path(args.out)
@@ -551,13 +589,39 @@ def main(argv=None):
             if args.json:
                 print(encoded.decode("utf-8"), end="")
             else:
-                print(f"{'Locus':22s} {'Coord':18s} {'Chem':12s} {'BE (0-bys)':12s} {'PE':4s} {'CRISPRi':7s} Codon")
+                print(f"{'Locus':22s} {'Coord':18s} {'Chem':12s} {'BE (0-bys)':12s} {'PE':4s} {'ADAR':10s} {'CRISPRi':7s} Codon")
                 for row in report["rows"]:
                     imp = row["target_codon_impact"]
                     codon_txt = "-" if imp is None else f"{imp['ref_codon']}({imp['ref_aa']})->{imp['alt_codon']}({imp['alt_aa']}) [{imp['consequence']}]"
                     be_txt = f"{row['base_editor_candidates']} ({row['zero_bystander_candidates']})"
+                    adar_txt = "-" if row.get("adar_rna") is None else f"{row['adar_rna']['triplet_context']}({row['adar_rna']['preference_score']:.2f})"
                     ci_txt = "-" if row["crispri_candidates"] is None else str(row["crispri_candidates"])
-                    print(f"{row['id']:22s} {row['genomic_coordinate']:18s} {row['chemistry']:12s} {be_txt:12s} {row['prime_candidates']:<4d} {ci_txt:7s} {codon_txt}")
+                    print(f"{row['id']:22s} {row['genomic_coordinate']:18s} {row['chemistry']:12s} {be_txt:12s} {row['prime_candidates']:<4d} {adar_txt:10s} {ci_txt:7s} {codon_txt}")
+            return 0
+        if args.command == "compare-delivery":
+            report = compare_delivery(
+                modality=args.modality,
+                tissue=args.tissue,
+                require_reversible=args.require_reversible,
+            )
+            encoded = (json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
+            if args.out is not None:
+                target = Path(args.out)
+                if target.exists():
+                    raise ValueError(f"Output path already exists: {target}")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(encoded)
+            if args.json:
+                print(encoded.decode("utf-8"), end="")
+            else:
+                inp = report["inputs"]
+                print(f"Delivery fit: {inp['modality_name']} (~{inp['payload_kb']} kb) -> {inp['tissue_name']}")
+                if report["reversibility_conflict"]:
+                    print(f"WARNING: {report['reversibility_note']}")
+                print(f"Tissue barrier: {report['tissue_barrier_note']}")
+                for r in report["routes"]:
+                    cites = f" [{', '.join(r['cited_study_ids'])}]" if r["cited_study_ids"] else ""
+                    print(f"- {r['feasibility_tier']:26s} {r['vehicle_name']} ({r['packaging_status']}, {r['exposure_window']}){cites}")
             return 0
         if args.command == "list-loci":
             loci = load_loci()

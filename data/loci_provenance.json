@@ -1,7 +1,7 @@
 {
   "assembly": "GRCh38",
   "batch_endpoint": "https://rest.ensembl.org/sequence/region/human",
-  "batch_response_sha256": "f70af8b1e347e313afead7488df8b9cd52eda3258e6802c10ee5314952c20a0f",
+  "batch_response_sha256": "4c5161e71bb7fd8d8e475f6152c088c32918900b254f9e5b9c3aa5615100b283",
   "ensembl_release": 116,
   "entries": [
     {
@@ -138,9 +138,36 @@
       "query": "11:116830578..116830698:1",
       "url": "https://rest.ensembl.org/sequence/region/human/11:116830578..116830698:1?content-type=application/json",
       "verified_ref_base": "G"
+    },
+    {
+      "ensembl_id": "chromosome:GRCh38:4:1002687:1002807:1",
+      "grch38_sequence_sha256": "29b871ae4dbbaf3714e9b0494a4a0d12f251d6fdb0a95556ac8891eb09975f53",
+      "id": "idua-w402x-adar",
+      "length": 121,
+      "query": "4:1002687..1002807:1",
+      "url": "https://rest.ensembl.org/sequence/region/human/4:1002687..1002807:1?content-type=application/json",
+      "verified_ref_base": "G"
+    },
+    {
+      "ensembl_id": "chromosome:GRCh38:7:117559531:117559654:1",
+      "grch38_sequence_sha256": "e5d13426cc82ab9fe99ff34712cb4367453ff255f181efd3b0f1ca9ff279ad6c",
+      "id": "cftr-f508del-prime",
+      "length": 124,
+      "query": "7:117559531..117559654:1",
+      "url": "https://rest.ensembl.org/sequence/region/human/7:117559531..117559654:1?content-type=application/json",
+      "verified_ref_base": "T"
+    },
+    {
+      "ensembl_id": "chromosome:GRCh38:15:28099165:28099615:1",
+      "grch38_sequence_sha256": "b1f452de0a7b9ded93d5d3c9966d9d883feb07692ba28f8f3b794e7f6597dcd9",
+      "id": "oca2-promoter-tss",
+      "length": 451,
+      "query": "15:28099165..28099615:1",
+      "url": "https://rest.ensembl.org/sequence/region/human/15:28099165..28099615:1?content-type=application/json",
+      "verified_ref_base": "C"
     }
   ],
-  "retrieved_at_utc": "2026-12-06T08:15:31Z",
+  "retrieved_at_utc": "2026-12-06T08:30:41Z",
   "schema_id": "baseevidence-loci-provenance/1",
   "source": "Ensembl REST API (rest.ensembl.org)"
 }

@@ -717,6 +717,40 @@ input:focus, select:focus, textarea:focus {
   color: var(--muted);
   font-size: 12px;
 }
+.strategy-callout.is-warn {
+  border-left-color: var(--bystander);
+  background: var(--bystander-soft);
+}
+
+.delivery-grid {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 12px;
+}
+.delivery-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 13px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+.delivery-card.tier-established {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  background: color-mix(in srgb, var(--accent-soft) 45%, var(--surface));
+}
+.delivery-card.tier-incompatible {
+  opacity: 0.72;
+}
+.panel-compare-table {
+  --label-1: "Locus & Coord";
+  --label-2: "Chemistry";
+  --label-3: "BE (0-bys)";
+  --label-4: "Prime / ADAR / CRISPRi";
+  --label-5: "Codon & Action";
+}
 
 .ot-results {
   margin-top: 14px;

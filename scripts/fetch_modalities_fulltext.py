@@ -38,6 +38,20 @@ TARGETS: tuple[dict[str, str], ...] = (
         "doi": "10.1038/s41587-021-01039-7",
         "review_path": "case-studies/EPEG_NELSON_2022_REVIEW.md",
     },
+    {
+        "id": "pemax-chen-2021",
+        "pmcid": "PMC8584034",
+        "pmid": "34653350",
+        "doi": "10.1016/j.cell.2021.09.018",
+        "review_path": "case-studies/PEMAX_CHEN_2021_REVIEW.md",
+    },
+    {
+        "id": "cgbe-yuan-2021",
+        "pmcid": "PMC8361092",
+        "pmid": "34385461",
+        "doi": "10.1038/s41467-021-25217-y",
+        "review_path": "case-studies/CGBE_YUAN_2021_REVIEW.md",
+    },
 )
 
 

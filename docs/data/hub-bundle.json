@@ -5,6 +5,7 @@
       "featured_loci": [
         "herc2-rs12913832",
         "oca2-rs1800407",
+        "oca2-promoter-tss",
         "tyr-c1205g-a"
       ],
       "id": "iris-color-change",
@@ -38,6 +39,8 @@
         "apoc3-ivs2-splice",
         "b2m-exon1-splice",
         "ciita-exon3-splice",
+        "idua-w402x-adar",
+        "cftr-f508del-prime",
         "lmna-c1824c-t",
         "col7a1-c5047c-t",
         "kcnj13-c158g-a"
@@ -56,6 +59,7 @@
       "doc_path": "applications/artificial-wombs-and-ivf.md",
       "featured_loci": [
         "hbb-e6v-rs334",
+        "cftr-f508del-prime",
         "hbg1-promoter-bcl11a"
       ],
       "id": "artificial-wombs-and-ivf",
@@ -81,8 +85,8 @@
   ],
   "assembly": "GRCh38",
   "counts": {
-    "loci": 15,
-    "modality_supplement_studies": 6,
+    "loci": 18,
+    "modality_supplement_studies": 8,
     "observations": 54,
     "plant_errata_records": 0,
     "recorded_denominators": 27,
@@ -182,8 +186,8 @@
   "ensembl_release": 116,
   "in_silico_and_literature_only": true,
   "input_digests": {
-    "data/loci.json": "c0a09d7ec0c7e486a0e92b2983a12fd569072fc4caac01171a65df98eab5e123",
-    "data/modalities_supplement.json": "3065a409b06aae314bda24c3512be3f46c35e2d082add0f0935eb6374209a8b6",
+    "data/loci.json": "d68df7f1db5fe166cfca513043fbd065151a22cd337b2019cbd135b891041ca5",
+    "data/modalities_supplement.json": "54954335ad2003010edcbf017f4a7c6b59446c7482dd67daa0b4b735230b78aa",
     "data/outcomes.json": "aaca627e4df181ced100fe5d3fd7e775390abbb48f182131829234ea2323729f",
     "data/plant_addendum.json": "bffc1c0e10a1daa4ee3d374d4dacef9c87bcde2fa93da81ac6663b0994917880",
     "data/studies.json": "1ab4ad29c47f7001cd88eddfed709a8286f6b9ed00764d05bd961486cd98fb58"
@@ -722,6 +726,109 @@
       "target_genomic_pos": 116830638,
       "transcript": "ENST00000227667",
       "tss_position": null
+    },
+    {
+      "assembly": "GRCh38",
+      "catalog_study_ids": [],
+      "chromosome": "4",
+      "coding_strand": "+",
+      "default_mode": "adar_rna",
+      "frame": 2,
+      "gene": "IDUA",
+      "gene_strand": "+",
+      "genomic_end": 1002807,
+      "genomic_start": 1002687,
+      "grch38_reference_base": "G",
+      "grch38_reference_sequence": "CTGGGCAACGACCCCACGCGGCGACGGCCCCCCCCCGCCCCGCAGATGAGGAGCAGCTCTGGGCCGAAGTGTCGCAGGCCGGGACCGTCCTGGACAGCAACCACACGGTGGGCGTCCTGGC",
+      "grch38_sequence_sha256": "29b871ae4dbbaf3714e9b0494a4a0d12f251d6fdb0a95556ac8891eb09975f53",
+      "id": "idua-w402x-adar",
+      "label": "IDUA c.1205G>A (p.Trp402Ter Hurler ADAR / ABE benchmark)",
+      "position": 61,
+      "recommended_modalities": [
+        "adar_rna",
+        "abe",
+        "prime_editing"
+      ],
+      "sibling_repos": [
+        "regen-workbench"
+      ],
+      "starting_allele_note": "Hurler syndrome (MPS-IH) pathogenic nonsense allele c.1205G>A ('A' on '+' coding strand, UAG stop codon) installed onto GRCh38 flank. Optimal 5'-UAG context (ADAR preference 1.0) serves as the canonical LEAPER reversible RNA-editing benchmark (Qu et al., 2019) as well as an ABE A>G correction site.",
+      "starting_base": "A",
+      "starting_sequence": "CTGGGCAACGACCCCACGCGGCGACGGCCCCCCCCCGCCCCGCAGATGAGGAGCAGCTCTAGGCCGAAGTGTCGCAGGCCGGGACCGTCCTGGACAGCAACCACACGGTGGGCGTCCTGGC",
+      "summary": "Canonical alpha-L-iduronidase (IDUA W402X) premature stop codon benchmarked in endogenous ADAR RNA editing (LEAPER) and eVLP/ABE fibroblast correction.",
+      "target_alt": "G",
+      "target_genomic_pos": 1002747,
+      "transcript": "ENST00000514224",
+      "tss_position": null
+    },
+    {
+      "assembly": "GRCh38",
+      "catalog_study_ids": [
+        "prime-2019"
+      ],
+      "chromosome": "7",
+      "coding_strand": "+",
+      "default_mode": "prime_editing",
+      "frame": null,
+      "gene": "CFTR",
+      "gene_strand": "+",
+      "genomic_end": 117559654,
+      "genomic_start": 117559531,
+      "grch38_reference_base": "T",
+      "grch38_reference_sequence": "GAATTTCATTCTGTTCTCAGTTTTCCTGGATTATGCCTGGCACCATTAAAGAAAATATCATCTTTGGTGTTTCCTATGATGAATATAGATACAGAAGCGTCATCAAAGCATGCCAACTAGAAGA",
+      "grch38_sequence_sha256": "e5d13426cc82ab9fe99ff34712cb4367453ff255f181efd3b0f1ca9ff279ad6c",
+      "id": "cftr-f508del-prime",
+      "label": "CFTR c.1521_1523delCTT (p.Phe508del 3-bp Prime insertion)",
+      "position": 61,
+      "recommended_modalities": [
+        "prime_editing"
+      ],
+      "sibling_repos": [
+        "artificial-womb-models",
+        "regen-workbench"
+      ],
+      "starting_allele_note": "Cystic fibrosis pathogenic 3-bp deletion c.1521_1523delCTT (p.Phe508del, rs113993960) installed onto GRCh38 flank (removing 'CTT' immediately 3' of anchor pos 61 'T'). Replacing anchor 'T' with 'TCTT' models a 3-bp Prime Editing insertion restoring wild-type ATCTTT (Ile507-Phe508) \u2014 outside single-base ABE/CBE chemistry.",
+      "starting_base": "T",
+      "starting_sequence": "GAATTTCATTCTGTTCTCAGTTTTCCTGGATTATGCCTGGCACCATTAAAGAAAATATCATTGGTGTTTCCTATGATGAATATAGATACAGAAGCGTCATCAAAGCATGCCAACTAGAAGA",
+      "summary": "Most common cystic fibrosis deletion (CFTR F508del); benchmarks multi-base 3-bp insertion pegRNA/epegRNA geometry where classical base editors cannot restore the missing codon.",
+      "target_alt": "TCTT",
+      "target_genomic_pos": 117559591,
+      "transcript": "ENST00000003084",
+      "tss_position": null
+    },
+    {
+      "assembly": "GRCh38",
+      "catalog_study_ids": [],
+      "chromosome": "15",
+      "coding_strand": "-",
+      "default_mode": "crispri",
+      "frame": null,
+      "gene": "OCA2",
+      "gene_strand": "-",
+      "genomic_end": 28099615,
+      "genomic_start": 28099165,
+      "grch38_reference_base": "C",
+      "grch38_reference_sequence": "CCCAGGCTAGTCTGGCTCCTCGCCTCCTTCCTCCCGACCGCGGAGCACGTGCACTTTACCTGCGCACTTGCAGATCTTTCTCCAGGAGTGAGTTTAAGGTCCGCACCTCCGCTCTGGATGGTGAGCGGAGCACAGCCTTCGAAGTAAGAACTCAGAGGGAGCTCGGCGCTCCCGCAGCGGGTCCCCCACCCAGGCACGCCCCCGGCCCGGCCCCGCCCACAGCACTCCCCACTCGGCCCCGCCCACAGTGCGGCCACGCCCGTAGCACGCCCCTCCCGGCCACGCCCACAAAGCTGCCCACATGGCCCCGCCCACAGCTCGCCCGCTCCGCACCCCCGGCCCCTCAGCTCCCCAGCCCCCGGCGGCGCGGGCTGAGAGCAGCTCCGTCTAAGGCCACGCCGCCCCGGCGTCCCCGACAGCGCTCTCCGCGGGGATAGTTTCCAGCTTTACC",
+      "grch38_sequence_sha256": "b1f452de0a7b9ded93d5d3c9966d9d883feb07692ba28f8f3b794e7f6597dcd9",
+      "id": "oca2-promoter-tss",
+      "label": "OCA2 canonical promoter TSS (-300..+150 bp, '-' strand CRISPRi)",
+      "position": 151,
+      "recommended_modalities": [
+        "crispri",
+        "small_molecule_tyr",
+        "adar_rna"
+      ],
+      "sibling_repos": [
+        "reversible-iris-color-change"
+      ],
+      "starting_allele_note": "Exact GRCh38 promoter window (-300 to +150 bp relative to '-' strand canonical TSS at pos 151, chr15:28099315) for modeling reversible CRISPRi / CRISPRoff transcriptional repression of OCA2 without permanent DNA sequence mutation.",
+      "starting_base": "C",
+      "starting_sequence": "CCCAGGCTAGTCTGGCTCCTCGCCTCCTTCCTCCCGACCGCGGAGCACGTGCACTTTACCTGCGCACTTGCAGATCTTTCTCCAGGAGTGAGTTTAAGGTCCGCACCTCCGCTCTGGATGGTGAGCGGAGCACAGCCTTCGAAGTAAGAACTCAGAGGGAGCTCGGCGCTCCCGCAGCGGGTCCCCCACCCAGGCACGCCCCCGGCCCGGCCCCGCCCACAGCACTCCCCACTCGGCCCCGCCCACAGTGCGGCCACGCCCGTAGCACGCCCCTCCCGGCCACGCCCACAAAGCTGCCCACATGGCCCCGCCCACAGCTCGCCCGCTCCGCACCCCCGGCCCCTCAGCTCCCCAGCCCCCGGCGGCGCGGGCTGAGAGCAGCTCCGTCTAAGGCCACGCCGCCCCGGCGTCCCCGACAGCGCTCTCCGCGGGGATAGTTTCCAGCTTTACC",
+      "summary": "OCA2 melanosomal P-protein promoter window providing a reversible epigenetic/CRISPRi benchmark for iris melanin modulation on the minus strand.",
+      "target_alt": "T",
+      "target_genomic_pos": 28099315,
+      "transcript": "ENST00000354638",
+      "tss_position": 151
     }
   ],
   "modalities": [
@@ -799,7 +906,8 @@
       "key_tradeoff": "Higher sequence-context sensitivity, lower product purity, and slightly more indels than classical ABE/CBE.",
       "name": "Transversion Base Editors (CGBE / AYBE)",
       "payload_kb": 5.2,
-      "reference": "Kurt et al., Nat Biotechnol 2021; Tong et al., Nat Biotechnol 2023",
+      "pubmed_url": "https://pubmed.ncbi.nlm.nih.gov/34385461/",
+      "reference": "Kurt et al., Nat Biotechnol 2021; Yuan et al., Nat Commun 2021 (PMID 34385461); Tong et al., Nat Biotechnol 2023",
       "reversible": false,
       "summary": "Deaminase + DNA glycosylase (UNG/MPG) fusions catalyzing select transversions via base-excision repair.",
       "works_post_mitotic": true
@@ -828,7 +936,7 @@
       "name": "Prime Editing (PE2 / PE3 / PEmax)",
       "payload_kb": 6.3,
       "pubmed_url": "https://pubmed.ncbi.nlm.nih.gov/34608327/",
-      "reference": "Anzalone et al., Nature 2019; Nelson et al., Nat Biotechnol 2022 (PMID 34608327)",
+      "reference": "Anzalone et al., Nature 2019; Chen et al., Cell 2021 (PMID 34653350); Nelson et al., Nat Biotechnol 2022 (PMID 34608327)",
       "reversible": false,
       "summary": "Nickase + reverse transcriptase + pegRNA writes any point substitution (including sickle HBB E6V transversion) or small indel with clean bystander avoidance.",
       "works_post_mitotic": true
@@ -1058,6 +1166,55 @@
       "target_tissue": "Cultured human cells and primary patient fibroblasts",
       "title": "Engineered pegRNAs improve prime editing efficiency",
       "year": "2022"
+    },
+    {
+      "access_level": "Europe PMC indexed metadata retrieved live; additive modality supplement (separate from byte-pinned 23-study core catalog)",
+      "doi": "10.1016/j.cell.2021.09.018",
+      "first_author": "Chen PJ",
+      "functional_scope": "Identifies DNA mismatch repair (MMR) as a key antagonist of prime editing and introduces transient dominant-negative MLH1dn co-expression (PE4/PE5) plus optimized PEmax architecture to boost prime-editing efficiency and edit:indel purity.",
+      "id": "pemax-chen-2021",
+      "is_open_access": true,
+      "journal": "Cell",
+      "limits": "In vitro human cell benchmarks; transient MMR suppression requires careful safety/mutagenesis evaluation for clinical translation and adds cargo complexity in vivo.",
+      "modality": "prime_editing",
+      "model": "Human cell lines, iPSCs, primary T cells, and fibroblasts (in vitro)",
+      "pmcid": "PMC8584034",
+      "pmid": "34653350",
+      "sibling_repos": [
+        "regen-workbench",
+        "artificial-womb-models",
+        "bioprinting-workbench"
+      ],
+      "source_report": "Chen PJ et al., Cell 2021 (PMID 34653350)",
+      "source_url": "https://pubmed.ncbi.nlm.nih.gov/34653350/",
+      "stage": "human_cells",
+      "target_tissue": "Cultured human cells, iPSCs, and primary T cells",
+      "title": "Enhanced prime editing systems by manipulating cellular determinants of editing outcomes",
+      "year": "2021"
+    },
+    {
+      "access_level": "Europe PMC indexed metadata retrieved live; additive modality supplement (separate from byte-pinned 23-study core catalog)",
+      "doi": "10.1038/s41467-021-25217-y",
+      "first_author": "Yuan T",
+      "functional_scope": "Systematically optimizes C-to-G base editors (OPTI-CGBEs combining engineered deaminase variants and uracil-DNA glycosylase/BER modules) and maps sequence-context preferences (5'-W-C-W motifs) for DSB-free C->G transversions.",
+      "id": "cgbe-yuan-2021",
+      "is_open_access": true,
+      "journal": "Nat Commun",
+      "limits": "Strong target-motif sequence-context dependence, residual C->T/C->A and indel byproducts at non-preferred motifs, and cultured cell-line scope without whole-genome in vivo safety profiling.",
+      "modality": "cgbe_aybe",
+      "model": "Human cell lines (HEK293T, HeLa, K562, U2OS, in vitro)",
+      "pmcid": "PMC8361092",
+      "pmid": "34385461",
+      "sibling_repos": [
+        "regen-workbench",
+        "artificial-womb-models"
+      ],
+      "source_report": "Yuan T et al., Nat Commun 2021 (PMID 34385461)",
+      "source_url": "https://pubmed.ncbi.nlm.nih.gov/34385461/",
+      "stage": "human_cells",
+      "target_tissue": "Cultured human cells",
+      "title": "Optimization of C-to-G base editors with sequence context preference predictable by machine learning methods",
+      "year": "2021"
     }
   ],
   "observations": [

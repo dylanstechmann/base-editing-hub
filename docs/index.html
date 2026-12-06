@@ -56,11 +56,11 @@
       <dl class="hero-stats" aria-label="Catalog summary counts">
         <div class="stat-pill">
           <dt>Verified GRCh38 Loci</dt>
-          <dd id="stat-loci">15</dd>
+          <dd id="stat-loci">18</dd>
         </div>
         <div class="stat-pill">
           <dt>Primary Studies</dt>
-          <dd id="stat-studies">23 + 6</dd>
+          <dd id="stat-studies">23 + 8</dd>
         </div>
         <div class="stat-pill">
           <dt>Outcome Rows</dt>
@@ -79,16 +79,16 @@
           1. Sequence &amp; Editor Workbench
         </button>
         <button type="button" role="tab" id="tab-modalities" aria-selected="false" tabindex="-1" data-panel="panel-modalities" data-tab-key="modalities">
-          2. Modality Matrix
+          2. Modality &amp; Delivery Fit
         </button>
         <button type="button" role="tab" id="tab-mosaicism" aria-selected="false" tabindex="-1" data-panel="panel-mosaicism" data-tab-key="mosaicism">
           3. Delivery, Mosaicism &amp; Multiplex
         </button>
         <button type="button" role="tab" id="tab-catalog" aria-selected="false" tabindex="-1" data-panel="panel-catalog" data-tab-key="catalog">
-          4. Evidence Catalog (23 + 6)
+          4. Evidence Catalog (23 + 8)
         </button>
         <button type="button" role="tab" id="tab-applications" aria-selected="false" tabindex="-1" data-panel="panel-applications" data-tab-key="applications">
-          5. Sibling Applications
+          5. Sibling Apps &amp; 18-Locus Panel
         </button>
       </div>
 
@@ -162,6 +162,21 @@
                 <label for="rtt-input">RTT Overhang (nt)</label>
                 <input type="number" id="rtt-input" min="5" max="30" value="10" />
               </div>
+              <div class="field" id="epeg-field" hidden>
+                <label for="epeg-motif-select">epegRNA 3′ Motif</label>
+                <select id="epeg-motif-select">
+                  <option value="">None (canonical pegRNA)</option>
+                  <option value="tevopreQ1" selected>tevopreQ1 (37 nt, Nelson 2022)</option>
+                  <option value="mpknot">mpknot (48 nt, MMLV)</option>
+                </select>
+              </div>
+              <div class="field" id="adar-shield-field" hidden>
+                <label for="adar-shield-check">Bystander Mitigation</label>
+                <label class="chip-label" style="padding: 6px 0;">
+                  <input type="checkbox" id="adar-shield-check" checked />
+                  <span>Shield bystander As (A–G)</span>
+                </label>
+              </div>
             </div>
 
             <fieldset id="editors-fieldset" class="editor-chips">
@@ -207,7 +222,7 @@
               <div class="stage-header">
                 <div>
                   <h3 class="card-title">Local Off-Target Mismatch Check</h3>
-                  <p class="muted-note">Scans the active protospacer against all 15 curated GRCh38 benchmark windows (or pasted DNA) for PAM-matched sites within ≤4 mismatches. Local check only — not whole-genome Cas-OFFinder.</p>
+                  <p class="muted-note">Scans the active protospacer against all 18 curated GRCh38 benchmark windows (or pasted DNA) for PAM-matched sites within ≤4 mismatches. Local check only — not whole-genome Cas-OFFinder.</p>
                 </div>
               </div>
               <div class="control-row compact-fields">
@@ -226,7 +241,7 @@
               </div>
               <div class="field">
                 <label for="ot-custom-ref">Optional extra DNA reference to include (plain ACGT)</label>
-                <textarea id="ot-custom-ref" rows="2" placeholder="Leave blank to scan the 15 curated GRCh38 loci..." spellcheck="false"></textarea>
+                <textarea id="ot-custom-ref" rows="2" placeholder="Leave blank to scan the 18 curated GRCh38 loci..." spellcheck="false"></textarea>
               </div>
               <button type="button" id="ot-run-btn" class="primary-btn">Run Local Mismatch Scan</button>
               <div id="ot-results" class="ot-results"></div>
@@ -235,9 +250,45 @@
         </div>
       </section>
 
-      <!-- PANEL 2: MODALITY MATRIX -->
+      <!-- PANEL 2: MODALITY MATRIX & DELIVERY COMPARATOR -->
       <section role="tabpanel" id="panel-modalities" aria-labelledby="tab-modalities" hidden="until-found">
         <div class="panel-body">
+          <div class="card">
+            <div class="stage-header">
+              <div>
+                <h3 class="card-title">Cargo-Payload &amp; Tissue-Barrier Delivery Comparator</h3>
+                <p class="muted-note">
+                  Compare AAV 4.7 kb packaging ceilings, nanoparticle/eVLP diffusion (~70–150 nm), exposure lifetimes, and primary-study precedents for any editing modality and tissue target.
+                </p>
+              </div>
+              <div class="action-bar">
+                <button type="button" id="deliv-copy-cli" class="subtle-btn">Copy CLI</button>
+                <button type="button" id="deliv-export-json" class="subtle-btn">Export JSON</button>
+              </div>
+            </div>
+
+            <div class="control-row">
+              <div class="field">
+                <label for="deliv-modality">Editing Modality</label>
+                <select id="deliv-modality"></select>
+              </div>
+              <div class="field">
+                <label for="deliv-tissue">Target Tissue / Context</label>
+                <select id="deliv-tissue"></select>
+              </div>
+              <div class="field">
+                <label for="deliv-rev">Reversibility Constraint</label>
+                <label class="chip-label" style="padding: 6px 0;">
+                  <input type="checkbox" id="deliv-rev" />
+                  <span>Require reversible (DNA untouched)</span>
+                </label>
+              </div>
+            </div>
+
+            <div id="deliv-banner" class="strategy-callout" aria-live="polite"></div>
+            <div id="deliv-routes" class="delivery-grid"></div>
+          </div>
+
           <div class="card filter-card">
             <div class="control-row">
               <div class="field">
@@ -432,15 +483,15 @@
           <div class="card filter-card">
             <div class="control-row">
               <div class="field grow-2">
-                <label for="cat-search">Search 23 Core Studies + 6 Modality Supplement Papers</label>
+                <label for="cat-search">Search 23 Core Studies + 8 Modality Supplement Papers</label>
                 <input type="search" id="cat-search" placeholder="Filter by gene, title, modality, model, tissue, or PMID..." />
               </div>
               <div class="field">
                 <label for="cat-source">Catalog Tranche</label>
                 <select id="cat-source">
-                  <option value="all">All (23 core + 6 supplement)</option>
+                  <option value="all">All (23 core + 8 supplement)</option>
                   <option value="core">Byte-pinned core catalog (23)</option>
-                  <option value="supplement">Modality supplement (6)</option>
+                  <option value="supplement">Modality supplement (8)</option>
                 </select>
               </div>
               <div class="field">
@@ -496,6 +547,46 @@
             </p>
           </div>
           <div id="application-cards" class="app-grid"></div>
+
+          <div class="card table-card">
+            <div style="padding: 16px 20px 10px;">
+              <div class="stage-header" style="margin-bottom: 10px;">
+                <div>
+                  <h3 class="card-title">18-Locus GRCh38 Benchmark Panel Comparison</h3>
+                  <p class="muted-note">Live client-side equivalent of <code>basehub compare-panel</code>. Click any locus to open it directly in the Sequence Workbench.</p>
+                </div>
+                <div class="field" style="flex: 0 1 240px;">
+                  <label for="panel-track-filter">Filter by Sibling Track</label>
+                  <select id="panel-track-filter">
+                    <option value="">All 18 GRCh38 loci</option>
+                    <option value="reversible-iris-color-change">reversible-iris-color-change</option>
+                    <option value="anagen">anagen</option>
+                    <option value="regen-workbench">regen-workbench</option>
+                    <option value="bioprinting-workbench">bioprinting-workbench</option>
+                    <option value="geroscience-compound-atlas">geroscience-compound-atlas</option>
+                    <option value="artificial-womb-models">artificial-womb-models</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+            <div tabindex="0" role="region" aria-labelledby="panel-table-caption" class="table-wrapper">
+              <table id="panel-table" class="panel-compare-table">
+                <caption id="panel-table-caption">
+                  Cross-Modality In-Silico Benchmark Summary (<span id="panel-match-count">18</span> GRCh38 loci)
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Locus &amp; Coordinate</th>
+                    <th scope="col">Chemistry</th>
+                    <th scope="col">BE (0-bys)</th>
+                    <th scope="col">Prime / ADAR / CRISPRi</th>
+                    <th scope="col">Codon Impact &amp; Action</th>
+                  </tr>
+                </thead>
+                <tbody id="panel-tbody"></tbody>
+              </table>
+            </div>
+          </div>
         </div>
       </section>
     </div>
