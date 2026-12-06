@@ -73,6 +73,9 @@ basehub scan-offtargets --protospacer GCTCGATGCTGCTGCTGCTG --reference TTTGCTCGA
 # Diploid Allele-to-Cell Coverage & 100-Cell Tissue Mosaicism Simulator
 basehub simulate-mosaicism --delivery 0.35 --edit-prob 0.65 --purity 0.75 --ploidy 2
 
+# Verify the 6-paper Europe PMC additive modality supplement (CRISPRoff, ADAR LEAPER, eVLP, embryo DSB, SpG/SpRY, epegRNA)
+basehub audit-modalities
+
 # Rebuild or verify byte-exact parity of the static web explorer bundle
 basehub build-web-bundle --check
 ```
@@ -131,5 +134,6 @@ The committed catalog in [`data/studies.json`](data/studies.json) and [`data/out
 - **Human clinical cases & trials:** `CPS1` infant bespoke in vivo liver base edit (Musunuru et al., 2025), `VERVE-102` phase 1 `PCSK9` LNP trial (n=35, NEJM 2026), `YOLT-101` phase 1 `PCSK9` LNP trial (n=6, Nat Med 2026), and `BEACON` phase 1–2 ex vivo CD34⁺ `HBG1/HBG2` sickle-cell trial (n=31, NEJM 2026).
 - **Observational aging cohorts:** Clonal hematopoiesis (Jaiswal et al., 2014) and adult stem-cell somatic mutation accumulation (Blokzijl et al., 2016).
 - **Crop plants:** Cereal CBE (Zong et al., 2017, with linked 2025 correction `PMID 40275090` in [`data/plant_addendum.json`](data/plant_addendum.json)), rice WGS off-target profiling (Jin et al., 2019), and rice seed-coat color CBE (Tra et al., 2021).
+- **Additive modality supplement (6 Europe PMC–verified papers in [`data/modalities_supplement.json`](data/modalities_supplement.json), keeping the 23-study core catalog byte-pinned):** CRISPRoff/CRISPRon reversible epigenetic silencing (Nuñez et al., *Cell* 2021, `PMID 33838111`), LEAPER endogenous ADAR RNA base editing (Qu et al., *Nat Biotechnol* 2019, `PMID 31308540`), eVLP transient base-editor RNP delivery (Banskota et al., *Cell* 2022, `PMID 35021064`), Cas9 DSB chromosomal loss in human embryos (Zuccaro et al., *Cell* 2020, `PMID 33125898`), SpG/SpRY relaxed-PAM Cas9 scaffolds (Walton et al., *Science* 2020, `PMID 32217751`), and engineered epegRNAs for Prime Editing (Nelson et al., *Nat Biotechnol* 2022, `PMID 34608327`).
 
 See [`case-studies/README.md`](case-studies/README.md) for the eight full-text reviews, [`METHODS.md`](METHODS.md) for reproducibility and receipt verification rules, [`REPORT.md`](REPORT.md) for the original software release notes, and [`NEXT.md`](NEXT.md) for recorded open tranches and access boundaries.

@@ -74,6 +74,19 @@ class LociAndBundleChecks(unittest.TestCase):
                 rep = analyze_site(loc["starting_sequence"], position=loc["position"], alt=loc["target_alt"], frame=loc["frame"])
                 self.assertGreaterEqual(rep["summary"]["total_candidates"], 1)
 
+    def test_modalities_supplement_audit_and_cli(self):
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            code = main(["audit-modalities", "--json"])
+        self.assertEqual(code, 0)
+        parsed = json.loads(buf.getvalue())
+        self.assertEqual(parsed["schema_id"], "baseevidence-modalities-audit/1")
+        self.assertEqual(parsed["status"], "verified")
+        self.assertEqual(parsed["study_count"], 6)
+        self.assertIn("crispri_epigenetic", parsed["counts_by_modality"])
+        self.assertIn("adar_rna", parsed["counts_by_modality"])
+        self.assertIn("evlp_delivery", parsed["counts_by_modality"])
+
 
 if __name__ == "__main__":
     unittest.main()

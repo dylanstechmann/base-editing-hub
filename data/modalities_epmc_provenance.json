@@ -1,0 +1,64 @@
+{
+  "entries": [
+    {
+      "doi": "10.1016/j.cell.2021.03.025",
+      "id": "crisproff-nunez-2021",
+      "is_open_access": false,
+      "pmcid": "PMC8376083",
+      "pmid": "33838111",
+      "pubmed_url": "https://pubmed.ncbi.nlm.nih.gov/33838111/",
+      "title": "Genome-wide programmable transcriptional memory by CRISPR-based epigenome editing"
+    },
+    {
+      "doi": "10.1038/s41587-019-0178-z",
+      "id": "adar-leaper-qu-2019",
+      "is_open_access": false,
+      "pmcid": null,
+      "pmid": "31308540",
+      "pubmed_url": "https://pubmed.ncbi.nlm.nih.gov/31308540/",
+      "title": "Programmable RNA editing by recruiting endogenous ADAR using engineered RNAs"
+    },
+    {
+      "doi": "10.1016/j.cell.2021.12.021",
+      "id": "evlp-banskota-2022",
+      "is_open_access": true,
+      "pmcid": "PMC8809250",
+      "pmid": "35021064",
+      "pubmed_url": "https://pubmed.ncbi.nlm.nih.gov/35021064/",
+      "title": "Engineered virus-like particles for efficient in\u00a0vivo delivery of therapeutic proteins"
+    },
+    {
+      "doi": "10.1016/j.cell.2020.10.025",
+      "id": "embryo-dsb-zuccaro-2020",
+      "is_open_access": false,
+      "pmcid": null,
+      "pmid": "33125898",
+      "pubmed_url": "https://pubmed.ncbi.nlm.nih.gov/33125898/",
+      "title": "Allele-Specific Chromosome Removal after Cas9 Cleavage in Human Embryos"
+    },
+    {
+      "doi": "10.1126/science.aba8853",
+      "id": "spg-spry-walton-2020",
+      "is_open_access": false,
+      "pmcid": "PMC7297043",
+      "pmid": "32217751",
+      "pubmed_url": "https://pubmed.ncbi.nlm.nih.gov/32217751/",
+      "title": "Unconstrained genome targeting with near-PAMless engineered CRISPR-Cas9 variants"
+    },
+    {
+      "doi": "10.1038/s41587-021-01039-7",
+      "id": "epeg-nelson-2022",
+      "is_open_access": true,
+      "pmcid": "PMC8930418",
+      "pmid": "34608327",
+      "pubmed_url": "https://pubmed.ncbi.nlm.nih.gov/34608327/",
+      "title": "Engineered pegRNAs improve prime editing efficiency"
+    }
+  ],
+  "query_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?format=json&resultType=core&pageSize=25&query=EXT_ID%3A33838111%20OR%20EXT_ID%3A31308540%20OR%20EXT_ID%3A35021064%20OR%20EXT_ID%3A33125898%20OR%20EXT_ID%3A32217751%20OR%20EXT_ID%3A34608327",
+  "response_bytes": 73434,
+  "response_sha256": "a75e473d20d5c2467f4fee8f84f0eb80d9f1dbeff974126343507eb95ece56b0",
+  "retrieved_at_utc": "2026-12-06T08:03:03Z",
+  "schema_id": "baseevidence-modalities-provenance/1",
+  "source": "Europe PMC REST API (ebi.ac.uk)"
+}

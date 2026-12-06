@@ -60,7 +60,7 @@
         </div>
         <div class="stat-pill">
           <dt>Primary Studies</dt>
-          <dd id="stat-studies">23</dd>
+          <dd id="stat-studies">23 + 6</dd>
         </div>
         <div class="stat-pill">
           <dt>Outcome Rows</dt>
@@ -85,7 +85,7 @@
           3. Delivery &amp; Mosaicism
         </button>
         <button type="button" role="tab" id="tab-catalog" aria-selected="false" tabindex="-1" data-panel="panel-catalog">
-          4. Evidence Catalog (23)
+          4. Evidence Catalog (23 + 6)
         </button>
         <button type="button" role="tab" id="tab-applications" aria-selected="false" tabindex="-1" data-panel="panel-applications">
           5. Sibling Applications
@@ -344,8 +344,16 @@
           <div class="card filter-card">
             <div class="control-row">
               <div class="field grow-2">
-                <label for="cat-search">Search 23 Studies &amp; 54 Observations</label>
-                <input type="search" id="cat-search" placeholder="Filter by gene, title, model, tissue, author, or outcome..." />
+                <label for="cat-search">Search 23 Core Studies + 6 Modality Supplement Papers</label>
+                <input type="search" id="cat-search" placeholder="Filter by gene, title, modality, model, tissue, or PMID..." />
+              </div>
+              <div class="field">
+                <label for="cat-source">Catalog Tranche</label>
+                <select id="cat-source">
+                  <option value="all">All (23 core + 6 supplement)</option>
+                  <option value="core">Byte-pinned core catalog (23)</option>
+                  <option value="supplement">Modality supplement (6)</option>
+                </select>
               </div>
               <div class="field">
                 <label for="cat-stage">Evidence Stage</label>

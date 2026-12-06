@@ -62,7 +62,7 @@ from baseevidence.settlement_multisite import (
 )
 from baseevidence.site_analysis import EDITOR_PRESETS, analyze_site, get_locus, load_loci
 from baseevidence.variants import variant_batch_report
-from baseevidence.web_bundle import check_web_bundle, write_web_bundle
+from baseevidence.web_bundle import audit_modalities_supplement, check_web_bundle, write_web_bundle
 
 
 def main(argv=None):
@@ -170,6 +170,12 @@ def main(argv=None):
     )
     bundle_cmd.add_argument("--out", default=None, help="Destination JSON bundle path (default: docs/data/hub-bundle.json)")
     bundle_cmd.add_argument("--check", action="store_true", help="Verify committed bundle matches inputs byte-for-byte")
+
+    mod_cmd = actions.add_parser(
+        "audit-modalities",
+        help="Verify the 6-paper Europe PMC additive modality supplement (CRISPRoff, ADAR LEAPER, eVLP, embryo DSB, SpG/SpRY, epegRNA)",
+    )
+    mod_cmd.add_argument("--json", action="store_true", help="Emit deterministic sorted-key JSON audit summary")
     actions.add_parser("schema", help="Controlled vocabularies only, not validation or interpretation")
     variants = actions.add_parser("audit-variant-batch", help="Classify declared variant corrections; no guide design or protocol")
     variants.add_argument("input")
@@ -498,6 +504,15 @@ def main(argv=None):
                 return 0
             target, encoded = write_web_bundle(args.out)
             print(json.dumps({"status": "written", "path": str(target), "bytes": len(encoded)}, indent=2, sort_keys=True))
+            return 0
+        if args.command == "audit-modalities":
+            res = audit_modalities_supplement()
+            if args.json:
+                print(json.dumps(res, indent=2, sort_keys=True, allow_nan=False))
+            else:
+                print(f"Verified {res['study_count']} additive modality studies (epmc sha256={res['epmc_response_sha256'][:12]}...)")
+                for s in res["studies"]:
+                    print(f"- {s['id']:26s} [{s['modality']:18s}] {s['source_report']}")
             return 0
         if args.command == "schema":
             print(json.dumps({"schema_version": 1, "status": "vocabulary_export_not_validation",

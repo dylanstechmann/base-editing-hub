@@ -77,6 +77,7 @@
   "assembly": "GRCh38",
   "counts": {
     "loci": 10,
+    "modality_supplement_studies": 6,
     "observations": 54,
     "plant_errata_records": 0,
     "recorded_denominators": 27,
@@ -177,6 +178,7 @@
   "in_silico_and_literature_only": true,
   "input_digests": {
     "data/loci.json": "091434691c570aafba7a6f28cd648874de2888b9408a489fa245e49703424bb9",
+    "data/modalities_supplement.json": "3065a409b06aae314bda24c3512be3f46c35e2d082add0f0935eb6374209a8b6",
     "data/outcomes.json": "aaca627e4df181ced100fe5d3fd7e775390abbb48f182131829234ea2323729f",
     "data/plant_addendum.json": "bffc1c0e10a1daa4ee3d374d4dacef9c87bcde2fa93da81ac6663b0994917880",
     "data/studies.json": "1ab4ad29c47f7001cd88eddfed709a8286f6b9ed00764d05bd961486cd98fb58"
@@ -634,7 +636,8 @@
       "key_tradeoff": "Large ~6.3 kb cargo complicates AAV delivery; requires pegRNA PBS/RTT optimization and mismatch-repair tuning (PE4/PE5).",
       "name": "Prime Editing (PE2 / PE3 / PEmax)",
       "payload_kb": 6.3,
-      "reference": "Anzalone et al., Nature 2019; Chen et al., Cell 2021",
+      "pubmed_url": "https://pubmed.ncbi.nlm.nih.gov/34608327/",
+      "reference": "Anzalone et al., Nature 2019; Nelson et al., Nat Biotechnol 2022 (PMID 34608327)",
       "reversible": false,
       "summary": "Nickase + reverse transcriptase + pegRNA writes any point substitution (including sickle HBB E6V transversion) or small indel with clean bystander avoidance.",
       "works_post_mitotic": true
@@ -660,7 +663,8 @@
       "key_tradeoff": "Large protein payload for ocular/dermal delivery; transient CRISPRi fades without sustained expression while CRISPRoff requires targeted CRISPRon to reverse.",
       "name": "CRISPRi / CRISPRa / CRISPRoff (Epigenetic)",
       "payload_kb": 4.8,
-      "reference": "Gilbert et al., Cell 2013; Nunez et al., Cell 2021",
+      "pubmed_url": "https://pubmed.ncbi.nlm.nih.gov/33838111/",
+      "reference": "Gilbert et al., Cell 2013; Nunez et al., Cell 2021 (PMID 33838111)",
       "reversible": true,
       "summary": "Catalytically dead Cas9 (dCas9) + KRAB/DNMT3A/3L/TET1/VP64 modulates gene expression without altering genomic DNA sequence.",
       "works_post_mitotic": true
@@ -684,7 +688,8 @@
       "key_tradeoff": "Strong 5'-U/A/C >> 5'-G preference; requires repeat dosing or sustained depot; bystander As in dsRNA duplex must be suppressed.",
       "name": "ADAR RNA Base Editing (LEAPER / REPAIR)",
       "payload_kb": 0.2,
-      "reference": "Cox et al., Science 2017; Qu et al., Nat Biotechnol 2019",
+      "pubmed_url": "https://pubmed.ncbi.nlm.nih.gov/31308540/",
+      "reference": "Cox et al., Science 2017; Qu et al., Nat Biotechnol 2019 (PMID 31308540)",
       "reversible": true,
       "summary": "Recruits endogenous ADAR enzymes using short antisense RNAs (arRNA) to edit mRNA A->I (read as G) transiently; reverses naturally as mRNA turns over.",
       "works_post_mitotic": true
@@ -712,6 +717,156 @@
       "reversible": true,
       "summary": "Baseline reversible comparator (e.g., thiamidol-class reversible TYR inhibitors or TYR/OCA2 ASO depots in iris stroma) achieving uniform tissue diffusion.",
       "works_post_mitotic": true
+    }
+  ],
+  "modality_supplement_studies": [
+    {
+      "access_level": "Europe PMC indexed metadata retrieved live; additive modality supplement (separate from byte-pinned 23-study core catalog)",
+      "doi": "10.1016/j.cell.2021.03.025",
+      "first_author": "Nu\u00f1ez JK",
+      "functional_scope": "Demonstrates transient dCas9-DNMT3A-3L-KRAB (CRISPRoff) epigenetic silencing persisting across cell divisions without DNA sequence mutation, reversible via TET1-based CRISPRon.",
+      "id": "crisproff-nunez-2021",
+      "is_open_access": false,
+      "journal": "Cell",
+      "limits": "In vitro cell-culture and iPSC-derived neuron data; in vivo adult tissue delivery (cornea/iris stroma, dermal papilla) and multi-year persistence/reversal in vivo remain separate engineering problems.",
+      "modality": "crispri_epigenetic",
+      "model": "Human cell lines and iPSC-derived neurons (in vitro)",
+      "pmcid": "PMC8376083",
+      "pmid": "33838111",
+      "sibling_repos": [
+        "reversible-iris-color-change",
+        "anagen",
+        "regen-workbench"
+      ],
+      "source_report": "Nu\u00f1ez JK et al., Cell 2021 (PMID 33838111)",
+      "source_url": "https://pubmed.ncbi.nlm.nih.gov/33838111/",
+      "stage": "human_cells",
+      "target_tissue": "Cultured human cells / iPSC-derived neurons",
+      "title": "Genome-wide programmable transcriptional memory by CRISPR-based epigenome editing",
+      "year": "2021"
+    },
+    {
+      "access_level": "Europe PMC indexed metadata retrieved live; additive modality supplement (separate from byte-pinned 23-study core catalog)",
+      "doi": "10.1038/s41587-019-0178-z",
+      "first_author": "Qu L",
+      "functional_scope": "Recruits endogenous human ADAR enzymes using engineered antisense RNAs (arRNAs, LEAPER) to catalyze reversible mRNA A->I(G) editing without delivering exogenous Cas or deaminase proteins.",
+      "id": "adar-leaper-qu-2019",
+      "is_open_access": false,
+      "journal": "Nat Biotechnol",
+      "limits": "Transient mRNA-level editing requires ongoing oligo exposure for sustained phenotypic effect; bystander adenosines in the dsRNA duplex and endogenous ADAR expression levels constrain efficiency.",
+      "modality": "adar_rna",
+      "model": "Human primary cells and cell lines (in vitro)",
+      "pmcid": null,
+      "pmid": "31308540",
+      "sibling_repos": [
+        "reversible-iris-color-change",
+        "anagen",
+        "regen-workbench"
+      ],
+      "source_report": "Qu L et al., Nat Biotechnol 2019 (PMID 31308540)",
+      "source_url": "https://pubmed.ncbi.nlm.nih.gov/31308540/",
+      "stage": "human_cells",
+      "target_tissue": "Cultured human cells (including Hurler syndrome primary fibroblasts)",
+      "title": "Programmable RNA editing by recruiting endogenous ADAR using engineered RNAs",
+      "year": "2019"
+    },
+    {
+      "access_level": "Europe PMC indexed metadata retrieved live; additive modality supplement (separate from byte-pinned 23-study core catalog)",
+      "doi": "10.1016/j.cell.2021.12.021",
+      "first_author": "Banskota S",
+      "functional_scope": "Fourth-generation engineered virus-like particles (eVLPs) package pre-assembled base-editor RNPs for transient in vivo protein delivery, sharply reducing DNA off-target exposure compared with persistent viral/plasmid expression.",
+      "id": "evlp-banskota-2022",
+      "is_open_access": true,
+      "journal": "Cell",
+      "limits": "Preclinical mouse and cell benchmarks; manufacturing scale-up, envelope immunogenicity on repeat dosing, and human clinical safety are not established by this paper.",
+      "modality": "evlp_delivery",
+      "model": "Mouse liver, brain, and retina (in vivo) plus cultured cells",
+      "pmcid": "PMC8809250",
+      "pmid": "35021064",
+      "sibling_repos": [
+        "regen-workbench",
+        "reversible-iris-color-change",
+        "anagen"
+      ],
+      "source_report": "Banskota S et al., Cell 2022 (PMID 35021064)",
+      "source_url": "https://pubmed.ncbi.nlm.nih.gov/35021064/",
+      "stage": "animal",
+      "target_tissue": "Liver, CNS, and retinal pigment epithelium (mouse)",
+      "title": "Engineered virus-like particles for efficient in\u00a0vivo delivery of therapeutic proteins",
+      "year": "2022"
+    },
+    {
+      "access_level": "Europe PMC indexed metadata retrieved live; additive modality supplement (separate from byte-pinned 23-study core catalog)",
+      "doi": "10.1016/j.cell.2020.10.025",
+      "first_author": "Zuccaro MV",
+      "functional_scope": "Documents frequent allele-specific chromosomal loss, segmental deletions, and unresolved double-strand breaks after Cas9 nuclease cleavage at EYS in early human embryos, explaining why embryo-editing research shifted away from DSB nucleases.",
+      "id": "embryo-dsb-zuccaro-2020",
+      "is_open_access": false,
+      "journal": "Cell",
+      "limits": "Investigates Cas9 nuclease DSB failure modes in research embryos; does not establish safe clinical germline editing by any modality, and PGT selection remains strictly lower-risk when unaffected embryos exist.",
+      "modality": "cas9_dsb_boundary",
+      "model": "Pre-implantation human embryos (research-only in vitro study)",
+      "pmcid": null,
+      "pmid": "33125898",
+      "sibling_repos": [
+        "artificial-womb-models"
+      ],
+      "source_report": "Zuccaro MV et al., Cell 2020 (PMID 33125898)",
+      "source_url": "https://pubmed.ncbi.nlm.nih.gov/33125898/",
+      "stage": "human_cells",
+      "target_tissue": "Early cleavage-stage human embryos (in vitro research)",
+      "title": "Allele-Specific Chromosome Removal after Cas9 Cleavage in Human Embryos",
+      "year": "2020"
+    },
+    {
+      "access_level": "Europe PMC indexed metadata retrieved live; additive modality supplement (separate from byte-pinned 23-study core catalog)",
+      "doi": "10.1126/science.aba8853",
+      "first_author": "Walton RT",
+      "functional_scope": "Engineers SpG (NGN PAM) and near-PAMless SpRY (NRN/NYN PAM) Cas9 scaffolds, expanding accessible base-editing target windows across genomic loci lacking canonical NGG PAMs.",
+      "id": "spg-spry-walton-2020",
+      "is_open_access": false,
+      "journal": "Science",
+      "limits": "Relaxed PAM recognition widens the pool of candidate Cas-dependent genomic off-target loci and can cause plasmid self-editing; requires off-target profiling per target.",
+      "modality": "cas_pam_engineering",
+      "model": "Human cell lines (HEK293T) base-editing and nuclease assays",
+      "pmcid": "PMC7297043",
+      "pmid": "32217751",
+      "sibling_repos": [
+        "regen-workbench",
+        "reversible-iris-color-change",
+        "anagen"
+      ],
+      "source_report": "Walton RT et al., Science 2020 (PMID 32217751)",
+      "source_url": "https://pubmed.ncbi.nlm.nih.gov/32217751/",
+      "stage": "human_cells",
+      "target_tissue": "Cultured human cells",
+      "title": "Unconstrained genome targeting with near-PAMless engineered CRISPR-Cas9 variants",
+      "year": "2020"
+    },
+    {
+      "access_level": "Europe PMC indexed metadata retrieved live; additive modality supplement (separate from byte-pinned 23-study core catalog)",
+      "doi": "10.1038/s41587-021-01039-7",
+      "first_author": "Nelson JW",
+      "functional_scope": "Adds structured 3' RNA motifs (e.g., tevopreQ1, mpknot) to pegRNAs (epegRNAs) to prevent 3' exonuclease degradation of the PBS/RTT extension, substantially improving prime-editing efficiency across point substitutions and indels.",
+      "id": "epeg-nelson-2022",
+      "is_open_access": true,
+      "journal": "Nat Biotechnol",
+      "limits": "In vitro cell-line and fibroblast data; large ~6.3 kb prime-editor payload delivery in vivo remains separate from epegRNA stability.",
+      "modality": "prime_editing",
+      "model": "Human cell lines and primary fibroblasts (in vitro)",
+      "pmcid": "PMC8930418",
+      "pmid": "34608327",
+      "sibling_repos": [
+        "regen-workbench",
+        "artificial-womb-models",
+        "bioprinting-workbench"
+      ],
+      "source_report": "Nelson JW et al., Nat Biotechnol 2022 (PMID 34608327)",
+      "source_url": "https://pubmed.ncbi.nlm.nih.gov/34608327/",
+      "stage": "human_cells",
+      "target_tissue": "Cultured human cells and primary patient fibroblasts",
+      "title": "Engineered pegRNAs improve prime editing efficiency",
+      "year": "2022"
     }
   ],
   "observations": [

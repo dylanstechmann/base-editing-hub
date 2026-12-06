@@ -547,7 +547,12 @@ function renderModalities() {
         ]),
         el("p", { className: "muted-note", textContent: m.summary }),
         el("p", { className: "muted-note" }, [el("strong", { textContent: "Trade-off: " }), m.key_tradeoff]),
-        el("p", { className: "muted-note", textContent: `Primary reference: ${m.reference}` }),
+        el("p", { className: "muted-note" }, [
+          "Primary reference: ",
+          m.pubmed_url
+            ? el("a", { className: "study-link", href: m.pubmed_url, target: "_blank", rel: "noopener noreferrer", textContent: m.reference })
+            : m.reference,
+        ]),
       ])
     );
   }
@@ -646,6 +651,7 @@ function populateDomainSelect() {
 
 function renderCatalog() {
   const q = document.getElementById("cat-search").value.trim().toLowerCase();
+  const sourceFilter = document.getElementById("cat-source").value;
   const stage = document.getElementById("cat-stage").value;
   const domain = document.getElementById("cat-domain").value;
 
@@ -655,11 +661,25 @@ function renderCatalog() {
     obsByStudy.get(o.study_id).push(o);
   }
 
-  const matched = STATE.bundle.studies.filter((s) => {
+  const combined = [
+    ...STATE.bundle.studies.map((s) => ({ ...s, _tranche: "core" })),
+    ...(STATE.bundle.modality_supplement_studies || []).map((s) => ({
+      ...s,
+      _tranche: "supplement",
+      domains: [],
+      recorded_unit_counts: 0,
+      intervention_class: s.modality,
+    })),
+  ];
+
+  const matched = combined.filter((s) => {
+    if (sourceFilter !== "all" && s._tranche !== sourceFilter) return false;
     if (stage !== "all" && s.stage !== stage) return false;
-    if (domain !== "all" && !s.domains.includes(domain)) return false;
+    if (domain !== "all") {
+      if (s._tranche === "supplement" || !s.domains.includes(domain)) return false;
+    }
     if (!q) return true;
-    const hay = `${s.id} ${s.title} ${s.model} ${s.target_tissue} ${s.intervention_class} ${s.functional_scope} ${s.limits}`.toLowerCase();
+    const hay = `${s.id} ${s.title} ${s.model} ${s.target_tissue} ${s.intervention_class || ""} ${s.pmid || ""} ${s.functional_scope} ${s.limits}`.toLowerCase();
     return hay.includes(q);
   });
 
@@ -668,19 +688,27 @@ function renderCatalog() {
   tbody.textContent = "";
 
   for (const s of matched) {
-    const obsRows = (obsByStudy.get(s.id) || []).filter((o) => domain === "all" || o.domain === domain);
-    const details = el("details", { className: "obs-details" }, [
-      el("summary", { textContent: `${obsRows.length} observation${obsRows.length === 1 ? "" : "s"} (${s.recorded_unit_counts} recorded denominators)` }),
-      el(
-        "ul",
-        { className: "obs-list" },
-        obsRows.map((o) =>
-          el("li", {
-            textContent: `[${o.domain} · ${o.signal_role}] ${o.outcome} — Units: ${o.n_independent_units === null ? "Undocumented (null)" : `${o.n_independent_units} (${o.independent_unit})`}`,
-          })
-        )
-      ),
-    ]);
+    let obsCellChild;
+    if (s._tranche === "supplement") {
+      obsCellChild = el("div", {}, [
+        el("span", { className: "badge prime", textContent: `Modality Supplement · ${s.modality}` }),
+        el("div", { className: "muted-note", textContent: `PMID ${s.pmid} · Sibling tracks: ${(s.sibling_repos || []).join(", ")}` }),
+      ]);
+    } else {
+      const obsRows = (obsByStudy.get(s.id) || []).filter((o) => domain === "all" || o.domain === domain);
+      obsCellChild = el("details", { className: "obs-details" }, [
+        el("summary", { textContent: `${obsRows.length} observation${obsRows.length === 1 ? "" : "s"} (${s.recorded_unit_counts} recorded denominators)` }),
+        el(
+          "ul",
+          { className: "obs-list" },
+          obsRows.map((o) =>
+            el("li", {
+              textContent: `[${o.domain} · ${o.signal_role}] ${o.outcome} — Units: ${o.n_independent_units === null ? "Undocumented (null)" : `${o.n_independent_units} (${o.independent_unit})`}`,
+            })
+          )
+        ),
+      ]);
+    }
 
     const tr = el("tr", {}, [
       el("th", { scope: "row" }, [
@@ -689,7 +717,7 @@ function renderCatalog() {
       ]),
       el("td", {}, [el("span", { className: "mini-tag", textContent: s.stage })]),
       el("td", { textContent: `${s.model} — ${s.target_tissue}` }),
-      el("td", {}, [details]),
+      el("td", {}, [obsCellChild]),
       el("td", { textContent: `${s.functional_scope} Limits: ${s.limits}` }),
     ]);
     tbody.append(tr);
@@ -749,7 +777,7 @@ async function init() {
 
   document.getElementById("hero-ensembl").textContent = String(STATE.bundle.ensembl_release || "—");
   document.getElementById("stat-loci").textContent = String(STATE.bundle.counts.loci);
-  document.getElementById("stat-studies").textContent = String(STATE.bundle.counts.studies);
+  document.getElementById("stat-studies").textContent = `${STATE.bundle.counts.studies} + ${STATE.bundle.counts.modality_supplement_studies || 0}`;
   document.getElementById("stat-observations").textContent = String(STATE.bundle.counts.observations);
   document.getElementById("stat-denominators").textContent = `${STATE.bundle.counts.recorded_denominators} / ${STATE.bundle.counts.undocumented_denominators}`;
 
@@ -783,7 +811,7 @@ async function init() {
     });
   }
 
-  for (const id of ["cat-search", "cat-stage", "cat-domain"]) {
+  for (const id of ["cat-search", "cat-source", "cat-stage", "cat-domain"]) {
     document.getElementById(id).addEventListener("input", renderCatalog);
     document.getElementById(id).addEventListener("change", renderCatalog);
   }

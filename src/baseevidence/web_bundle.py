@@ -72,7 +72,8 @@ MODALITY_MATRIX: list[dict[str, Any]] = [
         "payload_kb": 6.3,
         "summary": "Nickase + reverse transcriptase + pegRNA writes any point substitution (including sickle HBB E6V transversion) or small indel with clean bystander avoidance.",
         "key_tradeoff": "Large ~6.3 kb cargo complicates AAV delivery; requires pegRNA PBS/RTT optimization and mismatch-repair tuning (PE4/PE5).",
-        "reference": "Anzalone et al., Nature 2019; Chen et al., Cell 2021",
+        "reference": "Anzalone et al., Nature 2019; Nelson et al., Nat Biotechnol 2022 (PMID 34608327)",
+        "pubmed_url": "https://pubmed.ncbi.nlm.nih.gov/34608327/",
     },
     {
         "id": "crispri_epigenetic",
@@ -87,7 +88,8 @@ MODALITY_MATRIX: list[dict[str, Any]] = [
         "payload_kb": 4.8,
         "summary": "Catalytically dead Cas9 (dCas9) + KRAB/DNMT3A/3L/TET1/VP64 modulates gene expression without altering genomic DNA sequence.",
         "key_tradeoff": "Large protein payload for ocular/dermal delivery; transient CRISPRi fades without sustained expression while CRISPRoff requires targeted CRISPRon to reverse.",
-        "reference": "Gilbert et al., Cell 2013; Nunez et al., Cell 2021",
+        "reference": "Gilbert et al., Cell 2013; Nunez et al., Cell 2021 (PMID 33838111)",
+        "pubmed_url": "https://pubmed.ncbi.nlm.nih.gov/33838111/",
     },
     {
         "id": "adar_rna",
@@ -102,7 +104,8 @@ MODALITY_MATRIX: list[dict[str, Any]] = [
         "payload_kb": 0.2,
         "summary": "Recruits endogenous ADAR enzymes using short antisense RNAs (arRNA) to edit mRNA A->I (read as G) transiently; reverses naturally as mRNA turns over.",
         "key_tradeoff": "Strong 5'-U/A/C >> 5'-G preference; requires repeat dosing or sustained depot; bystander As in dsRNA duplex must be suppressed.",
-        "reference": "Cox et al., Science 2017; Qu et al., Nat Biotechnol 2019",
+        "reference": "Cox et al., Science 2017; Qu et al., Nat Biotechnol 2019 (PMID 31308540)",
+        "pubmed_url": "https://pubmed.ncbi.nlm.nih.gov/31308540/",
     },
     {
         "id": "small_molecule_oligo",
@@ -174,6 +177,49 @@ def _sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def audit_modalities_supplement(repo_root: str | Path | None = None) -> dict[str, Any]:
+    """Validate data/modalities_supplement.json against data/modalities_epmc_provenance.json."""
+    root = Path(repo_root).resolve() if repo_root is not None else Path(__file__).resolve().parents[2]
+    supp_path = root / "data" / "modalities_supplement.json"
+    prov_path = root / "data" / "modalities_epmc_provenance.json"
+    supp_doc, supp_sha = load(supp_path)
+    prov_doc, prov_sha = load(prov_path)
+
+    if supp_doc.get("schema_id") != "baseevidence-modalities-supplement/1":
+        raise ValueError("Unexpected modalities_supplement schema_id")
+    if prov_doc.get("schema_id") != "baseevidence-modalities-provenance/1":
+        raise ValueError("Unexpected modalities_epmc_provenance schema_id")
+
+    studies = supp_doc.get("studies", [])
+    prov_by_id = {e["id"]: e for e in prov_doc.get("entries", [])}
+    if not studies or set(prov_by_id) != {s["id"] for s in studies}:
+        raise ValueError("Modalities supplement IDs do not match Europe PMC provenance entries")
+
+    by_modality: dict[str, int] = {}
+    by_repo: dict[str, int] = {}
+    for st in studies:
+        pe = prov_by_id[st["id"]]
+        if st["pmid"] != pe["pmid"] or st["doi"] != pe["doi"]:
+            raise ValueError(f"PMID/DOI mismatch for {st['id']}")
+        if not str(st.get("source_url", "")).startswith("https://"):
+            raise ValueError(f"Non-HTTPS source_url on {st['id']}")
+        by_modality[st["modality"]] = by_modality.get(st["modality"], 0) + 1
+        for repo in st.get("sibling_repos", []):
+            by_repo[repo] = by_repo.get(repo, 0) + 1
+
+    return {
+        "schema_id": "baseevidence-modalities-audit/1",
+        "status": "verified",
+        "supplement_sha256": supp_sha,
+        "provenance_sha256": prov_sha,
+        "epmc_response_sha256": prov_doc["response_sha256"],
+        "study_count": len(studies),
+        "counts_by_modality": dict(sorted(by_modality.items())),
+        "counts_by_sibling_repo": dict(sorted(by_repo.items())),
+        "studies": [{"id": s["id"], "pmid": s["pmid"], "doi": s["doi"], "modality": s["modality"], "source_report": s["source_report"]} for s in studies],
+    }
+
+
 def build_web_bundle(repo_root: str | Path | None = None) -> dict[str, Any]:
     """Compile the deterministic JSON bundle consumed by docs/index.html."""
     root = Path(repo_root).resolve() if repo_root is not None else Path(__file__).resolve().parents[2]
@@ -181,11 +227,13 @@ def build_web_bundle(repo_root: str | Path | None = None) -> dict[str, Any]:
     outcomes_path = root / "data" / "outcomes.json"
     loci_path = root / "data" / "loci.json"
     plant_path = root / "data" / "plant_addendum.json"
+    mod_supp_path = root / "data" / "modalities_supplement.json"
 
     studies_doc, _ = load(studies_path)
     outcomes_doc, _ = load(outcomes_path)
     loci_doc, _ = load(loci_path)
     plant_doc, _ = load(plant_path)
+    mod_supp_doc, _ = load(mod_supp_path)
 
     obs_by_study: dict[str, list[dict[str, Any]]] = {}
     for obs in outcomes_doc["observations"]:
@@ -253,12 +301,14 @@ def build_web_bundle(repo_root: str | Path | None = None) -> dict[str, Any]:
             "data/studies.json": _sha256_file(studies_path),
             "data/outcomes.json": _sha256_file(outcomes_path),
             "data/loci.json": _sha256_file(loci_path),
+            "data/modalities_supplement.json": _sha256_file(mod_supp_path),
             "data/plant_addendum.json": _sha256_file(plant_path),
         },
         "ensembl_release": loci_doc.get("ensembl_release"),
         "assembly": loci_doc.get("assembly"),
         "counts": {
             "studies": len(study_cards),
+            "modality_supplement_studies": len(mod_supp_doc["studies"]),
             "observations": len(observations_compact),
             "recorded_denominators": sum(1 for o in observations_compact if o["n_independent_units"] is not None),
             "undocumented_denominators": sum(1 for o in observations_compact if o["n_independent_units"] is None),
@@ -268,6 +318,7 @@ def build_web_bundle(repo_root: str | Path | None = None) -> dict[str, Any]:
         "editor_presets": presets_out,
         "loci": loci_doc["loci"],
         "modalities": MODALITY_MATRIX,
+        "modality_supplement_studies": mod_supp_doc["studies"],
         "applications": APPLICATION_BRIDGES,
         "studies": study_cards,
         "observations": observations_compact,
