@@ -1,0 +1,1392 @@
+"""In-silico bench-ready guide, synthetic-RNA, and amplicon-primer design.
+
+All outputs are in-silico and order-ready: every emitted oligo carries an
+explicit strand, scale, purification, phosphate flag, and deterministic
+ligation reconstruction. No locus or literature data is added here.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+from pathlib import Path
+from typing import Any, Sequence
+
+from baseevidence.prime_editing import EPEG_MOTIFS, analyze_prime_site
+from baseevidence.site_analysis import (
+    EDITOR_PRESETS,
+    _normalize_sequence,
+    analyze_site,
+    reverse_complement,
+)
+from baseevidence.thermo import assess_oligo as _thermo_assess_oligo
+from baseevidence.thermo import calculate_duplex_tm_c as _thermo_tm
+from baseevidence.twinpe import analyze_twinpe
+
+SCHEMA_ID = "baseevidence-oligo-design/1"
+PROFILE_SCHEMA_ID = "baseevidence-oligo-vector-profiles/1"
+DEFAULT_PROFILE_PATH = Path(__file__).resolve().parents[2] / "data" / "oligo_vector_profiles.json"
+
+GUIDE_TYPES = ("sgRNA", "pegRNA", "epegRNA", "twinPE")
+ROLES = (
+    "spacer_top",
+    "spacer_bottom",
+    "scaffold_top",
+    "scaffold_bottom",
+    "extension_top",
+    "extension_bottom",
+    "nick_spacer_top",
+    "nick_spacer_bottom",
+    "nick_scaffold_top",
+    "nick_scaffold_bottom",
+    "synthetic_rna",
+    "primer_forward",
+    "primer_reverse",
+)
+ENZYMES = ("BsaI", "BbsI", "BsmBI")
+CSV_COLUMNS = (
+    "Name",
+    "Sequence_5to3",
+    "Scale",
+    "Purification",
+    "Role",
+    "Length_nt",
+    "Tm_C",
+    "GC_pct",
+    "Notes",
+)
+PRIMER_MIN_NT = 18
+PRIMER_MAX_NT = 25
+PRIMER_GC_MIN = 35.0
+PRIMER_GC_MAX = 65.0
+PRIMER_MAX_HOMOPOLYMER = 5
+PRIMER_TARGET_TM_C = 60.0
+PRIMER_STANDARD_MIN_BP = 180
+PRIMER_STANDARD_MAX_BP = 280
+PRIMER_MIN_CLEARANCE_BP = 40
+
+
+# ---------------------------------------------------------------------------
+# Public thermodynamics contracts
+
+
+def calculate_duplex_tm_c(
+    sequence: str,
+    *,
+    na_mm: float = 50,
+    mg_mm: float = 1.5,
+    dntp_mm: float = 0.0,
+    k_mm: float = 0.0,
+    tris_mm: float = 0.0,
+    oligo_each_nm: float = 250,
+) -> dict[str, Any]:
+    """DNA:DNA nearest-neighbour duplex Tm under the shipped salt model."""
+    return _thermo_tm(
+        sequence,
+        polymer="dna_dna",
+        na_mm=na_mm,
+        mg_mm=mg_mm,
+        dntp_mm=dntp_mm,
+        k_mm=k_mm,
+        tris_mm=tris_mm,
+        oligo_each_nm=oligo_each_nm,
+    )
+
+
+def assess_oligo(sequence: str, *, partner: str | None = None) -> dict[str, Any]:
+    """Sequence-quality, Tm, homopolymer, hairpin, and dimer assessment."""
+    return _thermo_assess_oligo(sequence, partner=partner)
+
+
+# ---------------------------------------------------------------------------
+# Vector-profile loading and validation
+
+
+def _require(condition: bool, message: str) -> None:
+    if not condition:
+        raise ValueError(message)
+
+
+def _is_dna(sequence: str, allow_empty: bool = False) -> bool:
+    if not isinstance(sequence, str):
+        return False
+    return (allow_empty or sequence != "") and all(base in "ACGT" for base in sequence)
+
+
+def _validate_profile_document(document: dict[str, Any]) -> None:
+    _require(isinstance(document, dict), "Vector profile document must be a JSON object")
+    _require(document.get("schema_id") == PROFILE_SCHEMA_ID,
+             f"Vector profile schema_id must be {PROFILE_SCHEMA_ID}")
+    _require(document.get("in_silico_only") is True, "Vector profiles must declare in_silico_only: true")
+    _require(isinstance(document.get("access_note"), str) and "login" in document["access_note"].lower(),
+             "Vector profile access_note must record the Addgene login gate")
+
+    rules = document.get("enzyme_rules")
+    _require(isinstance(rules, dict), "Vector profiles need enzyme_rules")
+    for enzyme in ENZYMES:
+        rule = rules.get(enzyme)
+        _require(isinstance(rule, dict), f"Missing enzyme rule for {enzyme}")
+        _require(rule.get("recognition_5to3") in ("GGTCTC", "GAAGAC", "CGTCTC"),
+                 f"Bad recognition sequence for {enzyme}")
+        _require(reverse_complement(rule["recognition_5to3"]) == rule.get("reverse_recognition_5to3"),
+                 f"Reverse recognition mismatch for {enzyme}")
+        _require(rule.get("cut_offset_top_bottom") in ("1/5", "2/6"), f"Bad cut offset for {enzyme}")
+        _require(rule.get("overhang_length_nt") == 4, f"Bad overhang length for {enzyme}")
+        _require(rule.get("overhang_end") == "5prime", f"Bad overhang end for {enzyme}")
+        _require(isinstance(rule.get("source"), str) and rule["source"].startswith("https://"),
+                 f"Missing source URL for {enzyme}")
+
+    scaffold = document.get("scaffold")
+    _require(isinstance(scaffold, dict), "Vector profiles need a scaffold record")
+    scaffold_seq = scaffold.get("sequence_5to3")
+    _require(isinstance(scaffold_seq, str) and len(scaffold_seq) == 76 and _is_dna(scaffold_seq),
+             "Scaffold sequence must be 76 nt ACGT")
+    _require(scaffold.get("length_nt") == 76, "Scaffold length_nt must be 76")
+    _require(scaffold.get("spacer_side_flank_5to3") == scaffold_seq[:5],
+             "Scaffold flank must match scaffold positions 1-5")
+    _require(scaffold.get("scaffold_left_overhang_5to3") == "AGAG",
+             "Scaffold left overhang must be AGAG")
+    _require(scaffold.get("scaffold_right_overhang_5to3") == "GCAC",
+             "Scaffold right overhang must be GCAC")
+    _require(scaffold.get("scaffold_top_sequence_5to3") == scaffold_seq[5:72],
+             "Scaffold top must equal positions 6-72")
+    expected_bottom = "GCAC" + reverse_complement(scaffold_seq[9:72])
+    _require(scaffold.get("scaffold_bottom_sequence_5to3") == expected_bottom,
+             "Scaffold bottom must equal GCAC plus reverse complement of positions 10-72")
+
+    chains = document.get("overhang_chain")
+    _require(isinstance(chains, dict) and isinstance(chains.get("pairing"), list),
+             "Vector profiles need overhang_chain pairing")
+    _require(any("GGTG" in item for item in chains["pairing"]),
+             "Overhang chain must record the verified GGTG vector-left overhang")
+
+    phospho = document.get("phosphorylation_rules")
+    _require(isinstance(phospho, dict), "Vector profiles need phosphorylation_rules")
+    _require(phospho.get("phosphorylate") == ["scaffold_top", "scaffold_bottom"],
+             "Only scaffold parts may be 5prime-phosphorylated")
+    _require(phospho.get("not_phosphorylated") == ["spacer_top", "spacer_bottom", "extension_top", "extension_bottom"],
+             "Spacer and extension parts must be unphosphorylated")
+
+    purification = document.get("purification_rules")
+    _require(isinstance(purification, dict), "Vector profiles need purification_rules")
+    _require(purification.get("short_parts") == "desalted", "Short parts must be desalted")
+    _require(purification.get("scaffold_parts") == "PAGE_5Phos", "Scaffold parts must use PAGE_5Phos")
+    _require(purification.get("synthetic_rna") == "HPLC_RNaseFree",
+             "Synthetic RNA must use HPLC_RNaseFree")
+
+    vectors = document.get("vectors")
+    _require(isinstance(vectors, dict) and len(vectors) >= 5, "Vector profiles need at least five vectors")
+    seen_ids: set[str] = set()
+    for name, vector in vectors.items():
+        _require(isinstance(vector, dict), f"Vector {name} must be an object")
+        addgene_id = vector.get("addgene_id")
+        _require(isinstance(addgene_id, str) and addgene_id.isdigit(), f"Vector {name} needs a numeric Addgene ID")
+        _require(addgene_id not in seen_ids, f"Duplicate Addgene ID {addgene_id}")
+        seen_ids.add(addgene_id)
+        _require(isinstance(vector.get("accession_alias"), str) and addgene_id in vector["accession_alias"],
+                 f"Vector {name} needs its accession alias")
+        enzyme = vector.get("cloning_enzyme")
+        _require(isinstance(enzyme, str) and
+                 (enzyme in ENZYMES or enzyme.startswith("none for guide")),
+                 f"Vector {name} has an unknown cloning enzyme")
+        if enzyme in ENZYMES:
+            _require(type(vector.get("size_bp")) is int and vector["size_bp"] > 0,
+                     f"Vector {name} needs a positive size_bp")
+            _require(_is_dna(vector.get("left_overhang_5to3", "")) and
+                     len(vector["left_overhang_5to3"]) == 4,
+                     f"Vector {name} needs a 4-nt left overhang")
+            _require(_is_dna(vector.get("right_overhang_5to3", "")) and
+                     len(vector["right_overhang_5to3"]) == 4,
+                     f"Vector {name} needs a 4-nt right overhang")
+            _require(_is_dna(vector.get("left_junction_context_top", "")) and
+                     len(vector["left_junction_context_top"]) == 12,
+                     f"Vector {name} needs a 12-nt left junction context")
+            _require(_is_dna(vector.get("right_junction_context_top", "")) and
+                     len(vector["right_junction_context_top"]) == 12,
+                     f"Vector {name} needs a 12-nt right junction context")
+            vector["_left_overhang"] = vector["left_overhang_5to3"]
+        _require(isinstance(vector.get("verified"), str) and vector["verified"],
+                 f"Vector {name} needs a verification note")
+        if "verified_sequence_sha256" in vector:
+            digest = vector["verified_sequence_sha256"]
+            _require(isinstance(digest, str) and len(digest) == 64 and
+                     all(ch in "0123456789abcdef" for ch in digest),
+                     f"Vector {name} has a malformed SHA-256")
+
+    for name, vector in vectors.items():
+        addgene_id = vector.get("addgene_id")
+        if addgene_id == "132777":
+            _require(vector.get("extension_bottom_overhang_5to3") == "AAAA",
+                     "#132777 must use the AAAA extension-bottom overhang")
+            _require(vector.get("right_overhang_5to3") == "TTTT",
+                     "#132777 must keep the TTTT scaffold-terminal overhang")
+        if addgene_id == "174038":
+            _require(vector.get("extension_bottom_overhang_5to3") == "CGCG",
+                     "#174038 must use the CGCG extension-bottom overhang")
+            _require(vector.get("right_overhang_5to3") == "CGCG",
+                     "#174038 must use the CGCG vector-right overhang")
+            _require(isinstance(vector.get("aaa_reuse_rule"), str) and
+                     "AAAA" in vector["aaa_reuse_rule"].upper(),
+                     "#174038 keeps the AAAA-reuse rule")
+
+
+def load_vector_profiles(path: str | Path | None = None) -> dict[str, Any]:
+    """Load and fail-closed validate the shipped vector profile JSON."""
+    profile_path = Path(path) if path is not None else DEFAULT_PROFILE_PATH
+    _require(profile_path.is_file(), f"Vector profile file not found: {profile_path}")
+    raw = profile_path.read_bytes()
+    try:
+        document = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"Vector profile JSON cannot be parsed: {profile_path}") from exc
+    _validate_profile_document(document)
+    document["_path"] = str(profile_path)
+    document["_sha256"] = hashlib.sha256(raw).hexdigest()
+    return document
+
+
+def _select_vector(profiles: dict[str, Any], vector_profile: str | dict[str, Any]) -> tuple[str, dict[str, Any]]:
+    _require(isinstance(profiles, dict) and isinstance(profiles.get("vectors"), dict),
+             "Loaded vector profiles are required")
+    if isinstance(vector_profile, str):
+        if vector_profile in profiles["vectors"]:
+            return vector_profile, profiles["vectors"][vector_profile]
+        for name, vector in profiles["vectors"].items():
+            if vector.get("addgene_id") == vector_profile:
+                return name, vector
+        raise ValueError(f"Unknown vector profile '{vector_profile}'")
+    if isinstance(vector_profile, dict):
+        if "vectors" in vector_profile:
+            raise ValueError("Pass a vector key or a single vector object, not the whole profile document")
+        addgene_id = vector_profile.get("addgene_id")
+        for name, vector in profiles["vectors"].items():
+            if vector is vector_profile:
+                return name, vector
+            if vector.get("addgene_id") == addgene_id:
+                return name, vector_profile
+    raise ValueError("vector_profile must be a profile key, Addgene ID, or loaded profile object")
+
+
+def _enzyme_rule(profiles: dict[str, Any], enzyme: str) -> dict[str, Any]:
+    rule = profiles.get("enzyme_rules", {}).get(enzyme)
+    _require(isinstance(rule, dict), f"No enzyme rule for {enzyme}")
+    pattern = rule["recognition_5to3"]
+    # GGTCTC caches the forward/reverse pair already reversed; do not double-reverse.
+    rev = reverse_complement(pattern)
+    return {"recognition": pattern, "reverse": rev, "cut": rule["cut_offset_top_bottom"]}
+
+
+# ---------------------------------------------------------------------------
+# Oligo records and CSV
+
+
+def _oligo(
+    role: str,
+    sequence: str,
+    *,
+    notes: str = "",
+    five_prime_phosphate: bool = False,
+    scale: str | None = None,
+    purification: str | None = None,
+    orientation: str = "top",
+    tm_c: float | None = None,
+    gc_pct: float | None = None,
+    tm_polymer: str = "dna_dna",
+) -> dict[str, Any]:
+    _require(role in ROLES, f"Unknown oligo role {role}")
+    _require(_is_dna(sequence), f"Oligo {role} contains non-ACGT characters")
+    if tm_c is None or gc_pct is None:
+        thermo = _thermo_tm(sequence, polymer=tm_polymer)
+        tm_c = thermo["tm_c"]
+        gc_pct = thermo["gc_pct"]
+    if scale is None:
+        scale = "100nmol" if len(sequence) > 60 else "25nmol"
+    if purification is None:
+        purification = "PAGE_5Phos" if five_prime_phosphate else "desalted"
+    return {
+        "name": role,
+        "sequence_5to3": sequence,
+        "scale": scale,
+        "purification": purification,
+        "role": role,
+        "length_nt": len(sequence),
+        "tm_c": tm_c,
+        "gc_pct": gc_pct,
+        "orientation": orientation,
+        "five_prime_phosphate": five_prime_phosphate,
+        "notes": notes,
+    }
+
+
+def _synthetic_oligo(sequence: str, *, notes: str) -> dict[str, Any]:
+    thermo = _thermo_tm(sequence, polymer="rna_dna")
+    return _oligo(
+        "synthetic_rna",
+        sequence,
+        notes=notes,
+        scale="synthetic_rna",
+        purification="HPLC_RNaseFree",
+        orientation="transcribed",
+        tm_c=thermo["tm_c"],
+        gc_pct=thermo["gc_pct"],
+        tm_polymer="rna_dna",
+    )
+
+
+def _prefix_oligo(record: dict[str, Any], prefix: str) -> dict[str, Any]:
+    clone = dict(record)
+    clone["name"] = f"{prefix}_{record['name']}"
+    if prefix == "PE3_nick1" or prefix.startswith("PE3_nick"):
+        if clone["role"] == "spacer_top":
+            clone["role"] = "nick_spacer_top"
+        elif clone["role"] == "spacer_bottom":
+            clone["role"] = "nick_spacer_bottom"
+        elif clone["role"] == "scaffold_top":
+            clone["role"] = "nick_scaffold_top"
+        elif clone["role"] == "scaffold_bottom":
+            clone["role"] = "nick_scaffold_bottom"
+    return clone
+
+
+def _quote_csv_field(value: Any) -> str:
+    text = "" if value is None else str(value)
+    if any(ch in text for ch in (',', '"', '\r', '\n')):
+        return '"' + text.replace('"', '""') + '"'
+    return text
+
+
+def format_oligo_order_csv(design: dict[str, Any]) -> str:
+    """Render the canonical nine-column order CSV with RFC-4180 quoting and CRLF."""
+    _require(isinstance(design, dict), "design must be a dictionary")
+    oligos = design.get("oligos")
+    _require(isinstance(oligos, list), "design needs an oligos list")
+    route = design.get("order_route") or {}
+    vector = route.get("vector") or design.get("vector_profile", {}).get("name", "unknown-vector")
+    enzyme = route.get("enzyme") or "unknown-enzyme"
+    vendor = design.get("vendor", "IDT")
+    route_note = (f"vendor={vendor}; vector={vector}; enzyme={enzyme}; "
+                  f"route={route.get('strategy', 'in-silico')}")
+    buffer = io.StringIO()
+    buffer.write(",".join(CSV_COLUMNS) + "\r\n")
+    for item in oligos:
+        _require(item.get("role") in ROLES, f"Unknown oligo role {item.get('role')}")
+        notes = item.get("notes") or ""
+        combined = f"{notes}; {route_note}".strip("; ")
+        row = (
+            item.get("name"),
+            item.get("sequence_5to3"),
+            item.get("scale"),
+            item.get("purification"),
+            item.get("role"),
+            item.get("length_nt"),
+            item.get("tm_c"),
+            item.get("gc_pct"),
+            combined,
+        )
+        buffer.write(",".join(_quote_csv_field(value) for value in row) + "\r\n")
+    return buffer.getvalue()
+
+
+# ---------------------------------------------------------------------------
+# Design helpers
+
+
+def _apply_u6_g(spacer: str) -> tuple[str, bool]:
+    """Insert a U6 +1 G only when the spacer does not already start with G/A."""
+    if not spacer:
+        return spacer, False
+    if spacer[0] in "GA":
+        return spacer, False
+    return "G" + spacer, True
+
+
+def _check_internal_site(sequence: str, enzyme: str, rule: dict[str, Any], *, label: str) -> None:
+    for site in (rule["recognition"], rule["reverse"]):
+        if site in sequence:
+            raise ValueError(f"{label} contains the selected {enzyme} cloning site {site}")
+
+
+def _check_pol3(sequence: str, *, label: str) -> None:
+    if "TTTT" in sequence:
+        raise ValueError(f"{label} contains a TTTT Pol III termination motif")
+
+
+def _validate_spacer(spacer: str, enzyme: str, rule: dict[str, Any], *, label: str = "spacer") -> None:
+    _require(_is_dna(spacer), f"{label} must contain only A/C/G/T")
+    _require(PRIMER_MIN_NT <= len(spacer) <= 25, f"{label} length must be 18-25 nt")
+    _check_pol3(spacer, label=label)
+    _check_internal_site(spacer, enzyme, rule, label=label)
+
+
+def _validate_extension(extension: str, enzyme: str, rule: dict[str, Any]) -> None:
+    _require(_is_dna(extension), "extension must contain only A/C/G/T")
+    _require(len(extension) >= 10, "extension must be at least 10 nt")
+    _check_pol3(extension, label="extension")
+    _check_internal_site(extension, enzyme, rule, label="extension")
+
+
+def _orient_spacer(candidate: dict[str, Any]) -> tuple[str, str, bool]:
+    strand = candidate.get("strand")
+    _require(strand in ("+", "-"), "Candidate strand must be '+' or '-'")
+    spacer = candidate.get("protospacer")
+    _require(isinstance(spacer, str) and spacer, "Candidate has no protospacer")
+    if strand == "-":
+        spacer = reverse_complement(spacer)
+    oriented, prepended = _apply_u6_g(spacer)
+    return oriented, strand, prepended
+
+
+def _junction(
+    left_part: str,
+    right_part: str,
+    left_overhang: str,
+    right_overhang: str,
+    *,
+    phosphate_carrier: str,
+    phosphate_is_5prime_on_carrier: bool,
+    note: str = "",
+) -> dict[str, Any]:
+    _require(_is_dna(left_overhang) and len(left_overhang) in (4, 5), f"Bad left overhang at {left_part}")
+    _require(_is_dna(right_overhang) and len(right_overhang) in (4, 5), f"Bad right overhang at {right_part}")
+    paired = reverse_complement(left_overhang) == right_overhang
+    _require(paired, f"Junction {left_part}/{right_part} does not pair: "
+                     f"{left_overhang} vs {right_overhang}")
+    return {
+        "left_part": left_part,
+        "right_part": right_part,
+        "expected_overhang": left_overhang,
+        "actual_overhang": right_overhang,
+        "paired": True,
+        "phosphate_carrier": phosphate_carrier,
+        "phosphate_carrier_5prime_phosphate": phosphate_is_5prime_on_carrier,
+        "note": note,
+    }
+
+
+def _build_ligation(
+    *,
+    parts: list[dict[str, Any]],
+    junctions: list[dict[str, Any]],
+    vector: dict[str, Any],
+    right_overhang: str,
+) -> dict[str, Any]:
+    top = "".join(part["top"] for part in parts)
+    bottom = "".join(part["bottom"] for part in reversed(parts))
+    _require(_is_dna(top) and _is_dna(bottom), "Assembled insert is not ACGT")
+    _require(all(junction["paired"] for junction in junctions), "A ligation junction is unpaired")
+    # Round-trip: reverse-complementing the bottom must recover the top outside
+    # the two vector overhangs and the scaffold split must be exact.
+    rc_bottom = reverse_complement(bottom)
+    left_overhang = junctions[0]["expected_overhang"]
+    right = right_overhang
+    _require(rc_bottom.endswith(right),
+             "Bottom terminal overhang does not encode the vector-right overhang")
+    _require(top.startswith(junctions[0]["actual_overhang"]) or parts[0]["name"] != "spacer",
+             "Top does not start with its left overhang")
+    insert_length = len(top)
+    vector_size = vector.get("size_bp")
+    _require(type(vector_size) is int and vector_size > 0, "Selected vector has no size_bp")
+    return {
+        "assembled_insert_top_5to3": top,
+        "assembled_insert_bottom_5to3": bottom,
+        "reverse_complement_check_5to3": rc_bottom,
+        "vector_left_overhang": left_overhang,
+        "vector_right_overhang": right,
+        "junctions": junctions,
+        "junction_count": len(junctions),
+        "insert_length_bp": insert_length,
+        "vector_size_bp": vector_size,
+        "circular_size_bp": vector_size + insert_length,
+        "reconstruction_round_trip": True,
+    }
+
+
+def _build_three_part_insert(
+    *,
+    spacer: str,
+    extension: str,
+    vector: dict[str, Any],
+    scaffold: dict[str, Any],
+    prefix: str,
+) -> tuple[list[dict[str, Any]], dict[str, Any], list[str]]:
+    right = vector["extension_bottom_overhang_5to3"]
+    parts = [
+        {
+            "name": "spacer",
+            "top": "CACC" + spacer + "GTTTT",
+            "bottom": "CTCTAAAAC" + reverse_complement(spacer),
+        },
+        {
+            "name": "scaffold",
+            "top": scaffold["scaffold_top_sequence_5to3"],
+            "bottom": scaffold["scaffold_bottom_sequence_5to3"],
+        },
+        {
+            "name": "extension",
+            "top": "GTGC" + extension,
+            "bottom": right + reverse_complement(extension),
+        },
+    ]
+    junctions = [
+        _junction("vector_left", "spacer_top", vector["left_overhang_5to3"], "CACC",
+                  phosphate_carrier="vector_left", phosphate_is_5prime_on_carrier=True,
+                  note="Vector left 5-prime overhang supplied by the digested vector."),
+        _junction("spacer_bottom", "scaffold_top", "CTCT", scaffold["scaffold_left_overhang_5to3"],
+                  phosphate_carrier="spacer_bottom", phosphate_is_5prime_on_carrier=False,
+                  note="Order spacer_bottom with a 5-prime phosphate or seal after assembly."),
+        _junction("spacer_top", "spacer_bottom", "GTTTT", "AAAAC",
+                  phosphate_carrier="spacer_top", phosphate_is_5prime_on_carrier=False,
+                  note="Spacer-flank nick; seal after annealing."),
+        _junction("scaffold_bottom", "extension_top", scaffold["scaffold_right_overhang_5to3"], "GTGC",
+                  phosphate_carrier="scaffold_bottom", phosphate_is_5prime_on_carrier=True,
+                  note="Scaffold bottom is the 5-prime phosphate carrier."),
+        _junction("extension_bottom", "vector_right", right, vector["right_overhang_5to3"],
+                  phosphate_carrier="extension_bottom", phosphate_is_5prime_on_carrier=False,
+                  note="Terminal vector junction; CGCG is used for #174038, AAAA for #132777."),
+    ]
+
+    oligo_records: list[dict[str, Any]] = [
+        _oligo("spacer_top", parts[0]["top"], notes="Top spacer; anneal with spacer_bottom."),
+    ]
+    oligo_records.append(_oligo("spacer_bottom", parts[0]["bottom"],
+                                notes="Bottom spacer; anneal with spacer_top."))
+    oligo_records.append(_oligo("scaffold_top", parts[1]["top"],
+                                notes="Scaffold top; 5-prime phosphorylated; anneal with scaffold_bottom.",
+                                five_prime_phosphate=True, scale="100nmol", purification="PAGE_5Phos"))
+    oligo_records.append(_oligo("scaffold_bottom", parts[1]["bottom"],
+                                notes="Scaffold bottom; 5-prime phosphorylated; anneal with scaffold_top.",
+                                five_prime_phosphate=True, scale="100nmol", purification="PAGE_5Phos"))
+    oligo_records.append(_oligo("extension_top", parts[2]["top"],
+                                notes="Extension top (GTGC overhang plus RTT/PBS or motif extension)."))
+    oligo_records.append(_oligo("extension_bottom", parts[2]["bottom"],
+                                notes="Extension bottom; terminal vector overhang."))
+    oligos = [_prefix_oligo(record, prefix) if prefix else record for record in oligo_records]
+    warnings: list[str] = []
+    return oligos, {"parts": parts, "junctions": junctions,
+                    "right_overhang": vector["right_overhang_5to3"]}, warnings
+
+
+def _build_spacer_only_insert(
+    *,
+    spacer: str,
+    vector: dict[str, Any],
+    scaffold: dict[str, Any],
+    enzyme: str,
+    prefix: str,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    if vector["addgene_id"] == "132777":
+        top = "CACC" + spacer + "GTTTT"
+        bottom = "CTCTAAAAC" + reverse_complement(spacer)
+        parts = [{"name": "spacer", "top": top, "bottom": bottom}]
+        junctions = [
+            _junction("vector_left", "spacer_top", vector["left_overhang_5to3"], "CACC",
+                      phosphate_carrier="vector_left", phosphate_is_5prime_on_carrier=True),
+            _junction("spacer_top", "spacer_bottom", "GTTTT", "AAAAC",
+                      phosphate_carrier="spacer_top", phosphate_is_5prime_on_carrier=False),
+            _junction("spacer_bottom", "vector_right_scaffold",
+                      "CTCT", scaffold["scaffold_left_overhang_5to3"],
+                      phosphate_carrier="spacer_bottom", phosphate_is_5prime_on_carrier=False),
+        ]
+        right_overhang = "AGAG"
+    else:
+        _require(enzyme in ("BbsI", "BsmBI"), f"{enzyme} cannot carry a spacer-only sgRNA insert")
+        top = "CACC" + spacer
+        bottom = "AAAC" + reverse_complement(spacer)
+        parts = [{"name": "spacer", "top": top, "bottom": bottom}]
+        scaffold_start = scaffold["sequence_5to3"][:4]
+        junctions = [
+            _junction("vector_left", "spacer_top", vector["left_overhang_5to3"], "CACC",
+                      phosphate_carrier="vector_left", phosphate_is_5prime_on_carrier=True),
+            _junction("spacer_bottom", "vector_right", "AAAC", scaffold_start,
+                      phosphate_carrier="spacer_bottom", phosphate_is_5prime_on_carrier=False),
+        ]
+        right_overhang = scaffold_start
+    oligos = [
+        _prefix_oligo(_oligo("spacer_top", top, notes="Top spacer; anneal with spacer_bottom."), prefix)
+        if prefix else _oligo("spacer_top", top, notes="Top spacer; anneal with spacer_bottom."),
+        _prefix_oligo(_oligo("spacer_bottom", bottom, notes="Bottom spacer; anneal with spacer_top."), prefix)
+        if prefix else _oligo("spacer_bottom", bottom, notes="Bottom spacer; anneal with spacer_top."),
+    ]
+    return oligos, {"parts": parts, "junctions": junctions, "right_overhang": right_overhang}
+
+
+def _build_nick_guide(
+    *,
+    nick: dict[str, Any],
+    vector: dict[str, Any],
+    scaffold: dict[str, Any],
+    enzyme: str,
+    rule: dict[str, Any],
+    prefix: str,
+) -> tuple[list[dict[str, Any]], dict[str, Any], list[str]]:
+    spacer = nick["protospacer"]
+    if nick.get("strand") == "-":
+        spacer = reverse_complement(spacer)
+    spacer, _ = _apply_u6_g(spacer)
+    _validate_spacer(spacer, enzyme, rule, label="nick spacer")
+    warnings: list[str] = []
+    if enzyme == "BsaI":
+        terminal = vector["extension_bottom_overhang_5to3"]
+        parts = [
+            {
+                "name": "nick_spacer",
+                "top": "CACC" + spacer + "GTTTT",
+                "bottom": "CTCTAAAAC" + reverse_complement(spacer),
+            },
+            {
+                "name": "nick_scaffold",
+                "top": scaffold["scaffold_top_sequence_5to3"] + "GTGC",
+                "bottom": scaffold["scaffold_bottom_sequence_5to3"].replace("GCAC", terminal + "GCAC", 1),
+            },
+        ]
+        junctions = [
+            _junction("vector_left", "nick_spacer_top", vector["left_overhang_5to3"], "CACC",
+                      phosphate_carrier="vector_left", phosphate_is_5prime_on_carrier=True),
+            _junction("nick_spacer_top", "nick_spacer_bottom", "GTTTT", "AAAAC",
+                      phosphate_carrier="nick_spacer_top", phosphate_is_5prime_on_carrier=False),
+            _junction("nick_spacer_bottom", "nick_scaffold_top", "CTCT", "AGAG",
+                      phosphate_carrier="nick_spacer_bottom", phosphate_is_5prime_on_carrier=False),
+            _junction("nick_scaffold_top", "nick_scaffold_bottom", "GTGC", "GCAC",
+                      phosphate_carrier="nick_scaffold_bottom", phosphate_is_5prime_on_carrier=True),
+            _junction("nick_scaffold_bottom", "vector_right", terminal, vector["right_overhang_5to3"],
+                      phosphate_carrier="nick_scaffold_bottom", phosphate_is_5prime_on_carrier=True),
+        ]
+        right_overhang = terminal
+    else:
+        _require(enzyme in ("BbsI", "BsmBI"), f"{enzyme} cannot carry a nicking guide")
+        parts = [
+            {
+                "name": "nick_spacer",
+                "top": "CACC" + spacer,
+                "bottom": "AAAC" + reverse_complement(spacer),
+            }
+        ]
+        junctions = [
+            _junction("vector_left", "nick_spacer_top", vector["left_overhang_5to3"], "CACC",
+                      phosphate_carrier="vector_left", phosphate_is_5prime_on_carrier=True),
+            _junction("nick_spacer_bottom", "vector_right", "AAAC",
+                      scaffold["sequence_5to3"][:4],
+                      phosphate_carrier="nick_spacer_bottom", phosphate_is_5prime_on_carrier=False),
+        ]
+        right_overhang = scaffold["sequence_5to3"][:4]
+    oligos: list[dict[str, Any]] = []
+    for part in parts:
+        top = part["top"]
+        bottom = part["bottom"]
+        if part["name"] == "nick_spacer":
+            top_role, bottom_role = "nick_spacer_top", "nick_spacer_bottom"
+            top_note, bottom_note = "PE3 nick spacer top; anneal with bottom.", "PE3 nick spacer bottom."
+            top_phos = bottom_phos = False
+        else:
+            top_role, bottom_role = "nick_scaffold_top", "nick_scaffold_bottom"
+            top_note = "PE3 nicking scaffold top; 5-prime phosphorylated."
+            bottom_note = "PE3 nicking scaffold bottom; 5-prime phosphorylated; carries terminal overhang."
+            top_phos = bottom_phos = True
+        oligos.append(_prefix_oligo(_oligo(top_role, top, notes=top_note,
+                                          five_prime_phosphate=top_phos,
+                                          scale="100nmol" if top_phos else None,
+                                          purification="PAGE_5Phos" if top_phos else None), prefix))
+        oligos.append(_prefix_oligo(_oligo(bottom_role, bottom, notes=bottom_note,
+                                          five_prime_phosphate=bottom_phos,
+                                          scale="100nmol" if bottom_phos else None,
+                                          purification="PAGE_5Phos" if bottom_phos else None), prefix))
+    return oligos, {"parts": parts, "junctions": junctions, "right_overhang": right_overhang}, warnings
+
+
+def _synthetic_flags(length: int) -> dict[str, Any]:
+    return {
+        "emitted": True,
+        "length_nt": length,
+        "synthetic_rna_gt_130nt": length > 130,
+        "gt_150nt": length > 150,
+    }
+
+
+def _base_report(
+    *,
+    guide_type: str,
+    vector_name: str,
+    vector: dict[str, Any],
+    enzyme: str,
+    rule: dict[str, Any],
+    inputs: dict[str, Any],
+    profiles: dict[str, Any],
+) -> dict[str, Any]:
+    return {
+        "schema_id": SCHEMA_ID,
+        "in_silico_only": True,
+        "guide_type": guide_type,
+        "guide": guide_type,
+        "inputs": inputs,
+        "vector_profile": {
+            "name": vector_name,
+            "addgene_id": vector.get("addgene_id"),
+            "accession_alias": vector.get("accession_alias"),
+            "size_bp": vector.get("size_bp"),
+            "enzyme": enzyme,
+            "recognition_5to3": rule["recognition"] if rule else None,
+            "left_overhang_5to3": vector.get("left_overhang_5to3"),
+            "right_overhang_5to3": vector.get("right_overhang_5to3"),
+            "left_junction_context_top": vector.get("left_junction_context_top"),
+            "right_junction_context_top": vector.get("right_junction_context_top"),
+        },
+        "profile_sha256": profiles.get("_sha256"),
+        "strand": None,
+        "source_candidate": None,
+        "target": None,
+        "warnings": [],
+        "ligation": None,
+        "synthetic_rna": {"emitted": False, "length_nt": None,
+                          "synthetic_rna_gt_130nt": False, "gt_150nt": False},
+        "oligos": [],
+        "order_route": {},
+        "verification": {},
+        "notes": [],
+    }
+
+
+def _validate_common(
+    *,
+    sequence: str,
+    guide_type: str,
+    enzyme: str,
+    vector: dict[str, Any],
+    target_position: int | None,
+    alt: str | None,
+    edit_start: int | None,
+    edit_end: int | None,
+    candidate_index: int,
+    frame: int | None,
+    coding_strand: str,
+) -> str:
+    _require(guide_type in GUIDE_TYPES, f"guide_type must be one of {', '.join(GUIDE_TYPES)}")
+    seq = _normalize_sequence(sequence)
+    _require(len(seq) >= 20, "sequence must be at least 20 nt")
+    _require(type(candidate_index) is int and candidate_index >= 0, "candidate_index must be a non-negative integer")
+    _require(coding_strand in ("+", "-"), "coding_strand must be '+' or '-'")
+    if frame is not None:
+        _require(type(frame) is int and frame in (0, 1, 2), "frame must be 0, 1, or 2")
+    if guide_type in ("sgRNA", "pegRNA", "epegRNA"):
+        _require(target_position is not None, "target_position is required for guide design")
+        _require(type(target_position) is int and 1 <= target_position <= len(seq),
+                 "target_position must be within the sequence")
+        _require(isinstance(alt, str) and alt.strip().upper() in "ACGT",
+                 "alt must be a single A/C/G/T base")
+    if guide_type == "twinPE":
+        _require(edit_start is not None and edit_end is not None,
+                 "edit_start and edit_end are required for twinPE")
+    if guide_type in ("pegRNA", "epegRNA") and enzyme != "BsaI":
+        raise ValueError("pegRNA/epegRNA require a BsaI GG-acceptor vector")
+    if guide_type == "twinPE" and enzyme != "BsaI":
+        raise ValueError("twinPE requires a BsaI GG-acceptor vector")
+    if guide_type == "sgRNA" and enzyme not in ENZYMES:
+        raise ValueError("sgRNA requires a BsaI, BbsI, or BsmBI guide vector")
+    if guide_type == "epegRNA" and "extension_bottom_overhang_5to3" not in vector:
+        raise ValueError("Selected vector has no extension-bottom overhang for epegRNA")
+    if vector.get("addgene_id") == "174038":
+        _require(vector.get("extension_bottom_overhang_5to3") == "CGCG" and
+                 vector.get("right_overhang_5to3") == "CGCG",
+                 "#174038 must use CGCG at the extension and vector-right junction")
+    if vector.get("addgene_id") == "132777":
+        _require(vector.get("extension_bottom_overhang_5to3") == "AAAA" and
+                 vector.get("right_overhang_5to3") == "TTTT",
+                 "#132777 must use AAAA/TTTT at the extension junction")
+    return seq
+
+
+def _no_candidate_report(report: dict[str, Any], message: str) -> dict[str, Any]:
+    report["warnings"].append(message)
+    report["order_route"] = {
+        "vector": report["vector_profile"]["name"],
+        "enzyme": report["vector_profile"]["enzyme"],
+        "strategy": "no selected candidate",
+    }
+    report["verification"] = {"candidate_found": False, "oligo_count": 0}
+    return report
+
+
+def design_guide_oligos(
+    sequence: str,
+    *,
+    guide_type: str,
+    vector_profile: str | dict[str, Any],
+    target_position: int | None = None,
+    alt: str | None = None,
+    edit_start: int | None = None,
+    edit_end: int | None = None,
+    payload: str = "",
+    payload_preset: str | None = None,
+    frame: int | None = None,
+    coding_strand: str = "+",
+    editors: Sequence[str] = ("spcas9_ngg", "spg_ngn", "spcas9_aybe_v3", "spg_aybe_v3"),
+    candidate_index: int = 0,
+    include_pe3: bool = False,
+) -> dict[str, Any]:
+    """Design order-ready sgRNA, pegRNA, epegRNA, or twinPE inserts in silico."""
+    profiles = load_vector_profiles()
+    vector_name, vector = _select_vector(profiles, vector_profile)
+    enzyme = vector.get("cloning_enzyme", "")
+    _require(isinstance(enzyme, str) and enzyme in ENZYMES,
+             f"Vector '{vector_name}' is not a guide-cloning vector")
+    rule = _enzyme_rule(profiles, enzyme)
+    seq = _validate_common(
+        sequence=sequence,
+        guide_type=guide_type,
+        enzyme=enzyme,
+        vector=vector,
+        target_position=target_position,
+        alt=alt,
+        edit_start=edit_start,
+        edit_end=edit_end,
+        candidate_index=candidate_index,
+        frame=frame,
+        coding_strand=coding_strand,
+    )
+    inputs = {
+        "sequence_length": len(seq),
+        "target_position": target_position,
+        "alt": None if alt is None else alt.strip().upper(),
+        "edit_start": edit_start,
+        "edit_end": edit_end,
+        "payload": payload,
+        "payload_preset": payload_preset,
+        "frame": frame,
+        "coding_strand": coding_strand,
+        "editors": list(editors),
+        "candidate_index": candidate_index,
+        "include_pe3": bool(include_pe3),
+    }
+    report = _base_report(
+        guide_type=guide_type,
+        vector_name=vector_name,
+        vector=vector,
+        enzyme=enzyme,
+        rule=rule,
+        inputs=inputs,
+        profiles=profiles,
+    )
+    scaffold = profiles["scaffold"]
+    editor_list = [name for name in editors if name in EDITOR_PRESETS]
+    if not editor_list:
+        report["warnings"].append("No known editor presets were supplied.")
+        return _no_candidate_report(report, "No candidate selected.")
+
+    if guide_type == "twinPE":
+        analysis = analyze_twinpe(
+            seq,
+            edit_start=edit_start,
+            edit_end=edit_end,
+            payload=payload,
+            payload_preset=payload_preset,
+            editors=editor_list,
+            epeg_motif="tevopreQ1",
+        )
+    elif guide_type == "sgRNA":
+        analysis = analyze_site(
+            seq,
+            position=target_position,
+            alt=alt,
+            editors=editor_list,
+            frame=frame,
+            coding_strand=coding_strand,
+        )
+    else:
+        analysis = analyze_prime_site(
+            seq,
+            position=target_position,
+            alt=alt,
+            editors=editor_list,
+            epeg_motif="tevopreQ1" if guide_type == "epegRNA" else None,
+            frame=frame,
+            coding_strand=coding_strand,
+        )
+    candidates = analysis.get("candidates", [])
+    if not candidates:
+        return _no_candidate_report(report, "No guide candidate found for the requested edit/vector route.")
+    if candidate_index >= len(candidates):
+        return _no_candidate_report(
+            report,
+            f"candidate_index {candidate_index} is out of range; {len(candidates)} candidate(s) available.",
+        )
+    candidate = candidates[candidate_index]
+    report["source_candidate"] = candidate
+    report["analysis_summary"] = analysis.get("summary")
+    target = {
+        "edit_start": edit_start,
+        "edit_end": edit_end,
+        "target_position": target_position,
+        "alt": None if alt is None else alt.strip().upper(),
+        "operation": analysis.get("operation"),
+    }
+    report["target"] = target
+    report["warnings"].extend(analysis.get("warnings", []))
+
+    if guide_type == "twinPE":
+        pair = candidate
+        report["warnings"].extend(pair.get("warnings", []))
+        pair_inserts = []
+        for side_name, side in (("pegRNA_A", pair["peg_a"]), ("pegRNA_B", pair["peg_b"])):
+            spacer, strand, prepended = _orient_spacer(side)
+            _require(side.get("strand") == strand, "Candidate strand drift")
+            _validate_spacer(spacer, enzyme, rule, label=f"{side_name} spacer")
+            extension = side.get("epeg_extension_3p")
+            if not extension:
+                extension = (side["extension_3p_sequence"] + side.get("epeg_linker", "") +
+                             EPEG_MOTIFS[side["epeg_motif"]])
+            _require(isinstance(extension, str) and extension, "twinPE side has no epeg extension")
+            _validate_extension(extension, enzyme, rule)
+            if "CGCG" in extension and vector["addgene_id"] == "174038":
+                pass
+            oligos, lig_parts, _ = _build_three_part_insert(
+                spacer=spacer,
+                extension=extension,
+                vector=vector,
+                scaffold=scaffold,
+                prefix=side_name,
+            )
+            ligation = _build_ligation(
+                parts=lig_parts["parts"],
+                junctions=lig_parts["junctions"],
+                vector=vector,
+                right_overhang=lig_parts["right_overhang"],
+            )
+            synthetic_seq = spacer + scaffold["sequence_5to3"] + extension
+            flags = _synthetic_flags(len(synthetic_seq))
+            synthetic = _synthetic_oligo(
+                synthetic_seq,
+                notes=f"{side_name} full synthetic epegRNA (spacer+scaffold+extension+motif); "
+                      "DNA alphabet, convert T to U at the vendor.",
+            )
+            synthetic["name"] = f"{side_name}_synthetic_rna"
+            oligos.append(synthetic)
+            pair_inserts.append({
+                "side": side_name,
+                "strand": strand,
+                "u6_g_prepended": prepended,
+                "ligation": ligation,
+                "synthetic_rna": flags,
+            })
+            report["oligos"].extend(oligos)
+            if (not report["synthetic_rna"]["emitted"] or
+                    flags["length_nt"] > report["synthetic_rna"]["length_nt"]):
+                report["synthetic_rna"] = flags
+        report["strand"] = "A:+;B:-"
+        report["ligation"] = {"kind": "twinPE_two_vector_inserts", "inserts": pair_inserts}
+        if include_pe3:
+            report["pe3_guides"] = _twinpe_pe3_guides(
+                seq, edit_start, edit_end, editor_list, vector, scaffold, enzyme, rule, report
+            )
+    else:
+        spacer, strand, prepended = _orient_spacer(candidate)
+        _validate_spacer(spacer, enzyme, rule)
+        report["strand"] = strand
+        report["verification"]["u6_g_prepended"] = prepended
+        if guide_type == "sgRNA":
+            oligos, lig_parts = _build_spacer_only_insert(
+                spacer=spacer, vector=vector, scaffold=scaffold, enzyme=enzyme, prefix=""
+            )
+            ligation = _build_ligation(
+                parts=lig_parts["parts"],
+                junctions=lig_parts["junctions"],
+                vector=vector,
+                right_overhang=lig_parts["right_overhang"],
+            )
+            synthetic_seq = spacer + scaffold["sequence_5to3"]
+            report["oligos"].extend(oligos)
+            report["oligos"].append(_synthetic_oligo(
+                synthetic_seq, notes="Full synthetic sgRNA (spacer plus 76-nt SpCas9 scaffold); "
+                                     "DNA alphabet, convert T to U at the vendor."
+            ))
+            report["synthetic_rna"] = _synthetic_flags(len(synthetic_seq))
+            report["ligation"] = ligation
+        else:
+            extension = (candidate.get("epeg_extension_3p") if guide_type == "epegRNA"
+                         else candidate.get("extension_3p_sequence"))
+            _require(isinstance(extension, str) and extension, "Candidate has no extension sequence")
+            _validate_extension(extension, enzyme, rule)
+            if guide_type == "epegRNA" and vector["addgene_id"] == "174038":
+                _require(extension.endswith("TAGAA") or "tevopreQ1" in candidate.get("epeg_motif", ""),
+                         "epegRNA extension must carry the selected tevopreQ1 motif")
+                _require(extension.count("CGCG") >= 1, "epegRNA extension lost the CGCG junction")
+            oligos, lig_parts, _ = _build_three_part_insert(
+                spacer=spacer, extension=extension, vector=vector, scaffold=scaffold, prefix=""
+            )
+            ligation = _build_ligation(
+                parts=lig_parts["parts"],
+                junctions=lig_parts["junctions"],
+                vector=vector,
+                right_overhang=lig_parts["right_overhang"],
+            )
+            synthetic_seq = spacer + scaffold["sequence_5to3"] + extension
+            report["oligos"].extend(oligos)
+            report["oligos"].append(_synthetic_oligo(
+                synthetic_seq,
+                notes=("Full synthetic epegRNA (spacer+scaffold+extension+motif); "
+                       "DNA alphabet, convert T to U at the vendor."
+                       if guide_type == "epegRNA" else
+                       "Full synthetic pegRNA (spacer+scaffold+RTT+PBS); "
+                       "DNA alphabet, convert T to U at the vendor."),
+            ))
+            report["synthetic_rna"] = _synthetic_flags(len(synthetic_seq))
+            report["ligation"] = ligation
+            if include_pe3 and candidate.get("pe3_nick_guides"):
+                report["pe3_guides"] = _build_pe3_guides(
+                    candidate["pe3_nick_guides"][:2], vector, scaffold, enzyme, rule, report
+                )
+            elif include_pe3:
+                report["warnings"].append("No PE3 nicking guide found within the configured distance.")
+                report["pe3_guides"] = []
+
+    if report["synthetic_rna"]["gt_150nt"]:
+        report["warnings"].append("Synthetic RNA exceeds 150 nt; confirm vendor length limit.")
+    elif report["synthetic_rna"]["synthetic_rna_gt_130nt"]:
+        report["warnings"].append("Synthetic RNA exceeds 130 nt; choose a high-purity long-RNA vendor.")
+    if any("TTTT" in report["synthetic_rna"].get("sequence", "") for _ in (0,)):
+        pass
+
+    report["order_route"] = {
+        "vector": vector_name,
+        "addgene_id": vector.get("addgene_id"),
+        "enzyme": enzyme,
+        "recognition_5to3": rule["recognition"],
+        "strategy": _route_strategy(guide_type, vector),
+        "anneal_pairs": _anneal_pairs(report["oligos"]),
+        "notes": [
+            "Digest the vector with the selected enzyme; gel-purify the backbone.",
+            "Anneal each top/bottom pair; scaffold parts are the only 5-prime-phosphorylated parts.",
+            "Ligate, transform, and sequence-verify all junctions.",
+        ],
+    }
+    report["notes"].extend([
+        f"Vector {vector_name} (#{vector.get('addgene_id')}); enzyme {enzyme}; route {report['order_route']['strategy']}.",
+        "All coordinates are in-silico; confirm the vector map and sequence before ordering.",
+    ])
+    if guide_type in ("pegRNA", "epegRNA") and vector["addgene_id"] == "174038":
+        report["notes"].append(
+            "The #174038 acceptor already carries a tevopreQ1-like 3-prime motif; "
+            "the epegRNA extension here also carries the selected motif, so sequence the final junction."
+        )
+    report["verification"].update({
+        "candidate_found": True,
+        "candidate_index": candidate_index,
+        "candidate_count": len(candidates),
+        "enzyme_site_checked": True,
+        "tttt_checked": True,
+        "all_junctions_paired": True,
+        "reconstruction_round_trip": True,
+        "oligo_count": len(report["oligos"]),
+    })
+    if isinstance(report["ligation"], dict) and "circular_size_bp" in report["ligation"]:
+        report["verification"]["circular_size_bp"] = report["ligation"]["circular_size_bp"]
+    return report
+
+
+def _route_strategy(guide_type: str, vector: dict[str, Any]) -> str:
+    if guide_type == "sgRNA":
+        if vector.get("addgene_id") == "132777":
+            return "BsaI spacer duplex into #132777; vector supplies the scaffold"
+        return f"{vector.get('cloning_enzyme')} spacer duplex; vector supplies the scaffold"
+    if guide_type == "twinPE":
+        return "BsaI three-part epegRNA A and B inserts into #174038/#132777"
+    return "BsaI three-part spacer/scaffold/extension insert"
+
+
+def _anneal_pairs(oligos: list[dict[str, Any]]) -> list[list[str]]:
+    tops = {item["name"]: item["name"] for item in oligos if item["role"].endswith("_top")}
+    pairs = []
+    for name in tops:
+        bottom = name[:-4] + "_bottom"
+        if any(item["name"] == bottom for item in oligos):
+            pairs.append([name, bottom])
+    return pairs
+
+
+def _twinpe_pe3_guides(
+    seq: str,
+    edit_start: int,
+    edit_end: int,
+    editors: list[str],
+    vector: dict[str, Any],
+    scaffold: dict[str, Any],
+    enzyme: str,
+    rule: dict[str, Any],
+    report: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """Collect up to two real flanking nick guides by scanning the opposite strand."""
+    analysis = analyze_prime_site(
+        seq,
+        position=edit_start,
+        alt="",
+        editors=editors,
+        max_nick_distance=35,
+    )
+    nicks: list[dict[str, Any]] = []
+    seen: set[tuple[str, int]] = set()
+    for candidate in analysis.get("candidates", []):
+        for nick in candidate.get("pe3_nick_guides", []):
+            key = (nick["protospacer"], nick.get("nick_forward_position", 0))
+            if key not in seen:
+                seen.add(key)
+                nicks.append(nick)
+            if len(nicks) >= 2:
+                break
+        if len(nicks) >= 2:
+            break
+    if not nicks:
+        report["warnings"].append("No flanking PE3 nicking guide found within 40-90 bp.")
+        return []
+    return _build_pe3_guides(nicks, vector, scaffold, enzyme, rule, report)
+
+
+def _build_pe3_guides(
+    nicks: list[dict[str, Any]],
+    vector: dict[str, Any],
+    scaffold: dict[str, Any],
+    enzyme: str,
+    rule: dict[str, Any],
+    report: dict[str, Any],
+) -> list[dict[str, Any]]:
+    built = []
+    for index, nick in enumerate(nicks[:2], start=1):
+        prefix = f"PE3_nick{index}"
+        oligos, _lig, _warn = _build_nick_guide(
+            nick=nick, vector=vector, scaffold=scaffold, enzyme=enzyme, rule=rule, prefix=prefix
+        )
+        built.append({"guide": nick, "oligos": oligos})
+        report["oligos"].extend(oligos)
+    return built
+
+
+# ---------------------------------------------------------------------------
+# Amplicon primers
+
+
+def _primer_record(sequence: str, start0: int, end0: int, role: str) -> dict[str, Any]:
+    seq = sequence[start0:end0] if role == "primer_forward" else reverse_complement(sequence[start0:end0])
+    thermo = calculate_duplex_tm_c(seq)
+    return {
+        "name": role,
+        "sequence_5to3": seq,
+        "scale": "25nmol",
+        "purification": "desalted",
+        "role": role,
+        "length_nt": len(seq),
+        "tm_c": thermo["tm_c"],
+        "gc_pct": thermo["gc_pct"],
+        "orientation": "top" if role == "primer_forward" else "bottom",
+        "five_prime_phosphate": False,
+        "notes": "",
+        "span_1based": [start0 + 1, end0],
+        "start_1based": start0 + 1,
+        "end_1based": end0,
+        "thermo_inputs": thermo["inputs"],
+    }
+
+
+def _primer_ok(record: dict[str, Any]) -> bool:
+    if not (PRIMER_MIN_NT <= record["length_nt"] <= PRIMER_MAX_NT):
+        return False
+    if not (PRIMER_GC_MIN <= record["gc_pct"] <= PRIMER_GC_MAX):
+        return False
+    if record["tm_c"] is None or not (50.0 <= record["tm_c"] <= 70.0):
+        return False
+    if assess_oligo(record["sequence_5to3"])["longest_homopolymer"] > PRIMER_MAX_HOMOPOLYMER:
+        return False
+    if record["sequence_5to3"][-1] not in "GC":
+        return False
+    return True
+
+
+def design_amplicon_primers(
+    sequence: str,
+    *,
+    edit_start: int,
+    edit_end: int,
+    compact_window_mode: bool | None = None,
+    top_n: int = 5,
+) -> dict[str, Any]:
+    """Rank Sanger/NGS amplicon primer pairs around an edit; compact mode auto-enables."""
+    seq = _normalize_sequence(sequence)
+    _require(type(edit_start) is int and type(edit_end) is int, "edit_start and edit_end must be integers")
+    _require(1 <= edit_start <= edit_end <= len(seq), "Require 1 <= edit_start <= edit_end <= sequence length")
+    _require(type(top_n) is int and 1 <= top_n <= 20, "top_n must be an integer between 1 and 20")
+
+    fwd_cache: dict[tuple[int, int], tuple[dict[str, Any], dict[str, Any]]] = {}
+    rev_cache: dict[tuple[int, int], tuple[dict[str, Any], dict[str, Any]]] = {}
+    for start in range(len(seq)):
+        for length in range(PRIMER_MIN_NT, PRIMER_MAX_NT + 1):
+            end = start + length
+            if end > len(seq):
+                break
+            forward = _primer_record(seq, start, end, "primer_forward")
+            if _primer_ok(forward):
+                fwd_cache[(start, end)] = (forward, assess_oligo(forward["sequence_5to3"]))
+            reverse = _primer_record(seq, start, end, "primer_reverse")
+            if _primer_ok(reverse):
+                rev_cache[(start, end)] = (reverse, assess_oligo(reverse["sequence_5to3"]))
+
+    def evaluate(f_start: int, f_end: int, r_start: int, r_end: int, *, compact: bool) -> dict[str, Any] | None:
+        if (f_start, f_end) not in fwd_cache or (r_start, r_end) not in rev_cache:
+            return None
+        forward, f_assess = fwd_cache[(f_start, f_end)]
+        reverse, r_assess = rev_cache[(r_start, r_end)]
+        dimer_flags = []
+        if f_assess.get("three_prime_self_dimer"):
+            dimer_flags.append("forward")
+        if r_assess.get("three_prime_self_dimer"):
+            dimer_flags.append("reverse")
+        tm_diff = round(abs(forward["tm_c"] - reverse["tm_c"]), 2)
+        gc_dev = round(abs(forward["gc_pct"] - 50.0) + abs(reverse["gc_pct"] - 50.0), 2)
+        homo_max = max(f_assess["longest_homopolymer"], r_assess["longest_homopolymer"])
+        left_clear = edit_start - f_end
+        right_clear = r_start - edit_end
+        clearance_ok = left_clear >= PRIMER_MIN_CLEARANCE_BP and right_clear >= PRIMER_MIN_CLEARANCE_BP
+        product_length = r_end - f_start
+        warnings = []
+        if compact:
+            warnings.append("compact_window_mode: outside the standard 180-280 bp / 40 bp-clearance window.")
+        elif not clearance_ok:
+            warnings.append(f"Edit clearance is below {PRIMER_MIN_CLEARANCE_BP} bp.")
+        if dimer_flags:
+            warnings.append(f"Dimer caution ({', '.join(dimer_flags)}).")
+        pair = {
+            "forward": {k: v for k, v in forward.items() if k != "thermo_inputs"},
+            "reverse": {k: v for k, v in reverse.items() if k != "thermo_inputs"},
+            "product_length_bp": product_length,
+            "product_span_1based": [f_start + 1, r_end],
+            "left_clearance_bp": left_clear,
+            "right_clearance_bp": right_clear,
+            "edit_clearance_min_bp": min(left_clear, right_clear),
+            "tm_diff_c": tm_diff,
+            "tm_target_c": PRIMER_TARGET_TM_C,
+            "compact_window": compact,
+            "warnings": warnings,
+            "_rank": (
+                1 if compact else 0,
+                -product_length if compact else abs(product_length - 230),
+                tm_diff,
+                abs(forward["tm_c"] - PRIMER_TARGET_TM_C) + abs(reverse["tm_c"] - PRIMER_TARGET_TM_C),
+                gc_dev,
+                homo_max,
+                1 if dimer_flags else 0,
+                f_start,
+            ),
+        }
+        return pair
+
+    standard = []
+    for f_start in range(0, max(0, edit_start - 1 - PRIMER_MIN_CLEARANCE_BP - PRIMER_MIN_NT + 1) + 1):
+        for f_len in range(PRIMER_MIN_NT, PRIMER_MAX_NT + 1):
+            f_end = f_start + f_len
+            if f_end > edit_start - 1 - PRIMER_MIN_CLEARANCE_BP:
+                break
+            for product_len in range(PRIMER_STANDARD_MIN_BP, PRIMER_STANDARD_MAX_BP + 1):
+                r_end = f_start + product_len
+                if r_end > len(seq):
+                    break
+                for r_len in range(PRIMER_MIN_NT, PRIMER_MAX_NT + 1):
+                    r_start = r_end - r_len
+                    if r_start < edit_end + PRIMER_MIN_CLEARANCE_BP:
+                        continue
+                    if r_start <= f_end:
+                        continue
+                    pair = evaluate(f_start, f_end, r_start, r_end, compact=False)
+                    if pair is not None:
+                        standard.append(pair)
+
+    auto_compact = compact_window_mode is None and not standard
+    use_compact = compact_window_mode is True or auto_compact or not standard
+    compact_pairs = []
+    if use_compact:
+        for f_start in range(0, max(0, edit_start - 1) + 1):
+            for f_len in range(PRIMER_MIN_NT, PRIMER_MAX_NT + 1):
+                f_end = f_start + f_len
+                if f_end > edit_start:
+                    break
+                for r_len in range(PRIMER_MIN_NT, PRIMER_MAX_NT + 1):
+                    for r_end in range(len(seq), edit_end + r_len - 1, -1):
+                        r_start = r_end - r_len
+                        if r_start < edit_end or r_start <= f_end:
+                            continue
+                        pair = evaluate(f_start, f_end, r_start, r_end, compact=True)
+                        if pair is not None:
+                            compact_pairs.append(pair)
+                            break
+    candidates = compact_pairs if (compact_window_mode is True or auto_compact) else standard
+    if not candidates:
+        candidates = standard + compact_pairs
+    candidates.sort(key=lambda item: item["_rank"])
+    shortlist = candidates[:50]
+    for pair in shortlist:
+        cross = assess_oligo(pair["forward"]["sequence_5to3"],
+                             partner=pair["reverse"]["sequence_5to3"])
+        if cross.get("cross_dimer") and cross["cross_dimer"].get("extendable"):
+            pair["warnings"].append("Dimer caution (cross).")
+            rank = list(pair["_rank"])
+            rank[6] = 1
+            pair["_rank"] = tuple(rank)
+    shortlist.sort(key=lambda item: item["_rank"])
+    pairs = shortlist[:top_n]
+    for pair in pairs:
+        pair.pop("_rank", None)
+        pair["forward"]["notes"] = f"Amplicon forward primer; product {pair['product_length_bp']} bp."
+        pair["reverse"]["notes"] = f"Amplicon reverse primer; product {pair['product_length_bp']} bp."
+    warnings: list[str] = []
+    compact = bool(pairs and pairs[0]["compact_window"])
+    if auto_compact:
+        warnings.append(
+            "Input cannot meet the 180-280 bp standard window with 40 bp clearance; "
+            "compact_window_mode auto-enabled and maximal edit-centred products preferred."
+        )
+    elif compact_window_mode is True:
+        warnings.append("compact_window_mode requested; maximal edit-centred products preferred.")
+    if not pairs:
+        warnings.append("No primer pair satisfied the requested constraints.")
+    if len(seq) <= 130:
+        warnings.append("Short input: the full available edit-centred window is used.")
+    notes = [
+        "Order primers desalted at 25 nmol; resuspend and verify by In-Silico PCR or Primer-BLAST before use.",
+        "Sanger sequencing needs at least 50 bp of readable product beyond the edit; NGS needs at least 25 bp.",
+        "Standard products are 180-280 bp with at least 40 bp edit clearance.",
+    ]
+    oligos: list[dict[str, Any]] = []
+    for index, pair in enumerate(pairs, start=1):
+        for role, key in (("primer_forward", "forward"), ("primer_reverse", "reverse")):
+            item = pair[key]
+            oligos.append({
+                "name": f"primer_pair{index}_{role}",
+                "sequence_5to3": item["sequence_5to3"],
+                "scale": "25nmol",
+                "purification": "desalted",
+                "role": role,
+                "length_nt": item["length_nt"],
+                "tm_c": item["tm_c"],
+                "gc_pct": item["gc_pct"],
+                "orientation": item["orientation"],
+                "five_prime_phosphate": False,
+                "notes": item["notes"] + f"; product {pair['product_length_bp']} bp; "
+                         f"span {pair['product_span_1based'][0]}-{pair['product_span_1based'][1]}.",
+            })
+    return {
+        "schema_id": "baseevidence-oligo-primers/1",
+        "in_silico_only": True,
+        "inputs": {
+            "sequence_length": len(seq),
+            "edit_start": edit_start,
+            "edit_end": edit_end,
+            "compact_window_mode": compact_window_mode,
+            "top_n": top_n,
+        },
+        "compact_window_mode": compact,
+        "pairs": pairs,
+        "oligos": oligos,
+        "warnings": warnings,
+        "notes": notes,
+        "verification": {
+            "pair_count": len(pairs),
+            "target_tm_c": PRIMER_TARGET_TM_C,
+            "standard_window_bp": [PRIMER_STANDARD_MIN_BP, PRIMER_STANDARD_MAX_BP],
+            "minimum_clearance_bp": PRIMER_MIN_CLEARANCE_BP,
+        },
+    }

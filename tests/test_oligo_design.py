@@ -1,0 +1,344 @@
+import copy
+import csv
+import io
+import json
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+
+from baseevidence.cli import main
+from baseevidence.oligo_design import (
+    CSV_COLUMNS,
+    _enzyme_rule,
+    _validate_extension,
+    _validate_spacer,
+    calculate_duplex_tm_c,
+    design_amplicon_primers,
+    design_guide_oligos,
+    format_oligo_order_csv,
+    load_vector_profiles,
+)
+from baseevidence.site_analysis import get_locus, reverse_complement
+
+HBB = get_locus("hbb-e6v-rs334")
+B2M = get_locus("b2m-exon1-splice")
+PCSK9 = get_locus("pcsk9-exon1-splice")
+SRD5A2 = get_locus("srd5a2-exon1-splice")
+LONG_LOCUS = get_locus("ar-promoter-tss")
+
+
+def _design(guide_type="sgRNA", locus=None, vector="pU6-pegRNA-GG-acceptor", **kwargs):
+    if locus is None:
+        locus = B2M if guide_type == "sgRNA" else HBB
+    alt = kwargs.pop("alt", locus.get("target_alt"))
+    return design_guide_oligos(
+        locus["starting_sequence"],
+        guide_type=guide_type,
+        vector_profile=vector,
+        target_position=locus.get("position"),
+        alt=alt,
+        frame=locus.get("frame"),
+        coding_strand=locus.get("coding_strand", "+"),
+        **kwargs,
+    )
+
+
+class VectorProfileChecks(unittest.TestCase):
+    def test_schema_accessions_and_login_gate(self):
+        profiles = load_vector_profiles()
+        self.assertEqual(profiles["schema_id"], "baseevidence-oligo-vector-profiles/1")
+        self.assertTrue(profiles["in_silico_only"])
+        self.assertIn("login", profiles["access_note"].lower())
+        ids = {vector["addgene_id"] for vector in profiles["vectors"].values()}
+        self.assertIn("132777", ids)
+        self.assertIn("174038", ids)
+        self.assertEqual(len(profiles["_sha256"]), 64)
+        for vector in profiles["vectors"].values():
+            if vector["cloning_enzyme"] in ("BsaI", "BbsI", "BsmBI"):
+                self.assertEqual(len(vector["left_junction_context_top"]), 12)
+                self.assertEqual(len(vector["right_junction_context_top"]), 12)
+
+    def test_lenticrispr_is_bsmbi_not_bbsi(self):
+        vector = load_vector_profiles()["vectors"]["lentiCRISPR v2"]
+        self.assertEqual(vector["cloning_enzyme"], "BsmBI")
+        self.assertEqual(vector["bsmbi_recognition_5to3"], "CGTCTC")
+        self.assertNotIn("bbsi_recognition_5to3", vector)
+
+    def test_wrong_profile_fails_closed(self):
+        profiles = load_vector_profiles()
+        broken = copy.deepcopy(profiles)
+        broken["scaffold"]["scaffold_bottom_sequence_5to3"] = "GCAC" + "A" * 63
+        broken.pop("_path", None)
+        broken.pop("_sha256", None)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "broken.json"
+            path.write_text(json.dumps(broken))
+            with self.assertRaises(ValueError):
+                load_vector_profiles(path)
+
+    def test_wrong_overhang_choice_rejected(self):
+        profiles = load_vector_profiles()
+        vector = profiles["vectors"]["pU6-tevopreq1-GG-acceptor"]
+        vector["extension_bottom_overhang_5to3"] = "AAAA"
+        with self.assertRaisesRegex(ValueError, "CGCG"):
+            design_guide_oligos(
+                HBB["starting_sequence"], guide_type="epegRNA", vector_profile=vector,
+                target_position=HBB["position"], alt=HBB["target_alt"],
+            )
+
+    def test_missing_extension_overhang_rejected(self):
+        profiles = load_vector_profiles()
+        broken = copy.deepcopy(profiles)
+        broken["vectors"]["pU6-tevopreq1-GG-acceptor"].pop("extension_bottom_overhang_5to3")
+        broken.pop("_path", None)
+        broken.pop("_sha256", None)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "broken.json"
+            path.write_text(json.dumps(broken))
+            with self.assertRaises(ValueError):
+                load_vector_profiles(path)
+
+
+class ThermoChecks(unittest.TestCase):
+    def test_exact_dna_tm_benchmark(self):
+        result = calculate_duplex_tm_c("GCTCGATGCTGCTGCTGCTG")
+        self.assertEqual(result["polymer"], "dna_dna")
+        self.assertEqual(result["tm_c"], 68.81)
+        self.assertEqual(result["na_eq_mm"], 197.0)
+        self.assertEqual(result["delta_g37_kcal"], -25.1)
+
+    def test_assess_oligo_partner(self):
+        result = calculate_duplex_tm_c("ACGTACGTAC")
+        self.assertEqual(result["tm_c"], 34.21)
+
+
+class GuideRouteChecks(unittest.TestCase):
+    def test_u6_g_insertion_and_no_duplication(self):
+        inserted = _design("sgRNA", locus=PCSK9, vector="pSpCas9(BB)-2A-Puro (PX459) V2.0")
+        candidate = inserted["source_candidate"]
+        self.assertTrue(inserted["verification"]["u6_g_prepended"])
+        emitted = next(o["sequence_5to3"] for o in inserted["oligos"] if o["role"] == "spacer_top")
+        self.assertEqual(emitted, "CACC" + "G" + reverse_complement(candidate["protospacer"]))
+
+        no_dup = _design("sgRNA", locus=SRD5A2, vector="pSpCas9(BB)-2A-Puro (PX459) V2.0", candidate_index=1)
+        candidate2 = no_dup["source_candidate"]
+        spacer = next(o["sequence_5to3"] for o in no_dup["oligos"] if o["role"] == "spacer_top")
+        self.assertEqual(spacer, "CACC" + candidate2["protospacer"])
+        self.assertFalse(no_dup["verification"]["u6_g_prepended"])
+
+    def test_full_synthetic_sgRNA_scaffold(self):
+        report = _design("sgRNA", locus=B2M, vector="pU6-pegRNA-GG-acceptor")
+        scaffold = load_vector_profiles()["scaffold"]["sequence_5to3"]
+        synthetic = next(o for o in report["oligos"] if o["role"] == "synthetic_rna")
+        self.assertTrue(synthetic["sequence_5to3"].endswith(scaffold))
+        self.assertEqual(synthetic["scale"], "synthetic_rna")
+        self.assertEqual(synthetic["purification"], "HPLC_RNaseFree")
+        self.assertEqual(report["synthetic_rna"]["length_nt"], len(synthetic["sequence_5to3"]))
+
+    def test_bbsi_sgrna_ligation_round_trip(self):
+        report = _design("sgRNA", locus=B2M, vector="pSpCas9(BB)-2A-Puro (PX459) V2.0")
+        ligation = report["ligation"]
+        top = ligation["assembled_insert_top_5to3"]
+        bottom = ligation["assembled_insert_bottom_5to3"]
+        oriented = (report["source_candidate"]["protospacer"] if report["strand"] == "+"
+                    else reverse_complement(report["source_candidate"]["protospacer"]))
+        if not oriented.startswith(("G", "A")):
+            oriented = "G" + oriented
+        self.assertTrue(top.startswith("CACC" + oriented[:10]))
+        self.assertTrue(report["oligos"][0]["sequence_5to3"].startswith("CACC"))
+        self.assertTrue(report["oligos"][1]["sequence_5to3"].startswith("AAAC"))
+        self.assertTrue(ligation["reconstruction_round_trip"])
+        self.assertEqual(reverse_complement(bottom).endswith(ligation["vector_right_overhang"]), True)
+        self.assertEqual(ligation["circular_size_bp"],
+                         ligation["vector_size_bp"] + ligation["insert_length_bp"])
+        self.assertTrue(all(j["paired"] for j in ligation["junctions"]))
+        self.assertTrue(all(j["phosphate_carrier"] for j in ligation["junctions"]))
+
+    def test_132777_pegrna_terminal_aaaa(self):
+        report = _design("pegRNA", vector="pU6-pegRNA-GG-acceptor")
+        bottom = next(o["sequence_5to3"] for o in report["oligos"] if o["role"] == "extension_bottom")
+        final = report["ligation"]["junctions"][-1]
+        self.assertTrue(bottom.startswith("AAAA"))
+        self.assertEqual(final["expected_overhang"], "AAAA")
+        self.assertEqual(final["actual_overhang"], "TTTT")
+        by_role = {o["role"]: o for o in report["oligos"]}
+        self.assertTrue(by_role["scaffold_top"]["five_prime_phosphate"])
+        self.assertTrue(by_role["scaffold_bottom"]["five_prime_phosphate"])
+        self.assertFalse(by_role["extension_top"]["five_prime_phosphate"])
+
+    def test_174038_epegrna_cgcg_and_tevopreq1_no_aaaa(self):
+        report = _design("epegRNA", vector="pU6-tevopreq1-GG-acceptor")
+        extension = next(o["sequence_5to3"] for o in report["oligos"] if o["role"] == "extension_top")
+        bottom = next(o["sequence_5to3"] for o in report["oligos"] if o["role"] == "extension_bottom")
+        self.assertIn("CGCGGTTCTATCTAGTTACGCG", extension)
+        self.assertTrue(bottom.startswith("CGCG"))
+        self.assertEqual(report["ligation"]["junctions"][-1]["actual_overhang"], "CGCG")
+        self.assertNotEqual(report["ligation"]["junctions"][-1]["actual_overhang"], "AAAA")
+        self.assertTrue(report["source_candidate"]["epeg_extension_3p"].endswith("TAGAA"))
+
+    def test_twinpe_emits_a_and_b(self):
+        report = design_guide_oligos(
+            LONG_LOCUS["starting_sequence"], guide_type="twinPE",
+            vector_profile="pU6-tevopreq1-GG-acceptor",
+            edit_start=200, edit_end=220, payload="", include_pe3=True,
+        )
+        self.assertEqual(report["ligation"]["kind"], "twinPE_two_vector_inserts")
+        self.assertEqual([item["side"] for item in report["ligation"]["inserts"]], ["pegRNA_A", "pegRNA_B"])
+        names = [o["name"] for o in report["oligos"]]
+        self.assertTrue(any(name.startswith("pegRNA_A_spacer_top") for name in names))
+        self.assertTrue(any(name.startswith("pegRNA_B_spacer_bottom") for name in names))
+
+    def test_pe3_nicks_are_separate_two_part_sets(self):
+        report = _design("pegRNA", include_pe3=True)
+        nick_roles = [o["role"] for o in report["oligos"] if o["role"].startswith("nick_")]
+        self.assertTrue(nick_roles)
+        self.assertTrue(set(nick_roles) <= {"nick_spacer_top", "nick_spacer_bottom",
+                                            "nick_scaffold_top", "nick_scaffold_bottom"})
+        self.assertFalse(any("extension" in role for role in nick_roles))
+        self.assertLessEqual(len(report["pe3_guides"]), 2)
+
+    def test_reverse_strand_reverses_only_the_spacer(self):
+        report = _design("pegRNA", locus=PCSK9, vector="pU6-pegRNA-GG-acceptor")
+        candidate = report["source_candidate"]
+        self.assertEqual(report["strand"], "-")
+        spacer = next(o["sequence_5to3"] for o in report["oligos"] if o["role"] == "spacer_top")
+        self.assertIn(reverse_complement(candidate["protospacer"]), spacer)
+        scaffold = load_vector_profiles()["scaffold"]
+        scaffold_top = next(o["sequence_5to3"] for o in report["oligos"] if o["role"] == "scaffold_top")
+        self.assertEqual(scaffold_top, scaffold["scaffold_top_sequence_5to3"])
+
+    def test_all_enzyme_and_vector_routes(self):
+        routes = [
+            ("sgRNA", B2M, "pU6-pegRNA-GG-acceptor", "BsaI"),
+            ("sgRNA", B2M, "pSpCas9(BB)-2A-Puro (PX459) V2.0", "BbsI"),
+            ("sgRNA", B2M, "lentiCRISPR v2", "BsmBI"),
+            ("pegRNA", HBB, "pU6-pegRNA-GG-acceptor", "BsaI"),
+            ("epegRNA", HBB, "pU6-tevopreq1-GG-acceptor", "BsaI"),
+        ]
+        for guide_type, locus, vector, enzyme in routes:
+            report = _design(guide_type, locus=locus, vector=vector)
+            self.assertEqual(report["vector_profile"]["enzyme"], enzyme)
+            self.assertTrue(report["verification"]["all_junctions_paired"])
+
+    def test_internal_site_and_tttt_rejected(self):
+        rule = _enzyme_rule(load_vector_profiles(), "BsaI")
+        with self.assertRaisesRegex(ValueError, "cloning site"):
+            _validate_spacer("GGTCTCAAAAAAAAAAAA", "BsaI", rule)
+        with self.assertRaisesRegex(ValueError, "TTTT"):
+            _validate_spacer("CAAAAATTTTAAAAAAAAAA", "BsaI", rule)
+
+    def test_internal_site_and_tttt_rejected_end_to_end(self):
+        with self.assertRaisesRegex(ValueError, "cloning site"):
+            design_guide_oligos(
+                "GGTCTCAAAAAAAAAAAAAATGG", guide_type="sgRNA",
+                vector_profile="pU6-pegRNA-GG-acceptor", target_position=6, alt="T",
+            )
+        with self.assertRaisesRegex(ValueError, "TTTT"):
+            design_guide_oligos(
+                "CAAAAATTTTAAAAAAAAAATGG", guide_type="sgRNA",
+                vector_profile="pU6-pegRNA-GG-acceptor", target_position=5, alt="T",
+            )
+
+    def test_extension_tttt_rejected(self):
+        rule = _enzyme_rule(load_vector_profiles(), "BsaI")
+        with self.assertRaisesRegex(ValueError, "TTTT"):
+            _validate_extension("ACGTTTTACGT", "BsaI", rule)
+
+    def test_parameter_rejections(self):
+        with self.assertRaises(ValueError):
+            design_guide_oligos("ACGTN" * 5, guide_type="sgRNA",
+                                vector_profile="pU6-pegRNA-GG-acceptor",
+                                target_position=1, alt="A")
+        with self.assertRaises(ValueError):
+            _design("sgRNA", alt="N")
+        with self.assertRaises(ValueError):
+            _design("pegRNA", vector="lentiCRISPR v2")
+        with self.assertRaises(ValueError):
+            _design("sgRNA", candidate_index=-1)
+
+    def test_scale_purification_and_phosphate_flags(self):
+        report = _design("pegRNA")
+        by_role = {o["role"]: o for o in report["oligos"]}
+        self.assertEqual(by_role["spacer_top"]["scale"], "25nmol")
+        self.assertEqual(by_role["spacer_top"]["purification"], "desalted")
+        self.assertFalse(by_role["spacer_top"]["five_prime_phosphate"])
+        self.assertEqual(by_role["scaffold_top"]["scale"], "100nmol")
+        self.assertEqual(by_role["scaffold_top"]["purification"], "PAGE_5Phos")
+        self.assertTrue(by_role["scaffold_top"]["five_prime_phosphate"])
+        self.assertEqual(by_role["synthetic_rna"]["scale"], "synthetic_rna")
+        self.assertEqual(by_role["synthetic_rna"]["purification"], "HPLC_RNaseFree")
+
+
+class PrimerChecks(unittest.TestCase):
+    def test_241_bp_standard_product(self):
+        seq = LONG_LOCUS["starting_sequence"][:241]
+        report = design_amplicon_primers(seq, edit_start=120, edit_end=121)
+        self.assertFalse(report["compact_window_mode"])
+        self.assertTrue(report["pairs"])
+        lengths = [pair["product_length_bp"] for pair in report["pairs"]]
+        self.assertTrue(all(180 <= length <= 280 for length in lengths))
+        self.assertGreaterEqual(report["pairs"][0]["edit_clearance_min_bp"], 40)
+
+    def test_121_bp_auto_compact_and_warning(self):
+        report = design_amplicon_primers(HBB["starting_sequence"], edit_start=60, edit_end=61)
+        self.assertTrue(report["compact_window_mode"])
+        self.assertTrue(any("compact_window_mode" in warning for warning in report["warnings"]))
+        self.assertTrue(report["pairs"])
+        self.assertGreaterEqual(report["pairs"][0]["product_length_bp"], 100)
+        self.assertEqual(report["pairs"][0]["product_span_1based"][0], 1)
+
+
+class CsvChecks(unittest.TestCase):
+    def test_header_crlf_and_quoting(self):
+        design = {
+            "oligos": [{
+                "name": "spacer_top",
+                "sequence_5to3": "CACCACGT",
+                "scale": "25nmol",
+                "purification": "desalted",
+                "role": "spacer_top",
+                "length_nt": 8,
+                "tm_c": 30.0,
+                "gc_pct": 50.0,
+                "notes": 'has, comma and "quote"',
+            }],
+            "order_route": {"vector": "v", "enzyme": "BsaI", "strategy": "route"},
+        }
+        text = format_oligo_order_csv(design)
+        self.assertTrue(text.startswith(",".join(CSV_COLUMNS) + "\r\n"))
+        self.assertIn('"has, comma and ""quote""; vendor=IDT; vector=v; enzyme=BsaI; route=route"', text)
+        self.assertEqual(text.count("\n"), text.count("\r\n"))
+        rows = list(csv.reader(io.StringIO(text)))
+        self.assertEqual(rows[0], list(CSV_COLUMNS))
+        self.assertEqual(rows[1][4], "spacer_top")
+
+
+class CliChecks(unittest.TestCase):
+    def test_json_and_csv_export_and_append_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            json_path = Path(tmp) / "design.json"
+            csv_path = Path(tmp) / "order.csv"
+            argv = [
+                "design-oligos", "--locus", "hbb-e6v-rs334", "--mode", "guide",
+                "--guide-type", "epegRNA", "--out", str(json_path), "--csv-out", str(csv_path),
+            ]
+            stdout = io.StringIO()
+            with redirect_stdout(stdout):
+                self.assertEqual(main(argv), 0)
+            report = json.loads(stdout.getvalue())
+            self.assertEqual(report["schema_id"], "baseevidence-oligo-design/1")
+            self.assertTrue(json_path.exists())
+            raw = csv_path.read_bytes()
+            header = raw.split(b"\r\n")[0].decode()
+            self.assertEqual(header, ",".join(CSV_COLUMNS))
+            self.assertEqual(raw.count(b"\n"), raw.count(b"\r\n"))
+            self.assertNotIn(b"null", raw.lower())
+
+            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit):
+                    main(argv)
+
+
+if __name__ == "__main__":
+    unittest.main()

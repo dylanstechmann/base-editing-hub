@@ -16,6 +16,7 @@ from baseevidence.knockout import scan_knockout_targets
 from baseevidence.mosaicism import simulate_mosaicism
 from baseevidence.multiplex import simulate_multiplex
 from baseevidence.offtarget_scanner import load_fasta, scan_offtargets
+from baseevidence.oligo_design import design_amplicon_primers, design_guide_oligos, format_oligo_order_csv
 from baseevidence.outcomes import DESIGNS, DOMAINS, HIERARCHIES, SIGNAL_ROLES, STATUSES, domain_rollup, outcome_report
 from baseevidence.perturbation_request_pack import check_perturbation_pack, emit_perturbation_pack
 from baseevidence.plant_addendum import audit_plant_addendum, export_desk_receipt
@@ -432,6 +433,27 @@ def main(argv=None):
                            help="Emit or check examples/settlement-007/perturbation-pack/")
     pert_pack.add_argument("--out-dir", default=None,
                            help="Optional target directory; defaults to examples/settlement-007/perturbation-pack")
+    design = actions.add_parser(
+        "design-oligos",
+        help="Bench-ready in-silico guide / synthetic-RNA / amplicon-primer orders, JSON and canonical CRLF CSV")
+    design.add_argument("--locus", default=None, help="Curated locus ID from data/loci.json (alternative to --sequence)")
+    design.add_argument("--sequence", default=None, help="Reference forward-strand DNA sequence (A/C/G/T)")
+    design.add_argument("--position", type=int, default=None, help="1-based target nucleotide position")
+    design.add_argument("--alt", default=None, help="Replacement base for guide design")
+    design.add_argument("--mode", choices=("guide", "primer", "all"), default="guide")
+    design.add_argument("--guide-type", choices=("sgRNA", "pegRNA", "epegRNA", "twinPE"), default=None)
+    design.add_argument("--edit-start", type=int, default=None)
+    design.add_argument("--edit-end", type=int, default=None)
+    design.add_argument("--payload", default="")
+    design.add_argument("--payload-preset", default=None)
+    design.add_argument("--cloning-enzyme", choices=("BsaI", "BbsI", "BsmBI"), default=None)
+    design.add_argument("--candidate-index", type=int, default=0)
+    design.add_argument("--include-pe3", action="store_true")
+    design.add_argument("--compact-window-mode", action="store_true")
+    design.add_argument("--frame", type=int, choices=(0, 1, 2), default=None)
+    design.add_argument("--coding-strand", choices=("+", "-"), default=None)
+    design.add_argument("--csv-out", default=None, help="Canonical CRLF order CSV (append-only)")
+    design.add_argument("--out", default=None, help="JSON output file (append-only)")
     args = parser.parse_args(argv)
     if args.command == "audit-coverage" and args.input is not None:
         if args.out is None:
@@ -588,6 +610,126 @@ def main(argv=None):
                     raise ValueError(f"Output path already exists: {target}")
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(encoded)
+            print(encoded.decode("utf-8"), end="")
+            return 0
+        if args.command == "design-oligos":
+            locus_meta = None
+            if args.locus is not None:
+                loc = get_locus(args.locus)
+                seq_val = args.sequence if args.sequence is not None else loc["starting_sequence"]
+                pos_val = args.position if args.position is not None else loc.get("position")
+                alt_val = args.alt if args.alt is not None else loc.get("target_alt")
+                edit_start_val = (args.edit_start if args.edit_start is not None
+                                  else loc.get("twinpe_edit_start", pos_val))
+                edit_end_val = (args.edit_end if args.edit_end is not None
+                                else loc.get("twinpe_edit_end", edit_start_val))
+                payload_val = args.payload
+                preset_val = (args.payload_preset if args.payload_preset is not None
+                              else loc.get("twinpe_payload_preset"))
+                frame_val = args.frame if args.frame is not None else loc.get("frame")
+                coding_val = (args.coding_strand if args.coding_strand is not None
+                              else loc.get("coding_strand", "+"))
+                default_mode = loc.get("default_mode", "")
+                guide_val = args.guide_type
+                if guide_val is None:
+                    guide_val = "twinPE" if default_mode == "twinpe" else (
+                        "epegRNA" if default_mode == "prime_editing" else "sgRNA")
+                locus_meta = {"id": loc["id"], "label": loc["label"], "gene": loc["gene"]}
+            else:
+                seq_val = args.sequence
+                pos_val = args.position
+                alt_val = args.alt
+                edit_start_val = args.edit_start if args.edit_start is not None else pos_val
+                edit_end_val = args.edit_end if args.edit_end is not None else edit_start_val
+                payload_val = args.payload
+                preset_val = args.payload_preset
+                frame_val = args.frame
+                coding_val = args.coding_strand if args.coding_strand is not None else "+"
+                guide_val = args.guide_type or "sgRNA"
+                if seq_val is None:
+                    raise ValueError("Provide --locus or --sequence")
+                if args.mode in ("guide", "all"):
+                    if guide_val in ("sgRNA", "pegRNA", "epegRNA") and (pos_val is None or alt_val is None):
+                        raise ValueError("Custom guide design requires --position and --alt")
+                    if guide_val == "twinPE" and (edit_start_val is None or edit_end_val is None):
+                        raise ValueError("Custom twinPE design requires --edit-start and --edit-end")
+            enzyme = args.cloning_enzyme
+            if enzyme is None:
+                enzyme = "BbsI" if guide_val == "sgRNA" else "BsaI"
+            if enzyme != "BsaI" and guide_val != "sgRNA":
+                raise ValueError("Only sgRNA can use BbsI or BsmBI; prime/twinPE routes need BsaI")
+            vector_name = {
+                ("sgRNA", "BsaI"): "pU6-pegRNA-GG-acceptor",
+                ("sgRNA", "BbsI"): "pSpCas9(BB)-2A-Puro (PX459) V2.0",
+                ("sgRNA", "BsmBI"): "lentiCRISPR v2",
+                ("pegRNA", "BsaI"): "pU6-pegRNA-GG-acceptor",
+                ("epegRNA", "BsaI"): "pU6-tevopreq1-GG-acceptor",
+                ("twinPE", "BsaI"): "pU6-tevopreq1-GG-acceptor",
+            }[(guide_val, enzyme)]
+            guide_report = None
+            primer_report = None
+            if args.mode in ("guide", "all"):
+                guide_report = design_guide_oligos(
+                    seq_val,
+                    guide_type=guide_val,
+                    vector_profile=vector_name,
+                    target_position=pos_val,
+                    alt=alt_val,
+                    edit_start=edit_start_val,
+                    edit_end=edit_end_val,
+                    payload=payload_val,
+                    payload_preset=preset_val,
+                    frame=frame_val,
+                    coding_strand=coding_val,
+                    candidate_index=args.candidate_index,
+                    include_pe3=args.include_pe3,
+                )
+                if locus_meta is not None:
+                    guide_report["locus"] = locus_meta
+            if args.mode in ("primer", "all"):
+                if edit_start_val is None or edit_end_val is None:
+                    raise ValueError("Primer design requires --edit-start and --edit-end (or a locus edit span)")
+                primer_report = design_amplicon_primers(
+                    seq_val,
+                    edit_start=edit_start_val,
+                    edit_end=edit_end_val,
+                    compact_window_mode=args.compact_window_mode,
+                )
+                if locus_meta is not None:
+                    primer_report["locus"] = locus_meta
+            if args.mode == "all":
+                report = {
+                    "schema_id": "baseevidence-oligo-order/1",
+                    "in_silico_only": True,
+                    "guide": guide_report,
+                    "primers": primer_report,
+                    "oligos": (guide_report or {}).get("oligos", []) + (primer_report or {}).get("oligos", []),
+                    "order_route": (guide_report or {}).get("order_route", {}),
+                    "notes": (guide_report or {}).get("notes", []) + (primer_report or {}).get("notes", []),
+                }
+            else:
+                report = guide_report if guide_report is not None else primer_report
+            encoded = (json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
+            if args.out is not None:
+                target = Path(args.out)
+                if target.exists():
+                    raise ValueError(f"Output path already exists: {target}")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(encoded)
+            if args.csv_out is not None:
+                target = Path(args.csv_out)
+                if target.exists():
+                    raise ValueError(f"CSV output path already exists: {target}")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                csv_design = report
+                if args.mode != "all":
+                    csv_design = dict(report)
+                    csv_design.setdefault("order_route", {
+                        "vector": "amplicon" if args.mode == "primer" else vector_name,
+                        "enzyme": "-" if args.mode == "primer" else enzyme,
+                        "strategy": "amplicon PCR" if args.mode == "primer" else "guide insert",
+                    })
+                target.write_bytes(format_oligo_order_csv(csv_design).encode("utf-8"))
             print(encoded.decode("utf-8"), end="")
             return 0
         if args.command == "scan-offtargets":

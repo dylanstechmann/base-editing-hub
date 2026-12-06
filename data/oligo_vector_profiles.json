@@ -1,7 +1,7 @@
 {
   "schema_id": "baseevidence-oligo-vector-profiles/1",
   "access_date": "2026-12-06",
-  "access_note": "Addgene full-sequence download and copy are login-gated. Profiles were verified against public Addgene plasmid pages, public SnapGene media sequence JSON and map images, and the depositor/published cloning protocol. No Addgene login was used; the vendor ORIGIN/login route remains the fallback if a sequence discrepancy appears.",
+  "access_note": "Addgene full-sequence download and copy are login-gated. Profiles were verified against public Addgene plasmid pages, public SnapGene media map assets, the verified 174038 construct junction sequence, and depositor/published cloning protocols. No Addgene login was used; the vendor ORIGIN/login route remains the fallback if a sequence discrepancy appears.",
   "in_silico_only": true,
   "enzyme_rules": {
     "BsaI": {
@@ -112,7 +112,10 @@
       "source": "https://www.addgene.org/132777/",
       "sequence_source": "public SnapGene media JSON /browse/sequence/364379/",
       "verified": "Two BsaI sites only; left overhang GGTG; right overhang TTTT.",
-      "verified_sequence_sha256": "7f9a9609d9b2a4f83fa1285db224b7750d61ab4069cbf07e9fe104bd155704f6"
+      "verified_sequence_sha256": "7f9a9609d9b2a4f83fa1285db224b7750d61ab4069cbf07e9fe104bd155704f6",
+      "left_junction_context_top": "GAAAGGACGAAA",
+      "right_junction_context_top": "TTTTAAGCTTGG",
+      "depositor_coordinate_note": "Depositor comments place the two BsaI sites at positions 245 and 1070 in the deposited sequence frame, an approximately 245 bp offset from the public map frame recorded here."
     },
     "pU6-tevopreq1-GG-acceptor": {
       "addgene_id": "174038",
@@ -147,7 +150,9 @@
       "source": "https://www.addgene.org/174038/",
       "sequence_source": "public SnapGene media JSON /browse/sequence/404708/",
       "verified": "Two BsaI sites only; inferred CGCG junction re-confirmed in the verified sequence; AAAA is not reused.",
-      "verified_sequence_sha256": "beb311d7d098a33c8e3f08ecf7a9528a2600fcd2c964b2c7562e0e478ebdd4d7"
+      "verified_sequence_sha256": "beb311d7d098a33c8e3f08ecf7a9528a2600fcd2c964b2c7562e0e478ebdd4d7",
+      "left_junction_context_top": "GAAAGGACGAAA",
+      "right_junction_context_top": "GTTCTATCTAGT"
     },
     "pCMV-PE2": {
       "addgene_id": "132775",
@@ -171,7 +176,12 @@
       "bbsi_cut_offset_top_bottom": "2/6",
       "use": "standalone sgRNA / PE3 nick-guide vector",
       "source": "https://www.addgene.org/62988/",
-      "verified": "Depositor comment: guide sequence is cloned using BbsI sites."
+      "verified": "Depositor comment: guide sequence is cloned using BbsI sites.",
+      "left_junction_context_top": "GAAAGGACGAAA",
+      "right_junction_context_top": "TAGAGCTAGAAA",
+      "left_overhang_5to3": "GGTG",
+      "right_overhang_5to3": "GTTT",
+      "right_overhang_note": "GGTG/GTTT are the CACC/AAAC-compatible BbsI/BsmBI ends; the scaffold first four bases supply GTTT."
     },
     "lentiCRISPR v2": {
       "addgene_id": "52961",
@@ -179,12 +189,18 @@
       "size_bp": 14873,
       "promoter": "hU6 for guide; EFS-NS for Cas9",
       "selection": "Ampicillin; Puromycin",
-      "cloning_enzyme": "BbsI",
-      "bbsi_recognition_5to3": "GAAGAC",
-      "bbsi_cut_offset_top_bottom": "2/6",
+      "cloning_enzyme": "BsmBI",
       "use": "lentiviral sgRNA / PE3 nick-guide vector",
       "source": "https://www.addgene.org/52961/",
-      "verified": "Lentiviral guide vector; BbsI-compatible cloning per the Zhang-lab guide protocol. Public sequence view is login-gated for exact site coordinates."
+      "verified": "Corrected 2026-12-06: BsmBI (Esp3I)-cloned, not BbsI. Recognitions CGTCTC/GAGACG and 1/5 cut; two BsmBI sites flank the guide in the public map. Guide vector; the U6-spacer junction uses CACC/AAAC ends.",
+      "bsmbi_recognition_5to3": "CGTCTC",
+      "bsmbi_cut_offset_top_bottom": "1/5",
+      "left_junction_context_top": "GAAAGGACGAAA",
+      "right_junction_context_top": "TAGAGCTAGAAA",
+      "correction_note": "Earlier profile text mislabeled the enzyme as BbsI. BsmBI leaves the same CACC/AAAC-compatible ends for this guide site.",
+      "left_overhang_5to3": "GGTG",
+      "right_overhang_5to3": "GTTT",
+      "right_overhang_note": "GGTG/GTTT are the CACC/AAAC-compatible BbsI/BsmBI ends; the scaffold first four bases supply GTTT."
     }
   },
   "pe3_scheme": {
