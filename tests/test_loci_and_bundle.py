@@ -18,7 +18,7 @@ class LociAndBundleChecks(unittest.TestCase):
         prov_doc = json.loads((REPO_ROOT / "data/loci_provenance.json").read_text(encoding="utf-8"))
         self.assertEqual(loci_doc["schema_id"], "baseevidence-loci-catalog/1")
         self.assertEqual(prov_doc["schema_id"], "baseevidence-loci-provenance/1")
-        self.assertEqual(len(loci_doc["loci"]), 18)
+        self.assertEqual(len(loci_doc["loci"]), 21)
 
         prov_by_id = {e["id"]: e for e in prov_doc["entries"]}
         self.assertEqual(set(prov_by_id), {loc["id"] for loc in loci_doc["loci"]})
@@ -44,7 +44,9 @@ class LociAndBundleChecks(unittest.TestCase):
             (["list-loci", "--json"], "loci"),
             (["compare-panel", "--json"], "rows"),
             (["compare-delivery", "--modality", "abe", "--tissue", "liver", "--json"], "routes"),
+            (["recommend-strategy", "--locus", "fgfr3-g380r-cgbe", "--json"], "ranked_options"),
             (["analyze-site", "--locus", "col7a1-c5047c-t"], "candidates"),
+            (["analyze-site", "--locus", "osals-p171-cbe"], "candidates"),
             (["analyze-prime", "--locus", "cftr-f508del-prime", "--epeg-motif", "tevopreQ1"], "candidates"),
             (["analyze-promoter", "--locus", "oca2-promoter-tss", "--mode", "crispri"], "candidates"),
             (["analyze-rna-adar", "--locus", "idua-w402x-adar", "--shield-bystanders"], "arrna_sequence"),
@@ -104,10 +106,27 @@ class LociAndBundleChecks(unittest.TestCase):
         self.assertEqual(bio_panel["locus_count"], 3)
         self.assertEqual({r["id"] for r in bio_panel["rows"]}, {"b2m-exon1-splice", "ciita-exon3-splice", "col7a1-c5047c-t"})
 
+        # CGBE CCN motif on FGFR3 and IRGSP-1.0 rice crop loci
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            main(["analyze-site", "--locus", "fgfr3-g380r-cgbe"])
+        fgfr3_rep = json.loads(buf.getvalue())
+        self.assertEqual(fgfr3_rep["chemistry"], "CGBE")
+        self.assertEqual(fgfr3_rep["cgbe_motif"]["motif_class"], "CCN")
+        self.assertGreaterEqual(fgfr3_rep["summary"]["total_candidates"], 1)
+
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            main(["compare-panel", "--track", "rural-florida-agriculture", "--json"])
+        crop_panel = json.loads(buf.getvalue())
+        self.assertEqual(crop_panel["locus_count"], 2)
+        self.assertEqual({r["assembly"] for r in crop_panel["rows"]}, {"IRGSP-1.0"})
+        self.assertEqual({r["species"] for r in crop_panel["rows"]}, {"Oryza sativa"})
+
     def test_web_bundle_byte_parity_check(self):
         res = check_web_bundle(repo_root=REPO_ROOT)
         self.assertEqual(res["status"], "ok")
-        self.assertEqual(len(load_loci()), 18)
+        self.assertEqual(len(load_loci()), 21)
         # Ensure analyze_site works on every base-editing locus cleanly
         for loc in load_loci():
             if loc["default_mode"] == "base_editing":

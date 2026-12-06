@@ -586,6 +586,11 @@ input:focus, select:focus, textarea:focus {
   color: var(--cbe);
   border-color: color-mix(in srgb, var(--cbe) 40%, transparent);
 }
+.badge.cgbe {
+  background: var(--pam-soft);
+  color: var(--pam);
+  border-color: color-mix(in srgb, var(--pam) 40%, transparent);
+}
 
 .summary-strip {
   display: flex;
@@ -750,6 +755,62 @@ input:focus, select:focus, textarea:focus {
   --label-3: "BE (0-bys)";
   --label-4: "Prime / ADAR / CRISPRi";
   --label-5: "Codon & Action";
+}
+
+.panel-header-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  align-items: flex-end;
+}
+
+.strategy-triage-card {
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--border));
+}
+
+.strat-pill-grid {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+}
+
+.strat-pill {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.strat-pill:hover {
+  border-color: var(--accent);
+}
+.strat-pill.is-recommended {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent-soft) 55%, var(--surface));
+}
+.strat-pill.is-conflict {
+  opacity: 0.72;
+}
+.strat-pill-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.strat-pill-meta {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.4;
 }
 
 .ot-results {

@@ -26,7 +26,19 @@ This hub commits three primary plant base-editing cards in [`../data/studies.jso
 
 ---
 
-## 3. Clean Separation From Habitat Engineering Models
+## 3. Verified Rice (`IRGSP-1.0`) Crop Benchmark Loci & Habitat Model Separation
+
+Two Ensembl Plants `Oryza sativa` (`IRGSP-1.0`) loci are committed in [`../data/loci.json`](../data/loci.json) with SHA-256 provenance receipts (`data/loci_provenance.json`):
+- **`osals-p171-cbe`** (`OsALS` / `Os02g0510200`, `chr2:18236630`, `Pro171`, `C→T` CBE) — herbicide-resistance missense benchmark in cereal base editing.
+- **`ossd1-exon1-splice`** (`OsSD1` / `GA20ox2` / `Os01g0883800`, `chr1:38383024`, exon-1 splice donor `GT`, `A→G` ABE) — Green Revolution semi-dwarf / compact canopy architecture benchmark for vertical hydroponic racks and closed-loop grow chambers.
+
+```sh
+basehub compare-panel --track rural-florida-agriculture
+basehub recommend-strategy --locus osals-p171-cbe --tissue plant_protoplast
+basehub analyze-site --locus osals-p171-cbe
+basehub analyze-site --locus ossd1-exon1-splice
+basehub compare-delivery --modality cbe --tissue plant_protoplast
+```
 
 In `rural-florida-agriculture` and `habitat-resource-sandbox`:
 - Crop genetics (e.g., compact canopy height, heat/humidity tolerance during a Florida storm outage, or elevated harvest index in a lunar/Martian grow rack) affects **agronomic trait parameters**, **not** conservation of mass, energy, or oxygen stoichiometry.

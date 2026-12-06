@@ -113,10 +113,27 @@ class SiteAnalysisChecks(unittest.TestCase):
         self.assertIn("prime_editing", tv["recommended_modalities"])
         self.assertIn("aybe", tv["recommended_modalities"])
 
-        cg = analyze_site(seq, position=7, alt="G")  # pos 7 is C -> G
-        self.assertEqual(cg["chemistry"], "transversion")
+        cg = analyze_site(seq, position=7, alt="G")  # pos 7 is C -> G (CGBE!)
+        self.assertEqual(cg["chemistry"], "CGBE")
         self.assertIn("prime_editing", cg["recommended_modalities"])
         self.assertIn("cgbe", cg["recommended_modalities"])
+        self.assertIsNotNone(cg["cgbe_motif"])
+        self.assertGreaterEqual(cg["summary"]["total_candidates"], 1)
+
+        # Verify WCW / TCW / CCN CGBE motif classification (Yuan et al., 2021)
+        # Put 5'-TCA-3' (TCW favorable) at pos 8 (idx 7) inside window 4..7 with NGG PAM at pos 24..26
+        tcw_seq = "TTTGCTTCATGCTGCTGCTGCTGTGGCCC"
+        tcw = analyze_site(tcw_seq, position=8, alt="G", editors=["spcas9_opti_cgbe"])
+        self.assertEqual(tcw["cgbe_motif"]["triplet"], "TCA")
+        self.assertEqual(tcw["cgbe_motif"]["motif_class"], "TCW")
+        self.assertTrue(tcw["cgbe_motif"]["favorable"])
+        self.assertEqual(tcw["summary"]["total_candidates"], 1)
+
+        # Put 5'-CCG-3' (CCN favorable for hA3G-OPTI-CGBE) at pos 7
+        ccn_seq = "TTTGCCCGATGCTGCTGCTGCTGTGGCCC"
+        ccn = analyze_site(ccn_seq, position=7, alt="G", editors=["spcas9_opti_cgbe"])
+        self.assertEqual(ccn["cgbe_motif"]["motif_class"], "CCN")
+        self.assertIn("hA3G-OPTI-CGBE", ccn["cgbe_motif"]["recommended_editor"])
 
         nc = analyze_site(seq, position=9, alt="A")
         self.assertEqual(nc["chemistry"], "no_sequence_change")

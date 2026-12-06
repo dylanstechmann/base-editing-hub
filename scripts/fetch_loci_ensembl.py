@@ -445,6 +445,84 @@ LOCUS_SPECS: tuple[dict[str, Any], ...] = (
         "recommended_modalities": ["crispri", "small_molecule_tyr", "adar_rna"],
         "summary": "OCA2 melanosomal P-protein promoter window providing a reversible epigenetic/CRISPRi benchmark for iris melanin modulation on the minus strand.",
     },
+    {
+        "id": "fgfr3-g380r-cgbe",
+        "label": "FGFR3 c.1138G>C (p.Gly380Arg achondroplasia CGBE C>G)",
+        "gene": "FGFR3",
+        "transcript": "ENST00000440486",
+        "species": "human",
+        "species_label": "Homo sapiens",
+        "assembly": "GRCh38",
+        "chromosome": "4",
+        "start": 1804332,
+        "end": 1804452,
+        "target_genomic_pos": 1804392,
+        "gene_strand": "+",
+        "expected_grch38_base": "G",
+        "starting_base": "C",
+        "target_alt": "G",
+        "expected_ref_codon": "GGG",
+        "starting_allele_note": "Achondroplasia transversion allele c.1138G>C (rs28931614, CGG p.380Arg) installed onto GRCh38 flank to model C->G CGBE correction back to wild-type GGG (p.380Gly). Target cytosine sits in a 5'-CCG-3' (CCN) motif preferred by hA3G-OPTI-CGBE (Yuan et al., 2021) alongside Prime Editing.",
+        "default_mode": "base_editing",
+        "frame": 0,
+        "coding_strand": "+",
+        "sibling_repos": ["artificial-womb-models", "regen-workbench"],
+        "catalog_study_ids": ["prime-2019"],
+        "recommended_modalities": ["cgbe", "prime_editing"],
+        "summary": "Canonical human C->G transversion correction target (FGFR3 G380R) benchmarking hA3G-OPTI-CGBE CCN motif targeting against Prime Editing.",
+    },
+    {
+        "id": "osals-p171-cbe",
+        "label": "OsALS p.Pro171Ser (rice IRGSP-1.0 herbicide-tolerance CBE)",
+        "gene": "OsALS",
+        "transcript": "Os02t0510200-01",
+        "species": "oryza_sativa",
+        "species_label": "Oryza sativa",
+        "assembly": "IRGSP-1.0",
+        "chromosome": "2",
+        "start": 18236570,
+        "end": 18236690,
+        "target_genomic_pos": 18236630,
+        "gene_strand": "+",
+        "expected_grch38_base": "C",
+        "starting_base": "C",
+        "target_alt": "T",
+        "expected_ref_codon": "CCC",
+        "starting_allele_note": "Exact Oryza sativa Japonica (IRGSP-1.0) OsALS Pro171 codon CCC; CBE C>T converts CCC(P) to TCC(S) (or P171F with pos+1 bystander), the canonical cereal herbicide-tolerance base-editing benchmark (cf. Zong et al., 2017).",
+        "default_mode": "base_editing",
+        "frame": 0,
+        "coding_strand": "+",
+        "sibling_repos": ["rural-florida-agriculture", "habitat-resource-sandbox"],
+        "catalog_study_ids": ["plant-cbe-2017", "plant-cbe-offtargets-2019"],
+        "recommended_modalities": ["cbe", "prime_editing"],
+        "summary": "Rice acetolactate synthase (OsALS Pro171) cytosine base-editing benchmark illustrating clonal crop protoplast/callus trait engineering.",
+    },
+    {
+        "id": "ossd1-exon1-splice",
+        "label": "OsSD1 exon 1 splice donor (rice IRGSP-1.0 semi-dwarf ABE KO)",
+        "gene": "OsSD1",
+        "transcript": "Os01t0883800-02",
+        "species": "oryza_sativa",
+        "species_label": "Oryza sativa",
+        "assembly": "IRGSP-1.0",
+        "chromosome": "1",
+        "start": 38382964,
+        "end": 38383084,
+        "target_genomic_pos": 38383024,
+        "gene_strand": "+",
+        "expected_grch38_base": "T",
+        "starting_base": "T",
+        "target_alt": "C",
+        "expected_splice_donor_gt": True,
+        "starting_allele_note": "Exact Oryza sativa Japonica (IRGSP-1.0) OsSD1 (GA20ox2) exon 1 GT splice donor; ABE T>C (antisense A>G) disrupts splicing to produce the Green Revolution semi-dwarf compact canopy phenotype relevant to vertical hydroponic racks and closed habitats.",
+        "default_mode": "base_editing",
+        "frame": None,
+        "coding_strand": "+",
+        "sibling_repos": ["rural-florida-agriculture", "habitat-resource-sandbox"],
+        "catalog_study_ids": ["plant-cbe-2017"],
+        "recommended_modalities": ["abe", "cbe", "prime_editing"],
+        "summary": "Rice Green Revolution gibberellin oxidase (OsSD1 / GA20ox2) splice-donor knockout benchmark for compact controlled-environment crop architecture.",
+    },
 )
 
 
@@ -471,18 +549,36 @@ def _request_json(path: str, payload: dict[str, Any] | None = None, retries: int
 def fetch_all() -> tuple[dict[str, Any], dict[str, Any]]:
     software, _ = _request_json("/info/software")
     release = software.get("release")
-    regions = [f"{s['chromosome']}:{s['start']}..{s['end']}:1" for s in LOCUS_SPECS]
-    batch_data, batch_raw = _request_json("/sequence/region/human", payload={"regions": regions})
-    by_query = {item["query"]: item for item in batch_data}
+
+    # Group Ensembl REST batch requests by species (human GRCh38 + oryza_sativa IRGSP-1.0)
+    by_species_query: dict[tuple[str, str], dict[str, Any]] = {}
+    batch_digests: dict[str, dict[str, Any]] = {}
+    species_groups: dict[str, list[str]] = {}
+    for s in LOCUS_SPECS:
+        sp = s.get("species", "human")
+        q = f"{s['chromosome']}:{s['start']}..{s['end']}:1"
+        species_groups.setdefault(sp, []).append(q)
+    for sp, regions in species_groups.items():
+        batch_data, batch_raw = _request_json(f"/sequence/region/{sp}", payload={"regions": regions})
+        batch_digests[sp] = {
+            "endpoint": f"{ENSEMBL_BASE}/sequence/region/{sp}",
+            "region_count": len(regions),
+            "response_sha256": hashlib.sha256(batch_raw).hexdigest(),
+        }
+        for item in batch_data:
+            by_species_query[(sp, item["query"])] = item
 
     loci_records: list[dict[str, Any]] = []
     provenance_entries: list[dict[str, Any]] = []
 
     for spec in LOCUS_SPECS:
+        sp = spec.get("species", "human")
+        sp_label = spec.get("species_label", "Homo sapiens")
+        assembly = spec.get("assembly", "GRCh38")
         query = f"{spec['chromosome']}:{spec['start']}..{spec['end']}:1"
-        item = by_query.get(query)
+        item = by_species_query.get((sp, query))
         if item is None:
-            raise RuntimeError(f"Missing Ensembl batch response for {spec['id']} ({query})")
+            raise RuntimeError(f"Missing Ensembl batch response for {spec['id']} ({sp} {query})")
         grch38_seq = item["seq"].upper()
         expected_len = spec["end"] - spec["start"] + 1
         if len(grch38_seq) != expected_len:
@@ -547,7 +643,8 @@ def fetch_all() -> tuple[dict[str, Any], dict[str, Any]]:
             "label": spec["label"],
             "gene": spec["gene"],
             "transcript": spec["transcript"],
-            "assembly": "GRCh38",
+            "species": sp_label,
+            "assembly": assembly,
             "chromosome": spec["chromosome"],
             "genomic_start": spec["start"],
             "genomic_end": spec["end"],
@@ -574,9 +671,11 @@ def fetch_all() -> tuple[dict[str, Any], dict[str, Any]]:
         provenance_entries.append(
             {
                 "id": spec["id"],
+                "species": sp_label,
+                "assembly": assembly,
                 "ensembl_id": item.get("id"),
                 "query": query,
-                "url": f"{ENSEMBL_BASE}/sequence/region/human/{query}?content-type=application/json",
+                "url": f"{ENSEMBL_BASE}/sequence/region/{sp}/{query}?content-type=application/json",
                 "length": len(grch38_seq),
                 "grch38_sequence_sha256": seq_sha,
                 "verified_ref_base": actual_ref_base,
@@ -586,23 +685,24 @@ def fetch_all() -> tuple[dict[str, Any], dict[str, Any]]:
     retrieved_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     loci_doc = {
         "schema_id": "baseevidence-loci-catalog/1",
-        "assembly": "GRCh38",
+        "assembly": "GRCh38 + IRGSP-1.0",
         "ensembl_release": release,
         "retrieved_at_utc": retrieved_at,
         "notes": [
-            "All flanking genomic sequences were retrieved verbatim from Ensembl REST API (GRCh38 forward '+' strand).",
-            "For disease-correction benchmarks, starting_sequence installs the single declared variant allele onto the exact GRCh38 flank so tools model reversing the mutation back to wild-type; grch38_reference_sequence preserves the unmodified reference.",
+            "All flanking genomic sequences were retrieved verbatim from Ensembl REST API (Homo sapiens GRCh38 and Oryza sativa IRGSP-1.0 forward '+' strand).",
+            "For disease-correction benchmarks, starting_sequence installs the declared variant allele onto the exact reference flank so tools model reversing the mutation back to wild-type; grch38_reference_sequence preserves the unmodified reference.",
         ],
         "loci": loci_records,
     }
     prov_doc = {
         "schema_id": "baseevidence-loci-provenance/1",
         "source": "Ensembl REST API (rest.ensembl.org)",
-        "assembly": "GRCh38",
+        "assembly": "GRCh38 + IRGSP-1.0",
         "ensembl_release": release,
         "retrieved_at_utc": retrieved_at,
         "batch_endpoint": f"{ENSEMBL_BASE}/sequence/region/human",
-        "batch_response_sha256": hashlib.sha256(batch_raw).hexdigest(),
+        "batch_response_sha256": batch_digests["human"]["response_sha256"],
+        "batch_responses_by_species": batch_digests,
         "entries": provenance_entries,
     }
     return loci_doc, prov_doc

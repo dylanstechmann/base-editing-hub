@@ -63,6 +63,7 @@ from baseevidence.settlement_multisite import (
     write_settlement_multisite_outputs,
 )
 from baseevidence.site_analysis import EDITOR_PRESETS, analyze_locus_panel, analyze_site, get_locus, load_loci
+from baseevidence.strategy import recommend_strategy
 from baseevidence.variants import variant_batch_report
 from baseevidence.web_bundle import audit_modalities_supplement, check_web_bundle, write_web_bundle
 
@@ -127,6 +128,8 @@ def main(argv=None):
         default="none",
         help="Optional 3' epegRNA structured RNA motif (adds non-interfering 8-nt linker)",
     )
+    prime.add_argument("--frame", type=int, choices=(0, 1, 2), default=None, help="Optional 0-based reading frame for codon & silent PAM/MMR helper suggestions")
+    prime.add_argument("--coding-strand", choices=("+", "-"), default=None, help="Coding strand ('+' or '-') used with --frame")
     prime.add_argument("--out", default=None, help="Optional append-only destination JSON file path")
 
     adar = actions.add_parser(
@@ -211,6 +214,22 @@ def main(argv=None):
     deliv_cmd.add_argument("--require-reversible", action="store_true", help="Flag modalities that permanently mutate genomic DNA")
     deliv_cmd.add_argument("--json", action="store_true", help="Emit full machine-readable JSON comparison report")
     deliv_cmd.add_argument("--out", default=None, help="Optional append-only destination JSON file path")
+
+    strat_cmd = actions.add_parser(
+        "recommend-strategy",
+        help="Unified end-to-end strategy triage combining sequence geometry, delivery feasibility, and reversibility",
+    )
+    strat_cmd.add_argument("--locus", default=None, help="Curated Ensembl locus ID from data/loci.json")
+    strat_cmd.add_argument("--sequence", default=None, help="Reference forward-strand DNA sequence")
+    strat_cmd.add_argument("--position", default=None, type=int, help="1-based target position")
+    strat_cmd.add_argument("--alt", default=None, help="Desired replacement base(s)")
+    strat_cmd.add_argument("--frame", type=int, choices=(0, 1, 2), default=None)
+    strat_cmd.add_argument("--coding-strand", choices=("+", "-"), default="+")
+    strat_cmd.add_argument("--tissue", default=None, choices=sorted(DELIVERY_TISSUES), help="Target tissue (auto-inferred when --locus is used)")
+    strat_cmd.add_argument("--require-reversible", action="store_true", help="Require non-DNA-mutating reversible modality")
+    strat_cmd.add_argument("--epeg-motif", choices=("none", "tevopreQ1", "mpknot"), default="tevopreQ1")
+    strat_cmd.add_argument("--json", action="store_true", help="Emit full machine-readable JSON triage report")
+    strat_cmd.add_argument("--out", default=None, help="Optional append-only destination JSON file path")
 
     loci_cmd = actions.add_parser("list-loci", help="List curated GRCh38 benchmark loci from data/loci.json")
     loci_cmd.add_argument("--track", default=None, help="Filter by sibling repository slug (e.g., anagen, reversible-iris-color-change)")
@@ -431,11 +450,14 @@ def main(argv=None):
                 seq_val = args.sequence if args.sequence is not None else loc["starting_sequence"]
                 pos_val = args.position if args.position is not None else loc["position"]
                 alt_val = args.alt if args.alt is not None else loc["target_alt"]
+                frame_val = args.frame if args.frame is not None else loc.get("frame")
+                coding_strand_val = args.coding_strand if args.coding_strand is not None else loc.get("coding_strand", "+")
                 locus_meta = {"id": loc["id"], "label": loc["label"], "genomic_coordinate": f"chr{loc['chromosome']}:{loc['target_genomic_pos']}"}
             else:
                 if args.sequence is None or args.position is None or args.alt is None:
                     raise ValueError("Provide either --locus or all of --sequence, --position, and --alt")
-                seq_val, pos_val, alt_val = args.sequence, args.position, args.alt
+                seq_val, pos_val, alt_val, frame_val = args.sequence, args.position, args.alt, args.frame
+                coding_strand_val = args.coding_strand if args.coding_strand is not None else "+"
             report = analyze_prime_site(
                 seq_val,
                 position=pos_val,
@@ -445,6 +467,8 @@ def main(argv=None):
                 rtt_overhang=args.rtt_overhang,
                 max_nick_distance=args.max_nick_distance,
                 epeg_motif=None if args.epeg_motif == "none" else args.epeg_motif,
+                frame=frame_val,
+                coding_strand=coding_strand_val,
             )
             if locus_meta is not None:
                 report["locus"] = locus_meta
@@ -622,6 +646,36 @@ def main(argv=None):
                 for r in report["routes"]:
                     cites = f" [{', '.join(r['cited_study_ids'])}]" if r["cited_study_ids"] else ""
                     print(f"- {r['feasibility_tier']:26s} {r['vehicle_name']} ({r['packaging_status']}, {r['exposure_window']}){cites}")
+            return 0
+        if args.command == "recommend-strategy":
+            report = recommend_strategy(
+                locus_id=args.locus,
+                sequence=args.sequence,
+                position=args.position,
+                alt=args.alt,
+                frame=args.frame,
+                coding_strand=args.coding_strand,
+                tissue=args.tissue,
+                require_reversible=args.require_reversible,
+                epeg_motif=None if args.epeg_motif == "none" else args.epeg_motif,
+            )
+            encoded = (json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
+            if args.out is not None:
+                target = Path(args.out)
+                if target.exists():
+                    raise ValueError(f"Output path already exists: {target}")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(encoded)
+            if args.json:
+                print(encoded.decode("utf-8"), end="")
+            else:
+                label = report["locus"]["id"] if report["locus"] else "custom-target"
+                print(f"Strategy triage: {label} -> {report['inputs']['tissue_name']} (require_reversible={report['inputs']['require_reversible']})")
+                print(f"Recommended: {report['recommended_modality_name']} via {report['top_delivery_vehicle']} ({report['top_delivery_tier']})")
+                print(f"Key bottleneck: {report['key_bottleneck']}")
+                for opt in report["ranked_options"]:
+                    rev_flag = " [REV-CONFLICT]" if opt["reversibility_conflict"] else ""
+                    print(f"- {opt['modality']:20s} seq={opt['sequence_fit_tier']:14s} deliv={opt['top_delivery_tier']:26s} via {opt['top_delivery_vehicle']}{rev_flag}")
             return 0
         if args.command == "list-loci":
             loci = load_loci()

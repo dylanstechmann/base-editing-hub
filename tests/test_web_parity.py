@@ -15,6 +15,7 @@ from baseevidence.offtarget_scanner import scan_offtargets
 from baseevidence.prime_editing import analyze_prime_site
 from baseevidence.reversible_editors import analyze_adar_rna, analyze_promoter_crispri_a
 from baseevidence.site_analysis import analyze_locus_panel, analyze_site, load_loci
+from baseevidence.strategy import recommend_strategy
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 ENGINE_JS = REPO_ROOT / "docs" / "engine.js"
@@ -47,9 +48,9 @@ process.stdout.write(JSON.stringify(out));
         )
         return json.loads(proc.stdout)
 
-    def test_exact_parity_across_all_18_grch38_loci_and_all_engines(self):
+    def test_exact_parity_across_all_21_ensembl_loci_and_all_engines(self):
         loci = load_loci()
-        self.assertEqual(len(loci), 18)
+        self.assertEqual(len(loci), 21)
         tasks = {}
         py_results = {}
 
@@ -82,6 +83,8 @@ process.stdout.write(JSON.stringify(out));
                         "position": loc["position"],
                         "alt": loc["target_alt"],
                         "epegMotif": "tevopreQ1",
+                        "frame": loc["frame"],
+                        "codingStrand": coding_strand,
                     },
                 }
                 py_results[f"prime:{lid}"] = analyze_prime_site(
@@ -89,6 +92,8 @@ process.stdout.write(JSON.stringify(out));
                     position=loc["position"],
                     alt=loc["target_alt"],
                     epeg_motif="tevopreQ1",
+                    frame=loc["frame"],
+                    coding_strand=coding_strand,
                 )
             elif loc["default_mode"] == "adar_rna":
                 tasks[f"adar_loc:{lid}"] = {
@@ -150,9 +155,22 @@ process.stdout.write(JSON.stringify(out));
             tasks[dkey] = {"fn": "compareDelivery", "args": {"modality": mod, "tissue": tis, "requireReversible": rev}}
             py_results[dkey] = compare_delivery(modality=mod, tissue=tis, require_reversible=rev)
 
-        # Panel parity check across all 18 loci
+        # Panel parity check across all 21 loci
         py_panel = analyze_locus_panel()
-        self.assertEqual(py_panel["locus_count"], 18)
+        self.assertEqual(py_panel["locus_count"], 21)
+
+        # Unified strategy triage parity across 5 key scenarios
+        loc_by_id = {loc["id"]: loc for loc in loci}
+        for lid, tis, rev in [
+            ("pcsk9-exon1-splice", "liver", False),
+            ("herc2-rs12913832", "iris_stroma", True),
+            ("fgfr3-g380r-cgbe", "ex_vivo_cells", False),
+            ("cftr-f508del-prime", "ex_vivo_cells", False),
+            ("osals-p171-cbe", "plant_protoplast", False),
+        ]:
+            skey = f"strat:{lid}"
+            tasks[skey] = {"fn": "recommendStrategy", "args": {"locus": loc_by_id[lid], "tissue": tis, "requireReversible": rev}}
+            py_results[skey] = recommend_strategy(locus_id=lid, tissue=tis, require_reversible=rev)
 
         js_results = self._run_js(tasks)
 
@@ -160,10 +178,12 @@ process.stdout.write(JSON.stringify(out));
             js_res = js_results[key]
             if key.startswith("site:"):
                 self.assertEqual(js_res["chemistry"], py_res["chemistry"], key)
+                self.assertEqual(js_res["cgbe_motif"], py_res["cgbe_motif"], key)
                 self.assertEqual(js_res["summary"], py_res["summary"], key)
                 self.assertEqual(js_res["target_codon_impact"], py_res["target_codon_impact"], key)
                 self.assertEqual(js_res["candidates"], py_res["candidates"], key)
             elif key.startswith("prime:"):
+                self.assertEqual(js_res["target_codon_impact"], py_res["target_codon_impact"], key)
                 self.assertEqual(js_res["summary"], py_res["summary"], key)
                 self.assertEqual(js_res["candidates"], py_res["candidates"], key)
             elif key.startswith("prom:"):
@@ -190,6 +210,12 @@ process.stdout.write(JSON.stringify(out));
                 self.assertEqual(js_res["reversibility_conflict"], py_res["reversibility_conflict"], key)
                 self.assertEqual(js_res["summary"], py_res["summary"], key)
                 self.assertEqual(js_res["routes"], py_res["routes"], key)
+            elif key.startswith("strat:"):
+                self.assertEqual(js_res["recommended_modality"], py_res["recommended_modality"], key)
+                self.assertEqual(js_res["top_delivery_vehicle"], py_res["top_delivery_vehicle"], key)
+                self.assertEqual(js_res["top_delivery_tier"], py_res["top_delivery_tier"], key)
+                self.assertEqual(js_res["key_bottleneck"], py_res["key_bottleneck"], key)
+                self.assertEqual(js_res["ranked_options"], py_res["ranked_options"], key)
 
 
 if __name__ == "__main__":

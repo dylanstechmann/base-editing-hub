@@ -40,5 +40,15 @@ Applying CRISPR / base editing to hair loss depends sharply on whether viable mi
 
 ## 4. Relevant Catalog Benchmarks
 
-- **`col7a1-rdeb-2022`** ([`../case-studies/COL7A1_REVIEW.md`](../case-studies/COL7A1_REVIEW.md)): Ex vivo `ABE8e` editing of primary patient skin fibroblasts achieved high allele correction and restored functional collagen VII in a 3D engineered human skin equivalent — a direct proof-of-concept for ex vivo dermal cell base editing prior to 3D skin construct assembly.
+- **`col7a1-rdeb-2022`** ([`../case-studies/COL7A1_REVIEW.md`](../case-studies/COL7A1_REVIEW.md)) & **`evlp-banskota-2022`** ([`../case-studies/EVLP_BANSKOTA_2022_REVIEW.md`](../case-studies/EVLP_BANSKOTA_2022_REVIEW.md)): Ex vivo `ABE8e` and v4 eVLP RNP editing of primary human skin fibroblasts achieved >95% correction and restored functional collagen VII in a 3D skin equivalent — a direct proof-of-concept for ex vivo dermal cell base editing prior to 3D construct assembly.
 - **`abe8e-y149v-2026`** ([`../case-studies/ABE8E_Y149V_REVIEW.md`](../case-studies/ABE8E_Y149V_REVIEW.md)) & **`cbe-fidelity-2020`** ([`../case-studies/CBE_FIDELITY_REVIEW.md`](../case-studies/CBE_FIDELITY_REVIEW.md)): Highlight why engineered high-fidelity / narrowed-window editors matter if editing self-renewing stem cells (HFSCs) where clonal persistence amplifies any off-target mutations.
+
+### Verified GRCh38 Benchmark Loci (`anagen` track)
+
+```sh
+basehub compare-panel --track anagen
+basehub recommend-strategy --locus srd5a2-exon1-splice --tissue dermal_papilla_hair --require-reversible
+basehub analyze-promoter --locus ar-promoter-tss --mode crispri
+basehub analyze-promoter --locus dkk1-promoter-tss --mode crispri
+basehub simulate-multiplex --loci 2 --efficiency 0.65 --purity 0.88 --confidence 0.95
+```

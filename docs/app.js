@@ -8,6 +8,8 @@ import {
   analyzePromoterCrispriA,
   analyzeSite,
   compareDelivery,
+  inferDefaultTissue,
+  recommendStrategy,
   scanOfftargets,
   simulateMosaicism,
   simulateMultiplex,
@@ -19,11 +21,14 @@ const STATE = {
   activeLocus: null,
   activeTabKey: "workbench",
   lastReport: null,
+  lastStrategy: null,
+  lastPanel: null,
   lastMosaicism: null,
   lastMultiplex: null,
   lastDelivery: null,
   selectedCandidateIdx: 0,
   suppressHashWrite: false,
+  activateTabFn: null,
 };
 
 function el(tag, props = {}, children = []) {
@@ -133,7 +138,7 @@ function renderEditorCheckboxes() {
     input.addEventListener("change", runWorkbench);
     const lbl = el("label", { className: "chip-label", title: preset.notes }, [
       input,
-      el("span", { textContent: `${preset.cas_scaffold} (${preset.name.replace("spcas9_", "").replace("_", " ")})` }),
+      el("span", { textContent: `${preset.cas_scaffold} (${preset.name.replace("spcas9_", "").replaceAll("_", " ")})` }),
       el("code", { textContent: `${preset.pam} [${preset.window_start}-${preset.window_end}]` }),
     ]);
     box.append(lbl);
@@ -146,10 +151,11 @@ function populateLocusSelect(loci) {
   select.append(el("option", { value: "", textContent: "— Custom sequence —" }));
   for (const loc of loci) {
     const repos = loc.sibling_repos.join(", ");
+    const asm = loc.assembly && loc.assembly !== "GRCh38" ? ` [${loc.assembly}]` : "";
     select.append(
       el("option", {
         value: loc.id,
-        textContent: `${loc.label} · chr${loc.chromosome}:${loc.target_genomic_pos} [${repos}]`,
+        textContent: `${loc.label} · chr${loc.chromosome}:${loc.target_genomic_pos}${asm} [${repos}]`,
       })
     );
   }
@@ -171,11 +177,17 @@ function loadLocusIntoWorkbench(locusId) {
   document.getElementById("frame-select").value = loc.frame !== null && loc.frame !== undefined ? String(loc.frame) : "";
   document.getElementById("coding-strand-select").value = loc.coding_strand || "+";
   document.getElementById("gene-strand-select").value = loc.gene_strand || "+";
+  const stratTissue = document.getElementById("strat-tissue");
+  if (stratTissue && stratTissue.options.length) {
+    stratTissue.value = inferDefaultTissue(loc);
+  }
 
+  const assembly = loc.assembly || "GRCh38";
+  const speciesTag = loc.species && loc.species !== "Homo sapiens" ? `${loc.species} · ` : "";
   banner.textContent = "";
   banner.append(
     el("strong", { textContent: `${loc.gene} (${loc.transcript})` }),
-    ` · GRCh38 `,
+    ` · ${speciesTag}${assembly} `,
     el("code", { textContent: `chr${loc.chromosome}:${loc.genomic_start}-${loc.genomic_end}` }),
     ` · Sibling track: `,
     el("code", { textContent: loc.sibling_repos.join(", ") }),
@@ -197,8 +209,8 @@ function syncModeFields() {
 
   document.getElementById("pos-label").textContent = isProm ? "TSS Position (1-based)" : "Target Pos (1-based)";
   document.getElementById("alt-field").hidden = isAdar || isProm;
-  document.getElementById("frame-field").hidden = isPrime || isProm;
-  document.getElementById("coding-strand-field").hidden = !(isBase || isAdar);
+  document.getElementById("frame-field").hidden = isProm;
+  document.getElementById("coding-strand-field").hidden = isProm;
   document.getElementById("strand-field").hidden = !isProm;
   document.getElementById("pbs-field").hidden = !isPrime;
   document.getElementById("rtt-field").hidden = !isPrime;
@@ -335,13 +347,20 @@ function renderWorkbenchResults(mode, report) {
 
   const cands = report.candidates || [];
   if (mode === "base_editing") {
-    badge.className = `badge ${report.chemistry === "CBE" ? "cbe" : report.chemistry === "transversion" ? "prime" : ""}`;
+    badge.className = `badge ${report.chemistry === "CBE" ? "cbe" : report.chemistry === "CGBE" ? "cgbe" : report.chemistry === "transversion" ? "prime" : ""}`;
     badge.textContent = `${report.chemistry} · ${cands.length} candidate${cands.length === 1 ? "" : "s"}`;
     summary.append(
       el("span", { textContent: `Edit: ${report.ref_base}→${report.alt_base} (pos ${report.position})` }),
-      el("span", { textContent: `Required strand: ${report.required_strand || "n/a (use Prime/CGBE)"}` }),
+      el("span", { textContent: `Required strand: ${report.required_strand || "n/a (use Prime)"}` }),
       el("span", { textContent: `Zero-bystander: ${report.summary.zero_bystander_candidates}/${report.summary.total_candidates}` })
     );
+    if (report.cgbe_motif) {
+      summary.append(
+        el("span", {
+          textContent: `CGBE motif: ${report.cgbe_motif.triplet} (${report.cgbe_motif.motif_class}) → ${report.cgbe_motif.recommended_editor}`,
+        })
+      );
+    }
     if (report.target_codon_impact) {
       summary.append(
         el("span", {
@@ -357,6 +376,13 @@ function renderWorkbenchResults(mode, report) {
       el("span", { textContent: `Warning-free: ${report.summary.warning_free_candidates}/${cands.length}` }),
       el("span", { textContent: `With PE3 nicks: ${report.summary.candidates_with_pe3_nicks}` })
     );
+    if (report.target_codon_impact) {
+      summary.append(
+        el("span", {
+          textContent: `Codon (${report.target_codon_impact.coding_strand || "+"}): ${report.target_codon_impact.ref_codon}(${report.target_codon_impact.ref_aa})→${report.target_codon_impact.alt_codon}(${report.target_codon_impact.alt_aa}) [${report.target_codon_impact.consequence}]`,
+        })
+      );
+    }
   } else {
     badge.className = "badge prime";
     badge.textContent = `${mode.toUpperCase()} · ${cands.length} sites (${report.summary.optimal_peak_candidates} optimal peak)`;
@@ -370,8 +396,10 @@ function renderWorkbenchResults(mode, report) {
   if (!cands.length) {
     const hint =
       mode === "base_editing" && report.chemistry === "transversion"
-        ? "This is a transversion outside classical ABE/CBE transitions — switch Analysis Modality to Prime Editing above!"
-        : "No matching PAM/window candidates found for the checked editors in this sequence region.";
+        ? "This is a non-C↔G transversion outside ABE/CBE/CGBE chemistries — switch Analysis Modality to Prime Editing above!"
+        : mode === "base_editing" && report.chemistry === "CGBE"
+          ? "No OPTI-CGBE PAM/window candidates matched the checked editors — check OPTI-CGBE scaffolds above or switch to Prime Editing."
+          : "No matching PAM/window candidates found for the checked editors in this sequence region.";
     list.append(el("p", { className: "muted-note", textContent: hint }));
     return;
   }
@@ -404,6 +432,12 @@ function renderWorkbenchResults(mode, report) {
       item.append(
         top,
         el("div", { className: "cand-seq", textContent: `5'-${cand.protospacer}-3'  [PAM: ${cand.pam}]` }),
+        cand.cgbe_motif
+          ? el("div", {
+              className: "cand-seq",
+              textContent: `OPTI-CGBE Motif: ${cand.cgbe_motif.triplet} (${cand.cgbe_motif.motif_class}) · ${cand.cgbe_motif.recommended_editor}`,
+            })
+          : null,
         el("div", { className: "cand-meta" }, [
           el("span", { textContent: `Target at window pos ${cand.target_window_position} (window ${cand.editing_window[0]}-${cand.editing_window[1]})` }),
           el("span", { textContent: `Span ${cand.protospacer_forward_span[0]}..${cand.protospacer_forward_span[1]}` }),
@@ -423,6 +457,7 @@ function renderWorkbenchResults(mode, report) {
           textContent: cand.warnings.length ? `${cand.warnings.length} caution` : "Clean geometry",
         })
       );
+      const helpers = cand.silent_helper_mutations || [];
       item.append(
         top,
         el("div", { className: "cand-seq", textContent: `Spacer: ${cand.protospacer} [${cand.pam}]  ·  Nick→Edit: +${cand.nick_to_edit_distance} nt` }),
@@ -431,6 +466,18 @@ function renderWorkbenchResults(mode, report) {
           ? el("div", {
               className: "cand-seq",
               textContent: `epegRNA (${cand.epeg_motif}): 8-nt Linker ${cand.epeg_linker} (max PBS match ${cand.epeg_linker_pbs_max_match} nt) · Total 3′ ext ${cand.epeg_extension_length} nt${cand.epeg_synthesis_caution ? " [>75 nt synth caution]" : ""}`,
+            })
+          : null,
+        helpers.length
+          ? el("div", {
+              className: "cand-seq",
+              textContent: `Silent PAM/MMR helpers (${helpers.length}): ${helpers
+                .slice(0, 3)
+                .map((h) => {
+                  const flags = [h.pam_disrupting ? "PAM" : null, h.mmr_evasion_candidate ? "MMR<=5bp" : null].filter(Boolean).join("+");
+                  return `pos ${h.forward_position} ${h.forward_change} ${h.codon} [${flags}]`;
+                })
+                .join(" · ")}`,
             })
           : null,
         el("div", { className: "cand-meta" }, [
@@ -503,6 +550,116 @@ function runOfftargetScan() {
   }
 }
 
+function renderStrategyTriage() {
+  const sumEl = document.getElementById("strat-summary");
+  const optEl = document.getElementById("strat-options");
+  if (!sumEl || !optEl) return;
+  const sequence = document.getElementById("seq-input").value;
+  const position = Number(document.getElementById("pos-input").value);
+  const alt = document.getElementById("alt-input").value;
+  const frameRaw = document.getElementById("frame-select").value;
+  const frame = frameRaw === "" ? null : Number(frameRaw);
+  const codingStrand = document.getElementById("coding-strand-select").value || "+";
+  const geneStrand = document.getElementById("gene-strand-select").value || "+";
+  const mode = document.getElementById("mode-select").value;
+  const epegMotif = document.getElementById("epeg-motif-select").value || null;
+  const tissue = document.getElementById("strat-tissue").value || "ex_vivo_cells";
+  const requireReversible = document.getElementById("strat-rev").checked;
+  const tssPosition =
+    STATE.activeLocus?.tss_position !== undefined && STATE.activeLocus?.tss_position !== null
+      ? STATE.activeLocus.tss_position
+      : mode === "crispri" || mode === "crispra"
+        ? position
+        : null;
+
+  try {
+    const res = recommendStrategy({
+      sequence,
+      position,
+      alt,
+      frame,
+      codingStrand,
+      tssPosition,
+      geneStrand,
+      tissue,
+      requireReversible,
+      epegMotif,
+    });
+    STATE.lastStrategy = { tissue, requireReversible, report: res };
+    const top = res.ranked_options[0];
+    sumEl.className = `strategy-callout ${top.reversibility_conflict || top.top_delivery_tier === "major_barrier" ? "is-warn" : ""}`;
+    sumEl.textContent = "";
+    sumEl.append(
+      el("p", {}, [
+        el("strong", { textContent: `Recommended: ${res.recommended_modality_name}` }),
+        ` · Top vehicle: ${top.top_delivery_vehicle_name} (${top.top_delivery_tier.replaceAll("_", " ")})`,
+      ]),
+      el("p", { textContent: `Key bottleneck: ${res.key_bottleneck}` })
+    );
+
+    const modToMode = {
+      abe: "base_editing",
+      cbe: "base_editing",
+      cgbe_aybe: "base_editing",
+      prime_editing: "prime_editing",
+      adar_rna: "adar_rna",
+      crispri_epigenetic: "crispri",
+    };
+
+    optEl.textContent = "";
+    res.ranked_options.forEach((opt, idx) => {
+      const targetMode = modToMode[opt.modality] || null;
+      const tierCls =
+        opt.reversibility_conflict
+          ? "badge warn"
+          : opt.top_delivery_tier === "established_precedent"
+            ? "badge"
+            : opt.top_delivery_tier === "preclinical_or_conditional"
+              ? "badge prime"
+              : "badge cbe";
+      const pill = el(
+        "button",
+        {
+          type: "button",
+          className: `strat-pill ${idx === 0 ? "is-recommended" : ""} ${opt.reversibility_conflict ? "is-conflict" : ""}`,
+          title: targetMode ? `Switch workbench to ${targetMode}` : "Open Delivery Comparator on Tab 2",
+          onClick: () => {
+            if (targetMode) {
+              document.getElementById("mode-select").value = targetMode;
+              syncModeFields();
+              runWorkbench();
+              writeHashState();
+            } else if (STATE.activateTabFn) {
+              document.getElementById("deliv-modality").value = opt.modality;
+              document.getElementById("deliv-tissue").value = tissue;
+              document.getElementById("deliv-rev").checked = requireReversible;
+              renderDeliveryComparator();
+              STATE.activateTabFn(document.getElementById("tab-modalities"), true);
+            }
+          },
+        },
+        [
+          el("div", { className: "strat-pill-head" }, [
+            el("strong", { textContent: `#${idx + 1} ${opt.modality_name.split(" (")[0]}` }),
+            el("span", {
+              className: tierCls,
+              textContent: opt.reversibility_conflict ? "Rev conflict" : opt.top_delivery_tier.replaceAll("_", " "),
+            }),
+          ]),
+          el("div", { className: "strat-pill-meta", textContent: `${opt.top_delivery_vehicle_name} · seq: ${opt.sequence_fit_tier.replaceAll("_", " ")}` }),
+          el("div", { className: "strat-pill-meta", textContent: opt.sequence_summary }),
+        ]
+      );
+      optEl.append(pill);
+    });
+  } catch (err) {
+    STATE.lastStrategy = null;
+    sumEl.className = "strategy-callout is-warn";
+    sumEl.textContent = `Strategy triage unavailable for current inputs: ${err.message}`;
+    optEl.textContent = "";
+  }
+}
+
 function runWorkbench() {
   const errBox = document.getElementById("workbench-error");
   errBox.hidden = true;
@@ -523,7 +680,17 @@ function runWorkbench() {
       const pbsLength = Number(document.getElementById("pbs-input").value);
       const rttOverhang = Number(document.getElementById("rtt-input").value);
       const epegMotif = document.getElementById("epeg-motif-select").value || null;
-      report = analyzePrimeSite({ sequence, position, alt, editors: editors.length ? editors : ["spcas9_ngg", "spg_ngn"], pbsLength, rttOverhang, epegMotif });
+      report = analyzePrimeSite({
+        sequence,
+        position,
+        alt,
+        editors: editors.length ? editors : ["spcas9_ngg", "spg_ngn"],
+        pbsLength,
+        rttOverhang,
+        epegMotif,
+        frame,
+        codingStrand,
+      });
     } else if (mode === "adar_rna") {
       const shieldBystanders = document.getElementById("adar-shield-check").checked;
       report = analyzeAdarRna({ sequence, position, duplexHalfWindow: 15, frame, codingStrand, shieldBystanders });
@@ -535,6 +702,7 @@ function runWorkbench() {
     STATE.selectedCandidateIdx = 0;
     renderDnaTrack(sequence, mode, report, 0);
     renderWorkbenchResults(mode, report);
+    renderStrategyTriage();
     if (report.candidates?.length) {
       syncOfftargetInputsFromCandidate(report.candidates[0]);
       runOfftargetScan();
@@ -550,16 +718,20 @@ function runWorkbench() {
 function populateDeliverySelects() {
   const modSel = document.getElementById("deliv-modality");
   const tisSel = document.getElementById("deliv-tissue");
+  const stratTisSel = document.getElementById("strat-tissue");
   modSel.textContent = "";
   tisSel.textContent = "";
+  if (stratTisSel) stratTisSel.textContent = "";
   for (const [id, m] of Object.entries(DELIVERY_MODALITIES)) {
     modSel.append(el("option", { value: id, textContent: `${m.name} (~${m.payload_kb} kb)` }));
   }
   for (const [id, t] of Object.entries(DELIVERY_TISSUES)) {
     tisSel.append(el("option", { value: id, textContent: t.name }));
+    if (stratTisSel) stratTisSel.append(el("option", { value: id, textContent: t.name }));
   }
   modSel.value = "abe";
   tisSel.value = "liver";
+  if (stratTisSel) stratTisSel.value = "ex_vivo_cells";
 }
 
 function renderDeliveryComparator() {
@@ -857,8 +1029,13 @@ function buildWorkbenchCliCommand() {
     const pbs = document.getElementById("pbs-input").value;
     const rtt = document.getElementById("rtt-input").value;
     const epeg = document.getElementById("epeg-motif-select").value;
-    const base = locusId ? `basehub analyze-prime --locus ${locusId}` : `basehub analyze-prime --sequence ${seq} --position ${pos} --alt ${alt}`;
-    return `${base} --pbs-length ${pbs} --rtt-overhang ${rtt}${epeg ? ` --epeg-motif ${epeg}` : ""}`;
+    const parts = locusId
+      ? [`basehub analyze-prime --locus ${locusId}`]
+      : [`basehub analyze-prime --sequence ${seq} --position ${pos} --alt ${alt}`];
+    if (!locusId && frame !== "") parts.push(`--frame ${frame}`, `--coding-strand ${codingStrand}`);
+    parts.push(`--pbs-length ${pbs}`, `--rtt-overhang ${rtt}`);
+    if (epeg) parts.push(`--epeg-motif ${epeg}`);
+    return parts.join(" ");
   }
   if (mode === "adar_rna") {
     const shield = document.getElementById("adar-shield-check").checked;
@@ -897,6 +1074,119 @@ async function copyWithFeedback(btn, text) {
   setTimeout(() => {
     btn.textContent = orig;
   }, 1800);
+}
+
+function buildStrategyCliCommand() {
+  const locusId = document.getElementById("locus-select").value;
+  const seq = document.getElementById("seq-input").value.replace(/\s+/g, "").toUpperCase();
+  const pos = document.getElementById("pos-input").value;
+  const alt = document.getElementById("alt-input").value.trim().toUpperCase();
+  const frame = document.getElementById("frame-select").value;
+  const codingStrand = document.getElementById("coding-strand-select").value;
+  const tissue = document.getElementById("strat-tissue").value;
+  const rev = document.getElementById("strat-rev").checked;
+  const parts = locusId
+    ? [`basehub recommend-strategy --locus ${locusId}`]
+    : [`basehub recommend-strategy --sequence ${seq} --position ${pos} --alt ${alt}`];
+  if (!locusId && frame !== "") parts.push(`--frame ${frame}`, `--coding-strand ${codingStrand}`);
+  if (tissue) parts.push(`--tissue ${tissue}`);
+  if (rev) parts.push("--require-reversible");
+  return parts.join(" ");
+}
+
+function escapeCsvCell(val) {
+  const s = val === null || val === undefined ? "" : String(val);
+  return /[",\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
+}
+
+function downloadCsv(filename, headers, rows) {
+  if (!rows || !rows.length) return;
+  const lines = [headers.map(escapeCsvCell).join(",")];
+  for (const row of rows) {
+    lines.push(row.map(escapeCsvCell).join(","));
+  }
+  const blob = new Blob([`${lines.join("\n")}\n`], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function exportWorkbenchCsv() {
+  const mode = document.getElementById("mode-select").value;
+  const locus = document.getElementById("locus-select").value || "custom";
+  const rep = STATE.lastReport;
+  if (!rep) return;
+
+  if (mode === "adar_rna") {
+    downloadCsv(
+      `base-editing-hub-adar-${locus}.csv`,
+      ["locus", "position", "coding_strand", "triplet_context", "preference_score", "preference_tier", "bystander_count", "shield_bystanders", "arrna_sequence"],
+      [[locus, rep.target_position_1based, rep.coding_strand, rep.triplet_context, rep.preference_score, rep.preference_tier, rep.bystander_count, rep.shield_bystanders, rep.arrna_sequence]]
+    );
+    return;
+  }
+  const cands = rep.candidates || [];
+  if (!cands.length) return;
+  if (mode === "base_editing") {
+    downloadCsv(
+      `base-editing-hub-be-${locus}.csv`,
+      ["editor", "cas_scaffold", "chemistry", "strand", "protospacer", "pam", "target_window_pos", "bystander_count", "cgbe_motif_class", "span_start", "span_end"],
+      cands.map((c) => [
+        c.editor,
+        c.cas_scaffold,
+        rep.chemistry,
+        c.strand,
+        c.protospacer,
+        c.pam,
+        c.target_window_position,
+        c.bystander_count,
+        c.cgbe_motif?.motif_class || "",
+        c.protospacer_forward_span[0],
+        c.protospacer_forward_span[1],
+      ])
+    );
+  } else if (mode === "prime_editing") {
+    downloadCsv(
+      `base-editing-hub-prime-${locus}.csv`,
+      ["editor", "strand", "protospacer", "pam", "nick_to_edit_nt", "pbs_sequence", "rtt_sequence", "epeg_motif", "epeg_linker", "pe3_nick_count", "silent_helper_count", "warnings"],
+      cands.map((c) => [
+        c.editor,
+        c.strand,
+        c.protospacer,
+        c.pam,
+        c.nick_to_edit_distance,
+        c.pbs_sequence,
+        c.rtt_sequence,
+        c.epeg_motif || "",
+        c.epeg_linker || "",
+        c.pe3_nick_guides.length,
+        (c.silent_helper_mutations || []).length,
+        (c.warnings || []).join("; "),
+      ])
+    );
+  } else {
+    downloadCsv(
+      `base-editing-hub-${mode}-${locus}.csv`,
+      ["editor", "strand", "protospacer", "pam", "distance_from_tss", "in_optimal_peak", "gc_fraction", "has_pol3_terminator", "span_start", "span_end"],
+      cands.map((c) => [
+        c.editor,
+        c.strand,
+        c.protospacer,
+        c.pam,
+        c.distance_from_tss,
+        c.in_optimal_peak,
+        c.gc_fraction,
+        c.has_pol3_terminator,
+        c.protospacer_forward_span[0],
+        c.protospacer_forward_span[1],
+      ])
+    );
+  }
 }
 
 function downloadJson(filename, payload) {
@@ -1040,6 +1330,7 @@ function renderApplications(activateTab) {
 function renderLocusPanelTable(activateTab) {
   const track = document.getElementById("panel-track-filter").value || null;
   const panel = analyzeLocusPanel(STATE.bundle.loci, track);
+  STATE.lastPanel = { track, panel };
   document.getElementById("panel-match-count").textContent = String(panel.locus_count);
   const tbody = document.getElementById("panel-tbody");
   tbody.textContent = "";
@@ -1055,13 +1346,14 @@ function renderLocusPanelTable(activateTab) {
       row.crispri_candidates !== null ? `CRISPRi: ${row.crispri_candidates}` : null,
     ].filter(Boolean).join(" · ");
 
+    const chemCls = row.chemistry === "CBE" ? "cbe" : row.chemistry === "CGBE" ? "cgbe" : row.chemistry === "ABE" ? "" : "prime";
     const tr = el("tr", {}, [
       el("th", { scope: "row" }, [
         el("div", { textContent: row.id }),
-        el("div", { className: "muted-note", textContent: `${row.genomic_coordinate} · ${row.sibling_repos.join(", ")}` }),
+        el("div", { className: "muted-note", textContent: `${row.assembly} ${row.genomic_coordinate} · ${row.sibling_repos.join(", ")}` }),
       ]),
       el("td", {}, [
-        el("span", { className: `badge ${row.chemistry === "CBE" ? "cbe" : row.chemistry === "ABE" ? "" : "prime"}`, textContent: `${row.chemistry} (${row.default_mode})` }),
+        el("span", { className: `badge ${chemCls}`, textContent: `${row.chemistry} (${row.default_mode})` }),
       ]),
       el("td", { textContent: `${row.base_editor_candidates} (${row.zero_bystander_candidates} zero-bys)` }),
       el("td", { textContent: otherMods }),
@@ -1086,6 +1378,7 @@ function renderLocusPanelTable(activateTab) {
 async function init() {
   setupThemeToggle();
   const activateTab = setupTabs();
+  STATE.activateTabFn = activateTab;
   renderEditorCheckboxes();
 
   const resp = await fetch("./data/hub-bundle.json");
@@ -1129,10 +1422,51 @@ async function init() {
     downloadJson("base-editing-hub-delivery-fit.json", STATE.lastDelivery?.report);
   });
   document.getElementById("panel-track-filter").addEventListener("change", () => renderLocusPanelTable(activateTab));
+  document.getElementById("panel-copy-cli").addEventListener("click", (ev) => {
+    const t = document.getElementById("panel-track-filter").value;
+    copyWithFeedback(ev.currentTarget, t ? `basehub compare-panel --track ${t}` : "basehub compare-panel");
+  });
+  document.getElementById("panel-export-csv").addEventListener("click", () => {
+    const rows = STATE.lastPanel?.panel?.rows || [];
+    const track = STATE.lastPanel?.track || "all";
+    downloadCsv(
+      `base-editing-hub-panel-${track}.csv`,
+      ["id", "gene", "species", "assembly", "genomic_coordinate", "default_mode", "chemistry", "base_editor_candidates", "zero_bystander_candidates", "prime_candidates", "adar_triplet", "adar_score", "crispri_candidates", "codon_consequence", "sibling_repos"],
+      rows.map((r) => [
+        r.id,
+        r.gene,
+        r.species,
+        r.assembly,
+        r.genomic_coordinate,
+        r.default_mode,
+        r.chemistry,
+        r.base_editor_candidates,
+        r.zero_bystander_candidates,
+        r.prime_candidates,
+        r.adar_rna?.triplet_context || "",
+        r.adar_rna ? r.adar_rna.preference_score : "",
+        r.crispri_candidates ?? "",
+        r.target_codon_impact?.consequence || "",
+        (r.sibling_repos || []).join(";"),
+      ])
+    );
+  });
+
+  for (const id of ["strat-tissue", "strat-rev"]) {
+    document.getElementById(id).addEventListener("change", renderStrategyTriage);
+  }
+  document.getElementById("strat-copy-cli").addEventListener("click", (ev) => {
+    copyWithFeedback(ev.currentTarget, buildStrategyCliCommand());
+  });
+  document.getElementById("strat-export-json").addEventListener("click", () => {
+    const locus = document.getElementById("locus-select").value || "custom";
+    downloadJson(`base-editing-hub-strategy-${locus}.json`, STATE.lastStrategy?.report);
+  });
 
   document.getElementById("wb-copy-cli").addEventListener("click", (ev) => {
     copyWithFeedback(ev.currentTarget, buildWorkbenchCliCommand());
   });
+  document.getElementById("wb-export-csv").addEventListener("click", exportWorkbenchCsv);
   document.getElementById("wb-export-json").addEventListener("click", () => {
     const mode = document.getElementById("mode-select").value;
     const locus = document.getElementById("locus-select").value || "custom";

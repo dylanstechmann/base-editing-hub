@@ -106,6 +106,24 @@ class PrimeEditingChecks(unittest.TestCase):
         self.assertEqual(len(mp_cand["epeg_motif_sequence"]), 48)
         self.assertTrue(mp_cand["epeg_synthesis_caution"])  # 13+13+8+48 = 82 > 75
 
+    def test_prime_coding_frame_and_silent_pam_mmr_helper_mutations(self):
+        # Frame 0: pos 22..24 = CTG(L), pos 25..27 = GGG(G) where pos 26..28 = GGA (NGG PAM -> pos 26..27 are GG!)
+        # Wait: make pos 25..27 = GGA (Gly) so pos 26..28 = GAG? Better: pos 25..27 = CGG (Arg) or pos 25..27 = GGC (Gly) with PAM TGG at 26..28!
+        # Let's make pos 25..27 = GTG (Val) and pos 26..28 = TGG (NGG PAM): pos 27 is 3rd base of GTG (Val) AND 2nd base of PAM TGG!
+        # Mutating pos 27 G->A/C/T keeps Val (GTA/GTC/GTT) while BREAKING the TGG PAM (TGA/TGC/TGT)!
+        seq = "AAAAAGCTCGATGCTGCTGCTGCTGTGGCCGGTTAACCGGTTAACC"
+        # Check pos 25..27 (0-based 24..27): 'GTG' (len 25..27 -> index 24='G', 25='T', 26='G', 27='G' -> PAM at 26..28 = 'TGG'!)
+        # Wait: protospacer pos 6..25 = 'GCTCGATGCTGCTGCTGCTG' (idx 5..25), PAM pos 26..28 = 'TGG' (idx 25..28).
+        # At frame=0: codon 25..27 (idx 24..27) = 'GTG' (Val), codon 28..30 (idx 27..30) = 'GCC' (Ala)!
+        # Target edit pos 25 ('G' -> 'A', GTG->ATG Val->Met); pos 27 ('G') is wobble of GTG AND 2nd base ('G') of PAM 'TGG' -> silent PAM-disrupting!
+        rep = analyze_prime_site(seq, position=25, alt="A", editors=("spcas9_ngg",), frame=0, coding_strand="+")
+        self.assertEqual(rep["target_codon_impact"]["ref_codon"], "GTG")
+        self.assertEqual(rep["target_codon_impact"]["alt_codon"], "ATG")
+        self.assertEqual(rep["target_codon_impact"]["consequence"], "missense")
+        fwd = [c for c in rep["candidates"] if c["strand"] == "+" and c["protospacer"] == "GCTCGATGCTGCTGCTGCTG"][0]
+        helpers = fwd["silent_helper_mutations"]
+        self.assertTrue(any(h["forward_position"] == 27 and h["pam_disrupting"] and h["mmr_evasion_candidate"] for h in helpers))
+
 
 if __name__ == "__main__":
     unittest.main()

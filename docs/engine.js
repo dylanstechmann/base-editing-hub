@@ -1,6 +1,6 @@
 /**
  * Pure ES-module browser/Node computational engine for Base Editing Hub.
- * Mirrors src/baseevidence/{site_analysis,prime_editing,reversible_editors,offtarget_scanner,mosaicism,multiplex,delivery}.py
+ * Mirrors src/baseevidence/{site_analysis,prime_editing,reversible_editors,offtarget_scanner,mosaicism,multiplex,delivery,strategy}.py
  * and is verified for exact parity via tests/test_web_parity.py.
  */
 
@@ -62,6 +62,16 @@ export const EDITOR_PRESETS = {
     name: "sacas9_nngrrt", cas_scaffold: "SaCas9", pam: "NNGRRT", protospacer_length: 21,
     window_start: 4, window_end: 12, chemistries: ["ABE", "CBE"],
     notes: "Compact SaCas9 scaffold (21 nt protospacer, NNGRRT PAM, broader activity window 4-12).",
+  },
+  spcas9_opti_cgbe: {
+    name: "spcas9_opti_cgbe", cas_scaffold: "SpCas9", pam: "NGG", protospacer_length: 20,
+    window_start: 4, window_end: 7, chemistries: ["CGBE"],
+    notes: "Optimized YE1/UNG C-to-G transversion base editor (OPTI-CGBE, Yuan et al., Nat Commun 2021; window 4-7, WCW/TCW/CCN motif-dependent).",
+  },
+  spg_opti_cgbe: {
+    name: "spg_opti_cgbe", cas_scaffold: "SpG", pam: "NGN", protospacer_length: 20,
+    window_start: 4, window_end: 7, chemistries: ["CGBE"],
+    notes: "Relaxed-PAM SpG/Cas9n-NG OPTI-CGBE variant recognizing NGN PAMs (window 4-7; Yuan et al., 2021).",
   },
 };
 
@@ -180,15 +190,41 @@ function codonImpacts(sequence, frame, edits, codingStrand = "+") {
   });
 }
 
+function cgbeMotifInfo(scanSeq, targetIdx) {
+  const up = targetIdx > 0 ? scanSeq[targetIdx - 1] : "-";
+  const down = targetIdx + 1 < scanSeq.length ? scanSeq[targetIdx + 1] : "-";
+  const triplet = `${up}C${down}`;
+  let motifClass; let favorable; let rec;
+  if (up === "T" && (down === "A" || down === "T")) {
+    motifClass = "TCW";
+    favorable = true;
+    rec = "eOPTI-CGBE / cOPTI-CGBE / eA3A-OPTI-CGBE (favorable TCW motif)";
+  } else if ((up === "A" || up === "T") && (down === "A" || down === "T")) {
+    motifClass = "WCW";
+    favorable = true;
+    rec = "eOPTI-CGBE / cOPTI-CGBE (favorable WCW motif)";
+  } else if (up === "C" && "ACGT".includes(down)) {
+    motifClass = "CCN";
+    favorable = true;
+    rec = "hA3G-OPTI-CGBE (favorable CCN motif)";
+  } else {
+    motifClass = "other";
+    favorable = false;
+    rec = "Non-canonical CGBE motif — Prime Editing often preferred for higher C->G purity";
+  }
+  return { triplet, motif_class: motifClass, favorable, recommended_editor: rec };
+}
+
 function classifyBaseEdit(ref, alt) {
   if (ref === alt) return ["no_sequence_change", null, null, null, []];
   if (ref === "A" && alt === "G") return ["ABE", "+", "A", "G", ["abe", "prime_editing"]];
   if (ref === "T" && alt === "C") return ["ABE", "-", "A", "G", ["abe", "prime_editing"]];
   if (ref === "C" && alt === "T") return ["CBE", "+", "C", "T", ["cbe", "prime_editing"]];
   if (ref === "G" && alt === "A") return ["CBE", "-", "C", "T", ["cbe", "prime_editing"]];
+  if (ref === "C" && alt === "G") return ["CGBE", "+", "C", "G", ["cgbe", "prime_editing"]];
+  if (ref === "G" && alt === "C") return ["CGBE", "-", "C", "G", ["cgbe", "prime_editing"]];
   const modalities = ["prime_editing"];
-  if ((ref === "C" && alt === "G") || (ref === "G" && alt === "C")) modalities.push("cgbe");
-  else modalities.push("aybe");
+  if (["AC", "AT", "TG", "TA"].includes(ref + alt)) modalities.push("aybe");
   return ["transversion", null, null, null, modalities];
 }
 
@@ -215,11 +251,13 @@ export function analyzeSite({ sequence, position, alt, editors = null, frame = n
 
   const candidates = [];
   const editorsChecked = [];
+  let cgbeMotif = null;
 
   if (requiredStrand) {
     const seqLen = seq.length;
     const scanSeq = requiredStrand === "+" ? seq : reverseComplement(seq);
     const targetIdx = requiredStrand === "+" ? position - 1 : seqLen - position;
+    if (chemistry === "CGBE") cgbeMotif = cgbeMotifInfo(scanSeq, targetIdx);
 
     for (const name of selected) {
       const preset = EDITOR_PRESETS[name];
@@ -291,6 +329,7 @@ export function analyzeSite({ sequence, position, alt, editors = null, frame = n
         if (frame !== null && frame !== undefined) {
           cand.combined_window_codon_impacts = codonImpacts(seq, frame, combinedEdits, codingStrand);
         }
+        if (cgbeMotif) cand.cgbe_motif = cgbeMotif;
         candidates.push(cand);
       }
     }
@@ -317,6 +356,7 @@ export function analyzeSite({ sequence, position, alt, editors = null, frame = n
     recommended_modalities: modalities,
     frame: frame ?? null,
     coding_strand: codingStrand,
+    cgbe_motif: cgbeMotif,
     target_codon_impact: targetCodonImpact,
     editors_checked: editorsChecked,
     candidates,
@@ -426,6 +466,55 @@ function selectEpegLinker(pbsSequence, protospacer, motifSeq) {
   return bestRes;
 }
 
+function findSilentHelperMutations({
+  seq, position, frame, codingStrand, strand, nickRight, rttEnd, pamSeq, pamPattern, pamFwdSpan,
+}) {
+  const seqLen = seq.length;
+  const startFwd = strand === "+" ? nickRight + 1 : seqLen - rttEnd + 1;
+  const endFwd = strand === "+" ? rttEnd : seqLen - nickRight;
+  const [pamStart, pamEnd] = pamFwdSpan;
+  const helpers = [];
+
+  for (let fwdPos = startFwd; fwdPos <= endFwd; fwdPos += 1) {
+    if (fwdPos === position) continue;
+    const inPam = fwdPos >= pamStart && fwdPos <= pamEnd;
+    const dist = Math.abs(fwdPos - position);
+    if (!inPam && dist > 5) continue;
+    const origBase = seq[fwdPos - 1];
+    for (const candBase of ["A", "C", "G", "T"]) {
+      if (candBase === origBase) continue;
+      const impacts = codonImpacts(seq, frame, { [fwdPos]: candBase }, codingStrand);
+      if (!impacts.length || impacts[0].consequence !== "synonymous") continue;
+      let pamDisrupting = false;
+      if (inPam) {
+        const pamIdx = strand === "+" ? fwdPos - pamStart : pamEnd - fwdPos;
+        const pamBaseNew = strand === "+" ? candBase : COMPLEMENT[candBase];
+        const newPam = pamSeq.slice(0, pamIdx) + pamBaseNew + pamSeq.slice(pamIdx + 1);
+        pamDisrupting = !matchesIupac(newPam, pamPattern);
+      }
+      const mmrEvasion = dist <= 5;
+      if (!pamDisrupting && !mmrEvasion) continue;
+      const imp = impacts[0];
+      helpers.push({
+        forward_position: fwdPos,
+        forward_change: `${origBase}>${candBase}`,
+        distance_to_target: dist,
+        pam_disrupting: pamDisrupting,
+        mmr_evasion_candidate: mmrEvasion,
+        codon: `${imp.ref_codon}->${imp.alt_codon} (${imp.ref_aa})`,
+      });
+    }
+  }
+  helpers.sort((a, b) => {
+    if (a.pam_disrupting !== b.pam_disrupting) return a.pam_disrupting ? -1 : 1;
+    if (a.mmr_evasion_candidate !== b.mmr_evasion_candidate) return a.mmr_evasion_candidate ? -1 : 1;
+    if (a.distance_to_target !== b.distance_to_target) return a.distance_to_target - b.distance_to_target;
+    if (a.forward_position !== b.forward_position) return a.forward_position - b.forward_position;
+    return a.forward_change < b.forward_change ? -1 : a.forward_change > b.forward_change ? 1 : 0;
+  });
+  return helpers.slice(0, 4);
+}
+
 export function analyzePrimeSite({
   sequence,
   position,
@@ -435,6 +524,8 @@ export function analyzePrimeSite({
   rttOverhang = 10,
   maxNickDistance = 15,
   epegMotif = null,
+  frame = null,
+  codingStrand = "+",
 }) {
   const seq = normalizeDna(sequence);
   if (!Number.isInteger(position) || position < 1 || position > seq.length) {
@@ -447,6 +538,12 @@ export function analyzePrimeSite({
   if (epegMotif !== null && epegMotif !== undefined && !EPEG_MOTIFS[epegMotif]) {
     throw new Error(`Unknown epegMotif: ${epegMotif}`);
   }
+  if (frame !== null && frame !== undefined && ![0, 1, 2].includes(frame)) {
+    throw new Error("frame must be 0, 1, or 2");
+  }
+  if (codingStrand !== "+" && codingStrand !== "-") {
+    throw new Error("codingStrand must be '+' or '-'");
+  }
 
   const seqLen = seq.length;
   const rcSeq = reverseComplement(seq);
@@ -454,6 +551,10 @@ export function analyzePrimeSite({
     altClean === "" ? "deletion" :
     altClean.length > 1 ? "insertion_or_replacement" :
     ["AG", "GA", "CT", "TC"].includes(refBase + altClean) ? "transition" : "transversion";
+  const targetCodonImpact =
+    frame !== null && frame !== undefined && altClean.length === 1
+      ? (codonImpacts(seq, frame, { [position]: altClean }, codingStrand)[0] || null)
+      : null;
 
   const candidates = [];
   const strands = [
@@ -532,6 +633,20 @@ export function analyzePrimeSite({
           cand.epeg_linker_spacer_max_match = spMatch;
           cand.epeg_synthesis_caution = fullExt.length > 75;
         }
+        if (frame !== null && frame !== undefined) {
+          cand.silent_helper_mutations = findSilentHelperMutations({
+            seq,
+            position,
+            frame,
+            codingStrand,
+            strand,
+            nickRight,
+            rttEnd,
+            pamSeq,
+            pamPattern: preset.pam,
+            pamFwdSpan,
+          });
+        }
         candidates.push(cand);
       }
     }
@@ -555,6 +670,9 @@ export function analyzePrimeSite({
     ref_base: refBase,
     alt_base: altClean,
     edit_type: editType,
+    frame: frame ?? null,
+    coding_strand: codingStrand,
+    target_codon_impact: targetCodonImpact,
     candidates,
     summary: {
       total_candidates: candidates.length,
@@ -1257,6 +1375,8 @@ export function analyzeLocusPanel(loci, track = null) {
       id: loc.id,
       gene: loc.gene,
       label: loc.label,
+      species: loc.species || "Homo sapiens",
+      assembly: loc.assembly || "GRCh38",
       genomic_coordinate: `chr${loc.chromosome}:${loc.target_genomic_pos}`,
       default_mode: loc.default_mode,
       chemistry,
@@ -1276,5 +1396,220 @@ export function analyzeLocusPanel(loci, track = null) {
     track_filter: track,
     locus_count: rows.length,
     rows,
+  };
+}
+
+const SEQ_TIER_RANK = { strong: 0, pathway_level: 0, moderate: 1, weak: 2, not_applicable: 3 };
+const MODALITY_TIEBREAK = {
+  small_molecule_oligo: 0,
+  abe: 1,
+  cbe: 2,
+  adar_rna: 3,
+  crispri_epigenetic: 4,
+  cgbe_aybe: 5,
+  prime_editing: 6,
+};
+
+export function inferDefaultTissue(locus) {
+  const lid = locus?.id || "";
+  const repos = new Set(locus?.sibling_repos || []);
+  if (repos.has("rural-florida-agriculture") || repos.has("habitat-resource-sandbox")) return "plant_protoplast";
+  if (repos.has("reversible-iris-color-change")) return "iris_stroma";
+  if (["ar-promoter-tss", "dkk1-promoter-tss", "srd5a2-exon1-splice"].includes(lid)) return "dermal_papilla_hair";
+  if (["pcsk9-exon1-splice", "apoc3-ivs2-splice"].includes(lid)) return "liver";
+  if (lid === "kcnj13-c158g-a") return "retina_rpe";
+  if (["b2m-exon1-splice", "ciita-exon3-splice", "col7a1-c5047c-t", "hbg1-promoter-bcl11a"].includes(lid)) return "ex_vivo_cells";
+  if (repos.has("artificial-womb-models")) return "preimplantation_embryo";
+  return "ex_vivo_cells";
+}
+
+function buildStrategyOption(modId, seqTier, seqSummary, deliv) {
+  const topRoute = deliv.routes[0];
+  return {
+    modality: modId,
+    modality_name: deliv.inputs.modality_name,
+    payload_kb: deliv.inputs.payload_kb,
+    reversible: deliv.inputs.modality_reversible,
+    reversibility_conflict: deliv.reversibility_conflict,
+    reversibility_note: deliv.reversibility_note,
+    sequence_fit_tier: seqTier,
+    sequence_summary: seqSummary,
+    top_delivery_vehicle: topRoute.vehicle_id,
+    top_delivery_vehicle_name: topRoute.vehicle_name,
+    top_delivery_tier: topRoute.feasibility_tier,
+    fits_single_aav: deliv.summary.fits_single_aav,
+    cited_study_ids: [...topRoute.cited_study_ids],
+  };
+}
+
+export function recommendStrategy({
+  locus = null,
+  sequence = null,
+  position = null,
+  alt = null,
+  frame = null,
+  codingStrand = "+",
+  tssPosition = null,
+  geneStrand = "+",
+  tissue = null,
+  requireReversible = false,
+  epegMotif = "tevopreQ1",
+}) {
+  const seqVal = sequence ?? locus?.starting_sequence;
+  const posVal = position ?? locus?.position;
+  const altVal = alt ?? locus?.target_alt;
+  const frameVal = frame !== undefined && frame !== null ? frame : (locus?.frame ?? null);
+  const csVal = locus ? (locus.coding_strand || "+") : (codingStrand || "+");
+  const tssVal = tssPosition !== undefined && tssPosition !== null ? tssPosition : (locus?.tss_position ?? null);
+  const gsVal = locus ? (locus.gene_strand || "+") : (geneStrand || "+");
+  const tissueVal = tissue || (locus ? inferDefaultTissue(locus) : "ex_vivo_cells");
+  if (!DELIVERY_TISSUES[tissueVal]) throw new Error(`Unknown tissue: ${tissueVal}`);
+
+  const options = [];
+  const isSingleAlt = String(altVal || "").trim().length === 1;
+
+  if (isSingleAlt) {
+    const siteRep = analyzeSite({ sequence: seqVal, position: posVal, alt: altVal, frame: frameVal, codingStrand: csVal });
+    const chem = siteRep.chemistry;
+    const chemMap = { ABE: "abe", CBE: "cbe", CGBE: "cgbe_aybe" };
+    if (chemMap[chem]) {
+      const modId = chemMap[chem];
+      const totalC = siteRep.summary.total_candidates;
+      const zeroB = siteRep.summary.zero_bystander_candidates;
+      const cgbeM = siteRep.cgbe_motif;
+      let seqTier; let seqSummary;
+      if (totalC === 0) {
+        seqTier = "not_applicable";
+        seqSummary = `No PAM/window candidates found for ${chem}.`;
+      } else if (chem === "CGBE" && cgbeM && !cgbeM.favorable) {
+        seqTier = "moderate";
+        seqSummary = `${totalC} CGBE candidate(s), but motif ${cgbeM.triplet} is non-canonical (Prime Editing often gives higher C->G purity).`;
+      } else if (zeroB > 0) {
+        seqTier = "strong";
+        const mn = cgbeM ? ` (${cgbeM.motif_class} motif: ${cgbeM.recommended_editor})` : "";
+        seqSummary = `${totalC} ${chem} candidate(s) including ${zeroB} zero-bystander guide(s)${mn}.`;
+      } else {
+        seqTier = "moderate";
+        const mn = cgbeM ? ` (${cgbeM.motif_class} motif)` : "";
+        seqSummary = `${totalC} ${chem} candidate(s), all with >=1 window bystander${mn}; check bystander codon impact.`;
+      }
+      const deliv = compareDelivery({ modality: modId, tissue: tissueVal, requireReversible });
+      options.push(buildStrategyOption(modId, seqTier, seqSummary, deliv));
+    }
+  }
+
+  const primeRep = analyzePrimeSite({
+    sequence: seqVal,
+    position: posVal,
+    alt: altVal,
+    epegMotif,
+    frame: frameVal,
+    codingStrand: csVal,
+  });
+  const peTotal = primeRep.summary.total_candidates;
+  const peClean = primeRep.summary.warning_free_candidates;
+  const peTier = peTotal === 0 ? "not_applicable" : peClean > 0 ? "strong" : "moderate";
+  const peSummary =
+    peTotal === 0
+      ? "No pegRNA nicking sites found within default nick-to-edit distance."
+      : peClean > 0
+        ? `${peTotal} pegRNA candidate(s) (${peClean} warning-free; ${primeRep.summary.candidates_with_pe3_nicks} with PE3 nicks; edit_type=${primeRep.edit_type}).`
+        : `${peTotal} pegRNA candidate(s) with minor PBS-GC/5'-C/TTTT cautions (edit_type=${primeRep.edit_type}).`;
+  options.push(
+    buildStrategyOption(
+      "prime_editing",
+      peTier,
+      peSummary,
+      compareDelivery({ modality: "prime_editing", tissue: tissueVal, requireReversible })
+    )
+  );
+
+  const cleanSeq = String(seqVal || "").replace(/\s+/g, "").toUpperCase();
+  const refBase = cleanSeq[posVal - 1];
+  if (isSingleAlt && ((csVal === "+" && refBase === "A") || (csVal === "-" && refBase === "T"))) {
+    const adarRep = analyzeAdarRna({ sequence: seqVal, position: posVal, frame: frameVal, codingStrand: csVal, shieldBystanders: true });
+    const adarTier = adarRep.preference_tier === "favorable" ? "strong" : adarRep.preference_tier === "moderate" ? "moderate" : "weak";
+    const adarSummary = `Reversible mRNA A->I(G) triplet ${adarRep.triplet_context} (score ${adarRep.preference_score}, ${adarRep.preference_tier}); ${adarRep.bystander_count} duplex bystander(s) (${adarRep.shielded_bystander_positions.length} A-G shielded).`;
+    options.push(
+      buildStrategyOption(
+        "adar_rna",
+        adarTier,
+        adarSummary,
+        compareDelivery({ modality: "adar_rna", tissue: tissueVal, requireReversible })
+      )
+    );
+  }
+
+  if (tssVal !== null && tssVal !== undefined) {
+    const promRep = analyzePromoterCrispriA({ sequence: seqVal, tssPosition: tssVal, mode: "crispri", geneStrand: gsVal });
+    const pTot = promRep.summary.total_candidates;
+    const pPeak = promRep.summary.optimal_peak_candidates;
+    const pTier = pPeak > 0 ? "strong" : pTot > 0 ? "moderate" : "not_applicable";
+    const pSummary = `${pTot} CRISPRi promoter site(s) (${pPeak} in optimal +25..+75 bp peak, DNA sequence untouched).`;
+    options.push(
+      buildStrategyOption(
+        "crispri_epigenetic",
+        pTier,
+        pSummary,
+        compareDelivery({ modality: "crispri_epigenetic", tissue: tissueVal, requireReversible })
+      )
+    );
+  }
+
+  if (requireReversible || tissueVal === "iris_stroma" || tissueVal === "dermal_papilla_hair") {
+    options.push(
+      buildStrategyOption(
+        "small_molecule_oligo",
+        "pathway_level",
+        "Pathway-level reversible comparator (enzyme inhibitor / ASO / siRNA) avoiding PAM constraints and permanent DNA mosaicism.",
+        compareDelivery({ modality: "small_molecule_oligo", tissue: tissueVal, requireReversible })
+      )
+    );
+  }
+
+  options.sort((a, b) => {
+    const ra = a.reversibility_conflict ? 1 : 0;
+    const rb = b.reversibility_conflict ? 1 : 0;
+    if (ra !== rb) return ra - rb;
+    const da = DELIVERY_TIER_ORDER[a.top_delivery_tier];
+    const db = DELIVERY_TIER_ORDER[b.top_delivery_tier];
+    if (da !== db) return da - db;
+    const sa = SEQ_TIER_RANK[a.sequence_fit_tier];
+    const sb = SEQ_TIER_RANK[b.sequence_fit_tier];
+    if (sa !== sb) return sa - sb;
+    return MODALITY_TIEBREAK[a.modality] - MODALITY_TIEBREAK[b.modality];
+  });
+
+  const top = options[0];
+  let bottleneck;
+  if (top.reversibility_conflict) {
+    bottleneck = top.reversibility_note;
+  } else if (top.top_delivery_tier === "major_barrier" || top.top_delivery_tier === "incompatible") {
+    bottleneck = `Delivery barrier in ${DELIVERY_TISSUES[tissueVal].name}: ${DELIVERY_TISSUES[tissueVal].barrier_note}`;
+  } else if (top.sequence_fit_tier !== "strong" && top.sequence_fit_tier !== "pathway_level") {
+    bottleneck = `Sequence-level trade-off: ${top.sequence_summary}`;
+  } else {
+    bottleneck = `Verify genome-wide off-targets, cell-level intended-only denominators, and functional durability in ${DELIVERY_TISSUES[tissueVal].name}.`;
+  }
+
+  return {
+    schema_id: "baseevidence-strategy-triage/1",
+    in_silico_and_literature_only: true,
+    inputs: {
+      tissue: tissueVal,
+      tissue_name: DELIVERY_TISSUES[tissueVal].name,
+      require_reversible: Boolean(requireReversible),
+      position: posVal,
+      alt: altVal,
+      frame: frameVal,
+      coding_strand: csVal,
+      epeg_motif: epegMotif,
+    },
+    recommended_modality: top.modality,
+    recommended_modality_name: top.modality_name,
+    top_delivery_vehicle: top.top_delivery_vehicle,
+    top_delivery_tier: top.top_delivery_tier,
+    key_bottleneck: bottleneck,
+    ranked_options: options,
   };
 }

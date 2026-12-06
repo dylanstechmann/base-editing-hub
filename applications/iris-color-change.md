@@ -37,7 +37,14 @@ Human iris pigmentation depends primarily on the quantity and type of melanin (e
 
 ---
 
-## 4. Practical Takeaway for `reversible-iris-color-change`
+## 4. Verified GRCh38 Loci & Practical Takeaway for `reversible-iris-color-change`
 
 1. Keep **reversible small-molecule TYR inhibition** and **transient oligonucleotide/RNA knockdown (`TYR`/`OCA2` ASO, siRNA, or endogenous-ADAR RNA editing)** ahead of permanent DNA base editing whenever reversibility and uniform appearance are required.
-2. If exploring genetic/epigenetic mechanisms computationally, use `baseevidence analyze-site` to inspect PAM availability and bystander risks around `HERC2`/`OCA2`/`TYR` motifs, and keep the cell-coverage denominator (`intended_only_cells / target_cells`) explicit to model mosaicism/patchiness risk.
+2. Four curated GRCh38 pigmentation benchmark loci are wired into the CLI and Web Explorer: `herc2-rs12913832` (intron 86 enhancer), `oca2-rs1800407` (`-`-strand R419Q missense), `oca2-promoter-tss` (`-`-strand CRISPRi promoter window), and `tyr-c1205g-a` (R402Q):
+   ```sh
+   basehub recommend-strategy --locus herc2-rs12913832 --tissue iris_stroma --require-reversible
+   basehub analyze-promoter --locus oca2-promoter-tss --mode crispri
+   basehub compare-delivery --modality adar_rna --tissue iris_stroma --require-reversible
+   basehub simulate-mosaicism --delivery 0.35 --edit-prob 0.65 --purity 0.75 --ploidy 2
+   ```
+3. See [`../case-studies/EVLP_BANSKOTA_2022_REVIEW.md`](../case-studies/EVLP_BANSKOTA_2022_REVIEW.md) for why ~100–150 nm particles still face tissue-diffusion limits in dense stromal matrices compared with small molecules or synthetic oligos.

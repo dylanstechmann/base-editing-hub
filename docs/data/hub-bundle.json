@@ -41,6 +41,7 @@
         "ciita-exon3-splice",
         "idua-w402x-adar",
         "cftr-f508del-prime",
+        "fgfr3-g380r-cgbe",
         "lmna-c1824c-t",
         "col7a1-c5047c-t",
         "kcnj13-c158g-a"
@@ -60,6 +61,7 @@
       "featured_loci": [
         "hbb-e6v-rs334",
         "cftr-f508del-prime",
+        "fgfr3-g380r-cgbe",
         "hbg1-promoter-bcl11a"
       ],
       "id": "artificial-wombs-and-ivf",
@@ -72,7 +74,10 @@
     },
     {
       "doc_path": "applications/crops-and-habitats.md",
-      "featured_loci": [],
+      "featured_loci": [
+        "osals-p171-cbe",
+        "ossd1-exon1-splice"
+      ],
       "id": "crops-and-habitats",
       "key_question": "What did rice WGS off-target sequencing (Jin 2019) teach the entire base-editing field about CBE vs ABE Cas-independent SNVs?",
       "sibling_repos": [
@@ -83,9 +88,9 @@
       "verdict": "Clonal crop regeneration bypasses human delivery limits for compact/stress-tolerant traits, while remaining strictly separate from physical ECLSS power, water, and O2 conservation models."
     }
   ],
-  "assembly": "GRCh38",
+  "assembly": "GRCh38 + IRGSP-1.0",
   "counts": {
-    "loci": 18,
+    "loci": 21,
     "modality_supplement_studies": 8,
     "observations": 54,
     "plant_errata_records": 0,
@@ -181,12 +186,40 @@
         4,
         12
       ]
+    },
+    {
+      "cas_scaffold": "SpCas9",
+      "chemistries": [
+        "CGBE"
+      ],
+      "name": "spcas9_opti_cgbe",
+      "notes": "Optimized YE1/UNG C-to-G transversion base editor (OPTI-CGBE, Yuan et al., Nat Commun 2021; window 4-7, WCW/TCW/CCN motif-dependent).",
+      "pam": "NGG",
+      "protospacer_length": 20,
+      "window": [
+        4,
+        7
+      ]
+    },
+    {
+      "cas_scaffold": "SpG",
+      "chemistries": [
+        "CGBE"
+      ],
+      "name": "spg_opti_cgbe",
+      "notes": "Relaxed-PAM SpG/Cas9n-NG OPTI-CGBE variant recognizing NGN PAMs (window 4-7; Yuan et al., 2021).",
+      "pam": "NGN",
+      "protospacer_length": 20,
+      "window": [
+        4,
+        7
+      ]
     }
   ],
   "ensembl_release": 116,
   "in_silico_and_literature_only": true,
   "input_digests": {
-    "data/loci.json": "d68df7f1db5fe166cfca513043fbd065151a22cd337b2019cbd135b891041ca5",
+    "data/loci.json": "fbcf9d7334ae5d1ad9abefbf50dfc0167edfa5560f9554435966def1df7add36",
     "data/modalities_supplement.json": "54954335ad2003010edcbf017f4a7c6b59446c7482dd67daa0b4b735230b78aa",
     "data/outcomes.json": "aaca627e4df181ced100fe5d3fd7e775390abbb48f182131829234ea2323729f",
     "data/plant_addendum.json": "bffc1c0e10a1daa4ee3d374d4dacef9c87bcde2fa93da81ac6663b0994917880",
@@ -221,6 +254,7 @@
       "sibling_repos": [
         "reversible-iris-color-change"
       ],
+      "species": "Homo sapiens",
       "starting_allele_note": "GRCh38 reference allele 'A' (ancestral/brown-associated); editing A>G installs the derived blue-associated enhancer allele (or reverse G>A). Permanent DNA editing conflicts with reversible eye-color goals.",
       "starting_base": "A",
       "starting_sequence": "GTTCTTCATGGCTCTCTGTGTCTGATCCAAGAGGCGAGGCCAGTTTCATTTGAGCATTAAATGTCAAGTTCTGCACGCTATCATCATCAGGGGCCGAGGCTTCTCTTTGTTTTTAATTAAT",
@@ -257,6 +291,7 @@
       "sibling_repos": [
         "reversible-iris-color-change"
       ],
+      "species": "Homo sapiens",
       "starting_allele_note": "Variant allele 'A' (CAA, p.402Gln) installed onto GRCh38 reference flank so analyze-site models ABE correction A>G back to wild-type CGA (p.402Arg).",
       "starting_base": "A",
       "starting_sequence": "ACAATATGTTTCTTAGTCTGAATAACCTTTTCCTCTGCAGTATTTTTGAGCAGTGGCTCCAAAGGCACCGTCCTCTTCAAGAAGTTTATCCAGAAGCCAATGCACCCATTGGACATAACCG",
@@ -296,6 +331,7 @@
         "regen-workbench",
         "geroscience-compound-atlas"
       ],
+      "species": "Homo sapiens",
       "starting_allele_note": "Exact GRCh38 reference sequence; target pos 61 is the 'T' of the canonical GT splice donor immediately 3' of exon 1. ABE T>C (antisense A>G) disrupts splicing to lower PCSK9/LDL.",
       "starting_base": "T",
       "starting_sequence": "ACGGCCTGGCCGAAGCACCCGAGCACGGAACCACAGCCACCTTCCACCGCTGCGCCAAGGTGCGGGTGTAGGGATGGGAGGCCGGGGCGAACCCGCAGCCGGGACGGTGCGGTGCTGTTTC",
@@ -332,6 +368,7 @@
         "regen-workbench",
         "geroscience-compound-atlas"
       ],
+      "species": "Homo sapiens",
       "starting_allele_note": "Hutchinson-Gilford progeria pathogenic allele 'T' (GGT cryptic splice donor) installed onto GRCh38 flank so analyze-site models ABE correction T>C back to wild-type GGC (Koblan et al., 2021).",
       "starting_base": "T",
       "starting_sequence": "CGGGACCTGCGGGCAGCCTGCCGACAAGGCATCTGCCAGCGGCTCAGGAGCCCAGGTGGGTGGACCCATCTCCTCTGGCTCTTCTGCCTCCAGTGTCACGGTCACTCGCAGCTACCGCAGT",
@@ -366,6 +403,7 @@
       "sibling_repos": [
         "regen-workbench"
       ],
+      "species": "Homo sapiens",
       "starting_allele_note": "Exact GRCh38 reference sequence (HBG1 is on the '-' strand); forward-strand T>C installs the -113 A>G substitution inside the BCL11A-binding TGACCA motif to reactivate fetal hemoglobin (HbF).",
       "starting_base": "T",
       "starting_sequence": "GGCCCCTGGCCTCACTGGATACTCTAAGACTATTGGTCAAGTTTGCCTTGTCAAGGCTATTGGTCAAGGCAAGGCTGGCCAACCCATGGGTGGAGTTTAGCCAGGGACCGTTTCAGACAGA",
@@ -403,6 +441,7 @@
         "anagen",
         "regen-workbench"
       ],
+      "species": "Homo sapiens",
       "starting_allele_note": "Recurrent RDEB nonsense allele c.5047C>T ('A' on GRCh38 '+' strand; TGA stop on '-' coding strand) installed onto GRCh38 flank to model ABE A>G correction. The nearby '+'-strand 'A' at pos 56 (c.5052, chr3:48580581) is the exact silent Asn->Asn bystander reported by Sheriff et al. (2022).",
       "starting_base": "A",
       "starting_sequence": "AATTGGCTGGTTGGAGGGTTAAGGTTGGGGTGAGGAGTCATAGGCTGGGACTCACATTTCATCCATCCTCTCCAGGATCTCCCTGGTCTCCCTTTTCACCCACAGGCCCCCGAACTCCAGG",
@@ -439,6 +478,7 @@
       "sibling_repos": [
         "regen-workbench"
       ],
+      "species": "Homo sapiens",
       "starting_allele_note": "LCA16 nonsense allele c.158G>A ('T' on GRCh38 '+' strand; TAG stop on '-' coding strand) installed onto GRCh38 flank to model ABE T>C correction back to TGG (p.Trp53) as in Kabra et al. (2023).",
       "starting_base": "T",
       "starting_sequence": "ACTGCAAAGACAAGCCAGTGGACAACAAAAGAAGCAGAAAAGACCAACATCATCCAACGCTAGCGCATGTCCATTAGGATTCCCCAAGCATCTCGAAGATATGCAAGACCTCTTTGAGCGC",
@@ -476,6 +516,7 @@
         "artificial-womb-models",
         "regen-workbench"
       ],
+      "species": "Homo sapiens",
       "starting_allele_note": "Sickle-cell pathogenic allele c.20A>T ('A' on GRCh38 '+' strand; GTG Val on '-' coding strand) installed onto GRCh38 flank. Direct reversion A>T is a transversion outside classical ABE/CBE \u2014 demonstrating Prime Editing (whereas ABE A>G creates the benign Hb-Makassar GCG Ala variant).",
       "starting_base": "A",
       "starting_sequence": "TCACCACCAACTTCATCCACGTTCACCTTGCCCCACAGGGCAGTAACGGCAGACTTCTCCACAGGAGTCAGATGCACCATGGTGTCTGTTTGAGGTTGCTAGTGAACACAGTTGTGTCAGA",
@@ -509,6 +550,7 @@
       "sibling_repos": [
         "anagen"
       ],
+      "species": "Homo sapiens",
       "starting_allele_note": "Exact GRCh38 promoter window (-300 to +150 bp around canonical TSS at pos 301 on '+' strand) for reversible CRISPRi (dCas9-KRAB / CRISPRoff) silencing studies in dermal papilla cells.",
       "starting_base": "A",
       "starting_sequence": "AATTTGGTGAGTGCTGGCCTCCAGGAAATCTGGAGCCCTGGCGCCTAAACCTTGGTTTAGGAAAGCAGGAGCTATTCAGGAAGCAGGGGTCCTCCAGGGCTAGAGCTAGCCTCTCCTGCCCTCGCCCACGCTGCGCCAGCACTTGTTTCTCCAAAGCCACTAGGCAGGCGTTAGCGCGCGGTGAGGGGAGGGGAGAAAAGGAAAGGGGAGGGGAGGGAAAAGGAGGTGGGAAGGCAAGGAGGCCGGCCCGGTGGGGGCGGGACCCGACTCGCAAACTGTTGCATTTGCTCTCCACCTCCCAGCGCCCCCTCCGAGATCCCGGGGAGCCAGCTTGCTGGGAGAGCGGGACGGTCCGGAGCAAGCCCAGAGGCAGAGGAGGCGACAGAGGGAAAAAGGGCCGAGCTAGCCGCTCCAGTGCTGTACAGGAGCCGAAGGGACGCACCACGCCAGC",
@@ -542,6 +584,7 @@
       "sibling_repos": [
         "anagen"
       ],
+      "species": "Homo sapiens",
       "starting_allele_note": "Exact GRCh38 promoter window (-300 to +150 bp around canonical TSS at pos 301 on '+' strand) for reversible CRISPRi modulation of DHT-induced Wnt inhibitor DKK1.",
       "starting_base": "G",
       "starting_sequence": "CTGCCAGGCAAGGGCACCCAAGTTCCCAGAGTTCCTGCTGCCGCCTGCATTTATTAAAGTCGTCTGCTATAACGCTCGCTGGTAGCCTTCACCCCGAAGGTGAGCCGGGCCAGCCGAGCGACTAAGCAAGGGAGGGGCGGGGTGAAGAGTGTCAAAGGCCCCCCTTCATGTACACAAACACACCCCCTCCCAGCCCCTCCCAGCGCTTTGAAATCCCATCCCGGCTTTGTTGTCTCCCTCCCAAGGGGCCGGAATGCTCCGGGCCCGCGGTATAAAGGCAGCCGCGGTGGCGGTGGCGGCGCAGAGCTCTGTGCTCCCTGCAGTCAGGACTCTGGGACCGCAGGGGGCTCCCGGACCCTGACTCTGCAGCCGAACCGGCACGGTTTCGTGGGGACCCAGGCTTGCAAAGTGACGGTCATTTTCTCTTTCTTTCTCCCTCTTGAGTCCTTCT",
@@ -577,6 +620,7 @@
         "bioprinting-workbench",
         "regen-workbench"
       ],
+      "species": "Homo sapiens",
       "starting_allele_note": "Exact GRCh38 reference sequence; target pos 61 is the 'T' of the canonical GT splice donor immediately 3' of B2M exon 1. ABE T>C (antisense A>G) disrupts splicing to eliminate HLA class I without DSBs.",
       "starting_base": "T",
       "starting_sequence": "CTCCGTGGCCTTAGCTGTGCTCGCGCTACTCTCTCTTTCTGGCCTGGAGGCTATCCAGCGTGAGTCTCTCCTACCCTCCCGCTCTGGTCCTTCCTCTCCCGCTCTGCACCCTCTGTGGCCC",
@@ -612,6 +656,7 @@
         "bioprinting-workbench",
         "regen-workbench"
       ],
+      "species": "Homo sapiens",
       "starting_allele_note": "Exact GRCh38 reference sequence; target pos 61 is the 'T' of the canonical GT splice donor immediately 3' of CIITA exon 3. ABE T>C (antisense A>G) silences HLA class II transactivation cleanly in multiplex edits alongside B2M.",
       "starting_base": "T",
       "starting_sequence": "CAGGCTGTTGTGTGACATGGAAGGTGATGAAGAGACCAGGGAGGCTTATGCCAATATCGGTGAGGAAGCACCTGAGCCCAGAAAAGGACAATCAAGGGCAAGAGTTCTTTGCTGCCACTTG",
@@ -646,6 +691,7 @@
       "sibling_repos": [
         "anagen"
       ],
+      "species": "Homo sapiens",
       "starting_allele_note": "Exact GRCh38 reference sequence (SRD5A2 is on the '-' strand); forward-strand A>G converts the '-' coding-strand exon 1 GT splice donor to GC to disrupt local testosterone-to-DHT conversion.",
       "starting_base": "A",
       "starting_sequence": "CTCCTGGACGCCGGGAGCAGGGCAGTGCGCTGCACTGGGCGCCCGCAAGGGAAAAACGCTACCTGTGGAAGTAATGTAGGCAGAAGAGGCCCAGAAGTACCGTCCCAGGTGGCCCGAAGAG",
@@ -681,6 +727,7 @@
       "sibling_repos": [
         "reversible-iris-color-change"
       ],
+      "species": "Homo sapiens",
       "starting_allele_note": "Exact GRCh38 reference allele 'C' ('G' on '-' coding strand, CGG p.419Arg); CBE C>T installs the common green/hazel-associated missense allele CAG (p.419Gln). Contrasts permanent CBE editing against reversible ocular pigmentation approaches.",
       "starting_base": "C",
       "starting_sequence": "AAGGCAGAGAGGACGGCCGCGATGAGACAGAGCATGATGATCATGGCCCACACCCGTCCCCGGGAGAGCCGGTATGCCTGGCCACACACACACAGAGAGAGTACAAGCCAGAGTGAGCAGG",
@@ -718,6 +765,7 @@
         "geroscience-compound-atlas",
         "regen-workbench"
       ],
+      "species": "Homo sapiens",
       "starting_allele_note": "Exact GRCh38 reference sequence; target pos 61 is the 'G' of the canonical exon 2 GT splice donor. CBE G>A (antisense C>T) installs the naturally occurring cardioprotective rs138326449 loss-of-function splice variant lowering triglycerides.",
       "starting_base": "G",
       "starting_sequence": "GTGCCATGCAGCCCCGGGTACTCCTTGTTGTTGCCCTCCTGGCGCTCCTGGCCTCTGCCCGTAAGCACTTGGTGGGACTGGGCTGGGGGCAGGGTGGAGGCAACTTGGGGATCCCAGTCCC",
@@ -752,6 +800,7 @@
       "sibling_repos": [
         "regen-workbench"
       ],
+      "species": "Homo sapiens",
       "starting_allele_note": "Hurler syndrome (MPS-IH) pathogenic nonsense allele c.1205G>A ('A' on '+' coding strand, UAG stop codon) installed onto GRCh38 flank. Optimal 5'-UAG context (ADAR preference 1.0) serves as the canonical LEAPER reversible RNA-editing benchmark (Qu et al., 2019) as well as an ABE A>G correction site.",
       "starting_base": "A",
       "starting_sequence": "CTGGGCAACGACCCCACGCGGCGACGGCCCCCCCCCGCCCCGCAGATGAGGAGCAGCTCTAGGCCGAAGTGTCGCAGGCCGGGACCGTCCTGGACAGCAACCACACGGTGGGCGTCCTGGC",
@@ -787,6 +836,7 @@
         "artificial-womb-models",
         "regen-workbench"
       ],
+      "species": "Homo sapiens",
       "starting_allele_note": "Cystic fibrosis pathogenic 3-bp deletion c.1521_1523delCTT (p.Phe508del, rs113993960) installed onto GRCh38 flank (removing 'CTT' immediately 3' of anchor pos 61 'T'). Replacing anchor 'T' with 'TCTT' models a 3-bp Prime Editing insertion restoring wild-type ATCTTT (Ile507-Phe508) \u2014 outside single-base ABE/CBE chemistry.",
       "starting_base": "T",
       "starting_sequence": "GAATTTCATTCTGTTCTCAGTTTTCCTGGATTATGCCTGGCACCATTAAAGAAAATATCATTGGTGTTTCCTATGATGAATATAGATACAGAAGCGTCATCAAAGCATGCCAACTAGAAGA",
@@ -821,6 +871,7 @@
       "sibling_repos": [
         "reversible-iris-color-change"
       ],
+      "species": "Homo sapiens",
       "starting_allele_note": "Exact GRCh38 promoter window (-300 to +150 bp relative to '-' strand canonical TSS at pos 151, chr15:28099315) for modeling reversible CRISPRi / CRISPRoff transcriptional repression of OCA2 without permanent DNA sequence mutation.",
       "starting_base": "C",
       "starting_sequence": "CCCAGGCTAGTCTGGCTCCTCGCCTCCTTCCTCCCGACCGCGGAGCACGTGCACTTTACCTGCGCACTTGCAGATCTTTCTCCAGGAGTGAGTTTAAGGTCCGCACCTCCGCTCTGGATGGTGAGCGGAGCACAGCCTTCGAAGTAAGAACTCAGAGGGAGCTCGGCGCTCCCGCAGCGGGTCCCCCACCCAGGCACGCCCCCGGCCCGGCCCCGCCCACAGCACTCCCCACTCGGCCCCGCCCACAGTGCGGCCACGCCCGTAGCACGCCCCTCCCGGCCACGCCCACAAAGCTGCCCACATGGCCCCGCCCACAGCTCGCCCGCTCCGCACCCCCGGCCCCTCAGCTCCCCAGCCCCCGGCGGCGCGGGCTGAGAGCAGCTCCGTCTAAGGCCACGCCGCCCCGGCGTCCCCGACAGCGCTCTCCGCGGGGATAGTTTCCAGCTTTACC",
@@ -829,6 +880,119 @@
       "target_genomic_pos": 28099315,
       "transcript": "ENST00000354638",
       "tss_position": 151
+    },
+    {
+      "assembly": "GRCh38",
+      "catalog_study_ids": [
+        "prime-2019"
+      ],
+      "chromosome": "4",
+      "coding_strand": "+",
+      "default_mode": "base_editing",
+      "frame": 0,
+      "gene": "FGFR3",
+      "gene_strand": "+",
+      "genomic_end": 1804452,
+      "genomic_start": 1804332,
+      "grch38_reference_base": "G",
+      "grch38_reference_sequence": "GAGGAGGAGCTGGTGGAGGCTGACGAGGCGGGCAGTGTGTATGCAGGCATCCTCAGCTACGGGGTGGGCTTCTTCCTGTTCATCCTGGTGGTGGCGGCTGTGACGCTCTGCCGCCTGCGCA",
+      "grch38_sequence_sha256": "3b757f8d35592807c70e86856798f59635260185209d8dc449849bff9cfcbb7f",
+      "id": "fgfr3-g380r-cgbe",
+      "label": "FGFR3 c.1138G>C (p.Gly380Arg achondroplasia CGBE C>G)",
+      "position": 61,
+      "recommended_modalities": [
+        "cgbe",
+        "prime_editing"
+      ],
+      "sibling_repos": [
+        "artificial-womb-models",
+        "regen-workbench"
+      ],
+      "species": "Homo sapiens",
+      "starting_allele_note": "Achondroplasia transversion allele c.1138G>C (rs28931614, CGG p.380Arg) installed onto GRCh38 flank to model C->G CGBE correction back to wild-type GGG (p.380Gly). Target cytosine sits in a 5'-CCG-3' (CCN) motif preferred by hA3G-OPTI-CGBE (Yuan et al., 2021) alongside Prime Editing.",
+      "starting_base": "C",
+      "starting_sequence": "GAGGAGGAGCTGGTGGAGGCTGACGAGGCGGGCAGTGTGTATGCAGGCATCCTCAGCTACCGGGTGGGCTTCTTCCTGTTCATCCTGGTGGTGGCGGCTGTGACGCTCTGCCGCCTGCGCA",
+      "summary": "Canonical human C->G transversion correction target (FGFR3 G380R) benchmarking hA3G-OPTI-CGBE CCN motif targeting against Prime Editing.",
+      "target_alt": "G",
+      "target_genomic_pos": 1804392,
+      "transcript": "ENST00000440486",
+      "tss_position": null
+    },
+    {
+      "assembly": "IRGSP-1.0",
+      "catalog_study_ids": [
+        "plant-cbe-2017",
+        "plant-cbe-offtargets-2019"
+      ],
+      "chromosome": "2",
+      "coding_strand": "+",
+      "default_mode": "base_editing",
+      "frame": 0,
+      "gene": "OsALS",
+      "gene_strand": "+",
+      "genomic_end": 18236690,
+      "genomic_start": 18236570,
+      "grch38_reference_base": "C",
+      "grch38_reference_sequence": "TCCGCGCTCGCCGACGCGCTGCTCGACTCCGTCCCGATGGTCGCCATCACGGGCCAGGTCCCCCGCCGCATGATCGGCACCGACGCCTTCCAGGAGACGCCCATAGTCGAGGTCACCCGCT",
+      "grch38_sequence_sha256": "55ca94989c11a7740e77a525707e63f86f39f22f5a7f4bdcbac8f3e1ef85e561",
+      "id": "osals-p171-cbe",
+      "label": "OsALS p.Pro171Ser (rice IRGSP-1.0 herbicide-tolerance CBE)",
+      "position": 61,
+      "recommended_modalities": [
+        "cbe",
+        "prime_editing"
+      ],
+      "sibling_repos": [
+        "rural-florida-agriculture",
+        "habitat-resource-sandbox"
+      ],
+      "species": "Oryza sativa",
+      "starting_allele_note": "Exact Oryza sativa Japonica (IRGSP-1.0) OsALS Pro171 codon CCC; CBE C>T converts CCC(P) to TCC(S) (or P171F with pos+1 bystander), the canonical cereal herbicide-tolerance base-editing benchmark (cf. Zong et al., 2017).",
+      "starting_base": "C",
+      "starting_sequence": "TCCGCGCTCGCCGACGCGCTGCTCGACTCCGTCCCGATGGTCGCCATCACGGGCCAGGTCCCCCGCCGCATGATCGGCACCGACGCCTTCCAGGAGACGCCCATAGTCGAGGTCACCCGCT",
+      "summary": "Rice acetolactate synthase (OsALS Pro171) cytosine base-editing benchmark illustrating clonal crop protoplast/callus trait engineering.",
+      "target_alt": "T",
+      "target_genomic_pos": 18236630,
+      "transcript": "Os02t0510200-01",
+      "tss_position": null
+    },
+    {
+      "assembly": "IRGSP-1.0",
+      "catalog_study_ids": [
+        "plant-cbe-2017"
+      ],
+      "chromosome": "1",
+      "coding_strand": "+",
+      "default_mode": "base_editing",
+      "frame": null,
+      "gene": "OsSD1",
+      "gene_strand": "+",
+      "genomic_end": 38383084,
+      "genomic_start": 38382964,
+      "grch38_reference_base": "T",
+      "grch38_reference_sequence": "GCCCCCGTCGTCGCCGACTACTTCTCCAGCACCCTCGGCCCCGACTTCGCGCCAATGGGGTAATTAAAACGATGGTGGACGACATTGCATTTCAAATTCAAAACAAATTCAAAACACACCG",
+      "grch38_sequence_sha256": "7c0e721aafbc105373f07f2e878df5add15784da2486551b091e46f838e155c6",
+      "id": "ossd1-exon1-splice",
+      "label": "OsSD1 exon 1 splice donor (rice IRGSP-1.0 semi-dwarf ABE KO)",
+      "position": 61,
+      "recommended_modalities": [
+        "abe",
+        "cbe",
+        "prime_editing"
+      ],
+      "sibling_repos": [
+        "rural-florida-agriculture",
+        "habitat-resource-sandbox"
+      ],
+      "species": "Oryza sativa",
+      "starting_allele_note": "Exact Oryza sativa Japonica (IRGSP-1.0) OsSD1 (GA20ox2) exon 1 GT splice donor; ABE T>C (antisense A>G) disrupts splicing to produce the Green Revolution semi-dwarf compact canopy phenotype relevant to vertical hydroponic racks and closed habitats.",
+      "starting_base": "T",
+      "starting_sequence": "GCCCCCGTCGTCGCCGACTACTTCTCCAGCACCCTCGGCCCCGACTTCGCGCCAATGGGGTAATTAAAACGATGGTGGACGACATTGCATTTCAAATTCAAAACAAATTCAAAACACACCG",
+      "summary": "Rice Green Revolution gibberellin oxidase (OsSD1 / GA20ox2) splice-donor knockout benchmark for compact controlled-environment crop architecture.",
+      "target_alt": "C",
+      "target_genomic_pos": 38383024,
+      "transcript": "Os01t0883800-02",
+      "tss_position": null
     }
   ],
   "modalities": [

@@ -1,173 +1,254 @@
 {
-  "assembly": "GRCh38",
+  "assembly": "GRCh38 + IRGSP-1.0",
   "batch_endpoint": "https://rest.ensembl.org/sequence/region/human",
-  "batch_response_sha256": "4c5161e71bb7fd8d8e475f6152c088c32918900b254f9e5b9c3aa5615100b283",
+  "batch_response_sha256": "7978bead79b05b7958c2c53dafc6116d2cc8995a1909b0d1908f30678273cc04",
+  "batch_responses_by_species": {
+    "human": {
+      "endpoint": "https://rest.ensembl.org/sequence/region/human",
+      "region_count": 19,
+      "response_sha256": "7978bead79b05b7958c2c53dafc6116d2cc8995a1909b0d1908f30678273cc04"
+    },
+    "oryza_sativa": {
+      "endpoint": "https://rest.ensembl.org/sequence/region/oryza_sativa",
+      "region_count": 2,
+      "response_sha256": "61894cb217bd10d79512aa2914833ab5adf43205799c3c14be875abbdf3b370f"
+    }
+  },
   "ensembl_release": 116,
   "entries": [
     {
+      "assembly": "GRCh38",
       "ensembl_id": "chromosome:GRCh38:15:28120412:28120532:1",
       "grch38_sequence_sha256": "85d48a7657d7e1cc842ca8294ec9fff3210d4757922037db4a2b904880d75b52",
       "id": "herc2-rs12913832",
       "length": 121,
       "query": "15:28120412..28120532:1",
+      "species": "Homo sapiens",
       "url": "https://rest.ensembl.org/sequence/region/human/15:28120412..28120532:1?content-type=application/json",
       "verified_ref_base": "A"
     },
     {
+      "assembly": "GRCh38",
       "ensembl_id": "chromosome:GRCh38:11:89284733:89284853:1",
       "grch38_sequence_sha256": "1789f4e3d9727a1d5b0b88ec106ec26e9de49c8ca9d3544313e6654b85b12cee",
       "id": "tyr-c1205g-a",
       "length": 121,
       "query": "11:89284733..89284853:1",
+      "species": "Homo sapiens",
       "url": "https://rest.ensembl.org/sequence/region/human/11:89284733..89284853:1?content-type=application/json",
       "verified_ref_base": "G"
     },
     {
+      "assembly": "GRCh38",
       "ensembl_id": "chromosome:GRCh38:1:55039986:55040106:1",
       "grch38_sequence_sha256": "c9b39568364bd11b9af97d15e67693f501506c63e3af99db4aeaf046cf649f18",
       "id": "pcsk9-exon1-splice",
       "length": 121,
       "query": "1:55039986..55040106:1",
+      "species": "Homo sapiens",
       "url": "https://rest.ensembl.org/sequence/region/human/1:55039986..55040106:1?content-type=application/json",
       "verified_ref_base": "T"
     },
     {
+      "assembly": "GRCh38",
       "ensembl_id": "chromosome:GRCh38:1:156138553:156138673:1",
       "grch38_sequence_sha256": "37093576f278e3c805bc0683214bb5a0ce2e055a018113e8669ac0f31b432a9f",
       "id": "lmna-c1824c-t",
       "length": 121,
       "query": "1:156138553..156138673:1",
+      "species": "Homo sapiens",
       "url": "https://rest.ensembl.org/sequence/region/human/1:156138553..156138673:1?content-type=application/json",
       "verified_ref_base": "C"
     },
     {
+      "assembly": "GRCh38",
       "ensembl_id": "chromosome:GRCh38:11:5249910:5250030:1",
       "grch38_sequence_sha256": "60d51218251425bf5aa3c8cfc05eeae46d851f9f3f64ae971100b64c159816f7",
       "id": "hbg1-promoter-bcl11a",
       "length": 121,
       "query": "11:5249910..5250030:1",
+      "species": "Homo sapiens",
       "url": "https://rest.ensembl.org/sequence/region/human/11:5249910..5250030:1?content-type=application/json",
       "verified_ref_base": "T"
     },
     {
+      "assembly": "GRCh38",
       "ensembl_id": "chromosome:GRCh38:3:48580526:48580646:1",
       "grch38_sequence_sha256": "30c715e84fb39cf85006f96ffebeec59fa3874db86f98a9cce58ef31a2b83b1e",
       "id": "col7a1-c5047c-t",
       "length": 121,
       "query": "3:48580526..48580646:1",
+      "species": "Homo sapiens",
       "url": "https://rest.ensembl.org/sequence/region/human/3:48580526..48580646:1?content-type=application/json",
       "verified_ref_base": "G"
     },
     {
+      "assembly": "GRCh38",
       "ensembl_id": "chromosome:GRCh38:2:232771145:232771265:1",
       "grch38_sequence_sha256": "92e9f11a8c41381d6a0d6a7568925cbf0af75671a2b9dca05992292656d325f3",
       "id": "kcnj13-c158g-a",
       "length": 121,
       "query": "2:232771145..232771265:1",
+      "species": "Homo sapiens",
       "url": "https://rest.ensembl.org/sequence/region/human/2:232771145..232771265:1?content-type=application/json",
       "verified_ref_base": "C"
     },
     {
+      "assembly": "GRCh38",
       "ensembl_id": "chromosome:GRCh38:11:5226942:5227062:1",
       "grch38_sequence_sha256": "b9b3039bb5935104315e0f0878b66a46447226d7b1b7bb36ecf6fedd21edc511",
       "id": "hbb-e6v-rs334",
       "length": 121,
       "query": "11:5226942..5227062:1",
+      "species": "Homo sapiens",
       "url": "https://rest.ensembl.org/sequence/region/human/11:5226942..5227062:1?content-type=application/json",
       "verified_ref_base": "T"
     },
     {
+      "assembly": "GRCh38",
       "ensembl_id": "chromosome:GRCh38:X:67543721:67544171:1",
       "grch38_sequence_sha256": "d77eef39427b8c4ae43f983b016df5ce6806ee521840f38ce6a737380c66725e",
       "id": "ar-promoter-tss",
       "length": 451,
       "query": "X:67543721..67544171:1",
+      "species": "Homo sapiens",
       "url": "https://rest.ensembl.org/sequence/region/human/X:67543721..67544171:1?content-type=application/json",
       "verified_ref_base": "A"
     },
     {
+      "assembly": "GRCh38",
       "ensembl_id": "chromosome:GRCh38:10:52313981:52314431:1",
       "grch38_sequence_sha256": "ee1d52c93f1f67aa128af64efaa8364bdf20e1247d6957cacf9944bbe3da56ef",
       "id": "dkk1-promoter-tss",
       "length": 451,
       "query": "10:52313981..52314431:1",
+      "species": "Homo sapiens",
       "url": "https://rest.ensembl.org/sequence/region/human/10:52313981..52314431:1?content-type=application/json",
       "verified_ref_base": "G"
     },
     {
+      "assembly": "GRCh38",
       "ensembl_id": "chromosome:GRCh38:15:44711555:44711675:1",
       "grch38_sequence_sha256": "06e5173c28cd3674d851b753d8b241e2c4342560db14b3921836341df5858eab",
       "id": "b2m-exon1-splice",
       "length": 121,
       "query": "15:44711555..44711675:1",
+      "species": "Homo sapiens",
       "url": "https://rest.ensembl.org/sequence/region/human/15:44711555..44711675:1?content-type=application/json",
       "verified_ref_base": "T"
     },
     {
+      "assembly": "GRCh38",
       "ensembl_id": "chromosome:GRCh38:16:10895706:10895826:1",
       "grch38_sequence_sha256": "071dbd8c01fc058083508f982af87d66d90b4e345b736c6b608a74d7a89ea608",
       "id": "ciita-exon3-splice",
       "length": 121,
       "query": "16:10895706..10895826:1",
+      "species": "Homo sapiens",
       "url": "https://rest.ensembl.org/sequence/region/human/16:10895706..10895826:1?content-type=application/json",
       "verified_ref_base": "T"
     },
     {
+      "assembly": "GRCh38",
       "ensembl_id": "chromosome:GRCh38:2:31580558:31580678:1",
       "grch38_sequence_sha256": "efce7c778e93ebbedb2c9fe3f6144c91325065f46789af90f3f5b6318b9e408b",
       "id": "srd5a2-exon1-splice",
       "length": 121,
       "query": "2:31580558..31580678:1",
+      "species": "Homo sapiens",
       "url": "https://rest.ensembl.org/sequence/region/human/2:31580558..31580678:1?content-type=application/json",
       "verified_ref_base": "A"
     },
     {
+      "assembly": "GRCh38",
       "ensembl_id": "chromosome:GRCh38:15:27985112:27985232:1",
       "grch38_sequence_sha256": "77f38789b83901b98514d022dc706e9a8c1b7bfe77f2b521fa412fc18896a2ea",
       "id": "oca2-rs1800407",
       "length": 121,
       "query": "15:27985112..27985232:1",
+      "species": "Homo sapiens",
       "url": "https://rest.ensembl.org/sequence/region/human/15:27985112..27985232:1?content-type=application/json",
       "verified_ref_base": "C"
     },
     {
+      "assembly": "GRCh38",
       "ensembl_id": "chromosome:GRCh38:11:116830578:116830698:1",
       "grch38_sequence_sha256": "7c58c5b7b2ef1721bcb4761386e440adad0f75cc2a9250cae2c353a13ac8bd31",
       "id": "apoc3-ivs2-splice",
       "length": 121,
       "query": "11:116830578..116830698:1",
+      "species": "Homo sapiens",
       "url": "https://rest.ensembl.org/sequence/region/human/11:116830578..116830698:1?content-type=application/json",
       "verified_ref_base": "G"
     },
     {
+      "assembly": "GRCh38",
       "ensembl_id": "chromosome:GRCh38:4:1002687:1002807:1",
       "grch38_sequence_sha256": "29b871ae4dbbaf3714e9b0494a4a0d12f251d6fdb0a95556ac8891eb09975f53",
       "id": "idua-w402x-adar",
       "length": 121,
       "query": "4:1002687..1002807:1",
+      "species": "Homo sapiens",
       "url": "https://rest.ensembl.org/sequence/region/human/4:1002687..1002807:1?content-type=application/json",
       "verified_ref_base": "G"
     },
     {
+      "assembly": "GRCh38",
       "ensembl_id": "chromosome:GRCh38:7:117559531:117559654:1",
       "grch38_sequence_sha256": "e5d13426cc82ab9fe99ff34712cb4367453ff255f181efd3b0f1ca9ff279ad6c",
       "id": "cftr-f508del-prime",
       "length": 124,
       "query": "7:117559531..117559654:1",
+      "species": "Homo sapiens",
       "url": "https://rest.ensembl.org/sequence/region/human/7:117559531..117559654:1?content-type=application/json",
       "verified_ref_base": "T"
     },
     {
+      "assembly": "GRCh38",
       "ensembl_id": "chromosome:GRCh38:15:28099165:28099615:1",
       "grch38_sequence_sha256": "b1f452de0a7b9ded93d5d3c9966d9d883feb07692ba28f8f3b794e7f6597dcd9",
       "id": "oca2-promoter-tss",
       "length": 451,
       "query": "15:28099165..28099615:1",
+      "species": "Homo sapiens",
       "url": "https://rest.ensembl.org/sequence/region/human/15:28099165..28099615:1?content-type=application/json",
       "verified_ref_base": "C"
+    },
+    {
+      "assembly": "GRCh38",
+      "ensembl_id": "chromosome:GRCh38:4:1804332:1804452:1",
+      "grch38_sequence_sha256": "3b757f8d35592807c70e86856798f59635260185209d8dc449849bff9cfcbb7f",
+      "id": "fgfr3-g380r-cgbe",
+      "length": 121,
+      "query": "4:1804332..1804452:1",
+      "species": "Homo sapiens",
+      "url": "https://rest.ensembl.org/sequence/region/human/4:1804332..1804452:1?content-type=application/json",
+      "verified_ref_base": "G"
+    },
+    {
+      "assembly": "IRGSP-1.0",
+      "ensembl_id": "chromosome:IRGSP-1.0:2:18236570:18236690:1",
+      "grch38_sequence_sha256": "55ca94989c11a7740e77a525707e63f86f39f22f5a7f4bdcbac8f3e1ef85e561",
+      "id": "osals-p171-cbe",
+      "length": 121,
+      "query": "2:18236570..18236690:1",
+      "species": "Oryza sativa",
+      "url": "https://rest.ensembl.org/sequence/region/oryza_sativa/2:18236570..18236690:1?content-type=application/json",
+      "verified_ref_base": "C"
+    },
+    {
+      "assembly": "IRGSP-1.0",
+      "ensembl_id": "chromosome:IRGSP-1.0:1:38382964:38383084:1",
+      "grch38_sequence_sha256": "7c0e721aafbc105373f07f2e878df5add15784da2486551b091e46f838e155c6",
+      "id": "ossd1-exon1-splice",
+      "length": 121,
+      "query": "1:38382964..38383084:1",
+      "species": "Oryza sativa",
+      "url": "https://rest.ensembl.org/sequence/region/oryza_sativa/1:38382964..38383084:1?content-type=application/json",
+      "verified_ref_base": "T"
     }
   ],
-  "retrieved_at_utc": "2026-12-06T08:30:41Z",
+  "retrieved_at_utc": "2026-12-06T08:50:10Z",
   "schema_id": "baseevidence-loci-provenance/1",
   "source": "Ensembl REST API (rest.ensembl.org)"
 }

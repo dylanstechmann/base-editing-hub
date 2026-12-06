@@ -121,6 +121,26 @@ EDITOR_PRESETS: dict[str, EditorPreset] = {
         chemistries=("ABE", "CBE"),
         notes="Compact SaCas9 scaffold (21 nt protospacer, NNGRRT PAM, broader activity window 4-12).",
     ),
+    "spcas9_opti_cgbe": EditorPreset(
+        name="spcas9_opti_cgbe",
+        cas_scaffold="SpCas9",
+        pam="NGG",
+        protospacer_length=20,
+        window_start=4,
+        window_end=7,
+        chemistries=("CGBE",),
+        notes="Optimized YE1/UNG C-to-G transversion base editor (OPTI-CGBE, Yuan et al., Nat Commun 2021; window 4-7, WCW/TCW/CCN motif-dependent).",
+    ),
+    "spg_opti_cgbe": EditorPreset(
+        name="spg_opti_cgbe",
+        cas_scaffold="SpG",
+        pam="NGN",
+        protospacer_length=20,
+        window_start=4,
+        window_end=7,
+        chemistries=("CGBE",),
+        notes="Relaxed-PAM SpG/Cas9n-NG OPTI-CGBE variant recognizing NGN PAMs (window 4-7; Yuan et al., 2021).",
+    ),
 }
 
 SCHEMA_ID = "baseevidence-site-analysis/1"
@@ -227,6 +247,35 @@ def _codon_impact(sequence: str, frame: int, edits: dict[int, str], coding_stran
     return impacts
 
 
+def _cgbe_motif_info(scan_seq: str, target_idx: int) -> dict[str, Any]:
+    """Classify flanking trinucleotide motif around a target cytosine for CGBE sequence-context rules (Yuan et al., 2021)."""
+    up = scan_seq[target_idx - 1] if target_idx > 0 else "-"
+    down = scan_seq[target_idx + 1] if target_idx + 1 < len(scan_seq) else "-"
+    triplet = f"{up}C{down}"
+    if up == "T" and down in ("A", "T"):
+        motif_class = "TCW"
+        favorable = True
+        rec = "eOPTI-CGBE / cOPTI-CGBE / eA3A-OPTI-CGBE (favorable TCW motif)"
+    elif up in ("A", "T") and down in ("A", "T"):
+        motif_class = "WCW"
+        favorable = True
+        rec = "eOPTI-CGBE / cOPTI-CGBE (favorable WCW motif)"
+    elif up == "C" and down in ("A", "C", "G", "T"):
+        motif_class = "CCN"
+        favorable = True
+        rec = "hA3G-OPTI-CGBE (favorable CCN motif)"
+    else:
+        motif_class = "other"
+        favorable = False
+        rec = "Non-canonical CGBE motif — Prime Editing often preferred for higher C->G purity"
+    return {
+        "triplet": triplet,
+        "motif_class": motif_class,
+        "favorable": favorable,
+        "recommended_editor": rec,
+    }
+
+
 def _classify_edit(ref: str, alt: str) -> tuple[str, str | None, str | None, str | None, list[str]]:
     """Return (chemistry, required_strand, deaminated_base, deaminated_to, recommended_modalities)."""
     if ref == alt:
@@ -239,10 +288,12 @@ def _classify_edit(ref: str, alt: str) -> tuple[str, str | None, str | None, str
         return "CBE", "+", "C", "T", ["cbe", "prime_editing"]
     if (ref, alt) == ("G", "A"):
         return "CBE", "-", "C", "T", ["cbe", "prime_editing"]
+    if (ref, alt) == ("C", "G"):
+        return "CGBE", "+", "C", "G", ["cgbe", "prime_editing"]
+    if (ref, alt) == ("G", "C"):
+        return "CGBE", "-", "C", "G", ["cgbe", "prime_editing"]
     modalities = ["prime_editing"]
-    if (ref, alt) in {("C", "G"), ("G", "C")}:
-        modalities.append("cgbe")
-    elif (ref, alt) in {("A", "C"), ("A", "T"), ("T", "G"), ("T", "A")}:
+    if (ref, alt) in {("A", "C"), ("A", "T"), ("T", "G"), ("T", "A")}:
         modalities.append("aybe")
     return "transversion", None, None, None, modalities
 
@@ -289,11 +340,14 @@ def analyze_site(
 
     candidates: list[dict[str, Any]] = []
     editors_checked: list[str] = []
+    cgbe_motif: dict[str, Any] | None = None
 
     if required_strand is not None and deam_from is not None and deam_to is not None:
         seq_len = len(seq)
         scan_seq = seq if required_strand == "+" else reverse_complement(seq)
         target_idx = (position - 1) if required_strand == "+" else (seq_len - position)
+        if chemistry == "CGBE":
+            cgbe_motif = _cgbe_motif_info(scan_seq, target_idx)
 
         for name in selected_names:
             preset = EDITOR_PRESETS[name]
@@ -362,6 +416,8 @@ def analyze_site(
                 }
                 if frame is not None:
                     cand["combined_window_codon_impacts"] = _codon_impact(seq, frame, combined_edits, coding_strand=coding_strand)
+                if cgbe_motif is not None:
+                    cand["cgbe_motif"] = cgbe_motif
                 candidates.append(cand)
 
         candidates.sort(
@@ -387,6 +443,7 @@ def analyze_site(
         "recommended_modalities": modalities,
         "frame": frame,
         "coding_strand": coding_strand,
+        "cgbe_motif": cgbe_motif,
         "target_codon_impact": target_codon_impact,
         "editors_checked": editors_checked,
         "candidates": candidates,
@@ -469,6 +526,8 @@ def analyze_locus_panel(path: str | Path | None = None, *, track: str | None = N
             {
                 "id": loc["id"],
                 "gene": loc["gene"],
+                "species": loc.get("species", "Homo sapiens"),
+                "assembly": loc.get("assembly", "GRCh38"),
                 "genomic_coordinate": f"chr{loc['chromosome']}:{loc['target_genomic_pos']}",
                 "default_mode": loc["default_mode"],
                 "chemistry": chemistry,

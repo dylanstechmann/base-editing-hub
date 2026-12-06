@@ -13,7 +13,7 @@
     } catch (_) {}
   </script>
   <title>Base Editing Hub — CRISPR, Base/Prime/RNA Editing Workbench &amp; Evidence Atlas</title>
-  <meta name="description" content="Personal hobby &amp; learning CRISPR and base-editing workbench: GRCh38 PAM/window/bystander analysis, Prime pegRNA, reversible ADAR/CRISPRi, diploid mosaicism simulator, and 23-study evidence catalog." />
+  <meta name="description" content="Personal hobby &amp; learning CRISPR and base-editing workbench: GRCh38/IRGSP-1.0 PAM/window/bystander &amp; OPTI-CGBE analysis, Prime pegRNA/epegRNA + silent helpers, reversible ADAR/CRISPRi, unified strategy triage, mosaicism/multiplex simulators, and 23+8 evidence catalog." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230c141d'/%3E%3Cpath d='M18 16c10 8 18 24 28 32M46 16c-10 8-18 24-28 32' stroke='%2334d399' stroke-width='4.5' stroke-linecap='round' fill='none'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23fbbf24'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -47,7 +47,7 @@
   <main id="main-content" class="page-shell">
     <section class="hero-strip" aria-label="Workbench overview">
       <div class="hero-copy">
-        <p class="hero-kicker">GRCh38 Ensembl Release <span id="hero-ensembl">—</span> · Pure-Stdlib Python ↔ Browser JS Parity</p>
+        <p class="hero-kicker">GRCh38 + IRGSP-1.0 Ensembl Release <span id="hero-ensembl">—</span> · Pure-Stdlib Python ↔ Browser JS Parity</p>
         <h2 class="hero-heading">Inspect sequence windows, modality trade-offs, tissue mosaicism, and primary editing evidence in one place.</h2>
         <p class="hero-sub">
           Personal hobby and learning project developed with AI assistance. All sequence scans, pegRNA/ADAR/CRISPRi models, and mosaicism plots are strictly in-silico research tools — not wet-lab or clinical protocols.
@@ -55,8 +55,8 @@
       </div>
       <dl class="hero-stats" aria-label="Catalog summary counts">
         <div class="stat-pill">
-          <dt>Verified GRCh38 Loci</dt>
-          <dd id="stat-loci">18</dd>
+          <dt>Verified Ensembl Loci</dt>
+          <dd id="stat-loci">21</dd>
         </div>
         <div class="stat-pill">
           <dt>Primary Studies</dt>
@@ -88,7 +88,7 @@
           4. Evidence Catalog (23 + 8)
         </button>
         <button type="button" role="tab" id="tab-applications" aria-selected="false" tabindex="-1" data-panel="panel-applications" data-tab-key="applications">
-          5. Sibling Apps &amp; 18-Locus Panel
+          5. Sibling Apps &amp; 21-Locus Panel
         </button>
       </div>
 
@@ -98,14 +98,14 @@
           <div class="workbench-controls card">
             <div class="control-row">
               <div class="field grow-2">
-                <label for="locus-select">Curated GRCh38 Benchmark Locus</label>
+                <label for="locus-select">Curated Ensembl Benchmark Locus (19 GRCh38 + 2 IRGSP-1.0)</label>
                 <select id="locus-select"></select>
               </div>
               <div class="field grow-1">
                 <label for="mode-select">Analysis Modality</label>
                 <select id="mode-select">
-                  <option value="base_editing">DNA Base Editing (ABE / CBE)</option>
-                  <option value="prime_editing">Prime Editing (pegRNA PBS/RTT + PE3)</option>
+                  <option value="base_editing">DNA Base Editing (ABE / CBE / CGBE)</option>
+                  <option value="prime_editing">Prime Editing (epegRNA + Silent Helpers + PE3)</option>
                   <option value="adar_rna">Reversible ADAR RNA (A→I / G)</option>
                   <option value="crispri">Reversible CRISPRi (dCas9-KRAB TSS)</option>
                   <option value="crispra">Reversible CRISPRa (dCas9-VP64 TSS)</option>
@@ -187,6 +187,34 @@
 
           <div id="workbench-error" class="alert-error" role="alert" hidden></div>
 
+          <div class="card strategy-triage-card" aria-label="Unified strategy triage">
+            <div class="stage-header">
+              <div>
+                <h3 class="card-title">Unified Strategy Triage</h3>
+                <p class="muted-note">Ranks ABE/CBE/CGBE, Prime (epegRNA), ADAR, CRISPRi, and pathway pharmacology by sequence feasibility, reversibility, and tissue delivery barriers.</p>
+              </div>
+              <div class="action-bar">
+                <button type="button" id="strat-copy-cli" class="subtle-btn">Copy CLI</button>
+                <button type="button" id="strat-export-json" class="subtle-btn">Export JSON</button>
+              </div>
+            </div>
+            <div class="control-row compact-fields">
+              <div class="field grow-2">
+                <label for="strat-tissue">Target Tissue / Context</label>
+                <select id="strat-tissue"></select>
+              </div>
+              <div class="field">
+                <label for="strat-rev">Reversibility Constraint</label>
+                <label class="chip-label" style="padding: 6px 0;">
+                  <input type="checkbox" id="strat-rev" />
+                  <span>Require reversible (DNA untouched)</span>
+                </label>
+              </div>
+            </div>
+            <div id="strat-summary" class="strategy-callout" aria-live="polite"></div>
+            <div id="strat-options" class="strat-pill-grid"></div>
+          </div>
+
           <div class="sequence-stage card">
             <div class="stage-header">
               <div>
@@ -211,6 +239,7 @@
                 <div class="action-bar">
                   <span id="results-badge" class="badge"></span>
                   <button type="button" id="wb-copy-cli" class="subtle-btn">Copy CLI</button>
+                  <button type="button" id="wb-export-csv" class="subtle-btn">Export CSV</button>
                   <button type="button" id="wb-export-json" class="subtle-btn">Export JSON</button>
                 </div>
               </div>
@@ -222,7 +251,7 @@
               <div class="stage-header">
                 <div>
                   <h3 class="card-title">Local Off-Target Mismatch Check</h3>
-                  <p class="muted-note">Scans the active protospacer against all 18 curated GRCh38 benchmark windows (or pasted DNA) for PAM-matched sites within ≤4 mismatches. Local check only — not whole-genome Cas-OFFinder.</p>
+                  <p class="muted-note">Scans the active protospacer against all 21 curated Ensembl benchmark windows (or pasted DNA) for PAM-matched sites within ≤4 mismatches. Local check only — not whole-genome Cas-OFFinder.</p>
                 </div>
               </div>
               <div class="control-row compact-fields">
@@ -241,7 +270,7 @@
               </div>
               <div class="field">
                 <label for="ot-custom-ref">Optional extra DNA reference to include (plain ACGT)</label>
-                <textarea id="ot-custom-ref" rows="2" placeholder="Leave blank to scan the 18 curated GRCh38 loci..." spellcheck="false"></textarea>
+                <textarea id="ot-custom-ref" rows="2" placeholder="Leave blank to scan the 21 curated Ensembl loci..." spellcheck="false"></textarea>
               </div>
               <button type="button" id="ot-run-btn" class="primary-btn">Run Local Mismatch Scan</button>
               <div id="ot-results" class="ot-results"></div>
@@ -543,7 +572,7 @@
           <div class="intro-callout card">
             <h3 class="card-title">How Sibling Workspace Repositories Use <code>base-editing-hub</code></h3>
             <p class="muted-note">
-              Each application card below links to the full domain bridge doc in <code>applications/</code> and lets you load its verified GRCh38 benchmark loci straight into the Sequence Workbench.
+              Each application card below links to the full domain bridge doc in <code>applications/</code> and lets you load its verified GRCh38 or rice IRGSP-1.0 benchmark loci straight into the Sequence Workbench.
             </p>
           </div>
           <div id="application-cards" class="app-grid"></div>
@@ -552,27 +581,35 @@
             <div style="padding: 16px 20px 10px;">
               <div class="stage-header" style="margin-bottom: 10px;">
                 <div>
-                  <h3 class="card-title">18-Locus GRCh38 Benchmark Panel Comparison</h3>
-                  <p class="muted-note">Live client-side equivalent of <code>basehub compare-panel</code>. Click any locus to open it directly in the Sequence Workbench.</p>
+                  <h3 class="card-title">21-Locus Ensembl Benchmark Panel Comparison</h3>
+                  <p class="muted-note">Live client-side equivalent of <code>basehub compare-panel</code> across 19 GRCh38 human + 2 IRGSP-1.0 rice loci. Click any locus to open it directly in the Sequence Workbench.</p>
                 </div>
-                <div class="field" style="flex: 0 1 240px;">
-                  <label for="panel-track-filter">Filter by Sibling Track</label>
-                  <select id="panel-track-filter">
-                    <option value="">All 18 GRCh38 loci</option>
-                    <option value="reversible-iris-color-change">reversible-iris-color-change</option>
-                    <option value="anagen">anagen</option>
-                    <option value="regen-workbench">regen-workbench</option>
-                    <option value="bioprinting-workbench">bioprinting-workbench</option>
-                    <option value="geroscience-compound-atlas">geroscience-compound-atlas</option>
-                    <option value="artificial-womb-models">artificial-womb-models</option>
-                  </select>
+                <div class="panel-header-controls">
+                  <div class="field" style="flex: 1 1 220px;">
+                    <label for="panel-track-filter">Filter by Sibling Track</label>
+                    <select id="panel-track-filter">
+                      <option value="">All 21 Ensembl loci</option>
+                      <option value="reversible-iris-color-change">reversible-iris-color-change</option>
+                      <option value="anagen">anagen</option>
+                      <option value="regen-workbench">regen-workbench</option>
+                      <option value="bioprinting-workbench">bioprinting-workbench</option>
+                      <option value="geroscience-compound-atlas">geroscience-compound-atlas</option>
+                      <option value="artificial-womb-models">artificial-womb-models</option>
+                      <option value="rural-florida-agriculture">rural-florida-agriculture</option>
+                      <option value="habitat-resource-sandbox">habitat-resource-sandbox</option>
+                    </select>
+                  </div>
+                  <div class="action-bar" style="align-self: flex-end;">
+                    <button type="button" id="panel-copy-cli" class="subtle-btn">Copy CLI</button>
+                    <button type="button" id="panel-export-csv" class="subtle-btn">Export CSV</button>
+                  </div>
                 </div>
               </div>
             </div>
             <div tabindex="0" role="region" aria-labelledby="panel-table-caption" class="table-wrapper">
               <table id="panel-table" class="panel-compare-table">
                 <caption id="panel-table-caption">
-                  Cross-Modality In-Silico Benchmark Summary (<span id="panel-match-count">18</span> GRCh38 loci)
+                  Cross-Modality In-Silico Benchmark Summary (<span id="panel-match-count">21</span> Ensembl loci)
                 </caption>
                 <thead>
                   <tr>
@@ -595,7 +632,7 @@
   <footer class="site-footer">
     <p>
       <strong>Base Editing Hub</strong> — Personal hobby and learning project developed with AI assistance.
-      Primary papers, Ensembl GRCh38 sequences, and SHA-256 provenance receipts credited in
+      Primary papers, Ensembl GRCh38/IRGSP-1.0 sequences, and SHA-256 provenance receipts credited in
       <a href="https://github.com/dylanstechmann/base-editing-hub/blob/main/README.md" target="_blank" rel="noopener noreferrer">README.md</a>.
       Software checks and in-silico analyses are not laboratory replication or clinical guidance.
     </p>

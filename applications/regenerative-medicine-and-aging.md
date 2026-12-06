@@ -42,6 +42,18 @@ Connects directly to `bioprinting-workbench`'s [`GENOME_RESTORE.md`](https://git
 
 ## 2. Key Open Bottlenecks Across Regeneration & Aging
 
-1. **Extrahepatic in vivo delivery:** LNPs excel in liver hepatocytes (`PCSK9`), but reaching adult brain, heart, muscle, kidney, bone marrow, and skin stem-cell niches safely at high cell coverage (`reached_cells / target_cells`) remains the primary barrier.
-2. **Clonal & long-term safety:** Multi-year follow-up on Cas-independent DNA SNVs, bystander products, rare nick-induced structural variants, and vector integration (`PROGERIA_REVIEW.md`, `MACAQUE_REVIEW.md`, `VERVE-102`, `BEACON`).
-3. **Repeat-dose immunity:** Humoral/cellular immune responses against LNP components or bacterial Cas/deaminase proteins (noted in `MACAQUE_REVIEW.md`) limit repeated systemic redosing unless transient/stealth carriers or orthogonal Cas enzymes are used.
+1. **Extrahepatic in vivo delivery:** LNPs excel in liver hepatocytes (`PCSK9`, `APOC3`), whereas adult brain, heart, muscle, kidney, bone marrow, and skin stem-cell niches face steep size/diffusion limits ([`../case-studies/EVLP_BANSKOTA_2022_REVIEW.md`](../case-studies/EVLP_BANSKOTA_2022_REVIEW.md): 53–55% in GFP⁺ CNS nuclei vs 4.4–6.1% bulk cortex/mid-brain).
+2. **Clonal & long-term safety:** Multi-year follow-up on Cas-independent DNA SNVs, bystander products, rare nick-induced structural variants, and vector integration ([`../case-studies/PROGERIA_REVIEW.md`](../case-studies/PROGERIA_REVIEW.md), [`../case-studies/MACAQUE_REVIEW.md`](../case-studies/MACAQUE_REVIEW.md), `VERVE-102`, `BEACON`).
+3. **Repeat-dose immunity & transversion/indel editing:** Humoral/cellular immune responses against LNP components or bacterial Cas/deaminase proteins limit systemic redosing, while non-transition edits require epegRNA + PEmax/MMR-evading prime editing ([`../case-studies/EPEG_NELSON_2022_REVIEW.md`](../case-studies/EPEG_NELSON_2022_REVIEW.md), [`../case-studies/PEMAX_CHEN_2021_REVIEW.md`](../case-studies/PEMAX_CHEN_2021_REVIEW.md)) or motif-matched `OPTI-CGBE` ([`../case-studies/CGBE_YUAN_2021_REVIEW.md`](../case-studies/CGBE_YUAN_2021_REVIEW.md)).
+
+### Verified GRCh38 Benchmark Loci & Quick Commands
+
+```sh
+basehub compare-panel --track bioprinting-workbench
+basehub compare-panel --track geroscience-compound-atlas
+basehub recommend-strategy --locus pcsk9-exon1-splice --tissue liver
+basehub recommend-strategy --locus fgfr3-g380r-cgbe --tissue ex_vivo_cells
+basehub analyze-prime --locus cftr-f508del-prime --epeg-motif tevopreQ1
+basehub analyze-rna-adar --locus idua-w402x-adar --shield-bystanders
+basehub simulate-multiplex --loci 3 --efficiency 0.75 --purity 0.9 --confidence 0.95
+```

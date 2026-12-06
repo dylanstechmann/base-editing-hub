@@ -7,6 +7,7 @@ from typing import Any, Sequence
 from baseevidence.site_analysis import (
     COMPLEMENT,
     EDITOR_PRESETS,
+    _codon_impact,
     _matches_iupac,
     _normalize_sequence,
     reverse_complement,
@@ -130,6 +131,76 @@ def _find_pe3_nicks(
     return guides[:6]
 
 
+def _find_silent_helper_mutations(
+    seq: str,
+    *,
+    position: int,
+    frame: int,
+    coding_strand: str,
+    strand: str,
+    nick_right: int,
+    rtt_end: int,
+    pam_seq: str,
+    pam_pattern: str,
+    pam_fwd_span: list[int],
+) -> list[dict[str, Any]]:
+    """Find synonymous substitutions inside the RTT window that disrupt the PAM or evade MMR (<=5 bp from target)."""
+    seq_len = len(seq)
+    if strand == "+":
+        rtt_fwd_positions = range(nick_right + 1, rtt_end + 1)
+    else:
+        rtt_fwd_positions = range(seq_len - rtt_end + 1, seq_len - nick_right + 1)
+
+    pam_start, pam_end = pam_fwd_span
+    helpers: list[dict[str, Any]] = []
+
+    for fwd_pos in rtt_fwd_positions:
+        if fwd_pos == position:
+            continue
+        in_pam = pam_start <= fwd_pos <= pam_end
+        dist = abs(fwd_pos - position)
+        if not in_pam and dist > 5:
+            continue
+        orig_base = seq[fwd_pos - 1]
+        for cand_base in ("A", "C", "G", "T"):
+            if cand_base == orig_base:
+                continue
+            impacts = _codon_impact(seq, frame, {fwd_pos: cand_base}, coding_strand=coding_strand)
+            if not impacts or impacts[0]["consequence"] != "synonymous":
+                continue
+            pam_disrupting = False
+            if in_pam:
+                pam_idx = (fwd_pos - pam_start) if strand == "+" else (pam_end - fwd_pos)
+                pam_base_new = cand_base if strand == "+" else COMPLEMENT[cand_base]
+                new_pam = pam_seq[:pam_idx] + pam_base_new + pam_seq[pam_idx + 1 :]
+                pam_disrupting = not _matches_iupac(new_pam, pam_pattern)
+            mmr_evasion = dist <= 5
+            if not (pam_disrupting or mmr_evasion):
+                continue
+            imp = impacts[0]
+            helpers.append(
+                {
+                    "forward_position": fwd_pos,
+                    "forward_change": f"{orig_base}>{cand_base}",
+                    "distance_to_target": dist,
+                    "pam_disrupting": pam_disrupting,
+                    "mmr_evasion_candidate": mmr_evasion,
+                    "codon": f"{imp['ref_codon']}->{imp['alt_codon']} ({imp['ref_aa']})",
+                }
+            )
+
+    helpers.sort(
+        key=lambda h: (
+            0 if h["pam_disrupting"] else 1,
+            0 if h["mmr_evasion_candidate"] else 1,
+            h["distance_to_target"],
+            h["forward_position"],
+            h["forward_change"],
+        )
+    )
+    return helpers[:4]
+
+
 def analyze_prime_site(
     sequence: str,
     *,
@@ -140,6 +211,8 @@ def analyze_prime_site(
     rtt_overhang: int = 10,
     max_nick_distance: int = 15,
     epeg_motif: str | None = None,
+    frame: int | None = None,
+    coding_strand: str = "+",
 ) -> dict[str, Any]:
     """Analyze candidate Prime Editing (pegRNA PBS/RTT + PE3 nick) geometries at a target locus."""
     seq = _normalize_sequence(sequence)
@@ -163,6 +236,10 @@ def analyze_prime_site(
         raise ValueError("max_nick_distance must be an integer between 1 and 35")
     if epeg_motif is not None and epeg_motif not in EPEG_MOTIFS:
         raise ValueError(f"Unknown epeg_motif '{epeg_motif}'. Expected one of: {', '.join(sorted(EPEG_MOTIFS))}")
+    if frame is not None and (type(frame) is not int or frame not in (0, 1, 2)):
+        raise ValueError("frame must be 0, 1, or 2 when specified")
+    if coding_strand not in ("+", "-"):
+        raise ValueError("coding_strand must be '+' or '-'")
 
     selected_names = list(editors)
     if not selected_names:
@@ -174,6 +251,10 @@ def analyze_prime_site(
     seq_len = len(seq)
     rc_seq = reverse_complement(seq)
     edit_type = _classify_prime_edit(ref_base, alt_clean)
+    target_codon_impact = None
+    if frame is not None and len(alt_clean) == 1:
+        impacts = _codon_impact(seq, frame, {position: alt_clean}, coding_strand=coding_strand)
+        target_codon_impact = impacts[0] if impacts else None
     candidates: list[dict[str, Any]] = []
 
     for strand, scan_seq, opp_seq, target_idx, scan_alt in (
@@ -268,6 +349,19 @@ def analyze_prime_site(
                     cand["epeg_linker_pbs_max_match"] = pbs_match
                     cand["epeg_linker_spacer_max_match"] = sp_match
                     cand["epeg_synthesis_caution"] = len(full_ext) > 75
+                if frame is not None:
+                    cand["silent_helper_mutations"] = _find_silent_helper_mutations(
+                        seq,
+                        position=position,
+                        frame=frame,
+                        coding_strand=coding_strand,
+                        strand=strand,
+                        nick_right=nick_right,
+                        rtt_end=rtt_end,
+                        pam_seq=pam_seq,
+                        pam_pattern=preset.pam,
+                        pam_fwd_span=pam_fwd_span,
+                    )
                 candidates.append(cand)
 
     candidates.sort(
@@ -289,6 +383,9 @@ def analyze_prime_site(
         "ref_base": ref_base,
         "alt_base": alt_clean,
         "edit_type": edit_type,
+        "frame": frame,
+        "coding_strand": coding_strand,
+        "target_codon_impact": target_codon_impact,
         "parameters": {
             "editors": selected_names,
             "pbs_length": pbs_length,
