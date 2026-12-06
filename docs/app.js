@@ -180,8 +180,21 @@ function loadLocusIntoWorkbench(locusId) {
   const loc = STATE.bundle.loci.find((l) => l.id === locusId) || null;
   STATE.activeLocus = loc;
   const banner = document.getElementById("locus-meta-banner");
+  const tpeStart = document.getElementById("tpe-start-input");
+  const tpeEnd = document.getElementById("tpe-end-input");
+  const tpePreset = document.getElementById("tpe-preset-select");
+  const tpePayload = document.getElementById("tpe-payload-input");
+  const tpeOverlap = document.getElementById("tpe-overlap-input");
   if (!loc) {
     banner.hidden = true;
+    tpeStart.value = "";
+    tpeEnd.value = "";
+    tpePayload.value = "";
+    tpePreset.value = "deletion";
+    tpeOverlap.value = "20";
+    syncModeFields();
+    runWorkbench();
+    writeHashState();
     return;
   }
   document.getElementById("locus-select").value = loc.id;
@@ -192,13 +205,27 @@ function loadLocusIntoWorkbench(locusId) {
   document.getElementById("frame-select").value = loc.frame !== null && loc.frame !== undefined ? String(loc.frame) : "";
   document.getElementById("coding-strand-select").value = loc.coding_strand || "+";
   document.getElementById("gene-strand-select").value = loc.gene_strand || "+";
+  if (loc.default_mode === "twinpe") {
+    tpeStart.value = loc.twinpe_edit_start;
+    tpeEnd.value = loc.twinpe_edit_end;
+    tpePreset.value = loc.twinpe_payload_preset || "deletion";
+    tpeOverlap.value = loc.twinpe_overlap_length ?? 20;
+    tpePayload.value = "";
+  } else {
+    tpeStart.value = "";
+    tpeEnd.value = "";
+    tpePayload.value = "";
+    tpePreset.value = "deletion";
+    tpeOverlap.value = "20";
+  }
   const stratTissue = document.getElementById("strat-tissue");
   if (stratTissue && stratTissue.options.length) {
     stratTissue.value = inferDefaultTissue(loc);
   }
 
   const assembly = loc.assembly || "GRCh38";
-  const speciesTag = loc.species && loc.species !== "Homo sapiens" ? `${loc.species} · ` : "";
+  const speciesLabel = loc.species_label || loc.species;
+  const speciesTag = speciesLabel && speciesLabel !== "Homo sapiens" ? `${speciesLabel} · ` : "";
   banner.textContent = "";
   banner.append(
     el("strong", { textContent: `${loc.gene} (${loc.transcript})` }),

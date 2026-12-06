@@ -7,6 +7,7 @@ from pathlib import Path
 
 from baseevidence.cli import main
 from baseevidence.site_analysis import analyze_site, get_locus, load_loci, reverse_complement
+from baseevidence.twinpe import TWINPE_PAYLOAD_PRESETS, analyze_twinpe
 from baseevidence.web_bundle import check_web_bundle
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -18,7 +19,7 @@ class LociAndBundleChecks(unittest.TestCase):
         prov_doc = json.loads((REPO_ROOT / "data/loci_provenance.json").read_text(encoding="utf-8"))
         self.assertEqual(loci_doc["schema_id"], "baseevidence-loci-catalog/1")
         self.assertEqual(prov_doc["schema_id"], "baseevidence-loci-provenance/1")
-        self.assertEqual(len(loci_doc["loci"]), 24)
+        self.assertEqual(len(loci_doc["loci"]), 26)
 
         prov_by_id = {e["id"]: e for e in prov_doc["entries"]}
         self.assertEqual(set(prov_by_id), {loc["id"] for loc in loci_doc["loci"]})
@@ -106,8 +107,18 @@ class LociAndBundleChecks(unittest.TestCase):
         with redirect_stdout(buf):
             main(["compare-panel", "--track", "bioprinting-workbench", "--json"])
         bio_panel = json.loads(buf.getvalue())
-        self.assertEqual(bio_panel["locus_count"], 4)
-        self.assertEqual({r["id"] for r in bio_panel["rows"]}, {"b2m-exon1-splice", "ciita-exon3-splice", "trac-exon1-splice", "col7a1-c5047c-t"})
+        self.assertEqual(bio_panel["locus_count"], 6)
+        self.assertEqual(
+            {r["id"] for r in bio_panel["rows"]},
+            {
+                "b2m-exon1-splice",
+                "ciita-exon3-splice",
+                "trac-exon1-splice",
+                "col7a1-c5047c-t",
+                "aavs1-ppp1r12c-intron1",
+                "ccr5-exon3-twinpe",
+            },
+        )
 
         # CGBE CCN motif on FGFR3 and IRGSP-1.0 rice crop loci
         buf = io.StringIO()
@@ -126,10 +137,48 @@ class LociAndBundleChecks(unittest.TestCase):
         self.assertEqual({r["assembly"] for r in crop_panel["rows"]}, {"IRGSP-1.0"})
         self.assertEqual({r["species"] for r in crop_panel["rows"]}, {"Oryza sativa"})
 
+    def test_twinpe_loci_target_bases_and_predicted_edit_sequences(self):
+        attb = TWINPE_PAYLOAD_PRESETS["bxb1_attb_38bp"]["sequence"]
+        self.assertEqual(len(attb), 38)
+
+        aav = get_locus("aavs1-ppp1r12c-intron1")
+        self.assertEqual(len(aav["target_alt"]), 1)
+        self.assertEqual(aav["starting_sequence"], aav["grch38_reference_sequence"])
+        aav_rep = analyze_twinpe(
+            aav["starting_sequence"],
+            edit_start=aav["twinpe_edit_start"],
+            edit_end=aav["twinpe_edit_end"],
+            payload_preset=aav["twinpe_payload_preset"],
+            overlap_length=20,
+        )
+        self.assertEqual(aav_rep["operation"], "recombinase_landing_pad_bxb1_attb_38bp")
+        self.assertGreaterEqual(aav_rep["summary"]["total_pairs_found"], 1)
+        aav_start, aav_end = aav_rep["edit_span_1based"]
+        aav_expected = aav["grch38_reference_sequence"][: aav_start - 1] + attb + aav["grch38_reference_sequence"][aav_end:]
+        self.assertEqual(aav_rep["predicted_edited_sequence"], aav_expected)
+
+        ccr = get_locus("ccr5-exon3-twinpe")
+        self.assertEqual(len(ccr["target_alt"]), 1)
+        self.assertEqual(ccr["starting_sequence"], ccr["grch38_reference_sequence"])
+        ccr_rep = analyze_twinpe(
+            ccr["starting_sequence"],
+            edit_start=ccr["twinpe_edit_start"],
+            edit_end=ccr["twinpe_edit_end"],
+            payload="",
+            overlap_length=20,
+        )
+        self.assertEqual(ccr_rep["operation"], "deletion")
+        self.assertGreaterEqual(ccr_rep["summary"]["total_pairs_found"], 1)
+        ccr_start, ccr_end = ccr_rep["edit_span_1based"]
+        self.assertEqual(ccr_end - ccr_start + 1, 32)
+        ccr_expected = ccr["grch38_reference_sequence"][: ccr_start - 1] + ccr["grch38_reference_sequence"][ccr_end:]
+        self.assertEqual(ccr_rep["predicted_edited_sequence"], ccr_expected)
+        self.assertEqual(len(ccr["grch38_reference_sequence"]) - 32, len(ccr_expected))
+
     def test_web_bundle_byte_parity_check(self):
         res = check_web_bundle(repo_root=REPO_ROOT)
         self.assertEqual(res["status"], "ok")
-        self.assertEqual(len(load_loci()), 24)
+        self.assertEqual(len(load_loci()), 26)
         # Ensure analyze_site works on every base-editing locus cleanly
         for loc in load_loci():
             if loc["default_mode"] == "base_editing":

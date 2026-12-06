@@ -52,9 +52,9 @@ process.stdout.write(JSON.stringify(out));
         )
         return json.loads(proc.stdout)
 
-    def test_exact_parity_across_all_24_ensembl_loci_and_all_engines(self):
+    def test_exact_parity_across_all_26_ensembl_loci_and_all_engines(self):
         loci = load_loci()
-        self.assertEqual(len(loci), 24)
+        self.assertEqual(len(loci), 26)
         tasks = {}
         py_results = {}
 
@@ -98,6 +98,29 @@ process.stdout.write(JSON.stringify(out));
                     epeg_motif="tevopreQ1",
                     frame=loc["frame"],
                     coding_strand=coding_strand,
+                )
+            elif loc["default_mode"] == "twinpe":
+                tasks[f"twinpe_loc:{lid}"] = {
+                    "fn": "analyzeTwinPe",
+                    "args": {
+                        "sequence": loc["starting_sequence"],
+                        "editStart": loc["twinpe_edit_start"],
+                        "editEnd": loc["twinpe_edit_end"],
+                        "payloadPreset": loc.get("twinpe_payload_preset"),
+                        "overlapLength": 20,
+                        "editors": ["spcas9_ngg", "spg_ngg"],
+                        "epegMotif": "tevopreQ1",
+                    },
+                }
+                py_results[f"twinpe_loc:{lid}"] = analyze_twinpe(
+                    loc["starting_sequence"],
+                    edit_start=loc["twinpe_edit_start"],
+                    edit_end=loc["twinpe_edit_end"],
+                    payload="",
+                    payload_preset=loc.get("twinpe_payload_preset"),
+                    overlap_length=20,
+                    editors=("spcas9_ngg", "spg_ngg"),
+                    epeg_motif="tevopreQ1",
                 )
             elif loc["default_mode"] == "adar_rna":
                 tasks[f"adar_loc:{lid}"] = {
@@ -189,7 +212,7 @@ process.stdout.write(JSON.stringify(out));
 
         # Panel parity check across all 24 loci
         py_panel = analyze_locus_panel()
-        self.assertEqual(py_panel["locus_count"], 24)
+        self.assertEqual(py_panel["locus_count"], 26)
 
         # Unified strategy triage parity across 5 key scenarios
         loc_by_id = {loc["id"]: loc for loc in loci}
@@ -275,6 +298,13 @@ process.stdout.write(JSON.stringify(out));
             elif key.startswith("ko:"):
                 self.assertEqual(js_res["summary"], py_res["summary"], key)
                 self.assertEqual(js_res["targets"], py_res["targets"], key)
+            elif key.startswith("twinpe_loc:"):
+                self.assertEqual(js_res["operation"], py_res["operation"], key)
+                self.assertEqual(js_res["edit_span_1based"], py_res["edit_span_1based"], key)
+                self.assertEqual(js_res["payload_preset"], py_res["payload_preset"], key)
+                self.assertEqual(js_res["predicted_edited_sequence"], py_res["predicted_edited_sequence"], key)
+                self.assertEqual(js_res["summary"], py_res["summary"], key)
+                self.assertEqual(js_res["candidates"], py_res["candidates"], key)
             elif key.startswith("tpe:"):
                 self.assertEqual(js_res["operation"], py_res["operation"], key)
                 self.assertEqual(js_res["predicted_edited_sequence"], py_res["predicted_edited_sequence"], key)

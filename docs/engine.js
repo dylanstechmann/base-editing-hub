@@ -53,6 +53,11 @@ export const EDITOR_PRESETS = {
     window_start: 4, window_end: 8, chemistries: ["ABE", "CBE"],
     notes: "Relaxed-PAM SpG variant recognizing NGN (Walton et al., 2020).",
   },
+  spg_ngg: {
+    name: "spg_ngg", cas_scaffold: "SpG", pam: "NGG", protospacer_length: 20,
+    window_start: 4, window_end: 8, chemistries: ["ABE", "CBE"],
+    notes: "SpG using only canonical NGG PAMs (subset of the NGN SpG preset).",
+  },
   spry_nrn: {
     name: "spry_nrn", cas_scaffold: "SpRY", pam: "NRN", protospacer_length: 20,
     window_start: 4, window_end: 8, chemistries: ["ABE", "CBE"],
@@ -1599,29 +1604,52 @@ export function analyzeLocusPanel(loci, track = null) {
   const filtered = track ? loci.filter((loc) => (loc.sibling_repos || []).includes(track)) : loci;
   const rows = filtered.map((loc) => {
     const codingStrand = loc.coding_strand || "+";
-    const isSingleAlt = String(loc.target_alt || "").length === 1;
+    const isTwinpe = loc.default_mode === "twinpe";
     let chemistry = "indel";
     let targetCodonImpact = null;
     let beTotal = 0;
     let beZero = 0;
-    if (isSingleAlt) {
-      const sRep = analyzeSite({
+    let primeCandidates = null;
+    let twinpeSummary = null;
+    if (isTwinpe) {
+      const tpeRep = analyzeTwinPe({
+        sequence: loc.starting_sequence,
+        editStart: loc.twinpe_edit_start,
+        editEnd: loc.twinpe_edit_end,
+        payloadPreset: loc.twinpe_payload_preset ?? null,
+        overlapLength: 20,
+      });
+      chemistry = "twinpe";
+      beTotal = 0;
+      beZero = 0;
+      twinpeSummary = {
+        edit_span_1based: tpeRep.edit_span_1based,
+        payload_preset: tpeRep.payload_preset,
+        pairs_found: tpeRep.summary.total_pairs_found,
+        warning_free_pairs: tpeRep.summary.warning_free_pairs,
+      };
+    } else {
+      const isSingleAlt = String(loc.target_alt || "").length === 1;
+      if (isSingleAlt) {
+        const sRep = analyzeSite({
+          sequence: loc.starting_sequence,
+          position: loc.position,
+          alt: loc.target_alt,
+          frame: loc.frame ?? null,
+          codingStrand,
+        });
+        chemistry = sRep.chemistry;
+        targetCodonImpact = sRep.target_codon_impact;
+        beTotal = sRep.summary.total_candidates;
+        beZero = sRep.summary.zero_bystander_candidates;
+      }
+      const pRep = analyzePrimeSite({
         sequence: loc.starting_sequence,
         position: loc.position,
         alt: loc.target_alt,
-        frame: loc.frame ?? null,
-        codingStrand,
       });
-      chemistry = sRep.chemistry;
-      targetCodonImpact = sRep.target_codon_impact;
-      beTotal = sRep.summary.total_candidates;
-      beZero = sRep.summary.zero_bystander_candidates;
+      primeCandidates = pRep.summary.total_candidates;
     }
-    const pRep = analyzePrimeSite({
-      sequence: loc.starting_sequence,
-      position: loc.position,
-      alt: loc.target_alt,
-    });
     let crispriCount = null;
     if (loc.tss_position !== null && loc.tss_position !== undefined) {
       const prRep = analyzePromoterCrispriA({
@@ -1634,7 +1662,8 @@ export function analyzeLocusPanel(loci, track = null) {
     }
     let adar = null;
     if (
-      isSingleAlt &&
+      !isTwinpe &&
+      String(loc.target_alt || "").length === 1 &&
       ((codingStrand === "+" && loc.starting_base === "A") || (codingStrand === "-" && loc.starting_base === "T"))
     ) {
       const aRep = analyzeAdarRna({
@@ -1649,11 +1678,11 @@ export function analyzeLocusPanel(loci, track = null) {
         preference_tier: aRep.preference_tier,
       };
     }
-    return {
+    const row = {
       id: loc.id,
       gene: loc.gene,
       label: loc.label,
-      species: loc.species || "Homo sapiens",
+      species: loc.species_label || loc.species || "Homo sapiens",
       assembly: loc.assembly || "GRCh38",
       genomic_coordinate: `chr${loc.chromosome}:${loc.target_genomic_pos}`,
       default_mode: loc.default_mode,
@@ -1662,11 +1691,13 @@ export function analyzeLocusPanel(loci, track = null) {
       target_codon_impact: targetCodonImpact,
       base_editor_candidates: beTotal,
       zero_bystander_candidates: beZero,
-      prime_candidates: pRep.summary.total_candidates,
+      prime_candidates: primeCandidates,
       adar_rna: adar,
       crispri_candidates: crispriCount,
       sibling_repos: loc.sibling_repos || [],
     };
+    if (twinpeSummary) row.twinpe = twinpeSummary;
+    return row;
   });
   return {
     schema_id: "baseevidence-locus-panel-comparison/1",

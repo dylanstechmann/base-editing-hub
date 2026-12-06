@@ -266,13 +266,13 @@ def main(argv=None):
     )
     tpe_cmd.add_argument("--locus", default=None, help="Curated Ensembl locus ID from data/loci.json")
     tpe_cmd.add_argument("--sequence", default=None, help="Forward-strand DNA sequence")
-    tpe_cmd.add_argument("--edit-start", required=True, type=int, help="1-based start of forward-strand span to replace/delete")
-    tpe_cmd.add_argument("--edit-end", required=True, type=int, help="1-based inclusive end of forward-strand span to replace/delete")
+    tpe_cmd.add_argument("--edit-start", type=int, default=None, help="1-based start of forward-strand span to replace/delete (auto-loaded with --locus)")
+    tpe_cmd.add_argument("--edit-end", type=int, default=None, help="1-based inclusive end of forward-strand span to replace/delete (auto-loaded with --locus)")
     tpe_cmd.add_argument("--payload", default="", help="Replacement DNA payload (empty string '' for deletion)")
     tpe_cmd.add_argument("--payload-preset", choices=sorted(TWINPE_PAYLOAD_PRESETS), default=None, help="Built-in Bxb1 attB/attP recombinase landing-pad preset")
     tpe_cmd.add_argument("--editors", nargs="+", default=("spcas9_ngg", "spg_ngn"), choices=sorted(EDITOR_PRESETS))
     tpe_cmd.add_argument("--pbs-length", type=int, default=13)
-    tpe_cmd.add_argument("--overlap-length", type=int, default=20)
+    tpe_cmd.add_argument("--overlap-length", type=int, default=None)
     tpe_cmd.add_argument("--epeg-motif", choices=("none", "tevopreQ1", "mpknot"), default="tevopreQ1")
     tpe_cmd.add_argument("--out", default=None, help="Optional append-only destination JSON file path")
 
@@ -948,20 +948,30 @@ def main(argv=None):
             if args.locus is not None:
                 loc = get_locus(args.locus)
                 seq_val = args.sequence if args.sequence is not None else loc["starting_sequence"]
+                edit_start_val = args.edit_start if args.edit_start is not None else loc.get("twinpe_edit_start")
+                edit_end_val = args.edit_end if args.edit_end is not None else loc.get("twinpe_edit_end")
+                payload_preset_val = args.payload_preset if args.payload_preset is not None else loc.get("twinpe_payload_preset")
+                overlap_val = args.overlap_length if args.overlap_length is not None else loc.get("twinpe_overlap_length") or 20
                 locus_meta = {"id": loc["id"], "label": loc["label"], "genomic_coordinate": f"chr{loc['chromosome']}:{loc['target_genomic_pos']}"}
             else:
                 if args.sequence is None:
                     raise ValueError("Provide either --locus or --sequence")
                 seq_val = args.sequence
+                edit_start_val = args.edit_start
+                edit_end_val = args.edit_end
+                payload_preset_val = args.payload_preset
+                overlap_val = args.overlap_length if args.overlap_length is not None else 20
+                if edit_start_val is None or edit_end_val is None:
+                    raise ValueError("Custom twinPE requires --edit-start and --edit-end")
             report = analyze_twinpe(
                 seq_val,
-                edit_start=args.edit_start,
-                edit_end=args.edit_end,
+                edit_start=edit_start_val,
+                edit_end=edit_end_val,
                 payload=args.payload,
-                payload_preset=args.payload_preset,
+                payload_preset=payload_preset_val,
                 editors=args.editors,
                 pbs_length=args.pbs_length,
-                overlap_length=args.overlap_length,
+                overlap_length=overlap_val,
                 epeg_motif=None if args.epeg_motif == "none" else args.epeg_motif,
             )
             if locus_meta is not None:

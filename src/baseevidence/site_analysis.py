@@ -101,6 +101,16 @@ EDITOR_PRESETS: dict[str, EditorPreset] = {
         chemistries=("ABE", "CBE"),
         notes="Relaxed-PAM SpG variant recognizing NGN (Walton et al., 2020).",
     ),
+    "spg_ngg": EditorPreset(
+        name="spg_ngg",
+        cas_scaffold="SpG",
+        pam="NGG",
+        protospacer_length=20,
+        window_start=4,
+        window_end=8,
+        chemistries=("ABE", "CBE"),
+        notes="SpG using only canonical NGG PAMs (subset of the NGN SpG preset).",
+    ),
     "spry_nrn": EditorPreset(
         name="spry_nrn",
         cas_scaffold="SpRY",
@@ -596,6 +606,7 @@ def analyze_locus_panel(path: str | Path | None = None, *, track: str | None = N
     """Run a side-by-side in-silico summary across all curated GRCh38 loci (or a sibling-repo track)."""
     from baseevidence.prime_editing import analyze_prime_site
     from baseevidence.reversible_editors import analyze_adar_rna, analyze_promoter_crispri_a
+    from baseevidence.twinpe import analyze_twinpe
 
     loci = load_loci(path)
     if track is not None:
@@ -604,32 +615,57 @@ def analyze_locus_panel(path: str | Path | None = None, *, track: str | None = N
     rows: list[dict[str, Any]] = []
     for loc in loci:
         coding_strand = loc.get("coding_strand", "+")
-        is_single_base_alt = len(loc["target_alt"]) == 1
-        if is_single_base_alt:
-            site_rep = analyze_site(
+        is_twinpe = loc.get("default_mode") == "twinpe"
+        twinpe_summary = None
+        if is_twinpe:
+            tpe_rep = analyze_twinpe(
                 loc["starting_sequence"],
-                position=loc["position"],
-                alt=loc["target_alt"],
-                frame=loc.get("frame"),
-                coding_strand=coding_strand,
+                edit_start=loc["twinpe_edit_start"],
+                edit_end=loc["twinpe_edit_end"],
+                payload="",
+                payload_preset=loc.get("twinpe_payload_preset"),
+                overlap_length=20,
             )
-            chemistry = site_rep["chemistry"]
-            target_codon_impact = site_rep["target_codon_impact"]
-            be_total = site_rep["summary"]["total_candidates"]
-            be_zero = site_rep["summary"]["zero_bystander_candidates"]
-            best_site = site_rep["candidates"][0] if site_rep["candidates"] else None
-        else:
-            chemistry = "indel"
+            chemistry = "twinpe"
             target_codon_impact = None
             be_total = 0
             be_zero = 0
             best_site = None
+            prime_candidates = None
+            twinpe_summary = {
+                "edit_span_1based": tpe_rep["edit_span_1based"],
+                "payload_preset": tpe_rep["payload_preset"],
+                "pairs_found": tpe_rep["summary"]["total_pairs_found"],
+                "warning_free_pairs": tpe_rep["summary"]["warning_free_pairs"],
+            }
+        else:
+            is_single_base_alt = len(loc["target_alt"]) == 1
+            if is_single_base_alt:
+                site_rep = analyze_site(
+                    loc["starting_sequence"],
+                    position=loc["position"],
+                    alt=loc["target_alt"],
+                    frame=loc.get("frame"),
+                    coding_strand=coding_strand,
+                )
+                chemistry = site_rep["chemistry"]
+                target_codon_impact = site_rep["target_codon_impact"]
+                be_total = site_rep["summary"]["total_candidates"]
+                be_zero = site_rep["summary"]["zero_bystander_candidates"]
+                best_site = site_rep["candidates"][0] if site_rep["candidates"] else None
+            else:
+                chemistry = "indel"
+                target_codon_impact = None
+                be_total = 0
+                be_zero = 0
+                best_site = None
 
-        prime_rep = analyze_prime_site(
-            loc["starting_sequence"],
-            position=loc["position"],
-            alt=loc["target_alt"],
-        )
+            prime_rep = analyze_prime_site(
+                loc["starting_sequence"],
+                position=loc["position"],
+                alt=loc["target_alt"],
+            )
+            prime_candidates = prime_rep["summary"]["total_candidates"]
         crispri_count = None
         if loc.get("tss_position") is not None:
             prom_rep = analyze_promoter_crispri_a(
@@ -641,7 +677,7 @@ def analyze_locus_panel(path: str | Path | None = None, *, track: str | None = N
             crispri_count = prom_rep["summary"]["total_candidates"]
 
         adar_summary = None
-        if is_single_base_alt and (
+        if not is_twinpe and len(loc["target_alt"]) == 1 and (
             (coding_strand == "+" and loc["starting_base"] == "A")
             or (coding_strand == "-" and loc["starting_base"] == "T")
         ):
@@ -657,33 +693,34 @@ def analyze_locus_panel(path: str | Path | None = None, *, track: str | None = N
                 "preference_tier": adar_rep["preference_tier"],
             }
 
-        rows.append(
-            {
-                "id": loc["id"],
-                "gene": loc["gene"],
-                "species": loc.get("species", "Homo sapiens"),
-                "assembly": loc.get("assembly", "GRCh38"),
-                "genomic_coordinate": f"chr{loc['chromosome']}:{loc['target_genomic_pos']}",
-                "default_mode": loc["default_mode"],
-                "chemistry": chemistry,
-                "coding_strand": coding_strand,
-                "target_codon_impact": target_codon_impact,
-                "base_editor_candidates": be_total,
-                "zero_bystander_candidates": be_zero,
-                "best_base_editor": None
-                if best_site is None
-                else {
-                    "editor": best_site["editor"],
-                    "pam": best_site["pam"],
-                    "target_window_position": best_site["target_window_position"],
-                    "bystander_count": best_site["bystander_count"],
-                },
-                "prime_candidates": prime_rep["summary"]["total_candidates"],
-                "adar_rna": adar_summary,
-                "crispri_candidates": crispri_count,
-                "sibling_repos": loc["sibling_repos"],
-            }
-        )
+        row = {
+            "id": loc["id"],
+            "gene": loc["gene"],
+            "species": loc.get("species_label", loc.get("species", "Homo sapiens")),
+            "assembly": loc.get("assembly", "GRCh38"),
+            "genomic_coordinate": f"chr{loc['chromosome']}:{loc['target_genomic_pos']}",
+            "default_mode": loc["default_mode"],
+            "chemistry": chemistry,
+            "coding_strand": coding_strand,
+            "target_codon_impact": target_codon_impact,
+            "base_editor_candidates": be_total,
+            "zero_bystander_candidates": be_zero,
+            "best_base_editor": None
+            if best_site is None
+            else {
+                "editor": best_site["editor"],
+                "pam": best_site["pam"],
+                "target_window_position": best_site["target_window_position"],
+                "bystander_count": best_site["bystander_count"],
+            },
+            "prime_candidates": prime_candidates,
+            "adar_rna": adar_summary,
+            "crispri_candidates": crispri_count,
+            "sibling_repos": loc["sibling_repos"],
+        }
+        if twinpe_summary is not None:
+            row["twinpe"] = twinpe_summary
+        rows.append(row)
 
     return {
         "schema_id": "baseevidence-locus-panel-comparison/1",

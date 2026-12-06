@@ -1,17 +1,17 @@
 {
   "assembly": "GRCh38 + IRGSP-1.0",
   "batch_endpoint": "https://rest.ensembl.org/sequence/region/human",
-  "batch_response_sha256": "78e504640a6f53b9f32c7c418a645dc92f073250e5598a8af3d5b98b9fa1a696",
+  "batch_response_sha256": "725e99fd26fddebe60c74b1d199b382a673109888f4ba688bacca7581e68bdbc",
   "batch_responses_by_species": {
     "human": {
       "endpoint": "https://rest.ensembl.org/sequence/region/human",
-      "region_count": 22,
-      "response_sha256": "78e504640a6f53b9f32c7c418a645dc92f073250e5598a8af3d5b98b9fa1a696"
+      "region_count": 24,
+      "response_sha256": "725e99fd26fddebe60c74b1d199b382a673109888f4ba688bacca7581e68bdbc"
     },
     "oryza_sativa": {
       "endpoint": "https://rest.ensembl.org/sequence/region/oryza_sativa",
       "region_count": 2,
-      "response_sha256": "3253baf6baf7aa23d6768f25ded827ff4ceef402a274d292fb17be77998805bb"
+      "response_sha256": "610a5b3ef45c86b87be36a0331912c401d0e2093c357cec8f93dfc9a8435272c"
     }
   },
   "ensembl_release": 116,
@@ -279,9 +279,31 @@
       "species": "Homo sapiens",
       "url": "https://rest.ensembl.org/sequence/region/human/12:102840433..102840553:1?content-type=application/json",
       "verified_ref_base": "G"
+    },
+    {
+      "assembly": "GRCh38",
+      "ensembl_id": "chromosome:GRCh38:19:55115640:55115880:1",
+      "grch38_sequence_sha256": "a9371ae81a6926c5347d70f6872dd1a2e93da6e47dc524f4bf7a40ea55d46d52",
+      "id": "aavs1-ppp1r12c-intron1",
+      "length": 241,
+      "query": "19:55115640..55115880:1",
+      "species": "Homo sapiens",
+      "url": "https://rest.ensembl.org/sequence/region/human/19:55115640..55115880:1?content-type=application/json",
+      "verified_ref_base": "C"
+    },
+    {
+      "assembly": "GRCh38",
+      "ensembl_id": "chromosome:GRCh38:3:46373348:46373588:1",
+      "grch38_sequence_sha256": "f939e0e976950a73f76709d0afe2b6d66acbcc210ed7a2a82bffd1357f322be5",
+      "id": "ccr5-exon3-twinpe",
+      "length": 241,
+      "query": "3:46373348..46373588:1",
+      "species": "Homo sapiens",
+      "url": "https://rest.ensembl.org/sequence/region/human/3:46373348..46373588:1?content-type=application/json",
+      "verified_ref_base": "T"
     }
   ],
-  "retrieved_at_utc": "2026-12-06T15:40:56Z",
+  "retrieved_at_utc": "2026-12-06T22:41:09Z",
   "schema_id": "baseevidence-loci-provenance/1",
   "source": "Ensembl REST API (rest.ensembl.org)"
 }

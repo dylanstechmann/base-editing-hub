@@ -183,6 +183,8 @@ APPLICATION_BRIDGES: list[dict[str, Any]] = [
             "lmna-c1824c-t",
             "col7a1-c5047c-t",
             "kcnj13-c158g-a",
+            "aavs1-ppp1r12c-intron1",
+            "ccr5-exon3-twinpe",
         ],
         "verdict": "Strong fit for single-locus protective liver targets (PCSK9), ex vivo engineered/hypoimmunogenic grafts (COL7A1, KCNJ13), and transient CRISPRa reprogramming — not whole-genome mosaic aging write-back.",
         "key_question": "Where does single-locus monogenic repair end and somatic mosaicism (~40 mutations/year/adult stem cell) begin?",
