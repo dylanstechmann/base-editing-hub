@@ -88,7 +88,7 @@ def recommend_strategy(
             "id": loc["id"],
             "label": loc["label"],
             "gene": loc["gene"],
-            "species": loc.get("species", "Homo sapiens"),
+            "species": loc.get("species_label") or loc.get("species") or "Homo sapiens",
             "assembly": loc.get("assembly", "GRCh38"),
             "genomic_coordinate": f"chr{loc['chromosome']}:{loc['target_genomic_pos']}",
         }

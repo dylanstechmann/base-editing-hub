@@ -97,7 +97,7 @@
   "assembly": "GRCh38 + IRGSP-1.0",
   "counts": {
     "loci": 26,
-    "modality_supplement_studies": 10,
+    "modality_supplement_studies": 13,
     "observations": 54,
     "plant_errata_records": 0,
     "recorded_denominators": 27,
@@ -269,7 +269,7 @@
   "in_silico_and_literature_only": true,
   "input_digests": {
     "data/loci.json": "7c89766698f95333a7600621fa4fa57ba95af6f094e1e378db93caf207cac90d",
-    "data/modalities_supplement.json": "22584d8d214b6da3507eb57385f66376fe47670e014ea5aee53fcd6e3478c0d3",
+    "data/modalities_supplement.json": "f5fe0abad20791da58476723046d9e8ad5a154dfa7afeab0a634c0e90d63d775",
     "data/outcomes.json": "aaca627e4df181ced100fe5d3fd7e775390abbb48f182131829234ea2323729f",
     "data/plant_addendum.json": "bffc1c0e10a1daa4ee3d374d4dacef9c87bcde2fa93da81ac6663b0994917880",
     "data/studies.json": "1ab4ad29c47f7001cd88eddfed709a8286f6b9ed00764d05bd961486cd98fb58"
@@ -1803,6 +1803,84 @@
       "target_tissue": "Primary human T cells (TRAC, B2M, PDCD1)",
       "title": "Highly efficient multiplex human T cell engineering without double-strand breaks using Cas9 base editors",
       "year": "2019"
+    },
+    {
+      "access_level": "Europe PMC indexed metadata and CC BY open-access full text; additive modality supplement (separate from byte-pinned 23-study core catalog)",
+      "doi": "10.1038/s41551-024-01227-1",
+      "first_author": "Pandey S",
+      "functional_scope": "Uses PACE/PANCE-evolved Bxb1 (evoBxb1/eeBxb1) to improve PASSIGE prime-editing-assisted integration of >10 kb donor DNA, including 5.6 kb donors at safe-harbour and eight therapeutically relevant loci, with single-transfection efficiencies averaging 22% across those eight sites (abstract states 23%) and eeBxb1 recombination averaging 73%.",
+      "id": "eepassige-pandey-2024",
+      "is_open_access": true,
+      "journal": "Nat Biomed Eng",
+      "limits": "Requires a pre-installed recombinase landing site or twinPE installation of attB/attP; donor DNA is delivered as plasmid except primary-fibroblast/iPS experiments; scope is cell lines and primary fibroblasts, with recombinase immunogenicity and in vivo off-target integration not established.",
+      "modality": "prime_editing",
+      "model": "Human cell lines and primary fibroblasts (in vitro)",
+      "pmcid": "PMC11754103",
+      "pmid": "38858586",
+      "review_path": "case-studies/EEPASSIGE_PANDEY_2024_REVIEW.md",
+      "sibling_repos": [
+        "regen-workbench",
+        "bioprinting-workbench",
+        "artificial-womb-models"
+      ],
+      "source_report": "Pandey S et al., Nat Biomed Eng 2025;9(1):22-39, Epub 2024-06-10 (PMID 38858586)",
+      "source_url": "https://pubmed.ncbi.nlm.nih.gov/38858586/",
+      "stage": "human_cells",
+      "target_tissue": "Cultured human cell lines and primary fibroblasts",
+      "title": "Efficient site-specific integration of large genes in mammalian cells via continuously evolved recombinases and prime editing",
+      "year": "2025"
+    },
+    {
+      "access_level": "Europe PMC indexed metadata and open-access author manuscript full text; additive modality supplement (separate from byte-pinned 23-study core catalog)",
+      "doi": "10.1038/s41587-020-0453-z",
+      "first_author": "Richter MF",
+      "functional_scope": "PACE/PANCE-evolved TadA-8e (ABE8e) raises deoxyadenosine deamination kapp 590-fold, broadens Cas9/Cas12a PAM compatibility, and supports multiplexed A-to-G editing at BCL11A/HBG disease loci; V106W and RNP delivery mitigate off-target DNA and RNA editing.",
+      "id": "abe8e-richter-2020",
+      "is_open_access": true,
+      "journal": "Nat Biotechnol",
+      "limits": "Increased Cas9-dependent and Cas9-independent DNA off-target editing plus transcriptome-wide RNA off-target editing; RNP/transient delivery lowers off-targets but scope remains bacterial selection and human cell lines without whole-animal or clinical claims.",
+      "modality": "abe",
+      "model": "Bacterial selection plus human cell lines (in vitro)",
+      "pmcid": "PMC7357821",
+      "pmid": "32433547",
+      "review_path": "case-studies/ABE8E_RICHTER_2020_REVIEW.md",
+      "sibling_repos": [
+        "regen-workbench",
+        "artificial-womb-models",
+        "reversible-iris-color-change"
+      ],
+      "source_report": "Richter MF et al., Nat Biotechnol 2020;38(7):883-891 (PMID 32433547); Author Correction PMID 32433548",
+      "source_url": "https://pubmed.ncbi.nlm.nih.gov/32433547/",
+      "stage": "human_cells",
+      "target_tissue": "Bacterial selection and cultured human cells",
+      "title": "Phage-assisted evolution of an adenine base editor with improved Cas domain compatibility and activity",
+      "year": "2020"
+    },
+    {
+      "access_level": "Europe PMC abstract/metadata-only (no PMC or open-access copy); window, purity and indel values are secondary/Addgene AYBEv3 (#193967) architecture, not primary facts",
+      "doi": "10.1038/s41587-022-01595-6",
+      "first_author": "Tong H",
+      "functional_scope": "Abstract-only: fuses an adenine base editor (ABE) with N-methylpurine DNA glycosylase (MPG) to create AYBE for programmable A-to-C and A-to-T transversion editing in mammalian cells, with engineered variants reaching up to 72% A-to-C or A-to-T editing in the abstract.",
+      "id": "aybe-tong-2023",
+      "is_open_access": false,
+      "journal": "Nat Biotechnol",
+      "limits": "No PMC/open-access full text: measured purity, indel rates, sequence context, and human primary/in vivo scope remain outside the accessible text. Editing window, purity and indel values are secondary/Addgene AYBEv3 (#193967) architecture, not primary facts.",
+      "modality": "cgbe_aybe",
+      "model": "Mammalian cells (in vitro)",
+      "pmcid": null,
+      "pmid": "36624150",
+      "review_path": null,
+      "sibling_repos": [
+        "regen-workbench",
+        "rural-florida-agriculture",
+        "reversible-iris-color-change"
+      ],
+      "source_report": "Tong H et al., Nat Biotechnol 2023;41(8):1080-1084 (PMID 36624150)",
+      "source_url": "https://pubmed.ncbi.nlm.nih.gov/36624150/",
+      "stage": "human_cells",
+      "target_tissue": "Cultured mammalian cells",
+      "title": "Programmable A-to-Y base editing by fusing an adenine base editor with an N-methylpurine DNA glycosylase",
+      "year": "2023"
     }
   ],
   "observations": [

@@ -89,12 +89,39 @@
       "pmid": "31745080",
       "pubmed_url": "https://pubmed.ncbi.nlm.nih.gov/31745080/",
       "title": "Highly efficient multiplex human T cell engineering without double-strand breaks using Cas9 base editors"
+    },
+    {
+      "doi": "10.1038/s41551-024-01227-1",
+      "id": "eepassige-pandey-2024",
+      "is_open_access": true,
+      "pmcid": "PMC11754103",
+      "pmid": "38858586",
+      "pubmed_url": "https://pubmed.ncbi.nlm.nih.gov/38858586/",
+      "title": "Efficient site-specific integration of large genes in mammalian cells via continuously evolved recombinases and prime editing"
+    },
+    {
+      "doi": "10.1038/s41587-020-0453-z",
+      "id": "abe8e-richter-2020",
+      "is_open_access": true,
+      "pmcid": "PMC7357821",
+      "pmid": "32433547",
+      "pubmed_url": "https://pubmed.ncbi.nlm.nih.gov/32433547/",
+      "title": "Phage-assisted evolution of an adenine base editor with improved Cas domain compatibility and activity"
+    },
+    {
+      "doi": "10.1038/s41587-022-01595-6",
+      "id": "aybe-tong-2023",
+      "is_open_access": false,
+      "pmcid": null,
+      "pmid": "36624150",
+      "pubmed_url": "https://pubmed.ncbi.nlm.nih.gov/36624150/",
+      "title": "Programmable A-to-Y base editing by fusing an adenine base editor with an N-methylpurine DNA glycosylase"
     }
   ],
-  "query_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?format=json&resultType=core&pageSize=25&query=EXT_ID%3A33838111%20OR%20EXT_ID%3A31308540%20OR%20EXT_ID%3A35021064%20OR%20EXT_ID%3A33125898%20OR%20EXT_ID%3A32217751%20OR%20EXT_ID%3A34608327%20OR%20EXT_ID%3A34653350%20OR%20EXT_ID%3A34385461%20OR%20EXT_ID%3A34887556%20OR%20EXT_ID%3A31745080",
-  "response_bytes": 124941,
-  "response_sha256": "97b93002d9c2380eee28976b250bf1c8d52fffd8b9d679c156039d3ddb0f8a13",
-  "retrieved_at_utc": "2026-12-06T15:39:41Z",
+  "query_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?format=json&resultType=core&pageSize=25&query=EXT_ID%3A33838111%20OR%20EXT_ID%3A31308540%20OR%20EXT_ID%3A35021064%20OR%20EXT_ID%3A33125898%20OR%20EXT_ID%3A32217751%20OR%20EXT_ID%3A34608327%20OR%20EXT_ID%3A34653350%20OR%20EXT_ID%3A34385461%20OR%20EXT_ID%3A34887556%20OR%20EXT_ID%3A31745080%20OR%20EXT_ID%3A38858586%20OR%20EXT_ID%3A32433547%20OR%20EXT_ID%3A36624150",
+  "response_bytes": 158523,
+  "response_sha256": "cc115caebda01597fbfc81b3f41e732cacebcc50892ed78c03911f9b35080277",
+  "retrieved_at_utc": "2026-12-06T22:49:35Z",
   "schema_id": "baseevidence-modalities-provenance/1",
   "source": "Europe PMC REST API (ebi.ac.uk)"
 }

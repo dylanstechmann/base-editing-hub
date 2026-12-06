@@ -136,9 +136,57 @@
       ],
       "title": "Highly efficient multiplex human T cell engineering without double-strand breaks using Cas9 base editors",
       "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC6864045/fullTextXML"
+    },
+    {
+      "doi": "10.1038/s41551-024-01227-1",
+      "id": "eepassige-pandey-2024",
+      "pmc_article_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11754103/",
+      "pmcid": "PMC11754103",
+      "pmid": "38858586",
+      "response_bytes": 263500,
+      "response_sha256": "5695ab419960c5b8421ee35ae5873c2f4a042c38632b0e3c042d377d34f56b7a",
+      "review_path": "case-studies/EEPASSIGE_PANDEY_2024_REVIEW.md",
+      "section_headings": [
+        "Abstract",
+        "Main",
+        "Results",
+        "Discussion",
+        "Methods",
+        "Supplementary information",
+        "Source data",
+        "Extended data"
+      ],
+      "title": "Efficient site-specific integration of large genes in mammalian cells via continuously evolved recombinases and prime editing",
+      "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC11754103/fullTextXML"
+    },
+    {
+      "doi": "10.1038/s41587-020-0453-z",
+      "id": "abe8e-richter-2020",
+      "pmc_article_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7357821/",
+      "pmcid": "PMC7357821",
+      "pmid": "32433547",
+      "response_bytes": 152079,
+      "response_sha256": "f8ae83932b2f10ef0bca0f3aa88a4a6ce8ab72dd7c698ce802f5f0826a85608b",
+      "review_path": "case-studies/ABE8E_RICHTER_2020_REVIEW.md",
+      "section_headings": [
+        "Abstract",
+        "Editorial Summary",
+        "Introduction",
+        "Results",
+        "Discussion",
+        "Methods",
+        "Extended Data",
+        "Supplementary Material",
+        "Acknowledgements",
+        "Footnotes",
+        "References",
+        "Associated Data"
+      ],
+      "title": "Phage-assisted evolution of an adenine base editor with improved Cas domain compatibility and activity",
+      "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC7357821/fullTextXML"
     }
   ],
-  "retrieved_at_utc": "2026-12-06T15:42:25Z",
+  "retrieved_at_utc": "2026-12-06T22:49:35Z",
   "schema_id": "baseevidence-modalities-fulltext-provenance/1",
   "source": "Europe PMC REST API (fullTextXML)"
 }

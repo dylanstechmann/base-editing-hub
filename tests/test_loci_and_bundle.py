@@ -8,7 +8,7 @@ from pathlib import Path
 from baseevidence.cli import main
 from baseevidence.site_analysis import analyze_site, get_locus, load_loci, reverse_complement
 from baseevidence.twinpe import TWINPE_PAYLOAD_PRESETS, analyze_twinpe
-from baseevidence.web_bundle import check_web_bundle
+from baseevidence.web_bundle import STUDY_REVIEW_PATHS, check_web_bundle
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -199,22 +199,50 @@ class LociAndBundleChecks(unittest.TestCase):
         parsed = json.loads(buf.getvalue())
         self.assertEqual(parsed["schema_id"], "baseevidence-modalities-audit/1")
         self.assertEqual(parsed["status"], "verified")
-        self.assertEqual(parsed["study_count"], 10)
+        self.assertEqual(parsed["study_count"], 13)
+        ids = [study["id"] for study in parsed["studies"]]
+        for new_id in ("eepassige-pandey-2024", "abe8e-richter-2020", "aybe-tong-2023"):
+            self.assertEqual(ids.count(new_id), 1, new_id)
         self.assertIn("crispri_epigenetic", parsed["counts_by_modality"])
         self.assertIn("adar_rna", parsed["counts_by_modality"])
         self.assertIn("evlp_delivery", parsed["counts_by_modality"])
         self.assertIn("cgbe_aybe", parsed["counts_by_modality"])
         self.assertIn("multiplex_base_editing", parsed["counts_by_modality"])
 
+        meta_prov = json.loads((REPO_ROOT / "data/modalities_epmc_provenance.json").read_text(encoding="utf-8"))
+        expected_pmcids = {
+            "PMC8809250", "PMC8930418", "PMC8584034", "PMC8361092",
+            "PMC9117393", "PMC6864045", "PMC11754103", "PMC7357821",
+        }
+        actual_meta_pmcids = {e["pmcid"] for e in meta_prov["entries"] if e["pmcid"]}
+        self.assertTrue(expected_pmcids.issubset(actual_meta_pmcids))
+        self.assertEqual(len(actual_meta_pmcids), 10)
+
         ft_prov = json.loads((REPO_ROOT / "data/modalities_fulltext_provenance.json").read_text(encoding="utf-8"))
         self.assertEqual(ft_prov["schema_id"], "baseevidence-modalities-fulltext-provenance/1")
-        self.assertEqual(
-            {e["pmcid"] for e in ft_prov["entries"]},
-            {"PMC8809250", "PMC8930418", "PMC8584034", "PMC8361092", "PMC9117393", "PMC6864045"},
-        )
+        self.assertEqual({e["pmcid"] for e in ft_prov["entries"]}, expected_pmcids)
         for entry in ft_prov["entries"]:
             self.assertEqual(len(entry["response_sha256"]), 64)
             self.assertTrue((REPO_ROOT / entry["review_path"]).is_file(), entry["review_path"])
+
+        by_id = {e["id"]: e for e in meta_prov["entries"]}
+        self.assertIsNone(by_id["aybe-tong-2023"]["pmcid"])
+        self.assertNotIn("aybe-tong-2023", STUDY_REVIEW_PATHS)
+        for new_id in ("eepassige-pandey-2024", "abe8e-richter-2020"):
+            self.assertTrue((REPO_ROOT / STUDY_REVIEW_PATHS[new_id]).is_file(), new_id)
+
+        review_files = [p for p in (REPO_ROOT / "case-studies").glob("*.md") if p.name != "README.md"]
+        self.assertEqual(len(review_files), 16)
+        self.assertEqual(len(STUDY_REVIEW_PATHS), 18)
+        self.assertEqual(len(set(STUDY_REVIEW_PATHS.values())), 16)
+        for path in STUDY_REVIEW_PATHS.values():
+            self.assertTrue((REPO_ROOT / path).is_file(), path)
+
+        bundle = json.loads((REPO_ROOT / "docs/data/hub-bundle.json").read_text(encoding="utf-8"))
+        self.assertEqual(bundle["counts"]["modality_supplement_studies"], 13)
+        self.assertEqual(bundle["counts"]["studies"], 23)
+        self.assertEqual(bundle["counts"]["studies"] + bundle["counts"]["modality_supplement_studies"], 36)
+        self.assertEqual(len(bundle["modality_supplement_studies"]), 13)
 
 
 if __name__ == "__main__":

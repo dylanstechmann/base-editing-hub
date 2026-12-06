@@ -13,7 +13,7 @@ from baseevidence.site_analysis import EDITOR_PRESETS
 BUNDLE_SCHEMA_ID = "baseevidence-web-bundle/1"
 DEFAULT_BUNDLE_RELPATH = "docs/data/hub-bundle.json"
 
-# Direct map from core & supplement study IDs to committed OA full-text case studies (14 reviews total)
+# Direct map from core & supplement study IDs to committed OA full-text case studies (16 reviews total; 18 study keys)
 STUDY_REVIEW_PATHS: dict[str, str] = {
     "cbe-2016": "case-studies/FOUNDATIONAL_METHODS_REVIEW.md",
     "abe-2017": "case-studies/FOUNDATIONAL_METHODS_REVIEW.md",
@@ -31,6 +31,8 @@ STUDY_REVIEW_PATHS: dict[str, str] = {
     "cgbe-yuan-2021": "case-studies/CGBE_YUAN_2021_REVIEW.md",
     "twinpe-anzalone-2022": "case-studies/TWINPE_ANZALONE_2022_REVIEW.md",
     "multiplex-tcell-webber-2019": "case-studies/MULTIPLEX_TCELL_WEBBER_2019_REVIEW.md",
+    "eepassige-pandey-2024": "case-studies/EEPASSIGE_PANDEY_2024_REVIEW.md",
+    "abe8e-richter-2020": "case-studies/ABE8E_RICHTER_2020_REVIEW.md",
 }
 
 MODALITY_MATRIX: list[dict[str, Any]] = [
