@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
+  <script>
+    try {
+      const saved = localStorage.getItem("beh-color-scheme");
+      if (saved === "light" || saved === "dark") {
+        document.querySelector('meta[name="color-scheme"]').content = saved;
+      }
+    } catch (_) {}
+  </script>
+  <title>Base Editing Hub — CRISPR, Base/Prime/RNA Editing Workbench &amp; Evidence Atlas</title>
+  <meta name="description" content="Personal hobby &amp; learning CRISPR and base-editing workbench: GRCh38 PAM/window/bystander analysis, Prime pegRNA, reversible ADAR/CRISPRi, diploid mosaicism simulator, and 23-study evidence catalog." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230c141d'/%3E%3Cpath d='M18 16c10 8 18 24 28 32M46 16c-10 8-18 24-28 32' stroke='%2334d399' stroke-width='4.5' stroke-linecap='round' fill='none'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23fbbf24'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..600;1,9..144,400&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to workbench</a>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand-block">
+        <span class="brand-mark" aria-hidden="true">A→G</span>
+        <div>
+          <p class="brand-eyebrow">dylanstechmann / base-editing-hub</p>
+          <h1 class="brand-title">Base Editing Hub</h1>
+        </div>
+      </div>
+      <div class="header-actions">
+        <a class="ghost-link" href="https://github.com/dylanstechmann/base-editing-hub" target="_blank" rel="noopener noreferrer">GitHub Repo</a>
+        <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Toggle color scheme">
+          <span class="theme-icon-dark" aria-hidden="true">☾</span>
+          <span class="theme-icon-light" aria-hidden="true">☀</span>
+          <span class="theme-label-to-dark">Dark</span>
+          <span class="theme-label-to-light">Light</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="page-shell">
+    <section class="hero-strip" aria-label="Workbench overview">
+      <div class="hero-copy">
+        <p class="hero-kicker">GRCh38 Ensembl Release <span id="hero-ensembl">—</span> · Pure-Stdlib Python ↔ Browser JS Parity</p>
+        <h2 class="hero-heading">Inspect sequence windows, modality trade-offs, tissue mosaicism, and primary editing evidence in one place.</h2>
+        <p class="hero-sub">
+          Personal hobby and learning project developed with AI assistance. All sequence scans, pegRNA/ADAR/CRISPRi models, and mosaicism plots are strictly in-silico research tools — not wet-lab or clinical protocols.
+        </p>
+      </div>
+      <dl class="hero-stats" aria-label="Catalog summary counts">
+        <div class="stat-pill">
+          <dt>Verified GRCh38 Loci</dt>
+          <dd id="stat-loci">10</dd>
+        </div>
+        <div class="stat-pill">
+          <dt>Primary Studies</dt>
+          <dd id="stat-studies">23</dd>
+        </div>
+        <div class="stat-pill">
+          <dt>Outcome Rows</dt>
+          <dd id="stat-observations">54</dd>
+        </div>
+        <div class="stat-pill">
+          <dt>Recorded / Null Units</dt>
+          <dd id="stat-denominators">27 / 27</dd>
+        </div>
+      </dl>
+    </section>
+
+    <div class="tabs-shell">
+      <div class="tablist-scroller" role="tablist" aria-label="Base Editing Hub tools">
+        <button type="button" role="tab" id="tab-workbench" aria-selected="true" tabindex="0" data-panel="panel-workbench">
+          1. Sequence &amp; Editor Workbench
+        </button>
+        <button type="button" role="tab" id="tab-modalities" aria-selected="false" tabindex="-1" data-panel="panel-modalities">
+          2. Modality Matrix
+        </button>
+        <button type="button" role="tab" id="tab-mosaicism" aria-selected="false" tabindex="-1" data-panel="panel-mosaicism">
+          3. Delivery &amp; Mosaicism
+        </button>
+        <button type="button" role="tab" id="tab-catalog" aria-selected="false" tabindex="-1" data-panel="panel-catalog">
+          4. Evidence Catalog (23)
+        </button>
+        <button type="button" role="tab" id="tab-applications" aria-selected="false" tabindex="-1" data-panel="panel-applications">
+          5. Sibling Applications
+        </button>
+      </div>
+
+      <!-- PANEL 1: SEQUENCE & EDITOR WORKBENCH -->
+      <section role="tabpanel" id="panel-workbench" aria-labelledby="tab-workbench">
+        <div class="panel-body">
+          <div class="workbench-controls card">
+            <div class="control-row">
+              <div class="field grow-2">
+                <label for="locus-select">Curated GRCh38 Benchmark Locus</label>
+                <select id="locus-select"></select>
+              </div>
+              <div class="field grow-1">
+                <label for="mode-select">Analysis Modality</label>
+                <select id="mode-select">
+                  <option value="base_editing">DNA Base Editing (ABE / CBE)</option>
+                  <option value="prime_editing">Prime Editing (pegRNA PBS/RTT + PE3)</option>
+                  <option value="adar_rna">Reversible ADAR RNA (A→I / G)</option>
+                  <option value="crispri">Reversible CRISPRi (dCas9-KRAB TSS)</option>
+                  <option value="crispra">Reversible CRISPRa (dCas9-VP64 TSS)</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="locus-meta-banner" class="locus-banner" hidden></div>
+
+            <div class="control-row">
+              <div class="field grow-3">
+                <label for="seq-input">Forward-Strand Sequence (<span id="seq-len-label">0 nt</span> — click any base below to retarget)</label>
+                <textarea id="seq-input" rows="2" spellcheck="false" autocomplete="off"></textarea>
+              </div>
+            </div>
+
+            <div class="control-row compact-fields">
+              <div class="field">
+                <label for="pos-input" id="pos-label">Target Pos (1-based)</label>
+                <input type="number" id="pos-input" min="1" value="61" />
+              </div>
+              <div class="field" id="alt-field">
+                <label for="alt-input">Desired Alt Base(s)</label>
+                <input type="text" id="alt-input" value="G" maxlength="20" spellcheck="false" />
+              </div>
+              <div class="field" id="frame-field">
+                <label for="frame-select">Coding Frame (+)</label>
+                <select id="frame-select">
+                  <option value="">None / Non-coding</option>
+                  <option value="0">Frame 0</option>
+                  <option value="1">Frame 1</option>
+                  <option value="2">Frame 2</option>
+                </select>
+              </div>
+              <div class="field" id="strand-field" hidden>
+                <label for="gene-strand-select">Gene Strand</label>
+                <select id="gene-strand-select">
+                  <option value="+">+ (forward)</option>
+                  <option value="-">- (reverse)</option>
+                </select>
+              </div>
+              <div class="field" id="pbs-field" hidden>
+                <label for="pbs-input">PBS Len (nt)</label>
+                <input type="number" id="pbs-input" min="8" max="20" value="13" />
+              </div>
+              <div class="field" id="rtt-field" hidden>
+                <label for="rtt-input">RTT Overhang (nt)</label>
+                <input type="number" id="rtt-input" min="5" max="30" value="10" />
+              </div>
+            </div>
+
+            <fieldset id="editors-fieldset" class="editor-chips">
+              <legend>Cas / Editor Scaffolds</legend>
+              <div id="editor-checkboxes" class="chip-grid"></div>
+            </fieldset>
+          </div>
+
+          <div id="workbench-error" class="alert-error" role="alert" hidden></div>
+
+          <div class="sequence-stage card">
+            <div class="stage-header">
+              <div>
+                <h3 class="card-title">Interactive Nucleotide Track</h3>
+                <p id="track-caption" class="muted-note">Select a candidate below to inspect its exact protospacer, PAM, editing window, and bystanders.</p>
+              </div>
+              <div class="legend" aria-label="Track color legend">
+                <span class="leg-item"><i class="swatch sw-target"></i>Target / TSS</span>
+                <span class="leg-item"><i class="swatch sw-window"></i>Window / Peak</span>
+                <span class="leg-item"><i class="swatch sw-bystander"></i>Bystander</span>
+                <span class="leg-item"><i class="swatch sw-pam"></i>PAM</span>
+                <span class="leg-item"><i class="swatch sw-proto"></i>Protospacer</span>
+              </div>
+            </div>
+            <div id="dna-track" class="dna-track" aria-live="polite"></div>
+          </div>
+
+          <div class="results-grid">
+            <div class="card">
+              <div class="stage-header">
+                <h3 class="card-title" id="results-title">Candidate Guides &amp; Analysis</h3>
+                <span id="results-badge" class="badge"></span>
+              </div>
+              <div id="analysis-summary" class="summary-strip"></div>
+              <div id="candidate-list" class="candidate-list"></div>
+            </div>
+
+            <div class="card offtarget-card">
+              <div class="stage-header">
+                <div>
+                  <h3 class="card-title">Local Off-Target Mismatch Check</h3>
+                  <p class="muted-note">Scans the active protospacer against all 10 curated GRCh38 benchmark windows (or pasted DNA) for PAM-matched sites within ≤4 mismatches. Local check only — not whole-genome Cas-OFFinder.</p>
+                </div>
+              </div>
+              <div class="control-row compact-fields">
+                <div class="field grow-2">
+                  <label for="ot-spacer-input">Protospacer (auto-filled on candidate click)</label>
+                  <input type="text" id="ot-spacer-input" spellcheck="false" />
+                </div>
+                <div class="field">
+                  <label for="ot-pam-input">PAM</label>
+                  <input type="text" id="ot-pam-input" value="NGG" spellcheck="false" />
+                </div>
+                <div class="field">
+                  <label for="ot-mm-input">Max MM</label>
+                  <input type="number" id="ot-mm-input" min="0" max="6" value="4" />
+                </div>
+              </div>
+              <div class="field">
+                <label for="ot-custom-ref">Optional extra DNA reference to include (plain ACGT)</label>
+                <textarea id="ot-custom-ref" rows="2" placeholder="Leave blank to scan the 10 curated GRCh38 loci..." spellcheck="false"></textarea>
+              </div>
+              <button type="button" id="ot-run-btn" class="primary-btn">Run Local Mismatch Scan</button>
+              <div id="ot-results" class="ot-results"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANEL 2: MODALITY MATRIX -->
+      <section role="tabpanel" id="panel-modalities" aria-labelledby="tab-modalities" hidden="until-found">
+        <div class="panel-body">
+          <div class="card filter-card">
+            <div class="control-row">
+              <div class="field">
+                <label for="mod-goal">Desired Biological Change</label>
+                <select id="mod-goal">
+                  <option value="all">All changes</option>
+                  <option value="transition">Single-base transition (A↔G, C↔T)</option>
+                  <option value="transversion">Transversion (A↔T, C↔G, etc.)</option>
+                  <option value="indel">Small insertion / deletion</option>
+                  <option value="reversible_knockdown">Reversible repression / knockdown</option>
+                  <option value="activation">Transcriptional activation</option>
+                  <option value="stop_knockout">Premature stop / splice knockout</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="mod-rev">Reversibility Requirement</label>
+                <select id="mod-rev">
+                  <option value="all">Any (permanent or reversible)</option>
+                  <option value="reversible">Must be reversible (DNA untouched)</option>
+                  <option value="permanent">Permanent DNA edit desired</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="mod-delivery">Delivery Context</label>
+                <select id="mod-delivery">
+                  <option value="all">Any delivery route</option>
+                  <option value="lnp_liver">Liver LNP-mRNA</option>
+                  <option value="ex_vivo_rnp">Ex vivo RNP / Electroporation</option>
+                  <option value="local_ocular_dermal">Local ocular / dermal</option>
+                  <option value="oligo_depot">Oligonucleotide depot / topical</option>
+                  <option value="aav_split">AAV (4.7 kb packaging constraint)</option>
+                  <option value="evlp">Engineered VLP (transient protein)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <div id="modality-cards" class="modality-grid"></div>
+        </div>
+      </section>
+
+      <!-- PANEL 3: DELIVERY & MOSAICISM SIMULATOR -->
+      <section role="tabpanel" id="panel-mosaicism" aria-labelledby="tab-mosaicism" hidden="until-found">
+        <div class="panel-body">
+          <div class="mosaicism-layout">
+            <div class="card">
+              <h3 class="card-title">Tissue Coverage &amp; Diploid Genotype Controls</h3>
+              <p class="muted-note">
+                Explore how delivery reach, conditional editing efficiency, and bystander-free purity diverge from bulk NGS read percentages in a diploid tissue.
+              </p>
+
+              <div class="preset-bar" role="group" aria-label="Scenario presets">
+                <button type="button" class="preset-btn" data-d="0.85" data-p="0.80" data-q="0.95" data-ploidy="2">Liver LNP (PCSK9)</button>
+                <button type="button" class="preset-btn" data-d="0.35" data-p="0.65" data-q="0.75" data-ploidy="2">Partial Iris Stroma</button>
+                <button type="button" class="preset-btn" data-d="0.25" data-p="0.55" data-q="0.92" data-ploidy="2">Mouse Subretinal RPE</button>
+                <button type="button" class="preset-btn" data-d="0.96" data-p="0.90" data-q="0.94" data-ploidy="2">Ex Vivo Sorted Graft</button>
+              </div>
+
+              <div class="slider-stack">
+                <div class="slider-field">
+                  <div class="slider-head">
+                    <label for="sim-delivery">Delivery Reach (reached / target cells)</label>
+                    <output id="sim-delivery-out" for="sim-delivery">50%</output>
+                  </div>
+                  <input type="range" id="sim-delivery" min="0" max="100" value="50" />
+                </div>
+
+                <div class="slider-field">
+                  <div class="slider-head">
+                    <label for="sim-edit">Conditional Per-Allele Edit Rate (in reached cells)</label>
+                    <output id="sim-edit-out" for="sim-edit">60%</output>
+                  </div>
+                  <input type="range" id="sim-edit" min="0" max="100" value="60" />
+                </div>
+
+                <div class="slider-field">
+                  <div class="slider-head">
+                    <label for="sim-purity">Bystander-Free Intended-Only Purity</label>
+                    <output id="sim-purity-out" for="sim-purity">85%</output>
+                  </div>
+                  <input type="range" id="sim-purity" min="0" max="100" value="85" />
+                </div>
+
+                <div class="control-row compact-fields">
+                  <div class="field">
+                    <label for="sim-ploidy">Ploidy</label>
+                    <select id="sim-ploidy">
+                      <option value="2" selected>Diploid (2n autosomal)</option>
+                      <option value="1">Haploid (1n / X-linked male)</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <dl id="sim-metrics" class="metric-grid"></dl>
+            </div>
+
+            <div class="card waffle-card">
+              <div class="stage-header">
+                <div>
+                  <h3 class="card-title">100-Cell Representative Tissue Patch</h3>
+                  <p id="sim-profile-note" class="muted-note"></p>
+                </div>
+                <span id="sim-profile-badge" class="badge"></span>
+              </div>
+              <div id="waffle-wrap" class="waffle-wrap" aria-live="polite"></div>
+              <ul id="waffle-legend" class="waffle-legend"></ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANEL 4: EVIDENCE CATALOG EXPLORER -->
+      <section role="tabpanel" id="panel-catalog" aria-labelledby="tab-catalog" hidden="until-found">
+        <div class="panel-body">
+          <div class="card filter-card">
+            <div class="control-row">
+              <div class="field grow-2">
+                <label for="cat-search">Search 23 Studies &amp; 54 Observations</label>
+                <input type="search" id="cat-search" placeholder="Filter by gene, title, model, tissue, author, or outcome..." />
+              </div>
+              <div class="field">
+                <label for="cat-stage">Evidence Stage</label>
+                <select id="cat-stage">
+                  <option value="all">All stages (23)</option>
+                  <option value="human_trial">Human trials</option>
+                  <option value="human_case">Human single case</option>
+                  <option value="animal">Animal models</option>
+                  <option value="human_cells">Cultured human cells</option>
+                  <option value="human_cohort">Human aging cohorts</option>
+                  <option value="plant">Crop plants</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cat-domain">Outcome Domain</label>
+                <select id="cat-domain">
+                  <option value="all">All 11 domains</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="card table-card">
+            <div tabindex="0" role="region" aria-labelledby="catalog-table-caption" class="table-wrapper">
+              <table id="catalog-table">
+                <caption id="catalog-table-caption">
+                  Curated Base-Editing Primary Literature Catalog (<span id="cat-match-count">23</span> matching studies; missing independent-unit denominators stay explicitly <code>null</code>)
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Study</th>
+                    <th scope="col">Stage</th>
+                    <th scope="col">Model &amp; Tissue</th>
+                    <th scope="col">Observations (Recorded Units)</th>
+                    <th scope="col">Functional Scope &amp; Limits</th>
+                  </tr>
+                </thead>
+                <tbody id="catalog-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANEL 5: SIBLING APPLICATIONS MAP -->
+      <section role="tabpanel" id="panel-applications" aria-labelledby="tab-applications" hidden="until-found">
+        <div class="panel-body">
+          <div class="intro-callout card">
+            <h3 class="card-title">How Sibling Workspace Repositories Use <code>base-editing-hub</code></h3>
+            <p class="muted-note">
+              Each application card below links to the full domain bridge doc in <code>applications/</code> and lets you load its verified GRCh38 benchmark loci straight into the Sequence Workbench.
+            </p>
+          </div>
+          <div id="application-cards" class="app-grid"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <p>
+      <strong>Base Editing Hub</strong> — Personal hobby and learning project developed with AI assistance.
+      Primary papers, Ensembl GRCh38 sequences, and SHA-256 provenance receipts credited in
+      <a href="https://github.com/dylanstechmann/base-editing-hub/blob/main/README.md" target="_blank" rel="noopener noreferrer">README.md</a>.
+      Software checks and in-silico analyses are not laboratory replication or clinical guidance.
+    </p>
+  </footer>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

@@ -1,0 +1,144 @@
+"""Verify exact algorithmic parity between Python baseevidence modules and docs/engine.js via Node."""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+import unittest
+from pathlib import Path
+
+from baseevidence.mosaicism import simulate_mosaicism
+from baseevidence.offtarget_scanner import scan_offtargets
+from baseevidence.prime_editing import analyze_prime_site
+from baseevidence.reversible_editors import analyze_adar_rna, analyze_promoter_crispri_a
+from baseevidence.site_analysis import analyze_site, load_loci
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+ENGINE_JS = REPO_ROOT / "docs" / "engine.js"
+
+
+@unittest.skipUnless(shutil.which("node"), "Node.js not available for JS parity test")
+class WebEngineParityChecks(unittest.TestCase):
+    def _run_js(self, payload: dict) -> dict:
+        script = f"""
+import * as eng from {json.dumps(ENGINE_JS.as_uri())};
+const req = JSON.parse(await new Promise((resolve) => {{
+  let s = "";
+  process.stdin.setEncoding("utf8");
+  process.stdin.on("data", (c) => (s += c));
+  process.stdin.on("end", () => resolve(s));
+}}));
+const out = {{}};
+for (const [k, task] of Object.entries(req)) {{
+  out[k] = eng[task.fn](task.args);
+}}
+process.stdout.write(JSON.stringify(out));
+"""
+        proc = subprocess.run(
+            ["node", "--input-type=module", "-e", script],
+            input=json.dumps(payload),
+            text=True,
+            capture_output=True,
+            check=True,
+            timeout=20,
+        )
+        return json.loads(proc.stdout)
+
+    def test_exact_parity_across_all_10_grch38_loci_and_all_engines(self):
+        loci = load_loci()
+        tasks = {}
+        py_results = {}
+
+        for loc in loci:
+            lid = loc["id"]
+            if loc["default_mode"] == "base_editing":
+                tasks[f"site:{lid}"] = {
+                    "fn": "analyzeSite",
+                    "args": {
+                        "sequence": loc["starting_sequence"],
+                        "position": loc["position"],
+                        "alt": loc["target_alt"],
+                        "frame": loc["frame"],
+                    },
+                }
+                py_results[f"site:{lid}"] = analyze_site(
+                    loc["starting_sequence"],
+                    position=loc["position"],
+                    alt=loc["target_alt"],
+                    frame=loc["frame"],
+                )
+            elif loc["default_mode"] == "prime_editing":
+                tasks[f"prime:{lid}"] = {
+                    "fn": "analyzePrimeSite",
+                    "args": {
+                        "sequence": loc["starting_sequence"],
+                        "position": loc["position"],
+                        "alt": loc["target_alt"],
+                    },
+                }
+                py_results[f"prime:{lid}"] = analyze_prime_site(
+                    loc["starting_sequence"],
+                    position=loc["position"],
+                    alt=loc["target_alt"],
+                )
+            else:
+                tasks[f"prom:{lid}"] = {
+                    "fn": "analyzePromoterCrispriA",
+                    "args": {
+                        "sequence": loc["starting_sequence"],
+                        "tssPosition": loc["tss_position"],
+                        "mode": "crispri",
+                        "geneStrand": loc["gene_strand"],
+                    },
+                }
+                py_results[f"prom:{lid}"] = analyze_promoter_crispri_a(
+                    loc["starting_sequence"],
+                    tss_position=loc["tss_position"],
+                    mode="crispri",
+                    gene_strand=loc["gene_strand"],
+                )
+
+        # ADAR, Off-target, Mosaicism parity checks
+        adar_seq = "GCCCGGCCGGCCGGCTAGCCGGCCAGCCG"
+        tasks["adar"] = {"fn": "analyzeAdarRna", "args": {"sequence": adar_seq, "position": 17, "duplexHalfWindow": 10, "frame": 0}}
+        py_results["adar"] = analyze_adar_rna(adar_seq, position=17, duplex_half_window=10, frame=0)
+
+        ot_ref = "TTTGCTCGATGCTGCTGCTGCTGTGGAAAAAACTCGATGCTGCTGCTGCTGAGGAAAAACCTCAGCAGCAGCAGCATCGAGCTTT"
+        tasks["ot"] = {"fn": "scanOfftargets", "args": {"protospacer": "GCTCGATGCTGCTGCTGCTG", "references": {"r1": ot_ref}, "pam": "NGG", "maxMismatches": 3}}
+        py_results["ot"] = scan_offtargets("GCTCGATGCTGCTGCTGCTG", references={"r1": ot_ref}, pam="NGG", max_mismatches=3)
+
+        tasks["mos"] = {"fn": "simulateMosaicism", "args": {"deliveryFraction": 0.45, "perAlleleEditProb": 0.65, "bystanderFreeProb": 0.82, "ploidy": 2, "totalCells": 1000}}
+        py_results["mos"] = simulate_mosaicism(delivery_fraction=0.45, per_allele_edit_prob=0.65, bystander_free_prob=0.82, ploidy=2, total_cells=1000)
+
+        js_results = self._run_js(tasks)
+
+        for key, py_res in py_results.items():
+            js_res = js_results[key]
+            if key.startswith("site:"):
+                self.assertEqual(js_res["chemistry"], py_res["chemistry"], key)
+                self.assertEqual(js_res["summary"], py_res["summary"], key)
+                self.assertEqual(js_res["target_codon_impact"], py_res["target_codon_impact"], key)
+                self.assertEqual(js_res["candidates"], py_res["candidates"], key)
+            elif key.startswith("prime:"):
+                self.assertEqual(js_res["summary"], py_res["summary"], key)
+                self.assertEqual(js_res["candidates"], py_res["candidates"], key)
+            elif key.startswith("prom:"):
+                self.assertEqual(js_res["summary"], py_res["summary"], key)
+                self.assertEqual(js_res["candidates"][:10], py_res["candidates"][:10], key)
+            elif key == "adar":
+                self.assertEqual(js_res["preference_score"], py_res["preference_score"])
+                self.assertEqual(js_res["arrna_sequence"], py_res["arrna_sequence"])
+                self.assertEqual(js_res["codon_impact"], py_res["codon_impact"])
+                self.assertEqual(js_res["bystander_count"], py_res["bystander_count"])
+            elif key == "ot":
+                self.assertEqual(js_res["hits"], py_res["hits"])
+            elif key == "mos":
+                self.assertEqual(js_res["cell_fractions"], py_res["cell_fractions"])
+                self.assertEqual(js_res["bulk_metrics"], py_res["bulk_metrics"])
+                self.assertEqual(js_res["grid_100_counts"], py_res["grid_100_counts"])
+                self.assertEqual(js_res["mosaicism_profile"], py_res["mosaicism_profile"])
+
+
+if __name__ == "__main__":
+    unittest.main()

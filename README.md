@@ -2,9 +2,11 @@
 
 > **Repository name:** `base-editing-hub` (forked and refocused on 2026-12-06 from `base-editing-evidence`). Versioned schema IDs, SHA-256 provenance receipts, cross-repository settlement contracts (`settlement-001`..`settlement-007`), and the `baseevidence` CLI/package entry point intentionally keep their legacy `base-editing-evidence` / `baseevidence` identifiers so pinned digests and sibling checks remain intact.
 
-A general reference hub and pure-Python computational toolkit for **CRISPR DNA base editing (CBE, ABE, transversion editors), prime editing, epigenetic/transcriptional editing (CRISPRi/CRISPRa), RNA base editing (ADAR), and evidence-scope auditing**.
+A general reference hub, interactive browser workbench, and pure-Python computational toolkit for **CRISPR DNA base editing (CBE, ABE, transversion editors), prime editing, epigenetic/transcriptional editing (CRISPRi/CRISPRa), RNA base editing (ADAR), diploid mosaicism modeling, and evidence-scope auditing**.
 
-This is a personal hobby and learning project developed with substantial AI coding, literature-search, and synthesis assistance. Primary papers, datasets, and tools are credited throughout; agent-compiled reviews and in-silico analyses are distinct from owner wet-lab experiments or clinical validation.
+**Interactive Web Explorer (GitHub Pages, zero runtime dependencies):** [https://dylanstechmann.github.io/base-editing-hub/](https://dylanstechmann.github.io/base-editing-hub/) · or serve locally via `python3 -m http.server 8791 --bind 127.0.0.1 --directory docs`.
+
+This is a personal hobby and learning project developed with substantial AI coding, literature-search, and synthesis assistance. Primary papers, Ensembl GRCh38 reference sequences, datasets, and tools are credited throughout; agent-compiled reviews and in-silico analyses are distinct from owner wet-lab experiments or clinical validation.
 
 ---
 
@@ -12,12 +14,13 @@ This is a personal hobby and learning project developed with substantial AI codi
 
 | Directory / File | Purpose |
 |---|---|
+| [`docs/index.html`](docs/index.html) | Zero-dependency interactive web workbench (5 tabs: GRCh38 Sequence & Editor Workbench, Modality Decision Matrix, Delivery & 100-Cell Mosaicism Simulator, 23-Study Evidence Catalog, and Sibling Applications Map) with automated Python↔JS parity ([`docs/engine.js`](docs/engine.js)) |
 | [`reference/`](reference/) | Field-level guides: [editing modalities & delivery platforms](reference/editing-modalities.md) (CBE, ABE, prime, CRISPRi/a, ADAR RNA, LNP/AAV/eVLP), [sequence mechanics](reference/window-pam-bystanders.md) (PAMs, editing windows, bystanders, off-targets, cell denominators), and [correction-direction scope](reference/correction-scope.md) |
 | [`applications/`](applications/) | Cross-repository application guides connecting base/CRISPR/RNA editing to sibling projects: [iris color change](applications/iris-color-change.md), [balding & hair follicles](applications/balding-and-hair-follicles.md), [regenerative medicine & aging](applications/regenerative-medicine-and-aging.md), [artificial wombs & IVF](applications/artificial-wombs-and-ivf.md), and [crops & controlled habitats](applications/crops-and-habitats.md) |
 | [`case-studies/`](case-studies/README.md) | Eight open-access full-text literature reviews (`CBE/ABE/Prime`, `CBE fidelity`, `ABE8e-Y149V`, `COL7A1`, `KCNJ13`, `LMNA` progeria, `PCSK9` macaques, `CAR-T PIK3CD`) |
 | [`EDITOR_PRECISION_FUNCTION_COMPARISON.md`](EDITOR_PRECISION_FUNCTION_COMPARISON.md) & [`CORRECTION_SCOPE.md`](CORRECTION_SCOPE.md) | Precision-vs-function readout comparison and legacy byte-pinned scope file retained for `settlement-006` digest verification (see [`reference/correction-scope.md`](reference/correction-scope.md) for the updated hub guide) |
-| [`data/`](data/) | 23 curated primary-study cards ([`data/studies.json`](data/studies.json)), 54 domain-linked observations ([`data/outcomes.json`](data/outcomes.json)), plant errata addendum, and 20 SHA-256 Europe PMC provenance receipts |
-| [`src/baseevidence/`](src/baseevidence/) & [`tests/`](tests/) | Pure-stdlib Python 3.11+ CLI for in-silico PAM/window/bystander site analysis (`analyze-site`), conversion classification, cell-denominator auditing, receipt verification, and portfolio settlement/perturbation artifacts |
+| [`data/`](data/) | 10 verified GRCh38 benchmark loci ([`data/loci.json`](data/loci.json) + [`data/loci_provenance.json`](data/loci_provenance.json), Ensembl release 116), 23 curated primary-study cards ([`data/studies.json`](data/studies.json)), 54 domain-linked observations ([`data/outcomes.json`](data/outcomes.json)), plant errata addendum, and 20 SHA-256 Europe PMC provenance receipts |
+| [`src/baseevidence/`](src/baseevidence/) & [`tests/`](tests/) | Pure-stdlib Python 3.11+ CLI for base/prime/ADAR/CRISPRi sequence analysis, local off-target mismatch scans, diploid mosaicism modeling, cell-denominator auditing, receipt verification, web-bundle compilation, and portfolio settlement/perturbation artifacts |
 | [`NEIGHBORS.md`](NEIGHBORS.md) | Map of how sibling repositories in the workspace link to this hub |
 
 ---
@@ -38,27 +41,43 @@ Whether evaluating an edit for a monogenic disease, an engineered tissue graft, 
 python3 -m pip install -e .
 ```
 
-### 1. In-silico PAM, Editing-Window, and Bystander Analysis (`analyze-site`)
+### 1. In-Silico CRISPR, Base, Prime, ADAR RNA, CRISPRi/a, Off-Target & Mosaicism Tools
 
-Inspect a DNA sequence around a target nucleotide (1-based on the forward strand) to find candidate protospacers across common Cas scaffolds (`spcas9_ngg`, `spcas9_abe8e_y149v`, `spg_ngn`, `spry_nrn`, `sacas9_nngrrt`), see exact window positions, list bystander Cs/As, and optionally check synonymous vs missense codon impact:
+Inspect any of the 10 verified GRCh38 benchmark loci (`list-loci`) or supply a custom DNA/RNA sequence:
 
 ```sh
-# Example: A->G transition (ABE) with codon-frame bystander check
-baseevidence analyze-site \
-  --sequence GCTAGCTAGCTAGCACGTAGCTAGCTAGGTGGCTAG \
-  --position 15 \
-  --alt G \
-  --editors spcas9_ngg spcas9_abe8e_y149v spg_ngn \
-  --frame 0
+# List verified GRCh38 benchmark loci (filterable by sibling repo with --track)
+basehub list-loci
+basehub list-loci --track anagen
 
-# Example: C->T transition (CBE)
-baseevidence analyze-site \
-  --sequence TTGACTGACCATGCCGGAACTGGTAGGCTAG \
-  --position 14 \
-  --alt T
+# DNA Base Editing (ABE/CBE): curated GRCh38 locus or custom sequence
+basehub analyze-site --locus col7a1-c5047c-t
+basehub analyze-site --locus herc2-rs12913832
+basehub analyze-site \
+  --sequence GCTAGCTAGCTAGCACGTAGCTAGCTAGGTGGCTAG \
+  --position 15 --alt G \
+  --editors spcas9_ngg spcas9_abe8e_y149v spg_ngn --frame 0
+
+# Prime Editing (pegRNA PBS/RTT + PE3/PE3b nicking geometry — works on transversions like HBB E6V)
+basehub analyze-prime --locus hbb-e6v-rs334
+
+# Reversible ADAR RNA Base Editing (A->I/G nearest-neighbor score + arRNA A-C flip guide)
+basehub analyze-rna-adar --sequence GCCCGGCCGGCCGGCTAGCCGGCCGGCCGGCC --position 17 --frame 0
+
+# Reversible CRISPRi / CRISPRa Promoter TSS-Window Scanner (e.g., AR / DKK1 for anagen)
+basehub analyze-promoter --locus ar-promoter-tss --mode crispri
+
+# Local Cas-dependent Off-Target Mismatch Scanner (inline --reference or --fasta)
+basehub scan-offtargets --protospacer GCTCGATGCTGCTGCTGCTG --reference TTTGCTCGATGCTGCTGCTGCTGTGGCCC --pam NGG --max-mismatches 4
+
+# Diploid Allele-to-Cell Coverage & 100-Cell Tissue Mosaicism Simulator
+basehub simulate-mosaicism --delivery 0.35 --edit-prob 0.65 --purity 0.75 --ploidy 2
+
+# Rebuild or verify byte-exact parity of the static web explorer bundle
+basehub build-web-bundle --check
 ```
 
-*(For PowerShell without editable install, set `$env:PYTHONPATH='src'` and run `python -m baseevidence.cli ...`.)*
+*(Both `basehub` and legacy `baseevidence` invoke the exact same CLI; for PowerShell without editable install, set `$env:PYTHONPATH='src'` and run `python -m baseevidence.cli ...`.)*
 
 ### 2. Chemistry Direction, Catalog Audits, and Provenance Receipts
 
