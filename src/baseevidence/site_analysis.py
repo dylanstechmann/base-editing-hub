@@ -141,6 +141,26 @@ EDITOR_PRESETS: dict[str, EditorPreset] = {
         chemistries=("CGBE",),
         notes="Relaxed-PAM SpG/Cas9n-NG OPTI-CGBE variant recognizing NGN PAMs (window 4-7; Yuan et al., 2021).",
     ),
+    "spcas9_aybe_v3": EditorPreset(
+        name="spcas9_aybe_v3",
+        cas_scaffold="SpCas9",
+        pam="NGG",
+        protospacer_length=20,
+        window_start=5,
+        window_end=8,
+        chemistries=("AYBE",),
+        notes="AYBEv3 TadA-8e-nCas9(D10A)-MPGv3 (Tong et al., 2023; Addgene #193967); window 5-8 with position-dependent A>C/A>T bias.",
+    ),
+    "spg_aybe_v3": EditorPreset(
+        name="spg_aybe_v3",
+        cas_scaffold="SpG",
+        pam="NGN",
+        protospacer_length=20,
+        window_start=5,
+        window_end=8,
+        chemistries=("AYBE",),
+        notes="SpG-PAM extrapolation of the AYBEv3 TadA-8e-nCas9(D10A)-MPGv3 architecture (Addgene #193967); SpG is an architecture extrapolation, not a separately published SpG-AYBE.",
+    ),
 }
 
 SCHEMA_ID = "baseevidence-site-analysis/1"
@@ -276,6 +296,78 @@ def _cgbe_motif_info(scan_seq: str, target_idx: int) -> dict[str, Any]:
     }
 
 
+AYBE_WINDOW_TIERS: dict[int, str] = {5: "minor", 6: "minor", 7: "primary", 8: "primary", 9: "tail"}
+AYBE_CONTEXT_RANK: dict[str, int] = {"favored": 0, "intermediate": 1, "weak": 2}
+AYBE_TIER_RANK: dict[str, int] = {"primary": 0, "minor": 1, "tail": 2, "off_window": 3}
+AYBE_PRIORS: dict[str, tuple[float, float, float]] = {
+    "dominant": (0.55, 0.50, 0.42),
+    "primary": (0.50, 0.45, 0.35),
+    "secondary": (0.25, 0.20, 0.15),
+    "minor": (0.15, 0.12, 0.08),
+    "residual_byproduct": (0.08, 0.06, 0.04),
+    "weak": (0.10, 0.08, 0.05),
+}
+
+
+def _aybe_roles(window_pos: int | None) -> dict[str, str]:
+    tier = None if window_pos is None else AYBE_WINDOW_TIERS.get(window_pos, "off_window")
+    if tier == "primary":
+        return {"C": "primary", "T": "secondary", "G": "residual_byproduct"}
+    if tier in ("minor", "tail"):
+        return {"G": "dominant", "C": "minor" if tier == "minor" else "weak", "T": "minor" if tier == "minor" else "weak"}
+    return {"C": "moderate", "T": "weak", "G": "dominant_byproduct"}
+
+
+def _aybe_context_info(scan_seq: str, target_idx: int, window_pos: int | None, target_product: str) -> dict[str, Any]:
+    """Classify AYBE context and deterministic position priors on the scan strand."""
+    up = scan_seq[target_idx - 1] if target_idx > 0 else "-"
+    down = scan_seq[target_idx + 1] if target_idx + 1 < len(scan_seq) else "-"
+    triplet = f"{up}A{down}"
+    if triplet in ("CAA", "CAG"):
+        context_class = "favored"
+    elif triplet in ("CAC", "TAC", "TAG"):
+        context_class = "weak"
+    else:
+        context_class = "intermediate"
+    roles = _aybe_roles(window_pos)
+    context_index = AYBE_CONTEXT_RANK[context_class]
+    product_priors = {
+        product: round(AYBE_PRIORS.get(role, (0.10, 0.08, 0.05))[context_index], 2)
+        for product, role in sorted(roles.items())
+    }
+    target_role = roles.get(target_product, "unavailable")
+    tier = None if window_pos is None else AYBE_WINDOW_TIERS.get(window_pos, "off_window")
+    caution = target_role not in ("primary", "dominant") or context_class == "weak"
+    if target_role in ("primary", "dominant"):
+        if context_class == "weak":
+            note = f"Target {target_product} is {target_role} but the centered context is weak; A>G byproduct remains expected."
+        else:
+            note = f"Target {target_product} is the dominant product at this window position; residual co-products remain possible."
+    else:
+        note = f"Target {target_product} is {target_role}; A>G byproduct and lower product purity are expected."
+    return {
+        "centered_trinucleotide": triplet,
+        "window_position": window_pos,
+        "window_tier": tier,
+        "target_products": roles,
+        "context_class": context_class,
+        "purity_caution": caution,
+        "purity_note": note,
+        "product_priors": product_priors,
+        "pam_class_weakness": False,
+        "prior_note": "Deterministic in-silico priors for ranking only; not measured purity.",
+    }
+
+
+def _aybe_bystander_products(window_pos: int) -> dict[str, Any]:
+    tier = AYBE_WINDOW_TIERS.get(window_pos, "off_window")
+    if tier == "primary":
+        return {"dominant": "C", "primary": "C", "secondary": "T", "byproduct": "G", "roles": {"C": "primary", "T": "secondary", "G": "residual_byproduct"}}
+    if tier == "minor":
+        return {"dominant": "G", "primary": "G", "secondary": "C", "byproduct": "T", "roles": {"G": "dominant", "C": "minor", "T": "minor"}}
+    return {"dominant": "G", "primary": "G", "secondary": "C", "byproduct": "T", "roles": {"G": "dominant", "C": "weak", "T": "weak"}}
+
+
 def _classify_edit(ref: str, alt: str) -> tuple[str, str | None, str | None, str | None, list[str]]:
     """Return (chemistry, required_strand, deaminated_base, deaminated_to, recommended_modalities)."""
     if ref == alt:
@@ -293,8 +385,14 @@ def _classify_edit(ref: str, alt: str) -> tuple[str, str | None, str | None, str
     if (ref, alt) == ("G", "C"):
         return "CGBE", "-", "C", "G", ["cgbe", "prime_editing"]
     modalities = ["prime_editing"]
-    if (ref, alt) in {("A", "C"), ("A", "T"), ("T", "G"), ("T", "A")}:
-        modalities.append("aybe")
+    if (ref, alt) == ("A", "C"):
+        return "AYBE", "+", "A", "C", ["aybe", "prime_editing"]
+    if (ref, alt) == ("A", "T"):
+        return "AYBE", "+", "A", "T", ["aybe", "prime_editing"]
+    if (ref, alt) == ("T", "G"):
+        return "AYBE", "-", "A", "C", ["aybe", "prime_editing"]
+    if (ref, alt) == ("T", "A"):
+        return "AYBE", "-", "A", "T", ["aybe", "prime_editing"]
     return "transversion", None, None, None, modalities
 
 
@@ -341,6 +439,7 @@ def analyze_site(
     candidates: list[dict[str, Any]] = []
     editors_checked: list[str] = []
     cgbe_motif: dict[str, Any] | None = None
+    aybe_context: dict[str, Any] | None = None
 
     if required_strand is not None and deam_from is not None and deam_to is not None:
         seq_len = len(seq)
@@ -348,6 +447,8 @@ def analyze_site(
         target_idx = (position - 1) if required_strand == "+" else (seq_len - position)
         if chemistry == "CGBE":
             cgbe_motif = _cgbe_motif_info(scan_seq, target_idx)
+        if chemistry == "AYBE":
+            aybe_context = _aybe_context_info(scan_seq, target_idx, None, deam_to)
 
         for name in selected_names:
             preset = EDITOR_PRESETS[name]
@@ -358,6 +459,7 @@ def analyze_site(
             pam_len = len(preset.pam)
 
             for win_pos in range(preset.window_start, preset.window_end + 1):
+                win_context = _aybe_context_info(scan_seq, target_idx, win_pos, deam_to) if chemistry == "AYBE" else None
                 p_start = target_idx - (win_pos - 1)
                 p_end = p_start + p_len
                 if p_start < 0 or p_end + pam_len > seq_len:
@@ -376,24 +478,29 @@ def analyze_site(
 
                 bystanders: list[dict[str, Any]] = []
                 combined_edits: dict[int, str] = {position: alt_base}
-                for b_win in range(preset.window_start, preset.window_end + 1):
+                bystander_end = max(preset.window_end, 9) if chemistry == "AYBE" else preset.window_end
+                for b_win in range(preset.window_start, bystander_end + 1):
                     if b_win == win_pos:
                         continue
                     if protospacer[b_win - 1] != deam_from:
                         continue
                     scan_b_idx = p_start + b_win - 1
+                    b_products = _aybe_bystander_products(b_win) if chemistry == "AYBE" else None
+                    scan_to = b_products["dominant"] if b_products is not None else deam_to
                     if required_strand == "+":
                         fwd_pos = scan_b_idx + 1
-                        fwd_from, fwd_to = deam_from, deam_to
+                        fwd_from, fwd_to = deam_from, scan_to
                     else:
                         fwd_pos = seq_len - scan_b_idx
-                        fwd_from, fwd_to = COMPLEMENT[deam_from], COMPLEMENT[deam_to]
+                        fwd_from, fwd_to = COMPLEMENT[deam_from], COMPLEMENT[scan_to]
                     combined_edits[fwd_pos] = fwd_to
                     b_entry: dict[str, Any] = {
                         "forward_position": fwd_pos,
                         "window_position": b_win,
                         "forward_change": f"{fwd_from}>{fwd_to}",
                     }
+                    if b_products is not None:
+                        b_entry["aybe_products"] = b_products
                     if frame is not None:
                         b_impacts = _codon_impact(seq, frame, {fwd_pos: fwd_to}, coding_strand=coding_strand)
                         b_entry["codon_impact"] = b_impacts[0] if b_impacts else None
@@ -418,16 +525,41 @@ def analyze_site(
                     cand["combined_window_codon_impacts"] = _codon_impact(seq, frame, combined_edits, coding_strand=coding_strand)
                 if cgbe_motif is not None:
                     cand["cgbe_motif"] = cgbe_motif
+                if win_context is not None:
+                    win_context["pam_class_weakness"] = preset.pam == "NGN"
+                    cand["aybe_context"] = win_context
+                    cand["pam_class_weakness"] = preset.pam == "NGN"
                 candidates.append(cand)
 
-        candidates.sort(
-            key=lambda c: (
-                c["bystander_count"],
-                abs(c["target_window_position"] - (c["editing_window"][0] + c["editing_window"][1]) / 2.0),
-                c["editor"],
-                c["protospacer_forward_span"][0],
+        if chemistry == "AYBE":
+            candidates.sort(
+                key=lambda c: (
+                    c["bystander_count"],
+                    AYBE_TIER_RANK[c["aybe_context"]["window_tier"]],
+                    AYBE_CONTEXT_RANK[c["aybe_context"]["context_class"]],
+                    abs(c["target_window_position"] - (c["editing_window"][0] + c["editing_window"][1]) / 2.0),
+                    c["editor"],
+                    c["protospacer_forward_span"][0],
+                )
             )
-        )
+        else:
+            candidates.sort(
+                key=lambda c: (
+                    c["bystander_count"],
+                    abs(c["target_window_position"] - (c["editing_window"][0] + c["editing_window"][1]) / 2.0),
+                    c["editor"],
+                    c["protospacer_forward_span"][0],
+                )
+            )
+
+    if chemistry == "AYBE":
+        if candidates:
+            aybe_context = dict(candidates[0]["aybe_context"])
+        elif aybe_context is not None:
+            aybe_context["purity_caution"] = True
+            aybe_context["purity_note"] = "No AYBE PAM/window candidate; A>G byproduct and lower purity remain expected if a guide is found."
+        if aybe_context is not None:
+            aybe_context["pam_class_weakness"] = any(name.startswith("spg") for name in editors_checked)
 
     return {
         "schema_id": SCHEMA_ID,
@@ -444,12 +576,15 @@ def analyze_site(
         "frame": frame,
         "coding_strand": coding_strand,
         "cgbe_motif": cgbe_motif,
+        "aybe_context": aybe_context,
         "target_codon_impact": target_codon_impact,
         "editors_checked": editors_checked,
         "candidates": candidates,
         "summary": {
             "total_candidates": len(candidates),
             "zero_bystander_candidates": sum(1 for c in candidates if c["bystander_count"] == 0),
+            "primary_tier_candidates": sum(1 for c in candidates if c.get("aybe_context", {}).get("window_tier") == "primary"),
+            "minor_tier_candidates": sum(1 for c in candidates if c.get("aybe_context", {}).get("window_tier") == "minor"),
         },
         "notes": [
             "In-silico geometric PAM/window/bystander analysis only; chromatin accessibility, genome-wide off-targets, delivery coverage, and functional rescue require separate evaluation.",

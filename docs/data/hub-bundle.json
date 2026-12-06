@@ -218,6 +218,34 @@
         4,
         7
       ]
+    },
+    {
+      "cas_scaffold": "SpCas9",
+      "chemistries": [
+        "AYBE"
+      ],
+      "name": "spcas9_aybe_v3",
+      "notes": "AYBEv3 TadA-8e-nCas9(D10A)-MPGv3 (Tong et al., 2023; Addgene #193967); window 5-8 with position-dependent A>C/A>T bias.",
+      "pam": "NGG",
+      "protospacer_length": 20,
+      "window": [
+        5,
+        8
+      ]
+    },
+    {
+      "cas_scaffold": "SpG",
+      "chemistries": [
+        "AYBE"
+      ],
+      "name": "spg_aybe_v3",
+      "notes": "SpG-PAM extrapolation of the AYBEv3 TadA-8e-nCas9(D10A)-MPGv3 architecture (Addgene #193967); SpG is an architecture extrapolation, not a separately published SpG-AYBE.",
+      "pam": "NGN",
+      "protospacer_length": 20,
+      "window": [
+        5,
+        8
+      ]
     }
   ],
   "ensembl_release": 116,

@@ -47,6 +47,27 @@ class TwinPeChecks(unittest.TestCase):
         self.assertEqual(cand["peg_b"]["epeg_motif"], "tevopreQ1")
         self.assertEqual(len(cand["peg_a"]["epeg_linker"]), 8)
         self.assertEqual(len(cand["peg_b"]["epeg_linker"]), 8)
+        self.assertEqual(cand["overlap_tm_c"], 65.25)
+        self.assertEqual(cand["overlap_thermo_inputs"]["polymer"], "dna_dna")
+        self.assertEqual(cand["peg_a"]["pbs_tm_c"], 50.03)
+        self.assertEqual(cand["peg_a"]["pbs_delta_g37_kcal"], -13.761)
+        self.assertEqual(cand["peg_a"]["pbs_na_eq_mm"], 197)
+        self.assertEqual(cand["peg_a"]["pbs_thermo_inputs"]["oligo_each_nm"], 250.0)
+        self.assertFalse(any("Flap overlap DNA:DNA Tm" in warning for warning in cand["warnings"]))
+
+    def test_overlap_tm_warning_outside_band(self):
+        hbb = get_locus("hbb-e6v-rs334")
+        report = analyze_twinpe(
+            hbb["starting_sequence"],
+            edit_start=55,
+            edit_end=65,
+            payload="",
+            overlap_length=12,
+            epeg_motif=None,
+        )
+        cand = report["candidates"][0]
+        self.assertLess(cand["overlap_tm_c"], 50.0)
+        self.assertTrue(any("Flap overlap DNA:DNA Tm" in warning for warning in cand["warnings"]))
 
     def test_clean_deletion_and_cli_smoke(self):
         pcsk9 = get_locus("pcsk9-exon1-splice")

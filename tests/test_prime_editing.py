@@ -40,11 +40,24 @@ class PrimeEditingChecks(unittest.TestCase):
         self.assertEqual(len(cand["pbs_sequence"]), 13)
         # Flap 13 nt ending at pos 22 (0-based indices 9..22): seq[9:22] = "GATGCTGCTGCTG" -> revcomp = "CAGCAGCAGCATC"
         self.assertEqual(cand["pbs_sequence"], "CAGCAGCAGCATC")
+        self.assertEqual(cand["pbs_tm_c"], 50.8)
+        self.assertEqual(cand["pbs_delta_g37_kcal"], -13.992)
+        self.assertEqual(cand["pbs_na_eq_mm"], 197)
+        self.assertEqual(cand["pbs_thermo_inputs"]["polymer"], "rna_dna")
+        self.assertFalse(any("PBS RNA:DNA Tm" in warning for warning in cand["warnings"]))
         # Edited flap starts at pos 23 (idx 22), edit idx 24 ('G'->'T'), overhang 10 nt (indices 25..35):
         # seq[22:24]='CT' + 'T' + seq[25:35]='TGGAACCGGT' -> 'CTTTGGAACCGGT' (len 13)
         # revcomp('CTTTGGAACCGGT') = 'ACCGGTTCCAAAG'
         self.assertEqual(cand["rtt_sequence"], "ACCGGTTCCAAAG")
         self.assertFalse(cand["rtt_starts_with_c"])
+
+    def test_pbs_tm_warning_outside_band(self):
+        seq = "AAAAA" + "GCTG" + "T" * 13 + "CGG" + "TGG" + "AACCGGTTAACCGGTTAACC"
+        report = analyze_prime_site(seq, position=25, alt="T", editors=("spcas9_ngg",))
+        cand = [c for c in report["candidates"] if c["strand"] == "+"][0]
+        self.assertEqual(cand["pbs_sequence"], "AAAAAAAAAAAAA")
+        self.assertLess(cand["pbs_tm_c"], 32.0)
+        self.assertTrue(any("PBS RNA:DNA Tm" in warning for warning in cand["warnings"]))
 
     def test_rtt_starts_with_c_warning_and_reverse_strand(self):
         # Put 'G' as last base of overhang -> revcomp starts with 'C'!

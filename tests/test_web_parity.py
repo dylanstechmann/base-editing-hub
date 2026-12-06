@@ -18,6 +18,7 @@ from baseevidence.prime_editing import analyze_prime_site
 from baseevidence.reversible_editors import analyze_adar_rna, analyze_promoter_crispri_a
 from baseevidence.site_analysis import analyze_locus_panel, analyze_site, load_loci
 from baseevidence.strategy import recommend_strategy
+from baseevidence.thermo import calculate_duplex_tm_c
 from baseevidence.twinpe import analyze_twinpe
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -135,6 +136,31 @@ process.stdout.write(JSON.stringify(out));
                     gene_strand=loc["gene_strand"],
                 )
 
+        # AYBE forward primary/minor, reverse, secondary A>T, bystander A>G, combined codon, zero candidates
+        aybe_primary_seq = "TTT" + "GCTGCCAA" + "GCTGCTGCTGCT" + "TGG" + "CCC"
+        tasks["site:aybe_primary"] = {"fn": "analyzeSite", "args": {"sequence": aybe_primary_seq, "position": 10, "alt": "C", "editors": ["spcas9_aybe_v3"], "frame": 0}}
+        py_results["site:aybe_primary"] = analyze_site(aybe_primary_seq, position=10, alt="C", editors=["spcas9_aybe_v3"], frame=0)
+
+        aybe_minor_seq = "GCTG" + "A" + "A" + "GG" + "GCTGCTGCTGCT" + "TGG" + "CCC"
+        tasks["site:aybe_minor"] = {"fn": "analyzeSite", "args": {"sequence": aybe_minor_seq, "position": 5, "alt": "C", "editors": ["spcas9_aybe_v3"], "frame": 0}}
+        py_results["site:aybe_minor"] = analyze_site(aybe_minor_seq, position=5, alt="C", editors=["spcas9_aybe_v3"], frame=0)
+
+        aybe_reverse_seq = "CCAAAAAAAAAAAAAACATCCCC"
+        tasks["site:aybe_reverse"] = {"fn": "analyzeSite", "args": {"sequence": aybe_reverse_seq, "position": 19, "alt": "G", "editors": ["spcas9_aybe_v3"]}}
+        py_results["site:aybe_reverse"] = analyze_site(aybe_reverse_seq, position=19, alt="G", editors=["spcas9_aybe_v3"])
+
+        aybe_at_seq = "TTTGCTCGATGCTGCTGCTGCTGTGGCCC"
+        tasks["site:aybe_at"] = {"fn": "analyzeSite", "args": {"sequence": aybe_at_seq, "position": 9, "alt": "T", "editors": ["spcas9_aybe_v3"]}}
+        py_results["site:aybe_at"] = analyze_site(aybe_at_seq, position=9, alt="T", editors=["spcas9_aybe_v3"])
+
+        tasks["site:aybe_zero"] = {"fn": "analyzeSite", "args": {"sequence": "AAAAAAAAAAAAAAAAAAAA", "position": 10, "alt": "C", "editors": ["spcas9_aybe_v3"]}}
+        py_results["site:aybe_zero"] = analyze_site("AAAAAAAAAAAAAAAAAAAA", position=10, alt="C", editors=["spcas9_aybe_v3"])
+
+        for key, sequence in (("thermo:dna", "GCGCAATGCG"), ("thermo:rna", "GCGCAATGCG")):
+            polymer = "dna_dna" if key == "thermo:dna" else "rna_dna"
+            tasks[key] = {"fn": "calculateDuplexTmC", "args": {"sequence": sequence, "polymer": polymer}}
+            py_results[key] = calculate_duplex_tm_c(sequence, polymer=polymer)
+
         # ADAR, Off-target, Mosaicism parity checks
         adar_seq = "GCCCGGCCGGCCGGCTAGCCGGCCAGCCG"
         tasks["adar"] = {"fn": "analyzeAdarRna", "args": {"sequence": adar_seq, "position": 17, "duplexHalfWindow": 10, "frame": 0}}
@@ -225,6 +251,8 @@ process.stdout.write(JSON.stringify(out));
                 self.assertEqual(js_res["summary"], py_res["summary"], key)
                 self.assertEqual(js_res["target_codon_impact"], py_res["target_codon_impact"], key)
                 self.assertEqual(js_res["candidates"], py_res["candidates"], key)
+            elif key.startswith("thermo:"):
+                self.assertEqual(js_res, py_res, key)
             elif key.startswith("prime:"):
                 self.assertEqual(js_res["target_codon_impact"], py_res["target_codon_impact"], key)
                 self.assertEqual(js_res["summary"], py_res["summary"], key)

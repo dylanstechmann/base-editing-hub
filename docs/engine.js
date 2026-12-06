@@ -73,6 +73,16 @@ export const EDITOR_PRESETS = {
     window_start: 4, window_end: 7, chemistries: ["CGBE"],
     notes: "Relaxed-PAM SpG/Cas9n-NG OPTI-CGBE variant recognizing NGN PAMs (window 4-7; Yuan et al., 2021).",
   },
+  spcas9_aybe_v3: {
+    name: "spcas9_aybe_v3", cas_scaffold: "SpCas9", pam: "NGG", protospacer_length: 20,
+    window_start: 5, window_end: 8, chemistries: ["AYBE"],
+    notes: "AYBEv3 TadA-8e-nCas9(D10A)-MPGv3 (Tong et al., 2023; Addgene #193967); window 5-8 with position-dependent A>C/A>T bias.",
+  },
+  spg_aybe_v3: {
+    name: "spg_aybe_v3", cas_scaffold: "SpG", pam: "NGN", protospacer_length: 20,
+    window_start: 5, window_end: 8, chemistries: ["AYBE"],
+    notes: "SpG-PAM extrapolation of the AYBEv3 TadA-8e-nCas9(D10A)-MPGv3 architecture (Addgene #193967); SpG is an architecture extrapolation, not a separately published SpG-AYBE.",
+  },
 };
 
 const ADAR_5P_SCORE = { U: 1.0, A: 0.75, C: 0.6, G: 0.15, null: 0.5 };
@@ -136,6 +146,111 @@ function gcFraction(seq) {
   let gc = 0;
   for (const b of seq) if (b === "G" || b === "C") gc += 1;
   return roundTo(gc / seq.length, 4);
+}
+
+const DNA_NN = {
+  AA: [-7.9, -22.2], AT: [-7.2, -20.4], TA: [-7.2, -21.3], CA: [-8.5, -22.7],
+  GT: [-8.4, -22.4], CT: [-7.8, -21.0], GA: [-8.2, -22.2], CG: [-10.6, -27.2],
+  GC: [-9.8, -24.4], GG: [-8.0, -19.9],
+};
+const RNA_DNA_NN = {
+  AA: [-7.8, -21.9], AT: [-8.3, -23.9], TA: [-7.8, -23.2], CA: [-9.0, -26.1],
+  GT: [-7.8, -21.6], CT: [-7.0, -19.7], GA: [-5.5, -13.5], CG: [-16.3, -47.1],
+  GC: [-8.0, -17.1], GG: [-12.8, -31.9], AC: [-5.9, -12.3], AG: [-9.1, -23.5],
+  TC: [-8.6, -22.9], CC: [-9.3, -23.2], TG: [-10.4, -28.4],
+};
+const GAS_CONSTANT = 1.98720425864083;
+const REFERENCE_TEMPERATURE_K = 310.15;
+
+function stepParameters(table, step) {
+  const normalized = step.replaceAll("U", "T");
+  return table[normalized] || table[reverseComplement(normalized)];
+}
+
+function duplexTerms(sequence, polymer) {
+  let table; let strand; let deltaH; let deltaS;
+  if (polymer === "dna_dna") {
+    table = DNA_NN;
+    strand = sequence;
+    deltaH = 0;
+    deltaS = 0;
+    for (const base of [sequence[0], sequence[sequence.length - 1]]) {
+      const init = base === "G" || base === "C" ? [0.1, -2.8] : [2.3, 4.1];
+      deltaH += init[0];
+      deltaS += init[1];
+    }
+    if (sequence === reverseComplement(sequence)) deltaS += -1.4;
+  } else {
+    table = RNA_DNA_NN;
+    strand = reverseComplement(sequence).replaceAll("T", "U");
+    [deltaH, deltaS] = [1.9, -3.9];
+  }
+  for (let i = 0; i < strand.length - 1; i += 1) {
+    const [stepH, stepS] = stepParameters(table, strand.slice(i, i + 2));
+    deltaH += stepH;
+    deltaS += stepS;
+  }
+  return [deltaH, deltaS];
+}
+
+export function duplexThermo(sequence, {
+  polymer = "dna_dna",
+  naMm = 50.0,
+  mgMm = 1.5,
+  dntpMm = 0.0,
+  kMm = 0.0,
+  trisMm = 0.0,
+  oligoEachNm = 250.0,
+} = {}) {
+  if (polymer !== "dna_dna" && polymer !== "rna_dna") throw new Error("polymer must be dna_dna or rna_dna");
+  const seq = normalizeDna(sequence);
+  for (const value of [naMm, mgMm, dntpMm, kMm, trisMm]) {
+    if (typeof value !== "number" || value < 0) throw new Error("salt inputs must be non-negative numbers");
+  }
+  if (typeof oligoEachNm !== "number" || oligoEachNm <= 0) throw new Error("oligoEachNm must be positive");
+  const naEqMm = naMm + kMm + trisMm / 2 + 120 * Math.sqrt(Math.max(0, mgMm - dntpMm));
+  let [deltaH, deltaS] = duplexTerms(seq, polymer);
+  if (naEqMm > 0) deltaS += 0.368 * (seq.length - 1) * Math.log(naEqMm / 1000);
+  const deltaG37 = deltaH - (REFERENCE_TEMPERATURE_K * deltaS) / 1000;
+  const selfComplementary = polymer === "dna_dna" && seq === reverseComplement(seq);
+  let tmC = null;
+  if (naEqMm > 0) {
+    const ctMolar = oligoEachNm * 1e-9;
+    const concentrationTerm = selfComplementary
+      ? GAS_CONSTANT * Math.log(ctMolar)
+      : GAS_CONSTANT * Math.log((2 * ctMolar) / 4);
+    const denominator = deltaS + concentrationTerm;
+    if (denominator !== 0) tmC = (deltaH * 1000) / denominator - 273.15;
+  }
+  const gcPct = (100 * [...seq].filter((b) => b === "G" || b === "C").length) / seq.length;
+  return {
+    polymer,
+    length_nt: seq.length,
+    delta_h_kcal: roundTo(deltaH, 3),
+    delta_s_cal: roundTo(deltaS, 3),
+    delta_g37_kcal: roundTo(deltaG37, 3),
+    tm_c: tmC === null ? null : roundTo(tmC, 2),
+    gc_pct: roundTo(gcPct, 2),
+    na_eq_mm: roundTo(naEqMm, 1),
+    self_complementary: selfComplementary,
+    inputs: {
+      polymer, na_mm: naMm, mg_mm: mgMm, dntp_mm: dntpMm,
+      k_mm: kMm, tris_mm: trisMm, oligo_each_nm: oligoEachNm,
+    },
+  };
+}
+
+export function calculateDuplexTmC({
+  sequence,
+  polymer = "dna_dna",
+  naMm = 50.0,
+  mgMm = 1.5,
+  dntpMm = 0.0,
+  kMm = 0.0,
+  trisMm = 0.0,
+  oligoEachNm = 250.0,
+} = {}) {
+  return duplexThermo(sequence, { polymer, naMm, mgMm, dntpMm, kMm, trisMm, oligoEachNm });
 }
 
 function codonImpacts(sequence, frame, edits, codingStrand = "+") {
@@ -215,6 +330,68 @@ function cgbeMotifInfo(scanSeq, targetIdx) {
   return { triplet, motif_class: motifClass, favorable, recommended_editor: rec };
 }
 
+const AYBE_WINDOW_TIERS = { 5: "minor", 6: "minor", 7: "primary", 8: "primary", 9: "tail" };
+const AYBE_CONTEXT_RANK = { favored: 0, intermediate: 1, weak: 2 };
+const AYBE_TIER_RANK = { primary: 0, minor: 1, tail: 2, off_window: 3 };
+const AYBE_PRIORS = {
+  dominant: [0.55, 0.50, 0.42],
+  primary: [0.50, 0.45, 0.35],
+  secondary: [0.25, 0.20, 0.15],
+  minor: [0.15, 0.12, 0.08],
+  residual_byproduct: [0.08, 0.06, 0.04],
+  weak: [0.10, 0.08, 0.05],
+};
+
+function aybeRoles(windowPos) {
+  const tier = windowPos === null || windowPos === undefined ? null : (AYBE_WINDOW_TIERS[windowPos] || "off_window");
+  if (tier === "primary") return { C: "primary", T: "secondary", G: "residual_byproduct" };
+  if (tier === "minor" || tier === "tail") {
+    return { G: "dominant", C: tier === "minor" ? "minor" : "weak", T: tier === "minor" ? "minor" : "weak" };
+  }
+  return { C: "moderate", T: "weak", G: "dominant_byproduct" };
+}
+
+function aybeContextInfo(scanSeq, targetIdx, windowPos, targetProduct) {
+  const up = targetIdx > 0 ? scanSeq[targetIdx - 1] : "-";
+  const down = targetIdx + 1 < scanSeq.length ? scanSeq[targetIdx + 1] : "-";
+  const triplet = `${up}A${down}`;
+  const contextClass = triplet === "CAA" || triplet === "CAG" ? "favored" : ["CAC", "TAC", "TAG"].includes(triplet) ? "weak" : "intermediate";
+  const roles = aybeRoles(windowPos);
+  const contextIndex = AYBE_CONTEXT_RANK[contextClass];
+  const productPriors = {};
+  for (const product of Object.keys(roles).sort()) {
+    const prior = AYBE_PRIORS[roles[product]] || [0.10, 0.08, 0.05];
+    productPriors[product] = Math.round(prior[contextIndex] * 100) / 100;
+  }
+  const targetRole = roles[targetProduct] || "unavailable";
+  const tier = windowPos === null || windowPos === undefined ? null : (AYBE_WINDOW_TIERS[windowPos] || "off_window");
+  const caution = (targetRole !== "primary" && targetRole !== "dominant") || contextClass === "weak";
+  const note = targetRole === "primary" || targetRole === "dominant"
+    ? (contextClass === "weak"
+      ? `Target ${targetProduct} is ${targetRole} but the centered context is weak; A>G byproduct remains expected.`
+      : `Target ${targetProduct} is the dominant product at this window position; residual co-products remain possible.`)
+    : `Target ${targetProduct} is ${targetRole}; A>G byproduct and lower product purity are expected.`;
+  return {
+    centered_trinucleotide: triplet,
+    window_position: windowPos ?? null,
+    window_tier: tier,
+    target_products: roles,
+    context_class: contextClass,
+    purity_caution: caution,
+    purity_note: note,
+    product_priors: productPriors,
+    pam_class_weakness: false,
+    prior_note: "Deterministic in-silico priors for ranking only; not measured purity.",
+  };
+}
+
+function aybeBystanderProducts(windowPos) {
+  const tier = AYBE_WINDOW_TIERS[windowPos] || "off_window";
+  if (tier === "primary") return { dominant: "C", primary: "C", secondary: "T", byproduct: "G", roles: { C: "primary", T: "secondary", G: "residual_byproduct" } };
+  if (tier === "minor") return { dominant: "G", primary: "G", secondary: "C", byproduct: "T", roles: { G: "dominant", C: "minor", T: "minor" } };
+  return { dominant: "G", primary: "G", secondary: "C", byproduct: "T", roles: { G: "dominant", C: "weak", T: "weak" } };
+}
+
 function classifyBaseEdit(ref, alt) {
   if (ref === alt) return ["no_sequence_change", null, null, null, []];
   if (ref === "A" && alt === "G") return ["ABE", "+", "A", "G", ["abe", "prime_editing"]];
@@ -223,9 +400,11 @@ function classifyBaseEdit(ref, alt) {
   if (ref === "G" && alt === "A") return ["CBE", "-", "C", "T", ["cbe", "prime_editing"]];
   if (ref === "C" && alt === "G") return ["CGBE", "+", "C", "G", ["cgbe", "prime_editing"]];
   if (ref === "G" && alt === "C") return ["CGBE", "-", "C", "G", ["cgbe", "prime_editing"]];
-  const modalities = ["prime_editing"];
-  if (["AC", "AT", "TG", "TA"].includes(ref + alt)) modalities.push("aybe");
-  return ["transversion", null, null, null, modalities];
+  if (ref === "A" && alt === "C") return ["AYBE", "+", "A", "C", ["aybe", "prime_editing"]];
+  if (ref === "A" && alt === "T") return ["AYBE", "+", "A", "T", ["aybe", "prime_editing"]];
+  if (ref === "T" && alt === "G") return ["AYBE", "-", "A", "C", ["aybe", "prime_editing"]];
+  if (ref === "T" && alt === "A") return ["AYBE", "-", "A", "T", ["aybe", "prime_editing"]];
+  return ["transversion", null, null, null, ["prime_editing"]];
 }
 
 export function analyzeSite({ sequence, position, alt, editors = null, frame = null, codingStrand = "+" }) {
@@ -252,12 +431,14 @@ export function analyzeSite({ sequence, position, alt, editors = null, frame = n
   const candidates = [];
   const editorsChecked = [];
   let cgbeMotif = null;
+  let aybeContext = null;
 
   if (requiredStrand) {
     const seqLen = seq.length;
     const scanSeq = requiredStrand === "+" ? seq : reverseComplement(seq);
     const targetIdx = requiredStrand === "+" ? position - 1 : seqLen - position;
     if (chemistry === "CGBE") cgbeMotif = cgbeMotifInfo(scanSeq, targetIdx);
+    if (chemistry === "AYBE") aybeContext = aybeContextInfo(scanSeq, targetIdx, null, deamTo);
 
     for (const name of selected) {
       const preset = EDITOR_PRESETS[name];
@@ -268,6 +449,7 @@ export function analyzeSite({ sequence, position, alt, editors = null, frame = n
       const pamLen = preset.pam.length;
 
       for (let winPos = preset.window_start; winPos <= preset.window_end; winPos += 1) {
+        const winContext = chemistry === "AYBE" ? aybeContextInfo(scanSeq, targetIdx, winPos, deamTo) : null;
         const pStart = targetIdx - (winPos - 1);
         const pEnd = pStart + pLen;
         if (pStart < 0 || pEnd + pamLen > seqLen) continue;
@@ -286,19 +468,22 @@ export function analyzeSite({ sequence, position, alt, editors = null, frame = n
 
         const bystanders = [];
         const combinedEdits = { [position]: altBase };
-        for (let bWin = preset.window_start; bWin <= preset.window_end; bWin += 1) {
+        const bystanderEnd = chemistry === "AYBE" ? Math.max(preset.window_end, 9) : preset.window_end;
+        for (let bWin = preset.window_start; bWin <= bystanderEnd; bWin += 1) {
           if (bWin === winPos) continue;
           if (protospacer[bWin - 1] !== deamFrom) continue;
           const scanBIdx = pStart + bWin - 1;
+          const bProducts = chemistry === "AYBE" ? aybeBystanderProducts(bWin) : null;
+          const scanTo = bProducts ? bProducts.dominant : deamTo;
           let fwdPos; let fwdFrom; let fwdTo;
           if (requiredStrand === "+") {
             fwdPos = scanBIdx + 1;
             fwdFrom = deamFrom;
-            fwdTo = deamTo;
+            fwdTo = scanTo;
           } else {
             fwdPos = seqLen - scanBIdx;
             fwdFrom = COMPLEMENT[deamFrom];
-            fwdTo = COMPLEMENT[deamTo];
+            fwdTo = COMPLEMENT[scanTo];
           }
           combinedEdits[fwdPos] = fwdTo;
           const bEntry = {
@@ -306,6 +491,7 @@ export function analyzeSite({ sequence, position, alt, editors = null, frame = n
             window_position: bWin,
             forward_change: `${fwdFrom}>${fwdTo}`,
           };
+          if (bProducts) bEntry.aybe_products = bProducts;
           if (frame !== null && frame !== undefined) {
             bEntry.codon_impact = codonImpacts(seq, frame, { [fwdPos]: fwdTo }, codingStrand)[0] || null;
           }
@@ -330,18 +516,50 @@ export function analyzeSite({ sequence, position, alt, editors = null, frame = n
           cand.combined_window_codon_impacts = codonImpacts(seq, frame, combinedEdits, codingStrand);
         }
         if (cgbeMotif) cand.cgbe_motif = cgbeMotif;
+        if (winContext) {
+          winContext.pam_class_weakness = preset.pam === "NGN";
+          cand.aybe_context = winContext;
+          cand.pam_class_weakness = preset.pam === "NGN";
+        }
         candidates.push(cand);
       }
     }
 
-    candidates.sort((a, b) => {
-      if (a.bystander_count !== b.bystander_count) return a.bystander_count - b.bystander_count;
-      const ca = Math.abs(a.target_window_position - (a.editing_window[0] + a.editing_window[1]) / 2);
-      const cb = Math.abs(b.target_window_position - (b.editing_window[0] + b.editing_window[1]) / 2);
-      if (ca !== cb) return ca - cb;
-      if (a.editor !== b.editor) return a.editor < b.editor ? -1 : 1;
-      return a.protospacer_forward_span[0] - b.protospacer_forward_span[0];
-    });
+    if (chemistry === "AYBE") {
+      candidates.sort((a, b) => {
+        if (a.bystander_count !== b.bystander_count) return a.bystander_count - b.bystander_count;
+        const ta = AYBE_TIER_RANK[a.aybe_context.window_tier];
+        const tb = AYBE_TIER_RANK[b.aybe_context.window_tier];
+        if (ta !== tb) return ta - tb;
+        const xa = AYBE_CONTEXT_RANK[a.aybe_context.context_class];
+        const xb = AYBE_CONTEXT_RANK[b.aybe_context.context_class];
+        if (xa !== xb) return xa - xb;
+        const ca = Math.abs(a.target_window_position - (a.editing_window[0] + a.editing_window[1]) / 2);
+        const cb = Math.abs(b.target_window_position - (b.editing_window[0] + b.editing_window[1]) / 2);
+        if (ca !== cb) return ca - cb;
+        if (a.editor !== b.editor) return a.editor < b.editor ? -1 : 1;
+        return a.protospacer_forward_span[0] - b.protospacer_forward_span[0];
+      });
+    } else {
+      candidates.sort((a, b) => {
+        if (a.bystander_count !== b.bystander_count) return a.bystander_count - b.bystander_count;
+        const ca = Math.abs(a.target_window_position - (a.editing_window[0] + a.editing_window[1]) / 2);
+        const cb = Math.abs(b.target_window_position - (b.editing_window[0] + b.editing_window[1]) / 2);
+        if (ca !== cb) return ca - cb;
+        if (a.editor !== b.editor) return a.editor < b.editor ? -1 : 1;
+        return a.protospacer_forward_span[0] - b.protospacer_forward_span[0];
+      });
+    }
+  }
+
+  if (chemistry === "AYBE") {
+    if (candidates.length) {
+      aybeContext = { ...candidates[0].aybe_context };
+    } else if (aybeContext) {
+      aybeContext.purity_caution = true;
+      aybeContext.purity_note = "No AYBE PAM/window candidate; A>G byproduct and lower purity remain expected if a guide is found.";
+    }
+    if (aybeContext) aybeContext.pam_class_weakness = editorsChecked.some((name) => name.startsWith("spg"));
   }
 
   return {
@@ -357,12 +575,15 @@ export function analyzeSite({ sequence, position, alt, editors = null, frame = n
     frame: frame ?? null,
     coding_strand: codingStrand,
     cgbe_motif: cgbeMotif,
+    aybe_context: aybeContext,
     target_codon_impact: targetCodonImpact,
     editors_checked: editorsChecked,
     candidates,
     summary: {
       total_candidates: candidates.length,
       zero_bystander_candidates: candidates.filter((c) => c.bystander_count === 0).length,
+      primary_tier_candidates: candidates.filter((c) => c.aybe_context?.window_tier === "primary").length,
+      minor_tier_candidates: candidates.filter((c) => c.aybe_context?.window_tier === "minor").length,
     },
   };
 }
@@ -591,11 +812,16 @@ export function analyzePrimeSite({
 
         const rttStartsWithC = rttSequence.length > 0 && rttSequence[0] === "C";
         const pbsGc = gcFraction(pbsSequence);
+        const pbsThermo = calculateDuplexTmC({ sequence: pbsSequence, polymer: "rna_dna" });
+        const pbsTm = pbsThermo.tm_c;
         const warnings = [];
         if (rttStartsWithC) warnings.push("RTT 5'-C can base-pair with sgRNA scaffold G81; consider adjusting RTT overhang by +1 nt.");
         if (pbsGc < 0.35 || pbsGc > 0.65) warnings.push(`PBS GC fraction (${pbsGc.toFixed(2)}) lies outside typical 0.35-0.65 range.`);
         if (protospacer.includes("TTTT") || (rttSequence + pbsSequence).includes("TTTT")) {
           warnings.push("Contains TTTT Pol III termination motif; check promoter/epegRNA compatibility.");
+        }
+        if (pbsTm !== null && (pbsTm < 32 || pbsTm > 58)) {
+          warnings.push(`PBS RNA:DNA Tm (${pbsTm.toFixed(2)} C) lies outside 32-58 C (preferred 35-42 C).`);
         }
 
         const pe3Guides = findPe3Nicks(oppSeq, seqLen, strand, nickFwdPos, position, preset.pam, pLen);
@@ -613,6 +839,10 @@ export function analyzePrimeSite({
           pbs_length: pbsLength,
           pbs_sequence: pbsSequence,
           pbs_gc_fraction: pbsGc,
+          pbs_tm_c: pbsTm,
+          pbs_delta_g37_kcal: pbsThermo.delta_g37_kcal,
+          pbs_na_eq_mm: pbsThermo.na_eq_mm,
+          pbs_thermo_inputs: pbsThermo.inputs,
           rtt_length: rttSequence.length,
           rtt_sequence: rttSequence,
           extension_3p_sequence: rttSequence + pbsSequence,
@@ -1519,16 +1749,23 @@ export function recommendStrategy({
   if (isSingleAlt) {
     const siteRep = analyzeSite({ sequence: seqVal, position: posVal, alt: altVal, frame: frameVal, codingStrand: csVal });
     const chem = siteRep.chemistry;
-    const chemMap = { ABE: "abe", CBE: "cbe", CGBE: "cgbe_aybe" };
+    const chemMap = { ABE: "abe", CBE: "cbe", CGBE: "cgbe_aybe", AYBE: "cgbe_aybe" };
     if (chemMap[chem]) {
       const modId = chemMap[chem];
       const totalC = siteRep.summary.total_candidates;
       const zeroB = siteRep.summary.zero_bystander_candidates;
       const cgbeM = siteRep.cgbe_motif;
+      const aybeCtx = siteRep.aybe_context;
       let seqTier; let seqSummary;
       if (totalC === 0) {
         seqTier = "not_applicable";
         seqSummary = `No PAM/window candidates found for ${chem}.`;
+      } else if (chem === "AYBE") {
+        const targetAlt = siteRep.alt_base;
+        seqTier = targetAlt === "T" || targetAlt === "A" ? "weak" : "moderate";
+        const caution = !aybeCtx || aybeCtx.purity_caution ? " A>G byproduct and lower product purity remain expected." : "";
+        const tierNote = targetAlt === "T" || targetAlt === "A" ? "A>T is a secondary/weak AYBE product" : "A>C is the favored AYBE transversion";
+        seqSummary = `${totalC} AYBE candidate(s); ${tierNote}, whereas Prime Editing gives cleaner product control.${caution}`;
       } else if (chem === "CGBE" && cgbeM && !cgbeM.favorable) {
         seqTier = "moderate";
         seqSummary = `${totalC} CGBE candidate(s), but motif ${cgbeM.triplet} is non-canonical (Prime Editing often gives higher C->G purity).`;
@@ -2102,6 +2339,8 @@ function buildTwinPeSide({
   protoFwdSpan, pamFwdSpan, nickFwdPos, pbsSequence, rttSequence, epegMotif,
 }) {
   const pbsGc = gcFraction(pbsSequence);
+  const pbsThermo = calculateDuplexTmC({ sequence: pbsSequence, polymer: "rna_dna" });
+  const pbsTm = pbsThermo.tm_c;
   const rttStartsWithC = rttSequence.length > 0 && rttSequence[0] === "C";
   const ext3p = rttSequence + pbsSequence;
   const warnings = [];
@@ -2109,6 +2348,9 @@ function buildTwinPeSide({
   if (pbsGc < 0.35 || pbsGc > 0.65) warnings.push(`pegRNA(${strand}) PBS GC (${pbsGc.toFixed(2)}) outside 0.35-0.65.`);
   if (protospacer.includes("TTTT") || ext3p.includes("TTTT")) {
     warnings.push(`pegRNA(${strand}) contains TTTT Pol III terminator motif.`);
+  }
+  if (pbsTm !== null && (pbsTm < 32 || pbsTm > 58)) {
+    warnings.push(`pegRNA(${strand}) PBS RNA:DNA Tm (${pbsTm.toFixed(2)} C) lies outside 32-58 C (preferred 35-42 C).`);
   }
   const side = {
     editor: editorName,
@@ -2123,6 +2365,10 @@ function buildTwinPeSide({
     pbs_length: pbsSequence.length,
     pbs_sequence: pbsSequence,
     pbs_gc_fraction: pbsGc,
+    pbs_tm_c: pbsTm,
+    pbs_delta_g37_kcal: pbsThermo.delta_g37_kcal,
+    pbs_na_eq_mm: pbsThermo.na_eq_mm,
+    pbs_thermo_inputs: pbsThermo.inputs,
     rtt_length: rttSequence.length,
     rtt_sequence: rttSequence,
     extension_3p_sequence: ext3p,
@@ -2281,8 +2527,13 @@ export function analyzeTwinPe({
       const rttA = reverseComplement(flapAFwd);
       const rttB = flapBFwd;
       const ovGc = gcFraction(overlapSeq);
+      const overlapThermo = calculateDuplexTmC({ sequence: overlapSeq, polymer: "dna_dna" });
+      const overlapTm = overlapThermo.tm_c;
       if (ovGc < 0.35 || ovGc > 0.7) {
         pairWarnings.push(`Flap overlap GC (${ovGc.toFixed(2)}) lies outside typical 0.35-0.70 annealing range.`);
+      }
+      if (overlapTm !== null && (overlapTm < 50 || overlapTm > 85)) {
+        pairWarnings.push(`Flap overlap DNA:DNA Tm (${overlapTm.toFixed(2)} C) lies outside 50-85 C.`);
       }
 
       const [sideA, warnA] = buildTwinPeSide({
@@ -2319,6 +2570,8 @@ export function analyzeTwinPe({
         overlap_length: actualOv,
         overlap_sequence: overlapSeq,
         overlap_gc_fraction: ovGc,
+        overlap_tm_c: overlapTm,
+        overlap_thermo_inputs: overlapThermo.inputs,
         peg_a: sideA,
         peg_b: sideB,
         warnings: [...pairWarnings, ...warnA, ...warnB],

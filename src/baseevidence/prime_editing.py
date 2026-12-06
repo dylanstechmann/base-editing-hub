@@ -12,6 +12,7 @@ from baseevidence.site_analysis import (
     _normalize_sequence,
     reverse_complement,
 )
+from baseevidence.thermo import calculate_duplex_tm_c
 
 SCHEMA_ID = "baseevidence-prime-analysis/1"
 PRIME_EDITORS = ("spcas9_ngg", "spg_ngn", "spry_nrn")
@@ -298,6 +299,8 @@ def analyze_prime_site(
 
                 rtt_starts_with_c = bool(rtt_sequence) and rtt_sequence[0] == "C"
                 pbs_gc = _gc_fraction(pbs_sequence)
+                pbs_thermo = calculate_duplex_tm_c(pbs_sequence, polymer="rna_dna")
+                pbs_tm = pbs_thermo["tm_c"]
                 warnings: list[str] = []
                 if rtt_starts_with_c:
                     warnings.append("RTT 5'-C can base-pair with sgRNA scaffold G81; consider adjusting RTT overhang by +1 nt.")
@@ -305,6 +308,8 @@ def analyze_prime_site(
                     warnings.append(f"PBS GC fraction ({pbs_gc:.2f}) lies outside typical 0.35-0.65 range.")
                 if "TTTT" in protospacer or "TTTT" in (rtt_sequence + pbs_sequence):
                     warnings.append("Contains TTTT Pol III termination motif; check promoter/epegRNA compatibility.")
+                if pbs_tm is not None and (pbs_tm < 32.0 or pbs_tm > 58.0):
+                    warnings.append(f"PBS RNA:DNA Tm ({pbs_tm:.2f} C) lies outside 32-58 C (preferred 35-42 C).")
 
                 pe3_guides = _find_pe3_nicks(
                     opp_seq,
@@ -330,6 +335,10 @@ def analyze_prime_site(
                     "pbs_length": pbs_length,
                     "pbs_sequence": pbs_sequence,
                     "pbs_gc_fraction": pbs_gc,
+                    "pbs_tm_c": pbs_tm,
+                    "pbs_delta_g37_kcal": pbs_thermo["delta_g37_kcal"],
+                    "pbs_na_eq_mm": pbs_thermo["na_eq_mm"],
+                    "pbs_thermo_inputs": pbs_thermo["inputs"],
                     "rtt_length": len(rtt_sequence),
                     "rtt_sequence": rtt_sequence,
                     "extension_3p_sequence": rtt_sequence + pbs_sequence,

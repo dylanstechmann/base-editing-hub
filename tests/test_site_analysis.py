@@ -108,10 +108,17 @@ class SiteAnalysisChecks(unittest.TestCase):
     def test_transversions_and_no_change(self):
         seq = "TTTGCTCGATGCTGCTGCTGCTGTGGCCC"
         tv = analyze_site(seq, position=9, alt="T")
-        self.assertEqual(tv["chemistry"], "transversion")
-        self.assertEqual(tv["candidates"], [])
+        self.assertEqual(tv["chemistry"], "AYBE")
+        self.assertEqual(tv["required_strand"], "+")
+        self.assertGreaterEqual(len(tv["candidates"]), 1)
         self.assertIn("prime_editing", tv["recommended_modalities"])
         self.assertIn("aybe", tv["recommended_modalities"])
+        self.assertIn(tv["aybe_context"]["target_products"]["T"], ("minor", "secondary"))
+        self.assertTrue(tv["aybe_context"]["purity_caution"])
+
+        # A transversion that is not an AYBE substrate remains outside classical classes.
+        gt = analyze_site(seq, position=8, alt="T", editors=["spcas9_ngg"])
+        self.assertEqual(gt["chemistry"], "transversion")
 
         cg = analyze_site(seq, position=7, alt="G")  # pos 7 is C -> G (CGBE!)
         self.assertEqual(cg["chemistry"], "CGBE")
@@ -138,6 +145,66 @@ class SiteAnalysisChecks(unittest.TestCase):
         nc = analyze_site(seq, position=9, alt="A")
         self.assertEqual(nc["chemistry"], "no_sequence_change")
         self.assertEqual(nc["candidates"], [])
+
+    def test_aybe_forward_a_to_c_at_primary_and_minor_positions(self):
+        primary_seq = "TTT" + "GCTGCCAA" + "GCTGCTGCTGCT" + "TGG" + "CCC"
+        primary = analyze_site(primary_seq, position=10, alt="C", editors=["spcas9_aybe_v3"])
+        self.assertEqual(primary["chemistry"], "AYBE")
+        self.assertEqual(primary["required_strand"], "+")
+        self.assertEqual(primary["aybe_context"]["window_tier"], "primary")
+        self.assertEqual(primary["aybe_context"]["target_products"]["C"], "primary")
+        self.assertEqual(primary["aybe_context"]["centered_trinucleotide"], "CAA")
+        self.assertEqual(primary["aybe_context"]["context_class"], "favored")
+        self.assertFalse(primary["aybe_context"]["purity_caution"])
+        self.assertEqual(primary["candidates"][0]["target_window_position"], 7)
+
+        minor_seq = "GCTG" + "A" + "A" + "GG" + "GCTGCTGCTGCT" + "TGG" + "CCC"
+        minor = analyze_site(minor_seq, position=5, alt="C", editors=["spcas9_aybe_v3"], frame=0)
+        self.assertEqual(minor["chemistry"], "AYBE")
+        self.assertEqual(minor["aybe_context"]["window_tier"], "minor")
+        self.assertEqual(minor["aybe_context"]["target_products"]["C"], "minor")
+        self.assertTrue(minor["aybe_context"]["purity_caution"])
+        cand = minor["candidates"][0]
+        self.assertEqual(cand["target_window_position"], 5)
+        self.assertEqual(cand["bystander_count"], 1)
+        bystander = cand["bystanders"][0]
+        self.assertEqual(bystander["forward_position"], 6)
+        self.assertEqual(bystander["forward_change"], "A>G")
+        self.assertEqual(bystander["aybe_products"]["dominant"], "G")
+        self.assertEqual(bystander["aybe_products"]["roles"]["G"], "dominant")
+        self.assertEqual(cand["combined_window_codon_impacts"][0]["ref_codon"], "GAA")
+        self.assertEqual(cand["combined_window_codon_impacts"][0]["alt_codon"], "GCG")
+
+    def test_aybe_tail_nine_bystander_uses_a_to_g(self):
+        seq = "GCTG" + "A" + "CCG" + "A" + "GCTGCTGCTGC" + "TGG" + "CCC"
+        report = analyze_site(seq, position=5, alt="C", editors=["spcas9_aybe_v3"])
+        cand = report["candidates"][0]
+        self.assertEqual(cand["target_window_position"], 5)
+        self.assertEqual(cand["bystander_count"], 1)
+        bystander = cand["bystanders"][0]
+        self.assertEqual(bystander["window_position"], 9)
+        self.assertEqual(bystander["forward_change"], "A>G")
+        self.assertEqual(bystander["aybe_products"]["dominant"], "G")
+
+    def test_aybe_reverse_t_to_g_maps_complement_products(self):
+        seq = "CCAAAAAAAAAAAAAACATCCCC"
+        report = analyze_site(seq, position=19, alt="G", editors=["spcas9_aybe_v3"])
+        self.assertEqual(report["chemistry"], "AYBE")
+        self.assertEqual(report["required_strand"], "-")
+        self.assertEqual(report["aybe_context"]["centered_trinucleotide"][1], "A")
+        self.assertEqual(len(report["candidates"]), 1)
+        cand = report["candidates"][0]
+        self.assertEqual(cand["strand"], "-")
+        self.assertEqual(cand["aybe_context"]["target_products"]["C"], "primary" if cand["target_window_position"] in (7, 8) else "minor")
+
+    def test_aybe_zero_candidates_still_reports_context(self):
+        report = analyze_site("AAAAAAAAAAAAAAAAAAAA", position=10, alt="C", editors=["spcas9_aybe_v3"])
+        self.assertEqual(report["chemistry"], "AYBE")
+        self.assertEqual(report["candidates"], [])
+        self.assertEqual(report["summary"]["total_candidates"], 0)
+        self.assertIsNotNone(report["aybe_context"])
+        self.assertIsNone(report["aybe_context"]["window_tier"])
+        self.assertTrue(report["aybe_context"]["purity_caution"])
 
     def test_codon_frame_annotations_and_combined_window(self):
         # Frame 0: ATG(M) CCC(P) TTG(L) TTG(L) TTG(L) TTG(L) TT + AGG

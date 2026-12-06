@@ -6,6 +6,7 @@ from typing import Any, Sequence
 
 from baseevidence.prime_editing import EPEG_MOTIFS, _gc_fraction, _select_epeg_linker
 from baseevidence.site_analysis import EDITOR_PRESETS, _matches_iupac, _normalize_sequence, reverse_complement
+from baseevidence.thermo import calculate_duplex_tm_c
 
 SCHEMA_ID = "baseevidence-twinpe-analysis/1"
 
@@ -40,6 +41,8 @@ def _build_peg_side(
     epeg_motif: str | None,
 ) -> tuple[dict[str, Any], list[str]]:
     pbs_gc = _gc_fraction(pbs_sequence)
+    pbs_thermo = calculate_duplex_tm_c(pbs_sequence, polymer="rna_dna")
+    pbs_tm = pbs_thermo["tm_c"]
     rtt_starts_with_c = len(rtt_sequence) > 0 and rtt_sequence[0] == "C"
     ext_3p = rtt_sequence + pbs_sequence
     warnings: list[str] = []
@@ -49,6 +52,8 @@ def _build_peg_side(
         warnings.append(f"pegRNA({strand}) PBS GC ({pbs_gc:.2f}) outside 0.35-0.65.")
     if "TTTT" in protospacer or "TTTT" in ext_3p:
         warnings.append(f"pegRNA({strand}) contains TTTT Pol III terminator motif.")
+    if pbs_tm is not None and (pbs_tm < 32.0 or pbs_tm > 58.0):
+        warnings.append(f"pegRNA({strand}) PBS RNA:DNA Tm ({pbs_tm:.2f} C) lies outside 32-58 C (preferred 35-42 C).")
 
     side: dict[str, Any] = {
         "editor": editor_name,
@@ -63,6 +68,10 @@ def _build_peg_side(
         "pbs_length": len(pbs_sequence),
         "pbs_sequence": pbs_sequence,
         "pbs_gc_fraction": pbs_gc,
+        "pbs_tm_c": pbs_tm,
+        "pbs_delta_g37_kcal": pbs_thermo["delta_g37_kcal"],
+        "pbs_na_eq_mm": pbs_thermo["na_eq_mm"],
+        "pbs_thermo_inputs": pbs_thermo["inputs"],
         "rtt_length": len(rtt_sequence),
         "rtt_sequence": rtt_sequence,
         "extension_3p_sequence": ext_3p,
@@ -245,8 +254,12 @@ def analyze_twinpe(
             rtt_a = reverse_complement(flap_a_fwd)
             rtt_b = flap_b_fwd  # antiparallel to (-)-strand synthesized flap reverse_complement(flap_b_fwd)
             ov_gc = _gc_fraction(overlap_seq)
+            overlap_thermo = calculate_duplex_tm_c(overlap_seq, polymer="dna_dna")
+            overlap_tm = overlap_thermo["tm_c"]
             if ov_gc < 0.35 or ov_gc > 0.70:
                 pair_warnings.append(f"Flap overlap GC ({ov_gc:.2f}) lies outside typical 0.35-0.70 annealing range.")
+            if overlap_tm is not None and (overlap_tm < 50.0 or overlap_tm > 85.0):
+                pair_warnings.append(f"Flap overlap DNA:DNA Tm ({overlap_tm:.2f} C) lies outside 50-85 C.")
 
             side_a, warn_a = _build_peg_side(
                 editor_name=a["editor"],
@@ -284,6 +297,8 @@ def analyze_twinpe(
                     "overlap_length": actual_ov,
                     "overlap_sequence": overlap_seq,
                     "overlap_gc_fraction": ov_gc,
+                    "overlap_tm_c": overlap_tm,
+                    "overlap_thermo_inputs": overlap_thermo["inputs"],
                     "peg_a": side_a,
                     "peg_b": side_b,
                     "warnings": all_warnings,

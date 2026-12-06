@@ -109,15 +109,22 @@ def recommend_strategy(
     if is_single_base_alt:
         site_rep = analyze_site(seq_val, position=pos_val, alt=alt_val, frame=frame_val, coding_strand=cs_val)
         chem = site_rep["chemistry"]
-        chem_to_mod = {"ABE": "abe", "CBE": "cbe", "CGBE": "cgbe_aybe"}
+        chem_to_mod = {"ABE": "abe", "CBE": "cbe", "CGBE": "cgbe_aybe", "AYBE": "cgbe_aybe"}
         if chem in chem_to_mod:
             mod_id = chem_to_mod[chem]
             total_c = site_rep["summary"]["total_candidates"]
             zero_b = site_rep["summary"]["zero_bystander_candidates"]
             cgbe_m = site_rep.get("cgbe_motif")
+            aybe_ctx = site_rep.get("aybe_context")
             if total_c == 0:
                 seq_tier = "not_applicable"
                 seq_summary = f"No PAM/window candidates found for {chem}."
+            elif chem == "AYBE":
+                target_alt = site_rep["alt_base"]
+                seq_tier = "weak" if target_alt in ("T", "A") else "moderate"
+                caution = " A>G byproduct and lower product purity remain expected." if aybe_ctx is None or aybe_ctx.get("purity_caution") else ""
+                tier_note = "A>T is a secondary/weak AYBE product" if target_alt in ("T", "A") else "A>C is the favored AYBE transversion"
+                seq_summary = f"{total_c} AYBE candidate(s); {tier_note}, whereas Prime Editing gives cleaner product control.{caution}"
             elif chem == "CGBE" and cgbe_m is not None and not cgbe_m["favorable"]:
                 seq_tier = "moderate"
                 seq_summary = f"{total_c} CGBE candidate(s), but motif {cgbe_m['triplet']} is non-canonical (Prime Editing often gives higher C->G purity)."
