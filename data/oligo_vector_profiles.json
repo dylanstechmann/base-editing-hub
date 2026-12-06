@@ -1,0 +1,213 @@
+{
+  "schema_id": "baseevidence-oligo-vector-profiles/1",
+  "access_date": "2026-12-06",
+  "access_note": "Addgene full-sequence download and copy are login-gated. Profiles were verified against public Addgene plasmid pages, public SnapGene media sequence JSON and map images, and the depositor/published cloning protocol. No Addgene login was used; the vendor ORIGIN/login route remains the fallback if a sequence discrepancy appears.",
+  "in_silico_only": true,
+  "enzyme_rules": {
+    "BsaI": {
+      "recognition_5to3": "GGTCTC",
+      "reverse_recognition_5to3": "GAGACC",
+      "cut_offset_top_bottom": "1/5",
+      "overhang_length_nt": 4,
+      "overhang_end": "5prime",
+      "source": "https://www.neb.com/en-us/products/r0535-bsai"
+    },
+    "BbsI": {
+      "recognition_5to3": "GAAGAC",
+      "reverse_recognition_5to3": "GTCTTC",
+      "cut_offset_top_bottom": "2/6",
+      "overhang_length_nt": 4,
+      "overhang_end": "5prime",
+      "source": "https://www.neb.com/en-us/tools-and-resources/selection-charts/type-iis-restriction-enzymes"
+    },
+    "BsmBI": {
+      "recognition_5to3": "CGTCTC",
+      "reverse_recognition_5to3": "GAGACG",
+      "cut_offset_top_bottom": "1/5",
+      "overhang_length_nt": 4,
+      "overhang_end": "5prime",
+      "source": "https://www.neb.com/en-us/products/r0739-bsmbi-v2"
+    }
+  },
+  "scaffold": {
+    "name": "SpCas9 sgRNA scaffold",
+    "length_nt": 76,
+    "sequence_5to3": "GTTTTAGAGCTAGAAATAGCAAGTTAAAATAAGGCTAGTCCGTTATCAACTTGAAAAAGTGGCACCGAGTCGGTGC",
+    "spacer_side_flank_5to3": "GTTTT",
+    "scaffold_left_overhang_5to3": "AGAG",
+    "scaffold_right_overhang_5to3": "GCAC",
+    "split_note": "The 5-nt GTTTT flank is carried at the spacer top 3prime end. scaffold_top starts with AGAG and covers scaffold positions 6-72; scaffold_bottom starts with the 5prime GCAC overhang and anneals to positions 10-72. The final four scaffold bases GTGC are supplied by the extension top 5prime overhang.",
+    "scaffold_top_sequence_5to3": "AGAGCTAGAAATAGCAAGTTAAAATAAGGCTAGTCCGTTATCAACTTGAAAAAGTGGCACCGAGTCG",
+    "scaffold_bottom_sequence_5to3": "GCACCGACTCGGTGCCACTTTTTCAAGTTGATAACGGACTAGCCTTATTTTAACTTGCTATTTCTAG"
+  },
+  "overhang_chain": {
+    "order_5to3_top": [
+      "vector_left_bottom_overhang:GGTG",
+      "spacer_top_5prime:CACC",
+      "spacer_top_3prime:{(spacer)}GTTTT",
+      "spacer_bottom_5prime:CTCTAAAAC",
+      "scaffold_top_5prime:AGAG",
+      "scaffold_bottom_5prime:GCAC",
+      "extension_top_5prime:GTGC",
+      "extension_bottom_5prime:{right_vector_overhang}",
+      "vector_right_top_overhang:{right_vector_overhang}"
+    ],
+    "pairing": [
+      "vector-left bottom GGTG pairs spacer top 5prime CACC",
+      "spacer bottom 5prime CTCT pairs scaffold top 5prime AGAG",
+      "spacer top 3prime GTTTT pairs spacer bottom AAAAC",
+      "scaffold bottom 5prime GCAC pairs extension top 5prime GTGC",
+      "extension bottom 5prime overhang pairs vector-right top overhang"
+    ],
+    "plan_constant_note": "The plan writes the vector-left bottom overhang as GTGG. Verified cut positions and the published spacer 5prime CACC overhang both give GGTG (reverse complement CACC). GGTG is used here; the plan-level GTGG is a transposition typo, not a chemistry change."
+  },
+  "phosphorylation_rules": {
+    "phosphorylate": [
+      "scaffold_top",
+      "scaffold_bottom"
+    ],
+    "not_phosphorylated": [
+      "spacer_top",
+      "spacer_bottom",
+      "extension_top",
+      "extension_bottom"
+    ],
+    "note": "Scaffold parts are the only 5prime-phosphorylated parts; each junction has exactly one phosphate carrier."
+  },
+  "purification_rules": {
+    "scaffold_parts": "PAGE_5Phos",
+    "short_parts": "desalted",
+    "synthetic_rna": "HPLC_RNaseFree",
+    "note": "Scaffold parts exceed 60 nt and require PAGE plus 5prime phosphorylation. Spacer/extension DNA oligos are desalted at 25 nmol. Synthetic RNA uses the vendor RNase-free HPLC mode and synthetic_rna scale."
+  },
+  "vectors": {
+    "pU6-pegRNA-GG-acceptor": {
+      "addgene_id": "132777",
+      "accession_alias": "Addgene plasmid #132777; RRID:Addgene_132777",
+      "size_bp": 3004,
+      "promoter": "hU6",
+      "backbone": "pU6",
+      "selection": "Ampicillin",
+      "cloning_enzyme": "BsaI",
+      "bsai_sites_1based": [
+        {
+          "recognition": "GAGACC",
+          "start": 496,
+          "top_cut": 490,
+          "bottom_cut": 494
+        },
+        {
+          "recognition": "GGTCTC",
+          "start": 1309,
+          "top_cut": 1315,
+          "bottom_cut": 1319
+        }
+      ],
+      "bsai_site_count": 2,
+      "extra_bsai_sites": false,
+      "left_overhang_5to3": "GGTG",
+      "right_overhang_5to3": "TTTT",
+      "extension_bottom_overhang_5to3": "AAAA",
+      "use": "sgRNA, pegRNA, epegRNA, twinPE pegRNA, and PE3 nick-guide vector",
+      "source": "https://www.addgene.org/132777/",
+      "sequence_source": "public SnapGene media JSON /browse/sequence/364379/",
+      "verified": "Two BsaI sites only; left overhang GGTG; right overhang TTTT.",
+      "verified_sequence_sha256": "7f9a9609d9b2a4f83fa1285db224b7750d61ab4069cbf07e9fe104bd155704f6"
+    },
+    "pU6-tevopreq1-GG-acceptor": {
+      "addgene_id": "174038",
+      "accession_alias": "Addgene plasmid #174038; RRID:Addgene_174038",
+      "size_bp": 3041,
+      "promoter": "hU6",
+      "backbone": "pBR322",
+      "selection": "Ampicillin",
+      "cloning_enzyme": "BsaI",
+      "bsai_sites_1based": [
+        {
+          "recognition": "GAGACC",
+          "start": 2129,
+          "top_cut": 2123,
+          "bottom_cut": 2127
+        },
+        {
+          "recognition": "GGTCTC",
+          "start": 2942,
+          "top_cut": 2948,
+          "bottom_cut": 2952
+        }
+      ],
+      "bsai_site_count": 2,
+      "extra_bsai_sites": false,
+      "left_overhang_5to3": "GGTG",
+      "right_overhang_5to3": "CGCG",
+      "extension_bottom_overhang_5to3": "CGCG",
+      "aaa_reuse_rule": "Do not reuse AAAA as the extension bottom overhang in this vector. The right vector overhang and tevopreQ1 junction are CGCG; an AAAA overhang would not pair.",
+      "tevopreq1_junction": "GGTCTC|CGCG|CGTTCTATCTAGTTACGCGTTAAACCAACATAG",
+      "use": "epegRNA and twinPE pegRNA with tevopreQ1 3prime motif",
+      "source": "https://www.addgene.org/174038/",
+      "sequence_source": "public SnapGene media JSON /browse/sequence/404708/",
+      "verified": "Two BsaI sites only; inferred CGCG junction re-confirmed in the verified sequence; AAAA is not reused.",
+      "verified_sequence_sha256": "beb311d7d098a33c8e3f08ecf7a9528a2600fcd2c964b2c7562e0e478ebdd4d7"
+    },
+    "pCMV-PE2": {
+      "addgene_id": "132775",
+      "accession_alias": "Addgene plasmid #132775; RRID:Addgene_132775",
+      "size_bp": null,
+      "promoter": "CMV",
+      "selection": "Ampicillin",
+      "cloning_enzyme": "none for guide; enzyme expression plasmid",
+      "use": "PE2, PE3, and PE3b effector plasmid",
+      "source": "https://www.addgene.org/132775/",
+      "verified": "Depositor comment: PE2, PE3, and PE3b all use pCMV-PE2; PE3/PE3b add any guide expression vector or cassette."
+    },
+    "pSpCas9(BB)-2A-Puro (PX459) V2.0": {
+      "addgene_id": "62988",
+      "accession_alias": "Addgene plasmid #62988; RRID:Addgene_62988",
+      "size_bp": 9200,
+      "promoter": "hU6 for guide; CBh for Cas9",
+      "selection": "Ampicillin; Puromycin",
+      "cloning_enzyme": "BbsI",
+      "bbsi_recognition_5to3": "GAAGAC",
+      "bbsi_cut_offset_top_bottom": "2/6",
+      "use": "standalone sgRNA / PE3 nick-guide vector",
+      "source": "https://www.addgene.org/62988/",
+      "verified": "Depositor comment: guide sequence is cloned using BbsI sites."
+    },
+    "lentiCRISPR v2": {
+      "addgene_id": "52961",
+      "accession_alias": "Addgene plasmid #52961; RRID:Addgene_52961",
+      "size_bp": 14873,
+      "promoter": "hU6 for guide; EFS-NS for Cas9",
+      "selection": "Ampicillin; Puromycin",
+      "cloning_enzyme": "BbsI",
+      "bbsi_recognition_5to3": "GAAGAC",
+      "bbsi_cut_offset_top_bottom": "2/6",
+      "use": "lentiviral sgRNA / PE3 nick-guide vector",
+      "source": "https://www.addgene.org/52961/",
+      "verified": "Lentiviral guide vector; BbsI-compatible cloning per the Zhang-lab guide protocol. Public sequence view is login-gated for exact site coordinates."
+    }
+  },
+  "pe3_scheme": {
+    "kind": "separate two-part nick guide, never routed through the three-part extension",
+    "target_vector": "pU6-pegRNA-GG-acceptor (#132777) or a selected BbsI/BsmBI sgRNA vector",
+    "parts": {
+      "nick_spacer_top_5to3": "CACC{nick_spacer}GTTTT",
+      "nick_spacer_bottom_5to3": "CTCTAAAAC{reverse_complement(nick_spacer)}",
+      "nick_scaffold_top_5to3": "AGAGCTAGAAATAGCAAGTTAAAATAAGGCTAGTCCGTTATCAACTTGAAAAAGTGGCACCGAGTCGGTGC",
+      "nick_scaffold_bottom_5to3": "AAAAGCACCGACTCGGTGCCACTTTTTCAAGTTGATAACGGACTAGCCTTATTTTAACTTGCTATTTCTAG"
+    },
+    "phosphorylation": "nick_scaffold_top and nick_scaffold_bottom only",
+    "purification": "nick_scaffold parts PAGE_5Phos; nick spacer desalted",
+    "note": "For a BbsI vector use CACC/AAAC style 5prime ends and the vector-compatible terminal overhang; for #132777 use the BsaI overhang chain and terminal AAAA."
+  },
+  "protocol_sources": [
+    "https://www.addgene.org/132777/",
+    "https://www.addgene.org/174038/",
+    "https://www.addgene.org/132775/",
+    "https://www.addgene.org/62988/",
+    "https://www.addgene.org/52961/",
+    "https://www.nature.com/articles/s41467-022-29507-x",
+    "https://www.neb.com/en-us/products/r0535-bsai",
+    "https://www.neb.com/en-us/products/r0739-bsmbi-v2"
+  ]
+}

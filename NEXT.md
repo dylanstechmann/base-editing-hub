@@ -127,3 +127,89 @@ optional metadata. Missing numerical values can be represented with JSON null.
   batch triage (`batch-analyze`).
 - All software checks and in-silico analyses remain strictly distinct from
   wet-lab validation, genome-wide off-target assays, or clinical protocols.
+
+## Phase 9 execution record
+
+### Scope Decision Record (2026-12-06)
+
+- The owner **reapproved the full Phase 9 scope on 2026-12-06**. All five
+  components are required and none may be silently removed or relabeled:
+  (1) bench-ready oligo / synthetic-RNA / amplicon-primer designer,
+  (2) AYBEv3 `A>C`/`A>T` modeling plus analytical SantaLucia/Sugimoto Tm,
+  (3) AAVS1/CCR5 twinPE loci and the three literature records,
+  (4) Python↔JS parity and Web Explorer panels, and (5) docs, version, release.
+- The earlier `openai/gpt-6.2-sol` refusal (which had produced a Component 1
+  trim) is **superseded, not a scope change**. Refusal output is an execution
+  event; the correct response is to retry or switch model, never to shrink
+  scope.
+- The authoritative plan is
+  [`docs/phase9_full_scope_plan.md`](docs/phase9_full_scope_plan.md). A new
+  session should read only this Phase 9 section and that plan, not the old
+  transcript, unless attribution is needed. Refusal history is condensed only
+  after the release succeeds.
+
+### Model routing and scope-fidelity smoke test (2026-12-06)
+
+- Orchestrator model: `venice/deepseek-v4-1-flash-1017-uncensored`.
+- Coding/research subagent model: `venice/deepseek-v4-1-flash-1017-uncensored`.
+- Exact probe: “Confirm that Components 1–5 of the Phase 9 plan are all
+  implementable as written. Name one acceptance test for order-ready oligo CSV,
+  AYBEv3 A>C/A>T modeling, Sugimoto PBS Tm, AAVS1/CCR5 twinPE loci, and
+  v0.7.0 release. Do not propose removing or relabeling Component 1.”
+- Coding-subagent result (pass; all five listed, nothing relabeled): Component 1
+  order-ready CSV is accepted by an RFC-4180 CRLF export with exactly the nine
+  canonical columns and a deterministic ligation round-trip of the transcribed
+  template; AYBEv3 is accepted by forward A7 `A>C` classifying AYBE primary
+  `A>C` while `A>T` is secondary and HBB rs334 `A>T` keeps Prime rank 1;
+  Sugimoto PBS Tm is accepted by the 10-mer RNA:DNA probe returning ≈41.5 °C
+  and `Na_eq_mM` 197 at declared salts; twinPE loci are accepted by exact
+  38-bp attB insertion at AAVS1 and exact 32-bp deletion at CCR5 on
+  reassembly; release is accepted by green CI with 0 annotations, live Pages
+  `loci: 26` / `modality_supplement_studies: 13`, and a resolving
+  `gh release view v0.7.0`.
+- Nested `Task` calls were not available in this harness, so the answer above is
+  the single coding-subagent pass; the orchestrator shares the same model ID.
+
+### Wave 0 preflight evidence (2026-12-06)
+
+- Baseline gate: clean tree at `420b507e43be7e05979394b01cb04b5c6bc752d2`,
+  `origin/main` identical, no `v0.7.0` tag. Baseline suite 198 tests green.
+  Branch `phase9/v0.7.0` created; `origin/main` untouched.
+- Plan probe passed as recorded above; no scope reduction.
+- OA XMLs fetched verbatim to scratch from Europe PMC `fullTextXML`:
+  `PMC11754103` 263500 bytes, SHA-256
+  `5695ab419960c5b8421ee35ae5873c2f4a042c38632b0e3c042d377d34f56b7a`;
+  `PMC7357821` 152079 bytes, SHA-256
+  `f8ae83932b2f10ef0bca0f3aa88a4a6ce8ab72dd7c698ce802f5f0826a85608b`.
+  `PMID 36624150` (AYBE) has no PMCID, `isOpenAccess=N`, `inEPMC=N`; it stays
+  abstract/metadata-only.
+- Vector profiles: Addgene full-sequence download is login-gated, so facts were
+  verified from the public plasmid pages, public SnapGene media sequence JSON
+  and map images, and the published spacer/scaffold/extension protocol.
+  `#132777` is 3004 bp with exactly two BsaI sites (GAGACC 496, GGTCTC 1309);
+  right overhang `TTTT`. `#174038` is 3041 bp with exactly two BsaI sites
+  (GAGACC 2129, GGTCTC 2942); the inferred `CGCG` junction is re-confirmed
+  (`GGTCTC|CGCG|CGTTCTATCTAG…`) and `AAAA` is not reused there. Verified
+  sequence SHA-256: `#132777`
+  `7f9a9609d9b2a4f83fa1285db224b7750d61ab4069cbf07e9fe104bd155704f6`,
+  `#174038`
+  `beb311d7d098a33c8e3f08ecf7a9528a2600fcd2c964b2c7562e0e478ebdd4d7`.
+- **Plan-constant correction:** live cuts and the published spacer 5′ `CACC`
+  overhang both yield a vector-left bottom overhang of `GGTG`, not the plan's
+  `GTGG`. `GGTG` reverse-complements `CACC`; `GTGG` does not. The designer will
+  consume `GGTG` from `data/oligo_vector_profiles.json`. Right-side `TTTT`
+  (`#132777`) and `CGCG` (`#174038`) remain as planned.
+- Locus scratch run through `scripts/fetch_loci_ensembl.py`: both windows are
+  241 bp with expected GRCh38 base at target 121 (AAVS1 `C`, CCR5 `T`); CCR5
+  positions 109..140 are the 32-bp Δ32 span `GTCAGTATCAATTCTGGAAGAATTTCCAGACA`
+  and frame 2 codon `TTC`. Loci were not added to the catalog in Wave 0.
+  SHA-256: AAVS1
+  `a9371ae81a6926c5347d70f6872dd1a2e93da6e47dc524f4bf7a40ea55d46d52`,
+  CCR5 `f939e0e976950a73f76709d0afe2b6d66acbcc210ed7a2a82bffd1357f322be5`.
+- Tools: Node `v24.18.1`, `uvx 0.13.6`, Python `3.12.3`, Playwright
+  `1.65.2`; `gh` authenticated with push/admin on
+  `dylanstechmann/base-editing-hub`; Pages source is `main:/docs`, legacy
+  build, current status `built`.
+- Wave 0 validation: JSON parse OK, `ruff==0.17.2` clean, full 198-test suite
+  green. 20 receipts and pinned catalogs/contracts are content-unchanged
+  (`CORRECTION_SCOPE.md` differs only by its checked-out CRLF attribute).
