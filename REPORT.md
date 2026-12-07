@@ -534,5 +534,16 @@ until the release fast-forward.
 
 ## Release outcome
 
-Recorded after CI, the `main` Pages deployment, live-count verification and the
-`v0.7.0` tag/release complete (see the Phase 9 completion entry in `NEXT.md`).
+Published **2026-12-07T02:54:18Z**: release commit
+`570af27c2ecaca5f0bcafa7bf7d535291b15b196`, annotated tag `v0.7.0`, release
+<https://github.com/dylanstechmann/base-editing-hub/releases/tag/v0.7.0>
+(`gh release view v0.7.0` resolves, non-draft).
+CI runs `47735032828` (release-ready `c37bbce`) and `47738267030` (release
+commit) passed Python 3.11/3.12/3.13 with **zero annotations** on every job.
+`origin/main` was fast-forwarded `420b507` → `c37bbce` → `570af27` without force;
+Pages runs `47735381218` and `47738458998` succeeded on those SHAs. Live
+verification on 2026-12-07: 26 loci, 23+13 studies, 36 catalog rows, 18 review
+links to 16 distinct review files, bundle SHA-256 identical to the local build,
+a live 24-row nine-column CRLF twinPE IDT export, and zero browser console
+errors. The post-release commit only condenses refusal history and adds this
+bookkeeping; the `v0.7.0` tag remains on the pre-scrub release commit.

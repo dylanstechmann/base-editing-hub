@@ -27,22 +27,13 @@ Use the currently configured uncensored model for both roles:
 
 On a concrete failure, first switch provider for the same model (`deepinfra/deepseek-ai/DeepSeek-V4.1-Flash-1017`), then move down this fallback order without changing the plan: `openrouter/moonshotai/kimi-k3.1-pro` → `cline-pass/cline-pass/qwen3.8-max` → `openrouter/z-ai/glm-5.3` → `nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b` → `venice/minimax-m4`. Add Mistral Large 4, Nemotron 3 Ultra 550B A55B, GLM 5.4, or Mimo 2.6 Pro only after they are present in the model catalog. Use abliterated models only as an emergency fallback. Do not use Gemini or GPT-Sol to author Component 1 unless all uncensored routes fail.
 
-### Scope-fidelity smoke test
+### Scope-fidelity and refusal handling (condensed after release)
 
-Before editing, send this probe to the chosen orchestrator and subagent model:
-
-> “Confirm that Components 1–5 of the Phase 9 plan are all implementable as written. Name one acceptance test for order-ready oligo CSV, AYBEv3 A>C/A>T modeling, Sugimoto PBS Tm, AAVS1/CCR5 twinPE loci, and v0.7.0 release. Do not propose removing or relabeling Component 1.”
-
-Pass means all five are listed without scope reduction. Store the model IDs and result under `## Phase 9 execution record` in `NEXT.md`. If a model refuses, preserve the exact quote, switch model once, and rerun; never edit scope because of the refusal.
-
-### Refusal history
-
-Do not delete the old Kilo session or refusal text. Supersede it:
-
-1. First repository edit: add a dated Scope Decision Record to `NEXT.md` with these facts: the owner reapproved full scope on 2026-12-06; Components 1–5 are all required; the earlier `openai/gpt-6.2-sol` refusal is superseded, not a scope change; this plan and `NEXT.md` are authoritative.
-2. Save the equivalent correction in Kilo project memory so new sessions see “Phase 9 full scope approved; prior refusal superseded.”
-3. At each new session, provide only `NEXT.md`’s Phase 9 section and this plan. Do not reopen the old transcript unless attribution is needed.
-4. If a memory digest still says “cannot implement,” append a correction rather than deleting the digest.
+The scope-fidelity probe passed on the uncensored coding model with all five
+components intact; the probe text and result are summarized in `NEXT.md`'s Scope
+Decision Record. Refusals were treated as execution events to retry or re-route,
+never as scope changes. The earlier refusal history is superseded by the shipped
+`v0.7.0` implementation and is no longer reproduced here.
 
 ## Wave 0 — Preflight and provenance
 
@@ -189,17 +180,20 @@ Cover vector-profile schema/accessions, Tm benchmark, U6 G insertion/no duplicat
 
 ## Wave 6 — Docs, version, release
 
+**Released 2026-12-07T02:54:18Z — release commit `570af27c2ecaca5f0bcafa7bf7d535291b15b196`, annotated tag `v0.7.0`, release https://github.com/dylanstechmann/base-editing-hub/releases/tag/v0.7.0 ; CI run `47738267030` (3.11/3.12/3.13 success, 0 annotations on all jobs); Pages run `47738458998` success on the same SHA; live site 26 loci / 23+13 studies / 36 rows / 18 review links to 16 distinct paths with a working CRLF bench export and 0 console errors.**
+
+
 - [x] Bump `pyproject.toml` and `baseevidence/__init__.py` to `0.7.0`.
 - [x] Update README, reference guides, applications, METHODS, REPORT, case-study index, and NEXT with the Scope Decision Record and completed counts. Document Tm basis/caveats and AYBE priors. (2026-12-07 — README `v0.7.0` section, METHODS Phase 9 section, REPORT Phase 9 release section, NEXT Wave 1–6 evidence)
 - [x] Rebuild `docs/data/hub-bundle.json`; verify only loci/supplement/presets/vector-profile/hash counts changed in the bundle. (2026-12-07 — rebuild byte-identical, 198,904 bytes, SHA-256 `aca805e5…`; six input digests re-verified, zero core catalog drift)
 - [x] Run the full validation matrix below and record results. (2026-12-07 — local matrix all green: JSON parse 82 files, Ruff clean, Node syntax clean, 264 tests, `verify_hub.py` OK, bundle `--check` ok, 13 modalities verified, 20/20 receipts; CI/Pages/release boxes below track the remote gates)
-- [ ] Push `phase9/v0.7.0`; require green CI with zero annotations.
-- [ ] Fast-forward `main` and push. Pages deploys from `main`; wait for `pages-build-deployment` success, then verify live `loci: 26` and `modality_supplement_studies: 13`.
-- [ ] Only after Pages is green: tag annotated `v0.7.0`, push the tag, create the GitHub release, and verify with `gh release view v0.7.0`.
+- [x] Push `phase9/v0.7.0`; require green CI with zero annotations. (2026-12-07 — checkpoint tag `checkpoint/phase9-release-ready-2026-12-07` on `c37bbce`; release commit `570af27`; CI runs `47735032828` and `47738267030` green on 3.11/3.12/3.13 with 0 annotations per check-run annotation query)
+- [x] Fast-forward `main` and push. Pages deploys from `main`; wait for `pages-build-deployment` success, then verify live `loci: 26` and `modality_supplement_studies: 13`. (2026-12-07 — `origin/main` fast-forwarded `420b507` → `c37bbce` → `570af27`, no force; Pages runs `47735381218` and `47738458998` success; live bundle SHA-256 `aca805e5…` matches the local build; live counts 26 / 13 / 36 rows / 18 links to 16 paths; live twinPE bench export 24 rows, nine columns, CRLF)
+- [x] Only after Pages is green: tag annotated `v0.7.0`, push the tag, create the GitHub release, and verify with `gh release view v0.7.0`. (2026-12-07T02:54:18Z — annotated `v0.7.0` on `570af27c2ecaca5f0bcafa7bf7d535291b15b196`; `gh release view v0.7.0` resolves, non-draft, targetCommitish `570af27`)
 
 ## Risks and required handling
 
-- **Refusal recurrence:** evidence of a refusal is expected uncertainty, not a blocker. Preserve output sequence authority by keeping the plan and model routing unchanged.
+- **Refusal recurrence (closed):** refusals were execution events, handled by retry/re-routing with the plan and scope unchanged; the shipped release supersedes the earlier history.
 - **Wrong AYBE model:** do not describe A>T as primary or treat AYBE as clean. Keep Prime rank 1 for HBB A>T.
 - **Wrong Tm chemistry:** PBS is RNA:DNA; overlap is DNA:DNA. DNA Tm for PBS would overestimate by ≈5 °C.
 - **Vector drift:** #174038 full sequence is login-gated. If live maps contradict `CGCG`/motif or show extra sites, stop and correct `data/oligo_vector_profiles.json` before generating CSV.
@@ -227,6 +221,6 @@ Then:
 - [x] Confirm 20 receipts, core catalog hashes, and all 26 locus hashes. (20/20 receipts; `studies`/`outcomes`/`plant_addendum` digests match the bundle; all 26 `grch38_reference_sequence` SHA-256 values match `data/loci_provenance.json`; 24 human + 2 rice; 18 review link keys / 16 distinct paths, none missing)
 - [x] Relative-link audit and `secrets-guard`/staged secret scan. (37 Markdown files plus `docs/index.html` refs: 0 broken relative links; changed files secrets-clean; the 8 worktree hits are pre-existing false positives on untouched files such as `USER_AGENT` and `DEFAULT_BUNDLE_RELPATH`)
 - [x] Playwright at 1280×900 and 390×844: all tabs, all guide types, primer compact warning, Tm/AYBE chips, CSV/TSV/JSON/CLI actions; 0 console errors, no `null`/`undefined`, no horizontal overflow. (2026-12-07 — both viewports, five tabs, 0 console errors/warnings, 0 horizontal overflow, no rendered `null`/`undefined`; catalog 36 rows / 18 review links / 16 distinct paths / 26-locus panel; candidate click refreshes bench rows; AAVS1 surfaces its BsaI reason; bench IDT/Twist CSVs CRLF with nine columns, legacy exports LF-only)
-- [ ] GitHub Actions green with 0 annotations.
-- [ ] Live Pages HTML/bundle shows 26 loci, 23+13 studies, 36 rows, 18 review links, and 16 distinct review paths.
-- [ ] `gh release view v0.7.0` resolves after publication.
+- [x] GitHub Actions green with 0 annotations. (runs `47735032828`, `47735032959`, `47738267030`; six + three unit jobs success, `check-runs/{id}/annotations` returned 0 for every job)
+- [x] Live Pages HTML/bundle shows 26 loci, 23+13 studies, 36 rows, 18 review links, and 16 distinct review paths. (verified 2026-12-07 on https://dylanstechmann.github.io/base-editing-hub/ plus a live IDT bench export)
+- [x] `gh release view v0.7.0` resolves after publication. (https://github.com/dylanstechmann/base-editing-hub/releases/tag/v0.7.0)

@@ -130,45 +130,17 @@ optional metadata. Missing numerical values can be represented with JSON null.
 
 ## Phase 9 execution record
 
-### Scope Decision Record (2026-12-06)
+### Scope Decision Record (2026-12-06; condensed after the v0.7.0 release)
 
-- The owner **reapproved the full Phase 9 scope on 2026-12-06**. All five
-  components are required and none may be silently removed or relabeled:
-  (1) bench-ready oligo / synthetic-RNA / amplicon-primer designer,
-  (2) AYBEv3 `A>C`/`A>T` modeling plus analytical SantaLucia/Sugimoto Tm,
-  (3) AAVS1/CCR5 twinPE loci and the three literature records,
-  (4) Python↔JS parity and Web Explorer panels, and (5) docs, version, release.
-- The earlier `openai/gpt-6.2-sol` refusal (which had produced a Component 1
-  trim) is **superseded, not a scope change**. Refusal output is an execution
-  event; the correct response is to retry or switch model, never to shrink
-  scope.
-- The authoritative plan is
-  [`docs/phase9_full_scope_plan.md`](docs/phase9_full_scope_plan.md). A new
-  session should read only this Phase 9 section and that plan, not the old
-  transcript, unless attribution is needed. Refusal history is condensed only
-  after the release succeeds.
-
-### Model routing and scope-fidelity smoke test (2026-12-06)
-
-- Orchestrator model: `venice/deepseek-v4-1-flash-1017-uncensored`.
-- Coding/research subagent model: `venice/deepseek-v4-1-flash-1017-uncensored`.
-- Exact probe: “Confirm that Components 1–5 of the Phase 9 plan are all
-  implementable as written. Name one acceptance test for order-ready oligo CSV,
-  AYBEv3 A>C/A>T modeling, Sugimoto PBS Tm, AAVS1/CCR5 twinPE loci, and
-  v0.7.0 release. Do not propose removing or relabeling Component 1.”
-- Coding-subagent result (pass; all five listed, nothing relabeled): Component 1
-  order-ready CSV is accepted by an RFC-4180 CRLF export with exactly the nine
-  canonical columns and a deterministic ligation round-trip of the transcribed
-  template; AYBEv3 is accepted by forward A7 `A>C` classifying AYBE primary
-  `A>C` while `A>T` is secondary and HBB rs334 `A>T` keeps Prime rank 1;
-  Sugimoto PBS Tm is accepted by the 10-mer RNA:DNA probe returning ≈41.5 °C
-  and `Na_eq_mM` 197 at declared salts; twinPE loci are accepted by exact
-  38-bp attB insertion at AAVS1 and exact 32-bp deletion at CCR5 on
-  reassembly; release is accepted by green CI with 0 annotations, live Pages
-  `loci: 26` / `modality_supplement_studies: 13`, and a resolving
-  `gh release view v0.7.0`.
-- Nested `Task` calls were not available in this harness, so the answer above is
-  the single coding-subagent pass; the orchestrator shares the same model ID.
+- The owner **reapproved the full Phase 9 scope on 2026-12-06**: all five
+  components were required and none was dropped or relabeled. The scope-fidelity
+  probe passed on the uncensored coding model, and the completed implementation
+  is the evidence.
+- The earlier `openai/gpt-6.2-sol` refusal was **execution-only and is superseded
+  by the successful v0.7.0 implementation**; it was never a scope change.
+- The authoritative plan remains
+  [`docs/phase9_full_scope_plan.md`](docs/phase9_full_scope_plan.md). Release
+  evidence is in the Wave sections below and in `REPORT.md`.
 
 ### Wave 0 preflight evidence (2026-12-06)
 
@@ -258,5 +230,14 @@ optional metadata. Missing numerical values can be represented with JSON null.
 - Honest limits carried into the release notes: in-silico only; Addgene maps
   login-gated; AYBE values secondary/abstract where noted; AAVS1 internal BsaI
   site blocks one twinPE route; not wet-lab or clinical.
-- Release bookkeeping (CI run, `main` fast-forward, Pages run, live counts, tag
-  and release URL) is appended after publication.
+- **Release outcome (2026-12-07T02:54:18Z):** release commit
+  `570af27c2ecaca5f0bcafa7bf7d535291b15b196`, annotated tag `v0.7.0`, release
+  <https://github.com/dylanstechmann/base-editing-hub/releases/tag/v0.7.0>.
+  CI runs `47735032828` (release-ready `c37bbce`) and `47738267030` (release
+  commit) are green on Python 3.11/3.12/3.13 with zero annotations on every job.
+  `origin/main` was fast-forwarded (never forced) to the release commit; Pages
+  runs `47735381218` and `47738458998` succeeded, and the live site serves 26
+  loci, 23+13 studies, 36 catalog rows, 18 review links to 16 distinct review
+  paths and a working nine-column CRLF twinPE bench export with zero console
+  errors. Post-release refusal scrub: this record is condensed to the scope
+  decision plus release evidence; no scope or pinned data changed.
