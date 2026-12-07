@@ -21,12 +21,13 @@ Classical DNA base editors catalyze specific transition directions:
 |---|---|---|
 | `C→T` or `G→A` | Classical CBE direction | Check PAM availability, activity window, and bystander Cs (`baseevidence analyze-site`) |
 | `A→G` or `T→C` | Classical ABE direction | Check PAM availability, activity window, and bystander As (`baseevidence analyze-site`) |
-| Transversions (`A↔T`, `A↔C`, `T↔G`, `C↔G`) | Outside classical ABE/CBE | Evaluate Prime Editing (PE2/PE3/PEmax) or specialized transversion editors (CGBE/AYBE) |
+| Transversions (`A↔T`, `A↔C`, `T↔G`, `C↔G`) | Outside classical ABE/CBE | Evaluate Prime Editing (PE2/PE3/PEmax) or specialized transversion editors (CGBE/AYBEv3). `basehub analyze-site` models AYBEv3 with window-position product roles (`A>C` primary at 7–8, `A>T` secondary, `A>G` residual) and keeps Prime Editing rank 1 for `HBB` `A>T`; AYBE purity/indel values are secondary/abstract-level evidence |
 | Identical bases | No sequence change | No edit required |
 
 Examples: nonsense-codon conversions such as `CAG→TAG` or `CGA→TGA` fall in the
 classical CBE/ABE transition classes, whereas `AAA→TAA` requires an `A→T`
-transversion (prime editing). Indels fall outside single-base substitution
+transversion (prime editing, or AYBEv3 with `A>T` as a **secondary** product
+rather than a clean primary route). Indels fall outside single-base substitution
 classification and require prime editing or recombinase/nuclease strategies.
 
 ---
@@ -112,4 +113,9 @@ pharmacological tyrosinase inhibition leave genomic DNA unchanged. See
 
 - **`baseevidence analyze-site`** — inspect a DNA sequence, target coordinate, and desired base change for candidate PAMs (`NGG`, `NGN`, `NNGRRT`), editing windows, bystander bases, and optional codon impact.
 - **`baseevidence change-class` / `correction-class` / `audit-variant-batch`** — classify transition vs transversion directions and audit declared variant batches.
+- **`basehub design-oligos`** — turn a selected candidate into sgRNA / pegRNA / epegRNA / twinPE part orders, synthetic guide RNA, or amplicon primers (nine-column CRLF order CSV, JSON, TSV/CLI in the browser). `basehub analyze-prime` / `analyze-twinpe` also report PBS RNA:DNA and overlap DNA:DNA Tm with their salt basis; the two chemistries are not interchangeable (DNA:DNA PBS estimates run ≈5 °C high).
 - **`baseevidence audit-studies` / `audit-outcomes` / `audit-coverage` / `audit-count-coverage` / `verify-receipts`** — inspect study stage distributions, cell-level denominators, outcome domains, and SHA-256 literature receipts.
+
+See [`../METHODS.md`](../METHODS.md) for the exact SantaLucia/Sugimoto Tm models,
+the AYBEv3 prior/secondary-evidence boundary, and the Addgene login-gated vector
+profile checks. Order files are in-silico design text only.

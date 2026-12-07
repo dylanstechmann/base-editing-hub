@@ -31,3 +31,17 @@ All reviews were compiled with AI coding/retrieval assistance and are not indepe
 - **[ABE8E_RICHTER_2020_REVIEW.md](ABE8E_RICHTER_2020_REVIEW.md)** — Richter et al. (2020, `PMC7357821`; author manuscript; correction `PMID 32433548`): PACE/PANCE-evolved `TadA-8e` (`ABE8e`), `590-fold` deamination `kapp`, SpCas9/SaCas9/Cas12a compatibility, plasmid-vs-RNP DNA off-targets, `V106W` mitigation, R-loop and transcriptome RNA off-target costs, and BCL11A/HBG multiplex editing with no whole-animal or clinical claim. Cross-links the Webber multiplex lineage and the A-to-Y `AYBE` lineage.
 
 `aybe-tong-2023` (Tong et al. 2023, [PMID 36624150](https://pubmed.ncbi.nlm.nih.gov/36624150/), no PMCID) is catalogued in the modality supplement but has no review file: access is abstract/metadata-only, so window, purity and indel values are secondary/Addgene `AYBEv3` (`#193967`) architecture rather than primary facts.
+
+## From reviewed chemistry to bench order text (`v0.7.0`)
+
+The 18 catalog review links above resolve to these 16 distinct review files;
+`aybe-tong-2023` remains abstract/metadata-only by design. The executable side
+of the same literature lives in [`../README.md`](../README.md):
+`basehub design-oligos` turns a selected candidate into sgRNA / pegRNA /
+epegRNA / twinPE part orders, synthetic guide RNA and amplicon primers, using
+[`../data/oligo_vector_profiles.json`](../data/oligo_vector_profiles.json) for
+login-gated Addgene `#132777` / `#174038` junction geometry. PBS RNA:DNA
+(Sugimoto) versus twinPE-overlap DNA:DNA (SantaLucia) Tm, AYBEv3 product-role
+priors, and the AAVS1 internal-BsaI route limitation are documented in
+[`../METHODS.md`](../METHODS.md). Orders are in-silico design text, not
+wet-lab-validated reagents.

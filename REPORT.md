@@ -441,3 +441,93 @@ pre-existing unused `sys` import in
 `verify-receipts` processed all 20 committed receipts with no failures, and
 `--version` printed `baseevidence 0.3.0`. Retrieval tests were mocked; this
 increment performed no live fetch or other network validation.
+
+# Phase 9 / `v0.7.0` release — 2026-12-07 (bench oligo designer, AYBEv3, duplex Tm)
+
+Executed the full five-component Phase 9 scope in
+[`docs/phase9_full_scope_plan.md`](docs/phase9_full_scope_plan.md) on branch
+`phase9/v0.7.0`; no component was dropped or relabeled, and the byte-pinned
+core catalog, 20 receipts, `CORRECTION_SCOPE.md`,
+`EDITOR_PRECISION_FUNCTION_COMPARISON.md`, settlement contracts
+`settlement_003.py`–`settlement_007.py` and `origin/main` were left untouched
+until the release fast-forward.
+
+## What shipped
+
+1. **Bench-ready oligo / synthetic-RNA / amplicon-primer designer**
+   (`src/baseevidence/oligo_design.py`, `basehub design-oligos`, Tab 1 bench
+   panel): sgRNA (BsaI/BbsI/BsmBI), pegRNA, epegRNA with 3′ motifs, twinPE A/B
+   pairs with optional PE3 nicks, full-length synthetic guide RNA and ranked
+   genotyping primer pairs. Each guide design carries a deterministic in-silico
+   ligation reconstruction of the transcribed insert, vector/enzyme route,
+   internal-site and Pol III validation, and a canonical nine-column RFC-4180
+   CRLF order CSV shared by the IDT and Twist exports, plus TSV/JSON/CLI output.
+2. **AYBEv3 transversion modeling and analytical thermodynamics**
+   (`src/baseevidence/thermo.py`, `site_analysis.py`, `strategy.py`, mirrored in
+   `docs/engine.js`): `spcas9_aybe_v3` / `spg_aybe_v3` with forward `A>C`/`A>T`
+   and reverse `T>G`/`T>A` classification, per-A product profiles, context tiers
+   and priors; SantaLucia (1998) DNA:DNA overlap Tm and Sugimoto (1995) RNA:DNA
+   PBS Tm with explicit `Na_eq_mM`, ΔG37 and GC, separate guard bands, and a
+   10-mer benchmark (DNA ≈46.4 °C, RNA:DNA ≈41.5 °C at `Na_eq` 197 mM).
+3. **twinPE loci and literature**: `aavs1-ppp1r12c-intron1` (38-bp Bxb1 `attB`)
+   and `ccr5-exon3-twinpe` (exact 32-bp Δ32) bring the panel to **26 loci (24
+   human GRCh38 + 2 rice IRGSP-1.0)**; `eepassige-pandey-2024`,
+   `abe8e-richter-2020` and `aybe-tong-2023` bring the supplement to **13
+   studies (23 core + 13 = 36 catalog rows)**, full-text provenance to 8
+   records, and reviews to **16 files behind 18 catalog review links**. AYBE
+   stays abstract/metadata-only.
+4. **Python↔JS parity and Web Explorer**: bench order panel, AYBE chips and
+   product profile, PBS/overlap Tm badges, IDT/Twist CRLF exports with legacy
+   exports left LF, 26-locus panel, twinPE locus branch, and 18-link review
+   registry on a zero-dependency Pages build.
+5. **Docs, version and release**: `pyproject.toml` and
+   `baseevidence/__init__.py` at `0.7.0`; README, METHODS, reference guides,
+   application/case-study indexes, this report and NEXT updated with the Tm
+   basis, AYBE secondary-evidence limits, Addgene login gate and locus/review
+   counts.
+
+## Verification
+
+- **264 unit tests** pass (`PYTHONPATH=src python3 -B -m unittest discover -s
+  tests`), including thermodynamics, AYBE forward/reverse and byproduct cases,
+  ligation round-trips for every vector/part junction, 26-locus and 18-link/16-
+  path registry assertions, and exact Python↔JS parity cases.
+- `scripts/verify_hub.py` OK (`tests_run: 264`, `modalities_verified: 13`,
+  `receipts_verified: 20`, `web_bundle_status: ok`).
+- Ruff `E4,E7,E9,F,I` (line length 200) clean; `node --check docs/engine.js
+  docs/app.js` clean; `build-web-bundle --check` byte-exact;
+  `audit-modalities --json` verified 13; `verify-receipts --json` 20/20.
+- CLI smoke for sgRNA (BsaI/BbsI/BsmBI), pegRNA, epegRNA (+PE3), twinPE, primer
+  (standard and compact-window) and `--mode all`: nine columns, CRLF and RFC-4180
+  quoting verified, append-only refusal on existing `--out`/`--csv-out`.
+- Playwright at 1280×900 and 390×844 across all tabs and guide types: bench
+  panel, candidate refresh, compact primer warning, AYBE chips/product profile,
+  both Tm bases, IDT/Twist CRLF, TSV/JSON/CLI actions, zero console errors, no
+  `null`/`undefined`, no horizontal overflow; legacy exports remain LF.
+
+## Honest limits
+
+- All outputs are **in-silico**: no wet-lab guide validation, genome-wide
+  off-target assay, animal experiment or clinical claim.
+- Addgene `#132777` / `#174038` full-sequence downloads are **login-gated**;
+  vector geometry is cross-checked against public maps, published protocols and
+  NEB enzyme cut geometry with access dates recorded.
+- AYBEv3 window, purity and indel figures are **abstract/secondary plus Addgene
+  `#193967` architecture**, and the SpG variant is an architecture
+  extrapolation; `A>T` is a secondary product and Prime Editing stays rank 1
+  for `HBB` `A>T`.
+- The browser `Copy CLI` string reproduces the CLI's default editor set
+  (`spcas9_ngg`/`spg_ngn`); a browser candidate selected from another editor chip
+  (for example SpRY) is not encoded in that string, so re-running it can select a
+  different candidate. With the same editor selection, CLI and browser order rows
+  match exactly (HBB epegRNA: 25 rows, identical names and all sequence/scale/
+  purification/role/length/Tm/GC columns; only vendor notes differ).
+- **AAVS1 carries an internal BsaI site**, so one twinPE cloning route fails
+  validation rather than emitting an incompatible order; CCR5 twinPE is the
+  working paired-flap benchmark. DNA:DNA Tm for PBS would overestimate it by
+  ≈5 °C, which is why the two fields are never merged.
+
+## Release outcome
+
+Recorded after CI, the `main` Pages deployment, live-count verification and the
+`v0.7.0` tag/release complete (see the Phase 9 completion entry in `NEXT.md`).

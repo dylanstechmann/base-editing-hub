@@ -12,7 +12,7 @@ A general reference on DNA base editors, prime editors, epigenetic/transcription
 |---|---|---|---|---|---|---|
 | **CBE** (Cytosine Base Editor) | Cas nickase (nCas9) + cytidine deaminase + UGI | `C·G → T·A` (`C→T` or `G→A`) | Minimal (single-strand nick) | Permanent DNA edit | Bystander Cs in window; Cas-independent DNA/RNA C→U off-targets (reduced in YE1/R33A variants) | Komor et al., *Nature* 2016; Doman et al., *Nat Biotechnol* 2020 |
 | **ABE** (Adenine Base Editor) | Cas nickase + evolved TadA deoxyadenosine deaminase | `A·T → G·C` (`A→G` or `T→C`) | Minimal (single-strand nick) | Permanent DNA edit | Bystander As in window; ABE8e has wide window/RNA edits; engineered variants (e.g., ABE8e-Y149V) narrow window | Gaudelli et al., *Nature* 2017; Richter et al., *Nat Biotechnol* 2020; Sun et al., 2026 |
-| **Transversion / Dual Base Editors** (`OPTI-CGBE`, CGBE1, AYBE, A&C-BE) | nCas9 + deaminase + DNA glycosylase (UNG / MPG) or fused ABE+CBE | `C·G → G·C` (CGBE), `A·T → C·G/T·A` (AYBE), or simultaneous C→T & A→G | Low (apurinic/apyrimidinic site processing; higher indels than ABE) | Permanent DNA edit | Strong motif dependence (`TCW`/`WCW` for `OPTI-CGBE (YE1)`, `CCN` for `hA3G-OPTI-CGBE`); bystander/byproduct risk at non-canonical motifs ([CGBE review](../case-studies/CGBE_YUAN_2021_REVIEW.md)) | Yuan et al., *Nat Commun* 2021; Kurt et al., *Nat Biotechnol* 2021; Tong et al., *Nat Biotechnol* 2023 |
+| **Transversion / Dual Base Editors** (`OPTI-CGBE`, CGBE1, **AYBEv3**, A&C-BE) | nCas9 + deaminase + DNA glycosylase (UNG / MPG) or fused ABE+CBE | `C·G → G·C` (CGBE), `A·T → C·G/T·A` (AYBE), or simultaneous C→T & A→G | Low (apurinic/apyrimidinic site processing; higher indels than ABE) | Permanent DNA edit | Strong motif dependence (`TCW`/`WCW` for `OPTI-CGBE (YE1)`, `CCN` for `hA3G-OPTI-CGBE`); bystander/byproduct risk at non-canonical motifs ([CGBE review](../case-studies/CGBE_YUAN_2021_REVIEW.md)); AYBEv3 is `A>C`-primary only at window positions 7–8, with `A>T` secondary and `A>G` residual/byproduct (see [AYBE modeling limits](../METHODS.md#phase-9-bench-design-thermodynamics-aybe-priors-and-vector-provenance--2026-12-07-v070)) | Yuan et al., *Nat Commun* 2021; Kurt et al., *Nat Biotechnol* 2021; Tong et al., *Nat Biotechnol* 2023 |
 | **Prime Editing** (PE2 / PE3 / PE4 / PE5 / PEmax + `epegRNA` / `twinPE`) | nCas9 (H840A) + engineered reverse transcriptase + 3′-stabilized `epegRNA` (or paired `twinPE` flaps + Bxb1) | All 12 point substitutions, small indels, large programmable deletions/exon recoding, or Bxb1 `attB`/`attP` gene-sized (>5 kb) insertion | Minimal (nicks; PE3/PE5 adds opposite-strand nick with modest indels) | Permanent DNA edit | Large payload (~6.3 kb); boosted by 3′ `epegRNA` stabilization ([Nelson 2022](../case-studies/EPEG_NELSON_2022_REVIEW.md)), MMR evasion (`PE4`/`PE5`/`PEmax`, [Chen 2021](../case-studies/PEMAX_CHEN_2021_REVIEW.md)), and paired flaps + Bxb1 ([Anzalone 2022](../case-studies/TWINPE_ANZALONE_2022_REVIEW.md)) | Anzalone et al., *Nature* 2019 & *Nat Biotechnol* 2022; Chen et al., *Cell* 2021; Nelson et al., *Nat Biotechnol* 2022 |
 | **CRISPRi / CRISPRa / Epigenetic Editing** (CRISPRoff / CRISPRon) | Catalytically dead Cas9 (dCas9) + transcriptional or chromatin effector (KRAB, DNMT3A/3L, TET1, VP64/p300) | Represses or activates transcription / DNA methylation **without altering DNA sequence** | None | **Reversible** (transient with dCas9-KRAB; durable-yet-reversible via CRISPRon/TET1 for CRISPRoff) | Requires sustained expression (transient CRISPRi) or durable methylation maintenance; chromatin accessibility matters | Gilbert et al., *Cell* 2013; Nuñez et al., *Cell* 2021 |
 | **RNA Base Editing** (ADAR / REPAIR / RESCUE / LEAPER) | Endogenous ADAR recruitment (antisense oligo) or dCas13-ADAR2 | `A → I` (read as `G`) or `C → U` in mRNA transcripts | None | **Naturally reversible** (turns over with mRNA half-life) | Transient effect requires repeat dosing; transcriptome-wide off-target A→I edits; cannot permanently cure inherited DNA defects without redosing | Cox et al., *Science* 2017; Qu et al., *Nat Biotechnol* 2019 |
@@ -51,7 +51,7 @@ Editor chemistry is only half the problem — the cell fraction reached in the t
 
 ### Quantitative CLI & Browser Comparison
 
-Use `basehub compare-delivery --modality <mod> --tissue <tissue>`, `basehub recommend-strategy --locus <id>`, `basehub batch-analyze --input examples/batch_targets_demo.json`, `basehub scan-knockout --locus <id>`, `basehub analyze-twinpe --locus <id>`, or `basehub simulate-multiplex` (grounded in [Webber 2019](../case-studies/MULTIPLEX_TCELL_WEBBER_2019_REVIEW.md)) to compare packaging limits (4.7 kb single AAV), delivery barriers, reversibility conflicts, and multi-locus translocation counts directly.
+Use `basehub compare-delivery --modality <mod> --tissue <tissue>`, `basehub recommend-strategy --locus <id>`, `basehub batch-analyze --input examples/batch_targets_demo.json`, `basehub scan-knockout --locus <id>`, `basehub analyze-twinpe --locus <id>`, `basehub design-oligos --locus <id> --guide-type {sgRNA,pegRNA,epegRNA,twinPE} --csv-out <order.csv>` (bench oligo / synthetic-RNA / primer orders with a deterministic ligation record), or `basehub simulate-multiplex` (grounded in [Webber 2019](../case-studies/MULTIPLEX_TCELL_WEBBER_2019_REVIEW.md)) to compare packaging limits (4.7 kb single AAV), delivery barriers, reversibility conflicts, and multi-locus translocation counts directly.
 
 ---
 
@@ -64,3 +64,32 @@ See [`../applications/`](../applications/) for domain-specific analyses linking 
 - **[Regenerative Medicine & Aging](../applications/regenerative-medicine-and-aging.md)** → `regen-workbench`, `geroscience-compound-atlas`, `bioprinting-workbench`
 - **[Artificial Wombs & IVF](../applications/artificial-wombs-and-ivf.md)** → `artificial-womb-models`
 - **[Crops & Controlled Habitats](../applications/crops-and-habitats.md)** → `rural-florida-agriculture`, `habitat-resource-sandbox`
+
+---
+
+## 5. Bench Design, Tm Basis, and AYBE Limits (`v0.7.0`)
+
+- **Order text, not validated guides.** `basehub design-oligos` and the Tab 1
+  bench panel emit sgRNA/pegRNA/epegRNA/twinPE part orders, full-length
+  synthetic guide RNA and genotyping amplicon primers as a nine-column
+  RFC-4180 CRLF CSV (IDT and Twist share the columns), TSV, JSON and a CLI
+  string. Every guide design carries its own in-silico ligation reconstruction
+  and vector/enzyme route from
+  [`data/oligo_vector_profiles.json`](../data/oligo_vector_profiles.json).
+  Addgene `#132777` / `#174038` full sequences are login-gated, so junctions
+  are checked against public maps, published protocols and NEB enzyme geometry;
+  an internal BsaI site in the AAVS1 window blocks one twinPE route by design.
+- **Two different duplex chemistries.** pegRNA PBS binding to the nicked DNA
+  flap is **RNA:DNA (Sugimoto 1995)**; twinPE 3′-flap overlap annealing is
+  **DNA:DNA (SantaLucia 1998)**. A DNA:DNA Tm for PBS overestimates it by about
+  5 °C, which is why `pbs_tm_c` (guard 32–58 °C, preferred 35–42 °C) and
+  `overlap_tm_c` (guard 50–85 °C) are never merged into one number.
+- **AYBE is a product profile, not a clean transversion editor.** Window
+  positions 5–6 are `A>G`-dominant, 7–8 are `A>C`-primary with `A>T` secondary,
+  and position 9 is a weak tail annotation; every editable A in the window keeps
+  its own dominant product. Because Tong et al. 2023 (`PMID 36624150`) is
+  abstract/metadata-only, window/purity/indel figures remain secondary evidence
+  plus Addgene `#193967` architecture, and Prime Editing stays the rank-1 route
+  for `HBB` `A>T`. All of this is in-silico modeling for a personal hobby and
+  learning project, with AI-assisted implementation and no wet-lab or clinical
+  claim.

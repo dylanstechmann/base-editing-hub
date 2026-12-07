@@ -213,3 +213,48 @@ optional metadata. Missing numerical values can be represented with JSON null.
 - Wave 0 validation: JSON parse OK, `ruff==0.17.2` clean, full 198-test suite
   green. 20 receipts and pinned catalogs/contracts are content-unchanged
   (`CORRECTION_SCOPE.md` differs only by its checked-out CRLF attribute).
+
+### Waves 1–5 completion evidence (2026-12-06 → 2026-12-07)
+
+- Wave 1 (`553b367`, tag `checkpoint/phase9-aybe-2026-12-06`): exact
+  SantaLucia DNA:DNA and Sugimoto RNA:DNA thermodynamics with the 10-mer
+  benchmark (`Na_eq_mM == 197`, DNA ≈46.4 °C, RNA:DNA ≈41.5 °C), AYBEv3
+  forward/reverse classification, per-A product profiles, priors, and
+  PBS/overlap Tm fields mirrored in `docs/engine.js`.
+- Wave 2 (`e9aac8a`, corrected in `c09296b`, tag
+  `checkpoint/phase9-oligo-2026-12-06`): `baseevidence-oligo-design/1` designer,
+  canonical nine-column CRLF order CSV, ligation round-trip tests, primer
+  compact-window mode, CLI and browser order routes.
+- Wave 3 (`99afe29`, tag `checkpoint/phase9-loci-2026-12-06`): AAVS1/CCR5 twinPE
+  loci with exact 38-bp attB insertion and 32-bp Δ32 deletion reassembly, 26-locus
+  panel, twinPE defaults, and schema/parity updates.
+- Wave 4 (`de5cf67`, tag `checkpoint/phase9-literature-2026-12-06`):
+  `eepassige-pandey-2024`, `abe8e-richter-2020`, `aybe-tong-2023` supplement
+  records, 8 full-text provenance records, two new OA reviews (16 files, 18
+  review links), 36-row catalog expectation. AYBE stays abstract-only.
+- Wave 5 (`4e3dd52`, candidate-order fix `fd8dcbb`, tag
+  `checkpoint/phase9-web-2026-12-06`): Tab 1 bench panel, bundled vector
+  profiles, AYBE/Tm UI, IDT/Twist CRLF exports with legacy LF preserved, and
+  Python↔JS parity.
+
+### Wave 6 release verification and outcome (2026-12-07)
+
+- Versions bumped to `0.7.0`; README, METHODS, REPORT, reference guides,
+  application and case-study indexes now state 26 loci (24 human GRCh38 + 2 rice
+  IRGSP-1.0), 23 core + 13 modality studies (36 rows), 18 review links to 16
+  distinct reviews, the PBS RNA:DNA versus overlap DNA:DNA Tm basis, AYBEv3
+  primary/secondary/minor limits, and the Addgene login gate with NEB geometry.
+- Full matrix green: JSON parse, Ruff, `node --check`, 264 tests,
+  `scripts/verify_hub.py` (13 modalities, 20 receipts, bundle ok),
+  `build-web-bundle --check`, `audit-modalities --json`, `verify-receipts --json`
+  20/20, all oligo CLI modes to scratch with nine columns/CRLF/quoting and
+  append-only refusal, 26 locus hashes, relative-link audit, secrets scan, and
+  Playwright at both viewports with zero console errors.
+- Copy-CLI scope: the copied `design-oligos` string carries the CLI default
+  editor set, not a non-default browser editor-chip selection; matching editor
+  selections give byte-equal order rows across Python and the browser.
+- Honest limits carried into the release notes: in-silico only; Addgene maps
+  login-gated; AYBE values secondary/abstract where noted; AAVS1 internal BsaI
+  site blocks one twinPE route; not wet-lab or clinical.
+- Release bookkeeping (CI run, `main` fast-forward, Pages run, live counts, tag
+  and release URL) is appended after publication.

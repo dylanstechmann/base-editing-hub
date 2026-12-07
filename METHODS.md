@@ -339,3 +339,85 @@ The focused review lives in
 [FOUNDATIONAL_METHODS_REVIEW.md](case-studies/FOUNDATIONAL_METHODS_REVIEW.md). Guide
 sequences and transfection/dose values are omitted per charter;
 supplementary files were not independently acquired.
+
+## Phase 9 bench-design thermodynamics, AYBE priors, and vector provenance — 2026-12-07 (v0.7.0)
+
+This section records the exact models behind `basehub design-oligos`, the
+AYBEv3 product annotations, and the vector-profile intake boundary. All outputs
+are in-silico design text; no wet-lab, genome-wide off-target, or clinical
+validation is implied by a generated order file.
+
+### Duplex thermodynamics (`thermo.py`)
+
+- **DNA:DNA** melting uses the SantaLucia (1998) unified nearest-neighbor table
+  with its initiation and symmetry terms:
+  `Tm = ΔH / (ΔS + R·ln(CT/4))` for non-self-complementary duplexes, with the
+  total-strand-concentration convention stated in the module and a monovalent
+  salt correction using `N = L − 1`. Salt inputs are explicit and defaulted
+  (`Na = 50 mM`, `Mg = 1.5 mM`, `K = 0`, `Tris = 0`, `dNTP = 0`), converted with
+  `Na_eq = Na + K + Tris/2 + 120·sqrt(max(0, Mg − dNTP))`; every result reports
+  `Na_eq_mM` alongside `Tm` so the declared salt basis is never implicit.
+- **RNA:DNA** melting for pegRNA **PBS annealing to the nicked DNA flap** uses the
+  Sugimoto (1995) RNA:DNA nearest-neighbor parameters, not the DNA table.
+  Substituting DNA:DNA parameters for a PBS sequence **overestimates Tm by
+  roughly 5 °C** on the benchmark sequences used here, so PBS and overlap are
+  separate fields (`pbs_tm_c` versus `overlap_tm_c`) with different guards.
+- **Guard bands.** PBS Tm warns outside 32–58 °C with a preferred band of
+  35–42 °C. twinPE 3′-flap **overlap** annealing is DNA:DNA: normal 20–38 nt
+  overlaps melt around 60–80 °C, so overlap warns below 50 °C or above 85 °C,
+  not above the PBS ceiling. ΔG37, GC fraction, and the salt basis are emitted
+  with each value; the duplex/dimer/hairpin scan only calls a 3′ dimer when the
+  terminal 3′ base is paired (≥3 contiguous 3′ pairs treated as extendable).
+- **Benchmark.** The worked 10-mer `GCGCAATGCG` test asserts `Na_eq_mM == 197`
+  and reproduces DNA:DNA ≈ 46.4 °C and RNA:DNA ≈ 41.5 °C at the declared salts
+  within rounding, and the same values are mirrored in `docs/engine.js`.
+  These are model outputs for ordering triage, not measured melting curves.
+
+### AYBEv3 transversion modeling
+
+`spcas9_aybe_v3` (`NGG`, 20 nt, window 5–8) and `spg_aybe_v3` (`NGN`, same
+geometry) are annotated as TadA-8e–nCas9(D10A)–MPGv3 (Addgene `#193967`);
+the SpG entry is an explicit architecture extrapolation onto a relaxed PAM, not
+a published AYBE variant. Forward `A>C`/`A>T` and reverse `T>G`/`T>A` are
+classified as `AYBE` with the required strand and A-deamination recorded, and
+the intended scan-strand product is preserved (forward A>C / reverse T>G ⇒ scan
+`C`; forward A>T / reverse T>A ⇒ scan `T`).
+
+Product roles follow a fixed window-position matrix independent of the selected
+target: positions 5–6 are `A>G`-dominant with `A>C`/`A>T` minor; positions 7–8
+are `A>C`-primary with `A>T` secondary and residual `A>G`; position 9 is a weak
+`A>G` tail annotation. Every editable A in the window receives its own product
+profile, so an A5/A6 bystander reports `A>G` dominance rather than inheriting
+the target's transversion role, and reverse-strand products are complemented.
+Context tiers, favored/weak context labels, purity cautions and SpG PAM-class
+weakness are **deterministic modeling priors**, not fitted efficiencies.
+`aybe-tong-2023` (`PMID 36624150`) has no open full text, so window, purity and
+indel numbers stay **abstract/secondary plus Addgene architecture evidence**,
+never primary facts. In strategy triage `A>C` maps to `cgbe_aybe` as `moderate`,
+`A>T` as `weak`, zero candidates as `not_applicable`, and Prime Editing remains
+rank 1 for the `HBB` `A>T` target.
+
+### Vector profiles, fallback, and in-silico boundaries
+
+`data/oligo_vector_profiles.json` is the single source of vector constants:
+schema ID, accession, access date, enzyme offsets/sites, left/right overhang
+pairs, scaffold split, phosphorylation rules and source URLs. The designer
+loads and validates this document and **refuses unknown or inconsistent
+profiles instead of falling back to scattered constants**. Addgene `#132777`
+and `#174038` full-sequence downloads are **login-gated**; sequences and
+junction geometry were cross-checked against public plasmid pages, public
+SnapGene map/sequence data, published spacer/scaffold/extension protocols and
+NEB BsaI/BbsI/BsmBI cut geometry, with access dates recorded in the profile
+file. The verified left vector overhang is `GGTG` (reverse complement of the
+spacer `CACC`), and `#174038` reuses `CGCG` at the extension/vector-right
+junction instead of `AAAA`.
+
+Each guide design re-checks internal BsaI/BbsI/BsmBI sites, Pol III `TTTT`
+runs, non-ACGT content, lengths and overhang pairing, then reconstructs the
+transcribed template deterministically (`ligation`) with one phosphate carrier
+per junction. A sequence carrying an internal cloning site fails validation
+rather than producing an orderable-looking CSV: the **AAVS1 benchmark carries an
+internal BsaI site that blocks one twinPE route**, while CCR5 twinPE completes.
+Primer output is limited to local amplicon geometry with Primer-BLAST /
+in-silico-PCR follow-up advice; no specificity screen, synthesis yield,
+editing efficiency or clinical claim is attached to any exported order.

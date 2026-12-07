@@ -32,7 +32,9 @@ Given a desired change declared on the **reference forward (`+`) strand**:
 | `A → G` | **ABE** (`A → I → G`) | `A` on forward (`+`) strand | **Forward (`+`) strand** (PAM is 3' / downstream of the target) |
 | `T → C` | **ABE** (`A → I → G` on opposite strand) | `A` on reverse (`-`) strand | **Reverse (`-`) strand** (PAM is 3' on `-`, i.e., reverse-complement PAM upstream on `+`) |
 | `C → G` / `G → C` | **OPTI-CGBE** (motif-matched) or **Prime Editing** | `C` on `+` (`C→G`) or `-` (`G→C`) strand | Same strand as CBE; `TCW`/`WCW` favors `OPTI-CGBE (YE1)`, `CCN` favors `hA3G-OPTI-CGBE` (Yuan et al., 2021) |
-| Other transversions (`A↔T`, `A↔C`, `G↔T`) & small indels | **Prime Editing** (`epegRNA` + `PEmax`/silent PAM/MMR helpers) | Template-encoded RT synthesis | Depends on pegRNA PBS/RTT geometry and optional PE3/PE3b secondary nick |
+| `A → C` / `T → G` | **AYBEv3** (`spcas9_aybe_v3`, `spg_aybe_v3`) or **Prime Editing** | `A` on `+` (`A→C`) or `-` (`T→G`) strand | Same strand as ABE; primary only at window positions 7–8, with `A>T` secondary and `A>G` residual/byproduct |
+| `A → T` / `T → A` | **Prime Editing** preferred; AYBEv3 `A>T` is a **secondary** product | `A` on `+` or `-` strand | `basehub recommend-strategy` keeps Prime Editing rank 1 for `HBB` `A>T` |
+| Other transversions (`G↔T`) & small indels | **Prime Editing** (`epegRNA` + `PEmax`/silent PAM/MMR helpers) | Template-encoded RT synthesis | Depends on pegRNA PBS/RTT geometry and optional PE3/PE3b secondary nick |
 
 ---
 
@@ -49,6 +51,7 @@ Relaxed-PAM Cas9 variants dramatically expand how many target sites have a PAM a
 | **SpRY** (Walton et al., 2020) | `NRN` (prefers), `NYN` (lower) | 20 nt | **4–8** | Near-PAMless; highest off-target screening burden and self-editing risk in plasmid delivery |
 | **SaCas9** | `NNGRRT` | 21 nt | **4–12** (broader window) | Smaller Cas (~3.2 kb) fits single AAV more easily, but stricter PAM and wider bystander window |
 | **SpCas9 / SpG OPTI-CGBE** | `NGG` / `NGN` | 20 nt | **4–7** | Engineered `YE1`/UNG `C→G` transversion editors (`TCW`/`WCW` & `CCN` motif scoring; Yuan et al., 2021) |
+| **SpCas9-AYBEv3 / SpG-AYBEv3** (`spcas9_aybe_v3`, `spg_aybe_v3`) | `NGG` / `NGN` | 20 nt | **5–8** (9 tail) | TadA-8e–nCas9(D10A)–MPGv3 (Addgene `#193967`); positions 5–6 `A>G`-dominant, 7–8 `A>C`-primary with `A>T` secondary and residual `A>G`, 9 weak tail. SpG entry is an architecture extrapolation; window/purity/indel values are abstract + secondary architecture evidence (Tong 2023, `PMID 36624150`, no PMCID) |
 
 *IUPAC nucleotide codes: `N` = A/C/G/T, `R` = A/G, `Y` = C/T.*
 
@@ -102,3 +105,31 @@ These report:
 - The chemistry class (`ABE`, `CBE`, `CGBE` with `TCW`/`WCW`/`CCN` motif scoring, `transversion`, or `indel`) and required strand,
 - Every candidate protospacer/PAM placing the target nucleotide inside each selected editor's window,
 - Exact coordinates and `+`/`-` coding-strand codon consequences of any window bystanders (or Prime `epegRNA` linkers and silent PAM/MMR helper co-edits), plus MIT local off-target scoring and tissue-delivery triage.
+
+---
+
+## 7. From a Candidate Window to an Orderable Design (`v0.7.0`)
+
+Window/PAM/bystander analysis ends at candidate geometry; ordering needs the
+cloning junctions and annealing chemistry as well. `basehub design-oligos` (and
+Tab 1's bench panel) carries the selected candidate into sgRNA / pegRNA /
+epegRNA / twinPE part orders, full-length synthetic guide RNA, or amplicon
+primers, with a deterministic in-silico ligation record and vector/enzyme route.
+
+- **Tm basis differs by step.** pegRNA PBS annealing to the nicked DNA flap is
+  **RNA:DNA (Sugimoto 1995)** and warns outside 32–58 °C (preferred 35–42 °C);
+  twinPE 3′-flap overlap is **DNA:DNA (SantaLucia 1998)** and warns below 50 °C
+  or above 85 °C. Applying the DNA table to PBS overestimates Tm by ≈5 °C, so
+  `pbs_tm_c` and `overlap_tm_c` are reported separately with `Na_eq_mM`, ΔG37
+  and GC. Salt conversion defaults are `Na 50 mM`, `Mg 1.5 mM`, `K/Tris/dNTP 0`.
+- **Vector profiles are checked, not assumed.** Addgene `#132777` / `#174038`
+  full sequences are login-gated; `data/oligo_vector_profiles.json` records the
+  access dates and public-map/NEB-verified overhang pairs (`GGTG` vector-left,
+  `TTTT` or `CGCG` vector-right), scaffold split and phosphorylation rules.
+  Internal BsaI/BbsI/BsmBI sites and Pol III `TTTT` runs invalidate a design —
+  the AAVS1 benchmark fails one twinPE route for exactly that reason, and CCR5
+  is the working paired-flap benchmark.
+- **AYBE byproducts stay visible.** Every editable A in the window keeps its own
+  dominant product, so an A5/A6 bystander is reported as `A>G` rather than as the
+  target's transversion. That byproduct accounting, plus MIT local off-target
+  scoring, remains a local sequence check rather than a genome-wide assay.
