@@ -855,6 +855,10 @@ def design_guide_oligos(
     editors: Sequence[str] = ("spcas9_ngg", "spg_ngn", "spcas9_aybe_v3", "spg_aybe_v3"),
     candidate_index: int = 0,
     include_pe3: bool = False,
+    pbs_length: int | None = None,
+    rtt_overhang: int | None = None,
+    overlap_length: int | None = None,
+    epeg_motif: str | None = None,
 ) -> dict[str, Any]:
     """Design order-ready sgRNA, pegRNA, epegRNA, or twinPE inserts in silico."""
     profiles = load_vector_profiles()
@@ -890,6 +894,18 @@ def design_guide_oligos(
         "candidate_index": candidate_index,
         "include_pe3": bool(include_pe3),
     }
+    pbs = 13 if pbs_length is None else pbs_length
+    rtt = 10 if rtt_overhang is None else rtt_overhang
+    overlap = 20 if overlap_length is None else overlap_length
+    motif = epeg_motif or ("tevopreQ1" if guide_type in ("twinPE", "epegRNA") else None)
+    if guide_type in ("twinPE", "epegRNA") and vector.get("addgene_id") == "174038":
+        _require(motif in (None, "tevopreQ1"), "#174038 supplies tevopreQ1; choose mpknot with #132777")
+    inputs.update({
+        "pbs_length": pbs,
+        "rtt_overhang": rtt,
+        "overlap_length": overlap,
+        "epeg_motif": motif,
+    })
     report = _base_report(
         guide_type=guide_type,
         vector_name=vector_name,
@@ -913,7 +929,9 @@ def design_guide_oligos(
             payload=payload,
             payload_preset=payload_preset,
             editors=editor_list,
-            epeg_motif="tevopreQ1",
+            epeg_motif=motif,
+            pbs_length=pbs,
+            overlap_length=overlap,
         )
     elif guide_type == "sgRNA":
         analysis = analyze_site(
@@ -930,7 +948,9 @@ def design_guide_oligos(
             position=target_position,
             alt=alt,
             editors=editor_list,
-            epeg_motif="tevopreQ1" if guide_type == "epegRNA" else None,
+            epeg_motif=motif,
+            pbs_length=pbs,
+            rtt_overhang=rtt,
             frame=frame,
             coding_strand=coding_strand,
         )
@@ -1009,7 +1029,8 @@ def design_guide_oligos(
         report["ligation"] = {"kind": "twinPE_two_vector_inserts", "inserts": pair_inserts}
         if include_pe3:
             report["pe3_guides"] = _twinpe_pe3_guides(
-                seq, edit_start, edit_end, editor_list, vector, scaffold, enzyme, rule, report
+                seq, edit_start, edit_end, editor_list, vector, scaffold, enzyme, rule, report,
+                pbs_length=pbs, rtt_overhang=rtt,
             )
     else:
         spacer, strand, prepended = _orient_spacer(candidate)
@@ -1039,8 +1060,8 @@ def design_guide_oligos(
                 full_extension = candidate.get("epeg_extension_3p")
                 _require(isinstance(full_extension, str) and full_extension,
                          "Candidate has no epeg extension sequence")
-                _require(full_extension.endswith("TAGAA"),
-                         "epegRNA extension must carry the selected tevopreQ1 motif")
+                _require(full_extension.endswith(EPEG_MOTIFS[motif or "tevopreQ1"]),
+                         f"epegRNA extension must carry the selected {motif or 'tevopreQ1'} motif")
                 synthetic_extension = full_extension
                 extension = (candidate["extension_3p_sequence"]
                              if vector["addgene_id"] == "174038" else full_extension)
@@ -1153,6 +1174,8 @@ def _twinpe_pe3_guides(
     enzyme: str,
     rule: dict[str, Any],
     report: dict[str, Any],
+    pbs_length: int = 13,
+    rtt_overhang: int = 10,
 ) -> list[dict[str, Any]]:
     """Collect up to two real flanking nick guides by scanning the opposite strand."""
     analysis = analyze_prime_site(
@@ -1161,6 +1184,8 @@ def _twinpe_pe3_guides(
         alt="",
         editors=editors,
         max_nick_distance=35,
+        pbs_length=pbs_length,
+        rtt_overhang=rtt_overhang,
     )
     nicks: list[dict[str, Any]] = []
     seen: set[tuple[str, int]] = set()

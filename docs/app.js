@@ -1194,9 +1194,18 @@ function benchCliCommand() {
       const preset = document.getElementById("tpe-preset-select").value;
       if (preset === "bxb1_attb_38bp" || preset === "bxb1_attp_48bp") parts.push("--payload-preset", preset);
       else if (preset === "custom") parts.push("--payload", document.getElementById("tpe-payload-input").value.trim().toUpperCase());
-    } else if (guideType === "epegRNA") {
-      const motif = document.getElementById("epeg-motif-select").value;
-      if (motif) parts.push("--epeg-motif", motif);
+    }
+    const pbsValue = document.getElementById("pbs-input").value;
+    const rttValue = document.getElementById("rtt-input").value;
+    const overlapValue = document.getElementById("tpe-overlap-input").value;
+    const motifValue = document.getElementById("epeg-motif-select").value;
+    if (guideType !== "sgRNA" && pbsValue !== "13") parts.push("--pbs-length", pbsValue);
+    if ((guideType === "pegRNA" || guideType === "epegRNA") && rttValue !== "10") {
+      parts.push("--rtt-overhang", rttValue);
+    }
+    if (guideType === "twinPE" && overlapValue !== "20") parts.push("--overlap-length", overlapValue);
+    if (motifValue && (guideType !== "twinPE" || motifValue !== "tevopreQ1")) {
+      parts.push("--epeg-motif", motifValue);
     }
     if (STATE.benchDesign?.pe3_guides || StatePe3Wanted()) parts.push("--include-pe3");
   }
@@ -1276,6 +1285,10 @@ function renderBenchPanel(mode, report, candidateIndex = 0) {
         editors: getCheckedEditors(),
         candidateIndex: config.candidateIndex,
         includePe3: config.includePe3,
+        pbsLength: Number(document.getElementById("pbs-input").value),
+        rttOverhang: Number(document.getElementById("rtt-input").value),
+        overlapLength: Number(document.getElementById("tpe-overlap-input").value),
+        epegMotif: document.getElementById("epeg-motif-select").value || null,
       });
       STATE.benchDesign = guideDesign;
       STATE.benchGuideType = config.guideType;

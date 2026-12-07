@@ -449,6 +449,14 @@ def main(argv=None):
     design.add_argument("--cloning-enzyme", choices=("BsaI", "BbsI", "BsmBI"), default=None)
     design.add_argument("--candidate-index", type=int, default=0)
     design.add_argument("--include-pe3", action="store_true")
+    design.add_argument("--pbs-length", type=int, default=None,
+                        help="PBS length override; default 13 (same as analyze-prime)")
+    design.add_argument("--rtt-overhang", type=int, default=None,
+                        help="RT overhang override; default 10")
+    design.add_argument("--overlap-length", type=int, default=None,
+                        help="twinPE 3'-flap overlap override; default 20")
+    design.add_argument("--epeg-motif", choices=["tevopreQ1", "mpknot"], default=None,
+                        help="epegRNA 3' motif override")
     design.add_argument("--compact-window-mode", action="store_true")
     design.add_argument("--frame", type=int, choices=(0, 1, 2), default=None)
     design.add_argument("--coding-strand", choices=("+", "-"), default=None)
@@ -683,6 +691,10 @@ def main(argv=None):
                     coding_strand=coding_val,
                     candidate_index=args.candidate_index,
                     include_pe3=args.include_pe3,
+                    pbs_length=args.pbs_length,
+                    rtt_overhang=args.rtt_overhang,
+                    overlap_length=args.overlap_length,
+                    epeg_motif=args.epeg_motif,
                 )
                 if locus_meta is not None:
                     guide_report["locus"] = locus_meta

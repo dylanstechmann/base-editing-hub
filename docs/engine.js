@@ -761,8 +761,14 @@ export function analyzePrimeSite({
   for (const ch of altClean) if (!COMPLEMENT[ch]) throw new Error("alt must contain only A/C/G/T");
   const refBase = seq[position - 1];
   if (altClean === refBase) throw new Error("alt matches reference base");
+  if (!Number.isInteger(pbsLength) || pbsLength < 8 || pbsLength > 20) {
+    throw new Error("pbs_length must be an integer between 8 and 20");
+  }
+  if (!Number.isInteger(rttOverhang) || rttOverhang < 5 || rttOverhang > 30) {
+    throw new Error("rtt_overhang must be an integer between 5 and 30");
+  }
   if (epegMotif !== null && epegMotif !== undefined && !EPEG_MOTIFS[epegMotif]) {
-    throw new Error(`Unknown epegMotif: ${epegMotif}`);
+    throw new Error(`Unknown epeg_motif '${epegMotif}'. Expected one of: mpknot, tevopreQ1`);
   }
   if (frame !== null && frame !== undefined && ![0, 1, 2].includes(frame)) {
     throw new Error("frame must be 0, 1, or 2");
@@ -2448,10 +2454,14 @@ export function analyzeTwinPe({
   if (!Number.isInteger(editStart) || !Number.isInteger(editEnd) || editStart < 1 || editEnd < editStart || editEnd > seqLen) {
     throw new Error(`Require 1 <= editStart (${editStart}) <= editEnd (${editEnd}) <= sequence length (${seqLen})`);
   }
-  if (!Number.isInteger(pbsLength) || pbsLength < 8 || pbsLength > 20) throw new Error("pbsLength must be 8..20");
-  if (!Number.isInteger(overlapLength) || overlapLength < 12 || overlapLength > 45) throw new Error("overlapLength must be 12..45");
+  if (!Number.isInteger(pbsLength) || pbsLength < 8 || pbsLength > 20) {
+    throw new Error("pbs_length must be an integer between 8 and 20");
+  }
+  if (!Number.isInteger(overlapLength) || overlapLength < 12 || overlapLength > 45) {
+    throw new Error("overlap_length must be an integer between 12 and 45");
+  }
   if (epegMotif !== null && epegMotif !== undefined && !EPEG_MOTIFS[epegMotif]) {
-    throw new Error(`Unknown epegMotif: ${epegMotif}`);
+    throw new Error(`Unknown epeg_motif '${epegMotif}'. Expected one of: mpknot, tevopreQ1`);
   }
 
   let payloadClean;
@@ -3531,6 +3541,10 @@ export function designGuideOligos({
   editors = ["spcas9_ngg", "spg_ngn", "spcas9_aybe_v3", "spg_aybe_v3"],
   candidateIndex = 0,
   includePe3 = false,
+  pbsLength = 13,
+  rttOverhang = 10,
+  overlapLength = 20,
+  epegMotif = null,
 } = {}) {
   requireTrue(profiles !== null && typeof profiles === "object", "Loaded vector profiles are required");
   validateVectorProfiles(profiles);
@@ -3557,6 +3571,19 @@ export function designGuideOligos({
     candidate_index: candidateIndex,
     include_pe3: Boolean(includePe3),
   };
+  const pbs = pbsLength ?? 13;
+  const rtt = rttOverhang ?? 10;
+  const overlap = overlapLength ?? 20;
+  const motif = epegMotif || (guideType === "twinPE" || guideType === "epegRNA" ? "tevopreQ1" : null);
+  if ((guideType === "twinPE" || guideType === "epegRNA") && vector.addgene_id === "174038") {
+    requireTrue(motif === null || motif === "tevopreQ1", "#174038 supplies tevopreQ1; choose mpknot with #132777");
+  }
+  Object.assign(inputs, {
+    pbs_length: pbs,
+    rtt_overhang: rtt,
+    overlap_length: overlap,
+    epeg_motif: motif,
+  });
   const report = baseReport({
     guideType, vectorName, vector, enzyme, rule, inputs, profiles,
   });
@@ -3570,7 +3597,8 @@ export function designGuideOligos({
   let analysis;
   if (guideType === "twinPE") {
     analysis = analyzeTwinPe({
-      sequence: seq, editStart, editEnd, payload, payloadPreset, editors: editorList, epegMotif: "tevopreQ1",
+      sequence: seq, editStart, editEnd, payload, payloadPreset, editors: editorList, epegMotif: motif,
+      pbsLength: pbs, overlapLength: overlap,
     });
   } else if (guideType === "sgRNA") {
     analysis = analyzeSite({
@@ -3579,7 +3607,7 @@ export function designGuideOligos({
   } else {
     analysis = analyzePrimeSite({
       sequence: seq, position: targetPosition, alt, editors: editorList,
-      epegMotif: guideType === "epegRNA" ? "tevopreQ1" : null, frame, codingStrand,
+      epegMotif: motif, pbsLength: pbs, rttOverhang: rtt, frame, codingStrand,
     });
   }
   const candidates = analysis.candidates || [];
@@ -3646,7 +3674,7 @@ export function designGuideOligos({
     report.ligation = { kind: "twinPE_two_vector_inserts", inserts: pairInserts };
     if (includePe3) {
       report.pe3_guides = twinpePe3Guides(
-        seq, editStart, editorList, vector, scaffold, enzyme, rule, report,
+        seq, editStart, editorList, vector, scaffold, enzyme, rule, report, pbs, rtt,
       );
     }
   } else {
@@ -3673,7 +3701,11 @@ export function designGuideOligos({
       if (guideType === "epegRNA") {
         const fullExtension = candidate.epeg_extension_3p;
         requireTrue(typeof fullExtension === "string" && fullExtension, "Candidate has no epeg extension sequence");
-        requireTrue(fullExtension.endsWith("TAGAA"), "epegRNA extension must carry the selected tevopreQ1 motif");
+        requireTrue(fullExtension.endsWith(EPEG_MOTIFS[motif || "tevopreQ1"]),
+          `epegRNA extension must carry the selected ${motif || "tevopreQ1"} motif`);
+        if (vector.addgene_id === "174038") {
+          requireTrue(motif === null || motif === "tevopreQ1", "#174038 supplies tevopreQ1; choose mpknot with #132777");
+        }
         syntheticExtension = fullExtension;
         extension = vector.addgene_id === "174038" ? candidate.extension_3p_sequence : fullExtension;
         if (vector.addgene_id === "174038") {
@@ -3779,9 +3811,10 @@ function annealPairs(oligos) {
   return pairs;
 }
 
-function twinpePe3Guides(seq, editStart, editors, vector, scaffold, enzyme, rule, report) {
+function twinpePe3Guides(seq, editStart, editors, vector, scaffold, enzyme, rule, report, pbs = 13, rtt = 10) {
   const analysis = analyzePrimeSite({
     sequence: seq, position: editStart, alt: "", editors, maxNickDistance: 35,
+    pbsLength: pbs, rttOverhang: rtt,
   });
   const nicks = [];
   const seen = new Set();

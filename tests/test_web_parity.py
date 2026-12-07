@@ -6,10 +6,12 @@ import hashlib
 import json
 import shutil
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
 from baseevidence.batch import load_batch_targets, run_batch_triage
+from baseevidence.cli import main
 from baseevidence.delivery import compare_delivery
 from baseevidence.knockout import scan_knockout_targets
 from baseevidence.mosaicism import simulate_mosaicism
@@ -523,6 +525,134 @@ process.stdout.write(JSON.stringify(out));
         self.assertEqual(len(set(STUDY_REVIEW_PATHS.values())), 16)
         reviews = [p for p in (REPO_ROOT / "case-studies").glob("*.md") if p.name != "README.md"]
         self.assertEqual(len(reviews), 16)
+
+    def test_nondefault_pbs_rtt_overlap_motif_parity_and_no_drift(self):
+        cases = {
+            "prime_mp16": ("epegRNA", "hbb-e6v-rs334", "pU6-pegRNA-GG-acceptor",
+                           {"pbsLength": 16, "rttOverhang": 14, "epegMotif": "mpknot"}, True),
+            "prime_mp13": ("pegRNA", "hbb-e6v-rs334", "pU6-pegRNA-GG-acceptor",
+                           {"pbsLength": 15, "rttOverhang": 12}, True),
+            "tpe_ov24": ("twinPE", "ccr5-exon3-twinpe", "pU6-tevopreq1-GG-acceptor",
+                         {"pbsLength": 15, "overlapLength": 24, "epegMotif": "tevopreQ1"}, True),
+            "tpe_mp": ("twinPE", "ccr5-exon3-twinpe", "pU6-pegRNA-GG-acceptor",
+                       {"pbsLength": 14, "overlapLength": 22, "epegMotif": "mpknot"}, True),
+        }
+        tasks = {}
+        py_reports = {}
+        for key, (guide_type, lid, vector, extra, pe3) in cases.items():
+            args = {**self._args(guide_type, lid, vector, 0, pe3), **extra}
+            tasks[key] = {"fn": "designGuideOligos", "args": args}
+            py_reports[key] = design_guide_oligos(
+                args["sequence"], guide_type=guide_type, vector_profile=vector,
+                target_position=args.get("targetPosition"), alt=args.get("alt"),
+                edit_start=args.get("editStart"), edit_end=args.get("editEnd"),
+                payload=args.get("payload", ""), payload_preset=args.get("payloadPreset"),
+                frame=args.get("frame"), coding_strand=args.get("codingStrand", "+"),
+                candidate_index=0, include_pe3=pe3,
+                pbs_length=extra.get("pbsLength"), rtt_overhang=extra.get("rttOverhang"),
+                overlap_length=extra.get("overlapLength"), epeg_motif=extra.get("epegMotif"),
+            )
+        js = self._run_js(tasks)
+        for key, py_report in py_reports.items():
+            self.assertEqual(js[key], py_report, key)
+            self.assertEqual(js[key]["source_candidate"], py_report["source_candidate"], key)
+            for field in ("pbs_length", "rtt_overhang", "overlap_length", "epeg_motif"):
+                self.assertEqual(js[key]["inputs"][field], py_report["inputs"][field], key)
+        self.assertEqual(py_reports["prime_mp16"]["inputs"]["pbs_length"], 16)
+        self.assertEqual(py_reports["prime_mp16"]["inputs"]["rtt_overhang"], 14)
+        self.assertEqual(py_reports["prime_mp16"]["inputs"]["epeg_motif"], "mpknot")
+        self.assertEqual(py_reports["tpe_ov24"]["inputs"]["overlap_length"], 24)
+        self.assertEqual(py_reports["tpe_ov24"]["source_candidate"]["overlap_length"], 24)
+
+    def test_invalid_design_lengths_fail_identically(self):
+        base = self._args("epegRNA", "hbb-e6v-rs334", "pU6-tevopreq1-GG-acceptor", 0, True)
+        cases = {
+            "pbs": {**base, "pbsLength": 1},
+            "rtt": {**base, "rttOverhang": 2},
+            "motif": {**base, "epegMotif": "bogus"},
+        }
+        tpe = self._args("twinPE", "ccr5-exon3-twinpe", "pU6-tevopreq1-GG-acceptor", 0, True)
+        cases["overlap"] = {**tpe, "overlapLength": 5}
+        script = f"""
+import * as eng from {json.dumps(ENGINE_JS.as_uri())};
+const req = JSON.parse(await new Promise((resolve) => {{
+  let s = ""; process.stdin.setEncoding("utf8");
+  process.stdin.on("data", (c) => (s += c));
+  process.stdin.on("end", () => resolve(s));
+}}));
+const out = {{}};
+for (const [k, args] of Object.entries(req)) {{
+  try {{ eng.designGuideOligos(args); out[k] = null; }}
+  catch (e) {{ out[k] = e.message; }}
+}}
+process.stdout.write(JSON.stringify(out));
+"""
+        proc = subprocess.run(["node", "--input-type=module", "-e", script],
+                              input=json.dumps(cases), text=True, capture_output=True, check=True, timeout=30)
+        js = json.loads(proc.stdout)
+        for key, args in cases.items():
+            with self.assertRaises(ValueError) as py_err:
+                design_guide_oligos(
+                    args["sequence"], guide_type=args["guideType"], vector_profile=args["vectorProfile"],
+                    target_position=args.get("targetPosition"), alt=args.get("alt"),
+                    edit_start=args.get("editStart"), edit_end=args.get("editEnd"),
+                    payload=args.get("payload", ""), payload_preset=args.get("payloadPreset"),
+                    frame=args.get("frame"), coding_strand=args.get("codingStrand", "+"),
+                    candidate_index=0, include_pe3=True,
+                    pbs_length=args.get("pbsLength"), rtt_overhang=args.get("rttOverhang"),
+                    overlap_length=args.get("overlapLength"), epeg_motif=args.get("epegMotif"),
+                )
+            self.assertIsNotNone(js[key], key)
+            self.assertEqual(js[key], str(py_err.exception), key)
+
+    def test_aavs1_bsa_site_blocks_both_engines(self):
+        args = self._args("twinPE", "aavs1-ppp1r12c-intron1", "pU6-tevopreq1-GG-acceptor", 0, False)
+        with self.assertRaises(ValueError) as py_err:
+            design_guide_oligos(
+                args["sequence"], guide_type="twinPE", vector_profile=args["vectorProfile"],
+                edit_start=args["editStart"], edit_end=args["editEnd"],
+                payload=args["payload"], payload_preset=args["payloadPreset"],
+            )
+        self.assertRegex(str(py_err.exception), "GAGACC")
+        script = f"""
+import * as eng from {json.dumps(ENGINE_JS.as_uri())};
+try {{ eng.designGuideOligos({json.dumps(args)}); }}
+catch (e) {{ process.stdout.write(e.message); }}
+"""
+        proc = subprocess.run(["node", "--input-type=module", "-e", script],
+                              text=True, capture_output=True, check=True, timeout=60)
+        self.assertEqual(proc.stdout, str(py_err.exception))
+
+    def test_cli_new_design_flags_to_scratch_outputs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "prime.json"
+            csv = Path(tmp) / "prime.csv"
+            code = main([
+                "design-oligos", "--locus", "hbb-e6v-rs334", "--guide-type", "pegRNA",
+                "--mode", "guide", "--candidate-index", "0", "--include-pe3",
+                "--pbs-length", "16", "--rtt-overhang", "14", "--epeg-motif", "mpknot",
+                "--out", str(out), "--csv-out", str(csv),
+            ])
+            self.assertEqual(code, 0)
+            report = json.loads(out.read_text(encoding="utf-8"))
+            self.assertEqual(report["inputs"]["pbs_length"], 16)
+            self.assertEqual(report["inputs"]["rtt_overhang"], 14)
+            self.assertEqual(report["inputs"]["epeg_motif"], "mpknot")
+            self.assertEqual(report["guide_type"], "pegRNA")
+            self.assertEqual(report["source_candidate"]["epeg_motif"], "mpknot")
+            tpe_out = Path(tmp) / "twinpe.json"
+            tpe_csv = Path(tmp) / "twinpe.csv"
+            code = main([
+                "design-oligos", "--locus", "ccr5-exon3-twinpe", "--guide-type", "twinPE",
+                "--mode", "all", "--candidate-index", "0",
+                "--pbs-length", "15", "--overlap-length", "24",
+                "--out", str(tpe_out), "--csv-out", str(tpe_csv),
+            ])
+            self.assertEqual(code, 0)
+            tpe = json.loads(tpe_out.read_text(encoding="utf-8"))
+            self.assertEqual(tpe["guide"]["inputs"]["pbs_length"], 15)
+            self.assertEqual(tpe["guide"]["inputs"]["overlap_length"], 24)
+            self.assertEqual(tpe["guide"]["source_candidate"]["overlap_length"], 24)
 
     def test_fail_closed_messages(self):
         base = {
