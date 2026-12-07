@@ -249,7 +249,9 @@ optional metadata. Missing numerical values can be represented with JSON null.
   `build-web-bundle --check`, `audit-modalities --json`, `verify-receipts --json`
   20/20, all oligo CLI modes to scratch with nine columns/CRLF/quoting and
   append-only refusal, 26 locus hashes, relative-link audit, secrets scan, and
-  Playwright at both viewports with zero console errors.
+  Playwright at both viewports with zero console errors. A live-smoke follow-up
+  fixed the twinPE bench summary (`ligation.inserts[].ligation` normalization), so
+  paired-flap round-trips now display `verified` instead of a false `failed`.
 - Copy-CLI scope: the copied `design-oligos` string carries the CLI default
   editor set, not a non-default browser editor-chip selection; matching editor
   selections give byte-equal order rows across Python and the browser.

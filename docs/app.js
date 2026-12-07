@@ -1318,11 +1318,17 @@ function renderBenchPanel(mode, report, candidateIndex = 0) {
   const guideOligos = guideDesign?.oligos || [];
   const primerOligos = primers?.oligos || [];
   const oligos = [...guideOligos, ...primerOligos];
-  const junctions = guideDesign?.ligation
-    ? (guideDesign.ligation.inserts || [guideDesign.ligation]).reduce((n, item) => n + (item.junction_count || 0), 0)
-    : 0;
+  // twinPE nests each side's assembly under ligation.inserts[].ligation; other guide
+  // types carry the assembly directly on ligation. Normalize before summarizing so a
+  // verified paired-flap round-trip is never mislabeled as failed.
+  const ligationAssemblies = guideDesign?.ligation
+    ? (guideDesign.ligation.inserts
+      ? guideDesign.ligation.inserts.map((item) => item.ligation || item)
+      : [guideDesign.ligation])
+    : [];
+  const junctions = ligationAssemblies.reduce((n, item) => n + (item.junction_count || 0), 0);
   const roundTrip = guideDesign?.ligation
-    ? (guideDesign.ligation.inserts || [guideDesign.ligation]).every((item) => item.reconstruction_round_trip)
+    ? ligationAssemblies.length > 0 && ligationAssemblies.every((item) => item.reconstruction_round_trip)
     : null;
   const vectorName = guideDesign?.vector_profile?.name || null;
   const vector = vectorName ? profiles.vectors[vectorName] : null;

@@ -503,7 +503,12 @@ until the release fast-forward.
 - Playwright at 1280×900 and 390×844 across all tabs and guide types: bench
   panel, candidate refresh, compact primer warning, AYBE chips/product profile,
   both Tm bases, IDT/Twist CRLF, TSV/JSON/CLI actions, zero console errors, no
-  `null`/`undefined`, no horizontal overflow; legacy exports remain LF.
+  `null`/`undefined`, no horizontal overflow; legacy exports remain LF. Live-site
+  smoke exposed one UI defect — the twinPE summary read flat ligation fields and
+  printed `Round-trip: failed` for a verified paired-flap assembly — fixed in
+  `docs/app.js` by normalizing `ligation.inserts[].ligation`; CCR5 now reports 10
+  junctions with `Round-trip: verified` at both viewports, and pegRNA/sgRNA
+  summaries are unchanged.
 
 ## Honest limits
 
