@@ -263,3 +263,35 @@ optional metadata. Missing numerical values can be represented with JSON null.
   paths and a working nine-column CRLF twinPE bench export with zero console
   errors. Post-release refusal scrub: this record is condensed to the scope
   decision plus release evidence; no scope or pinned data changed.
+
+## Measured dataset pinning, window benchmark and real chr21 scan — 2026-12-08 (wave/genome-offtarget-2026-12-08)
+
+This entry is additive: the `v0.3.0` header above is stale, and earlier history is not rewritten.
+
+- Added `kind: dataset` provenance receipts in `src/baseevidence/datasets.py`
+  with `fetch-dataset`, `fetch-be-datahive`, `fetch-dataset-url` and
+  `verify-datasets`; receipts and retained samples live under `data/datasets/`
+  and verification re-hashes offline without re-fetching.
+- Pinned a deterministic BE-dataHIVE fixed-offset stride sample
+  (`data/datasets/be_datahive/`, 4,034 rows, `rows_sha256`
+  `d3d7a7c2ae00137e…`) and added `benchmark-behive` plus
+  `src/baseevidence/behive_benchmark.py`: measured window-prior AUC 0.592
+  overall (ABE 0.607, CBE 0.581), in-window mean 0.362 vs 0.087 out; 0.5 is no
+  discrimination. Report `results/behive-window-benchmark/report.json`,
+  write-up `docs/DATASET_BENCHMARK.md`.
+- Pinned real GRCh38 chr21 (`data/datasets/grch38_chr21/`, raw 12,709,705
+  bytes) and ran the indexed scanner end-to-end on the first 8 Mb slice
+  (2,190,000 non-N bases): 1 exact hit, 0 off-targets ≤4 mismatches. Evidence:
+  `results/genome-wide-scan/report.json` and `scan-source.json`, write-up
+  `docs/GENOME_WIDE_SCAN.md`.
+- Pinned `colab-mcp` to commit `b9ab3899e0f1fa493390b1fd6d54aa2e464ecdf1`,
+  added `scripts/colab_dispatch.py` and `docs/COMPUTE_DISPATCH.md`, and
+  `.env.example` placeholders.
+- Evidence: 316 tests pass; `scripts/verify_hub.py` exits 0 with
+  `tests_run: 316`, `receipts_verified: 20` and `web_bundle_status: ok`.
+- Limits: the BE-dataHIVE sample is a deterministic stride subset, not the
+  full database; the benchmark covers window membership only, not abundance,
+  context, chromatin or guide ranking; the scan is one pinned chromosome's
+  8 Mb slice, not whole-genome parity; no chromatin, bulge, indel or
+  Cas-independent deamination modeling and no CHANGE-seq or wet-lab
+  validation; dispatch receipts record requests, not guaranteed hardware.

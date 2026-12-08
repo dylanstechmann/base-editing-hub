@@ -58,3 +58,10 @@ and duplicate basenames; the duplicate-basename refusal remains fail-closed.
 The suite now passes 68 tests. No source cards, study records or outcome
 records were added, and the pinned 101,772-byte audit snapshot is unchanged;
 this is software verification, not new biological evidence.
+
+## Update — genome-indexed and measured checks (2026-12-08, agent-run)
+
+Off-target candidate scanning is now genome-indexed, and the editing-window
+prior is measured-checked against a pinned BE-dataHIVE stride sample; both stay
+in-silico and behind CRISPOR / BE-dataHIVE in scope (one 8 Mb chr21 slice,
+4,034 sample rows, no whole-genome parity).

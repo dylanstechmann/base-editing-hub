@@ -547,3 +547,72 @@ links to 16 distinct review files, bundle SHA-256 identical to the local build,
 a live 24-row nine-column CRLF twinPE IDT export, and zero browser console
 errors. The post-release commit only condenses refusal history and adds this
 bookkeeping; the `v0.7.0` tag remains on the pre-scrub release commit.
+
+# Release `v0.8.0` — 2026-12-08 (dataset receipts, measured window benchmark, real chr21 scan)
+
+1. **Dataset-pinning provenance** (`src/baseevidence/datasets.py`, new
+   `kind: dataset` receipt): `fetch-dataset`, `fetch-be-datahive`,
+   `fetch-dataset-url` and `verify-datasets` retrieve, append-only pin and
+   structurally verify dataset samples under `data/datasets/`. Validation
+   re-hashes retained raw pages and canonical rows offline and fails closed;
+   it never re-fetches.
+2. **Pinned BE-dataHIVE stride sample and window-prior benchmark**
+   (`src/baseevidence/behive_benchmark.py`, `benchmark-behive`,
+   `results/behive-window-benchmark/`, `docs/DATASET_BENCHMARK.md`): a
+   deterministic fixed-offset stride subset of the API-only BE-dataHIVE
+   database (**4,034 rows; not the full database**) is pinned. Against measured
+   per-position fractions the existing CBE 4–7 / ABE 4–8 window prior gives
+   overall AUC **0.592** (ABE 0.607, CBE 0.581), in-window mean 0.362 vs 0.087
+   out (1,491 usable rows; 6,518 in-window / 23,043 out-of-window
+   observations). Directionally consistent but **modest; not efficiency
+   prediction**.
+3. **Pinned GRCh38 chr21 and real indexed scan**
+   (`data/datasets/grch38_chr21/`, `results/genome-wide-scan/`,
+   `docs/GENOME_WIDE_SCAN.md`): one streamed UCSC hg38 chr21 download
+   (12,709,705 bytes, receipted). The seed-indexed scanner ran end-to-end over
+   the first 8,000,000 bases (2,190,000 non-N bases; 249,166 indexed PAM sites,
+   22,623 candidates examined) and found **1 exact hit, 0 off-targets ≤4
+   mismatches**. The full chr21 index was attempted but exceeded the 1,200 s
+   guard.
+4. **Burst compute dispatch** (`.mcp.json`, `scripts/colab_dispatch.py`,
+   `docs/COMPUTE_DISPATCH.md`, `.env.example`): `colab-mcp` pinned to commit
+   `b9ab3899e0f1fa493390b1fd6d54aa2e464ecdf1`; dispatch receipts hash the
+   notebook, assets and result files into append-only JSON lines and record an
+   explicitly null `runtime_observed` unless one was supplied.
+5. **Docs and version**: `pyproject.toml` and `baseevidence/__init__.py` at
+   `0.8.0`; README gained the measured-data section, new CLI commands and the
+   316-test count; NEXT and this report record the same evidence and limits;
+   `docs/FRONTIER_VS_ESTABLISHED.md` notes the new indexed/measured status.
+
+## Verification
+
+- **316 unit tests** pass (`PYTHONPATH=src python3 -B -m unittest discover -s
+  tests`), including dataset-receipt and benchmark fixtures, the indexed-scan
+  oracle, CLI dispatch and gzip/multi-record/block-boundary cases.
+- `scripts/verify_hub.py` OK (`tests_run: 316`, `modalities_verified: 13`,
+  `receipts_verified: 20`, `web_bundle_status: ok`).
+- `verify-datasets` reports both pinned dataset receipts (`be_datahive`,
+  `grch38_chr21`) verified, with no failures.
+- The recorded chr21 scan report is deterministic for the pinned bytes: 1 exact
+  on-target hit (MIT 1.0, CFD 1.0) and no off-target alignment at or below four
+  substitutions.
+
+## Honest limits
+
+- All measured-data checks are **in-silico** analyses, not wet-lab validation,
+  CHANGE-seq, GUIDE-seq or CIRCLE-seq, and not clinical guidance.
+- The BE-dataHIVE sample is a **deterministic fixed-offset stride subset**, not
+  a uniform random sample or the full 463,217-row-per-endpoint database;
+  study/editor groups are descriptive, not population estimates. The benchmark
+  covers window membership only, not abundance, sequence context, chromatin,
+  cell state, PAM strength or guide ranking, and positions are not filtered to
+  each editor's editable base.
+- The genome run is **one pinned chromosome and an 8 Mb slice, not
+  whole-genome parity**; the rest of chr21, N-masked bases and other
+  chromosomes are unscanned, and the index excludes bulges, indels,
+  PAM-relaxed binding, RNA off-targets and Cas-independent deamination.
+- A zero-off-target count in 2.19 Mb non-N says nothing by itself about
+  editing outcomes; the guide was chosen by a simple determinism rule, not by
+  transcript context or editing-window suitability.
+- Dispatch receipts record what was requested; consumer Colab grants no
+  machine type, and remote output stays untrusted until retrieved and hashed.

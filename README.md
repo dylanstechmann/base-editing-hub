@@ -2,7 +2,7 @@
 
 > **Repository name:** `base-editing-hub` (forked and refocused on 2026-12-06 from `base-editing-evidence`). Versioned schema IDs, SHA-256 provenance receipts, cross-repository settlement contracts (`settlement-001`..`settlement-007`), and the `baseevidence` CLI/package entry point intentionally keep their legacy `base-editing-evidence` / `baseevidence` identifiers so pinned digests and sibling checks remain intact.
 
-**Release `v0.7.0`** — bench-ready oligo / synthetic-RNA / amplicon-primer designer, AYBEv3 transversion modeling, and analytical duplex thermodynamics on top of the existing workbench. **Unreleased wave (2026-12-08):** genome-scale streaming seed-indexed off-target candidate scan with shared MIT/CFD per-site scoring (CLI; still in-silico).
+**Release `v0.8.0`** — dataset-pinning provenance receipts, a pinned deterministic BE-dataHIVE sample with a measured window-prior benchmark, a pinned GRCh38 chr21 sample with a genome-indexed off-target candidate scan, and burst compute-dispatch receipts, on top of the `v0.7.0` bench-oligo / AYBEv3 / thermodynamics workbench. All measured-data checks remain **in-silico** analyses, not wet-lab validation.
 
 A general reference hub, interactive browser workbench, and pure-Python computational toolkit for **CRISPR DNA base editing (ABE, CBE, OPTI-CGBE, AYBEv3, de novo iSTOP/splice knockout scanning), prime editing (`epegRNA` + silent PAM/MMR helpers + paired-flap `twinPE`/Bxb1 `attB`), epigenetic/transcriptional editing (CRISPRi/CRISPRa), RNA base editing (ADAR), unified & batch target strategy triage, dual MIT/CFD local **and genome-scale seed-indexed** off-target candidate scanning, diploid mosaicism & multiplex modeling, bench oligo/RNA/primer design, and evidence-scope auditing**.
 
@@ -38,6 +38,32 @@ used by the local scan and can be scored with MIT, CFD, or both
 with brute-force scanning over the same bytes. The index remains in-silico: no
 chromatin/accessibility context, no bulges or indels, and no wet-lab,
 Cas-OFFinder-parity, or CHANGE-seq claim.
+
+### Dataset Receipts and Measured-Data Checks (`v0.8.0`)
+
+- **Dataset receipts.** A new `kind: dataset` receipt pins retrieval URLs, raw
+  response bytes and canonical rows under `data/datasets/`; `basehub
+  fetch-dataset`, `fetch-be-datahive`, `fetch-dataset-url` and `verify-datasets`
+  retrieve, append-only pin and structurally verify samples without re-fetching.
+- **BE-dataHIVE stride sample and window benchmark.** [`data/datasets/be_datahive/`](data/datasets/be_datahive/)
+  is a deterministic fixed-offset stride subset (4,034 rows) of the API-only
+  BE-dataHIVE database — **not the full database**. `basehub benchmark-behive`
+  compares the existing CBE 4–7 / ABE 4–8 window priors with measured
+  per-position fractions: overall AUC **0.592** (ABE 0.607, CBE 0.581),
+  in-window mean 0.362 vs 0.087 out. The direction matches the prior, but the
+  separation is **modest and is not efficiency prediction**. See
+  [`docs/DATASET_BENCHMARK.md`](docs/DATASET_BENCHMARK.md).
+- **Pinned GRCh38 chr21 and indexed scan.** [`data/datasets/grch38_chr21/`](data/datasets/grch38_chr21/)
+  pins UCSC hg38 chr21 with a receipt. The seed-indexed scanner ran end-to-end
+  over the first 8 Mb (2.19 Mb non-N) and found **1 exact hit, 0 off-targets
+  ≤4 mismatches** — one chromosome and an 8 Mb slice, **not whole-genome
+  parity**, with no CHANGE-seq or wet-lab validation. See
+  [`docs/GENOME_WIDE_SCAN.md`](docs/GENOME_WIDE_SCAN.md).
+- **Burst dispatch receipts.** `colab-mcp` is pinned to commit
+  `b9ab3899e0f1fa493390b1fd6d54aa2e464ecdf1`; `scripts/colab_dispatch.py`
+  hashes notebooks, assets and results into append-only JSON-lines receipts
+  without promising a machine type. See
+  [`docs/COMPUTE_DISPATCH.md`](docs/COMPUTE_DISPATCH.md).
 
 ## Core Framework: Three Questions Kept Separate
 
@@ -154,6 +180,13 @@ baseevidence audit-plant-addendum data/plant_addendum.json --studies data/studie
 baseevidence audit-plant-agriculture --out artifacts/plant-ag-rollup
 baseevidence export-desk-receipt --outcomes data/outcomes.json --studies data/studies.json --plant-addendum data/plant_addendum.json --out artifacts/desk-receipt.json
 baseevidence fetch-receipt 41931046 --out data/beacon_response_receipt.json --raw-dir data/raw
+
+# Dataset sample receipts (offline structural verify; fetchers are append-only)
+basehub fetch-dataset be-datahive --out data/datasets/be_datahive
+basehub fetch-be-datahive --out data/datasets/be_datahive
+basehub fetch-dataset-url grch38_chr21 https://hgdownload.soe.ucsc.edu/goldenPath/hg38/chromosomes/chr21.fa.gz --out data/datasets/grch38_chr21 --filename chr21.fa.gz
+basehub verify-datasets
+basehub benchmark-behive
 ```
 
 ### 3. Cross-Repo Portfolio Settlement & Perturbation Pack Commands
@@ -177,6 +210,9 @@ baseevidence perturbation-request-pack --check
 PYTHONPATH=src python3 -B -m unittest discover -s tests -v
 python3 -B scripts/verify_hub.py
 ```
+
+The current suite runs **316 tests**; `verify_hub.py` covers modalities, receipts
+and the web bundle.
 
 ---
 
