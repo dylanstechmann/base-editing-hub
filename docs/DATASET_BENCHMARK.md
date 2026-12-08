@@ -1,0 +1,143 @@
+# Pinned BE-dataHIVE sample and window-prior benchmark
+
+This document describes the first committed measured-data sample in this
+repository and the small benchmark that checks one existing heuristic against
+it. Both are analysis aids, not independent validation.
+
+## Why a dataset receipt kind exists
+
+Existing receipts bind one Europe PMC response and its transcribed metadata.
+That shape does not describe a paged, sampled measurement table. A dataset
+receipt adds a sibling structure with `"kind": "dataset"` and binds:
+
+- every retrieval URL and the retrieval time;
+- the retained per-page response bytes (`raw/pages.jsonl.gz`, one base64 body
+  and body SHA-256 per line, gzip-compressed with a zero mtime);
+- the canonical rows block (`rows.jsonl`, one sorted-key JSON object per line,
+  newline-terminated) by `rows_sha256` and `row_count`;
+- the sample scope, limits and optional license URL.
+
+`validate_dataset_receipt` requires HTTPS URLs, lowercase 64-hex digests,
+recomputes the raw-archive, per-page-body and rows digests, re-counts rows, and
+fails closed. Validation never re-fetches.
+
+## Exact sample plan
+
+Source: BE-dataHIVE API, `https://api.be-datahive.com`, endpoints `/bystander`
+and `/efficiency` (API-only; the project publishes no bulk archive).
+
+- Each endpoint reports 463,217 rows (verified by offset probing on
+  2026-12-08).
+- Rows are requested in contiguous windows of 100 (`limit=100`, the documented
+  safe paging size below the 1000 maximum).
+- Window starts are the fixed stride `range(0, 463217, 23160)`, where
+  `23160 = 463217 * 100 // 2000`. This targets about 2,000 sampled rows per
+  endpoint instead of a full download.
+- 21 windows per endpoint were requested (20 full plus a final 17-row tail):
+  2,017 rows per endpoint and 4,034 rows total.
+- Requests used a browser `User-Agent: Mozilla/5.0`, a per-request timeout,
+  a small shared start-rate gate, and up to eight retries with backoff on HTTP
+  429/502/504/508 or short/malformed/non-contiguous bodies. No page identity is
+  inferred; every returned row must carry the expected consecutive `index`.
+- `rows.jsonl` transcribes a documented subset of API fields (identifiers,
+  target/context sequence, coordinates, editor, cell, study, counts and the
+  `Position_-11..30` fractions for `/bystander`; efficiency fields for
+  `/efficiency`). It is not every API column; the raw archive is the complete
+  record of what was returned.
+
+Receipt: `data/datasets/be_datahive/receipt.json`
+(`row_count` 4,034, `rows_sha256` prefix `d3d7a7c2ae00137e`, raw archive
+2,657,106 bytes, canonical rows 4,084,824 bytes). The archive and rows are
+kept because reproducibility needs the exact bytes the digest binds.
+
+Verify offline:
+
+```sh
+PYTHONPATH=src python3 -B -m baseevidence.cli verify-datasets
+```
+
+## Coordinate mapping, checked before use
+
+The brief suggested checking
+`sequence[protospace_position:protospace_position + 20] == grna`. That literal
+check holds for only 217 of the 2,017 bystander rows (about 11%), so it cannot
+be used as the mapping rule. Empirical inspection of the pinned rows and the
+API schema established the actual layout:
+
+- `protospace_position` is a **0-based index into `full_context_sequence`**,
+  not into `sequence`.
+- The 40 nt `sequence` field is centred, with the 20 nt protospacer beginning
+  at offset 10; shorter 20/30 nt records appear when the source study supplied
+  less flank and are resolved by an explicit search.
+- `pam_index` is the 0-based end of the protospacer (`protospace_position + 20`
+  in the ordinary 40 nt records).
+- `Position_n` is **1-based from the gRNA 5' end**: `Position_1` is the first
+  protospacer base, `Position_0` the preceding flank base, `Position_20` the
+  last protospacer base, and `Position_21..30` lie in the PAM/downstream
+  flank. The repo's window presets are also 1-based, so `Position_4..7` (CBE)
+  and `Position_4..8` (ABE) compare directly.
+- A reverse-complement match, when present, flips the analysis sequence so
+  position numbering still counts from the gRNA 5' end.
+
+The benchmark records every row's mapping outcome rather than trusting the
+declared coordinate. On the pinned bystander rows: 1,132 matched at the
+expected offset, 259 were gRNA-only sequences (offset 0, hence a -10 shift),
+100 were found at offset 4 (a -6 shift), 526 had no exact occurrence
+(mismatch/indel or ambiguous record), and none required a reverse-complement
+correction. Only found rows with a non-null fraction contribute.
+
+## Benchmark method
+
+For each usable row, `Position_1..20` with a non-null finite fraction is
+labelled in-window (CBE 4-7, ABE 4-8) or out-of-window; flanking positions
+outside the protospacer are excluded. Editor names beginning `ABE` are class
+ABE; every other nonempty editor name is class CBE. The report gives counts,
+means, medians, a rank-based AUC (Mann-Whitney U with average ranks for ties)
+and a Cohen's-d-style separation, overall, per class and per study.
+
+AUC is read as P(in-window fraction > out-of-window fraction): 0.5 is no
+discrimination. It is a sanity check on the geometric prior, not an efficiency
+prediction or guide-ranking score.
+
+## Result on this sample
+
+From `results/behive-window-benchmark/report.json` (4,034 rows read, 1,491
+usable, 6,518 in-window and 23,043 out-of-window observations):
+
+| Group | Mean in | Mean out | AUC | Cohen's d |
+| --- | ---: | ---: | ---: | ---: |
+| overall | 0.362 | 0.087 | 0.592 | 0.202 |
+| ABE | 0.555 | 0.110 | 0.607 | 0.247 |
+| CBE | 0.218 | 0.074 | 0.581 | 0.145 |
+
+The direction matches the window prior in every class and in all five studies
+(AUC 0.54-0.60), with a modest separation. Medians are often zero because most
+positions are unedited, so the rank statistic is more informative than the
+median.
+
+## Limits
+
+- The sample is a deterministic offset stride, not a uniform random sample.
+  Windows of 100 contiguous rows are nearby records; studies and editors are
+  not equally represented and no confidence interval is claimed.
+- Window membership only. No abundance, sequence-context, chromatin,
+  cell-state, PAM-strength or energy term is modelled, and the repository's
+  wider priors are not otherwise validated.
+- `Position_n` is a measured read fraction for the source study; pooling
+  studies and cell lines can mix different editing chemistries and depths.
+- A row with no exact gRNA occurrence is dropped rather than realigned, so
+  mismatch/indel-heavy records are under-used and the usable subset is
+  positively selected for clean coordinates.
+- `protospace_position` semantics were inferred from the pinned records and
+  schema; a future API change could alter them without notice.
+- No license is asserted by the BE-dataHIVE site or the receipt. Source truth
+  and the right to redistribute remain with the database authors.
+
+## Reproduce
+
+```sh
+PYTHONPATH=src python3 -B -m baseevidence.cli fetch-be-datahive --out data/datasets/be_datahive
+PYTHONPATH=src python3 -B -m baseevidence.cli verify-datasets
+PYTHONPATH=src python3 -B -m baseevidence.cli benchmark-behive
+PYTHONPATH=src python3 -B -m unittest tests.test_datasets tests.test_behive_benchmark -v
+```

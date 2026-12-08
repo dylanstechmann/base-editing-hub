@@ -1,4 +1,4 @@
-"""Console audit and provenance tools; only fetch-receipt retrieves over the network."""
+"""Console audit and provenance tools; only fetch-receipt and fetch-dataset retrieve over the network."""
 
 import argparse
 import json
@@ -9,7 +9,14 @@ from baseevidence.agriculture_rollup import build_agriculture_rollup, encode_agr
 from baseevidence.audit import STAGES, coverage, load, study_report, substitution
 from baseevidence.batch import format_batch_csv, load_batch_targets, run_batch_triage
 from baseevidence.correction import correction
+from baseevidence.behive_benchmark import run_benchmark as run_behive_benchmark
 from baseevidence.coverage_audit import build_coverage_audit
+from baseevidence.datasets import (
+    fetch_be_datahive,
+    fetch_url_dataset,
+    verification_summary as dataset_verification_summary,
+    verify_dataset_receipts,
+)
 from baseevidence.delivery import DELIVERY_MODALITIES, DELIVERY_TISSUES, compare_delivery
 from baseevidence.fetch import write_receipt
 from baseevidence.knockout import scan_knockout_targets
@@ -304,6 +311,29 @@ def main(argv=None):
     receipts.add_argument("paths", nargs="*", help="Receipt files; defaults to data/*receipt*.json")
     receipts.add_argument("--json", action="store_true",
                           help="Emit the stable machine-readable verification summary")
+    datasets = actions.add_parser("verify-datasets", help="Structural dataset-sample receipt integrity, not re-retrieval or source truth")
+    datasets.add_argument("paths", nargs="*", help="Dataset receipt files; defaults to data/datasets/*/receipt*.json")
+    datasets.add_argument("--json", action="store_true",
+                          help="Emit the stable machine-readable verification summary")
+    fetch_dataset = actions.add_parser("fetch-dataset", help="Retrieve and pin a deterministic dataset sample under data/datasets/NAME")
+    fetch_dataset.add_argument("name", choices=("be-datahive",))
+    fetch_dataset.add_argument("--out", required=True, help="Destination dataset directory (must not already contain a receipt)")
+    fetch_dataset.add_argument("--workers", type=int, default=4, help="Concurrent page requests (default: 4)")
+    fetch_dataset.add_argument("--timeout", type=float, default=30, help="Per-request timeout seconds (default: 30)")
+    fetch_url = actions.add_parser("fetch-dataset-url", help="Stream one HTTPS URL into an append-only single-file dataset receipt")
+    fetch_url.add_argument("name", help="Dataset name recorded in the receipt")
+    fetch_url.add_argument("source_url", help="HTTPS URL of one file to retain verbatim")
+    fetch_url.add_argument("--out", required=True, help="Destination dataset directory (must not already contain a receipt)")
+    fetch_url.add_argument("--filename", default=None, help="Retained file name below raw/; defaults to the URL basename")
+    fetch_url.add_argument("--timeout", type=float, default=60, help="Request timeout seconds (default: 60)")
+    fetch_behive = actions.add_parser("fetch-be-datahive", help="Retrieve the fixed BE-dataHIVE stride sample; retains raw pages and canonical rows")
+    fetch_behive.add_argument("--out", required=True, help="Destination dataset directory (appends receipt.json, rows.jsonl, raw/pages.jsonl.gz)")
+    fetch_behive.add_argument("--workers", type=int, default=4, help="Concurrent page requests (default: 4)")
+    fetch_behive.add_argument("--timeout", type=float, default=30, help="Per-request timeout seconds (default: 30)")
+    bench = actions.add_parser("benchmark-behive", help="Compare heuristic editing windows with pinned measured BE-dataHIVE bystander fractions")
+    bench.add_argument("--rows", default=None, help="Pinned bystander JSONL; defaults to data/datasets/be_datahive/rows.jsonl")
+    bench.add_argument("--receipt", default=None, help="Pinned receipt; defaults beside --rows and is verified when present")
+    bench.add_argument("--out-dir", default=None, help="Destination directory; defaults to results/behive-window-benchmark")
     fetch = actions.add_parser("fetch-receipt", help="Live exact-EXT_ID Europe PMC retrieval; retains raw response bytes, adds no interpretation")
     fetch.add_argument("ext_id")
     fetch.add_argument("--out", required=True)
@@ -1067,6 +1097,35 @@ def main(argv=None):
             report = verify_receipts(paths)
             print(json.dumps(report, indent=2, allow_nan=False))
             return 0 if not report["failures"] else 1
+        if args.command == "verify-datasets":
+            root = Path(__file__).resolve().parents[2]
+            paths = args.paths or sorted((root / "data" / "datasets").glob("*/receipt*.json"))
+            if not paths:
+                raise ValueError("No dataset receipt paths given and none found under data/datasets/")
+            if args.json:
+                summary = dataset_verification_summary(paths)
+                print(json.dumps(summary, indent=2, sort_keys=True, allow_nan=False))
+                return 0 if not summary["totals"]["failed"] else 1
+            report = verify_dataset_receipts(paths)
+            print(json.dumps(report, indent=2, allow_nan=False))
+            return 0 if not report["failures"] else 1
+        if args.command in ("fetch-dataset", "fetch-be-datahive"):
+            receipt = fetch_be_datahive(Path(args.out), timeout=args.timeout, workers=args.workers)
+            print(json.dumps(receipt, indent=2, allow_nan=False))
+            return 0
+        if args.command == "fetch-dataset-url":
+            receipt = fetch_url_dataset(args.name, args.source_url, Path(args.out), filename=args.filename, timeout=args.timeout)
+            print(json.dumps(receipt, indent=2, allow_nan=False))
+            return 0
+        if args.command == "benchmark-behive":
+            from baseevidence.behive_benchmark import default_paths
+            default_rows, default_receipt, default_out = default_paths()
+            rows = Path(args.rows) if args.rows is not None else default_rows
+            receipt = Path(args.receipt) if args.receipt is not None else rows.parent / "receipt.json"
+            out_dir = Path(args.out_dir) if args.out_dir is not None else default_out
+            report = run_behive_benchmark(rows, out_dir, receipt_path=receipt if receipt.is_file() else None)
+            print(json.dumps(report, indent=2, sort_keys=True, allow_nan=False))
+            return 0
         if args.command == "fetch-receipt":
             receipt = write_receipt(args.ext_id, Path(args.out), Path(args.raw_dir))
             print(json.dumps(receipt, indent=2, allow_nan=False))

@@ -1,0 +1,69 @@
+{
+  "hits": [
+    {
+      "alignment_vs_spacer": "....................",
+      "cfd_score": 1.0,
+      "distal_mismatches": 0,
+      "forward_span": [
+        5010154,
+        5010173
+      ],
+      "mismatch_positions": [],
+      "mit_score": 1.0,
+      "pam": "AGG",
+      "pam_forward_span": [
+        5010174,
+        5010176
+      ],
+      "reference": "chr21_first8Mb_GRCh38",
+      "risk_tier": "exact_match",
+      "seed_mismatches": 0,
+      "site_sequence": "TGACTGAAGGGCATGTGTTC",
+      "strand": "+",
+      "total_mismatches": 0,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    }
+  ],
+  "in_silico_only": true,
+  "index": {
+    "cache_path": "data/cache/chr21.first8Mb.ngg.sqlite",
+    "candidate_fraction_of_positions": 0.001414,
+    "candidate_sites_examined": 22623,
+    "format": "baseevidence-offtarget-index/1",
+    "index_digest": "b490d69f02f0ee6c96c972d58163cc2760f982aaa4e10ad91741d1d87a96b8fe",
+    "indexed_pam_sites": 249166,
+    "positions_both_strands": 15999956,
+    "record_count": 1,
+    "reference_bases": 8000000,
+    "seed_lookup_rows": 23440,
+    "seed_queries": 5,
+    "seed_rows": 1744071,
+    "source_digest": "dbc10aad19c1df5e6e82964f6087a0237f5f5a86a696910e7069cdba4a27fa2b"
+  },
+  "max_mismatches": 4,
+  "notes": [
+    "Seed-indexed candidate scan over every supplied FASTA record and both strands; only PAM-adjacent sites enter the index and no seed-recoverable hit is dropped (mismatch chunks are pigeonhole-complete). Indexed-reference specificity remains bounded and is not a whole-genome Cas-OFFinder parity guarantee.",
+    "Still in-silico: no chromatin context, no bulges/indels, no Cas-independent DNA/RNA deamination, and no wet-lab or CHANGE-seq validation; candidate prioritization only.",
+    "CFD scores use Doench et al. (2016) Supplementary Table 19 percent-active mismatch penalties multiplied by the final-two-base PAM activity; CFD is undefined for bulges/indels."
+  ],
+  "pam_pattern": "NGG",
+  "protospacer": "TGACTGAAGGGCATGTGTTC",
+  "references_scanned": {
+    "chr21_first8Mb_GRCh38": 8000000
+  },
+  "schema_id": "baseevidence-offtarget-scan-indexed/1",
+  "scope": "indexed_reference_genome_scan",
+  "score_model": "both",
+  "seed_length": 8,
+  "summary": {
+    "cfd_specificity_score": 100.0,
+    "counts_by_risk_tier": {
+      "exact_match": 1
+    },
+    "local_specificity_score": 100.0,
+    "offtarget_hits_with_window_a": 0,
+    "offtarget_hits_with_window_c": 0,
+    "total_hits": 1
+  }
+}
