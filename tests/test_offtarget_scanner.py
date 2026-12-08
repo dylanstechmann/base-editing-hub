@@ -1,6 +1,6 @@
 import unittest
 
-from baseevidence.offtarget_scanner import compute_mit_score, scan_offtargets
+from baseevidence.offtarget_scanner import compute_cfd_score, compute_mit_score, scan_offtargets
 
 
 class OfftargetScannerChecks(unittest.TestCase):
@@ -68,11 +68,50 @@ class OfftargetScannerChecks(unittest.TestCase):
         self.assertFalse(rep["hits"][0]["window_4_8_has_c"])
         self.assertEqual(rep["summary"]["offtarget_hits_with_window_a"], 0)
 
+    def test_cfd_score_table_and_known_doench_example(self):
+        # Doench et al. 2016 worked example: rG:dA at guide position 6 scores 0.67.
+        spacer = "GGGGGGGGGGGGGGGGGGGG"  # guide position 6 is G
+        site = "GGGGGTGGGGGGGGGGGGGG"  # protospacer base T -> DNA target-strand A
+        self.assertEqual(compute_cfd_score(spacer, site, "GGG"), 0.666667)
+        self.assertEqual(compute_cfd_score(spacer, spacer, "GGG"), 1.0)
+        # PAM activity uses the final two PAM bases: AGN is weaker than NGG even at an exact site.
+        self.assertEqual(compute_cfd_score(spacer, spacer, "CGT"), 0.016129)
+        self.assertEqual(compute_cfd_score(spacer, spacer, "AGG"), 1.0)
+        # 25 nt spacers anchor to the PAM-proximal 20 positions; outside positions are unpenalized.
+        long_spacer = "G" * 25
+        outside = long_spacer[:4] + "T" + long_spacer[5:]
+        inside = long_spacer[:6] + "T" + long_spacer[7:]
+        self.assertEqual(compute_cfd_score(long_spacer, outside, "GGG"), 1.0)
+        self.assertEqual(compute_cfd_score(long_spacer, inside, "GGG"), 0.636364)
+
+    def test_score_model_both_appends_cfd_and_keeps_mit_fields(self):
+        spacer = "GCTCGATGCTGCTGCTGCTG"
+        ref = "TTT" + spacer + "TGG" + "AAAAA" + "ACTCGATGCTGCTGCTGCTGAGG" + "TTT"
+        default = scan_offtargets(spacer, references={"r": ref}, pam="NGG", max_mismatches=2)
+        both = scan_offtargets(spacer, references={"r": ref}, pam="NGG", max_mismatches=2, score_model="both")
+        self.assertEqual(default["scope"], "local_reference_scan_not_whole_genome")
+        self.assertNotIn("score_model", default)
+        self.assertNotIn("cfd_score", default["hits"][0])
+        self.assertEqual(set(default), {"schema_id", "in_silico_only", "scope", "protospacer", "pam_pattern", "max_mismatches", "seed_length", "references_scanned", "hits", "summary", "notes"})
+        self.assertEqual(both["scope"], "local_reference_scan_not_whole_genome")
+        self.assertEqual(both["score_model"], "both")
+        self.assertEqual(len(both["hits"]), 2)
+        exact = next(h for h in both["hits"] if h["total_mismatches"] == 0)
+        distal = next(h for h in both["hits"] if h["total_mismatches"] == 1)
+        self.assertEqual(exact["cfd_score"], 1.0)
+        self.assertEqual(distal["cfd_score"], 0.9)
+        self.assertIn("mit_score", distal)
+        self.assertIn("cfd_specificity_score", both["summary"])
+        self.assertNotIn("cfd_specificity_score", default["summary"])
+        self.assertEqual(default["hits"], [{k: v for k, v in h.items() if k != "cfd_score"} for h in both["hits"]])
+
     def test_validation(self):
         with self.assertRaises(ValueError):
             scan_offtargets("SHORT", references={"r": "ACGT" * 20})
         with self.assertRaises(ValueError):
             scan_offtargets("GCTCGATGCTGCTGCTGCTG", references={"r": "ACGT" * 20}, max_mismatches=-1)
+        with self.assertRaises(ValueError):
+            scan_offtargets("GCTCGATGCTGCTGCTGCTG", references={"r": "ACGT" * 20}, score_model="crisprscan")
 
 
 if __name__ == "__main__":

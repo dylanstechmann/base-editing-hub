@@ -15,7 +15,7 @@ from baseevidence.fetch import write_receipt
 from baseevidence.knockout import scan_knockout_targets
 from baseevidence.mosaicism import simulate_mosaicism
 from baseevidence.multiplex import simulate_multiplex
-from baseevidence.offtarget_scanner import load_fasta, scan_offtargets
+from baseevidence.offtarget_scanner import load_fasta, scan_indexed_reference, scan_offtargets
 from baseevidence.oligo_design import design_amplicon_primers, design_guide_oligos, format_oligo_order_csv
 from baseevidence.outcomes import DESIGNS, DOMAINS, HIERARCHIES, SIGNAL_ROLES, STATUSES, domain_rollup, outcome_report
 from baseevidence.perturbation_request_pack import check_perturbation_pack, emit_perturbation_pack
@@ -163,11 +163,15 @@ def main(argv=None):
 
     ot = actions.add_parser(
         "scan-offtargets",
-        help="Local Cas-dependent off-target mismatch scanner against a reference sequence or FASTA file",
+        help="Local or seed-indexed genome-scale Cas-dependent off-target candidate scanner (MIT and/or CFD)",
     )
     ot.add_argument("--protospacer", required=True, help="Protospacer sequence (18-25 nt)")
-    ot.add_argument("--reference", default=None, help="Inline DNA reference sequence to scan")
-    ot.add_argument("--fasta", default=None, help="Path to local FASTA file to scan")
+    ot.add_argument("--reference", default=None, help="Inline DNA reference sequence to scan (local mode)")
+    ot.add_argument("--fasta", default=None, help="Path to local FASTA file to scan (local mode)")
+    ot.add_argument("--genome-fasta", default=None, help="Path to genome FASTA (plain or gzip) for the streaming seed index")
+    ot.add_argument("--index-cache", default=None, help="SQLite index path for --genome-fasta (built automatically when absent)")
+    ot.add_argument("--build-index", action="store_true", help="Force (re)build --index-cache from --genome-fasta before scanning")
+    ot.add_argument("--score-model", default="mit", choices=("mit", "cfd", "both"), help="Per-site score model (default: mit)")
     ot.add_argument("--pam", default="NGG", help="IUPAC PAM pattern (default: NGG)")
     ot.add_argument("--max-mismatches", type=int, default=4)
     ot.add_argument("--seed-length", type=int, default=8)
@@ -745,16 +749,36 @@ def main(argv=None):
             print(encoded.decode("utf-8"), end="")
             return 0
         if args.command == "scan-offtargets":
-            if bool(args.reference) == bool(args.fasta):
-                raise ValueError("Provide exactly one of --reference or --fasta")
-            refs = load_fasta(args.fasta) if args.fasta is not None else args.reference
-            report = scan_offtargets(
-                args.protospacer,
-                references=refs,
-                pam=args.pam,
-                max_mismatches=args.max_mismatches,
-                seed_length=args.seed_length,
-            )
+            modes = [args.reference is not None, args.fasta is not None, args.genome_fasta is not None]
+            if sum(modes) != 1:
+                raise ValueError("Provide exactly one of --reference, --fasta, or --genome-fasta")
+            if args.index_cache is not None and args.genome_fasta is None:
+                raise ValueError("--index-cache requires --genome-fasta")
+            if args.build_index and args.genome_fasta is None:
+                raise ValueError("--build-index requires --genome-fasta")
+            if args.genome_fasta is not None:
+                if args.index_cache is None:
+                    raise ValueError("--genome-fasta requires --index-cache")
+                report = scan_indexed_reference(
+                    args.protospacer,
+                    genome_fasta=args.genome_fasta,
+                    index_cache=args.index_cache,
+                    pam=args.pam,
+                    max_mismatches=args.max_mismatches,
+                    seed_length=args.seed_length,
+                    score_model=args.score_model,
+                    build=args.build_index,
+                )
+            else:
+                refs = load_fasta(args.fasta) if args.fasta is not None else args.reference
+                report = scan_offtargets(
+                    args.protospacer,
+                    references=refs,
+                    pam=args.pam,
+                    max_mismatches=args.max_mismatches,
+                    seed_length=args.seed_length,
+                    score_model=args.score_model,
+                )
             encoded = (json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
             if args.out is not None:
                 target = Path(args.out)

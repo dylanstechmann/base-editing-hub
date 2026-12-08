@@ -1146,7 +1146,48 @@ export function computeMitScore(mismatchPositions1Based, spacerLength) {
   return roundTo(prod * damping * density, 6);
 }
 
-export function scanOfftargets({ protospacer, references, pam = "NGG", maxMismatches = 4, seedLength = 8 }) {
+const CFD_MISMATCH_PENALTIES = {
+  "A|A": [1.0, 0.727272727, 0.705882353, 0.636363636, 0.363636364, 0.714285714, 0.4375, 0.428571429, 0.6, 0.882352941, 0.307692308, 0.333333333, 0.3, 0.533333333, 0.2, 0.0, 0.133333333, 0.5, 0.538461538, 0.6],
+  "A|C": [1.0, 0.8, 0.611111111, 0.625, 0.72, 0.714285714, 0.705882353, 0.733333333, 0.666666667, 0.555555556, 0.65, 0.722222222, 0.652173913, 0.466666667, 0.65, 0.192307692, 0.176470588, 0.4, 0.375, 0.764705882],
+  "A|G": [0.857142857, 0.785714286, 0.428571429, 0.352941176, 0.5, 0.454545455, 0.4375, 0.428571429, 0.571428571, 0.333333333, 0.4, 0.263157895, 0.210526316, 0.214285714, 0.272727273, 0.0, 0.176470588, 0.19047619, 0.206896552, 0.227272727],
+  "C|A": [1.0, 0.909090909, 0.6875, 0.8, 0.636363636, 0.928571429, 0.8125, 0.875, 0.875, 0.941176471, 0.307692308, 0.538461538, 0.7, 0.733333333, 0.066666667, 0.307692308, 0.466666667, 0.642857143, 0.461538462, 0.3],
+  "C|C": [0.913043478, 0.695652174, 0.5, 0.5, 0.6, 0.5, 0.470588235, 0.642857143, 0.619047619, 0.388888889, 0.25, 0.444444444, 0.136363636, 0.0, 0.05, 0.153846154, 0.058823529, 0.133333333, 0.125, 0.058823529],
+  "C|T": [1.0, 0.727272727, 0.866666667, 0.842105263, 0.571428571, 0.928571429, 0.75, 0.65, 0.857142857, 0.866666667, 0.75, 0.714285714, 0.384615385, 0.35, 0.222222222, 1.0, 0.466666667, 0.538461538, 0.428571429, 0.5],
+  "G|A": [1.0, 0.636363636, 0.5, 0.363636364, 0.3, 0.666666667, 0.571428571, 0.625, 0.533333333, 0.8125, 0.384615385, 0.384615385, 0.3, 0.266666667, 0.142857143, 0.0, 0.25, 0.666666667, 0.666666667, 0.7],
+  "G|G": [0.714285714, 0.692307692, 0.384615385, 0.529411765, 0.785714286, 0.681818182, 0.6875, 0.615384615, 0.538461538, 0.4, 0.428571429, 0.529411765, 0.421052632, 0.428571429, 0.272727273, 0.0, 0.235294118, 0.476190476, 0.448275862, 0.428571429],
+  "G|T": [0.9, 0.846153846, 0.75, 0.9, 0.866666667, 1.0, 1.0, 1.0, 0.642857143, 0.933333333, 1.0, 0.933333333, 0.923076923, 0.75, 0.941176471, 1.0, 0.933333333, 0.692307692, 0.714285714, 0.9375],
+  "U|C": [0.956521739, 0.84, 0.5, 0.625, 0.64, 0.571428571, 0.588235294, 0.733333333, 0.619047619, 0.5, 0.4, 0.5, 0.260869565, 0.0, 0.05, 0.346153846, 0.117647059, 0.333333333, 0.25, 0.176470588],
+  "U|G": [0.857142857, 0.857142857, 0.428571429, 0.647058824, 1.0, 0.909090909, 0.6875, 1.0, 0.923076923, 0.533333333, 0.666666667, 0.947368421, 0.789473684, 0.285714286, 0.272727273, 0.666666667, 0.705882353, 0.428571429, 0.275862069, 0.090909091],
+  "U|T": [1.0, 0.846153846, 0.714285714, 0.476190476, 0.5, 0.866666667, 0.875, 0.8, 0.928571429, 0.857142857, 0.75, 0.8, 0.692307692, 0.619047619, 0.578947368, 0.909090909, 0.533333333, 0.666666667, 0.285714286, 0.5625],
+};
+
+const CFD_PAM_SCORES = {
+  AA: 0.0, AC: 0.0, AG: 0.259259259, AT: 0.0,
+  CA: 0.0, CC: 0.0, CG: 0.107142857, CT: 0.0,
+  GA: 0.069444444, GC: 0.022222222, GG: 1.0, GT: 0.016129032,
+  TA: 0.0, TC: 0.0, TG: 0.038961039, TT: 0.0,
+};
+
+export function computeCfdScore(spacer, siteSequence, pamSequence) {
+  let penalty = 1.0;
+  const spacerLength = spacer.length;
+  for (let ix = 0; ix < spacerLength; ix += 1) {
+    const guideBase = spacer[ix];
+    const siteBase = siteSequence[ix];
+    if (guideBase === siteBase) continue;
+    const tableIndex = 20 - (spacerLength - (ix + 1) + 1);
+    if (tableIndex < 0 || tableIndex > 19) continue;
+    const dnaBase = COMPLEMENT[siteBase];
+    const row = CFD_MISMATCH_PENALTIES[`${guideBase === "T" ? "U" : guideBase}|${dnaBase || ""}`];
+    if (!row) continue;
+    penalty *= row[tableIndex];
+  }
+  const pamWeight = CFD_PAM_SCORES[pamSequence.toUpperCase().slice(-2)];
+  return roundTo(penalty * (pamWeight === undefined ? 1.0 : pamWeight), 6);
+}
+
+export function scanOfftargets({ protospacer, references, pam = "NGG", maxMismatches = 4, seedLength = 8, scoreModel = "mit" }) {
+  if (!["mit", "cfd", "both"].includes(scoreModel)) throw new Error("scoreModel must be mit, cfd, or both");
   const spacer = normalizeDna(protospacer);
   const pamClean = pam.trim().toUpperCase();
   const refMap = typeof references === "string" ? { reference: normalizeDna(references) } : references;
@@ -1154,6 +1195,7 @@ export function scanOfftargets({ protospacer, references, pam = "NGG", maxMismat
   const pamLen = pamClean.length;
   const seedStart = pLen - seedLength + 1;
   const hits = [];
+  const withCfd = scoreModel !== "mit";
 
   for (const [refName, rawSeq] of Object.entries(refMap)) {
     const refSeq = normalizeDna(rawSeq);
@@ -1179,7 +1221,7 @@ export function scanOfftargets({ protospacer, references, pam = "NGG", maxMismat
         const align = [...siteSeq].map((ch, idx) => (ch === spacer[idx] ? "." : ch)).join("");
         const mitScore = computeMitScore(mmPos, pLen);
         const winSlice = siteSeq.slice(3, 8);
-        hits.push({
+        const hit = {
           reference: refName,
           strand,
           site_sequence: siteSeq,
@@ -1195,7 +1237,9 @@ export function scanOfftargets({ protospacer, references, pam = "NGG", maxMismat
           window_4_8_has_a: winSlice.includes("A"),
           window_4_8_has_c: winSlice.includes("C"),
           risk_tier: riskTier,
-        });
+        };
+        if (withCfd) hit.cfd_score = computeCfdScore(spacer, siteSeq, pamSeq);
+        hits.push(hit);
       }
     }
   }
@@ -1203,6 +1247,7 @@ export function scanOfftargets({ protospacer, references, pam = "NGG", maxMismat
   hits.sort((a, b) => {
     if (a.total_mismatches !== b.total_mismatches) return a.total_mismatches - b.total_mismatches;
     if (a.mit_score !== b.mit_score) return b.mit_score - a.mit_score;
+    if (withCfd && a.cfd_score !== b.cfd_score) return b.cfd_score - a.cfd_score;
     if (a.seed_mismatches !== b.seed_mismatches) return a.seed_mismatches - b.seed_mismatches;
     if (a.reference !== b.reference) return a.reference < b.reference ? -1 : 1;
     if (a.forward_span[0] !== b.forward_span[0]) return a.forward_span[0] - b.forward_span[0];
@@ -1210,6 +1255,7 @@ export function scanOfftargets({ protospacer, references, pam = "NGG", maxMismat
   });
 
   let offtargetMitSum = 0;
+  let offtargetCfdSum = 0;
   let winACount = 0;
   let winCCount = 0;
   const tierCounts = {};
@@ -1217,26 +1263,34 @@ export function scanOfftargets({ protospacer, references, pam = "NGG", maxMismat
     tierCounts[h.risk_tier] = (tierCounts[h.risk_tier] || 0) + 1;
     if (h.total_mismatches > 0) {
       offtargetMitSum += h.mit_score;
+      if (withCfd) offtargetCfdSum += h.cfd_score;
       if (h.window_4_8_has_a) winACount += 1;
       if (h.window_4_8_has_c) winCCount += 1;
     }
   }
   const localSpec = roundTo(100.0 / (1.0 + offtargetMitSum), 2);
+  const summary = {
+    total_hits: hits.length,
+    local_specificity_score: localSpec,
+    offtarget_hits_with_window_a: winACount,
+    offtarget_hits_with_window_c: winCCount,
+    counts_by_risk_tier: Object.fromEntries(Object.entries(tierCounts).sort(([a], [b]) => (a < b ? -1 : 1))),
+  };
+  if (withCfd) summary.cfd_specificity_score = roundTo(100.0 / (1.0 + offtargetCfdSum), 2);
 
-  return {
+  const report = {
     schema_id: "baseevidence-offtarget-scan/1",
     scope: "local_reference_scan_not_whole_genome",
     protospacer: spacer,
     pam_pattern: pamClean,
-    hits,
-    summary: {
-      total_hits: hits.length,
-      local_specificity_score: localSpec,
-      offtarget_hits_with_window_a: winACount,
-      offtarget_hits_with_window_c: winCCount,
-      counts_by_risk_tier: Object.fromEntries(Object.entries(tierCounts).sort(([a], [b]) => (a < b ? -1 : 1))),
-    },
+    max_mismatches: maxMismatches,
+    seed_length: seedLength,
   };
+  if (scoreModel !== "mit") report.score_model = scoreModel;
+  report.references_scanned = Object.fromEntries(Object.entries(refMap).map(([name, seq]) => [name, normalizeDna(seq).length]));
+  report.hits = hits;
+  report.summary = summary;
+  return report;
 }
 
 function allocateLargestRemainder(fractions, total) {

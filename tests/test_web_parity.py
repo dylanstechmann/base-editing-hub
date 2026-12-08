@@ -208,6 +208,9 @@ process.stdout.write(JSON.stringify(out));
         tasks["ot"] = {"fn": "scanOfftargets", "args": {"protospacer": "GCTCGATGCTGCTGCTGCTG", "references": {"r1": ot_ref}, "pam": "NGG", "maxMismatches": 3}}
         py_results["ot"] = scan_offtargets("GCTCGATGCTGCTGCTGCTG", references={"r1": ot_ref}, pam="NGG", max_mismatches=3)
 
+        tasks["ot_cfd"] = {"fn": "scanOfftargets", "args": {"protospacer": "GCTCGATGCTGCTGCTGCTG", "references": {"r1": ot_ref}, "pam": "NGG", "maxMismatches": 3, "scoreModel": "both"}}
+        py_results["ot_cfd"] = scan_offtargets("GCTCGATGCTGCTGCTGCTG", references={"r1": ot_ref}, pam="NGG", max_mismatches=3, score_model="both")
+
         tasks["mos"] = {"fn": "simulateMosaicism", "args": {"deliveryFraction": 0.45, "perAlleleEditProb": 0.65, "bystanderFreeProb": 0.82, "ploidy": 2, "totalCells": 1000}}
         py_results["mos"] = simulate_mosaicism(delivery_fraction=0.45, per_allele_edit_prob=0.65, bystander_free_prob=0.82, ploidy=2, total_cells=1000)
 
@@ -307,9 +310,10 @@ process.stdout.write(JSON.stringify(out));
                 self.assertEqual(js_res["shielded_bystander_positions"], py_res["shielded_bystander_positions"], key)
                 self.assertEqual(js_res["codon_impact"], py_res["codon_impact"], key)
                 self.assertEqual(js_res["bystander_count"], py_res["bystander_count"], key)
-            elif key == "ot":
-                self.assertEqual(js_res["hits"], py_res["hits"])
-                self.assertEqual(js_res["summary"], py_res["summary"])
+            elif key.startswith("ot"):
+                self.assertEqual(js_res["hits"], py_res["hits"], key)
+                self.assertEqual(js_res["summary"], py_res["summary"], key)
+                self.assertEqual(js_res.get("score_model"), py_res.get("score_model"), key)
             elif key == "batch":
                 self.assertEqual(js_res["summary"], py_res["summary"])
                 self.assertEqual(js_res["results"], py_res["results"])

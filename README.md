@@ -2,9 +2,9 @@
 
 > **Repository name:** `base-editing-hub` (forked and refocused on 2026-12-06 from `base-editing-evidence`). Versioned schema IDs, SHA-256 provenance receipts, cross-repository settlement contracts (`settlement-001`..`settlement-007`), and the `baseevidence` CLI/package entry point intentionally keep their legacy `base-editing-evidence` / `baseevidence` identifiers so pinned digests and sibling checks remain intact.
 
-**Release `v0.7.0`** — bench-ready oligo / synthetic-RNA / amplicon-primer designer, AYBEv3 transversion modeling, and analytical duplex thermodynamics on top of the existing workbench.
+**Release `v0.7.0`** — bench-ready oligo / synthetic-RNA / amplicon-primer designer, AYBEv3 transversion modeling, and analytical duplex thermodynamics on top of the existing workbench. **Unreleased wave (2026-12-08):** genome-scale streaming seed-indexed off-target candidate scan with shared MIT/CFD per-site scoring (CLI; still in-silico).
 
-A general reference hub, interactive browser workbench, and pure-Python computational toolkit for **CRISPR DNA base editing (ABE, CBE, OPTI-CGBE, AYBEv3, de novo iSTOP/splice knockout scanning), prime editing (`epegRNA` + silent PAM/MMR helpers + paired-flap `twinPE`/Bxb1 `attB`), epigenetic/transcriptional editing (CRISPRi/CRISPRa), RNA base editing (ADAR), unified & batch target strategy triage, diploid mosaicism & multiplex modeling, bench oligo/RNA/primer design, and evidence-scope auditing**.
+A general reference hub, interactive browser workbench, and pure-Python computational toolkit for **CRISPR DNA base editing (ABE, CBE, OPTI-CGBE, AYBEv3, de novo iSTOP/splice knockout scanning), prime editing (`epegRNA` + silent PAM/MMR helpers + paired-flap `twinPE`/Bxb1 `attB`), epigenetic/transcriptional editing (CRISPRi/CRISPRa), RNA base editing (ADAR), unified & batch target strategy triage, dual MIT/CFD local **and genome-scale seed-indexed** off-target candidate scanning, diploid mosaicism & multiplex modeling, bench oligo/RNA/primer design, and evidence-scope auditing**.
 
 **Interactive Web Explorer (GitHub Pages, zero runtime dependencies):** [https://dylanstechmann.github.io/base-editing-hub/](https://dylanstechmann.github.io/base-editing-hub/) · or serve locally via `python3 -m http.server 8791 --bind 127.0.0.1 --directory docs`.
 
@@ -16,16 +16,28 @@ This is a personal hobby and learning project developed with substantial AI codi
 
 | Directory / File | Purpose |
 |---|---|
-| [`docs/index.html`](docs/index.html) | Zero-dependency interactive web workbench (5 tabs: GRCh38 + IRGSP-1.0 Sequence & Editor Workbench with `+/-` coding-strand translation, `OPTI-CGBE` motif rules, AYBEv3 `A>C`/`A>T` product profiles and RNA:DNA/DNA:DNA Tm badges, De Novo Knockout Scanner (`iSTOP` + splice-KO), `epegRNA` + silent PAM/MMR helpers, paired-flap `twinPE` / Bxb1 `attB` designer, ADAR `A–G` bystander shielding, live Unified Strategy Triage, MIT off-target scoring & CSV/JSON exports; Cargo/Tissue Delivery Comparator & Modality Matrix; Delivery / 100-Cell Mosaicism & Multiplex Graft Simulator; 23+13 Study Evidence Catalog with 18 direct Full-Text Review links to 16 distinct reviews & CSV export; and Sibling Applications + 26-Locus Panel + Batch Multi-Target Triage Runner) with automated Python↔JS parity ([`docs/engine.js`](docs/engine.js)); Tab 1 also carries the bench-ready oligo/RNA/primer order panel (IDT/Twist CSV, TSV, JSON, CLI) |
+| [`docs/index.html`](docs/index.html) | Zero-dependency interactive web workbench (5 tabs: GRCh38 + IRGSP-1.0 Sequence & Editor Workbench with `+/-` coding-strand translation, `OPTI-CGBE` motif rules, AYBEv3 `A>C`/`A>T` product profiles and RNA:DNA/DNA:DNA Tm badges, De Novo Knockout Scanner (`iSTOP` + splice-KO), `epegRNA` + silent PAM/MMR helpers, paired-flap `twinPE` / Bxb1 `attB` designer, ADAR `A–G` bystander shielding, live Unified Strategy Triage, MIT/CFD off-target scoring & CSV/JSON exports; Cargo/Tissue Delivery Comparator & Modality Matrix; Delivery / 100-Cell Mosaicism & Multiplex Graft Simulator; 23+13 Study Evidence Catalog with 18 direct Full-Text Review links to 16 distinct reviews & CSV export; and Sibling Applications + 26-Locus Panel + Batch Multi-Target Triage Runner) with automated Python↔JS parity ([`docs/engine.js`](docs/engine.js)); Tab 1 also carries the bench-ready oligo/RNA/primer order panel (IDT/Twist CSV, TSV, JSON, CLI) |
 | [`reference/`](reference/) | Field-level guides: [editing modalities & delivery platforms](reference/editing-modalities.md) (CBE, ABE, prime, CRISPRi/a, ADAR RNA, LNP/AAV/eVLP), [sequence mechanics](reference/window-pam-bystanders.md) (PAMs, editing windows, bystanders, off-targets, cell denominators), and [correction-direction scope](reference/correction-scope.md) |
 | [`applications/`](applications/) | Cross-repository application guides connecting base/CRISPR/RNA editing to sibling projects: [iris color change](applications/iris-color-change.md), [balding & hair follicles](applications/balding-and-hair-follicles.md), [regenerative medicine & aging](applications/regenerative-medicine-and-aging.md), [artificial wombs & IVF](applications/artificial-wombs-and-ivf.md), and [crops & controlled habitats](applications/crops-and-habitats.md) |
 | [`case-studies/`](case-studies/README.md) | Sixteen open-access full-text literature reviews (18 catalog review links) (`CBE/ABE/Prime`, `CBE fidelity`, `ABE8e-Y149V`, `epegRNAs` Nelson 2022, `PE4/PE5/PEmax` Chen 2021, `OPTI-CGBE` Yuan 2021, `twinPE/Bxb1` Anzalone 2022, `multiplex T-cell BE` Webber 2019, `eVLPs` Banskota 2022, `COL7A1`, `KCNJ13`, `LMNA` progeria, `PCSK9` macaques, `CAR-T PIK3CD`, `eePASSIGE/eeBxb1` Pandey 2024, `ABE8e` Richter 2020) |
 | [`EDITOR_PRECISION_FUNCTION_COMPARISON.md`](EDITOR_PRECISION_FUNCTION_COMPARISON.md) & [`CORRECTION_SCOPE.md`](CORRECTION_SCOPE.md) | Precision-vs-function readout comparison and legacy byte-pinned scope file retained for `settlement-006` digest verification (see [`reference/correction-scope.md`](reference/correction-scope.md) for the updated hub guide) |
 | [`data/`](data/) | 26 verified Ensembl benchmark loci (24 human GRCh38 + 2 rice IRGSP-1.0 in [`data/loci.json`](data/loci.json) + [`data/loci_provenance.json`](data/loci_provenance.json), Ensembl release 116), 23 curated primary-study cards ([`data/studies.json`](data/studies.json)), 54 domain-linked observations ([`data/outcomes.json`](data/outcomes.json)), 13 Europe PMC additive modality studies ([`data/modalities_supplement.json`](data/modalities_supplement.json)) + 8 OA full-text provenance records ([`data/modalities_fulltext_provenance.json`](data/modalities_fulltext_provenance.json)), bundled vector/cloning profiles ([`data/oligo_vector_profiles.json`](data/oligo_vector_profiles.json)), plant errata addendum, and 20 SHA-256 Europe PMC provenance receipts |
-| [`src/baseevidence/`](src/baseevidence/) & [`tests/`](tests/) | Pure-stdlib Python 3.11+ CLI for base/prime/ADAR/CRISPRi sequence analysis, local off-target mismatch scans, diploid mosaicism modeling, cell-denominator auditing, receipt verification, web-bundle compilation, and portfolio settlement/perturbation artifacts |
+| [`src/baseevidence/`](src/baseevidence/) & [`tests/`](tests/) | Pure-stdlib Python 3.11+ CLI for base/prime/ADAR/CRISPRi sequence analysis, local and streaming seed-indexed off-target candidate scans, diploid mosaicism modeling, cell-denominator auditing, receipt verification, web-bundle compilation, and portfolio settlement/perturbation artifacts |
 | [`NEIGHBORS.md`](NEIGHBORS.md) | Map of how sibling repositories in the workspace link to this hub |
 
 ---
+
+## Genome-Scale Candidate Scan (CLI)
+
+`scan-offtargets --genome-fasta … --index-cache …` streams a plain or gzip FASTA
+in chunks, builds a deterministic SQLite index of PAM-adjacent spacer chunks on
+both strands, and recovers every site that has any exact chunk (pigeonhole-complete
+for `max_mismatches + 1` chunks). Hits are rescored with the same per-site scorer
+used by the local scan and can be scored with MIT, CFD, or both
+(`--score-model`). The oracle test compares the indexed result set field-for-field
+with brute-force scanning over the same bytes. The index remains in-silico: no
+chromatin/accessibility context, no bulges or indels, and no wet-lab,
+Cas-OFFinder-parity, or CHANGE-seq claim.
 
 ## Core Framework: Three Questions Kept Separate
 
@@ -94,8 +106,12 @@ basehub analyze-rna-adar --locus kcnj13-c158g-a --shield-bystanders
 basehub analyze-promoter --locus oca2-promoter-tss --mode crispri
 basehub analyze-promoter --locus ar-promoter-tss --mode crispri
 
-# Local Cas-dependent Off-Target Mismatch Scanner (Hsu et al. 2013 MIT score + window 4-8 A/C hazard flags)
+# Local Cas-dependent Off-Target Mismatch Scanner (Hsu et al. 2013 MIT + optional Doench et al. 2016 CFD scores; window 4-8 A/C hazard flags)
 basehub scan-offtargets --protospacer GCTCGATGCTGCTGCTGCTG --reference TTTGCTCGATGCTGCTGCTGCTGTGGCCC --pam NGG --max-mismatches 4
+
+# Genome-scale streaming FASTA seed-index candidate scan (both strands, SQLite cache; still in-silico)
+basehub scan-offtargets --protospacer GCTCGATGCTGCTGCTGCTG --genome-fasta genome.fa.gz \
+  --index-cache genome.offtarget.sqlite --build-index --pam NGG --max-mismatches 4 --score-model both
 
 # Diploid Allele-to-Cell Coverage & 100-Cell Tissue Mosaicism Simulator
 basehub simulate-mosaicism --delivery 0.35 --edit-prob 0.65 --purity 0.75 --ploidy 2
@@ -183,6 +199,6 @@ The committed catalog in [`data/studies.json`](data/studies.json) and [`data/out
 - **AYBEv3 transversion modeling.** `spcas9_aybe_v3` (`NGG`) and `spg_aybe_v3` (`NGN`, an architecture extrapolation) classify forward `A>C` / `A>T` and reverse `T>G` / `T>A`. Window positions 5–6 are annotated `A>G`-dominant with `A>C` / `A>T` minor; positions 7–8 are `A>C`-primary with `A>T` secondary and residual `A>G`; position 9 is a weak tail annotation. Context tiers, byproduct products, and SpG PAM-class weakness are **deterministic modeling priors**, not measured efficiencies: `aybe-tong-2023` has no open full text, so window, purity and indel values come from the abstract plus Addgene `AYBEv3` `#193967` architecture, never as primary facts. Prime editing stays rank 1 for the `HBB` `A>T` target.
 - **Duplex thermodynamics basis.** `thermo.py` implements the SantaLucia (1998) unified **DNA:DNA** nearest-neighbor model for twinPE 3′-flap overlap annealing and Sugimoto (1995) **RNA:DNA** parameters for pegRNA PBS binding to the nicked DNA flap, both with explicit salt conversion (`Na_eq_mM` is reported on every result). Using a DNA:DNA Tm for a PBS sequence **overestimates it by roughly 5 °C**, so the two values are reported as separate fields with separate guards: PBS warns outside 32–58 °C (preferred 35–42 °C), while normal 20–38 nt overlaps are warned below 50 °C or above 85 °C.
 - **Vector profiles and provenance.** [`data/oligo_vector_profiles.json`](data/oligo_vector_profiles.json) carries per-vector accessions (`#132777`, `#174038`, pX459, lentiCRISPR v2), access dates, enzyme offsets, overhang pairs, scaffold split and phosphorylation rules; the designer refuses unknown profiles rather than inventing constants. Addgene `#132777` and `#174038` **full-sequence downloads are login-gated**: sequences were cross-checked against public plasmid pages, public SnapGene map/sequence data and published cloning protocols, with NEB BsaI/BbsI/BsmBI pages used for cut/overhang geometry. `AAVS1` has an internal `BsaI` site in one route, so that route reports a validation failure rather than silently ordering an incompatible insert — `CCR5` `twinPE` is the working paired-flap benchmark.
-- **In-silico boundaries.** Nothing here is a wet-lab protocol, a genome-wide off-target assay, or clinical guidance. Guide orders, Tm values, product profiles, mosaicism/translocation simulations and delivery comparisons are modeling outputs; primary-literature denominators remain as reported by their sources.
+- **In-silico boundaries.** Nothing here is a wet-lab protocol, a genome-wide off-target assay, or clinical guidance. The `--genome-fasta` mode is a seed-index **candidate** scan (MIT/CFD sequence scores, both strands, no chromatin context) and is not Cas-OFFinder parity or CHANGE-seq validation. Guide orders, Tm values, product profiles, mosaicism/translocation simulations and delivery comparisons are modeling outputs; primary-literature denominators remain as reported by their sources.
 
 See [`case-studies/README.md`](case-studies/README.md) for all sixteen full-text reviews, [`METHODS.md`](METHODS.md) for reproducibility and receipt verification rules, [`REPORT.md`](REPORT.md) for the original software release notes, and [`NEXT.md`](NEXT.md) for recorded open tranches and access boundaries.

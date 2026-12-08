@@ -2,7 +2,7 @@
 
 How CRISPR base editors locate a target nucleotide in double-stranded DNA, why neighboring bases get co-edited, and how sequence-level analysis connects to cell-level outcome accounting.
 
-This reference pairs directly with the `basehub analyze-site`, `basehub analyze-prime`, `basehub scan-offtargets`, `basehub recommend-strategy`, `basehub batch-analyze`, and `baseevidence audit-count-coverage` CLI commands.
+This reference pairs directly with the `basehub analyze-site`, `basehub analyze-prime`, `basehub scan-offtargets` (local or genome-indexed), `basehub recommend-strategy`, `basehub batch-analyze`, and `baseevidence audit-count-coverage` CLI commands.
 
 ---
 
@@ -73,7 +73,9 @@ Any other editable base of the same chemistry (`C` for CBE, `A` for ABE) sitting
 Evaluating editing precision requires separating four distinct unintended-edit classes:
 
 1. **On-target bystanders & indels** — unwanted edits within or adjacent to the intended protospacer.
-2. **Cas-dependent DNA off-targets** — editing at genomic loci with 1–5 mismatches to the spacer sequence. `basehub scan-offtargets` scores PAM-matched local hits with Hsu et al. (*Nat Biotechnol* 2013) MIT position weights (`mit_score` + guide-level `local_specificity_score`) and flags whether each off-target site carries editable `A`/`C` nucleotides inside canonical window positions `4–8` (explicitly bounded to supplied references — not a replacement for genome-wide Cas-OFFinder or CHANGE-seq).
+2. **Cas-dependent DNA off-targets** — editing at genomic loci with 1–5 mismatches to the spacer sequence. `basehub scan-offtargets` scores PAM-matched local hits with Hsu et al. (*Nat Biotechnol* 2013) MIT position weights (`mit_score` + guide-level `local_specificity_score`) and flags whether each off-target site carries editable `A`/`C` nucleotides inside canonical window positions `4–8`. Optional `--score-model cfd|both` adds Doench et al. (*Nat Biotechnol* 2016) CFD percent-active penalties (Supplementary Table 19) times the final-two-base PAM activity; the `cfd_score` uses the same 5'→3' position indexing and is not defined for bulges/indels.
+
+   The browser panel still scans only curated windows / pasted DNA. The CLI can instead stream a whole FASTA (plain or gzip) through `--genome-fasta … --index-cache …`: a deterministic SQLite index of PAM-adjacent chunks on both strands recovers every site with at least one exact chunk, then the same per-site scorer is applied. That is a genome-scale **candidate** scan with `scope: "indexed_reference_genome_scan"`, verified against brute force by an oracle test. It still lacks chromatin context, bulges/indels, and Cas-independent deamination; it is neither Cas-OFFinder parity nor a CHANGE-seq substitute.
 3. **Cas-independent DNA off-targets** — stochastic deamination of transient ssDNA across the genome (transcription bubbles, replication forks), measured by unbiased assays such as GOTI or whole-genome sequencing of clones.
 4. **RNA off-targets** — transcriptome-wide `C→U` or `A→I` deamination by the deaminase domain, independent of guide targeting (Grünewald et al., *Nature* 2019).
 

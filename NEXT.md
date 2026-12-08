@@ -128,6 +128,28 @@ optional metadata. Missing numerical values can be represented with JSON null.
 - All software checks and in-silico analyses remain strictly distinct from
   wet-lab validation, genome-wide off-target assays, or clinical protocols.
 
+### Genome-scale off-target candidate scan — 2026-12-08 (wave/genome-offtarget-2026-12-08)
+
+- Added `src/baseevidence/offtarget_index.py`: streaming plain/gzip FASTA reader,
+  deterministic both-strand PAM-adjacent chunk index in SQLite, chunk-boundary
+  overlap, source/index SHA-256 digests, record/strand/forward-coordinate
+  mapping, and candidate instrumentation.
+- Added `scan_indexed_reference` with `scope:
+  "indexed_reference_genome_scan"` and a pinned Doench et al. (2016) CFD table;
+  `scan_offtargets` now shares the per-site scorer and accepts
+  `score_model="mit"|"cfd"|"both"` while the default local bytes/scope stay
+  unchanged.
+- Oracle test compares the indexed result set field-for-field with brute-force
+  scanning over identical deterministic multi-Mb bytes, plus gzip, multi-record,
+  block-boundary, both-strand coordinates, deterministic reload digest, and
+  seed-loss checks. Python↔JS parity covers the CFD/`score_model` mirror; the
+  browser states that genome mode is CLI-only.
+- Still open/honest limits: no chromatin or accessibility context, no
+  bulge/indel modeling, no Cas-independent deamination, not Cas-OFFinder parity,
+  not CHANGE-seq, no wet-lab validation, and no whole human genome is committed
+  (short pinned fixture only). Large-genome short-seed candidate volume is the
+  known scaling pressure.
+
 ## Phase 9 execution record
 
 ### Scope Decision Record (2026-12-06; condensed after the v0.7.0 release)

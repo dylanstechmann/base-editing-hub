@@ -794,6 +794,7 @@ function runOfftargetScan() {
   const spacer = document.getElementById("ot-spacer-input").value.trim();
   const pam = document.getElementById("ot-pam-input").value.trim() || "NGG";
   const maxMm = Number(document.getElementById("ot-mm-input").value);
+  const scoreModel = document.getElementById("ot-score-model").value || "mit";
   const customRef = document.getElementById("ot-custom-ref").value.trim();
   if (!spacer) {
     out.append(el("p", { className: "muted-note", textContent: "Select a candidate guide or paste a 18–25 nt protospacer." }));
@@ -803,16 +804,20 @@ function runOfftargetScan() {
     const refs = {};
     for (const loc of STATE.bundle.loci) refs[loc.id] = loc.starting_sequence;
     if (customRef) refs.custom_reference = customRef;
-    const res = scanOfftargets({ protospacer: spacer, references: refs, pam, maxMismatches: maxMm });
-    out.append(
-      el("div", { className: "summary-strip", style: "margin-bottom: 8px;" }, [
-        el("span", { textContent: `Local Specificity: ${res.summary.local_specificity_score.toFixed(1)}/100` }),
-        el("span", { textContent: `Hits: ${res.hits.length} across ${Object.keys(refs).length} window(s)` }),
-        el("span", {
-          textContent: `Off-target Win 4–8: ${res.summary.offtarget_hits_with_window_a} A / ${res.summary.offtarget_hits_with_window_c} C`,
-        }),
-      ])
+    const res = scanOfftargets({ protospacer: spacer, references: refs, pam, maxMismatches: maxMm, scoreModel });
+    const summarySpans = [
+      el("span", { textContent: `Local Specificity: ${res.summary.local_specificity_score.toFixed(1)}/100` }),
+    ];
+    if (res.summary.cfd_specificity_score !== undefined) {
+      summarySpans.push(el("span", { textContent: `CFD Specificity: ${res.summary.cfd_specificity_score.toFixed(1)}/100` }));
+    }
+    summarySpans.push(
+      el("span", { textContent: `Hits: ${res.hits.length} across ${Object.keys(refs).length} window(s)` }),
+      el("span", {
+        textContent: `Off-target Win 4–8: ${res.summary.offtarget_hits_with_window_a} A / ${res.summary.offtarget_hits_with_window_c} C`,
+      })
     );
+    out.append(el("div", { className: "summary-strip", style: "margin-bottom: 8px;" }, summarySpans));
     for (const hit of res.hits.slice(0, 20)) {
       const winFlags = [hit.window_4_8_has_a ? "A" : null, hit.window_4_8_has_c ? "C" : null].filter(Boolean).join("+") || "none";
       out.append(
@@ -821,7 +826,7 @@ function runOfftargetScan() {
             el("strong", { textContent: `${hit.reference} (${hit.strand} ${hit.forward_span[0]}..${hit.forward_span[1]})` }),
             el("span", {
               className: `badge ${hit.risk_tier === "high_risk_seed_match" ? "warn" : hit.risk_tier === "exact_match" ? "" : "prime"}`,
-              textContent: `${hit.risk_tier} (${hit.total_mismatches} MM, ${hit.seed_mismatches} seed, MIT ${hit.mit_score.toFixed(3)})`,
+              textContent: `${hit.risk_tier} (${hit.total_mismatches} MM, ${hit.seed_mismatches} seed, MIT ${hit.mit_score.toFixed(3)}${hit.cfd_score !== undefined ? `, CFD ${hit.cfd_score.toFixed(3)}` : ""})`,
             }),
           ]),
           el("code", { textContent: `${hit.alignment_vs_spacer} [${hit.pam}] · Win 4–8: ${winFlags}` }),
