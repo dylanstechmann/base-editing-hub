@@ -1,5 +1,6 @@
 import copy
 import csv
+import hashlib
 import io
 import json
 import tempfile
@@ -14,10 +15,13 @@ from baseevidence.oligo_design import (
     _validate_extension,
     _validate_spacer,
     calculate_duplex_tm_c,
+    canonical_sequence,
     design_amplicon_primers,
     design_guide_oligos,
     format_oligo_order_csv,
     load_vector_profiles,
+    scan_enzyme_sites,
+    verify_vector_sequence,
 )
 from baseevidence.site_analysis import get_locus, reverse_complement
 
@@ -47,7 +51,7 @@ def _design(guide_type="sgRNA", locus=None, vector="pU6-pegRNA-GG-acceptor", **k
 class VectorProfileChecks(unittest.TestCase):
     def test_schema_accessions_and_login_gate(self):
         profiles = load_vector_profiles()
-        self.assertEqual(profiles["schema_id"], "baseevidence-oligo-vector-profiles/1")
+        self.assertEqual(profiles["schema_id"], "baseevidence-oligo-vector-profiles/2")
         self.assertTrue(profiles["in_silico_only"])
         self.assertIn("login", profiles["access_note"].lower())
         ids = {vector["addgene_id"] for vector in profiles["vectors"].values()}
@@ -87,6 +91,55 @@ class VectorProfileChecks(unittest.TestCase):
                 target_position=HBB["position"], alt=HBB["target_alt"],
             )
 
+    def test_access_note_accepts_portal_without_login(self):
+        profiles = load_vector_profiles()
+        profiles["access_note"] = "Sequence bytes come from the public Addgene Developers Portal."
+        profiles.pop("_path", None)
+        profiles.pop("_sha256", None)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "profiles.json"
+            path.write_text(json.dumps(profiles))
+            loaded = load_vector_profiles(path)
+        self.assertIn("portal", loaded["access_note"].lower())
+
+    def test_site_table_count_cut_and_range_fail_closed(self):
+        profiles = load_vector_profiles()
+        name = "pU6-pegRNA-GG-acceptor"
+
+        extra = copy.deepcopy(profiles)
+        extra["vectors"][name]["bsai_sites_1based"].append(
+            {"recognition": "GGTCTC", "start": 2000, "top_cut": 2006, "bottom_cut": 2010})
+        extra.pop("_path", None)
+        extra.pop("_sha256", None)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "profiles.json"
+            path.write_text(json.dumps(extra))
+            with self.assertRaisesRegex(ValueError, name):
+                load_vector_profiles(path)
+
+        out_of_range = copy.deepcopy(profiles)
+        out_of_range["vectors"][name]["bsai_sites_1based"].append(
+            {"recognition": "GGTCTC", "start": 9999, "top_cut": 10005, "bottom_cut": 10009})
+        out_of_range["vectors"][name]["bsai_site_count"] = 3
+        out_of_range["vectors"][name]["extra_bsai_sites"] = True
+        out_of_range.pop("_path", None)
+        out_of_range.pop("_sha256", None)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "profiles.json"
+            path.write_text(json.dumps(out_of_range))
+            with self.assertRaisesRegex(ValueError, "outside"):
+                load_vector_profiles(path)
+
+        bad_cut = copy.deepcopy(profiles)
+        bad_cut["vectors"][name]["bsai_sites_1based"][1]["top_cut"] = 1300
+        bad_cut.pop("_path", None)
+        bad_cut.pop("_sha256", None)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "profiles.json"
+            path.write_text(json.dumps(bad_cut))
+            with self.assertRaisesRegex(ValueError, "top_cut"):
+                load_vector_profiles(path)
+
     def test_missing_extension_overhang_rejected(self):
         profiles = load_vector_profiles()
         broken = copy.deepcopy(profiles)
@@ -98,6 +151,71 @@ class VectorProfileChecks(unittest.TestCase):
             path.write_text(json.dumps(broken))
             with self.assertRaises(ValueError):
                 load_vector_profiles(path)
+
+
+class SequenceVerificationChecks(unittest.TestCase):
+    @staticmethod
+    def _profile(rotation=0, digest=None):
+        sequence = "A" * 20 + "GGTCTC" + "A" * 54
+        vector = {
+            "addgene_id": "999999",
+            "size_bp": len(sequence),
+            "cloning_enzyme": "BsaI",
+            "bsai_sites_1based": [
+                {"recognition": "GGTCTC", "start": 21, "top_cut": 27, "bottom_cut": 31},
+            ],
+            "bsai_site_count": 1,
+            "extra_bsai_sites": False,
+            "depositor_to_map_rotation_bp": rotation,
+            "sequence_canonical_sha256": digest,
+        }
+        return sequence, {"vectors": {"synthetic-vector": vector}}
+
+    def test_canonical_sequence_strips_headers_and_whitespace(self):
+        self.assertEqual(canonical_sequence(">pUC19 test\nACGT acgt\nAACC\n"), "ACGTACGTAACC")
+        self.assertEqual(canonical_sequence("  acgt\n"), "ACGT")
+        genbank = "LOCUS       pX 8 bp DNA\nORIGIN\n        1 acgtacgt\n//\n"
+        self.assertEqual(canonical_sequence(genbank), "ACGTACGT")
+
+    def test_canonical_sequence_rotation_is_circular_origin_shift(self):
+        self.assertEqual(canonical_sequence("ACGTAA", 2), "AAACGT")
+        self.assertEqual(canonical_sequence("ACGTAA", 8), "AAACGT")
+        self.assertEqual(canonical_sequence("ACGTAA", 0), "ACGTAA")
+
+    def test_canonical_sequence_rejects_non_acgt(self):
+        with self.assertRaisesRegex(ValueError, "N"):
+            canonical_sequence("ACGTACGTN")
+
+    def test_scan_enzyme_sites_finds_both_orientations(self):
+        self.assertEqual(scan_enzyme_sites("GGTCTCAAAGAGACC", "GGTCTC"), [1, 10])
+        self.assertEqual(scan_enzyme_sites("AAAA", "GGTCTC"), [])
+
+    def test_verify_match_pending_and_rotation(self):
+        sequence, profiles = self._profile()
+        pending = verify_vector_sequence(profiles, "synthetic-vector", sequence)
+        self.assertEqual(pending["digest_state"], "pending")
+        self.assertEqual(pending["sites"], [21])
+        self.assertEqual(pending["size_bp"], len(sequence))
+
+        digest = hashlib.sha256(sequence.encode()).hexdigest()
+        _, profiles = self._profile(digest=digest)
+        matched = verify_vector_sequence(profiles, "synthetic-vector", sequence)
+        self.assertEqual(matched["digest_state"], "match")
+        self.assertEqual(matched["sha256"], digest)
+
+        _, rotated_profiles = self._profile(rotation=2, digest=digest)
+        depositor_frame = sequence[2:] + sequence[:2]
+        self.assertEqual(verify_vector_sequence(rotated_profiles, "999999", depositor_frame)["sites"], [21])
+
+    def test_verify_digest_and_site_mismatch(self):
+        sequence, profiles = self._profile(digest="0" * 64)
+        with self.assertRaisesRegex(ValueError, "SHA-256"):
+            verify_vector_sequence(profiles, "synthetic-vector", sequence)
+        _, profiles = self._profile()
+        with self.assertRaisesRegex(ValueError, "sites"):
+            verify_vector_sequence(profiles, "synthetic-vector", "A" * len(sequence))
+        with self.assertRaisesRegex(ValueError, "length"):
+            verify_vector_sequence(profiles, "synthetic-vector", sequence + "AAAA")
 
 
 class ThermoChecks(unittest.TestCase):
@@ -389,6 +507,25 @@ class CsvChecks(unittest.TestCase):
 
 
 class CliChecks(unittest.TestCase):
+    def test_verify_vector_sequence_cli(self):
+        gbk = Path(__file__).resolve().parents[1] / "data/datasets/addgene_132777/raw/132777.gbk"
+        stdout = io.StringIO()
+        with redirect_stdout(stdout):
+            self.assertEqual(main(["verify-vector-sequence", "--vector", "132777", "--seq", str(gbk)]), 0)
+        report = json.loads(stdout.getvalue())
+        self.assertEqual(report["digest_state"], "match")
+        self.assertEqual(report["sites"], [496, 1309])
+
+        raw = gbk.read_text(encoding="utf-8")
+        mutated = raw.replace("ctccctatca", "gtccctatca", 1)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "mutated.gbk"
+            path.write_text(mutated)
+            stdout = io.StringIO()
+            with redirect_stdout(stdout):
+                self.assertEqual(main(["verify-vector-sequence", "--vector", "132777", "--seq", str(path)]), 1)
+            self.assertEqual(json.loads(stdout.getvalue())["status"], "error")
+
     def test_json_and_csv_export_and_append_only(self):
         with tempfile.TemporaryDirectory() as tmp:
             json_path = Path(tmp) / "design.json"

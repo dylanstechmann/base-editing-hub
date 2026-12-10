@@ -515,7 +515,7 @@ process.stdout.write(JSON.stringify(out));
                          hashlib.sha256(PROFILE_PATH.read_bytes()).hexdigest())
         self.assertEqual(bundle["counts"]["oligo_vector_profiles"], len(source["vectors"]))
         js = self._run_js({"v": {"fn": "validateVectorProfiles", "args": bundle["oligo_vector_profiles"]}})
-        self.assertEqual(js["v"]["schema_id"], "baseevidence-oligo-vector-profiles/1")
+        self.assertEqual(js["v"]["schema_id"], "baseevidence-oligo-vector-profiles/2")
 
     def test_panel_26_and_registry(self):
         bundle = json.loads(BUNDLE_PATH.read_text(encoding="utf-8"))

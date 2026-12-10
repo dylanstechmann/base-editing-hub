@@ -74,7 +74,7 @@ class PagedForceChecks(unittest.TestCase):
 
 class UrlForceChecks(unittest.TestCase):
     def fake_fetch(self):
-        def fetch(name, source_url, out, *, filename=None, timeout=60):
+        def fetch(name, source_url, out, *, filename=None, timeout=60, headers=None, expected_sha256=None, now=None):
             raw = Path(out) / "raw" / (filename or source_url.rstrip("/").rsplit("/", 1)[-1])
             receipt_path = Path(out) / f"receipt-{name}.json"
             if receipt_path.exists() or raw.exists():

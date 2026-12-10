@@ -125,9 +125,12 @@ primers, with a deterministic in-silico ligation record and vector/enzyme route.
   `pbs_tm_c` and `overlap_tm_c` are reported separately with `Na_eq_mM`, ΔG37
   and GC. Salt conversion defaults are `Na 50 mM`, `Mg 1.5 mM`, `K/Tris/dNTP 0`.
 - **Vector profiles are checked, not assumed.** Addgene `#132777` / `#174038`
-  full sequences are login-gated; `data/oligo_vector_profiles.json` records the
-  access dates and public-map/NEB-verified overhang pairs (`GGTG` vector-left,
-  `TTTT` or `CGCG` vector-right), scaffold split and phosphorylation rules.
+  full sequences were downloaded through a free logged-in account and verified
+  against pinned digests and BsaI cut sites on 2026-12-10
+  ([runbook](../docs/ADDGENE_ACCESS.md)); anonymous access is still gated.
+  `data/oligo_vector_profiles.json` records the access dates and verified
+  overhang pairs (`GGTG` vector-left, `TTTT` or `CGCG` vector-right), scaffold
+  split and phosphorylation rules.
   Internal BsaI/BbsI/BsmBI sites and Pol III `TTTT` runs invalidate a design —
   the AAVS1 benchmark fails one twinPE route for exactly that reason, and CCR5
   is the working paired-flap benchmark.

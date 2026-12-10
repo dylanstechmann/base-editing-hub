@@ -76,9 +76,12 @@ See [`../applications/`](../applications/) for domain-specific analyses linking 
   string. Every guide design carries its own in-silico ligation reconstruction
   and vector/enzyme route from
   [`data/oligo_vector_profiles.json`](../data/oligo_vector_profiles.json).
-  Addgene `#132777` / `#174038` full sequences are login-gated, so junctions
-  are checked against public maps, published protocols and NEB enzyme geometry;
-  an internal BsaI site in the AAVS1 window blocks one twinPE route by design.
+  Addgene `#132777` / `#174038` full sequences were downloaded through a free
+  logged-in account and verified against pinned digests and BsaI cut sites on
+  2026-12-10 ([runbook](../docs/ADDGENE_ACCESS.md)); junctions are also checked
+  against public maps, published protocols and NEB enzyme geometry, and
+  anonymous download remains login-gated. An internal BsaI site in the AAVS1
+  window blocks one twinPE route by design.
 - **Two different duplex chemistries.** pegRNA PBS binding to the nicked DNA
   flap is **RNA:DNA (Sugimoto 1995)**; twinPE 3′-flap overlap annealing is
   **DNA:DNA (SantaLucia 1998)**. A DNA:DNA Tm for PBS overestimates it by about

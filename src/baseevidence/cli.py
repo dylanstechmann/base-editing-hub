@@ -28,7 +28,13 @@ from baseevidence.knockout import scan_knockout_targets
 from baseevidence.mosaicism import simulate_mosaicism
 from baseevidence.multiplex import simulate_multiplex
 from baseevidence.offtarget_scanner import load_fasta, scan_indexed_reference, scan_offtargets
-from baseevidence.oligo_design import design_amplicon_primers, design_guide_oligos, format_oligo_order_csv
+from baseevidence.oligo_design import (
+    design_amplicon_primers,
+    design_guide_oligos,
+    format_oligo_order_csv,
+    load_vector_profiles,
+    verify_vector_sequence,
+)
 from baseevidence.outcomes import DESIGNS, DOMAINS, HIERARCHIES, SIGNAL_ROLES, STATUSES, domain_rollup, outcome_report
 from baseevidence.perturbation_request_pack import check_perturbation_pack, emit_perturbation_pack
 from baseevidence.plant_addendum import audit_plant_addendum, export_desk_receipt
@@ -367,6 +373,11 @@ def main(argv=None):
     fetch_url.add_argument("--out", required=True, help="Destination dataset directory (must not already contain a receipt)")
     fetch_url.add_argument("--filename", default=None, help="Retained file name below raw/; defaults to the URL basename")
     fetch_url.add_argument("--timeout", type=float, default=60, help="Request timeout seconds (default: 60)")
+    fetch_url.add_argument("--header", action="append", default=None,
+                           help="Extra request header 'Name: Value'; repeatable (Authorization is stripped on cross-origin redirects)")
+    fetch_url.add_argument("--expected-sha256", default=None,
+                           help="Fail unless the retrieved bytes hash to this lowercase SHA-256")
+    fetch_url.add_argument("--now", default=None, help="Override retrieved_utc ISO timestamp")
     fetch_url.add_argument("--force", action="store_true", help="Remove the existing receipt and derived raw file first")
     fetch_behive = actions.add_parser("fetch-be-datahive", help="Retrieve the fixed BE-dataHIVE stride sample; retains raw pages and canonical rows")
     fetch_behive.add_argument("--out", required=True, help="Destination dataset directory (writes receipt-be-datahive.json, rows.jsonl, raw/pages.jsonl.gz)")
@@ -540,6 +551,11 @@ def main(argv=None):
     design.add_argument("--coding-strand", choices=("+", "-"), default=None)
     design.add_argument("--csv-out", default=None, help="Canonical CRLF order CSV (append-only)")
     design.add_argument("--out", default=None, help="JSON output file (append-only)")
+    verify_seq = actions.add_parser(
+        "verify-vector-sequence",
+        help="Check a fetched vector sequence against pinned BsaI sites and the canonical digest")
+    verify_seq.add_argument("--vector", required=True, help="Vector profile key or Addgene ID")
+    verify_seq.add_argument("--seq", required=True, help="FASTA/GenBank/plain sequence file")
     args = parser.parse_args(argv)
     if args.command == "audit-coverage" and args.input is not None:
         if args.out is None:
@@ -1108,6 +1124,16 @@ def main(argv=None):
                     repos = ", ".join(item.get("sibling_repos", []))
                     print(f"{item['id']:22s} chr{item['chromosome']}:{item['target_genomic_pos']:<10d} [{item['default_mode']:13s}] {item['label']} ({repos})")
             return 0
+        if args.command == "verify-vector-sequence":
+            try:
+                profiles = load_vector_profiles()
+                sequence_text = Path(args.seq).read_text(encoding="utf-8")
+                result = verify_vector_sequence(profiles, args.vector, sequence_text)
+            except (ValueError, OSError) as error:
+                print(json.dumps({"status": "error", "error": str(error)}, indent=2, sort_keys=True))
+                return 1
+            print(json.dumps(result, indent=2, sort_keys=True, allow_nan=False))
+            return 0
         if args.command == "build-web-bundle":
             if args.check:
                 res = check_web_bundle(args.out)
@@ -1171,7 +1197,9 @@ def main(argv=None):
             out = Path(args.out)
             if args.force:
                 _remove_stale(_url_artifact_paths(out, args.name, args.source_url, args.filename))
-            receipt = fetch_url_dataset(args.name, args.source_url, out, filename=args.filename, timeout=args.timeout)
+            receipt = fetch_url_dataset(args.name, args.source_url, out, filename=args.filename,
+                                        timeout=args.timeout, headers=args.header,
+                                        expected_sha256=args.expected_sha256, now=args.now)
             print(json.dumps(receipt, indent=2, allow_nan=False))
             return 0
         if args.command == "benchmark-behive":

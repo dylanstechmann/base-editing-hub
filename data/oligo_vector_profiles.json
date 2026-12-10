@@ -1,5 +1,5 @@
 {
-  "schema_id": "baseevidence-oligo-vector-profiles/1",
+  "schema_id": "baseevidence-oligo-vector-profiles/2",
   "access_date": "2026-12-06",
   "access_note": "Addgene full-sequence download and copy are login-gated. Profiles were verified against public Addgene plasmid pages, public SnapGene media map assets, the verified 174038 construct junction sequence, and depositor/published cloning protocols. No Addgene login was used; the vendor ORIGIN/login route remains the fallback if a sequence discrepancy appears.",
   "in_silico_only": true,
@@ -110,12 +110,24 @@
       "extension_bottom_overhang_5to3": "AAAA",
       "use": "sgRNA, pegRNA, epegRNA, twinPE pegRNA, and PE3 nick-guide vector",
       "source": "https://www.addgene.org/132777/",
-      "sequence_source": "public SnapGene media JSON /browse/sequence/364379/",
+      "sequence_source": "https://www.addgene.org/132777/sequences/",
+      "sequence_source_history": [
+        "https://www.snapgene.com/browse/sequence/364379"
+      ],
+      "sequence_source_note": "Downloaded 2026-12-10 from the logged-in Addgene sequence page (SnapGene server GenBank export); the superseded URL is retained in sequence_source_history.",
+      "sequence_frame": "depositor_genbank_rotated_to_map",
+      "sequence_topology": "circular",
+      "sequence_canonical_format": "uppercase_acgt_map_frame_no_header",
+      "sequence_canonical_sha256": "7f9a9609d9b2a4f83fa1285db224b7750d61ab4069cbf07e9fe104bd155704f6",
+      "sequence_access_date": "2026-12-10",
+      "sequence_verified_via": "addgene_web_login_download",
+      "depositor_to_map_rotation_bp": 0,
       "verified": "Two BsaI sites only; left overhang GGTG; right overhang TTTT.",
       "verified_sequence_sha256": "7f9a9609d9b2a4f83fa1285db224b7750d61ab4069cbf07e9fe104bd155704f6",
+      "verified_sequence_format": "snapgene_media_json",
       "left_junction_context_top": "GAAAGGACGAAA",
       "right_junction_context_top": "TTTTAAGCTTGG",
-      "depositor_coordinate_note": "Depositor comments place the two BsaI sites at positions 245 and 1070 in the deposited sequence frame, an approximately 245 bp offset from the public map frame recorded here."
+      "depositor_coordinate_note": "Depositor comments place the two BsaI top-strand CUT positions at 245 and 1070 in the depositor's original annotation frame; the public map frame is +245 ahead (map top_cut 490 and 1315, since 490-245=245 and 1315-1070=245). The 2026-12-10 Addgene sequence-page export is already in the public map frame (unrotated BsaI starts 496 and 1309), so depositor_to_map_rotation_bp is 0 for this file. Map starts are the cut shifted by the recognition strand: forward GGTCTC top_cut = start + 6; reverse GAGACC top_cut = start - 6. The canonical digest equals the historical verified_sequence_sha256."
     },
     "pU6-tevopreq1-GG-acceptor": {
       "addgene_id": "174038",
@@ -148,9 +160,22 @@
       "tevopreq1_junction": "GGTCTC|CGCG|CGTTCTATCTAGTTACGCGTTAAACCAACATAG",
       "use": "epegRNA and twinPE pegRNA with tevopreQ1 3prime motif",
       "source": "https://www.addgene.org/174038/",
-      "sequence_source": "public SnapGene media JSON /browse/sequence/404708/",
+      "sequence_source": "https://www.addgene.org/174038/sequences/",
+      "sequence_source_history": [
+        "https://www.snapgene.com/browse/sequence/404708"
+      ],
+      "sequence_source_note": "Downloaded 2026-12-10 from the logged-in Addgene sequence page (SnapGene server GenBank export); the superseded URL is retained in sequence_source_history.",
+      "sequence_frame": "depositor_genbank_rotated_to_map",
+      "sequence_topology": "circular",
+      "sequence_canonical_format": "uppercase_acgt_map_frame_no_header",
+      "sequence_canonical_sha256": "beb311d7d098a33c8e3f08ecf7a9528a2600fcd2c964b2c7562e0e478ebdd4d7",
+      "sequence_access_date": "2026-12-10",
+      "sequence_verified_via": "addgene_web_login_download",
+      "depositor_to_map_rotation_bp": 0,
+      "depositor_to_map_rotation_note": "The 2026-12-10 Addgene sequence-page export is already in the public map frame (unrotated BsaI starts 2129 and 2942), so no rotation is applied. The canonical digest equals the historical verified_sequence_sha256.",
       "verified": "Two BsaI sites only; inferred CGCG junction re-confirmed in the verified sequence; AAAA is not reused.",
       "verified_sequence_sha256": "beb311d7d098a33c8e3f08ecf7a9528a2600fcd2c964b2c7562e0e478ebdd4d7",
+      "verified_sequence_format": "snapgene_media_json",
       "left_junction_context_top": "GAAAGGACGAAA",
       "right_junction_context_top": "GTTCTATCTAGT"
     },

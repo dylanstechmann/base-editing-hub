@@ -407,12 +407,17 @@ rank 1 for the `HBB` `A>T` target.
 schema ID, accession, access date, enzyme offsets/sites, left/right overhang
 pairs, scaffold split, phosphorylation rules and source URLs. The designer
 loads and validates this document and **refuses unknown or inconsistent
-profiles instead of falling back to scattered constants**. Addgene `#132777`
-and `#174038` full-sequence downloads are **login-gated**; sequences and
-junction geometry were cross-checked against public plasmid pages, public
-SnapGene map/sequence data, published spacer/scaffold/extension protocols and
-NEB BsaI/BbsI/BsmBI cut geometry, with access dates recorded in the profile
-file. The verified left vector overhang is `GGTG` (reverse complement of the
+profiles instead of falling back to scattered constants**. The full sequences
+of Addgene `#132777` and `#174038` were downloaded through a logged-in free
+Addgene account on 2026-12-10, retained byte-for-byte under
+`data/datasets/addgene_<id>/raw/` with `url_file` receipts, and checked against
+the pinned SHA-256 digests and BsaI cut sites with `verify-vector-sequence`; the
+refresh steps are in [`docs/ADDGENE_ACCESS.md`](docs/ADDGENE_ACCESS.md). The
+earlier provenance (public plasmid pages, public SnapGene map/sequence assets,
+published spacer/scaffold/extension protocols and NEB BsaI/BbsI/BsmBI cut
+geometry) remains the basis of the pinned tables. Anonymous download is still
+login-gated, and pX459, lentiCRISPR v2 and pCMV-PE2 stay page/protocol-only.
+The verified left vector overhang is `GGTG` (reverse complement of the
 spacer `CACC`), and `#174038` reuses `CGCG` at the extension/vector-right
 junction instead of `AAAA`.
 

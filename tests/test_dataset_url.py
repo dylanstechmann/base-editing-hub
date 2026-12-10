@@ -7,9 +7,17 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
+from urllib.request import Request
 
 from baseevidence.cli import main
-from baseevidence.datasets import fetch_url_dataset, validate_dataset_receipt, verification_summary, verify_dataset_receipts
+from baseevidence.datasets import (
+    _AuthStripRedirectHandler,
+    _origin,
+    fetch_url_dataset,
+    validate_dataset_receipt,
+    verification_summary,
+    verify_dataset_receipts,
+)
 
 SOURCE = "https://example.test/release/chr21.fa.gz?download=1"
 PAYLOAD = b"\x1f\x8b\x08\x00" + b"real-ish gzip bytes\n" * 4096
@@ -42,9 +50,16 @@ class StreamResponse:
         return False
 
 
+def _patcher(response=None):
+    opener = mock.Mock()
+    opener.open = mock.Mock(return_value=response if response is not None else StreamResponse())
+    return mock.patch("baseevidence.datasets.build_opener", return_value=opener), opener
+
+
 class UrlFetcherChecks(unittest.TestCase):
     def fetch(self, out, **kwargs):
-        with mock.patch("baseevidence.datasets.urlopen", side_effect=lambda request, timeout=None: StreamResponse()) as opened:
+        patcher, opened = _patcher()
+        with patcher:
             receipt = fetch_url_dataset("chr21", SOURCE, out, **kwargs)
         return receipt, opened
 
@@ -52,8 +67,8 @@ class UrlFetcherChecks(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             out = Path(directory) / "grch38_chr21"
             receipt, opened = self.fetch(out)
-            self.assertEqual(opened.call_count, 1)
-            self.assertEqual(opened.call_args.kwargs["timeout"], 60)
+            self.assertEqual(opened.open.call_count, 1)
+            self.assertEqual(opened.open.call_args.kwargs["timeout"], 60)
             self.assertEqual(receipt["kind"], "dataset")
             self.assertEqual(receipt["fetch"], "url_file")
             self.assertEqual(receipt["queries"], [SOURCE])
@@ -70,7 +85,8 @@ class UrlFetcherChecks(unittest.TestCase):
     def test_custom_filename_and_content_length_echo(self):
         with tempfile.TemporaryDirectory() as directory:
             out = Path(directory) / "data"
-            with mock.patch("baseevidence.datasets.urlopen", side_effect=lambda request, timeout=None: StreamResponse(content_length=len(PAYLOAD))):
+            patcher, _ = _patcher(StreamResponse(content_length=len(PAYLOAD)))
+            with patcher:
                 receipt = fetch_url_dataset("chr21", SOURCE, out, filename="chr21.fa.gz")
             self.assertEqual(receipt["raw_path"], "raw/chr21.fa.gz")
             self.assertIn(f"Content-Length: {len(PAYLOAD)} bytes", receipt["limits"])
@@ -78,7 +94,8 @@ class UrlFetcherChecks(unittest.TestCase):
     def test_truncated_download_fails_and_leaves_no_artifact(self):
         with tempfile.TemporaryDirectory() as directory:
             out = Path(directory) / "data"
-            with mock.patch("baseevidence.datasets.urlopen", side_effect=lambda request, timeout=None: StreamResponse(content_length=len(PAYLOAD) + 10)):
+            patcher, _ = _patcher(StreamResponse(content_length=len(PAYLOAD) + 10))
+            with patcher:
                 with self.assertRaisesRegex(ValueError, "truncated"):
                     fetch_url_dataset("chr21", SOURCE, out)
             self.assertFalse((out / "raw" / "chr21.fa.gz").exists())
@@ -91,7 +108,8 @@ class UrlFetcherChecks(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             out = Path(directory) / "data"
             response = StreamResponse(final_url="http://mirror.example.test/chr21.fa.gz")
-            with mock.patch("baseevidence.datasets.urlopen", side_effect=lambda request, timeout=None: response):
+            patcher, _ = _patcher(response)
+            with patcher:
                 with self.assertRaisesRegex(ValueError, "non-HTTPS"):
                     fetch_url_dataset("chr21", SOURCE, out)
             self.assertFalse((out / "raw" / "chr21.fa.gz").exists())
@@ -100,7 +118,8 @@ class UrlFetcherChecks(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             out = Path(directory) / "data"
             final = "https://cdn.example.test/chr21.fa.gz"
-            with mock.patch("baseevidence.datasets.urlopen", side_effect=lambda request, timeout=None: StreamResponse(final_url=final)):
+            patcher, _ = _patcher(StreamResponse(final_url=final))
+            with patcher:
                 receipt = fetch_url_dataset("chr21", SOURCE, out)
             self.assertEqual(receipt["final_url"], final)
             self.assertEqual(receipt["source_url"], SOURCE)
@@ -110,7 +129,8 @@ class UrlFetcherChecks(unittest.TestCase):
     def test_same_url_redirect_records_no_final_url(self):
         with tempfile.TemporaryDirectory() as directory:
             out = Path(directory) / "data"
-            with mock.patch("baseevidence.datasets.urlopen", side_effect=lambda request, timeout=None: StreamResponse(final_url=SOURCE)):
+            patcher, _ = _patcher(StreamResponse(final_url=SOURCE))
+            with patcher:
                 receipt = fetch_url_dataset("chr21", SOURCE, out)
             self.assertNotIn("final_url", receipt)
 
@@ -118,9 +138,10 @@ class UrlFetcherChecks(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             out = Path(directory) / "data"
             source = "https://user:pa%40ss@example.test/release/chr21.fa.gz?download=1"
-            with mock.patch("baseevidence.datasets.urlopen", side_effect=lambda request, timeout=None: StreamResponse()) as opened:
+            patcher, opened = _patcher()
+            with patcher:
                 receipt = fetch_url_dataset("chr21", source, out)
-            request = opened.call_args.args[0]
+            request = opened.open.call_args.args[0]
             self.assertNotIn("@", request.full_url)
             self.assertEqual(request.full_url, "https://example.test/release/chr21.fa.gz?download=1")
             self.assertEqual(request.get_header("Authorization"),
@@ -165,7 +186,7 @@ class UrlFetcherChecks(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             out = Path(directory) / "data"
             self.fetch(out)
-            with mock.patch("baseevidence.datasets.urlopen", side_effect=AssertionError("no network")):
+            with mock.patch("baseevidence.datasets.build_opener", side_effect=AssertionError("no network")):
                 with self.assertRaisesRegex(ValueError, "append-only"):
                     fetch_url_dataset("chr21", SOURCE, out)
             (out / "raw" / "chr21.fa.gz").unlink()
@@ -177,31 +198,92 @@ class UrlFetcherChecks(unittest.TestCase):
             out = Path(directory) / "data"
             with self.assertRaisesRegex(ValueError, "HTTPS"):
                 fetch_url_dataset("x", "http://example.test/x.fa", out)
-            with mock.patch("baseevidence.datasets.urlopen", side_effect=lambda request, timeout=None: StreamResponse(payload=b"")):
+            patcher, _ = _patcher(StreamResponse(payload=b""))
+            with patcher:
                 with self.assertRaisesRegex(ValueError, "empty body"):
                     fetch_url_dataset("x", SOURCE, out)
-            with mock.patch("baseevidence.datasets.urlopen", side_effect=lambda request, timeout=None: StreamResponse(status=404)):
+            patcher, _ = _patcher(StreamResponse(status=404))
+            with patcher:
                 with self.assertRaisesRegex(ValueError, "HTTP 200"):
                     fetch_url_dataset("x", SOURCE, out)
             self.assertFalse((out / "raw" / "chr21.fa.gz").exists())
             self.assertFalse(list((out / "raw").glob("*.part")))
 
+    def test_extra_headers_are_sent_and_recorded(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory) / "data"
+            patcher, opened = _patcher()
+            with patcher:
+                receipt = fetch_url_dataset("gene", SOURCE, out,
+                                            headers=["X-Api-Token: abc", "Accept: text/plain"])
+            request = opened.open.call_args.args[0]
+            self.assertEqual(request.get_header("X-api-token"), "abc")
+            self.assertEqual(request.get_header("Accept"), "text/plain")
+            self.assertEqual(receipt["auth"], "none")
+            self.assertEqual(receipt["request_headers"], ["Accept", "X-Api-Token"])
+            validate_dataset_receipt(receipt, "receipt-gene.json", base_dir=out)
+
+    def test_authorization_header_marks_auth_mode(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory) / "data"
+            patcher, opened = _patcher()
+            with patcher:
+                receipt = fetch_url_dataset("gene", SOURCE, out, headers=["Authorization: Bearer secret"])
+            self.assertEqual(opened.open.call_args.args[0].get_header("Authorization"), "Bearer secret")
+            self.assertEqual(receipt["auth"], "header")
+            self.assertNotIn("secret", json.dumps({k: v for k, v in receipt.items() if k != "request_headers"}))
+
+    def test_expected_sha256_is_enforced_and_recorded(self):
+        digest = hashlib.sha256(PAYLOAD).hexdigest()
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory) / "data"
+            patcher, _ = _patcher()
+            with patcher:
+                receipt = fetch_url_dataset("gene", SOURCE, out, expected_sha256=digest.upper())
+            self.assertEqual(receipt["expected_sha256"], digest)
+            validate_dataset_receipt(receipt, "receipt-gene.json", base_dir=out)
+
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory) / "data"
+            patcher, _ = _patcher()
+            with patcher:
+                with self.assertRaisesRegex(ValueError, "does not match expected"):
+                    fetch_url_dataset("gene", SOURCE, out, expected_sha256="0" * 64)
+            self.assertFalse((out / "raw" / "chr21.fa.gz").exists())
+            self.assertEqual(list(out.glob("receipt-*.json")), [])
+            with self.assertRaisesRegex(ValueError, "64-hex"):
+                fetch_url_dataset("gene", SOURCE, Path(directory) / "other", expected_sha256="xyz")
+
+    def test_redirect_handler_strips_authorization_across_origins(self):
+        handler = _AuthStripRedirectHandler()
+        handler.origin = _origin(SOURCE)
+        request = Request(SOURCE, headers={"Authorization": "Bearer secret"})
+        same = handler.redirect_request(request, None, 302, "Found", {}, "https://example.test/next")
+        self.assertEqual(same.get_header("Authorization"), "Bearer secret")
+        cross = handler.redirect_request(request, None, 302, "Found", {}, "https://cdn.example.test/next")
+        self.assertIsNone(cross.get_header("Authorization"))
+        port = handler.redirect_request(request, None, 302, "Found", {}, "https://example.test:8443/next")
+        self.assertIsNone(port.get_header("Authorization"))
+
     def test_filename_defaults_and_validation(self):
         with tempfile.TemporaryDirectory() as directory:
             out = Path(directory) / "data"
-            with mock.patch("baseevidence.datasets.urlopen", side_effect=lambda request, timeout=None: StreamResponse()):
+            patcher, _ = _patcher()
+            with patcher:
                 receipt = fetch_url_dataset("x", "https://example.test/a/b/chr.fa.gz?x=1", out)
             self.assertEqual(receipt["raw_path"], "raw/chr.fa.gz")
             with self.assertRaisesRegex(ValueError, "bare file name"):
                 fetch_url_dataset("x", SOURCE, out, filename="../escape.fa.gz")
-            with mock.patch("baseevidence.datasets.urlopen", side_effect=lambda request, timeout=None: StreamResponse()):
+            patcher, _ = _patcher()
+            with patcher:
                 with self.assertRaisesRegex(ValueError, "cannot derive"):
                     fetch_url_dataset("x", "https://example.test/", Path(directory) / "other")
 
     def test_cli_fetch_dataset_url_then_verify(self):
         with tempfile.TemporaryDirectory() as directory:
             out = Path(directory) / "data"
-            with mock.patch("baseevidence.datasets.urlopen", side_effect=lambda request, timeout=None: StreamResponse()), redirect_stdout(io.StringIO()):
+            patcher, _ = _patcher()
+            with patcher, redirect_stdout(io.StringIO()):
                 self.assertEqual(main(["fetch-dataset-url", "chr21", SOURCE, "--out", str(out), "--filename", "chr21.fa.gz"]), 0)
             stdout = io.StringIO()
             with redirect_stdout(stdout):

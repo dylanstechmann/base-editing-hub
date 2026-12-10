@@ -160,3 +160,15 @@ PYTHONPATH=src python3 -B -m baseevidence.cli verify-datasets
 PYTHONPATH=src python3 -B -m baseevidence.cli benchmark-behive
 PYTHONPATH=src python3 -B -m unittest tests.test_datasets tests.test_behive_benchmark -v
 ```
+
+## Authenticated Addgene sequence receipts
+
+Unlike the anonymous BE-dataHIVE sample, the two Addgene vector sequences are
+`url_file` receipts under `data/datasets/addgene_132777/` and
+`data/datasets/addgene_174038/`. They were captured through a logged-in Addgene
+session on 2026-12-10 and record `auth: none` because the receipt binds the
+retained bytes, not the session; re-fetching with `scripts/addgene_fetch.py`
+performs its own login. Each receipt still binds one raw file by `bytes` and
+`raw_sha256`, so `verify-datasets` checks them offline without a session.
+Re-verification against Addgene needs a new logged-in download; see [`ADDGENE_ACCESS.md`](ADDGENE_ACCESS.md). The receipts
+prove the retained bytes, not completeness, currency or redistribution rights.

@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import re
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -25,7 +26,7 @@ from baseevidence.thermo import calculate_duplex_tm_c as _thermo_tm
 from baseevidence.twinpe import analyze_twinpe
 
 SCHEMA_ID = "baseevidence-oligo-design/1"
-PROFILE_SCHEMA_ID = "baseevidence-oligo-vector-profiles/1"
+PROFILE_SCHEMA_ID = "baseevidence-oligo-vector-profiles/2"
 DEFAULT_PROFILE_PATH = Path(__file__).resolve().parents[2] / "data" / "oligo_vector_profiles.json"
 
 GUIDE_TYPES = ("sgRNA", "pegRNA", "epegRNA", "twinPE")
@@ -114,13 +115,42 @@ def _is_dna(sequence: str, allow_empty: bool = False) -> bool:
     return (allow_empty or sequence != "") and all(base in "ACGT" for base in sequence)
 
 
+def _validate_site_block(vector_name: str, vector: dict[str, Any], size_bp: int) -> None:
+    sites = vector.get("bsai_sites_1based")
+    _require(isinstance(sites, list) and sites,
+             f"Vector {vector_name} bsai_sites_1based must be a non-empty list")
+    _require(len(sites) == vector.get("bsai_site_count"),
+             f"Vector {vector_name} bsai_site_count does not match bsai_sites_1based")
+    _require(vector.get("extra_bsai_sites") == (len(sites) > 2),
+             f"Vector {vector_name} extra_bsai_sites is inconsistent with the site table")
+    previous = 0
+    for site in sites:
+        _require(isinstance(site, dict), f"Vector {vector_name} has a malformed BsaI site entry")
+        start = site.get("start")
+        _require(type(start) is int and start > previous,
+                 f"Vector {vector_name} BsaI sites must be strictly ascending 1-based starts")
+        _require(1 <= start <= size_bp,
+                 f"Vector {vector_name} BsaI start {start} is outside 1..{size_bp}")
+        recognition = site.get("recognition")
+        _require(recognition in ("GGTCTC", "GAGACC"),
+                 f"Vector {vector_name} BsaI recognition must be GGTCTC or GAGACC")
+        expected_top_cut = start + 6 if recognition == "GGTCTC" else start - 6
+        _require(site.get("top_cut") == expected_top_cut,
+                 f"Vector {vector_name} BsaI top_cut must be {expected_top_cut} for {recognition} at {start}")
+        _require(site.get("bottom_cut") == expected_top_cut + 4,
+                 f"Vector {vector_name} BsaI bottom_cut must be {expected_top_cut + 4}")
+        previous = start
+
+
 def _validate_profile_document(document: dict[str, Any]) -> None:
     _require(isinstance(document, dict), "Vector profile document must be a JSON object")
     _require(document.get("schema_id") == PROFILE_SCHEMA_ID,
              f"Vector profile schema_id must be {PROFILE_SCHEMA_ID}")
     _require(document.get("in_silico_only") is True, "Vector profiles must declare in_silico_only: true")
-    _require(isinstance(document.get("access_note"), str) and "login" in document["access_note"].lower(),
-             "Vector profile access_note must record the Addgene login gate")
+    access_note = document.get("access_note")
+    _require(isinstance(access_note, str) and
+             any(marker in access_note.lower() for marker in ("login", "portal", "api", "token")),
+             "Vector profile access_note must record the Addgene login/portal/API/token gate")
 
     rules = document.get("enzyme_rules")
     _require(isinstance(rules, dict), "Vector profiles need enzyme_rules")
@@ -213,6 +243,19 @@ def _validate_profile_document(document: dict[str, Any]) -> None:
             _require(isinstance(digest, str) and len(digest) == 64 and
                      all(ch in "0123456789abcdef" for ch in digest),
                      f"Vector {name} has a malformed SHA-256")
+        if "bsai_sites_1based" in vector:
+            size_bp = vector.get("size_bp")
+            _require(type(size_bp) is int and size_bp > 0,
+                     f"Vector {name} needs a positive size_bp for its BsaI site table")
+            _validate_site_block(name, vector, size_bp)
+        canonical_digest = vector.get("sequence_canonical_sha256")
+        if canonical_digest is not None:
+            _require(isinstance(canonical_digest, str) and len(canonical_digest) == 64 and
+                     all(ch in "0123456789abcdef" for ch in canonical_digest),
+                     f"Vector {name} has a malformed sequence_canonical_sha256")
+        rotation = vector.get("depositor_to_map_rotation_bp")
+        _require(rotation is None or (type(rotation) is int and rotation >= 0),
+                 f"Vector {name} has a bad depositor_to_map_rotation_bp")
 
     for name, vector in vectors.items():
         addgene_id = vector.get("addgene_id")
@@ -275,6 +318,93 @@ def _enzyme_rule(profiles: dict[str, Any], enzyme: str) -> dict[str, Any]:
     # GGTCTC caches the forward/reverse pair already reversed; do not double-reverse.
     rev = reverse_complement(pattern)
     return {"recognition": pattern, "reverse": rev, "cut": rule["cut_offset_top_bottom"]}
+
+
+# ---------------------------------------------------------------------------
+# Vector sequence verification
+
+
+def canonical_sequence(raw_text: str, rotation_bp: int = 0) -> str:
+    """Normalize a FASTA/GenBank/plain dump to uppercase ACGT in the public map frame.
+
+    Headers, whitespace, digits, and GenBank ``//`` terminators are stripped.
+    A non-zero rotation moves the origin ``rotation_bp`` bases left along the
+    circular map, so a base at 1-based depositor position p lands at map
+    position p + rotation_bp instead of p - rotation_bp.
+    """
+    _require(isinstance(raw_text, str), "Sequence text must be a string")
+    _require(type(rotation_bp) is int and rotation_bp >= 0,
+             "rotation_bp must be a non-negative integer")
+    origin = re.search(r"(?im)^ORIGIN\b", raw_text)
+    if origin is not None:
+        body = raw_text[origin.end():].split("//", 1)[0]
+        data_lines = [body]
+    else:
+        data_lines = [line for line in raw_text.splitlines()
+                      if line.strip() and not line.strip().startswith((">", ";"))]
+    sequence = "".join(
+        char for line in data_lines for char in line
+        if not char.isspace() and not char.isdigit()
+    ).upper()
+    _require(bool(sequence), "Sequence text contains no bases")
+    for char in sequence:
+        if char not in "ACGT":
+            raise ValueError(f"Sequence contains a non-ACGT character: {char}")
+    if rotation_bp:
+        rotation_bp %= len(sequence)
+        if rotation_bp:
+            sequence = sequence[-rotation_bp:] + sequence[:-rotation_bp]
+    return sequence
+
+
+def scan_enzyme_sites(sequence: str, recognition: str) -> list[int]:
+    """Return sorted 1-based starts of the recognition and its reverse complement."""
+    _require(_is_dna(sequence), "sequence must contain only A/C/G/T")
+    _require(isinstance(recognition, str) and 4 <= len(recognition) <= 8 and _is_dna(recognition),
+             "recognition must be a short ACGT motif")
+    starts: set[int] = set()
+    for pattern in {recognition, reverse_complement(recognition)}:
+        offset = sequence.find(pattern)
+        while offset != -1:
+            starts.add(offset + 1)
+            offset = sequence.find(pattern, offset + 1)
+    return sorted(starts)
+
+
+def verify_vector_sequence(profiles: dict[str, Any], vector_name: str, sequence_text: str) -> dict[str, Any]:
+    """Check a fetched vector sequence against the pinned BsaI site table and digest."""
+    name, vector = _select_vector(profiles, vector_name)
+    sites = vector.get("bsai_sites_1based")
+    _require(isinstance(sites, list) and sites, f"Vector {name} has no pinned BsaI site table")
+    size_bp = vector.get("size_bp")
+    _require(type(size_bp) is int and size_bp > 0, f"Vector {name} has no positive size_bp")
+    rotation_bp = vector.get("depositor_to_map_rotation_bp")
+    if rotation_bp is None:
+        rotation_bp = 0
+    sequence = canonical_sequence(sequence_text, rotation_bp)
+    _require(len(sequence) == size_bp,
+             f"Vector {name} sequence length {len(sequence)} does not match size_bp {size_bp}")
+    scanned_sites = scan_enzyme_sites(sequence, "GGTCTC")
+    expected_sites = sorted(site["start"] for site in sites)
+    _require(scanned_sites == expected_sites,
+             f"Vector {name} BsaI sites at {scanned_sites} do not match pinned starts {expected_sites}")
+    digest = hashlib.sha256(sequence.encode("ascii")).hexdigest()
+    pinned = vector.get("sequence_canonical_sha256")
+    digest_state = "pending"
+    if pinned is not None:
+        _require(isinstance(pinned, str) and len(pinned) == 64 and
+                 all(char in "0123456789abcdef" for char in pinned),
+                 f"Vector {name} has a malformed sequence_canonical_sha256")
+        _require(digest == pinned,
+                 f"Vector {name} canonical sequence SHA-256 {digest} does not match pinned {pinned}")
+        digest_state = "match"
+    return {
+        "vector": name,
+        "size_bp": size_bp,
+        "sha256": digest,
+        "digest_state": digest_state,
+        "sites": scanned_sites,
+    }
 
 
 # ---------------------------------------------------------------------------

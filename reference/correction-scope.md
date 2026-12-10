@@ -117,5 +117,6 @@ pharmacological tyrosinase inhibition leave genomic DNA unchanged. See
 - **`baseevidence audit-studies` / `audit-outcomes` / `audit-coverage` / `audit-count-coverage` / `verify-receipts`** — inspect study stage distributions, cell-level denominators, outcome domains, and SHA-256 literature receipts.
 
 See [`../METHODS.md`](../METHODS.md) for the exact SantaLucia/Sugimoto Tm models,
-the AYBEv3 prior/secondary-evidence boundary, and the Addgene login-gated vector
-profile checks. Order files are in-silico design text only.
+the AYBEv3 prior/secondary-evidence boundary, and the login-gated
+[Addgene sequence access and refresh runbook](../docs/ADDGENE_ACCESS.md) used
+by the vector profile checks. Order files are in-silico design text only.

@@ -358,3 +358,19 @@ Review fixes landed; no scope or pinned-data change.
   `planned` because it predates the status change.
 - `docs/template.ipynb` is committed and byte-identical to
   `--print-template`, enforced by a test.
+
+## 2026-12-10 Addgene sequence verification (wave/genome-offtarget-2026-12-08, docs follow-up)
+
+Both vector sequences were downloaded through the logged-in Addgene sequence
+pages, so they no longer rest on indirect public-map cross-checks.
+
+- Files: `data/datasets/addgene_132777/raw/132777.gbk` (8,296 bytes) and
+  `data/datasets/addgene_174038/raw/174038.gbk` (8,328 bytes), each with a
+  `url_file` receipt (`auth: none`, logged-in manual download).
+- New `verify-vector-sequence` CLI action checks one retained file against that
+  vector's pinned SHA-256 and BsaI site table. Both vectors report
+  `digest_state: match` and exactly the expected two sites; canonical digests
+  equal the historical `verified_sequence_sha256` values.
+- Refresh runbook: `docs/ADDGENE_ACCESS.md`. Anonymous download remains
+  login-gated, and pX459, lentiCRISPR v2 and pCMV-PE2 remain page/protocol-only.
+- In-silico only; receipts prove the retained bytes, not redistribution rights.

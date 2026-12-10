@@ -24,7 +24,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import unquote, urlparse
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
 from baseevidence.audit import parse_json
 
@@ -192,6 +192,12 @@ def validate_dataset_receipt(receipt, name, base_dir):
         _require_https(receipt["final_url"], name)
     if "userinfo_auth" in receipt and type(receipt["userinfo_auth"]) is not bool:
         raise ValueError(f"{name}: userinfo_auth must be a boolean")
+    if "auth" in receipt and receipt["auth"] not in ("none", "header", "basic_userinfo"):
+        raise ValueError(f"{name}: auth must be none, header, or basic_userinfo")
+    if "expected_sha256" in receipt:
+        expected = receipt["expected_sha256"]
+        if not isinstance(expected, str) or not HEX64.fullmatch(expected):
+            raise ValueError(f"{name}: expected_sha256 must be a lowercase 64-hex SHA-256")
     queries = receipt.get("queries")
     if not isinstance(queries, list) or not queries:
         raise ValueError(f"{name}: queries must be a nonempty list")
@@ -443,6 +449,39 @@ def fetch_be_datahive(out_dir, timeout=30, workers=4, now=None):
 
 
 URL_FETCH_UA = "Mozilla/5.0 (base-editing-hub dataset receipt fetcher)"
+
+
+def _origin(url):
+    parsed = urlparse(url)
+    port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    return parsed.scheme, parsed.hostname, port
+
+
+class _AuthStripRedirectHandler(HTTPRedirectHandler):
+    """Drop an Authorization header once a redirect leaves the original origin."""
+
+    def __init__(self):
+        super().__init__()
+        self.origin = None
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        new_request = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new_request is not None and self.origin is not None and _origin(newurl) != self.origin:
+            new_request.remove_header("Authorization")
+        return new_request
+
+
+def _parse_request_headers(values, name):
+    parsed = {}
+    for value in values or ():
+        header_name, separator, header_value = value.partition(":")
+        header_name = header_name.strip()
+        if not separator or not header_name:
+            raise ValueError(f"{name}: extra headers must be 'Name: Value' strings")
+        parsed[header_name] = header_value.strip()
+    return parsed
+
+
 URL_FETCH_CHUNK = 1 << 18
 URL_FETCH_MAX_BYTES = 16 << 30
 URL_FETCH_SCOPE = (
@@ -476,26 +515,41 @@ def _default_filename(source_url, name):
     return _fetch_filename(derived, name)
 
 
-def fetch_url_dataset(name, source_url, out_dir, *, filename=None, timeout=60, now=None, chunk_size=URL_FETCH_CHUNK):
+def fetch_url_dataset(name, source_url, out_dir, *, filename=None, timeout=60, now=None,
+                      chunk_size=URL_FETCH_CHUNK, headers=None, expected_sha256=None):
     """Stream one HTTPS URL to ``raw/<filename>`` while hashing, then write a dataset receipt.
 
     The receipt is append-only: ``receipt-<name>.json`` and the raw file must both be absent. The single
     raw file is retained verbatim; ``row_count`` is 1 (one file), and ``rows_sha256`` repeats
     ``raw_sha256`` so the generic receipt validates through the same structural verifier. URLs carrying
     ``user:pass@`` userinfo send HTTP Basic credentials and record the stripped URL plus
-    ``userinfo_auth``; the credentials themselves are never stored.
+    ``userinfo_auth``; the credentials themselves are never stored. Extra ``Name: Value`` headers
+    may be supplied for token-gated sources. Any Authorization header is dropped when a redirect
+    leaves the original origin, so it is not leaked to a third-party host.
     """
     if not isinstance(name, str) or not name.strip():
         raise ValueError("dataset name must be a nonempty string")
     _require_https(source_url, name)
     filename = _fetch_filename(filename, name) if filename is not None else _default_filename(source_url, name)
     parsed = urlparse(source_url)
-    headers = {"User-Agent": URL_FETCH_UA}
+    supplied_headers = _parse_request_headers(headers, name)
+    if expected_sha256 is not None:
+        expected_sha256 = expected_sha256.strip().lower()
+        if not HEX64.fullmatch(expected_sha256):
+            raise ValueError(f"{name}: expected_sha256 must be a lowercase 64-hex SHA-256")
+    request_headers = {"User-Agent": URL_FETCH_UA, **supplied_headers}
     userinfo_auth = parsed.username is not None
     if userinfo_auth:
         credentials = f"{unquote(parsed.username)}:{unquote(parsed.password or '')}"
-        headers["Authorization"] = "Basic " + base64.b64encode(credentials.encode("utf-8")).decode("ascii")
+        request_headers.setdefault(
+            "Authorization", "Basic " + base64.b64encode(credentials.encode("utf-8")).decode("ascii"))
         source_url = parsed._replace(netloc=parsed.netloc.rsplit("@", 1)[-1]).geturl()
+    if "Authorization" in supplied_headers:
+        auth_mode = "header"
+    elif userinfo_auth:
+        auth_mode = "basic_userinfo"
+    else:
+        auth_mode = "none"
     out_dir = Path(out_dir)
     receipt_stem = re.sub(r"[^A-Za-z0-9._-]+", "_", name.strip())
     receipt_path = out_dir / f"receipt-{receipt_stem}.json"
@@ -510,11 +564,14 @@ def fetch_url_dataset(name, source_url, out_dir, *, filename=None, timeout=60, n
     content_length = None
     final_url = source_url
     created = False
-    request = Request(source_url, headers=headers)
+    request = Request(source_url, headers=request_headers)
+    redirect_handler = _AuthStripRedirectHandler()
+    redirect_handler.origin = _origin(source_url)
+    opener = build_opener(redirect_handler)
     raw_path.parent.mkdir(parents=True, exist_ok=True)
     receipt_path.parent.mkdir(parents=True, exist_ok=True)
     try:
-        with urlopen(request, timeout=timeout) as response:
+        with opener.open(request, timeout=timeout) as response:
             resolver = getattr(response, "geturl", None)
             resolved = resolver() if callable(resolver) else None
             final_url = resolved or source_url
@@ -545,6 +602,8 @@ def fetch_url_dataset(name, source_url, out_dir, *, filename=None, timeout=60, n
             raise ValueError(f"{name}: truncated download for {source_url}: "
                              f"Content-Length {content_length} but received {received} bytes")
         raw_sha256 = digest.hexdigest()
+        if expected_sha256 is not None and raw_sha256 != expected_sha256:
+            raise ValueError(f"{name}: retrieved SHA-256 {raw_sha256} does not match expected {expected_sha256}")
         receipt = {
             "kind": "dataset",
             "fetch": "url_file",
@@ -554,6 +613,7 @@ def fetch_url_dataset(name, source_url, out_dir, *, filename=None, timeout=60, n
             "retrieved_utc": now or datetime.now(timezone.utc).isoformat(),
             "row_count": 1,
             "bytes": received,
+            "auth": auth_mode,
             "rows_sha256": raw_sha256,
             "raw_path": raw_relative.as_posix(),
             "raw_sha256": raw_sha256,
@@ -567,6 +627,10 @@ def fetch_url_dataset(name, source_url, out_dir, *, filename=None, timeout=60, n
             receipt["final_url"] = final_url
         if userinfo_auth:
             receipt["userinfo_auth"] = True
+        if supplied_headers:
+            receipt["request_headers"] = sorted(supplied_headers)
+        if expected_sha256 is not None:
+            receipt["expected_sha256"] = expected_sha256
         _write_atomic(receipt_path, (json.dumps(receipt, indent=2, allow_nan=False) + "\n").encode("utf-8"))
     except BaseException:
         if created:

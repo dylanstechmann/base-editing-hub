@@ -2733,7 +2733,7 @@ export function analyzeTwinPe({
  * ------------------------------------------------------------------------- */
 
 export const OLIGO_SCHEMA_ID = "baseevidence-oligo-design/1";
-export const OLIGO_PROFILE_SCHEMA_ID = "baseevidence-oligo-vector-profiles/1";
+export const OLIGO_PROFILE_SCHEMA_ID = "baseevidence-oligo-vector-profiles/2";
 export const GUIDE_TYPES = ["sgRNA", "pegRNA", "epegRNA", "twinPE"];
 export const OLIGO_ROLES = [
   "spacer_top", "spacer_bottom", "scaffold_top", "scaffold_bottom",
@@ -2974,14 +2974,43 @@ export function assessOligo(sequence, { partner = null } = {}) {
   };
 }
 
+function validateSiteBlock(vectorName, vector, sizeBp) {
+  const sites = vector.bsai_sites_1based;
+  requireTrue(Array.isArray(sites) && sites.length > 0,
+    `Vector ${vectorName} bsai_sites_1based must be a non-empty list`);
+  requireTrue(sites.length === vector.bsai_site_count,
+    `Vector ${vectorName} bsai_site_count does not match bsai_sites_1based`);
+  requireTrue(vector.extra_bsai_sites === (sites.length > 2),
+    `Vector ${vectorName} extra_bsai_sites is inconsistent with the site table`);
+  let previous = 0;
+  for (const site of sites) {
+    requireTrue(site !== null && typeof site === "object", `Vector ${vectorName} has a malformed BsaI site entry`);
+    const start = site.start;
+    requireTrue(Number.isInteger(start) && start > previous,
+      `Vector ${vectorName} BsaI sites must be strictly ascending 1-based starts`);
+    requireTrue(start >= 1 && start <= sizeBp,
+      `Vector ${vectorName} BsaI start ${start} is outside 1..${sizeBp}`);
+    const recognition = site.recognition;
+    requireTrue(recognition === "GGTCTC" || recognition === "GAGACC",
+      `Vector ${vectorName} BsaI recognition must be GGTCTC or GAGACC`);
+    const expectedTopCut = recognition === "GGTCTC" ? start + 6 : start - 6;
+    requireTrue(site.top_cut === expectedTopCut,
+      `Vector ${vectorName} BsaI top_cut must be ${expectedTopCut} for ${recognition} at ${start}`);
+    requireTrue(site.bottom_cut === expectedTopCut + 4,
+      `Vector ${vectorName} BsaI bottom_cut must be ${expectedTopCut + 4}`);
+    previous = start;
+  }
+}
+
 export function validateVectorProfiles(document) {
   requireTrue(document !== null && typeof document === "object" && !Array.isArray(document),
     "Vector profile document must be a JSON object");
   requireTrue(document.schema_id === OLIGO_PROFILE_SCHEMA_ID,
     `Vector profile schema_id must be ${OLIGO_PROFILE_SCHEMA_ID}`);
   requireTrue(document.in_silico_only === true, "Vector profiles must declare in_silico_only: true");
-  requireTrue(typeof document.access_note === "string" && document.access_note.toLowerCase().includes("login"),
-    "Vector profile access_note must record the Addgene login gate");
+  requireTrue(typeof document.access_note === "string" &&
+    ["login", "portal", "api", "token"].some((marker) => document.access_note.toLowerCase().includes(marker)),
+    "Vector profile access_note must record the Addgene login/portal/API/token gate");
 
   const rules = document.enzyme_rules;
   requireTrue(rules !== null && typeof rules === "object", "Vector profiles need enzyme_rules");
@@ -3070,6 +3099,20 @@ export function validateVectorProfiles(document) {
       requireTrue(typeof digest === "string" && /^[0-9a-f]{64}$/.test(digest),
         `Vector ${name} has a malformed SHA-256`);
     }
+    if (Object.prototype.hasOwnProperty.call(vector, "bsai_sites_1based")) {
+      requireTrue(Number.isInteger(vector.size_bp) && vector.size_bp > 0,
+        `Vector ${name} needs a positive size_bp for its BsaI site table`);
+      validateSiteBlock(name, vector, vector.size_bp);
+    }
+    if (vector.sequence_canonical_sha256 !== null && vector.sequence_canonical_sha256 !== undefined) {
+      requireTrue(typeof vector.sequence_canonical_sha256 === "string" &&
+        /^[0-9a-f]{64}$/.test(vector.sequence_canonical_sha256),
+        `Vector ${name} has a malformed sequence_canonical_sha256`);
+    }
+    requireTrue(vector.depositor_to_map_rotation_bp === null ||
+      vector.depositor_to_map_rotation_bp === undefined ||
+      (Number.isInteger(vector.depositor_to_map_rotation_bp) && vector.depositor_to_map_rotation_bp >= 0),
+      `Vector ${name} has a bad depositor_to_map_rotation_bp`);
   }
 
   for (const [name, vector] of Object.entries(vectors)) {

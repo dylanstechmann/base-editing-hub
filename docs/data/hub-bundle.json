@@ -271,7 +271,7 @@
   "input_digests": {
     "data/loci.json": "7c89766698f95333a7600621fa4fa57ba95af6f094e1e378db93caf207cac90d",
     "data/modalities_supplement.json": "f5fe0abad20791da58476723046d9e8ad5a154dfa7afeab0a634c0e90d63d775",
-    "data/oligo_vector_profiles.json": "7d8b5330e8b5e6e35f835f618bf12112bc30019b06dd82b1c241acb154ad64f4",
+    "data/oligo_vector_profiles.json": "1ab11ac887bb8fc116a8c3393a31f484b94e04e624b731473a5c4930af0a36ab",
     "data/outcomes.json": "aaca627e4df181ced100fe5d3fd7e775390abbb48f182131829234ea2323729f",
     "data/plant_addendum.json": "bffc1c0e10a1daa4ee3d374d4dacef9c87bcde2fa93da81ac6663b0994917880",
     "data/studies.json": "1ab4ad29c47f7001cd88eddfed709a8286f6b9ed00764d05bd961486cd98fb58"
@@ -2644,7 +2644,7 @@
     }
   ],
   "oligo_vector_profiles": {
-    "_sha256": "7d8b5330e8b5e6e35f835f618bf12112bc30019b06dd82b1c241acb154ad64f4",
+    "_sha256": "1ab11ac887bb8fc116a8c3393a31f484b94e04e624b731473a5c4930af0a36ab",
     "access_date": "2026-12-06",
     "access_note": "Addgene full-sequence download and copy are login-gated. Profiles were verified against public Addgene plasmid pages, public SnapGene media map assets, the verified 174038 construct junction sequence, and depositor/published cloning protocols. No Addgene login was used; the vendor ORIGIN/login route remains the fallback if a sequence discrepancy appears.",
     "enzyme_rules": {
@@ -2748,7 +2748,7 @@
       "spacer_side_flank_5to3": "GTTTT",
       "split_note": "The 5-nt GTTTT flank is carried at the spacer top 3prime end. scaffold_top starts with AGAG and covers scaffold positions 6-72; scaffold_bottom starts with the 5prime GCAC overhang and anneals to positions 10-72. The final four scaffold bases GTGC are supplied by the extension top 5prime overhang."
     },
-    "schema_id": "baseevidence-oligo-vector-profiles/1",
+    "schema_id": "baseevidence-oligo-vector-profiles/2",
     "vectors": {
       "lentiCRISPR v2": {
         "accession_alias": "Addgene plasmid #52961; RRID:Addgene_52961",
@@ -2818,7 +2818,8 @@
           }
         ],
         "cloning_enzyme": "BsaI",
-        "depositor_coordinate_note": "Depositor comments place the two BsaI sites at positions 245 and 1070 in the deposited sequence frame, an approximately 245 bp offset from the public map frame recorded here.",
+        "depositor_coordinate_note": "Depositor comments place the two BsaI top-strand CUT positions at 245 and 1070 in the depositor's original annotation frame; the public map frame is +245 ahead (map top_cut 490 and 1315, since 490-245=245 and 1315-1070=245). The 2026-12-10 Addgene sequence-page export is already in the public map frame (unrotated BsaI starts 496 and 1309), so depositor_to_map_rotation_bp is 0 for this file. Map starts are the cut shifted by the recognition strand: forward GGTCTC top_cut = start + 6; reverse GAGACC top_cut = start - 6. The canonical digest equals the historical verified_sequence_sha256.",
+        "depositor_to_map_rotation_bp": 0,
         "extension_bottom_overhang_5to3": "AAAA",
         "extra_bsai_sites": false,
         "left_junction_context_top": "GAAAGGACGAAA",
@@ -2827,11 +2828,22 @@
         "right_junction_context_top": "TTTTAAGCTTGG",
         "right_overhang_5to3": "TTTT",
         "selection": "Ampicillin",
-        "sequence_source": "public SnapGene media JSON /browse/sequence/364379/",
+        "sequence_access_date": "2026-12-10",
+        "sequence_canonical_format": "uppercase_acgt_map_frame_no_header",
+        "sequence_canonical_sha256": "7f9a9609d9b2a4f83fa1285db224b7750d61ab4069cbf07e9fe104bd155704f6",
+        "sequence_frame": "depositor_genbank_rotated_to_map",
+        "sequence_source": "https://www.addgene.org/132777/sequences/",
+        "sequence_source_history": [
+          "https://www.snapgene.com/browse/sequence/364379"
+        ],
+        "sequence_source_note": "Downloaded 2026-12-10 from the logged-in Addgene sequence page (SnapGene server GenBank export); the superseded URL is retained in sequence_source_history.",
+        "sequence_topology": "circular",
+        "sequence_verified_via": "addgene_web_login_download",
         "size_bp": 3004,
         "source": "https://www.addgene.org/132777/",
         "use": "sgRNA, pegRNA, epegRNA, twinPE pegRNA, and PE3 nick-guide vector",
         "verified": "Two BsaI sites only; left overhang GGTG; right overhang TTTT.",
+        "verified_sequence_format": "snapgene_media_json",
         "verified_sequence_sha256": "7f9a9609d9b2a4f83fa1285db224b7750d61ab4069cbf07e9fe104bd155704f6"
       },
       "pU6-tevopreq1-GG-acceptor": {
@@ -2855,6 +2867,8 @@
           }
         ],
         "cloning_enzyme": "BsaI",
+        "depositor_to_map_rotation_bp": 0,
+        "depositor_to_map_rotation_note": "The 2026-12-10 Addgene sequence-page export is already in the public map frame (unrotated BsaI starts 2129 and 2942), so no rotation is applied. The canonical digest equals the historical verified_sequence_sha256.",
         "extension_bottom_overhang_5to3": "CGCG",
         "extra_bsai_sites": false,
         "left_junction_context_top": "GAAAGGACGAAA",
@@ -2863,12 +2877,23 @@
         "right_junction_context_top": "GTTCTATCTAGT",
         "right_overhang_5to3": "CGCG",
         "selection": "Ampicillin",
-        "sequence_source": "public SnapGene media JSON /browse/sequence/404708/",
+        "sequence_access_date": "2026-12-10",
+        "sequence_canonical_format": "uppercase_acgt_map_frame_no_header",
+        "sequence_canonical_sha256": "beb311d7d098a33c8e3f08ecf7a9528a2600fcd2c964b2c7562e0e478ebdd4d7",
+        "sequence_frame": "depositor_genbank_rotated_to_map",
+        "sequence_source": "https://www.addgene.org/174038/sequences/",
+        "sequence_source_history": [
+          "https://www.snapgene.com/browse/sequence/404708"
+        ],
+        "sequence_source_note": "Downloaded 2026-12-10 from the logged-in Addgene sequence page (SnapGene server GenBank export); the superseded URL is retained in sequence_source_history.",
+        "sequence_topology": "circular",
+        "sequence_verified_via": "addgene_web_login_download",
         "size_bp": 3041,
         "source": "https://www.addgene.org/174038/",
         "tevopreq1_junction": "GGTCTC|CGCG|CGTTCTATCTAGTTACGCGTTAAACCAACATAG",
         "use": "epegRNA and twinPE pegRNA with tevopreQ1 3prime motif",
         "verified": "Two BsaI sites only; inferred CGCG junction re-confirmed in the verified sequence; AAAA is not reused.",
+        "verified_sequence_format": "snapgene_media_json",
         "verified_sequence_sha256": "beb311d7d098a33c8e3f08ecf7a9528a2600fcd2c964b2c7562e0e478ebdd4d7"
       }
     }
