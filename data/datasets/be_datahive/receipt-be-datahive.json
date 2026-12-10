@@ -46,11 +46,11 @@
     "https://api.be-datahive.com/efficiency?offset=440040&limit=100",
     "https://api.be-datahive.com/efficiency?offset=463200&limit=100"
   ],
-  "retrieved_utc": "2026-12-08T17:56:01.518001+00:00",
+  "retrieved_utc": "2026-12-10T06:07:45.056789+00:00",
   "row_count": 4034,
   "rows_sha256": "d3d7a7c2ae00137ec992fe8e61f6c0cc3736cb9b8698e8148f952917c424ac59",
   "raw_path": "raw/pages.jsonl.gz",
   "raw_sha256": "157aff2ff385bcec60c6869982fd56c2786678284620dd9267d86826d6d3240b",
   "scope": "Deterministic fixed-offset stride sample of BE-dataHIVE measured base-editing read fractions from the /bystander and /efficiency API endpoints, retained for offline benchmark reuse; not a full-database download, independent validation, or efficiency prediction.",
-  "limits": "Each endpoint has 463217 rows. Contiguous windows of 10 rows are requested at the fixed stride range(0, 463217, 23160), about 2000 rows per endpoint; row identity is therefore not uniformly random and records are clustered in 100-row windows, which is expected. Per-page raw response bytes are retained gzip-compressed losslessly in raw/pages.jsonl.gz with per-page SHA-256 values. rows.jsonl is a documented field subset, not every API column. Retrieval happened on the recorded date; later API changes are not mirrored, and no license is asserted by the site or this receipt."
+  "limits": "Each endpoint has 463217 rows. Contiguous windows of 100 rows are requested at the fixed stride range(0, 463217, 23160), about 2000 rows per endpoint; row identity is therefore not uniformly random and records are clustered in 100-row windows, which is expected. Per-page raw response bytes are retained gzip-compressed losslessly in raw/pages.jsonl.gz with per-page SHA-256 values. rows.jsonl is a documented field subset, not every API column. Retrieval happened on the recorded date; later API changes are not mirrored, and no license is asserted by the site or this receipt."
 }

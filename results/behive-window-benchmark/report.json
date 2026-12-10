@@ -1,71 +1,93 @@
 {
+  "by_cbe_window": {
+    "cbe_4_7": {
+      "auc_in_window": 0.578202817443996,
+      "cohens_d": 0.27967259476565254,
+      "mean_in_window": 0.0815576873333267,
+      "mean_out_of_window": 0.04390965689835929,
+      "median_in_window": 0.0,
+      "median_out_of_window": 0.0,
+      "n_in_window": 4640,
+      "n_out_of_window": 18193
+    },
+    "cbe_4_8": {
+      "auc_in_window": 0.5666240280024375,
+      "cohens_d": 0.2422797811406853,
+      "mean_in_window": 0.0759085821252628,
+      "mean_out_of_window": 0.04326931725779148,
+      "median_in_window": 0.0,
+      "median_out_of_window": 0.0,
+      "n_in_window": 5800,
+      "n_out_of_window": 17033
+    }
+  },
   "by_editor_class": [
     {
-      "auc_in_window": 0.6071594872422443,
-      "cohens_d": 0.24722333576038957,
+      "auc_in_window": 0.6065678013359874,
+      "cohens_d": 0.38265966109231153,
       "editor_class": "ABE",
-      "mean_in_window": 0.5554239782481214,
-      "mean_out_of_window": 0.1103917401504822,
-      "median_in_window": 0.0,
+      "mean_in_window": 0.07276981933315398,
+      "mean_out_of_window": 0.03228838604908527,
+      "median_in_window": 0.00048992842,
       "median_out_of_window": 0.0,
-      "n_in_window": 2770,
-      "n_out_of_window": 8260
+      "n_in_window": 4035,
+      "n_out_of_window": 12055
     },
     {
-      "auc_in_window": 0.5811809546299505,
-      "cohens_d": 0.1445640925818861,
+      "auc_in_window": 0.5666240280024375,
+      "cohens_d": 0.2422797811406853,
       "editor_class": "CBE",
-      "mean_in_window": 0.21821773396640232,
-      "mean_out_of_window": 0.07345435080822367,
+      "mean_in_window": 0.0759085821252628,
+      "mean_out_of_window": 0.04326931725779148,
       "median_in_window": 0.0,
       "median_out_of_window": 0.0,
-      "n_in_window": 3748,
-      "n_out_of_window": 14783
+      "n_in_window": 5800,
+      "n_out_of_window": 17033
     }
   ],
   "by_study": [
     {
-      "auc_in_window": 0.6040336838986817,
-      "cohens_d": 0.3046638513368177,
-      "mean_in_window": 0.11119952403613306,
-      "mean_out_of_window": 0.06429677437776773,
-      "median_in_window": 0.00013297914758325,
+      "auc_in_window": 0.5915510666666667,
+      "cohens_d": 0.27864448227477573,
+      "mean_in_window": 0.10657124245032812,
+      "mean_out_of_window": 0.06365073992231234,
+      "median_in_window": 0.0,
       "median_out_of_window": 0.0,
-      "n_in_window": 4300,
-      "n_out_of_window": 15700,
+      "n_in_window": 5000,
+      "n_out_of_window": 15000,
       "study_id": "1"
     },
     {
-      "auc_in_window": 0.5426531607485288,
-      "cohens_d": 0.5531383550513747,
-      "mean_in_window": 0.03878638818838028,
-      "mean_out_of_window": 0.006998204122065728,
+      "auc_in_window": 0.5463550793650793,
+      "cohens_d": 0.3480465105737833,
+      "mean_in_window": 0.028282976504,
+      "mean_out_of_window": 0.008261819201428572,
       "median_in_window": 0.0,
       "median_out_of_window": 0.0,
-      "n_in_window": 568,
-      "n_out_of_window": 2130,
+      "n_in_window": 1500,
+      "n_out_of_window": 4200,
       "study_id": "2"
     },
     {
-      "auc_in_window": 0.5990890078924808,
-      "cohens_d": 0.5544956208343252,
-      "mean_in_window": 2.8742092681534808,
-      "mean_out_of_window": 0.47892279836354584,
-      "median_in_window": 0.062894897,
-      "median_out_of_window": 0.0310255345,
-      "n_in_window": 632,
-      "n_out_of_window": 2008,
+      "auc_in_window": 0.600385975308642,
+      "cohens_d": 0.44662425895156027,
+      "mean_in_window": 0.05279496478851555,
+      "mean_out_of_window": 0.018551725540296295,
+      "median_in_window": 0.001192362505,
+      "median_out_of_window": 0.000416202475,
+      "n_in_window": 2250,
+      "n_out_of_window": 6750,
       "study_id": "3"
     },
     {
-      "auc_in_window": 0.5642109851787271,
-      "cohens_d": 0.4373847324411096,
-      "mean_in_window": 0.03253210773166023,
-      "mean_out_of_window": 0.004972155220527859,
+      "auc_in_window": 0.5613667908539703,
+      "cohens_d": 0.37792066417942455,
+      "mean_in_window": 0.02899602397435897,
+      "mean_out_of_window": 0.005107742631868132,
       "median_in_window": 0.0,
       "median_out_of_window": 0.0,
-      "n_in_window": 518,
-      "n_out_of_window": 1705,
+      "n_in_window": 585,
+      "n_out_of_window": 1638,
       "study_id": "4"
     },
     {
@@ -84,74 +106,118 @@
     "by_editor_class": {
       "ABE": {
         "expected_offset_holds": 404,
+        "expected_offset_one_mismatch": 253,
         "found_elsewhere": 100,
         "grna_only_sequence": 50,
-        "missing": 296
+        "missing": 43
       },
       "CBE": {
         "expected_offset_holds": 728,
+        "expected_offset_one_mismatch": 223,
         "grna_only_sequence": 209,
-        "missing": 230
+        "missing": 7
       }
     },
     "counts": {
       "expected_offset_holds": 1132,
+      "expected_offset_one_mismatch": 476,
       "found_elsewhere": 100,
       "grna_only_sequence": 259,
-      "missing": 526
+      "missing": 50
     },
     "found_offset_shift_from_10": {
-      "-10": 259,
+      "-10": 417,
       "-6": 100,
-      "0": 1132
+      "0": 1450
     },
     "literal_protospace_slice_holds": 217,
-    "rule": "protospace_position indexes full_context_sequence 0-based; the 40 nt sequence is centred on the protospacer at offset 10; Position_n is 1-based from the gRNA 5' end."
+    "rule": "protospace_position indexes full_context_sequence 0-based; the 40 nt sequence is centred on the protospacer at offset 10; Position_n is 1-based from the gRNA 5' end. A single-substitution placement at the expected offset (10, or 0 for 20 nt rows) is accepted as expected_offset_one_mismatch before the reverse-complement and free-search fallbacks."
   },
   "coverage": {
-    "observations_in_window": 6518,
-    "observations_out_of_window": 23043,
+    "observations_in_window": 9835,
+    "observations_out_of_window": 29088,
     "records_total": 4034,
-    "records_used": 1491,
-    "skipped_coordinate_mapping": 526,
+    "records_used": 1967,
+    "records_used_after_mapping_fix": 1967,
+    "records_used_before_mapping_fix": 1491,
+    "skipped_coordinate_mapping": 50,
     "skipped_editor_class": 0,
     "skipped_nonfinite_value": 0,
     "skipped_other_endpoint": 2017
   },
   "in_silico_only": true,
   "inputs": {
-    "receipt_retrieved_utc": "2026-12-08T17:56:01.518001+00:00",
+    "receipt_retrieved_utc": "2026-12-10T06:07:45.056789+00:00",
     "receipt_row_count": 4034,
+    "receipt_verified": true,
+    "receipt_warning": null,
     "rows_path": "/workspace/base-editing-hub/data/datasets/be_datahive/rows.jsonl",
     "rows_sha256": "d3d7a7c2ae00137ec992fe8e61f6c0cc3736cb9b8698e8148f952917c424ac59"
   },
-  "interpretation": "Above 0.5 AUC means measured fractions are higher inside the heuristic window than outside; the effect is a sanity check on window geometry, not evidence that a window position guarantees editing.",
+  "interpretation": "Means are unit-normalized (percent records divided by 100). Above 0.5 AUC means measured fractions are higher inside the heuristic window than outside; the effect is a sanity check on window geometry, not evidence that a window position guarantees editing.",
   "limits": [
     "Window membership is one geometric prior; it is not an efficiency prediction or a guide-ranking score.",
     "Only protospacer positions 1-20 with a non-null measured fraction are used; flanking Position_-11..0 and Position_21..30 are excluded.",
     "The sample is a deterministic fixed-offset stride (about 2000 rows per endpoint), not a uniform random sample; study and editor groups are descriptive, not population estimates.",
     "No abundance, sequence-context, chromatin, cell-state, PAM strength or energy terms are modelled.",
     "AUC here is P(in-window fraction > out-of-window fraction) with average ranks for ties; 0.5 is no discrimination.",
-    "Positions are not filtered to the editor's editable base, so part of any window advantage reflects where editable bases are available."
+    "Positions are not filtered to the editor's editable base, so part of any window advantage reflects where editable bases are available.",
+    "Study 3 reports percent in Position_n while other studies report fractions; each record with any value above 1.0 is divided by 100. Pooling still mixes source scales and the grouped statistics remain descriptive, not population estimates."
   ],
   "overall": {
-    "auc_in_window": 0.591595106348728,
-    "cohens_d": 0.20239090736366516,
-    "mean_in_window": 0.36152262759333725,
-    "mean_out_of_window": 0.08669493736236399,
+    "auc_in_window": 0.5826664300898824,
+    "cohens_d": 0.2903058758715781,
+    "mean_in_window": 0.0746208436538689,
+    "mean_out_of_window": 0.03871846722613054,
     "median_in_window": 0.0,
     "median_out_of_window": 0.0,
-    "n_in_window": 6518,
-    "n_out_of_window": 23043
+    "n_in_window": 9835,
+    "n_out_of_window": 29088
   },
   "schema_id": "baseevidence-behive-window-benchmark/1",
   "status": "window_prior_discrimination_reported_not_efficiency_prediction",
+  "units_by_study": {
+    "1": {
+      "records_fraction": 1000,
+      "records_percent": 0,
+      "scale": "fraction",
+      "values_divided_by": 1
+    },
+    "2": {
+      "records_fraction": 300,
+      "records_percent": 0,
+      "scale": "fraction",
+      "values_divided_by": 1
+    },
+    "3": {
+      "records_fraction": 111,
+      "records_percent": 339,
+      "scale": "percent",
+      "values_divided_by": 100
+    },
+    "4": {
+      "records_fraction": 117,
+      "records_percent": 0,
+      "scale": "fraction",
+      "values_divided_by": 1
+    },
+    "5": {
+      "records_fraction": 100,
+      "records_percent": 0,
+      "scale": "fraction",
+      "values_divided_by": 1
+    }
+  },
   "windows_1based": {
     "ABE": [
       4,
       8
     ],
     "CBE": [
+      4,
+      8
+    ],
+    "cbe_4_7": [
       4,
       7
     ]

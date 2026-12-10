@@ -176,11 +176,12 @@
     "positions_both_strands": 93419922,
     "record_count": 1,
     "reference_bases": 46709983,
-    "seed_lookup_rows": 386269,
+    "seed_lookup_rows": 372544,
     "seed_queries": 5,
     "seed_rows": 28742318,
     "source_digest": "ada41316efeceba192072555146e1e7155f3d07f58a310a98be2018a6727dc40"
   },
+  "index_verified": true,
   "max_mismatches": 4,
   "notes": [
     "Seed-indexed candidate scan over every supplied FASTA record and both strands; only PAM-adjacent sites enter the index and no seed-recoverable hit is dropped (mismatch chunks are pigeonhole-complete). Indexed-reference specificity remains bounded and is not a whole-genome Cas-OFFinder parity guarantee.",
