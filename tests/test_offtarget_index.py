@@ -1,5 +1,6 @@
 import gzip
 import random
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
@@ -9,6 +10,9 @@ from baseevidence.offtarget_index import (
     build_index,
     chunk_layout,
     index_metadata,
+    iter_candidate_rows,
+    readonly_uri,
+    verify_index_digest,
     verify_index_source,
 )
 from baseevidence.offtarget_scanner import scan_indexed_reference, scan_offtargets
@@ -226,6 +230,64 @@ class OfftargetIndexChecks(unittest.TestCase):
         self.assertEqual(len(report["hits"]), 3)
         self.assertEqual({h["strand"] for h in report["hits"]}, {"+", "-"})
         self.assertEqual([h["total_mismatches"] for h in report["hits"]], [0, 0, 2])
+
+    def test_schema_has_no_redundant_lookup_index_or_records_table(self):
+        records = [("one", "".join(random.Random(41).choices("ACGT", k=5_000)))]
+        _, cache, _ = self._build(records, name="schema.fa")
+        connection = sqlite3.connect(cache)
+        try:
+            tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+            indexes = {row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type = 'index'")}
+        finally:
+            connection.close()
+        self.assertEqual(tables, {"meta", "sites", "seeds"})
+        self.assertNotIn("seeds_lookup", indexes)
+        self.assertNotIn("records", tables)
+
+    def test_missing_seeds_table_raises_index_format_error(self):
+        records = [("one", "".join(random.Random(43).choices("ACGT", k=10_000)))]
+        fasta, cache, _ = self._build(records, name="dropped.fa")
+        connection = sqlite3.connect(cache)
+        try:
+            connection.execute("DROP TABLE seeds")
+            connection.commit()
+        finally:
+            connection.close()
+        with self.assertRaises(IndexFormatError) as caught:
+            scan_indexed_reference(SPACER, genome_fasta=fasta, index_cache=cache)
+        self.assertNotIsInstance(caught.exception, sqlite3.OperationalError)
+
+    def test_verify_index_digest_detects_tampering_and_is_opt_in(self):
+        records = [("one", "".join(random.Random(47).choices("ACGT", k=10_000)))]
+        fasta, cache, _ = self._build(records, name="tamper.fa")
+        connection = sqlite3.connect(cache)
+        try:
+            connection.execute("UPDATE sites SET site = 'A' || substr(site, 2) WHERE id = 1")
+            connection.commit()
+        finally:
+            connection.close()
+        with self.assertRaises(IndexFormatError):
+            verify_index_digest(cache)
+        with self.assertRaises(IndexFormatError):
+            scan_indexed_reference(SPACER, genome_fasta=fasta, index_cache=cache, verify_index=True)
+        unverified = scan_indexed_reference(SPACER, genome_fasta=fasta, index_cache=cache)
+        self.assertFalse(unverified["index_verified"])
+        verified = scan_indexed_reference(SPACER, genome_fasta=fasta, index_cache=cache, build=True, verify_index=True)
+        self.assertTrue(verified["index_verified"])
+
+    def test_candidate_rows_yield_each_site_once(self):
+        records = [("one", "".join(random.Random(53).choices("ACGT", k=10_000)))]
+        reference = _implant(records[0][1], 4_000, SPACER, "TGG")
+        fasta, cache, _ = self._build([("one", reference)], name="dedup.fa")
+        connection = sqlite3.connect(readonly_uri(cache), uri=True)
+        try:
+            site_ids = [row["site_id"] for row in iter_candidate_rows(connection, SPACER, max_mismatches=4)]
+        finally:
+            connection.close()
+        self.assertGreater(len(site_ids), 0)
+        self.assertEqual(len(site_ids), len(set(site_ids)))
+        exact = scan_offtargets(SPACER, references={"one": reference}, max_mismatches=0)
+        self.assertEqual(len(exact["hits"]), 1)
 
     def test_invalid_fasta_inputs(self):
         duplicate = self.root / "dup.fa"

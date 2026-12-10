@@ -2,20 +2,25 @@
 
 import argparse
 import json
+import re
+import sys
 from pathlib import Path
+from urllib.parse import unquote, urlparse
 
 from baseevidence import __version__
 from baseevidence.agriculture_rollup import build_agriculture_rollup, encode_agriculture_rollup
 from baseevidence.audit import STAGES, coverage, load, study_report, substitution
 from baseevidence.batch import format_batch_csv, load_batch_targets, run_batch_triage
-from baseevidence.correction import correction
 from baseevidence.behive_benchmark import run_benchmark as run_behive_benchmark
+from baseevidence.correction import correction
 from baseevidence.coverage_audit import build_coverage_audit
 from baseevidence.datasets import (
     fetch_be_datahive,
     fetch_url_dataset,
-    verification_summary as dataset_verification_summary,
     verify_dataset_receipts,
+)
+from baseevidence.datasets import (
+    verification_summary as dataset_verification_summary,
 )
 from baseevidence.delivery import DELIVERY_MODALITIES, DELIVERY_TISSUES, compare_delivery
 from baseevidence.fetch import write_receipt
@@ -77,6 +82,39 @@ from baseevidence.strategy import recommend_strategy
 from baseevidence.twinpe import TWINPE_PAYLOAD_PRESETS, analyze_twinpe
 from baseevidence.variants import variant_batch_report
 from baseevidence.web_bundle import audit_modalities_supplement, check_web_bundle, write_web_bundle
+
+
+def _data_root() -> Path:
+    base = Path(__file__).resolve()
+    for parent in base.parents:
+        if (parent / "pyproject.toml").is_file() and (parent / "data").is_dir():
+            return parent
+    return base.parents[2]
+
+
+def _remove_stale(paths) -> None:
+    for path in paths:
+        if path.exists():
+            path.unlink()
+            print(f"removed stale artifact: {path}")
+
+
+def _paged_artifacts(out_dir: Path) -> list[Path]:
+    return [
+        *sorted(out_dir.glob("receipt*.json")),
+        out_dir / "rows.jsonl",
+        out_dir / "raw" / "pages.jsonl.gz",
+    ]
+
+
+def _url_artifact_paths(out_dir: Path, name: str, source_url: str, filename) -> list[Path]:
+    stem = re.sub(r"[^A-Za-z0-9._-]+", "_", name.strip())
+    if filename is None:
+        filename = unquote(urlparse(source_url).path).rstrip("/").rsplit("/", 1)[-1]
+    paths = [out_dir / f"receipt-{stem}.json"]
+    if filename:
+        paths.append(out_dir / "raw" / filename)
+    return paths
 
 
 def main(argv=None):
@@ -182,6 +220,8 @@ def main(argv=None):
     ot.add_argument("--pam", default="NGG", help="IUPAC PAM pattern (default: NGG)")
     ot.add_argument("--max-mismatches", type=int, default=4)
     ot.add_argument("--seed-length", type=int, default=8)
+    ot.add_argument("--verify-index", action="store_true", help="Re-hash stored index rows and report index_verified")
+    ot.add_argument("--no-verify-source", action="store_true", help="Skip re-hashing the genome FASTA against the index source digest")
     ot.add_argument("--out", default=None, help="Optional append-only destination JSON file path")
 
     mos = actions.add_parser(
@@ -316,24 +356,28 @@ def main(argv=None):
     datasets.add_argument("--json", action="store_true",
                           help="Emit the stable machine-readable verification summary")
     fetch_dataset = actions.add_parser("fetch-dataset", help="Retrieve and pin a deterministic dataset sample under data/datasets/NAME")
-    fetch_dataset.add_argument("name", choices=("be-datahive",))
+    fetch_dataset.add_argument("name", help="Dataset fetcher name (known: be-datahive)")
     fetch_dataset.add_argument("--out", required=True, help="Destination dataset directory (must not already contain a receipt)")
     fetch_dataset.add_argument("--workers", type=int, default=4, help="Concurrent page requests (default: 4)")
     fetch_dataset.add_argument("--timeout", type=float, default=30, help="Per-request timeout seconds (default: 30)")
+    fetch_dataset.add_argument("--force", action="store_true", help="Remove this fetch's existing receipt, rows, and raw page artifacts first")
     fetch_url = actions.add_parser("fetch-dataset-url", help="Stream one HTTPS URL into an append-only single-file dataset receipt")
     fetch_url.add_argument("name", help="Dataset name recorded in the receipt")
     fetch_url.add_argument("source_url", help="HTTPS URL of one file to retain verbatim")
     fetch_url.add_argument("--out", required=True, help="Destination dataset directory (must not already contain a receipt)")
     fetch_url.add_argument("--filename", default=None, help="Retained file name below raw/; defaults to the URL basename")
     fetch_url.add_argument("--timeout", type=float, default=60, help="Request timeout seconds (default: 60)")
+    fetch_url.add_argument("--force", action="store_true", help="Remove the existing receipt and derived raw file first")
     fetch_behive = actions.add_parser("fetch-be-datahive", help="Retrieve the fixed BE-dataHIVE stride sample; retains raw pages and canonical rows")
-    fetch_behive.add_argument("--out", required=True, help="Destination dataset directory (appends receipt.json, rows.jsonl, raw/pages.jsonl.gz)")
+    fetch_behive.add_argument("--out", required=True, help="Destination dataset directory (writes receipt-be-datahive.json, rows.jsonl, raw/pages.jsonl.gz)")
     fetch_behive.add_argument("--workers", type=int, default=4, help="Concurrent page requests (default: 4)")
     fetch_behive.add_argument("--timeout", type=float, default=30, help="Per-request timeout seconds (default: 30)")
+    fetch_behive.add_argument("--force", action="store_true", help="Remove existing receipt.json, rows.jsonl, and raw/pages.jsonl.gz first")
     bench = actions.add_parser("benchmark-behive", help="Compare heuristic editing windows with pinned measured BE-dataHIVE bystander fractions")
     bench.add_argument("--rows", default=None, help="Pinned bystander JSONL; defaults to data/datasets/be_datahive/rows.jsonl")
-    bench.add_argument("--receipt", default=None, help="Pinned receipt; defaults beside --rows and is verified when present")
+    bench.add_argument("--receipt", default=None, help="Pinned receipt; defaults to receipt-be-datahive.json beside --rows")
     bench.add_argument("--out-dir", default=None, help="Destination directory; defaults to results/behive-window-benchmark")
+    bench.add_argument("--allow-unverified", action="store_true", help="Run without a receipt, recording inputs.receipt_verified=false")
     fetch = actions.add_parser("fetch-receipt", help="Live exact-EXT_ID Europe PMC retrieval; retains raw response bytes, adds no interpretation")
     fetch.add_argument("ext_id")
     fetch.add_argument("--out", required=True)
@@ -798,6 +842,8 @@ def main(argv=None):
                     seed_length=args.seed_length,
                     score_model=args.score_model,
                     build=args.build_index,
+                    verify_index=args.verify_index,
+                    verify_source=not args.no_verify_source,
                 )
             else:
                 refs = load_fasta(args.fasta) if args.fasta is not None else args.reference
@@ -1087,7 +1133,7 @@ def main(argv=None):
                               "endpoint_hierarchies": sorted(HIERARCHIES)}, indent=2, allow_nan=False))
             return 0
         if args.command == "verify-receipts":
-            paths = args.paths or sorted((Path(__file__).resolve().parents[2] / "data").glob("*receipt*.json"))
+            paths = args.paths or sorted((_data_root() / "data").glob("*receipt*.json"))
             if not paths:
                 raise ValueError("No receipt paths given and none found under data/")
             if args.json:
@@ -1098,8 +1144,7 @@ def main(argv=None):
             print(json.dumps(report, indent=2, allow_nan=False))
             return 0 if not report["failures"] else 1
         if args.command == "verify-datasets":
-            root = Path(__file__).resolve().parents[2]
-            paths = args.paths or sorted((root / "data" / "datasets").glob("*/receipt*.json"))
+            paths = args.paths or sorted((_data_root() / "data" / "datasets").glob("*/receipt*.json"))
             if not paths:
                 raise ValueError("No dataset receipt paths given and none found under data/datasets/")
             if args.json:
@@ -1110,20 +1155,46 @@ def main(argv=None):
             print(json.dumps(report, indent=2, allow_nan=False))
             return 0 if not report["failures"] else 1
         if args.command in ("fetch-dataset", "fetch-be-datahive"):
-            receipt = fetch_be_datahive(Path(args.out), timeout=args.timeout, workers=args.workers)
+            out = Path(args.out)
+            name = args.name if args.command == "fetch-dataset" else "be-datahive"
+            fetchers = {"be-datahive": fetch_be_datahive}
+            fetcher = fetchers.get(name)
+            if fetcher is None:
+                known = ", ".join(sorted(fetchers))
+                raise ValueError(f"no dataset fetcher mapped for {name!r}; known fetchers: {known}")
+            if args.force:
+                _remove_stale(_paged_artifacts(out))
+            receipt = fetcher(out, timeout=args.timeout, workers=args.workers)
             print(json.dumps(receipt, indent=2, allow_nan=False))
             return 0
         if args.command == "fetch-dataset-url":
-            receipt = fetch_url_dataset(args.name, args.source_url, Path(args.out), filename=args.filename, timeout=args.timeout)
+            out = Path(args.out)
+            if args.force:
+                _remove_stale(_url_artifact_paths(out, args.name, args.source_url, args.filename))
+            receipt = fetch_url_dataset(args.name, args.source_url, out, filename=args.filename, timeout=args.timeout)
             print(json.dumps(receipt, indent=2, allow_nan=False))
             return 0
         if args.command == "benchmark-behive":
             from baseevidence.behive_benchmark import default_paths
             default_rows, default_receipt, default_out = default_paths()
             rows = Path(args.rows) if args.rows is not None else default_rows
-            receipt = Path(args.receipt) if args.receipt is not None else rows.parent / "receipt.json"
             out_dir = Path(args.out_dir) if args.out_dir is not None else default_out
-            report = run_behive_benchmark(rows, out_dir, receipt_path=receipt if receipt.is_file() else None)
+            verify_required = True
+            if args.receipt is not None:
+                receipt = Path(args.receipt)
+                if not receipt.is_file():
+                    if not args.allow_unverified:
+                        raise ValueError(f"--receipt does not exist: {receipt}; pass --allow-unverified to run without it")
+                    receipt = None
+                    verify_required = False
+            else:
+                receipt = rows.parent / "receipt-be-datahive.json"
+                if not receipt.is_file():
+                    receipt = None
+                    verify_required = False
+            if receipt is None:
+                print(f"warning: no verified receipt for {rows}; benchmark inputs are unpinned", file=sys.stderr)
+            report = run_behive_benchmark(rows, out_dir, receipt_path=receipt, verify_required=verify_required)
             print(json.dumps(report, indent=2, sort_keys=True, allow_nan=False))
             return 0
         if args.command == "fetch-receipt":

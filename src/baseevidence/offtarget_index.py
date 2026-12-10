@@ -43,7 +43,6 @@ SQL_INSERT_BATCH = 2000
 
 SCHEMA_SQL = """
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-CREATE TABLE records (name TEXT PRIMARY KEY, length INTEGER NOT NULL);
 CREATE TABLE sites (
     id INTEGER PRIMARY KEY,
     record TEXT NOT NULL,
@@ -61,7 +60,6 @@ CREATE TABLE seeds (
     site_id INTEGER NOT NULL,
     PRIMARY KEY (chunk_ix, seed, site_id)
 ) WITHOUT ROWID;
-CREATE INDEX seeds_lookup ON seeds (chunk_ix, seed);
 """
 
 
@@ -151,7 +149,6 @@ def _site_rows(path: Path, *, pam: str, spacer_length: int, chunk_count: int, bl
     offsets, lengths = chunk_layout(spacer_length, chunk_count)
     window = spacer_length + len(pam)
     current: str | None = None
-    record_length = 0
     buffer = ""
     buffer_start = 0
 
@@ -159,7 +156,7 @@ def _site_rows(path: Path, *, pam: str, spacer_length: int, chunk_count: int, bl
     literal = pam[literal_index] if literal_index is not None else None
     pam_len = len(pam)
 
-    def pam_starts(scan_text: str, limit: int, *, reverse: bool) -> Iterator[int]:
+    def pam_starts(scan_text: str, limit: int) -> Iterator[int]:
         max_pam_start = limit + spacer_length - 1
         if literal is None:
             for local in range(limit):
@@ -176,11 +173,11 @@ def _site_rows(path: Path, *, pam: str, spacer_length: int, chunk_count: int, bl
                 continue
             yield pam_start
 
-    def emit(buffer_text: str, buffer_global: int, limit: int, length_of_record: int) -> Iterator[tuple[Any, ...]]:
+    def emit(buffer_text: str, buffer_global: int, limit: int) -> Iterator[tuple[Any, ...]]:
         rc_buffer = _reverse_complement_iupac(buffer_text)
         buffer_len = len(buffer_text)
         for strand, scan_text in (("+", buffer_text), ("-", rc_buffer)):
-            for pam_start in pam_starts(scan_text, limit, reverse=strand == "-"):
+            for pam_start in pam_starts(scan_text, limit):
                 pam_sequence = scan_text[pam_start : pam_start + pam_len]
                 if not _matches_iupac(pam_sequence, pam):
                     continue
@@ -215,24 +212,44 @@ def _site_rows(path: Path, *, pam: str, spacer_length: int, chunk_count: int, bl
             if current is not None:
                 limit = max(0, len(buffer) - window + 1)
                 if limit:
-                    yield from emit(buffer, buffer_start, limit, record_length)
+                    yield from emit(buffer, buffer_start, limit)
             current = value
             buffer = ""
             buffer_start = 0
             continue
-        record_length = 0
         for piece_start in range(0, len(value), block_size):
             buffer += value[piece_start : piece_start + block_size]
             while len(buffer) >= block_size + window:
                 limit = len(buffer) - window + 1
-                yield from emit(buffer, buffer_start, limit, record_length)
+                yield from emit(buffer, buffer_start, limit)
                 buffer = buffer[limit:]
                 buffer_start += limit
-        record_length = buffer_start + len(buffer)
     if current is not None:
         limit = max(0, len(buffer) - window + 1)
         if limit:
-            yield from emit(buffer, buffer_start, limit, record_length)
+            yield from emit(buffer, buffer_start, limit)
+
+
+def _compute_index_digest(connection: sqlite3.Connection, meta: dict[str, Any]) -> str:
+    """Hash the index config and PAM-site rows in a fixed order (format-compatible baseline)."""
+    digest = hashlib.sha256()
+    config = json.dumps(
+        {
+            "format": INDEX_FORMAT,
+            "pam": meta["pam"],
+            "spacer_length": meta["spacer_length"],
+            "offsets": meta["chunk_offsets"],
+            "lengths": meta["chunk_lengths"],
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    digest.update(config.encode())
+    for row in connection.execute(
+        "SELECT record, strand, start, end, pam_start, pam_end, site, pam FROM sites ORDER BY record, strand, start, end, site, pam"
+    ):
+        digest.update(("\t".join(str(part) for part in row) + "\n").encode())
+    return digest.hexdigest()
 
 
 def build_index(
@@ -258,6 +275,7 @@ def build_index(
 
     source_digest, record_lengths = _digest_source(fasta_path)
     offsets, lengths = chunk_layout(spacer_length, chunk_count)
+    meta_store = {"pam": pam, "spacer_length": spacer_length, "chunk_offsets": list(offsets), "chunk_lengths": list(lengths)}
     cache_path.parent.mkdir(parents=True, exist_ok=True)
     handle, temp_name = tempfile.mkstemp(prefix=f".{cache_path.name}.", suffix=".tmp", dir=cache_path.parent)
     os.close(handle)
@@ -268,7 +286,6 @@ def build_index(
             connection.execute("PRAGMA journal_mode=OFF")
             connection.execute("PRAGMA synchronous=OFF")
             connection.executescript(SCHEMA_SQL)
-            connection.executemany("INSERT INTO records (name, length) VALUES (?, ?)", sorted(record_lengths.items()))
 
             site_batch: list[tuple[Any, ...]] = []
             seed_batch: list[tuple[int, str, int]] = []
@@ -280,28 +297,16 @@ def build_index(
                 site_batch.append((site_id, record, strand, start, end, pam_start, pam_end, site, pam_sequence))
                 for chunk_ix, seed in seeds:
                     seed_batch.append((chunk_ix, seed, site_id))
+                seed_count += len(seeds)
                 if len(site_batch) >= SQL_INSERT_BATCH:
                     connection.executemany("INSERT INTO sites VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", site_batch)
-                    connection.executemany("INSERT OR IGNORE INTO seeds VALUES (?, ?, ?)", seed_batch)
+                    connection.executemany("INSERT INTO seeds VALUES (?, ?, ?)", seed_batch)
                     site_batch.clear()
                     seed_batch.clear()
             if site_batch:
                 connection.executemany("INSERT INTO sites VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", site_batch)
-                connection.executemany("INSERT OR IGNORE INTO seeds VALUES (?, ?, ?)", seed_batch)
-            seed_count = connection.execute("SELECT COUNT(*) FROM seeds").fetchone()[0]
-
-            digest = hashlib.sha256()
-            config = json.dumps(
-                {"format": INDEX_FORMAT, "pam": pam, "spacer_length": spacer_length, "offsets": offsets, "lengths": lengths},
-                sort_keys=True,
-                separators=(",", ":"),
-            )
-            digest.update(config.encode())
-            for row in connection.execute(
-                "SELECT record, strand, start, end, pam_start, pam_end, site, pam FROM sites ORDER BY record, strand, start, end, site, pam"
-            ):
-                digest.update(("\t".join(str(part) for part in row) + "\n").encode())
-            index_digest = digest.hexdigest()
+                connection.executemany("INSERT INTO seeds VALUES (?, ?, ?)", seed_batch)
+            index_digest = _compute_index_digest(connection, meta_store)
 
             meta = {
                 "format": INDEX_FORMAT,
@@ -350,6 +355,10 @@ def index_metadata(index_cache: str | Path) -> dict[str, Any]:
             raw = dict(connection.execute("SELECT key, value FROM meta").fetchall())
         except sqlite3.DatabaseError as exc:
             raise IndexFormatError(f"Not a valid off-target index: {index_cache}") from exc
+        tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+        missing_tables = sorted({"meta", "sites", "seeds"} - tables)
+        if missing_tables:
+            raise IndexFormatError(f"Index is missing tables: {', '.join(missing_tables)}")
     finally:
         connection.close()
     try:
@@ -379,6 +388,19 @@ def index_metadata(index_cache: str | Path) -> dict[str, Any]:
     return meta
 
 
+def verify_index_digest(index_cache: str | Path) -> dict[str, Any]:
+    """Recompute the site digest and raise if it no longer matches the index metadata."""
+    meta = index_metadata(index_cache)
+    connection = _connect_readonly(index_cache)
+    try:
+        actual = _compute_index_digest(connection, meta)
+    finally:
+        connection.close()
+    if actual != meta["index_digest"]:
+        raise IndexFormatError("Index site digest does not match metadata; the index is corrupt or was tampered with")
+    return meta
+
+
 def verify_index_source(index_cache: str | Path, genome_fasta: str | Path) -> None:
     """Raise if the FASTA bytes no longer match the index's recorded source digest."""
     meta = index_metadata(index_cache)
@@ -395,7 +417,7 @@ def iter_candidate_rows(
     *,
     max_mismatches: int,
 ) -> Iterator[dict[str, Any]]:
-    """Yield deduplicated candidate site rows recovered from the first `max_mismatches + 1` chunks."""
+    """Yield each candidate site row recovered from the first `max_mismatches + 1` chunks exactly once."""
     meta = index_metadata_from_connection(connection)
     offsets = meta["chunk_offsets"]
     lengths = meta["chunk_lengths"]
@@ -408,6 +430,7 @@ def iter_candidate_rows(
         "FROM seeds s JOIN sites si ON si.id = s.site_id "
         "WHERE s.chunk_ix = ? AND s.seed = ? ORDER BY si.id"
     )
+    seen: set[int] = set()
     for chunk_ix in range(max_mismatches + 1):
         offset = offsets[chunk_ix]
         seed = spacer[offset : offset + lengths[chunk_ix]]
@@ -417,6 +440,9 @@ def iter_candidate_rows(
             if not batch:
                 break
             for row in batch:
+                if row[0] in seen:
+                    continue
+                seen.add(row[0])
                 yield {
                     "site_id": row[0],
                     "record": row[1],

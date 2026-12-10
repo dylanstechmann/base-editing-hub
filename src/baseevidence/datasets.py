@@ -15,6 +15,7 @@ import io
 import json
 import os
 import re
+import tempfile
 import threading
 import time
 from collections import Counter
@@ -30,6 +31,7 @@ from baseevidence.audit import parse_json
 HEX64 = re.compile(r"[0-9a-f]{64}")
 ROWS_NAME = "rows.jsonl"
 RAW_NAME = "raw/pages.jsonl.gz"
+MAX_PAGE_BYTES = 4 << 20
 SUMMARY_SCHEMA = "baseevidence-dataset-verification/1"
 STATUS = "dataset_integrity_reported_not_retrieved"
 LIMITS = [
@@ -115,6 +117,32 @@ def _relative_path(value, name):
     return path
 
 
+def _file_sha256(path):
+    with open(path, "rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def _contained_file(base, relative, name):
+    """Resolve a declared relative path and require it to stay inside the receipt directory."""
+    base_real = Path(os.path.realpath(base))
+    path = Path(os.path.realpath(Path(base) / relative))
+    if not path.is_relative_to(base_real):
+        raise ValueError(f"{name}: {relative.as_posix()} resolves outside {base_real}")
+    return path
+
+
+def _write_atomic(path, block):
+    """Create a same-directory temp file and replace the target only on full write."""
+    fd, temp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(block)
+        os.replace(temp_name, path)
+    except BaseException:
+        Path(temp_name).unlink(missing_ok=True)
+        raise
+
+
 def _rows_bytes(rows):
     return b"".join(json.dumps(row, sort_keys=True, allow_nan=False).encode("utf-8") + b"\n" for row in rows)
 
@@ -160,6 +188,10 @@ def validate_dataset_receipt(receipt, name, base_dir):
     _require_https(receipt.get("source_url"), name)
     if receipt.get("license_url") is not None:
         _require_https(receipt["license_url"], name)
+    if receipt.get("final_url") is not None:
+        _require_https(receipt["final_url"], name)
+    if "userinfo_auth" in receipt and type(receipt["userinfo_auth"]) is not bool:
+        raise ValueError(f"{name}: userinfo_auth must be a boolean")
     queries = receipt.get("queries")
     if not isinstance(queries, list) or not queries:
         raise ValueError(f"{name}: queries must be a nonempty list")
@@ -182,10 +214,10 @@ def validate_dataset_receipt(receipt, name, base_dir):
         raise ValueError(f"{name}: retrieved_utc must be ISO format") from error
     base = Path(base_dir)
     raw_path = _relative_path(receipt.get("raw_path"), name)
-    raw_file = base / raw_path
+    raw_file = _contained_file(base, raw_path, name)
     if not raw_file.is_file():
         raise ValueError(f"{name}: retained raw pages not found at {raw_path.as_posix()}")
-    if hashlib.sha256(raw_file.read_bytes()).hexdigest() != receipt["raw_sha256"]:
+    if _file_sha256(raw_file) != receipt["raw_sha256"]:
         raise ValueError(f"{name}: raw_sha256 does not bind the retained raw page archive")
     if receipt.get("fetch") == "url_file":
         if row_count != 1:
@@ -194,7 +226,7 @@ def validate_dataset_receipt(receipt, name, base_dir):
             raise ValueError(f"{name}: single-file URL receipts must bind rows_sha256 to the raw file")
         return
     _verify_raw_pages(base, name, raw_path)
-    rows_path = base / ROWS_NAME
+    rows_path = _contained_file(base, Path(ROWS_NAME), name)
     if not rows_path.is_file():
         raise ValueError(f"{name}: canonical rows not found at {ROWS_NAME}")
     rows_raw = rows_path.read_bytes()
@@ -215,26 +247,31 @@ def _inspect_receipt(path):
     entry = {"file": path.name, "sha256": None, "format_ok": False,
              "rows_block_ok": None, "status": ""}
     try:
-        raw = path.read_bytes()
-    except OSError as error:
-        entry["status"] = str(error)
-        return entry
-    entry["sha256"] = hashlib.sha256(raw).hexdigest()
-    try:
-        receipt = parse_json(raw)
+        entry["sha256"] = _file_sha256(path)
+        receipt = parse_json(path.read_bytes())
     except (ValueError, OSError) as error:
         entry["status"] = str(error)
         return entry
     if isinstance(receipt, dict):
         declared, rows_sha = receipt.get("rows_sha256"), None
-        rows_path = path.parent / ROWS_NAME
         try:
-            if rows_path.is_file():
-                rows_sha = hashlib.sha256(rows_path.read_bytes()).hexdigest()
-        except OSError:
-            rows_sha = None
-        entry["rows_block_ok"] = bool(isinstance(declared, str) and HEX64.fullmatch(declared)
-                                      and rows_sha == declared)
+            if receipt.get("fetch") == "url_file":
+                raw_sha = None
+                if isinstance(receipt.get("raw_path"), str):
+                    raw_path = _contained_file(path.parent, Path(receipt["raw_path"]), path.name)
+                    if raw_path.is_file():
+                        raw_sha = _file_sha256(raw_path)
+                entry["rows_block_ok"] = bool(
+                    isinstance(declared, str) and HEX64.fullmatch(declared)
+                    and declared == receipt.get("raw_sha256") and raw_sha == declared)
+            else:
+                rows_path = _contained_file(path.parent, Path(ROWS_NAME), path.name)
+                if rows_path.is_file():
+                    rows_sha = _file_sha256(rows_path)
+                entry["rows_block_ok"] = bool(isinstance(declared, str) and HEX64.fullmatch(declared)
+                                              and rows_sha == declared)
+        except (ValueError, OSError):
+            entry["rows_block_ok"] = False
     try:
         validate_dataset_receipt(receipt, path.name, base_dir=path.parent)
     except (ValueError, OSError) as error:
@@ -285,11 +322,13 @@ def _get_page(url, offset, timeout=30, tries=8, window=BEHIVE_WINDOW):
             request = Request(url, headers={"User-Agent": BEHIVE_UA})
             with urlopen(request, timeout=timeout) as response:
                 status = getattr(response, "status", None)
-                body = response.read()
+                body = response.read(MAX_PAGE_BYTES + 1)
             if status in (429, 502, 504, 508):
                 last = f"HTTP {status}"
             elif status != 200:
                 raise ValueError(f"retrieval did not return HTTP 200 for {url}: {status}")
+            elif len(body) > MAX_PAGE_BYTES:
+                last = f"oversized page body ({len(body)} bytes)"
             elif len(body) < 50:
                 last = f"short body ({len(body)} bytes)"
             else:
@@ -349,7 +388,7 @@ def _wait_for_service(timeout=30, tries=120):
 def fetch_be_datahive(out_dir, timeout=30, workers=4, now=None):
     """Retrieve the fixed stride sample and write an append-only dataset receipt."""
     out_dir = Path(out_dir)
-    receipt_path = out_dir / "receipt.json"
+    receipt_path = out_dir / "receipt-be-datahive.json"
     rows_path = out_dir / ROWS_NAME
     raw_path = out_dir / RAW_NAME
     for path in (receipt_path, rows_path, raw_path):
@@ -390,9 +429,16 @@ def fetch_be_datahive(out_dir, timeout=30, workers=4, now=None):
     }
     out_dir.mkdir(parents=True, exist_ok=True)
     raw_path.parent.mkdir(parents=True, exist_ok=True)
-    raw_path.write_bytes(raw_block)
-    rows_path.write_bytes(rows_block)
-    receipt_path.write_text(json.dumps(receipt, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    written = []
+    try:
+        for path, block in ((raw_path, raw_block), (rows_path, rows_block),
+                            (receipt_path, (json.dumps(receipt, indent=2, allow_nan=False) + "\n").encode("utf-8"))):
+            _write_atomic(path, block)
+            written.append(path)
+    except BaseException:
+        for path in written:
+            path.unlink(missing_ok=True)
+        raise
     return receipt
 
 
@@ -407,7 +453,7 @@ URL_FETCH_SCOPE = (
 URL_FETCH_LIMITS = (
     "row_count counts one raw file, not one record. rows_sha256 and raw_sha256 bind the same retained bytes. "
     "Only the named file is retrieved; the containing dataset/release is not enumerated, and upstream server "
-    "state can change after retrieved_utc. Content-Length is echoed when sent but is not enforced. "
+    "state can change after retrieved_utc. Content-Length is enforced against the received byte count when sent. "
     "The receipt proves which bytes were retained, not that they are complete, current, or correctly interpreted."
 )
 
@@ -433,14 +479,23 @@ def _default_filename(source_url, name):
 def fetch_url_dataset(name, source_url, out_dir, *, filename=None, timeout=60, now=None, chunk_size=URL_FETCH_CHUNK):
     """Stream one HTTPS URL to ``raw/<filename>`` while hashing, then write a dataset receipt.
 
-    The receipt is append-only: ``receipt.json`` and the raw file must both be absent. The single
+    The receipt is append-only: ``receipt-<name>.json`` and the raw file must both be absent. The single
     raw file is retained verbatim; ``row_count`` is 1 (one file), and ``rows_sha256`` repeats
-    ``raw_sha256`` so the generic receipt validates through the same structural verifier.
+    ``raw_sha256`` so the generic receipt validates through the same structural verifier. URLs carrying
+    ``user:pass@`` userinfo send HTTP Basic credentials and record the stripped URL plus
+    ``userinfo_auth``; the credentials themselves are never stored.
     """
     if not isinstance(name, str) or not name.strip():
         raise ValueError("dataset name must be a nonempty string")
     _require_https(source_url, name)
     filename = _fetch_filename(filename, name) if filename is not None else _default_filename(source_url, name)
+    parsed = urlparse(source_url)
+    headers = {"User-Agent": URL_FETCH_UA}
+    userinfo_auth = parsed.username is not None
+    if userinfo_auth:
+        credentials = f"{unquote(parsed.username)}:{unquote(parsed.password or '')}"
+        headers["Authorization"] = "Basic " + base64.b64encode(credentials.encode("utf-8")).decode("ascii")
+        source_url = parsed._replace(netloc=parsed.netloc.rsplit("@", 1)[-1]).geturl()
     out_dir = Path(out_dir)
     receipt_stem = re.sub(r"[^A-Za-z0-9._-]+", "_", name.strip())
     receipt_path = out_dir / f"receipt-{receipt_stem}.json"
@@ -453,21 +508,28 @@ def fetch_url_dataset(name, source_url, out_dir, *, filename=None, timeout=60, n
     digest = hashlib.sha256()
     received = 0
     content_length = None
-    request = Request(source_url, headers={"User-Agent": URL_FETCH_UA})
+    final_url = source_url
+    created = False
+    request = Request(source_url, headers=headers)
     raw_path.parent.mkdir(parents=True, exist_ok=True)
-    temp_path = raw_path.with_name(f".{raw_path.name}.part")
-    if temp_path.exists():
-        temp_path.unlink()
+    receipt_path.parent.mkdir(parents=True, exist_ok=True)
     try:
         with urlopen(request, timeout=timeout) as response:
+            resolver = getattr(response, "geturl", None)
+            resolved = resolver() if callable(resolver) else None
+            final_url = resolved or source_url
+            if urlparse(final_url).scheme != "https":
+                raise ValueError(f"{name}: retrieval resolved to non-HTTPS URL {final_url}")
             status = getattr(response, "status", None)
             if status != 200:
                 raise ValueError(f"retrieval did not return HTTP 200 for {source_url}: {status}")
-            headers = getattr(response, "headers", None)
-            declared = headers.get("Content-Length") if headers is not None else None
+            headers_sent = getattr(response, "headers", None)
+            declared = headers_sent.get("Content-Length") if headers_sent is not None else None
             if declared is not None and str(declared).isdigit():
                 content_length = int(declared)
-            with temp_path.open("wb") as target:
+            fd = os.open(raw_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o666)
+            created = True
+            with os.fdopen(fd, "wb") as target:
                 while True:
                     block = response.read(chunk_size)
                     if not block:
@@ -479,28 +541,35 @@ def fetch_url_dataset(name, source_url, out_dir, *, filename=None, timeout=60, n
                     target.write(block)
         if received == 0:
             raise ValueError(f"{name}: retrieval returned an empty body for {source_url}")
-        os.replace(temp_path, raw_path)
+        if content_length is not None and received != content_length:
+            raise ValueError(f"{name}: truncated download for {source_url}: "
+                             f"Content-Length {content_length} but received {received} bytes")
+        raw_sha256 = digest.hexdigest()
+        receipt = {
+            "kind": "dataset",
+            "fetch": "url_file",
+            "dataset": name.strip(),
+            "source_url": source_url,
+            "queries": [source_url],
+            "retrieved_utc": now or datetime.now(timezone.utc).isoformat(),
+            "row_count": 1,
+            "bytes": received,
+            "rows_sha256": raw_sha256,
+            "raw_path": raw_relative.as_posix(),
+            "raw_sha256": raw_sha256,
+            "scope": URL_FETCH_SCOPE.format(source_url=source_url, raw_path=raw_relative.as_posix()),
+            "limits": URL_FETCH_LIMITS + (
+                f" Server-declared Content-Length: {content_length} bytes; received {received} bytes."
+                if content_length is not None else f" Server sent no Content-Length; received {received} bytes."
+            ),
+        }
+        if final_url != source_url:
+            receipt["final_url"] = final_url
+        if userinfo_auth:
+            receipt["userinfo_auth"] = True
+        _write_atomic(receipt_path, (json.dumps(receipt, indent=2, allow_nan=False) + "\n").encode("utf-8"))
     except BaseException:
-        temp_path.unlink(missing_ok=True)
+        if created:
+            raw_path.unlink(missing_ok=True)
         raise
-    raw_sha256 = digest.hexdigest()
-    receipt = {
-        "kind": "dataset",
-        "fetch": "url_file",
-        "dataset": name.strip(),
-        "source_url": source_url,
-        "queries": [source_url],
-        "retrieved_utc": now or datetime.now(timezone.utc).isoformat(),
-        "row_count": 1,
-        "bytes": received,
-        "rows_sha256": raw_sha256,
-        "raw_path": raw_relative.as_posix(),
-        "raw_sha256": raw_sha256,
-        "scope": URL_FETCH_SCOPE.format(source_url=source_url, raw_path=raw_relative.as_posix()),
-        "limits": URL_FETCH_LIMITS + (
-            f" Server-declared Content-Length: {content_length} bytes; received {received} bytes."
-            if content_length is not None else f" Server sent no Content-Length; received {received} bytes."
-        ),
-    }
-    receipt_path.write_text(json.dumps(receipt, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     return receipt

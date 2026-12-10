@@ -54,6 +54,26 @@ class MappingChecks(unittest.TestCase):
         self.assertEqual(map_record({"grna": grna, "sequence": minus})["category"], "off_by_one_minus")
         self.assertEqual(map_record({"grna": grna, "sequence": "G" * 40})["category"], "missing")
 
+    def test_five_prime_extra_g_is_accepted_as_one_mismatch(self):
+        guide = "TTACAGATACGTCGCTAGGG"
+        grna = "G" + guide[1:]
+        sequence = "A" * 10 + guide + "C" * 10
+        mapped = map_record({"grna": grna, "sequence": sequence})
+        self.assertEqual(mapped["category"], "expected_offset_one_mismatch")
+        self.assertEqual(mapped["offset"], 10)
+
+    def test_short_one_substitution_sequence_is_accepted_at_offset_zero(self):
+        grna = "ACGTTGCAAGTCCTAGGATG"
+        sequence = "TCGTTGCAAGTCCTAGGATG"
+        mapped = map_record({"grna": grna, "sequence": sequence})
+        self.assertEqual(mapped["category"], "expected_offset_one_mismatch")
+        self.assertEqual(mapped["offset"], 0)
+
+    def test_two_substitutions_fall_through(self):
+        grna = "ACGTTGCAAGTCCTAGGATG"
+        sequence = "A" * 10 + "TCGTTGCAAGTCCTAGGATT" + "C" * 10
+        self.assertEqual(map_record({"grna": grna, "sequence": sequence})["category"], "missing")
+
     def test_editor_class_prefix_rule(self):
         self.assertEqual(editor_class("ABE8e"), "ABE")
         self.assertEqual(editor_class("ABEmax"), "ABE")
@@ -80,13 +100,16 @@ class BenchmarkChecks(unittest.TestCase):
         self.assertEqual(coverage["records_total"], 4)
         self.assertEqual(coverage["records_used"], 4)
         self.assertEqual(report["coordinate_mapping"]["counts"]["reverse_complement"], 1)
-        self.assertEqual(report["overall"]["n_in_window"], 17)
-        self.assertEqual(report["overall"]["n_out_of_window"], 62)
+        self.assertEqual(report["overall"]["n_in_window"], 20)
+        self.assertEqual(report["overall"]["n_out_of_window"], 59)
         self.assertGreater(report["overall"]["auc_in_window"], 0.9)
         self.assertGreater(report["overall"]["mean_in_window"], report["overall"]["mean_out_of_window"])
         by_class = {entry["editor_class"]: entry for entry in report["by_editor_class"]}
-        self.assertEqual((by_class["CBE"]["n_in_window"], by_class["CBE"]["n_out_of_window"]), (12, 47))
+        self.assertEqual((by_class["CBE"]["n_in_window"], by_class["CBE"]["n_out_of_window"]), (15, 44))
         self.assertEqual((by_class["ABE"]["n_in_window"], by_class["ABE"]["n_out_of_window"]), (5, 15))
+        self.assertEqual(report["windows_1based"]["CBE"], [4, 8])
+        self.assertEqual(report["by_cbe_window"]["cbe_4_8"]["n_in_window"], 15)
+        self.assertEqual(report["by_cbe_window"]["cbe_4_7"]["n_in_window"], 12)
 
     def test_skips_editorless_and_unmappable_rows(self):
         rows = [{"grna": "A" * 20, "sequence": "A" * 40, "base_editor": "", "study_id": 1},
@@ -100,6 +123,20 @@ class BenchmarkChecks(unittest.TestCase):
         self.assertEqual(report["coverage"]["skipped_editor_class"], 1)
         self.assertEqual(report["coverage"]["skipped_coordinate_mapping"], 1)
 
+    def test_percent_rows_are_normalized_before_observation(self):
+        percent = record("ACGTTGCAAGTCCTAGGATG", "BE4", 7, 80.0, 10.0)
+        fraction = record("TTTTCCCCAAAAGGGGTTTT", "BE4", 8, 0.8, 0.1)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "rows.jsonl"
+            path.write_text("".join(json.dumps(row) + "\n" for row in (percent, fraction)), encoding="utf-8")
+            report = build_report(load_records(path), path)
+        self.assertEqual(report["units_by_study"]["7"]["scale"], "percent")
+        self.assertEqual(report["units_by_study"]["7"]["values_divided_by"], 100)
+        self.assertEqual(report["units_by_study"]["8"]["scale"], "fraction")
+        self.assertAlmostEqual(report["overall"]["mean_in_window"], 0.8)
+        self.assertAlmostEqual(report["overall"]["mean_out_of_window"], 0.1)
+        self.assertEqual(report["overall"]["auc_in_window"], 1.0)
+
     def test_tie_auc_is_one_half(self):
         self.assertEqual(auc_in_window([1.0, 1.0, 1.0, 1.0], [True, True, False, False]), 0.5)
 
@@ -108,9 +145,9 @@ class BenchmarkChecks(unittest.TestCase):
             path = Path(directory) / "rows.jsonl"
             path.write_text("".join(json.dumps(row) + "\n" for row in self.rows()), encoding="utf-8")
             out = Path(directory) / "out"
-            first = run_benchmark(path, out)
+            first = run_benchmark(path, out, verify_required=False)
             first_json = (out / "report.json").read_bytes()
-            second = run_benchmark(path, out)
+            second = run_benchmark(path, out, verify_required=False)
             self.assertEqual(first, second)
             self.assertEqual((out / "report.json").read_bytes(), first_json)
             self.assertIn("| overall |", (out / "report.md").read_text(encoding="utf-8"))

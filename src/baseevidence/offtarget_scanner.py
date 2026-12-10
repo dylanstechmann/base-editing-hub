@@ -12,6 +12,7 @@ from baseevidence.offtarget_index import (
     index_metadata,
     iter_candidate_rows,
     readonly_uri,
+    verify_index_digest,
     verify_index_source,
 )
 from baseevidence.site_analysis import (
@@ -354,6 +355,7 @@ def scan_indexed_reference(
     score_model: str = "both",
     build: bool = False,
     verify_source: bool = True,
+    verify_index: bool = False,
     block_size: int = 1 << 20,
 ) -> dict[str, Any]:
     """Stream a genome FASTA through a seed index and score PAM-adjacent candidate sites.
@@ -361,6 +363,10 @@ def scan_indexed_reference(
     Every possibly qualifying site is recovered by a pigeonhole chunk lookup: with at most
     `m` mismatches across `m + 1` fixed spacer chunks, at least one chunk is exact. Candidate
     scoring then reuses the same per-site scorer as `scan_offtargets`.
+
+    `verify_source` re-hashes the FASTA against the index source digest (the CLI flag arrives in a
+    later wave); `verify_index=True` additionally re-hashes the stored site rows and reports
+    `index_verified`. The default is off to keep whole-genome scans cheap.
     """
     spacer, pam_clean = _validate_scan_inputs(protospacer, pam, max_mismatches, seed_length, score_model)
     cache_path = Path(index_cache)
@@ -379,20 +385,19 @@ def scan_indexed_reference(
         raise ValueError(f"Index spacer length {meta['spacer_length']} does not match protospacer length {len(spacer)}")
     if verify_source and not build:
         verify_index_source(cache_path, fasta_path)
+    if verify_index:
+        verify_index_digest(cache_path)
 
     seed_start_1based = len(spacer) - seed_length + 1
     hits: list[dict[str, Any]] = []
-    seen: set[int] = set()
+    candidate_sites = 0
     seed_queries = 0
     seed_lookup_rows = 0
     connection = sqlite3.connect(readonly_uri(cache_path), uri=True)
     try:
         for row in iter_candidate_rows(connection, spacer, max_mismatches=max_mismatches):
             seed_lookup_rows += 1
-            site_id = row["site_id"]
-            if site_id in seen:
-                continue
-            seen.add(site_id)
+            candidate_sites += 1
             hit = score_site(
                 spacer,
                 row["site"],
@@ -424,6 +429,7 @@ def scan_indexed_reference(
         "seed_length": seed_length,
         "score_model": score_model,
         "references_scanned": dict(sorted(meta["record_lengths"].items())),
+        "index_verified": verify_index,
         "index": {
             "format": INDEX_FORMAT,
             "cache_path": str(cache_path),
@@ -435,9 +441,9 @@ def scan_indexed_reference(
             "seed_rows": meta["seed_count"],
             "seed_queries": seed_queries,
             "seed_lookup_rows": seed_lookup_rows,
-            "candidate_sites_examined": len(seen),
+            "candidate_sites_examined": candidate_sites,
             "positions_both_strands": positions_both_strands,
-            "candidate_fraction_of_positions": round(len(seen) / positions_both_strands, 6) if positions_both_strands else None,
+            "candidate_fraction_of_positions": round(candidate_sites / positions_both_strands, 6) if positions_both_strands else None,
         },
         "hits": hits,
         "summary": _summarize(hits, score_model),

@@ -1,9 +1,11 @@
 """Assemble an honest Colab burst-compute dispatch record and append a receipt.
 
-The CLI never requires Colab to exist: without ``--execute`` it records a
-``planned`` dispatch, hashes the notebook and every input asset locally, and
-appends one JSON line to the receipt file. With ``--execute`` it only probes
-that a dispatch tool is installed; it does not prove a runtime started.
+The CLI never requires Colab to exist: it hashes the notebook and every input
+asset locally and appends one strict JSON line to the receipt file. A bare
+record-only call stays ``planned``; passing ``--runtime-observed`` and/or
+``--result`` marks the receipt ``observed`` because an actual run is recorded.
+With ``--execute`` it only probes that a dispatch tool is installed; the probe
+does not prove a runtime started.
 
 Pure Python standard library; importable and testable without network access.
 """
@@ -20,12 +22,16 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Sequence
 
+REPO_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO_ROOT / "src"))
+
+from baseevidence.audit import parse_json  # noqa: E402
+
 SCHEMA_ID = "base-editing-hub/colab-dispatch/1"
 # Pinned 2026-04-01 commit of https://github.com/googlecolab/colab-mcp (main at pin time)
 COLAB_MCP_SHA = "b9ab3899e0f1fa493390b1fd6d54aa2e464ecdf1"
 COLAB_MCP_URL = f"git+https://github.com/googlecolab/colab-mcp@{COLAB_MCP_SHA}"
 BACKENDS = ("session", "runtime", "enterprise")
-REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUT = REPO_ROOT / "data" / "colab_dispatch_receipts.jsonl"
 PROBE_TIMEOUT_SECONDS = 120
 
@@ -33,7 +39,7 @@ LIMITS = (
     "Consumer Colab (free or paid) has no guaranteed machine type or GPU; requested_gpu is a hint only and runtime_observed stays null until a live runtime is inspected.",
     "Remote outputs are untrusted until hashed locally; result_sha256 is recorded after retrieval and does not prove which runtime produced the file.",
     "Secrets must stay out of notebooks: pass them through environment variables or Colab secrets, never as literals in .ipynb cells.",
-    "Without --execute nothing leaves this machine: dispatch_status 'planned' is a record, not evidence that a remote run happened.",
+    "Without --execute nothing leaves this machine: a bare record-only call stays dispatch_status 'planned' and is not evidence that a remote run happened; supplying --runtime-observed or --result marks the receipt 'observed' because an actual run is being recorded.",
 )
 
 
@@ -128,9 +134,15 @@ def build_record(
     asset_paths = sorted({_require_file(path, "asset") for path in assets}, key=str)
     result_paths = sorted({_require_file(path, "result") for path in results}, key=str)
 
-    status, detail = ("planned", "no --execute; record only")
+    status, detail = ("planned", "bare record-only call; no --execute and no run evidence")
     if execute:
         status, detail = probe_dispatch(backend)
+    if runtime_observed and result_paths:
+        status, detail = "observed", f"runtime observed and {len(result_paths)} result file(s) hashed; receipt records an actual run"
+    elif runtime_observed:
+        status, detail = "observed", "runtime observed; receipt records an actual run"
+    elif result_paths:
+        status, detail = "observed", f"{len(result_paths)} result file(s) hashed; receipt records an actual run"
 
     return {
         "schema_id": SCHEMA_ID,
@@ -150,23 +162,23 @@ def build_record(
 def append_receipt(out: Path, record: dict[str, Any]) -> None:
     """Append one JSON line, refusing to touch a file that is not JSON lines."""
     out = out.expanduser()
-    existing = out.read_text(encoding="utf-8") if out.exists() else ""
+    existing = out.read_bytes() if out.exists() else b""
     if existing.strip():
         for number, line in enumerate(existing.splitlines(), start=1):
             if not line.strip():
                 continue
             try:
-                loaded = json.loads(line)
-            except json.JSONDecodeError as exc:
-                raise DispatchError(f"append refusal: {out} line {number} is not JSON ({exc})") from exc
+                loaded = parse_json(line)
+            except ValueError as exc:
+                raise DispatchError(f"append refusal: {out} line {number} is not strict JSON ({exc})") from exc
             if not isinstance(loaded, dict):
                 raise DispatchError(f"append refusal: {out} line {number} is not a JSON object")
-        if not existing.endswith("\n"):
-            existing += "\n"
-            out.write_text(existing, encoding="utf-8")
+        if not existing.endswith(b"\n"):
+            existing += b"\n"
+            out.write_bytes(existing)
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("a", encoding="utf-8") as handle:
-        handle.write(json.dumps(record, sort_keys=True) + "\n")
+        handle.write(json.dumps(record, sort_keys=True, allow_nan=False) + "\n")
         handle.flush()
 
 

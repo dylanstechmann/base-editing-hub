@@ -1,8 +1,9 @@
 """Empirical check of the repository's editing-window prior on measured BE-dataHIVE data.
 
 The benchmark asks one narrow question: do measured per-position editing
-fractions concentrate inside the repository's CBE (4-7) and ABE (4-8) windows
-more than outside them? Window membership is a design heuristic, not an
+fractions concentrate inside the repository's canonical SpCas9 CBE/ABE window
+(4-8) more than outside it? A secondary CBE 4-7 grouping preserves the older
+narrowed CGBE comparison. Window membership is a design heuristic, not an
 efficiency prediction, and no sequence-context, abundance, chromatin or energy
 terms are modelled here.
 """
@@ -19,7 +20,8 @@ from baseevidence.audit import parse_json
 from baseevidence.datasets import ROWS_NAME, validate_dataset_receipt
 
 SCHEMA_ID = "baseevidence-behive-window-benchmark/1"
-WINDOWS = {"CBE": (4, 7), "ABE": (4, 8)}
+WINDOWS = {"CBE": (4, 8), "ABE": (4, 8)}
+SECONDARY_CBE_WINDOW = (4, 7)
 READ_POSITIONS = tuple(range(1, 21))
 COMPLEMENT = {"A": "T", "C": "G", "G": "C", "T": "A"}
 LIMITS = [
@@ -29,6 +31,7 @@ LIMITS = [
     "No abundance, sequence-context, chromatin, cell-state, PAM strength or energy terms are modelled.",
     "AUC here is P(in-window fraction > out-of-window fraction) with average ranks for ties; 0.5 is no discrimination.",
     "Positions are not filtered to the editor's editable base, so part of any window advantage reflects where editable bases are available.",
+    "Study 3 reports percent in Position_n while other studies report fractions; each record with any value above 1.0 is divided by 100. Pooling still mixes source scales and the grouped statistics remain descriptive, not population estimates.",
 ]
 
 
@@ -43,6 +46,17 @@ def editor_class(base_editor):
     return "ABE" if base_editor.strip().upper().startswith("ABE") else "CBE"
 
 
+def _mismatches_within(left, right, limit=1):
+    """Count substituted bases, stopping once limit is exceeded."""
+    differences = 0
+    for base, other in zip(left, right):
+        if base != other:
+            differences += 1
+            if differences > limit:
+                return differences
+    return differences
+
+
 def map_record(record):
     """Resolve the gRNA-relative 1-based coordinates without trusting protospace_position alone.
 
@@ -52,6 +66,10 @@ def map_record(record):
     those claims directly and falls back to an explicit sequence search; a
     reverse-complement match flips the analysis sequence so position n always
     counts from the gRNA 5' end.
+
+    Some rows carry a 5' extra G in the grna field (or one substituted base),
+    so a clean single-mismatch placement at the expected offset is accepted
+    before the reverse-complement and free search fallbacks.
     """
     grna, sequence = record.get("grna"), record.get("sequence")
     if not isinstance(grna, str) or not isinstance(sequence, str) or len(grna) != 20 or len(sequence) < 20:
@@ -64,6 +82,10 @@ def map_record(record):
         return {"category": "off_by_one_minus", "sequence": sequence, "offset": 9}
     if len(sequence) >= 31 and sequence[11:31] == grna:
         return {"category": "off_by_one_plus", "sequence": sequence, "offset": 11}
+    if len(sequence) >= 30 and _mismatches_within(sequence[10:30], grna) <= 1:
+        return {"category": "expected_offset_one_mismatch", "sequence": sequence, "offset": 10}
+    if len(sequence) == 20 and _mismatches_within(sequence, grna) <= 1:
+        return {"category": "expected_offset_one_mismatch", "sequence": sequence, "offset": 0}
     rc = reverse_complement(sequence)
     if len(sequence) >= 30 and rc[10:30] == grna:
         return {"category": "reverse_complement", "sequence": rc, "offset": 10}
@@ -134,6 +156,9 @@ def build_report(records, rows_path, receipt=None):
     per_class_mapping = {}
     literal_holds = 0
     offset_shifts = {}
+    units = {}
+    used_before = 0
+    used_after = 0
     for record in records:
         if record.get("_endpoint") not in (None, "bystander"):
             skipped["endpoint"] += 1
@@ -150,12 +175,17 @@ def build_report(records, rows_path, receipt=None):
         mapping[category] = mapping.get(category, 0) + 1
         per_class_mapping.setdefault(kind, {})
         per_class_mapping[kind][category] = per_class_mapping[kind].get(category, 0) + 1
-        if "offset" not in mapped:
+        if category in ("missing", "missing_fields"):
             skipped["coordinate_mapping"] += 1
             continue
+        used_after += 1
+        if category != "expected_offset_one_mismatch":
+            used_before += 1
         shift = mapped["offset"] - 10
         offset_shifts[shift] = offset_shifts.get(shift, 0) + 1
         window = WINDOWS[kind]
+        study = str(record.get("study_id"))
+        measured = []
         for position in READ_POSITIONS:
             value = record.get(f"Position_{position}")
             if value is None:
@@ -163,15 +193,31 @@ def build_report(records, rows_path, receipt=None):
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
                 skipped["value"] += 1
                 continue
+            measured.append((position, float(value)))
+        scale = "percent" if any(value > 1.0 for _, value in measured) else "fraction"
+        divisor = 100.0 if scale == "percent" else 1.0
+        units.setdefault(study, {"records_fraction": 0, "records_percent": 0})
+        units[study][f"records_{scale}"] += 1
+        for position, value in measured:
             observations.append({
                 "editor_class": kind,
-                "study": str(record.get("study_id")),
+                "study": study,
+                "position": position,
                 "in_window": window[0] <= position <= window[1],
-                "value": float(value),
+                "value": value / divisor,
             })
-    used = sum(mapping.get(category, 0) for category in mapping if category not in ("missing", "missing_fields"))
+    units_by_study = {
+        study: {
+            "scale": "percent" if counts["records_percent"] >= counts["records_fraction"] else "fraction",
+            "records_fraction": counts["records_fraction"],
+            "records_percent": counts["records_percent"],
+            "values_divided_by": 100 if counts["records_percent"] >= counts["records_fraction"] else 1,
+        }
+        for study, counts in sorted(units.items())
+    }
     all_by_class = {kind: [(item["value"], item["in_window"]) for item in observations if item["editor_class"] == kind]
                     for kind in sorted(WINDOWS)}
+    cbe_positions = [(item["value"], item["position"]) for item in observations if item["editor_class"] == "CBE"]
     by_study = {}
     for item in observations:
         by_study.setdefault(item["study"], []).append((item["value"], item["in_window"]))
@@ -181,13 +227,16 @@ def build_report(records, rows_path, receipt=None):
         "status": "window_prior_discrimination_reported_not_efficiency_prediction",
         "inputs": {
             "rows_path": Path(rows_path).as_posix(),
+            "receipt_verified": receipt is not None,
+            "receipt_warning": None if receipt else "no pinned dataset receipt verified; measured rows are unpinned",
             "rows_sha256": receipt.get("rows_sha256") if receipt else None,
             "receipt_row_count": receipt.get("row_count") if receipt else None,
             "receipt_retrieved_utc": receipt.get("retrieved_utc") if receipt else None,
         },
-        "windows_1based": {kind: list(window) for kind, window in WINDOWS.items()},
+        "windows_1based": {**{kind: list(window) for kind, window in WINDOWS.items()},
+                           "cbe_4_7": list(SECONDARY_CBE_WINDOW)},
         "coordinate_mapping": {
-            "rule": "protospace_position indexes full_context_sequence 0-based; the 40 nt sequence is centred on the protospacer at offset 10; Position_n is 1-based from the gRNA 5' end.",
+            "rule": "protospace_position indexes full_context_sequence 0-based; the 40 nt sequence is centred on the protospacer at offset 10; Position_n is 1-based from the gRNA 5' end. A single-substitution placement at the expected offset (10, or 0 for 20 nt rows) is accepted as expected_offset_one_mismatch before the reverse-complement and free-search fallbacks.",
             "counts": dict(sorted(mapping.items())),
             "literal_protospace_slice_holds": literal_holds,
             "found_offset_shift_from_10": dict(sorted(offset_shifts.items())),
@@ -195,7 +244,9 @@ def build_report(records, rows_path, receipt=None):
         },
         "coverage": {
             "records_total": len(records),
-            "records_used": used,
+            "records_used": used_after,
+            "records_used_before_mapping_fix": used_before,
+            "records_used_after_mapping_fix": used_after,
             "skipped_editor_class": skipped["editor_class"],
             "skipped_other_endpoint": skipped["endpoint"],
             "skipped_coordinate_mapping": skipped["coordinate_mapping"],
@@ -203,12 +254,18 @@ def build_report(records, rows_path, receipt=None):
             "observations_in_window": sum(item["in_window"] for item in observations),
             "observations_out_of_window": sum(not item["in_window"] for item in observations),
         },
+        "units_by_study": units_by_study,
         "overall": group_stats([(item["value"], item["in_window"]) for item in observations]),
         "by_editor_class": [{"editor_class": kind, **group_stats(items)} for kind, items in sorted(all_by_class.items())],
+        "by_cbe_window": {
+            "cbe_4_8": group_stats([(value, 4 <= position <= 8) for value, position in cbe_positions]),
+            "cbe_4_7": group_stats([(value, 4 <= position <= 7) for value, position in cbe_positions]),
+        },
         "by_study": [{"study_id": study, **group_stats(items)} for study, items in sorted(by_study.items())],
         "interpretation": (
-            "Above 0.5 AUC means measured fractions are higher inside the heuristic window than outside; "
-            "the effect is a sanity check on window geometry, not evidence that a window position guarantees editing."
+            "Means are unit-normalized (percent records divided by 100). Above 0.5 AUC means measured fractions "
+            "are higher inside the heuristic window than outside; the effect is a sanity check on window geometry, "
+            "not evidence that a window position guarantees editing."
         ),
         "limits": list(LIMITS),
     }
@@ -235,10 +292,20 @@ def format_markdown(report):
         "",
         "Measured per-position editing fractions versus the repository's heuristic windows "
         f"(CBE {report['windows_1based']['CBE'][0]}-{report['windows_1based']['CBE'][1]}, "
-        f"ABE {report['windows_1based']['ABE'][0]}-{report['windows_1based']['ABE'][1]}; 1-based).",
+        f"ABE {report['windows_1based']['ABE'][0]}-{report['windows_1based']['ABE'][1]}; 1-based). "
+        f"Secondary narrowed CBE window {report['windows_1based']['cbe_4_7'][0]}-"
+        f"{report['windows_1based']['cbe_4_7'][1]} is kept for the CGBE comparison.",
         "",
-        f"Rows: {report['coverage']['records_total']} read, {report['coverage']['records_used']} usable; "
+        f"Rows: {report['coverage']['records_total']} read, "
+        f"{report['coverage']['records_used_before_mapping_fix']} usable before and "
+        f"{report['coverage']['records_used_after_mapping_fix']} usable after the one-mismatch mapping fix; "
         f"mapping {dict(sorted(report['coordinate_mapping']['counts'].items()))}.",
+        "",
+        "Detected units per study (percent records divided by 100): "
+        + ", ".join(f"study {study}={entry['scale']} (fraction rows {entry['records_fraction']}, "
+                    f"percent rows {entry['records_percent']})"
+                    for study, entry in report["units_by_study"].items())
+        + ".",
         "",
         "| Group | n in | n out | mean in | mean out | median in | median out | AUC | Cohen's d |",
         "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
@@ -255,6 +322,8 @@ def format_markdown(report):
     lines.append(row("overall", report["overall"]))
     for entry in report["by_editor_class"]:
         lines.append(row(f"editor class {entry['editor_class']}", entry))
+    for key, stats in sorted(report["by_cbe_window"].items()):
+        lines.append(row(f"CBE window {key}", stats))
     for entry in report["by_study"]:
         lines.append(row(f"study {entry['study_id']}", entry))
     lines += ["", report["interpretation"], "", "## Limits", ""]
@@ -262,7 +331,7 @@ def format_markdown(report):
     return "\n".join(lines) + "\n"
 
 
-def run_benchmark(rows_path, out_dir, receipt_path=None):
+def run_benchmark(rows_path, out_dir, receipt_path=None, verify_required=True):
     rows_path = Path(rows_path)
     receipt = None
     if receipt_path is not None:
@@ -271,6 +340,8 @@ def run_benchmark(rows_path, out_dir, receipt_path=None):
         validate_dataset_receipt(receipt, receipt_path.name, base_dir=receipt_path.parent)
         if receipt["rows_sha256"] != hashlib.sha256(rows_path.read_bytes()).hexdigest():
             raise ValueError("rows file does not match the pinned receipt")
+    elif verify_required:
+        raise ValueError("a verified dataset receipt is required; pass receipt_path or verify_required=False")
     report = build_report(load_records(rows_path), rows_path, receipt=receipt)
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -279,7 +350,14 @@ def run_benchmark(rows_path, out_dir, receipt_path=None):
     return report
 
 
+def _repo_root():
+    for parent in Path(__file__).resolve().parents:
+        if (parent / "pyproject.toml").is_file():
+            return parent
+    return Path(__file__).resolve().parents[2]
+
+
 def default_paths():
-    root = Path(__file__).resolve().parents[2]
+    root = _repo_root()
     dataset = root / "data" / "datasets" / "be_datahive"
     return dataset / ROWS_NAME, dataset / "receipt.json", root / "results" / "behive-window-benchmark"

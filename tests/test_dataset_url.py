@@ -1,3 +1,4 @@
+import base64
 import hashlib
 import io
 import json
@@ -8,21 +9,25 @@ from pathlib import Path
 from unittest import mock
 
 from baseevidence.cli import main
-from baseevidence.datasets import fetch_url_dataset, validate_dataset_receipt, verify_dataset_receipts
+from baseevidence.datasets import fetch_url_dataset, validate_dataset_receipt, verification_summary, verify_dataset_receipts
 
 SOURCE = "https://example.test/release/chr21.fa.gz?download=1"
 PAYLOAD = b"\x1f\x8b\x08\x00" + b"real-ish gzip bytes\n" * 4096
 
 
 class StreamResponse:
-    def __init__(self, payload=PAYLOAD, status=200, chunk=997, content_length=None):
+    def __init__(self, payload=PAYLOAD, status=200, chunk=997, content_length=None, final_url=None):
         self.status = status
         self._payload = payload
         self._chunk = chunk
         self._cursor = 0
+        self._final_url = final_url
         self.headers = {}
         if content_length is not None:
             self.headers["Content-Length"] = str(content_length)
+
+    def geturl(self):
+        return self._final_url
 
     def read(self, size=-1):
         size = self._chunk if size is None or size < 0 else min(size, self._chunk)
@@ -70,6 +75,78 @@ class UrlFetcherChecks(unittest.TestCase):
             self.assertEqual(receipt["raw_path"], "raw/chr21.fa.gz")
             self.assertIn(f"Content-Length: {len(PAYLOAD)} bytes", receipt["limits"])
 
+    def test_truncated_download_fails_and_leaves_no_artifact(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory) / "data"
+            with mock.patch("baseevidence.datasets.urlopen", side_effect=lambda request, timeout=None: StreamResponse(content_length=len(PAYLOAD) + 10)):
+                with self.assertRaisesRegex(ValueError, "truncated"):
+                    fetch_url_dataset("chr21", SOURCE, out)
+            self.assertFalse((out / "raw" / "chr21.fa.gz").exists())
+            self.assertEqual(list(out.glob("receipt-*.json")), [])
+            self.assertEqual(list(out.rglob("*.tmp")), [])
+            receipt, _ = self.fetch(out)
+            self.assertEqual(receipt["bytes"], len(PAYLOAD))
+
+    def test_non_https_final_url_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory) / "data"
+            response = StreamResponse(final_url="http://mirror.example.test/chr21.fa.gz")
+            with mock.patch("baseevidence.datasets.urlopen", side_effect=lambda request, timeout=None: response):
+                with self.assertRaisesRegex(ValueError, "non-HTTPS"):
+                    fetch_url_dataset("chr21", SOURCE, out)
+            self.assertFalse((out / "raw" / "chr21.fa.gz").exists())
+
+    def test_cross_origin_https_final_url_is_recorded(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory) / "data"
+            final = "https://cdn.example.test/chr21.fa.gz"
+            with mock.patch("baseevidence.datasets.urlopen", side_effect=lambda request, timeout=None: StreamResponse(final_url=final)):
+                receipt = fetch_url_dataset("chr21", SOURCE, out)
+            self.assertEqual(receipt["final_url"], final)
+            self.assertEqual(receipt["source_url"], SOURCE)
+            self.assertEqual(receipt["queries"], [SOURCE])
+            validate_dataset_receipt(receipt, "receipt-chr21.json", base_dir=out)
+
+    def test_same_url_redirect_records_no_final_url(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory) / "data"
+            with mock.patch("baseevidence.datasets.urlopen", side_effect=lambda request, timeout=None: StreamResponse(final_url=SOURCE)):
+                receipt = fetch_url_dataset("chr21", SOURCE, out)
+            self.assertNotIn("final_url", receipt)
+
+    def test_userinfo_sends_basic_auth_and_stores_stripped_url(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory) / "data"
+            source = "https://user:pa%40ss@example.test/release/chr21.fa.gz?download=1"
+            with mock.patch("baseevidence.datasets.urlopen", side_effect=lambda request, timeout=None: StreamResponse()) as opened:
+                receipt = fetch_url_dataset("chr21", source, out)
+            request = opened.call_args.args[0]
+            self.assertNotIn("@", request.full_url)
+            self.assertEqual(request.full_url, "https://example.test/release/chr21.fa.gz?download=1")
+            self.assertEqual(request.get_header("Authorization"),
+                             "Basic " + base64.b64encode(b"user:pa@ss").decode("ascii"))
+            self.assertTrue(receipt["userinfo_auth"])
+            self.assertEqual(receipt["source_url"], "https://example.test/release/chr21.fa.gz?download=1")
+            self.assertEqual(receipt["queries"], [receipt["source_url"]])
+            self.assertNotIn("pa%40ss", json.dumps(receipt))
+            validate_dataset_receipt(receipt, "receipt-chr21.json", base_dir=out)
+
+    def test_chunk_size_and_now_are_honoured(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory) / "data"
+            receipt, _ = self.fetch(out, chunk_size=7, now="2026-02-03T04:05:06+00:00")
+            self.assertEqual(receipt["retrieved_utc"], "2026-02-03T04:05:06+00:00")
+            self.assertEqual(receipt["rows_sha256"], hashlib.sha256(PAYLOAD).hexdigest())
+            self.assertEqual((out / "raw" / "chr21.fa.gz").read_bytes(), PAYLOAD)
+
+    def test_url_file_receipt_reports_rows_block_ok(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory) / "data"
+            self.fetch(out)
+            entry = verification_summary(sorted(out.glob("receipt-*.json")))["receipts"][0]
+            self.assertEqual(entry["status"], "verified")
+            self.assertTrue(entry["rows_block_ok"])
+
     def test_tampered_raw_bytes_fail_verification(self):
         with tempfile.TemporaryDirectory() as directory:
             out = Path(directory) / "data"
@@ -78,7 +155,11 @@ class UrlFetcherChecks(unittest.TestCase):
             raw_path.write_bytes(raw_path.read_bytes() + b"tamper")
             with self.assertRaisesRegex(ValueError, "raw_sha256"):
                 validate_dataset_receipt(receipt, "receipt-grch38_chr21.json", base_dir=out)
-            self.assertEqual(verify_dataset_receipts(sorted(out.glob("receipt-*.json")))["failures"], ["receipt-chr21.json"])
+            report = verify_dataset_receipts(sorted(out.glob("receipt-*.json")))
+            self.assertEqual(report["failures"], ["receipt-chr21.json"])
+            entry = verification_summary(sorted(out.glob("receipt-*.json")))["receipts"][0]
+            self.assertFalse(entry["rows_block_ok"])
+            self.assertIn("raw_sha256", entry["status"])
 
     def test_receipts_are_append_only(self):
         with tempfile.TemporaryDirectory() as directory:

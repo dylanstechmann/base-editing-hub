@@ -72,6 +72,7 @@ class ColabDispatchTests(unittest.TestCase):
         self.assertEqual(record["result_sha256"], {})
         self.assertRegex(record["dispatched_utc"], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
         self.assertEqual(record["dispatch_status"], "planned")
+        self.assertIn("record-only", record["dispatch_detail"])
         joined = " ".join(record["limits"])
         for fragment in ("no guaranteed machine type", "untrusted", "Secrets"):
             self.assertIn(fragment, joined)
@@ -89,6 +90,37 @@ class ColabDispatchTests(unittest.TestCase):
         self.assertIn("append refusal", stderr)
         self.assertEqual(self.out.read_text(encoding="utf-8"), corrupt)
 
+    def test_refuses_duplicate_key_existing_line(self):
+        self.out.write_text('{"dispatch_status": "planned", "dispatch_status": "observed"}\n', encoding="utf-8")
+        before = self.out.read_bytes()
+        code, _stdout, stderr = self.run_cli()
+        self.assertEqual(code, 2)
+        self.assertIn("append refusal", stderr)
+        self.assertIn("Duplicate JSON key", stderr)
+        self.assertEqual(self.out.read_bytes(), before)
+
+    def test_bare_record_only_stays_planned(self):
+        code, _stdout, stderr = self.run_cli()
+        self.assertEqual(code, 0, stderr)
+        self.assertEqual(self.records()[0]["dispatch_status"], "planned")
+
+    def test_runtime_observed_marks_observed(self):
+        code, _stdout, stderr = self.run_cli("--runtime-observed", "T4 runtime")
+        self.assertEqual(code, 0, stderr)
+        record = self.records()[0]
+        self.assertEqual(record["dispatch_status"], "observed")
+        self.assertEqual(record["runtime_observed"], "T4 runtime")
+        self.assertIn("actual run", record["dispatch_detail"])
+
+    def test_result_alone_marks_observed(self):
+        result = self.root / "scan.tsv"
+        result.write_bytes(b"chr21\t1\t2\n")
+        code, _stdout, stderr = self.run_cli("--result", str(result))
+        self.assertEqual(code, 0, stderr)
+        record = self.records()[0]
+        self.assertEqual(record["dispatch_status"], "observed")
+        self.assertIn("1 result file(s)", record["dispatch_detail"])
+
     def test_appends_after_file_lacking_trailing_newline(self):
         self.assertEqual(self.run_cli()[0], 0)
         self.out.write_text(self.out.read_text(encoding="utf-8").rstrip("\n"), encoding="utf-8")
@@ -103,6 +135,7 @@ class ColabDispatchTests(unittest.TestCase):
         record = self.records()[0]
         self.assertEqual(record["result_sha256"], {str(result): sha256(result)})
         self.assertEqual(record["runtime_observed"], "T4 runtime")
+        self.assertEqual(record["dispatch_status"], "observed")
 
     def test_missing_result_is_an_error(self):
         code, _stdout, stderr = self.run_cli("--result", str(self.root / "absent.tsv"))
@@ -128,6 +161,17 @@ class ColabDispatchTests(unittest.TestCase):
         invoked = run.call_args.args[0]
         self.assertIn(dispatch.COLAB_MCP_SHA, " ".join(invoked))
 
+    def test_execute_with_evidence_prefers_observed(self):
+        completed = subprocess.CompletedProcess(args=["uvx"], returncode=0, stdout="ok", stderr="")
+        result = self.root / "scan.tsv"
+        result.write_bytes(b"chr21\t1\t2\n")
+        with mock.patch.object(dispatch.shutil, "which", return_value="/usr/bin/uvx"), mock.patch.object(
+            dispatch.subprocess, "run", return_value=completed
+        ):
+            code, _stdout, _stderr = self.run_cli("--execute", "--result", str(result))
+        self.assertEqual(code, 0)
+        self.assertEqual(self.records()[0]["dispatch_status"], "observed")
+
     def test_enterprise_probe_uses_gcloud(self):
         code, _stdout, _stderr = self.run_cli("--execute", "--backend", "enterprise")
         self.assertEqual(code, 0)
@@ -149,6 +193,12 @@ class ColabDispatchTests(unittest.TestCase):
         self.assertEqual(notebook["nbformat"], 4)
         self.assertEqual(len(notebook["cells"]), 1)
         self.assertEqual(notebook["cells"][0]["cell_type"], "code")
+
+    def test_committed_template_matches_print_output(self):
+        template = REPO_ROOT / "docs" / "template.ipynb"
+        self.assertTrue(template.is_file())
+        self.assertEqual(template.read_text(encoding="utf-8"), json.dumps(dispatch.template_notebook(), indent=2) + "\n")
+        self.assertIn(template, dispatch.find_templates())
 
     def test_find_templates_prefers_notebooks_dir(self):
         docs = self.root / "docs"

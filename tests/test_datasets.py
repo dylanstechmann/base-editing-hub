@@ -9,6 +9,8 @@ from unittest import mock
 
 from baseevidence.cli import main
 from baseevidence.datasets import (
+    MAX_PAGE_BYTES,
+    _inspect_receipt,
     _raw_bytes,
     _rows_bytes,
     fetch_be_datahive,
@@ -25,8 +27,10 @@ class FakeResponse:
         self.status = status
         self._payload = payload
 
-    def read(self):
-        return self._payload
+    def read(self, size=-1):
+        if size is None or size < 0:
+            return self._payload
+        return self._payload[:size]
 
     def __enter__(self):
         return self
@@ -63,7 +67,7 @@ def fixture(directory, row_values=(0.5,)):
         "scope": "synthetic fixture",
         "limits": "synthetic fixture, not measured",
     }
-    (base / "receipt.json").write_text(json.dumps(receipt), encoding="utf-8")
+    (base / "receipt-be-datahive.json").write_text(json.dumps(receipt), encoding="utf-8")
     return receipt
 
 
@@ -71,9 +75,9 @@ class DatasetReceiptChecks(unittest.TestCase):
     def test_valid_receipt_passes_and_contract_fields_are_bound(self):
         with tempfile.TemporaryDirectory() as directory:
             receipt = fixture(directory)
-            validate_dataset_receipt(receipt, "receipt.json", base_dir=directory)
-            report = verify_dataset_receipts([Path(directory) / "receipt.json"])
-            self.assertEqual(report["receipts"]["receipt.json"], "verified")
+            validate_dataset_receipt(receipt, "receipt-be-datahive.json", base_dir=directory)
+            report = verify_dataset_receipts([Path(directory) / "receipt-be-datahive.json"])
+            self.assertEqual(report["receipts"]["receipt-be-datahive.json"], "verified")
             self.assertEqual(report["failures"], [])
 
     def test_tampered_raw_bytes_fail(self):
@@ -82,9 +86,9 @@ class DatasetReceiptChecks(unittest.TestCase):
             raw_path = Path(directory) / "raw" / "pages.jsonl.gz"
             raw_path.write_bytes(raw_path.read_bytes() + b"\n")
             with self.assertRaisesRegex(ValueError, "raw_sha256"):
-                validate_dataset_receipt(receipt, "receipt.json", base_dir=directory)
-            report = verify_dataset_receipts([Path(directory) / "receipt.json"])
-            self.assertEqual(report["failures"], ["receipt.json"])
+                validate_dataset_receipt(receipt, "receipt-be-datahive.json", base_dir=directory)
+            report = verify_dataset_receipts([Path(directory) / "receipt-be-datahive.json"])
+            self.assertEqual(report["failures"], ["receipt-be-datahive.json"])
 
     def test_tampered_rows_and_row_count_fail(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -93,10 +97,31 @@ class DatasetReceiptChecks(unittest.TestCase):
             original = rows_path.read_bytes()
             rows_path.write_bytes(original + _rows_bytes([{"grna": "T" * 20}])[0:])
             with self.assertRaisesRegex(ValueError, "rows_sha256"):
-                validate_dataset_receipt(receipt, "receipt.json", base_dir=directory)
+                validate_dataset_receipt(receipt, "receipt-be-datahive.json", base_dir=directory)
             receipt["rows_sha256"] = hashlib.sha256(rows_path.read_bytes()).hexdigest()
             with self.assertRaisesRegex(ValueError, "row_count"):
-                validate_dataset_receipt(receipt, "receipt.json", base_dir=directory)
+                validate_dataset_receipt(receipt, "receipt-be-datahive.json", base_dir=directory)
+
+    def test_paged_receipt_reports_rows_block_ok(self):
+        with tempfile.TemporaryDirectory() as directory:
+            fixture(directory)
+            entry = _inspect_receipt(Path(directory) / "receipt-be-datahive.json")
+            self.assertEqual(entry["status"], "verified")
+            self.assertTrue(entry["rows_block_ok"])
+
+    def test_raw_symlink_escape_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as elsewhere:
+            receipt = fixture(directory)
+            raw_file = Path(directory) / "raw" / "pages.jsonl.gz"
+            escaped = Path(elsewhere) / "pages.jsonl.gz"
+            escaped.write_bytes(raw_file.read_bytes())
+            raw_file.unlink()
+            try:
+                raw_file.symlink_to(escaped)
+            except OSError:
+                self.skipTest("platform lacks symlinks")
+            with self.assertRaisesRegex(ValueError, "outside"):
+                validate_dataset_receipt(receipt, "receipt-be-datahive.json", base_dir=directory)
 
     def test_malformed_receipt_fields_fail_closed(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -111,10 +136,12 @@ class DatasetReceiptChecks(unittest.TestCase):
                 {"scope": " "},
                 {"limits": ""},
                 {"retrieved_utc": "yesterday"},
+                {"final_url": "http://api.example.test"},
+                {"userinfo_auth": "yes"},
             )
             for patch in patches:
                 with self.subTest(patch=patch), self.assertRaises(ValueError):
-                    validate_dataset_receipt({**receipt, **patch}, "receipt.json", base_dir=directory)
+                    validate_dataset_receipt({**receipt, **patch}, "receipt-be-datahive.json", base_dir=directory)
 
     def test_duplicate_basenames_are_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -146,6 +173,16 @@ class FetcherChecks(unittest.TestCase):
         self.assertEqual(rows[0]["index"], 0)
         self.assertTrue(body)
 
+    def test_oversized_page_body_is_retried(self):
+        from baseevidence.datasets import _get_page
+        oversized = b"x" * (MAX_PAGE_BYTES + 1)
+        with mock.patch("baseevidence.datasets.urlopen", side_effect=[FakeResponse(oversized), FakeResponse(page(0))]) as retrieval, \
+                mock.patch("baseevidence.datasets._throttle"), mock.patch("baseevidence.datasets.time.sleep"):
+            body, rows = _get_page(page_url("bystander", 0), 0)
+        self.assertEqual(retrieval.call_count, 2)
+        self.assertEqual(rows[0]["index"], 0)
+        self.assertEqual(body, page(0))
+
     def test_fetch_writes_verifiable_append_only_receipt(self):
         offsets = sample_offsets()
 
@@ -159,7 +196,7 @@ class FetcherChecks(unittest.TestCase):
                 receipt = fetch_be_datahive(out, workers=4, now="2026-01-01T00:00:00+00:00")
             self.assertEqual(receipt["row_count"], len(offsets) * len(("bystander", "efficiency")))
             self.assertEqual(receipt["queries"][0], page_url("bystander", 0))
-            validate_dataset_receipt(receipt, "receipt.json", base_dir=out)
+            validate_dataset_receipt(receipt, "receipt-be-datahive.json", base_dir=out)
             with mock.patch("baseevidence.datasets.urlopen", side_effect=fake_urlopen), mock.patch("baseevidence.datasets._throttle"):
                 with self.assertRaisesRegex(ValueError, "append-only"):
                     fetch_be_datahive(out, workers=4)
@@ -174,7 +211,7 @@ class FetcherChecks(unittest.TestCase):
 
             with mock.patch("baseevidence.datasets.urlopen", side_effect=fake_urlopen), mock.patch("baseevidence.datasets._throttle"), redirect_stdout(io.StringIO()):
                 self.assertEqual(main(["fetch-dataset", "be-datahive", "--out", str(out), "--workers", "4"]), 0)
-            receipt_path = out / "receipt.json"
+            receipt_path = out / "receipt-be-datahive.json"
             self.assertTrue(receipt_path.is_file())
             stdout = io.StringIO()
             with redirect_stdout(stdout):
@@ -186,7 +223,7 @@ class FetcherChecks(unittest.TestCase):
     def test_json_summary_is_deterministic_and_counts_failures(self):
         with tempfile.TemporaryDirectory() as directory:
             good = fixture(directory)
-            good_path = Path(directory) / "receipt.json"
+            good_path = Path(directory) / "receipt-be-datahive.json"
             first = verification_summary([good_path])
             second = verification_summary([good_path])
             self.assertEqual(first, second)
