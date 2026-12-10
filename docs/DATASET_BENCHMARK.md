@@ -45,7 +45,7 @@ and `/efficiency` (API-only; the project publishes no bulk archive).
   `/efficiency`). It is not every API column; the raw archive is the complete
   record of what was returned.
 
-Receipt: `data/datasets/be_datahive/receipt.json`
+Receipt: `data/datasets/be_datahive/receipt-be-datahive.json`
 (`row_count` 4,034, `rows_sha256` prefix `d3d7a7c2ae00137e`, raw archive
 2,657,106 bytes, canonical rows 4,084,824 bytes). The archive and rows are
 kept because reproducibility needs the exact bytes the digest binds.
@@ -74,26 +74,37 @@ API schema established the actual layout:
 - `Position_n` is **1-based from the gRNA 5' end**: `Position_1` is the first
   protospacer base, `Position_0` the preceding flank base, `Position_20` the
   last protospacer base, and `Position_21..30` lie in the PAM/downstream
-  flank. The repo's window presets are also 1-based, so `Position_4..7` (CBE)
-  and `Position_4..8` (ABE) compare directly.
+  flank. The repo's window presets are also 1-based, so `Position_4..8`
+  (primary CBE and ABE) and the secondary narrowed `Position_4..7` (CBE)
+  compare directly.
 - A reverse-complement match, when present, flips the analysis sequence so
   position numbering still counts from the gRNA 5' end.
 
 The benchmark records every row's mapping outcome rather than trusting the
 declared coordinate. On the pinned bystander rows: 1,132 matched at the
-expected offset, 259 were gRNA-only sequences (offset 0, hence a -10 shift),
-100 were found at offset 4 (a -6 shift), 526 had no exact occurrence
-(mismatch/indel or ambiguous record), and none required a reverse-complement
-correction. Only found rows with a non-null fraction contribute.
+expected offset, 476 carried exactly one substituted base at that expected
+offset and are accepted as `expected_offset_one_mismatch` before the
+reverse-complement and free-search fallbacks, 259 were gRNA-only sequences
+(offset 0, hence a -10 shift), 100 were found at offset 4 (a -6 shift), and 50
+had no placement at all (mismatch/indel or ambiguous record) and are dropped.
+None required a reverse-complement correction. Only found rows with a non-null
+fraction contribute; accepting the clean one-substitution placements raises
+usable rows from 1,491 to 1,967.
 
 ## Benchmark method
 
 For each usable row, `Position_1..20` with a non-null finite fraction is
-labelled in-window (CBE 4-7, ABE 4-8) or out-of-window; flanking positions
-outside the protospacer are excluded. Editor names beginning `ABE` are class
-ABE; every other nonempty editor name is class CBE. The report gives counts,
-means, medians, a rank-based AUC (Mann-Whitney U with average ranks for ties)
-and a Cohen's-d-style separation, overall, per class and per study.
+labelled in-window (primary CBE 4-8, ABE 4-8) or out-of-window; flanking
+positions outside the protospacer are excluded. A clearly-labelled CBE 4-7
+narrowed-window grouping is kept as a secondary comparison with the older CGBE
+window. Study 3 reports percent while the other studies report fractions, so
+each record with any value above 1.0 is divided by 100; this per-record
+unit-normalization makes pooled means comparable, and the detected scale is
+recorded per study. Editor names beginning `ABE` are class ABE; every other
+nonempty editor name is class CBE. The report gives counts, means, medians, a
+rank-based AUC (Mann-Whitney U with average ranks for ties) and a
+Cohen's-d-style separation, overall, per class, per study and for both CBE
+windows.
 
 AUC is read as P(in-window fraction > out-of-window fraction): 0.5 is no
 discrimination. It is a sanity check on the geometric prior, not an efficiency
@@ -101,19 +112,25 @@ prediction or guide-ranking score.
 
 ## Result on this sample
 
-From `results/behive-window-benchmark/report.json` (4,034 rows read, 1,491
-usable, 6,518 in-window and 23,043 out-of-window observations):
+From `results/behive-window-benchmark/report.json` (4,034 rows read, 1,967
+usable, 9,835 in-window and 29,088 out-of-window observations; the report's
+`inputs.receipt_verified` is true only when a pinned receipt was checked before
+the run):
 
 | Group | Mean in | Mean out | AUC | Cohen's d |
 | --- | ---: | ---: | ---: | ---: |
-| overall | 0.362 | 0.087 | 0.592 | 0.202 |
-| ABE | 0.555 | 0.110 | 0.607 | 0.247 |
-| CBE | 0.218 | 0.074 | 0.581 | 0.145 |
+| overall | 0.0746 | 0.0387 | 0.583 | 0.290 |
+| ABE 4-8 | 0.0728 | 0.0323 | 0.607 | 0.383 |
+| CBE 4-8 (primary) | 0.0759 | 0.0433 | 0.567 | 0.242 |
+| CBE 4-7 (secondary) | 0.0816 | 0.0439 | 0.578 | 0.280 |
 
-The direction matches the window prior in every class and in all five studies
-(AUC 0.54-0.60), with a modest separation. Medians are often zero because most
-positions are unedited, so the rank statistic is more informative than the
-median.
+The overall AUC is basically unchanged from the 0.592 pre-fix run, while the
+means are now comparable across studies in fraction units; the earlier
+mixed-scale means (0.362 vs 0.087) were inflated by unnormalized study-3
+percent records. The direction still matches the window prior in every class
+and in all five studies (AUC 0.55-0.60), with a modest separation. Medians are
+often zero because most positions are unedited, so the rank statistic is more
+informative than the median.
 
 ## Limits
 
@@ -123,11 +140,13 @@ median.
 - Window membership only. No abundance, sequence-context, chromatin,
   cell-state, PAM-strength or energy term is modelled, and the repository's
   wider priors are not otherwise validated.
-- `Position_n` is a measured read fraction for the source study; pooling
-  studies and cell lines can mix different editing chemistries and depths.
-- A row with no exact gRNA occurrence is dropped rather than realigned, so
-  mismatch/indel-heavy records are under-used and the usable subset is
-  positively selected for clean coordinates.
+- `Position_n` is a measured read fraction for the source study. Study 3
+  reports percent while the others report fractions; values are
+  unit-normalized per record before pooling, but pooling still mixes different
+  editing chemistries and depths and the grouped statistics stay descriptive.
+- A row with no exact or clean one-substitution placement is dropped rather
+  than realigned, so mismatch/indel-heavy records are under-used and the
+  usable subset is positively selected for clean coordinates.
 - `protospace_position` semantics were inferred from the pinned records and
   schema; a future API change could alter them without notice.
 - No license is asserted by the BE-dataHIVE site or the receipt. Source truth
@@ -136,7 +155,7 @@ median.
 ## Reproduce
 
 ```sh
-PYTHONPATH=src python3 -B -m baseevidence.cli fetch-be-datahive --out data/datasets/be_datahive
+PYTHONPATH=src python3 -B -m baseevidence.cli fetch-be-datahive --out data/datasets/be_datahive --force
 PYTHONPATH=src python3 -B -m baseevidence.cli verify-datasets
 PYTHONPATH=src python3 -B -m baseevidence.cli benchmark-behive
 PYTHONPATH=src python3 -B -m unittest tests.test_datasets tests.test_behive_benchmark -v

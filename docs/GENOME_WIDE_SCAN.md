@@ -4,7 +4,8 @@ Status: **in-silico candidate scan only, but now over a whole chromosome**. A GR
 chr21 FASTA was downloaded, pinned with a dataset receipt, and scanned end-to-end
 (46,709,983 bp, both strands) with the repository's own seed-indexed scanner on a
 receipted Google Colab T4 runtime. The result is six candidate sites — two exact and
-four low-risk — and an independent local rerun from the same cache was byte-identical.
+four low-risk — and an independent local rerun from the same cache was hit-identical
+(byte-identical apart from the previously-stored `seed_lookup_rows` counter).
 It is still one chromosome of 24, not a whole-genome parity result, and has no wet-lab
 or CHANGE-seq validation.
 
@@ -57,8 +58,11 @@ same pinned bytes reproduces the same guide and coordinate.
   digest `832ac25fe50cd7b22d9c2ec8738d8f67c43c90a8bd6a6a890dd53d790b11454a`;
   `data/cache/` is gitignored and rebuilt from the pinned raw file.
 - Determinism cross-check: an independent rerun of the same guide against the same rebuilt
-  cache on the local container produced a byte-identical report, matching SHA-256
-  `fc7dba208605a9f14b162079124ada9d2390f45905164fc697df7a04487cc324`.
+  cache on the local container was hit-identical and byte-identical except for the
+  previously-stored `seed_lookup_rows` counter (now aligned); the stored report matches
+  SHA-256 `d0675f7780652b0f80b2419378428061f41ddab5e21e647e4c025845b2c38ec7`. The later
+  performance and robustness fixes leave the normalized-source and index digest algorithms
+  unchanged, so the existing digests still match.
 
 ## Colab execution
 
@@ -86,7 +90,7 @@ for its extra background time, CPU and RAM, not acceleration.
 
 Report: `results/genome-wide-scan/report-full-chr21.json` (schema
 `baseevidence-offtarget-scan-indexed/1`), SHA-256
-`fc7dba208605a9f14b162079124ada9d2390f45905164fc697df7a04487cc324`.
+`d0675f7780652b0f80b2419378428061f41ddab5e21e647e4c025845b2c38ec7`.
 
 | Metric | Value |
 | --- | --- |
@@ -142,8 +146,8 @@ duplicate at 44.25 Mb; its "0 off-target" line is superseded by the full-chromos
 
 ## Reproduce
 
-Delete an existing report before rerunning (the scanner appends). Rebuild the full-chr21
-cache from the pinned gzip (about 6 minutes even on 2 vCPU Colab), then scan:
+The scanner refuses an existing `--out`: delete or move the report before rerunning. Rebuild
+the full-chr21 cache from the pinned gzip (about 6 minutes even on 2 vCPU Colab), then scan:
 
 ```bash
 PYTHONPATH=src python3 -B -c "from baseevidence.offtarget_index import build_index; import json; m=build_index('data/datasets/grch38_chr21/raw/chr21.fa.gz','data/cache/chr21.full.ngg.sqlite',pam='NGG',spacer_length=20); print(json.dumps({k:m[k] for k in ('source_digest','index_digest','site_count','seed_count')}))"
@@ -151,9 +155,12 @@ PYTHONPATH=src python3 -B -m baseevidence.cli scan-offtargets \
   --protospacer TGACTGAAGGGCATGTGTTC \
   --genome-fasta data/datasets/grch38_chr21/raw/chr21.fa.gz \
   --index-cache data/cache/chr21.full.ngg.sqlite \
-  --score-model both --max-mismatches 4 \
+  --score-model both --max-mismatches 4 --verify-index \
   --out results/genome-wide-scan/report-full-chr21.json
 ```
+
+`--verify-index` is optional: it re-hashes the stored index rows and reports `index_verified`
+before scanning. Without it the source digest is still checked against the FASTA.
 
 A receipt for the actual dispatch is appended at `data/colab_dispatch_receipts.jsonl`
 (`backend: runtime`, requested GPU `T4`, `runtime_observed` set, result hashes recorded).
@@ -163,5 +170,5 @@ Recreate the receipt:
 ```bash
 PYTHONPATH=src python3 -B -m baseevidence.cli fetch-dataset-url grch38_chr21 \
   https://hgdownload.soe.ucsc.edu/goldenPath/hg38/chromosomes/chr21.fa.gz \
-  --out data/datasets/grch38_chr21 --filename chr21.fa.gz
+  --out data/datasets/grch38_chr21 --filename chr21.fa.gz --force
 ```

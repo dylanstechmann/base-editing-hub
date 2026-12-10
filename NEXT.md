@@ -311,8 +311,9 @@ HEAD `c826c8d`, via the new `colab-mcp`:
   (chr21:5,010,154 `+` on-target and chr21:44,253,324 `-`, an exact duplicate
   the 8 Mb slice missed) and 4 `low_risk_seed_disrupted` at 4 mismatches;
   local/CFD specificity 99.22 / 79.01.
-- An independent local rerun from the cache was byte-identical (report SHA-256
-  `fc7dba20...`), confirming determinism.
+- An independent local rerun from the cache was hit-identical and byte-identical
+  except for the previously-stored `seed_lookup_rows` counter (now aligned; report
+  SHA-256 `d0675f77...`), confirming determinism.
 - Evidence: `results/genome-wide-scan/report-full-chr21.json`,
   `colab-build.log`, `colab-scan.log`, `colab-runtime.json`, dispatch receipt
   in `data/colab_dispatch_receipts.jsonl`, write-up
@@ -322,3 +323,38 @@ HEAD `c826c8d`, via the new `colab-mcp`:
   chromatin, bulge, indel or Cas-independent deamination modeling; no
   CHANGE-seq or wet-lab validation; one determinism-rule guide; consumer Colab
   is ephemeral with no guaranteed machine type.
+
+## 2026-12-10 review-fix pass (agent-run)
+
+Review fixes landed; no scope or pinned-data change.
+
+- CI: sorted test imports so `ruff check` rule `I001` is clean again; no
+  behavior change.
+- Dataset provenance: `fetch-dataset-url` now streams to an exclusively created
+  raw file while hashing, enforces declared `Content-Length` and a byte
+  ceiling, rejects non-200 and non-HTTPS final URLs, records `final_url` for a
+  cross-origin HTTPS redirect, writes the receipt atomically, and removes a
+  partial raw file on failure. Tests cover truncation, redirects and partial
+  cleanup.
+- Receipt naming: receipts are now `receipt-<slug>.json` (for example
+  `receipt-be-datahive.json`) so two receipts can share a directory without a
+  basename collision; the committed receipts were renamed and docs point at the
+  new names.
+- `--force` on the dataset fetchers removes only that fetch's owned artifacts
+  (receipt, rows, raw pages/raw file) and leaves unrelated files alone.
+- Benchmark: per-record unit normalization (study-3 percent divided by 100;
+  `units_by_study` records the detected scale), CBE 4-8 becomes primary with
+  CBE 4-7 a clearly labelled narrowed-window secondary, and a clean
+  one-substitution placement at the expected offset is accepted as
+  `expected_offset_one_mismatch` before the reverse-complement and free-search
+  fallbacks. Usable rows 1,491 → 1,967 (476 accepted, 50 still dropped);
+  overall AUC 0.592 → 0.583, ABE 0.607 unchanged, CBE 4-8 0.567, secondary
+  CBE 4-7 0.578; means are now comparable in fraction units (0.0746 vs 0.0387
+  instead of mixed-scale 0.362 vs 0.087). The report records
+  `receipt_verified`, and `--allow-unverified` is now explicit.
+- Dispatch: the status enum is `planned` / `observed` / `tool_*`; supplying
+  `--runtime-observed` and/or `--result` records `observed`, while a bare
+  record-only call stays `planned`. The committed receipt still says legacy
+  `planned` because it predates the status change.
+- `docs/template.ipynb` is committed and byte-identical to
+  `--print-template`, enforced by a test.

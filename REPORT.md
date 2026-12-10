@@ -639,8 +639,9 @@ unchanged.
   — plus 4 `low_risk_seed_disrupted` at 4 mismatches; local / CFD specificity
   99.22 / 79.01.
 - **Determinism.** An independent local rerun from the same rebuilt cache was
-  byte-identical: report SHA-256
-  `fc7dba208605a9f14b162079124ada9d2390f45905164fc697df7a04487cc324`.
+  hit-identical and byte-identical except for the previously-stored
+  `seed_lookup_rows` counter (now aligned): report SHA-256
+  `d0675f7780652b0f80b2419378428061f41ddab5e21e647e4c025845b2c38ec7`.
 - **Artifacts.** `results/genome-wide-scan/report-full-chr21.json`,
   `colab-build.log`, `colab-scan.log`, `colab-runtime.json`; dispatch receipt in
   `data/colab_dispatch_receipts.jsonl`; write-up `docs/GENOME_WIDE_SCAN.md`.
@@ -650,3 +651,37 @@ unchanged.
   deamination); no CHANGE-seq or wet-lab validation; the guide is
   determinism-rule chosen; consumer Colab is ephemeral and grants no machine
   type.
+
+## 2026-12-10 review-fix pass (agent-run)
+
+Review fixes landed; scope, sources and pinned data are unchanged.
+
+- **CI:** sorted test imports so `ruff check` rule `I001` passes in CI.
+- **Dataset provenance:** `fetch-dataset-url` streams into an exclusively
+  created raw file while hashing, enforces declared `Content-Length` and a byte
+  ceiling, rejects non-200 and non-HTTPS final URLs, records `final_url` for a
+  cross-origin HTTPS redirect, writes the receipt atomically, and unlinks a
+  partial raw file on failure. Truncation, redirect and partial-cleanup cases
+  are tested.
+- **Receipt naming:** receipts are `receipt-<slug>.json`
+  (for example `receipt-be-datahive.json`) so multiple receipts can share a
+  directory; the two committed receipts were renamed and docs use the new
+  paths.
+- **`--force`:** the dataset fetchers remove only their own receipt, rows and
+  raw artifacts before re-fetching, leaving unrelated files intact.
+- **Benchmark:** values are unit-normalized per record (study-3 percent divided
+  by 100; the detected scale is recorded per study). CBE 4-8 is primary, with a
+  clearly labelled CBE 4-7 narrowed-window secondary, and a clean
+  one-substitution placement at the expected offset is accepted as
+  `expected_offset_one_mismatch` before the fallbacks. Usable rows rise from
+  1,491 to 1,967 (476 accepted, 50 still dropped). Overall AUC moves from 0.592
+  to 0.583 (ABE 0.607 unchanged; primary CBE 4-8 0.567; secondary CBE 4-7
+  0.578); means are now comparable in fraction units (0.0746 vs 0.0387 instead
+  of the inflated mixed-scale 0.362 vs 0.087). The report records
+  `receipt_verified`; `--allow-unverified` is explicit.
+- **Dispatch:** statuses are `planned` / `observed` / `tool_*`; run evidence
+  (`--runtime-observed` and/or `--result`) records `observed`, and a bare
+  record-only call stays `planned`. The committed receipt is a legacy `planned`
+  record that predates the status change and was not rewritten.
+- **Template:** `docs/template.ipynb` is committed and byte-identical to
+  `--print-template`; a test enforces it.

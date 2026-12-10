@@ -48,10 +48,11 @@ Cas-OFFinder-parity, or CHANGE-seq claim.
 - **BE-dataHIVE stride sample and window benchmark.** [`data/datasets/be_datahive/`](data/datasets/be_datahive/)
   is a deterministic fixed-offset stride subset (4,034 rows) of the API-only
   BE-dataHIVE database — **not the full database**. `basehub benchmark-behive`
-  compares the existing CBE 4–7 / ABE 4–8 window priors with measured
-  per-position fractions: overall AUC **0.592** (ABE 0.607, CBE 0.581),
-  in-window mean 0.362 vs 0.087 out. The direction matches the prior, but the
-  separation is **modest and is not efficiency prediction**. See
+  compares the existing CBE 4–8 / ABE 4–8 window priors with unit-normalized
+  measured per-position fractions: overall AUC **0.583** (ABE 0.607, CBE 4–8
+  0.567; narrowed CBE 4–7 secondary 0.578), in-window mean 0.0746 vs 0.0387
+  out. The direction matches the prior, but separation is **modest and is not
+  efficiency prediction**. See
   [`docs/DATASET_BENCHMARK.md`](docs/DATASET_BENCHMARK.md).
 - **Pinned GRCh38 chr21 and full-chromosome indexed scan.** [`data/datasets/grch38_chr21/`](data/datasets/grch38_chr21/)
   pins UCSC hg38 chr21 with a receipt. A receipted Colab T4 run indexed and

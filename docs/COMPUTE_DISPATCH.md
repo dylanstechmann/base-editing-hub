@@ -36,18 +36,38 @@ python3 scripts/colab_dispatch.py --notebook docs/template.ipynb \
 It hashes the notebook and every asset, records backend, requested GPU, an
 explicitly null `runtime_observed` (unless `--runtime-observed` is supplied),
 hashes any `--result` files, and appends one JSON line to
-`data/colab_dispatch_receipts.jsonl`. It refuses to append to a file that is
-not JSON lines. `--execute` only probes that `uvx`/`gcloud` exists; a
-`planned` or `tool_ready` receipt is not proof that a runtime started.
-`--print-template` emits a minimal `.ipynb`, and `--list-templates` finds
-stored templates under `notebooks/` (this repository currently keeps any
-notebook templates under `docs/` instead).
+`data/colab_dispatch_receipts.jsonl`. Existing lines are re-parsed as strict
+JSON (unique keys, finite numbers) before anything is appended; the file is
+left untouched if any line fails. New lines are written with sorted keys and
+non-finite numbers refused. It refuses to append to a file that is not JSON
+lines.
+
+The status enum is `planned` / `observed` / `tool_*` (`tool_ready`,
+`tool_unavailable`). The choice is deliberate:
+
+- `planned` — bare record-only call: no `--execute`, no `--runtime-observed`,
+  no `--result`. A plan, not evidence that a remote run happened.
+- `observed` — `--runtime-observed` and/or `--result` supplied, i.e. an actual
+  run is being recorded. `dispatch_detail` says which evidence was captured.
+- `tool_ready` / `tool_unavailable` — `--execute` probe result when no run
+  evidence is supplied. `observed` wins when both are present.
+
+The committed receipt is a legacy `planned` record: it was written before the
+distinction and is not rewritten even though it already records a runtime and
+result hashes. Only new runs record `observed`.
+
+`--print-template` emits a minimal `.ipynb`; the committed copy at
+`docs/template.ipynb` is byte-identical to that output, and a test enforces
+it. `--list-templates` finds stored templates under `notebooks/`, then
+`docs/`.
 
 ## First real use
 
 The full chr21 off-target scan on 2026-12-10 is the worked example: a runtime-mode
 dispatch, requested `T4`, hashed results retrieved, session stopped, about 0.14 CU
-(see `data/colab_dispatch_receipts.jsonl` and `results/genome-wide-scan/`). Its
+(see `data/colab_dispatch_receipts.jsonl` and `results/genome-wide-scan/`). That
+single receipt predates the status distinction, so it still says `planned` despite
+recording an observed runtime and result hashes; newer runs would say `observed`. Its
 CPU-bound indexing was **not GPU-accelerated** — the T4 did nothing for it; the
 value was extra CPU, RAM and background time past the local 20-minute guard. A GPU
 mainly helps future GPU-native tools, not this stdlib scanner.
