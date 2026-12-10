@@ -63,5 +63,7 @@ this is software verification, not new biological evidence.
 
 Off-target candidate scanning is now genome-indexed, and the editing-window
 prior is measured-checked against a pinned BE-dataHIVE stride sample; both stay
-in-silico and behind CRISPOR / BE-dataHIVE in scope (one 8 Mb chr21 slice,
-4,034 sample rows, no whole-genome parity).
+in-silico and behind CRISPOR / BE-dataHIVE in scope: off-target scanning now
+covers one full chromosome (46.7 Mb chr21) via a receipted Colab run, but stays
+substitution-only, and the measured benchmark is 4,034 sample rows; no
+whole-genome parity or Cas-OFFinder equivalence.

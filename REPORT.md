@@ -616,3 +616,37 @@ bookkeeping; the `v0.7.0` tag remains on the pre-scrub release commit.
   transcript context or editing-window suitability.
 - Dispatch receipts record what was requested; consumer Colab grants no
   machine type, and remote output stays untrusted until retrieved and hashed.
+
+# Addendum — full chr21 off-target scan completed on Colab (2026-12-10, agent-run)
+
+This addendum supersedes the 8 Mb-slice scan result in item 3 above; the rest of
+the `v0.8.0` report stands. All local validation checks below still pass
+unchanged.
+
+- **Run.** The full 46,709,983 bp GRCh38 chr21 index and scan that exceeded the
+  local 20-minute guard was completed on a Google Colab T4 runtime (session
+  `behive-chr21-full`, 2 vCPU, 12 GB RAM) from the checkpoint clone at HEAD
+  `c826c8d`, then the session was stopped. Index build 326.92 s, scan 7.29 s,
+  ~0.14 CU.
+- **Pinned bytes.** The FASTA SHA-256 `c979ca1e5065c2521a50773473e0d0cc018fd6f3e9bb3aa90493fe7b45d57d1b`
+  and the normalized source digest
+  `ada41316efeceba192072555146e1e7155f3d07f58a310a98be2018a6727dc40` match the
+  receipt and report; index digest
+  `832ac25fe50cd7b22d9c2ec8738d8f67c43c90a8bd6a6a890dd53d790b11454a`.
+- **Result.** 4,106,080 indexed PAM sites, 372,544 candidates examined, **6
+  hits**: 2 `exact_match` — chr21:5,010,154-5,010,176 (+, on-target) and
+  chr21:44,253,324-44,253,343 (−, an exact duplicate beyond the old 8 Mb slice)
+  — plus 4 `low_risk_seed_disrupted` at 4 mismatches; local / CFD specificity
+  99.22 / 79.01.
+- **Determinism.** An independent local rerun from the same rebuilt cache was
+  byte-identical: report SHA-256
+  `fc7dba208605a9f14b162079124ada9d2390f45905164fc697df7a04487cc324`.
+- **Artifacts.** `results/genome-wide-scan/report-full-chr21.json`,
+  `colab-build.log`, `colab-scan.log`, `colab-runtime.json`; dispatch receipt in
+  `data/colab_dispatch_receipts.jsonl`; write-up `docs/GENOME_WIDE_SCAN.md`.
+  The 1.1 GB index cache at `data/cache/` stays gitignored.
+- **Limits.** One chromosome of 24, not whole-genome parity; in-silico and
+  substitution-only (no chromatin, bulges, indels, Cas-independent
+  deamination); no CHANGE-seq or wet-lab validation; the guide is
+  determinism-rule chosen; consumer Colab is ephemeral and grants no machine
+  type.

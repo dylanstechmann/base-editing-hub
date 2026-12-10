@@ -43,6 +43,15 @@ not JSON lines. `--execute` only probes that `uvx`/`gcloud` exists; a
 stored templates under `notebooks/` (this repository currently keeps any
 notebook templates under `docs/` instead).
 
+## First real use
+
+The full chr21 off-target scan on 2026-12-10 is the worked example: a runtime-mode
+dispatch, requested `T4`, hashed results retrieved, session stopped, about 0.14 CU
+(see `data/colab_dispatch_receipts.jsonl` and `results/genome-wide-scan/`). Its
+CPU-bound indexing was **not GPU-accelerated** — the T4 did nothing for it; the
+value was extra CPU, RAM and background time past the local 20-minute guard. A GPU
+mainly helps future GPU-native tools, not this stdlib scanner.
+
 ## Rules
 
 - **No guaranteed machine type.** Consumer Colab may hand out a different CPU,

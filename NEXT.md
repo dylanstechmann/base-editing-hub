@@ -295,3 +295,30 @@ This entry is additive: the `v0.3.0` header above is stale, and earlier history 
   8 Mb slice, not whole-genome parity; no chromatin, bulge, indel or
   Cas-independent deamination modeling and no CHANGE-seq or wet-lab
   validation; dispatch receipts record requests, not guaranteed hardware.
+
+## Colab follow-up: full chr21 scan completed — 2026-12-10 (agent-run)
+
+Supersedes the 8 Mb fallback note above for off-target scope. The full
+46,709,983 bp GRCh38 chr21 index and scan that exceeded the local 20-minute
+guard were completed on a Google Colab T4 runtime from the checkpoint clone at
+HEAD `c826c8d`, via the new `colab-mcp`:
+
+- Runtime: 2 vCPU, 12 GB RAM, Tesla T4, session `behive-chr21-full`; index
+  build 326.92 s, scan 7.29 s, ~0.14 CU, session stopped. The pinned FASTA SHA
+  `c979ca1e...` and normalized source digest `ada41316...` match the receipt /
+  report; index digest `832ac25f...`.
+- Result: 4,106,080 indexed PAM sites, 372,544 candidates, **6 hits** — 2 exact
+  (chr21:5,010,154 `+` on-target and chr21:44,253,324 `-`, an exact duplicate
+  the 8 Mb slice missed) and 4 `low_risk_seed_disrupted` at 4 mismatches;
+  local/CFD specificity 99.22 / 79.01.
+- An independent local rerun from the cache was byte-identical (report SHA-256
+  `fc7dba20...`), confirming determinism.
+- Evidence: `results/genome-wide-scan/report-full-chr21.json`,
+  `colab-build.log`, `colab-scan.log`, `colab-runtime.json`, dispatch receipt
+  in `data/colab_dispatch_receipts.jsonl`, write-up
+  `docs/GENOME_WIDE_SCAN.md`. Index cache (1.1 GB) stays gitignored in
+  `data/cache/`.
+- Limits: still one chromosome of 24, in-silico and substitution-only; no
+  chromatin, bulge, indel or Cas-independent deamination modeling; no
+  CHANGE-seq or wet-lab validation; one determinism-rule guide; consumer Colab
+  is ephemeral with no guaranteed machine type.

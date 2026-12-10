@@ -1,0 +1,23 @@
+	Command being timed: "timeout 3000 python3 -B -c from baseevidence.offtarget_index import build_index; import json; m=build_index('data/datasets/grch38_chr21/raw/chr21.fa.gz','data/cache/chr21.full.ngg.sqlite',pam='NGG',spacer_length=20); print(json.dumps({k:m[k] for k in ('source_digest','index_digest','site_count','seed_count')}))"
+	User time (seconds): 231.58
+	System time (seconds): 92.89
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 5:26.92
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 37632
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 1
+	Minor (reclaiming a frame) page faults: 9499
+	Voluntary context switches: 106
+	Involuntary context switches: 25514
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 3321016
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

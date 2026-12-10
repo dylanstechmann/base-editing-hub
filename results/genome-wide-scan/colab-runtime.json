@@ -1,0 +1,14 @@
+{
+  "colab_session": "behive-chr21-full",
+  "endpoint": "gpu-t4-s-usw1b3-7nvcav7tmlnc",
+  "gpu": "Tesla T4",
+  "nproc": 2,
+  "mem_gb": 12,
+  "df_content_avail_gb": 236,
+  "git_head": "c826c8d7155bd2a52e1979d064e08b69449f7413",
+  "build_wall_seconds": 326.92,
+  "scan_wall_seconds": 7.29,
+  "cu_before": 2508.24,
+  "cu_after": 2508.1,
+  "limits": "consumer Colab, no guaranteed machine type, ephemeral, artifacts hashed on return"
+}

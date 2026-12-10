@@ -53,12 +53,13 @@ Cas-OFFinder-parity, or CHANGE-seq claim.
   in-window mean 0.362 vs 0.087 out. The direction matches the prior, but the
   separation is **modest and is not efficiency prediction**. See
   [`docs/DATASET_BENCHMARK.md`](docs/DATASET_BENCHMARK.md).
-- **Pinned GRCh38 chr21 and indexed scan.** [`data/datasets/grch38_chr21/`](data/datasets/grch38_chr21/)
-  pins UCSC hg38 chr21 with a receipt. The seed-indexed scanner ran end-to-end
-  over the first 8 Mb (2.19 Mb non-N) and found **1 exact hit, 0 off-targets
-  ≤4 mismatches** — one chromosome and an 8 Mb slice, **not whole-genome
-  parity**, with no CHANGE-seq or wet-lab validation. See
-  [`docs/GENOME_WIDE_SCAN.md`](docs/GENOME_WIDE_SCAN.md).
+- **Pinned GRCh38 chr21 and full-chromosome indexed scan.** [`data/datasets/grch38_chr21/`](data/datasets/grch38_chr21/)
+  pins UCSC hg38 chr21 with a receipt. A receipted Colab T4 run indexed and
+  scanned the whole 46.7 Mb chromosome: **2 exact hits** (the on-target site
+  plus one exact duplicate elsewhere in chr21) and **4 low-risk hits at 4
+  mismatches**, with an independent local rerun byte-identical. It is still
+  **in-silico, one chromosome, not whole-genome parity**, with no CHANGE-seq or
+  wet-lab validation. See [`docs/GENOME_WIDE_SCAN.md`](docs/GENOME_WIDE_SCAN.md).
 - **Burst dispatch receipts.** `colab-mcp` is pinned to commit
   `b9ab3899e0f1fa493390b1fd6d54aa2e464ecdf1`; `scripts/colab_dispatch.py`
   hashes notebooks, assets and results into append-only JSON-lines receipts
