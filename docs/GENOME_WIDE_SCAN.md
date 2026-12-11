@@ -4,10 +4,12 @@ Status: **in-silico candidate scan only, but now over a whole chromosome**. A GR
 chr21 FASTA was downloaded, pinned with a dataset receipt, and scanned end-to-end
 (46,709,983 bp, both strands) with the repository's own seed-indexed scanner on a
 receipted Google Colab T4 runtime. The result is six candidate sites — two exact and
-four low-risk — and an independent local rerun from the same cache was hit-identical
-(byte-identical apart from the previously-stored `seed_lookup_rows` counter).
-It is still one chromosome of 24, not a whole-genome parity result, and has no wet-lab
-or CHANGE-seq validation.
+four low-risk — and a post-fix local rerun from the same pinned source was
+hit-identical. After the index-format change both reports were regenerated locally
+with `index_verified: true` and the seed-inclusive index digest; the committed Colab
+logs contain only `time(1)` metrics, so the recorded wall times were not re-measured
+here. It is still one chromosome of 24, not a whole-genome parity result, and has no
+wet-lab or CHANGE-seq validation.
 
 ## Pinned source
 
@@ -53,16 +55,19 @@ same pinned bytes reproduces the same guide and coordinate.
 - Score surviving candidates with both published substitution models: MIT position weights
   (Hsu et al., Nat Biotechnol 2013) and CFD (Doench et al., Nat Biotechnol 2016,
   Supplementary Table 19), PAM `NGG`, maximum 4 mismatches, 8-nt seed accounting.
-- The full-chromosome index records normalized-source SHA-256
+- The full-chromosome index uses format `baseevidence-offtarget-index/2`, whose digest
+  hashes the configuration, every site row and every seed row; it records
+  normalized-source SHA-256
   `ada41316efeceba192072555146e1e7155f3d07f58a310a98be2018a6727dc40` and its own index
-  digest `832ac25fe50cd7b22d9c2ec8738d8f67c43c90a8bd6a6a890dd53d790b11454a`;
-  `data/cache/` is gitignored and rebuilt from the pinned raw file.
-- Determinism cross-check: an independent rerun of the same guide against the same rebuilt
-  cache on the local container was hit-identical and byte-identical except for the
-  previously-stored `seed_lookup_rows` counter (now aligned); the stored report matches
-  SHA-256 `d0675f7780652b0f80b2419378428061f41ddab5e21e647e4c025845b2c38ec7`. The later
-  performance and robustness fixes leave the normalized-source and index digest algorithms
-  unchanged, so the existing digests still match.
+  digest `643950ab28b94704868be9737c27d6c3785305f2258c33c4c7268a5345f1dd8c`; `data/cache/` is gitignored and rebuilt from the pinned
+  raw file.
+- Determinism cross-check: an independent rerun of the same guide against the same
+  pinned source was hit-identical. The post-fix local regeneration (wave 6B) rebuilt
+  both caches, re-verified each with `--verify-index` and rewrote both reports; the
+  full-chromosome report matches SHA-256 `60155742f47735fbafbfb968de36df2769a23633321be6535b6ea513f0006b3c` and the 8 Mb report
+  `4bdc8250d37f99f905d2644eebd1feee2ae431d28bb0eba4e97144a8fb40d75d`. Seed lookups are now reported as raw rows fetched with a
+  separate duplicate count, so `seed_lookup_rows` again exceeds
+  `candidate_sites_examined`.
 
 ## Colab execution
 
@@ -84,19 +89,24 @@ stopped.
 | Dispatch receipt | `data/colab_dispatch_receipts.jsonl` |
 
 The T4 did no GPU work for this run: indexing is CPU- and I/O-bound Python. Colab was used
-for its extra background time, CPU and RAM, not acceleration.
+for its extra background time, CPU and RAM, not acceleration. The committed logs contain
+only `time(1)` output (no command transcript, counters or digests), and the reports were
+later regenerated locally after the index-format fix; the Colab logs were left untouched.
 
 ## Result
 
 Report: `results/genome-wide-scan/report-full-chr21.json` (schema
-`baseevidence-offtarget-scan-indexed/1`), SHA-256
-`d0675f7780652b0f80b2419378428061f41ddab5e21e647e4c025845b2c38ec7`.
+`baseevidence-offtarget-scan-indexed/1`, regenerated locally with `index_verified: true`),
+SHA-256 `60155742f47735fbafbfb968de36df2769a23633321be6535b6ea513f0006b3c`.
 
 | Metric | Value |
 | --- | --- |
 | Reference bases indexed | 46,709,983 (whole chr21) |
 | Indexed PAM-adjacent sites (both strands) | 4,106,080 |
-| Candidate sites examined after seed lookups | 372,544 (0.3988% of both-strand positions) |
+| Seedless sites (N-containing protospacer, every 3-4 nt chunk contains an N; indexed but not seed-recoverable) | 2 |
+| Raw seed-table rows fetched / duplicates skipped | 386,269 / 13,725 |
+| Unique candidate sites examined after seed lookups | 372,544 (0.3988% of both-strand positions) |
+| Index digest verified (`index_verified`) | `true` |
 | Exact hits | 2 (both MIT 1.0, CFD 1.0) |
 | Off-target hits at 4 mismatches | 4, all `low_risk_seed_disrupted` |
 | Hits by mismatch count | 0 mm: 2; 1-3 mm: 0; 4 mm: 4 |
@@ -118,10 +128,14 @@ the nearest plausible off-target is the exact duplicate rather than a near-miss.
 ## Earlier local fallback (first 8 Mb)
 
 Before the Colab run, the documented fallback scanned only the first 8,000,000 bases of the
-same pinned file (5,810,000 N and 2,190,000 A/C/G/T). Index build plus scan took 805 s under
-`timeout 1200`. Report `results/genome-wide-scan/report.json` (SHA-256 `19773ed4...`):
-249,166 indexed sites, 22,623 candidates, 1 exact on-target hit, 0 off-targets ≤4 mm,
-local/CFD specificity 100.0. That slice ends at 8 Mb, so it could not contain the exact
+same pinned file (5,810,000 N and 2,190,000 A/C/G/T). The original index build plus scan took
+805 s under `timeout 1200`; the post-fix local rebuild took 141 s and the verification scan
+41 s. Report `results/genome-wide-scan/report.json` (post-fix SHA-256
+`4bdc8250d37f99f905d2644eebd1feee2ae431d28bb0eba4e97144a8fb40d75d`, index
+digest `cc67d145a6653669d9aa7957bb4ec0df5d42778820f0ea5befa0cbcdd1ba411f`): 249,166
+indexed sites, 23,440 raw seed rows / 817 duplicates,
+22,623 unique candidates, 1 exact on-target hit, 0 off-targets ≤4 mm, local/CFD
+specificity 100.0. That slice ends at 8 Mb, so it could not contain the exact
 duplicate at 44.25 Mb; its "0 off-target" line is superseded by the full-chromosome result.
 
 ## Limits
@@ -143,11 +157,20 @@ duplicate at 44.25 Mb; its "0 off-target" line is superseded by the full-chromos
   what the session happened to receive; a rerun may land elsewhere, and the runtime can be
   reclaimed. `data/cache/` is ignored by git; the index is byte-reproducible from the pinned
   raw digest but must be rebuilt.
+- **Two seedless index sites.** chr21:43,262,443-43,262,462 and
+  chr21:43,262,444-43,262,463 have N-containing protospacers (every 3-4 nt chunk
+  contains an N), so no fixed chunk is all-ACGT and neither site gets a seed row. Both are indexed, and the report's
+  `index.seedless_site_count` exposes the total, but a seed lookup can never recover them.
+- **Regeneration provenance.** Both reports come from a local post-fix rerun, not from the
+  original Colab session; the hits are carried over, and the Colab `time(1)` logs remain the
+  only retained timing evidence for the T4 session. `scan-source.json` was updated to the
+  new 8 Mb report SHA-256 so its report link stays valid.
 
 ## Reproduce
 
 The scanner refuses an existing `--out`: delete or move the report before rerunning. Rebuild
-the full-chr21 cache from the pinned gzip (about 6 minutes even on 2 vCPU Colab), then scan:
+the full-chr21 cache from the pinned gzip (about 6 minutes on the 2 vCPU Colab runtime, longer
+under heavy local contention), then scan:
 
 ```bash
 PYTHONPATH=src python3 -B -c "from baseevidence.offtarget_index import build_index; import json; m=build_index('data/datasets/grch38_chr21/raw/chr21.fa.gz','data/cache/chr21.full.ngg.sqlite',pam='NGG',spacer_length=20); print(json.dumps({k:m[k] for k in ('source_digest','index_digest','site_count','seed_count')}))"
@@ -159,11 +182,15 @@ PYTHONPATH=src python3 -B -m baseevidence.cli scan-offtargets \
   --out results/genome-wide-scan/report-full-chr21.json
 ```
 
-`--verify-index` is optional: it re-hashes the stored index rows and reports `index_verified`
-before scanning. Without it the source digest is still checked against the FASTA.
+`--verify-index` is optional: it re-hashes the stored site and seed rows and reports
+`index_verified` before scanning. Without it the source digest is still checked against the
+FASTA.
 
 A receipt for the actual dispatch is appended at `data/colab_dispatch_receipts.jsonl`
 (`backend: runtime`, requested GPU `T4`, `runtime_observed` set, result hashes recorded).
+That committed line is `observed`; its `result_sha256` pins the report bytes exactly as
+retrieved from Colab before the local regeneration above, so the regenerated reports have
+different hashes and `verify-receipts` does not re-check the field.
 
 Recreate the receipt:
 

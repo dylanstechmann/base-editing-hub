@@ -30,8 +30,9 @@
     "cache_path": "data/cache/chr21.first8Mb.ngg.sqlite",
     "candidate_fraction_of_positions": 0.001414,
     "candidate_sites_examined": 22623,
-    "format": "baseevidence-offtarget-index/1",
-    "index_digest": "b490d69f02f0ee6c96c972d58163cc2760f982aaa4e10ad91741d1d87a96b8fe",
+    "duplicate_seed_rows": 817,
+    "format": "baseevidence-offtarget-index/2",
+    "index_digest": "cc67d145a6653669d9aa7957bb4ec0df5d42778820f0ea5befa0cbcdd1ba411f",
     "indexed_pam_sites": 249166,
     "positions_both_strands": 15999956,
     "record_count": 1,
@@ -39,8 +40,11 @@
     "seed_lookup_rows": 23440,
     "seed_queries": 5,
     "seed_rows": 1744071,
+    "seed_rows_fetched": 23440,
+    "seedless_site_count": 0,
     "source_digest": "dbc10aad19c1df5e6e82964f6087a0237f5f5a86a696910e7069cdba4a27fa2b"
   },
+  "index_verified": true,
   "max_mismatches": 4,
   "notes": [
     "Seed-indexed candidate scan over every supplied FASTA record and both strands; only PAM-adjacent sites enter the index and no seed-recoverable hit is dropped (mismatch chunks are pigeonhole-complete). Indexed-reference specificity remains bounded and is not a whole-genome Cas-OFFinder parity guarantee.",

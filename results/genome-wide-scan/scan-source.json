@@ -18,7 +18,7 @@
   "receipt": "data/datasets/grch38_chr21/receipt-grch38_chr21.json",
   "receipt_sha256": "207d3dd2155f456bc3b9e73383117e458ee4190dc76337970d8ef1746b017a03",
   "report": "results/genome-wide-scan/report.json",
-  "report_sha256": "19773ed45405681443b93f6dcd0f41eca1d97c54e721a51af98a90c5040ec705",
+  "report_sha256": "4bdc8250d37f99f905d2644eebd1feee2ae431d28bb0eba4e97144a8fb40d75d",
   "scanned_fasta": "results/genome-wide-scan/chr21.first8Mb.fa",
   "scanned_fasta_bases": 8000000,
   "scanned_fasta_sha256": "392dc12060a9b51e52448405d0ab65c1a9b0750a7cd11224f16543709b7f5447",

@@ -64,10 +64,13 @@ the password.
 ## Refresh runbook (preferred: scripted)
 
 `scripts/addgene_fetch.py` is a stdlib-only helper. It fails closed on a login
-wall, invalid credentials, a missing GenBank link, non-HTTPS redirects or a
-download over 2 MiB, and it re-parses each sequence page's GenBank media link
-on every run: that media URL is session-gated and cannot be reused between
-sessions.
+wall, invalid credentials, a missing GenBank link, non-HTTPS redirects, a
+download over 2 MiB, a declared `Content-Length` that does not match the bytes
+received, and bodies that lack a `LOCUS` line, an `ORIGIN` block or the closing
+`//` record terminator. HTML login and sequence pages are capped at 4 MiB. It
+re-parses each sequence page's GenBank media link on every run: that media URL
+is session-gated and cannot be reused between sessions. Downloads land in a
+uniquely named partial file and only replace `<id>.gbk` after all checks pass.
 
 ```sh
 set -a; . ~/.config/ai-keys.env; set +a
@@ -81,16 +84,21 @@ PYTHONPATH=src python3 -B -m baseevidence.cli verify-vector-sequence --vector 17
 Both `cmp` calls should print nothing and both verifiers should report
 `"digest_state": "match"`. **Stop on any mismatch** and diff the GenBank
 against the committed file, comparing the map frame rather than only digests.
+The fetch script itself also rejects a short body against the declared
+`Content-Length` and any file without the closing `//` terminator, so a
+truncated download fails before it can land.
 
 After a clean check:
 
 1. Copy the new files over `data/datasets/addgene_<id>/raw/<id>.gbk`; update
    `retrieved_utc`/`raw_sha256` in the receipts only if the bytes actually
    changed.
-2. Bump `sequence_access_date` (and the top-level `access_date`) in
-   `data/oligo_vector_profiles.json`.
-3. Rebuild the web bundle only when its `--check` reports it stale, then run
-   the test suite and `verify_hub`:
+2. Refresh `sequence_access_date` on each re-verified vector and the top-level
+   `access_date` in `data/oligo_vector_profiles.json`.
+3. Re-run the fetch script and `verify-vector-sequence` once more after the
+   metadata edits if the retained bytes changed, then rebuild the web bundle
+   only when its `--check` reports it stale, and run the test suite and
+   `verify_hub`:
 
 ```sh
 PYTHONPATH=src python3 -B -m baseevidence.cli build-web-bundle --check

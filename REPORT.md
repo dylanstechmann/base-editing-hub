@@ -631,17 +631,20 @@ unchanged.
 - **Pinned bytes.** The FASTA SHA-256 `c979ca1e5065c2521a50773473e0d0cc018fd6f3e9bb3aa90493fe7b45d57d1b`
   and the normalized source digest
   `ada41316efeceba192072555146e1e7155f3d07f58a310a98be2018a6727dc40` match the
-  receipt and report; index digest
-  `832ac25fe50cd7b22d9c2ec8738d8f67c43c90a8bd6a6a890dd53d790b11454a`.
-- **Result.** 4,106,080 indexed PAM sites, 372,544 candidates examined, **6
-  hits**: 2 `exact_match` — chr21:5,010,154-5,010,176 (+, on-target) and
-  chr21:44,253,324-44,253,343 (−, an exact duplicate beyond the old 8 Mb slice)
-  — plus 4 `low_risk_seed_disrupted` at 4 mismatches; local / CFD specificity
-  99.22 / 79.01.
-- **Determinism.** An independent local rerun from the same rebuilt cache was
-  hit-identical and byte-identical except for the previously-stored
-  `seed_lookup_rows` counter (now aligned): report SHA-256
-  `d0675f7780652b0f80b2419378428061f41ddab5e21e647e4c025845b2c38ec7`.
+  receipt and report; post-fix seed-inclusive index digest (format
+  `baseevidence-offtarget-index/2`)
+  `643950ab28b94704868be9737c27d6c3785305f2258c33c4c7268a5345f1dd8c`.
+- **Result.** 4,106,080 indexed PAM sites, 386,269 raw seed rows fetched
+  (372,544 unique candidates after 13,725 duplicates), **6 hits**: 2 `exact_match`
+  — chr21:5,010,154-5,010,176 (+, on-target) and chr21:44,253,324-44,253,343
+  (−, an exact duplicate beyond the old 8 Mb slice) — plus 4
+  `low_risk_seed_disrupted` at 4 mismatches; local / CFD specificity 99.22 /
+  79.01.
+- **Determinism.** An independent local rerun from the same pinned source was
+  hit-identical; the wave 6B post-fix regeneration rebuilt both caches, re-scanned
+  both with `--verify-index` and rewrote both reports with identical hits. The
+  full-chromosome report SHA-256 is `60155742f47735fbafbfb968de36df2769a23633321be6535b6ea513f0006b3c` (8 Mb report
+  `4bdc8250d37f99f905d2644eebd1feee2ae431d28bb0eba4e97144a8fb40d75d`; `scan-source.json` updated to match).
 - **Artifacts.** `results/genome-wide-scan/report-full-chr21.json`,
   `colab-build.log`, `colab-scan.log`, `colab-runtime.json`; dispatch receipt in
   `data/colab_dispatch_receipts.jsonl`; write-up `docs/GENOME_WIDE_SCAN.md`.
@@ -681,7 +684,15 @@ Review fixes landed; scope, sources and pinned data are unchanged.
   `receipt_verified`; `--allow-unverified` is explicit.
 - **Dispatch:** statuses are `planned` / `observed` / `tool_*`; run evidence
   (`--runtime-observed` and/or `--result`) records `observed`, and a bare
-  record-only call stays `planned`. The committed receipt is a legacy `planned`
-  record that predates the status change and was not rewritten.
+  record-only call stays `planned`. The committed receipt is a legacy `observed`
+  record that predates the status change and was not rewritten; its
+  `result_sha256` pins the pre-regeneration report bytes and `verify-receipts`
+  does not re-check it.
 - **Template:** `docs/template.ipynb` is committed and byte-identical to
   `--print-template`; a test enforces it.
+- **Wave 6B (same day):** the index format is `/2` with seed rows covered by
+  the index digest and row-count cross-checks, benchmark units are decided once
+  per study instead of per record, raw seed rows and duplicates are reported
+  separately, and both chr21 caches/reports were regenerated locally with
+  `--verify-index` (identical hits). The numbers quoted in the paragraph above
+  are the earlier per-record run; the regenerated report supersedes them.

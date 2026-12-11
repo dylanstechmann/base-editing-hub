@@ -97,14 +97,17 @@ For each usable row, `Position_1..20` with a non-null finite fraction is
 labelled in-window (primary CBE 4-8, ABE 4-8) or out-of-window; flanking
 positions outside the protospacer are excluded. A clearly-labelled CBE 4-7
 narrowed-window grouping is kept as a secondary comparison with the older CGBE
-window. Study 3 reports percent while the other studies report fractions, so
-each record with any value above 1.0 is divided by 100; this per-record
-unit-normalization makes pooled means comparable, and the detected scale is
-recorded per study. Editor names beginning `ABE` are class ABE; every other
-nonempty editor name is class CBE. The report gives counts, means, medians, a
-rank-based AUC (Mann-Whitney U with average ranks for ties) and a
-Cohen's-d-style separation, overall, per class, per study and for both CBE
-windows.
+window. Study 3 reports percent while the other studies report fractions. The
+unit scale is decided once per study: if any qualifying value in a study
+exceeds 1.0, the whole study is treated as percent and every record is divided
+by 100, including records whose own values stay at or below 1.0. The report
+records, per study, `scale`, `values_divided_by`,
+`records_with_any_value_over_1`, `records_all_values_le_1` and the per-record
+`records_fraction`/`records_percent` classification. Editor names beginning
+`ABE` are class ABE; every other nonempty editor name is class CBE. The report
+gives counts, means, medians, a rank-based AUC (Mann-Whitney U with average
+ranks for ties) and a Cohen's-d-style separation, overall, per class, per study
+and for both CBE windows.
 
 AUC is read as P(in-window fraction > out-of-window fraction): 0.5 is no
 discrimination. It is a sanity check on the geometric prior, not an efficiency
@@ -119,18 +122,22 @@ the run):
 
 | Group | Mean in | Mean out | AUC | Cohen's d |
 | --- | ---: | ---: | ---: | ---: |
-| overall | 0.0746 | 0.0387 | 0.583 | 0.290 |
-| ABE 4-8 | 0.0728 | 0.0323 | 0.607 | 0.383 |
-| CBE 4-8 (primary) | 0.0759 | 0.0433 | 0.567 | 0.242 |
-| CBE 4-7 (secondary) | 0.0816 | 0.0439 | 0.578 | 0.280 |
+| overall | 0.0687 | 0.0352 | 0.584 | 0.278 |
+| ABE 4-8 | 0.0586 | 0.0243 | 0.611 | 0.357 |
+| CBE 4-8 (primary) | 0.0757 | 0.0430 | 0.567 | 0.243 |
+| CBE 4-7 (secondary) | 0.0815 | 0.0436 | 0.578 | 0.282 |
 
-The overall AUC is basically unchanged from the 0.592 pre-fix run, while the
-means are now comparable across studies in fraction units; the earlier
-mixed-scale means (0.362 vs 0.087) were inflated by unnormalized study-3
-percent records. The direction still matches the window prior in every class
-and in all five studies (AUC 0.55-0.60), with a modest separation. Medians are
-often zero because most positions are unedited, so the rank statistic is more
-informative than the median.
+The overall AUC is essentially unchanged from the 0.583 per-record-normalized
+run and the 0.592 pre-normalization run. The direction matches the window prior
+in every class and in all five studies (per-study AUC 0.546-0.608), with a
+modest separation. All 111 study-3 records whose own values never exceed 1.0
+are now also divided by 100, which lowers study-3 and overall means relative to
+per-record normalization but leaves the rank statistic essentially unchanged;
+the earlier mixed-scale means (0.362 vs 0.087) were inflated by unnormalized
+study-3 percent records. Means are in common fraction units but pooling still
+mixes differently scaled source measurements. Medians are often zero because
+most positions are unedited, so the rank statistic is more informative than the
+median.
 
 ## Limits
 
@@ -141,8 +148,9 @@ informative than the median.
   cell-state, PAM-strength or energy term is modelled, and the repository's
   wider priors are not otherwise validated.
 - `Position_n` is a measured read fraction for the source study. Study 3
-  reports percent while the others report fractions; values are
-  unit-normalized per record before pooling, but pooling still mixes different
+  reports percent while the others report fractions; the scale is decided per
+  study (any value above 1.0 marks the whole study as percent) and all of its
+  records are divided by 100 before pooling, but pooling still mixes different
   editing chemistries and depths and the grouped statistics stay descriptive.
 - A row with no exact or clean one-substitution placement is dropped rather
   than realigned, so mismatch/indel-heavy records are under-used and the

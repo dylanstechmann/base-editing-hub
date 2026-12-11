@@ -1,7 +1,7 @@
 {
   "schema_id": "baseevidence-oligo-vector-profiles/2",
-  "access_date": "2026-12-06",
-  "access_note": "Addgene full-sequence download and copy are login-gated. Profiles were verified against public Addgene plasmid pages, public SnapGene media map assets, the verified 174038 construct junction sequence, and depositor/published cloning protocols. No Addgene login was used; the vendor ORIGIN/login route remains the fallback if a sequence discrepancy appears.",
+  "access_date": "2026-12-10",
+  "access_note": "Both pinned sequences (#132777 and #174038) were retrieved through the logged-in Addgene sequence pages on 2026-12-10 (see per-vector sequence_access_date and sequence_verified_via). The other three profiles remain verified against public Addgene plasmid pages and depositor/published cloning protocols only. Addgene full-sequence download and copy remain login-gated for others; the vendor login route and refresh runbook live in docs/ADDGENE_ACCESS.md, and an optional Developers Portal API token stays an upgrade, not a prerequisite.",
   "in_silico_only": true,
   "enzyme_rules": {
     "BsaI": {

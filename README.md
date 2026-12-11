@@ -2,7 +2,7 @@
 
 > **Repository name:** `base-editing-hub` (forked and refocused on 2026-12-06 from `base-editing-evidence`). Versioned schema IDs, SHA-256 provenance receipts, cross-repository settlement contracts (`settlement-001`..`settlement-007`), and the `baseevidence` CLI/package entry point intentionally keep their legacy `base-editing-evidence` / `baseevidence` identifiers so pinned digests and sibling checks remain intact.
 
-**Release `v0.9.0`** — receipted Addgene `#132777` / `#174038` full sequences downloaded through a free logged-in account and checked against pinned SHA-256 digests and BsaI cut sites, on top of the `v0.8.0` dataset-pinning provenance receipts, pinned deterministic BE-dataHIVE window benchmark, pinned GRCh38 chr21 off-target candidate scan and burst compute-dispatch receipts, and the `v0.7.0` bench-oligo / AYBEv3 / thermodynamics workbench. All checks remain **in-silico** analyses, not wet-lab validation.
+**Release `v0.9.1`** — receipted Addgene `#132777` / `#174038` full sequences downloaded through a free logged-in account and checked against pinned SHA-256 digests and BsaI cut sites, on top of the `v0.8.0` dataset-pinning provenance receipts, pinned deterministic BE-dataHIVE window benchmark, pinned GRCh38 chr21 off-target candidate scan and burst compute-dispatch receipts, and the `v0.7.0` bench-oligo / AYBEv3 / thermodynamics workbench. All checks remain **in-silico** analyses, not wet-lab validation.
 
 A general reference hub, interactive browser workbench, and pure-Python computational toolkit for **CRISPR DNA base editing (ABE, CBE, OPTI-CGBE, AYBEv3, de novo iSTOP/splice knockout scanning), prime editing (`epegRNA` + silent PAM/MMR helpers + paired-flap `twinPE`/Bxb1 `attB`), epigenetic/transcriptional editing (CRISPRi/CRISPRa), RNA base editing (ADAR), unified & batch target strategy triage, dual MIT/CFD local **and genome-scale seed-indexed** off-target candidate scanning, diploid mosaicism & multiplex modeling, bench oligo/RNA/primer design, and evidence-scope auditing**.
 
@@ -49,8 +49,8 @@ Cas-OFFinder-parity, or CHANGE-seq claim.
   is a deterministic fixed-offset stride subset (4,034 rows) of the API-only
   BE-dataHIVE database — **not the full database**. `basehub benchmark-behive`
   compares the existing CBE 4–8 / ABE 4–8 window priors with unit-normalized
-  measured per-position fractions: overall AUC **0.583** (ABE 0.607, CBE 4–8
-  0.567; narrowed CBE 4–7 secondary 0.578), in-window mean 0.0746 vs 0.0387
+  measured per-position fractions: overall AUC **0.584** (ABE 0.611, CBE 4–8
+  0.567; narrowed CBE 4–7 secondary 0.578), in-window mean 0.0687 vs 0.0352
   out. The direction matches the prior, but separation is **modest and is not
   efficiency prediction**. See
   [`docs/DATASET_BENCHMARK.md`](docs/DATASET_BENCHMARK.md).
@@ -58,7 +58,8 @@ Cas-OFFinder-parity, or CHANGE-seq claim.
   pins UCSC hg38 chr21 with a receipt. A receipted Colab T4 run indexed and
   scanned the whole 46.7 Mb chromosome: **2 exact hits** (the on-target site
   plus one exact duplicate elsewhere in chr21) and **4 low-risk hits at 4
-  mismatches**, with an independent local rerun byte-identical. It is still
+  mismatches**, with an independent local rerun hit-identical and
+  digest-identical, though the two report files are not byte-identical. It is still
   **in-silico, one chromosome, not whole-genome parity**, with no CHANGE-seq or
   wet-lab validation. See [`docs/GENOME_WIDE_SCAN.md`](docs/GENOME_WIDE_SCAN.md).
 - **Burst dispatch receipts.** `colab-mcp` is pinned to commit

@@ -306,14 +306,17 @@ HEAD `c826c8d`, via the new `colab-mcp`:
 - Runtime: 2 vCPU, 12 GB RAM, Tesla T4, session `behive-chr21-full`; index
   build 326.92 s, scan 7.29 s, ~0.14 CU, session stopped. The pinned FASTA SHA
   `c979ca1e...` and normalized source digest `ada41316...` match the receipt /
-  report; index digest `832ac25f...`.
-- Result: 4,106,080 indexed PAM sites, 372,544 candidates, **6 hits** — 2 exact
+  report; post-fix seed-inclusive index digest (format /2) `643950ab28b94704868be9737c27d6c3785305f2258c33c4c7268a5345f1dd8c`
+  (the earlier /1 digest was `832ac25f...`).
+- Result: 4,106,080 indexed PAM sites, 386,269 raw seed rows / 13,725 duplicates
+  (372,544 unique candidates), **6 hits** — 2 exact
   (chr21:5,010,154 `+` on-target and chr21:44,253,324 `-`, an exact duplicate
   the 8 Mb slice missed) and 4 `low_risk_seed_disrupted` at 4 mismatches;
   local/CFD specificity 99.22 / 79.01.
-- An independent local rerun from the cache was hit-identical and byte-identical
-  except for the previously-stored `seed_lookup_rows` counter (now aligned; report
-  SHA-256 `d0675f77...`), confirming determinism.
+- An independent local rerun from the same pinned source was hit-identical. Wave
+  6B then rebuilt both caches and reports locally with `--verify-index`
+  (full-chromosome report SHA-256 `60155742f47735fbafbfb968de36df2769a23633321be6535b6ea513f0006b3c`; 8 Mb
+  `4bdc8250d37f99f905d2644eebd1feee2ae431d28bb0eba4e97144a8fb40d75d`), confirming determinism.
 - Evidence: `results/genome-wide-scan/report-full-chr21.json`,
   `colab-build.log`, `colab-scan.log`, `colab-runtime.json`, dispatch receipt
   in `data/colab_dispatch_receipts.jsonl`, write-up
@@ -374,3 +377,30 @@ pages, so they no longer rest on indirect public-map cross-checks.
 - Refresh runbook: `docs/ADDGENE_ACCESS.md`. Anonymous download remains
   login-gated, and pX459, lentiCRISPR v2 and pCMV-PE2 remain page/protocol-only.
 - In-silico only; receipts prove the retained bytes, not redistribution rights.
+
+## 2026-12-10 wave 6B: seed-inclusive digest and per-study units (agent-run)
+
+- **Index integrity.** `INDEX_FORMAT` is now `baseevidence-offtarget-index/2`; the
+  metadata `index_digest` hashes the config, every site row and every seed row
+  (`site_id, chunk_ix, seed` order), and `verify_index_digest` cross-checks the
+  metadata `site_count`/`seed_count` against `COUNT(*)` and `COUNT(DISTINCT
+  site_id)` plus the recorded seedless count. Damaged caches raise `IndexFormatError` instead of
+  `sqlite3.OperationalError`, including through `iter_candidate_rows`.
+- **Seed counters restored.** `iter_candidate_rows` accepts an optional `stats`
+  dict; `seed_lookup_rows` is again the raw seed-row count, with
+  `seed_rows_fetched` and `duplicate_seed_rows` broken out and
+  `candidate_sites_examined` the unique count.
+- **Benchmark units.** Scale is decided once per study (any value above 1.0
+  marks the whole study percent and all its records divide by 100), not per
+  record; `units_by_study` records `scale`, `values_divided_by`,
+  `records_with_any_value_over_1`, `records_all_values_le_1` and the per-record
+  classification counts. `records_used_before_mapping_fix` gained a `_basis`
+  sibling, and `default_paths` returns `receipt-be-datahive.json`.
+- **Regenerated evidence.** Both chr21 caches were rebuilt and both scans rerun
+  locally with `--verify-index`; hits are unchanged (2 exact, 4 low-risk at 4
+  mismatches). Full index digest `643950ab28b94704868be9737c27d6c3785305f2258c33c4c7268a5345f1dd8c`, 8 Mb
+  `cc67d145a6653669d9aa7957bb4ec0df5d42778820f0ea5befa0cbcdd1ba411f`; report SHA-256 values as above. `scan-source.json`
+  matches the new 8 Mb report. The Colab logs still contain only `time(1)`
+  metrics, so this is a post-fix local rerun, not a re-measurement of the T4
+  session.
+- No pinned catalogs, cache gitignore behavior or sibling-owned files changed.

@@ -52,9 +52,11 @@ The status enum is `planned` / `observed` / `tool_*` (`tool_ready`,
 - `tool_ready` / `tool_unavailable` — `--execute` probe result when no run
   evidence is supplied. `observed` wins when both are present.
 
-The committed receipt is a legacy `planned` record: it was written before the
-distinction and is not rewritten even though it already records a runtime and
-result hashes. Only new runs record `observed`.
+The committed receipt line is `observed` (2026-12-10T06:09:08Z). Its
+`result_sha256` pins the report bytes exactly as retrieved from Colab before the
+later local regeneration: the regenerated report has a different hash, and
+nothing re-checks dispatch `result_sha256` later (including `verify-receipts`,
+which covers the Europe PMC receipts, not this JSON-lines file).
 
 `--print-template` emits a minimal `.ipynb`; the committed copy at
 `docs/template.ipynb` is byte-identical to that output, and a test enforces
@@ -66,8 +68,9 @@ it. `--list-templates` finds stored templates under `notebooks/`, then
 The full chr21 off-target scan on 2026-12-10 is the worked example: a runtime-mode
 dispatch, requested `T4`, hashed results retrieved, session stopped, about 0.14 CU
 (see `data/colab_dispatch_receipts.jsonl` and `results/genome-wide-scan/`). That
-single receipt predates the status distinction, so it still says `planned` despite
-recording an observed runtime and result hashes; newer runs would say `observed`. Its
+single receipt is `observed` and records the runtime and pre-regeneration result
+hashes; the regenerated reports no longer match its `result_sha256`, so treat the
+hash as a retrieval record, not a current-file check. Its
 CPU-bound indexing was **not GPU-accelerated** — the T4 did nothing for it; the
 value was extra CPU, RAM and background time past the local 20-minute guard. A GPU
 mainly helps future GPU-native tools, not this stdlib scanner.

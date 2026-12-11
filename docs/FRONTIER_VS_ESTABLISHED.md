@@ -67,6 +67,6 @@ in-silico and behind CRISPOR / BE-dataHIVE in scope: off-target scanning now
 covers one full chromosome (46.7 Mb chr21) via a receipted Colab run, but stays
 substitution-only, and the measured benchmark is a 4,034-row stride sample
 (1,967 usable after mapping fixes) whose unit-normalized window check gives
-overall AUC 0.583 with CBE 4-8 primary and 4-7 as a narrowed secondary window.
+overall AUC 0.584 with CBE 4-8 primary and 4-7 as a narrowed secondary window.
 No whole-genome parity or Cas-OFFinder equivalence, and the AUC separation
 stays modest.

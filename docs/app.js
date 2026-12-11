@@ -1223,6 +1223,33 @@ function StatePe3Wanted() {
   return STATE.benchMode === "prime_editing" || STATE.benchMode === "twinpe";
 }
 
+function ensureBenchVectorNote(vectorSelect) {
+  let note = document.getElementById("bench-vector-access-note");
+  if (!note) {
+    note = el("p", { id: "bench-vector-access-note", className: "muted-note bench-vector-access-note" });
+    vectorSelect.insertAdjacentElement("afterend", note);
+  }
+  return note;
+}
+
+function renderBenchVectorAccessNote(vectorSelect, profiles) {
+  const note = ensureBenchVectorNote(vectorSelect);
+  const vector = profiles?.vectors?.[vectorSelect.value] || null;
+  if (!vector) {
+    note.textContent = "";
+    note.hidden = true;
+    return;
+  }
+  const lines = [];
+  if (vector.sequence_access_date) lines.push(`Sequence access date: ${vector.sequence_access_date}.`);
+  if (vector.access_note) lines.push(vector.access_note);
+  if (!vector.sequence_access_date && !vector.access_note) {
+    lines.push(`No sequence-level access record for this profile. ${profiles.access_note}`);
+  }
+  note.textContent = lines.join(" ");
+  note.hidden = false;
+}
+
 function renderBenchPanel(mode, report, candidateIndex = 0) {
   const errLine = document.getElementById("bench-error-line");
   const summary = document.getElementById("bench-summary");
@@ -1243,6 +1270,9 @@ function renderBenchPanel(mode, report, candidateIndex = 0) {
   warningsBox.textContent = "";
   tbody.textContent = "";
   vectorSelect.textContent = "";
+  const vectorNote = ensureBenchVectorNote(vectorSelect);
+  vectorNote.textContent = "";
+  vectorNote.hidden = true;
 
   const profiles = STATE.bundle?.oligo_vector_profiles;
   if (!profiles) {
@@ -1272,6 +1302,7 @@ function renderBenchPanel(mode, report, candidateIndex = 0) {
     config.vector = chosen;
     vectorSelect.value = chosen;
     vectorSelect.disabled = false;
+    renderBenchVectorAccessNote(vectorSelect, profiles);
     try {
       guideDesign = designGuideOligos({
         sequence,
@@ -2377,6 +2408,7 @@ async function init() {
 
   document.getElementById("bench-vector").addEventListener("change", (ev) => {
     STATE.benchVector = ev.currentTarget.value || null;
+    renderBenchVectorAccessNote(ev.currentTarget, STATE.bundle?.oligo_vector_profiles);
     renderBenchPanel(STATE.benchMode, STATE.lastReport, STATE.benchCandidateIndex);
   });
   document.getElementById("bench-copy-tsv").addEventListener("click", (ev) => {
