@@ -69,6 +69,17 @@ optional metadata. Missing numerical values can be represented with JSON null.
   outcome records or biological evidence were added; this tranche is
   descriptive software coverage accounting.
 
+## Planned work: whole-genome off-target scan (prepared 2026-12-11)
+
+- `scripts/genome_scan_all.py` and `data/datasets/grch38_chromosomes/` prepare a
+  receipted scan of all 24 hg38 nuclear chromosomes plus chrM (25 pinned gzip
+  FASTAs, hashes manifest, 25 receipts). Every file and receipt is verified
+  before any build; caches are deleted per chromosome; existing reports are
+  refused unless `--resume`, which validates schema and guide.
+- Not yet run end-to-end. Expected ~6-8 h on a 2 vCPU Colab CPU runtime, no GPU
+  acceleration, one cache at a time. Runbook, Colab sequence and limits:
+  `docs/GENOME_WIDE_SCAN_ALL.md`.
+
 ## Open tranches, in rough value order
 
 1. None remain in the full-text-review category: all ten cards with

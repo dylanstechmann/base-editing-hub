@@ -9,7 +9,9 @@ hit-identical. After the index-format change both reports were regenerated local
 with `index_verified: true` and the seed-inclusive index digest; the committed Colab
 logs contain only `time(1)` metrics, so the recorded wall times were not re-measured
 here. It is still one chromosome of 24, not a whole-genome parity result, and has no
-wet-lab or CHANGE-seq validation.
+wet-lab or CHANGE-seq validation. The prepared follow-up scan over all 24 nuclear
+chromosomes plus chrM, with its own pinned receipt manifest and guarded driver,
+is documented in [`GENOME_WIDE_SCAN_ALL.md`](GENOME_WIDE_SCAN_ALL.md).
 
 ## Pinned source
 
