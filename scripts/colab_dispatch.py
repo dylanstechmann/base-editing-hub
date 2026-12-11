@@ -13,8 +13,10 @@ Pure Python standard library; importable and testable without network access.
 from __future__ import annotations
 
 import argparse
+import fcntl
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -160,26 +162,42 @@ def build_record(
 
 
 def append_receipt(out: Path, record: dict[str, Any]) -> None:
-    """Append one JSON line, refusing to touch a file that is not JSON lines."""
+    """Append one JSON line under an exclusive lock, refusing to touch a file that is not JSON lines.
+
+    Existing bytes stay a prefix: a separator newline is only inserted when the file does not
+    already end with one, and the write never rewrites earlier content.
+    """
     out = out.expanduser()
-    existing = out.read_bytes() if out.exists() else b""
-    if existing.strip():
-        for number, line in enumerate(existing.splitlines(), start=1):
-            if not line.strip():
-                continue
-            try:
-                loaded = parse_json(line)
-            except ValueError as exc:
-                raise DispatchError(f"append refusal: {out} line {number} is not strict JSON ({exc})") from exc
-            if not isinstance(loaded, dict):
-                raise DispatchError(f"append refusal: {out} line {number} is not a JSON object")
-        if not existing.endswith(b"\n"):
-            existing += b"\n"
-            out.write_bytes(existing)
+    line = (json.dumps(record, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
     out.parent.mkdir(parents=True, exist_ok=True)
-    with out.open("a", encoding="utf-8") as handle:
-        handle.write(json.dumps(record, sort_keys=True, allow_nan=False) + "\n")
+    try:
+        handle = os.fdopen(os.open(out, os.O_RDWR | os.O_CREAT, 0o666), "r+b")
+    except OSError as exc:
+        raise DispatchError(f"append refusal: cannot open {out}: {exc}") from exc
+    try:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+        existing = handle.read()
+        if existing.strip():
+            for number, raw_line in enumerate(existing.splitlines(), start=1):
+                if not raw_line.strip():
+                    continue
+                try:
+                    loaded = parse_json(raw_line)
+                except ValueError as exc:
+                    raise DispatchError(f"append refusal: {out} line {number} is not strict JSON ({exc})") from exc
+                if not isinstance(loaded, dict):
+                    raise DispatchError(f"append refusal: {out} line {number} is not a JSON object")
+        handle.seek(0, os.SEEK_END)
+        if existing and not existing.endswith(b"\n"):
+            handle.write(b"\n")
+        handle.write(line)
         handle.flush()
+        os.fsync(handle.fileno())
+    finally:
+        try:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+        finally:
+            handle.close()
 
 
 def _parser() -> argparse.ArgumentParser:

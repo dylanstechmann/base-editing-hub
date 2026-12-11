@@ -31,7 +31,7 @@ LIMITS = [
     "No abundance, sequence-context, chromatin, cell-state, PAM strength or energy terms are modelled.",
     "AUC here is P(in-window fraction > out-of-window fraction) with average ranks for ties; 0.5 is no discrimination.",
     "Positions are not filtered to the editor's editable base, so part of any window advantage reflects where editable bases are available.",
-    "Study 3 reports percent in Position_n while other studies report fractions; each record with any value above 1.0 is divided by 100. Pooling still mixes source scales and the grouped statistics remain descriptive, not population estimates.",
+    "Study 3 reports percent in Position_n while other studies report fractions; the unit scale is decided once per study (any measured value above 1.0 marks the study as percent) and every record of a percent study is divided by 100. Pooling still mixes source scales and the grouped statistics remain descriptive, not population estimates.",
 ]
 
 
@@ -151,7 +151,7 @@ def group_stats(observations):
 
 def build_report(records, rows_path, receipt=None):
     mapping = {}
-    observations = []
+    prepared = []
     skipped = {"editor_class": 0, "endpoint": 0, "coordinate_mapping": 0, "value": 0}
     per_class_mapping = {}
     literal_holds = 0
@@ -183,8 +183,6 @@ def build_report(records, rows_path, receipt=None):
             used_before += 1
         shift = mapped["offset"] - 10
         offset_shifts[shift] = offset_shifts.get(shift, 0) + 1
-        window = WINDOWS[kind]
-        study = str(record.get("study_id"))
         measured = []
         for position in READ_POSITIONS:
             value = record.get(f"Position_{position}")
@@ -194,13 +192,28 @@ def build_report(records, rows_path, receipt=None):
                 skipped["value"] += 1
                 continue
             measured.append((position, float(value)))
-        scale = "percent" if any(value > 1.0 for _, value in measured) else "fraction"
-        divisor = 100.0 if scale == "percent" else 1.0
-        units.setdefault(study, {"records_fraction": 0, "records_percent": 0})
-        units[study][f"records_{scale}"] += 1
-        for position, value in measured:
+        prepared.append({"kind": kind, "study": str(record.get("study_id")), "measured": measured})
+
+    study_scale = {}
+    for item in prepared:
+        study = item["study"]
+        scale = study_scale.get(study, "fraction")
+        if any(value > 1.0 for _, value in item["measured"]):
+            scale = "percent"
+        study_scale[study] = scale
+
+    observations = []
+    for item in prepared:
+        study = item["study"]
+        over = any(value > 1.0 for _, value in item["measured"])
+        counts = units.setdefault(study, {"records_fraction": 0, "records_percent": 0, "records_with_any_value_over_1": 0, "records_all_values_le_1": 0})
+        counts[f"records_{'percent' if over else 'fraction'}"] += 1
+        counts["records_with_any_value_over_1" if over else "records_all_values_le_1"] += 1
+        divisor = 100.0 if study_scale[study] == "percent" else 1.0
+        window = WINDOWS[item["kind"]]
+        for position, value in item["measured"]:
             observations.append({
-                "editor_class": kind,
+                "editor_class": item["kind"],
                 "study": study,
                 "position": position,
                 "in_window": window[0] <= position <= window[1],
@@ -208,10 +221,12 @@ def build_report(records, rows_path, receipt=None):
             })
     units_by_study = {
         study: {
-            "scale": "percent" if counts["records_percent"] >= counts["records_fraction"] else "fraction",
+            "scale": study_scale[study],
+            "values_divided_by": 100 if study_scale[study] == "percent" else 1,
             "records_fraction": counts["records_fraction"],
             "records_percent": counts["records_percent"],
-            "values_divided_by": 100 if counts["records_percent"] >= counts["records_fraction"] else 1,
+            "records_with_any_value_over_1": counts["records_with_any_value_over_1"],
+            "records_all_values_le_1": counts["records_all_values_le_1"],
         }
         for study, counts in sorted(units.items())
     }
@@ -246,6 +261,7 @@ def build_report(records, rows_path, receipt=None):
             "records_total": len(records),
             "records_used": used_after,
             "records_used_before_mapping_fix": used_before,
+            "records_used_before_mapping_fix_basis": "current used rows minus expected_offset_one_mismatch; the parent mapping rule was not re-run",
             "records_used_after_mapping_fix": used_after,
             "skipped_editor_class": skipped["editor_class"],
             "skipped_other_endpoint": skipped["endpoint"],
@@ -263,9 +279,10 @@ def build_report(records, rows_path, receipt=None):
         },
         "by_study": [{"study_id": study, **group_stats(items)} for study, items in sorted(by_study.items())],
         "interpretation": (
-            "Means are unit-normalized (percent records divided by 100). Above 0.5 AUC means measured fractions "
-            "are higher inside the heuristic window than outside; the effect is a sanity check on window geometry, "
-            "not evidence that a window position guarantees editing."
+            "Means are unit-normalized per study: a study with any measured value above 1.0 is treated as percent and "
+            "every record in that study is divided by 100, including its records whose own values stay at or below 1.0. "
+            "Above 0.5 AUC means measured fractions are higher inside the heuristic window than outside; the effect is a "
+            "sanity check on window geometry, not evidence that a window position guarantees editing."
         ),
         "limits": list(LIMITS),
     }
@@ -301,9 +318,9 @@ def format_markdown(report):
         f"{report['coverage']['records_used_after_mapping_fix']} usable after the one-mismatch mapping fix; "
         f"mapping {dict(sorted(report['coordinate_mapping']['counts'].items()))}.",
         "",
-        "Detected units per study (percent records divided by 100): "
-        + ", ".join(f"study {study}={entry['scale']} (fraction rows {entry['records_fraction']}, "
-                    f"percent rows {entry['records_percent']})"
+        "Detected units per study (a percent-scale study divides every record by 100): "
+        + ", ".join(f"study {study}={entry['scale']} (fraction-classified rows {entry['records_fraction']}, "
+                    f"percent-classified rows {entry['records_percent']}, values divided by {entry['values_divided_by']})"
                     for study, entry in report["units_by_study"].items())
         + ".",
         "",
@@ -360,4 +377,4 @@ def _repo_root():
 def default_paths():
     root = _repo_root()
     dataset = root / "data" / "datasets" / "be_datahive"
-    return dataset / ROWS_NAME, dataset / "receipt.json", root / "results" / "behive-window-benchmark"
+    return dataset / ROWS_NAME, dataset / "receipt-be-datahive.json", root / "results" / "behive-window-benchmark"

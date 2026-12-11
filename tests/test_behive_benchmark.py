@@ -6,6 +6,7 @@ from pathlib import Path
 from baseevidence.behive_benchmark import (
     auc_in_window,
     build_report,
+    default_paths,
     editor_class,
     load_records,
     map_record,
@@ -99,6 +100,7 @@ class BenchmarkChecks(unittest.TestCase):
         coverage = report["coverage"]
         self.assertEqual(coverage["records_total"], 4)
         self.assertEqual(coverage["records_used"], 4)
+        self.assertIn("expected_offset_one_mismatch", coverage["records_used_before_mapping_fix_basis"])
         self.assertEqual(report["coordinate_mapping"]["counts"]["reverse_complement"], 1)
         self.assertEqual(report["overall"]["n_in_window"], 20)
         self.assertEqual(report["overall"]["n_out_of_window"], 59)
@@ -136,6 +138,28 @@ class BenchmarkChecks(unittest.TestCase):
         self.assertAlmostEqual(report["overall"]["mean_in_window"], 0.8)
         self.assertAlmostEqual(report["overall"]["mean_out_of_window"], 0.1)
         self.assertEqual(report["overall"]["auc_in_window"], 1.0)
+
+    def test_scale_is_decided_per_study_not_per_record(self):
+        high = record("ACGTTGCAAGTCCTAGGATG", "BE4", 9, 80.0, 10.0)
+        low = record("TTTTCCCCAAAAGGGGTTTT", "BE4", 9, 0.8, 0.1)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "rows.jsonl"
+            path.write_text("".join(json.dumps(row) + "\n" for row in (high, low)), encoding="utf-8")
+            report = build_report(load_records(path), path)
+        units = report["units_by_study"]["9"]
+        self.assertEqual(units["scale"], "percent")
+        self.assertEqual(units["values_divided_by"], 100)
+        self.assertEqual(units["records_with_any_value_over_1"], 1)
+        self.assertEqual(units["records_all_values_le_1"], 1)
+        self.assertEqual(units["records_percent"], 1)
+        self.assertEqual(units["records_fraction"], 1)
+        self.assertAlmostEqual(report["overall"]["mean_in_window"], (0.8 + 0.008) / 2)
+        self.assertAlmostEqual(report["overall"]["mean_out_of_window"], (0.1 + 0.001) / 2)
+        self.assertEqual(report["overall"]["auc_in_window"], 0.75)
+
+    def test_default_paths_use_the_renamed_receipt(self):
+        _, receipt, _ = default_paths()
+        self.assertEqual(receipt.name, "receipt-be-datahive.json")
 
     def test_tie_auc_is_one_half(self):
         self.assertEqual(auc_in_window([1.0, 1.0, 1.0, 1.0], [True, True, False, False]), 0.5)

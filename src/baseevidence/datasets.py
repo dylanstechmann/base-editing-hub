@@ -14,6 +14,7 @@ import http.client
 import io
 import json
 import os
+import random
 import re
 import tempfile
 import threading
@@ -141,6 +142,22 @@ def _write_atomic(path, block):
     except BaseException:
         Path(temp_name).unlink(missing_ok=True)
         raise
+
+
+def _write_exclusive(path, block):
+    """Write a temp file, then hard-link it into place so an existing receipt is never replaced."""
+    fd, temp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(block)
+            stream.flush()
+            os.fsync(stream.fileno())
+        try:
+            os.link(temp_name, path)
+        except FileExistsError as error:
+            raise ValueError(f"dataset artifact exists already; receipts are append-only: {path}") from error
+    finally:
+        Path(temp_name).unlink(missing_ok=True)
 
 
 def _rows_bytes(rows):
@@ -318,18 +335,33 @@ def verification_summary(paths):
             "receipts": entries, "limits": list(LIMITS)}
 
 
+RETRY_AFTER_CAP = 30.0
+RETRY_STATUSES = (429, 502, 503, 504, 508)
+
+
+def _retry_after(value):
+    """Parse an integer-seconds Retry-After header, or None when absent/non-integer."""
+    headers = getattr(value, "headers", None)
+    getter = getattr(headers, "get", None)
+    raw = getter("Retry-After") if callable(getter) else None
+    text = str(raw).strip() if raw is not None else ""
+    return float(text) if text.isdigit() else None
+
+
 def _get_page(url, offset, timeout=30, tries=8, window=BEHIVE_WINDOW):
     """One bounded page retrieval; retries only transient limit/flake responses and short/malformed bodies."""
     delay = 0.5
     last = "no attempt"
     for attempt in range(tries):
+        retry_after = None
         try:
             _throttle()
             request = Request(url, headers={"User-Agent": BEHIVE_UA})
             with urlopen(request, timeout=timeout) as response:
                 status = getattr(response, "status", None)
                 body = response.read(MAX_PAGE_BYTES + 1)
-            if status in (429, 502, 504, 508):
+            retry_after = _retry_after(response)
+            if status in RETRY_STATUSES:
                 last = f"HTTP {status}"
             elif status != 200:
                 raise ValueError(f"retrieval did not return HTTP 200 for {url}: {status}")
@@ -352,16 +384,22 @@ def _get_page(url, offset, timeout=30, tries=8, window=BEHIVE_WINDOW):
                 else:
                     return body, rows
         except HTTPError as error:
-            if error.code not in (429, 502, 504, 508):
+            if error.code not in RETRY_STATUSES:
                 raise ValueError(f"retrieval failed with HTTP {error.code} for {url}") from error
+            retry_after = _retry_after(error)
             last = f"HTTP {error.code}"
         except (URLError, TimeoutError, OSError, http.client.HTTPException) as error:
             last = str(error)
         if attempt + 1 < tries:
-            if last.startswith(("HTTP 508", "HTTP 429")):
+            slow = last.startswith(("HTTP 508", "HTTP 429"))
+            if slow:
                 delay = max(delay, 15.0)
-            time.sleep(delay)
-            delay = min(delay * 2, 90.0 if last.startswith(("HTTP 508", "HTTP 429")) else 8.0)
+            if retry_after is not None:
+                wait = min(retry_after, RETRY_AFTER_CAP)
+            else:
+                wait = delay * random.uniform(0.8, 1.2)
+            time.sleep(wait)
+            delay = min(delay * 2, 90.0 if slow else 8.0)
     raise ValueError(f"page retrieval failed after {tries} tries for {url}: {last}")
 
 
@@ -437,10 +475,10 @@ def fetch_be_datahive(out_dir, timeout=30, workers=4, now=None):
     raw_path.parent.mkdir(parents=True, exist_ok=True)
     written = []
     try:
-        for path, block in ((raw_path, raw_block), (rows_path, rows_block),
-                            (receipt_path, (json.dumps(receipt, indent=2, allow_nan=False) + "\n").encode("utf-8"))):
+        for path, block in ((raw_path, raw_block), (rows_path, rows_block)):
             _write_atomic(path, block)
             written.append(path)
+        _write_exclusive(receipt_path, (json.dumps(receipt, indent=2, allow_nan=False) + "\n").encode("utf-8"))
     except BaseException:
         for path in written:
             path.unlink(missing_ok=True)
@@ -458,16 +496,32 @@ def _origin(url):
 
 
 class _AuthStripRedirectHandler(HTTPRedirectHandler):
-    """Drop an Authorization header once a redirect leaves the original origin."""
+    """Drop an Authorization header once a redirect leaves the original origin.
+
+    A redirect ``Location`` may itself carry ``user:pass@`` userinfo; the userinfo is stripped
+    from the URL so it cannot leak into the receipt and is sent as HTTP Basic auth for that hop.
+    """
 
     def __init__(self):
         super().__init__()
         self.origin = None
+        self.userinfo_auth_attached = False
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
+        parsed = urlparse(newurl)
+        credentials = None
+        if parsed.username is not None:
+            credentials = f"{unquote(parsed.username)}:{unquote(parsed.password or '')}"
+            newurl = parsed._replace(netloc=parsed.netloc.rsplit("@", 1)[-1]).geturl()
         new_request = super().redirect_request(req, fp, code, msg, headers, newurl)
-        if new_request is not None and self.origin is not None and _origin(newurl) != self.origin:
+        if new_request is None:
+            return None
+        if self.origin is not None and _origin(newurl) != self.origin:
             new_request.remove_header("Authorization")
+        if credentials is not None:
+            new_request.add_header(
+                "Authorization", "Basic " + base64.b64encode(credentials.encode("utf-8")).decode("ascii"))
+            self.userinfo_auth_attached = True
         return new_request
 
 
@@ -492,20 +546,33 @@ URL_FETCH_SCOPE = (
 URL_FETCH_LIMITS = (
     "row_count counts one raw file, not one record. rows_sha256 and raw_sha256 bind the same retained bytes. "
     "Only the named file is retrieved; the containing dataset/release is not enumerated, and upstream server "
-    "state can change after retrieved_utc. Content-Length is enforced against the received byte count when sent. "
-    "The receipt proves which bytes were retained, not that they are complete, current, or correctly interpreted."
+    "state can change after retrieved_utc. Content-Length is enforced against the received byte count unless "
+    "the response is chunked. The receipt proves which bytes were retained, not that they are complete, "
+    "current, or correctly interpreted."
 )
+
+
+def validate_url_filename(value, name):
+    """Require a nonempty, safe relative path that stays below ``raw/``.
+
+    Nested paths such as ``sub/x.gbk`` are allowed; absolute paths, any ``..``
+    segment, and empty segments are not.
+    """
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{name}: filename must be a nonempty string")
+    raw = value.strip()
+    candidate = Path(raw)
+    if candidate.is_absolute() or ".." in candidate.parts:
+        raise ValueError(f"{name}: filename must stay below raw/")
+    if any(part in ("", ".") for part in raw.split("/")):
+        raise ValueError(f"{name}: filename must be a relative path without empty segments")
+    return raw
 
 
 def _fetch_filename(value, name):
     if value is None:
         return None
-    if not isinstance(value, str) or not value.strip():
-        raise ValueError(f"{name}: filename must be a nonempty string")
-    candidate = Path(value.strip())
-    if candidate.is_absolute() or candidate.name != value.strip() or ".." in candidate.parts:
-        raise ValueError(f"{name}: filename must be a bare file name below raw/")
-    return candidate.name
+    return validate_url_filename(value, name)
 
 
 def _default_filename(source_url, name):
@@ -516,7 +583,8 @@ def _default_filename(source_url, name):
 
 
 def fetch_url_dataset(name, source_url, out_dir, *, filename=None, timeout=60, now=None,
-                      chunk_size=URL_FETCH_CHUNK, headers=None, expected_sha256=None):
+                      chunk_size=URL_FETCH_CHUNK, headers=None, expected_sha256=None,
+                      license_url=None):
     """Stream one HTTPS URL to ``raw/<filename>`` while hashing, then write a dataset receipt.
 
     The receipt is append-only: ``receipt-<name>.json`` and the raw file must both be absent. The single
@@ -525,11 +593,16 @@ def fetch_url_dataset(name, source_url, out_dir, *, filename=None, timeout=60, n
     ``user:pass@`` userinfo send HTTP Basic credentials and record the stripped URL plus
     ``userinfo_auth``; the credentials themselves are never stored. Extra ``Name: Value`` headers
     may be supplied for token-gated sources. Any Authorization header is dropped when a redirect
-    leaves the original origin, so it is not leaked to a third-party host.
+    leaves the original origin, so it is not leaked to a third-party host; userinfo in a redirect
+    ``Location`` becomes Basic auth for that hop, is stripped from the recorded URL, and is
+    reported as ``auth: "basic_userinfo"`` with ``userinfo_auth: true``. ``filename`` may be a
+    nested relative path below ``raw/``. A ``license_url`` may be recorded when supplied.
     """
     if not isinstance(name, str) or not name.strip():
         raise ValueError("dataset name must be a nonempty string")
     _require_https(source_url, name)
+    if license_url is not None:
+        _require_https(license_url, name)
     filename = _fetch_filename(filename, name) if filename is not None else _default_filename(source_url, name)
     parsed = urlparse(source_url)
     supplied_headers = _parse_request_headers(headers, name)
@@ -537,6 +610,11 @@ def fetch_url_dataset(name, source_url, out_dir, *, filename=None, timeout=60, n
         expected_sha256 = expected_sha256.strip().lower()
         if not HEX64.fullmatch(expected_sha256):
             raise ValueError(f"{name}: expected_sha256 must be a lowercase 64-hex SHA-256")
+    auth_supplied = False
+    for key in [key for key in supplied_headers if key.lower() == "authorization"]:
+        auth_supplied = True
+        if key != "Authorization":
+            supplied_headers["Authorization"] = supplied_headers.pop(key)
     request_headers = {"User-Agent": URL_FETCH_UA, **supplied_headers}
     userinfo_auth = parsed.username is not None
     if userinfo_auth:
@@ -544,12 +622,6 @@ def fetch_url_dataset(name, source_url, out_dir, *, filename=None, timeout=60, n
         request_headers.setdefault(
             "Authorization", "Basic " + base64.b64encode(credentials.encode("utf-8")).decode("ascii"))
         source_url = parsed._replace(netloc=parsed.netloc.rsplit("@", 1)[-1]).geturl()
-    if "Authorization" in supplied_headers:
-        auth_mode = "header"
-    elif userinfo_auth:
-        auth_mode = "basic_userinfo"
-    else:
-        auth_mode = "none"
     out_dir = Path(out_dir)
     receipt_stem = re.sub(r"[^A-Za-z0-9._-]+", "_", name.strip())
     receipt_path = out_dir / f"receipt-{receipt_stem}.json"
@@ -562,7 +634,9 @@ def fetch_url_dataset(name, source_url, out_dir, *, filename=None, timeout=60, n
     digest = hashlib.sha256()
     received = 0
     content_length = None
+    chunked = False
     final_url = source_url
+    redirect_userinfo_auth = False
     created = False
     request = Request(source_url, headers=request_headers)
     redirect_handler = _AuthStripRedirectHandler()
@@ -571,31 +645,40 @@ def fetch_url_dataset(name, source_url, out_dir, *, filename=None, timeout=60, n
     raw_path.parent.mkdir(parents=True, exist_ok=True)
     receipt_path.parent.mkdir(parents=True, exist_ok=True)
     try:
-        with opener.open(request, timeout=timeout) as response:
-            resolver = getattr(response, "geturl", None)
-            resolved = resolver() if callable(resolver) else None
-            final_url = resolved or source_url
-            if urlparse(final_url).scheme != "https":
-                raise ValueError(f"{name}: retrieval resolved to non-HTTPS URL {final_url}")
-            status = getattr(response, "status", None)
-            if status != 200:
-                raise ValueError(f"retrieval did not return HTTP 200 for {source_url}: {status}")
-            headers_sent = getattr(response, "headers", None)
-            declared = headers_sent.get("Content-Length") if headers_sent is not None else None
-            if declared is not None and str(declared).isdigit():
-                content_length = int(declared)
-            fd = os.open(raw_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o666)
-            created = True
-            with os.fdopen(fd, "wb") as target:
-                while True:
-                    block = response.read(chunk_size)
-                    if not block:
-                        break
-                    received += len(block)
-                    if received > URL_FETCH_MAX_BYTES:
-                        raise ValueError(f"{name}: download exceeded {URL_FETCH_MAX_BYTES} bytes")
-                    digest.update(block)
-                    target.write(block)
+        try:
+            with opener.open(request, timeout=timeout) as response:
+                redirect_userinfo_auth = redirect_handler.userinfo_auth_attached
+                resolver = getattr(response, "geturl", None)
+                resolved = resolver() if callable(resolver) else None
+                final_url = resolved or source_url
+                final_parsed = urlparse(final_url)
+                if final_parsed.username is not None:
+                    final_url = final_parsed._replace(netloc=final_parsed.netloc.rsplit("@", 1)[-1]).geturl()
+                if urlparse(final_url).scheme != "https":
+                    raise ValueError(f"{name}: retrieval resolved to non-HTTPS URL {final_url}")
+                status = getattr(response, "status", None)
+                if status != 200:
+                    raise ValueError(f"retrieval did not return HTTP 200 for {source_url}: {status}")
+                headers_sent = getattr(response, "headers", None)
+                transfer_encoding = headers_sent.get("Transfer-Encoding") if headers_sent is not None else None
+                chunked = bool(transfer_encoding) and "chunked" in str(transfer_encoding).lower()
+                declared = headers_sent.get("Content-Length") if headers_sent is not None else None
+                if not chunked and declared is not None and str(declared).isdigit():
+                    content_length = int(declared)
+                fd = os.open(raw_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o666)
+                created = True
+                with os.fdopen(fd, "wb") as target:
+                    while True:
+                        block = response.read(chunk_size)
+                        if not block:
+                            break
+                        received += len(block)
+                        if received > URL_FETCH_MAX_BYTES:
+                            raise ValueError(f"{name}: download exceeded {URL_FETCH_MAX_BYTES} bytes")
+                        digest.update(block)
+                        target.write(block)
+        except (OSError, http.client.HTTPException) as error:
+            raise ValueError(f"{name}: retrieval failed for {source_url}: {error}") from error
         if received == 0:
             raise ValueError(f"{name}: retrieval returned an empty body for {source_url}")
         if content_length is not None and received != content_length:
@@ -604,6 +687,21 @@ def fetch_url_dataset(name, source_url, out_dir, *, filename=None, timeout=60, n
         raw_sha256 = digest.hexdigest()
         if expected_sha256 is not None and raw_sha256 != expected_sha256:
             raise ValueError(f"{name}: retrieved SHA-256 {raw_sha256} does not match expected {expected_sha256}")
+        if redirect_userinfo_auth:
+            auth_mode = "basic_userinfo"
+        elif auth_supplied:
+            auth_mode = "header"
+        elif userinfo_auth:
+            auth_mode = "basic_userinfo"
+        else:
+            auth_mode = "none"
+        if chunked:
+            length_note = (f" Transfer-Encoding: chunked (Content-Length not compared); "
+                           f"received {received} bytes.")
+        elif content_length is not None:
+            length_note = f" Server-declared Content-Length: {content_length} bytes; received {received} bytes."
+        else:
+            length_note = f" Server sent no Content-Length; received {received} bytes."
         receipt = {
             "kind": "dataset",
             "fetch": "url_file",
@@ -618,20 +716,19 @@ def fetch_url_dataset(name, source_url, out_dir, *, filename=None, timeout=60, n
             "raw_path": raw_relative.as_posix(),
             "raw_sha256": raw_sha256,
             "scope": URL_FETCH_SCOPE.format(source_url=source_url, raw_path=raw_relative.as_posix()),
-            "limits": URL_FETCH_LIMITS + (
-                f" Server-declared Content-Length: {content_length} bytes; received {received} bytes."
-                if content_length is not None else f" Server sent no Content-Length; received {received} bytes."
-            ),
+            "limits": URL_FETCH_LIMITS + length_note,
         }
-        if final_url != source_url:
+        if _origin(final_url) != _origin(source_url):
             receipt["final_url"] = final_url
-        if userinfo_auth:
+        if license_url is not None:
+            receipt["license_url"] = license_url
+        if userinfo_auth or redirect_userinfo_auth:
             receipt["userinfo_auth"] = True
         if supplied_headers:
             receipt["request_headers"] = sorted(supplied_headers)
         if expected_sha256 is not None:
             receipt["expected_sha256"] = expected_sha256
-        _write_atomic(receipt_path, (json.dumps(receipt, indent=2, allow_nan=False) + "\n").encode("utf-8"))
+        _write_exclusive(receipt_path, (json.dumps(receipt, indent=2, allow_nan=False) + "\n").encode("utf-8"))
     except BaseException:
         if created:
             raw_path.unlink(missing_ok=True)

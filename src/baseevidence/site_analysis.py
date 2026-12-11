@@ -159,7 +159,7 @@ EDITOR_PRESETS: dict[str, EditorPreset] = {
         window_start=5,
         window_end=8,
         chemistries=("AYBE",),
-        notes="AYBEv3 TadA-8e-nCas9(D10A)-MPGv3 (Tong et al., 2023; Addgene #193967); window 5-8 with position-dependent A>C/A>T bias.",
+        notes="AYBEv3 TadA-8e-nCas9(D10A)-MPGv3 (Tong et al., 2023; Addgene #193967, AYBEv3 packaging plasmid; external reference, not a bundled cloning-vector profile); window 5-8 with position-dependent A>C/A>T bias.",
     ),
     "spg_aybe_v3": EditorPreset(
         name="spg_aybe_v3",
@@ -169,7 +169,7 @@ EDITOR_PRESETS: dict[str, EditorPreset] = {
         window_start=5,
         window_end=8,
         chemistries=("AYBE",),
-        notes="SpG-PAM extrapolation of the AYBEv3 TadA-8e-nCas9(D10A)-MPGv3 architecture (Addgene #193967); SpG is an architecture extrapolation, not a separately published SpG-AYBE.",
+        notes="SpG-PAM extrapolation of the AYBEv3 TadA-8e-nCas9(D10A)-MPGv3 architecture (Addgene #193967, AYBEv3 packaging plasmid; external reference, not a bundled cloning-vector profile); SpG is an architecture extrapolation, not a separately published SpG-AYBE.",
     ),
 }
 

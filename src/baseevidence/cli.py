@@ -1,6 +1,7 @@
 """Console audit and provenance tools; only fetch-receipt and fetch-dataset retrieve over the network."""
 
 import argparse
+import http.client
 import json
 import re
 import sys
@@ -15,8 +16,10 @@ from baseevidence.behive_benchmark import run_benchmark as run_behive_benchmark
 from baseevidence.correction import correction
 from baseevidence.coverage_audit import build_coverage_audit
 from baseevidence.datasets import (
+    _require_https,
     fetch_be_datahive,
     fetch_url_dataset,
+    validate_url_filename,
     verify_dataset_receipts,
 )
 from baseevidence.datasets import (
@@ -105,22 +108,39 @@ def _remove_stale(paths) -> None:
             print(f"removed stale artifact: {path}")
 
 
-def _paged_artifacts(out_dir: Path) -> list[Path]:
+def _paged_artifacts(out_dir: Path, name: str) -> list[Path]:
+    stem = re.sub(r"[^A-Za-z0-9._-]+", "_", name.strip())
     return [
-        *sorted(out_dir.glob("receipt*.json")),
+        out_dir / f"receipt-{stem}.json",
         out_dir / "rows.jsonl",
         out_dir / "raw" / "pages.jsonl.gz",
     ]
 
 
-def _url_artifact_paths(out_dir: Path, name: str, source_url: str, filename) -> list[Path]:
+def _url_artifact_paths(out_dir: Path, name: str, source_url: str, filename, license_url=None) -> list[Path]:
+    _require_https(source_url, name)
+    if license_url is not None:
+        _require_https(license_url, name)
     stem = re.sub(r"[^A-Za-z0-9._-]+", "_", name.strip())
     if filename is None:
         filename = unquote(urlparse(source_url).path).rstrip("/").rsplit("/", 1)[-1]
+        if filename:
+            filename = validate_url_filename(filename, name)
+    else:
+        filename = validate_url_filename(filename, name)
     paths = [out_dir / f"receipt-{stem}.json"]
     if filename:
         paths.append(out_dir / "raw" / filename)
     return paths
+
+
+def _validate_scan_flags(args) -> None:
+    if args.genome_fasta is not None:
+        return
+    if args.verify_index:
+        raise ValueError("--verify-index requires --genome-fasta")
+    if args.no_verify_source:
+        raise ValueError("--no-verify-source requires --genome-fasta")
 
 
 def main(argv=None):
@@ -366,7 +386,7 @@ def main(argv=None):
     fetch_dataset.add_argument("--out", required=True, help="Destination dataset directory (must not already contain a receipt)")
     fetch_dataset.add_argument("--workers", type=int, default=4, help="Concurrent page requests (default: 4)")
     fetch_dataset.add_argument("--timeout", type=float, default=30, help="Per-request timeout seconds (default: 30)")
-    fetch_dataset.add_argument("--force", action="store_true", help="Remove this fetch's existing receipt, rows, and raw page artifacts first")
+    fetch_dataset.add_argument("--force", action="store_true", help="Remove this fetch's existing receipt-<dataset>.json, rows.jsonl, and raw/pages.jsonl.gz first")
     fetch_url = actions.add_parser("fetch-dataset-url", help="Stream one HTTPS URL into an append-only single-file dataset receipt")
     fetch_url.add_argument("name", help="Dataset name recorded in the receipt")
     fetch_url.add_argument("source_url", help="HTTPS URL of one file to retain verbatim")
@@ -377,13 +397,15 @@ def main(argv=None):
                            help="Extra request header 'Name: Value'; repeatable (Authorization is stripped on cross-origin redirects)")
     fetch_url.add_argument("--expected-sha256", default=None,
                            help="Fail unless the retrieved bytes hash to this lowercase SHA-256")
+    fetch_url.add_argument("--license-url", default=None,
+                           help="HTTPS URL of the source licence recorded in the receipt")
     fetch_url.add_argument("--now", default=None, help="Override retrieved_utc ISO timestamp")
     fetch_url.add_argument("--force", action="store_true", help="Remove the existing receipt and derived raw file first")
     fetch_behive = actions.add_parser("fetch-be-datahive", help="Retrieve the fixed BE-dataHIVE stride sample; retains raw pages and canonical rows")
     fetch_behive.add_argument("--out", required=True, help="Destination dataset directory (writes receipt-be-datahive.json, rows.jsonl, raw/pages.jsonl.gz)")
     fetch_behive.add_argument("--workers", type=int, default=4, help="Concurrent page requests (default: 4)")
     fetch_behive.add_argument("--timeout", type=float, default=30, help="Per-request timeout seconds (default: 30)")
-    fetch_behive.add_argument("--force", action="store_true", help="Remove existing receipt.json, rows.jsonl, and raw/pages.jsonl.gz first")
+    fetch_behive.add_argument("--force", action="store_true", help="Remove existing receipt-<dataset>.json, rows.jsonl, and raw/pages.jsonl.gz first")
     bench = actions.add_parser("benchmark-behive", help="Compare heuristic editing windows with pinned measured BE-dataHIVE bystander fractions")
     bench.add_argument("--rows", default=None, help="Pinned bystander JSONL; defaults to data/datasets/be_datahive/rows.jsonl")
     bench.add_argument("--receipt", default=None, help="Pinned receipt; defaults to receipt-be-datahive.json beside --rows")
@@ -842,6 +864,7 @@ def main(argv=None):
             modes = [args.reference is not None, args.fasta is not None, args.genome_fasta is not None]
             if sum(modes) != 1:
                 raise ValueError("Provide exactly one of --reference, --fasta, or --genome-fasta")
+            _validate_scan_flags(args)
             if args.index_cache is not None and args.genome_fasta is None:
                 raise ValueError("--index-cache requires --genome-fasta")
             if args.build_index and args.genome_fasta is None:
@@ -1189,17 +1212,19 @@ def main(argv=None):
                 known = ", ".join(sorted(fetchers))
                 raise ValueError(f"no dataset fetcher mapped for {name!r}; known fetchers: {known}")
             if args.force:
-                _remove_stale(_paged_artifacts(out))
+                _remove_stale(_paged_artifacts(out, name))
             receipt = fetcher(out, timeout=args.timeout, workers=args.workers)
             print(json.dumps(receipt, indent=2, allow_nan=False))
             return 0
         if args.command == "fetch-dataset-url":
             out = Path(args.out)
             if args.force:
-                _remove_stale(_url_artifact_paths(out, args.name, args.source_url, args.filename))
+                _remove_stale(_url_artifact_paths(out, args.name, args.source_url, args.filename,
+                                                  args.license_url))
             receipt = fetch_url_dataset(args.name, args.source_url, out, filename=args.filename,
                                         timeout=args.timeout, headers=args.header,
-                                        expected_sha256=args.expected_sha256, now=args.now)
+                                        expected_sha256=args.expected_sha256, now=args.now,
+                                        license_url=args.license_url)
             print(json.dumps(receipt, indent=2, allow_nan=False))
             return 0
         if args.command == "benchmark-behive":
@@ -1495,7 +1520,7 @@ def main(argv=None):
         (output / "report.json").write_bytes(encoded.encode("utf-8"))
         print(encoded)
         return 0
-    except (ValueError, OSError) as error:
+    except (ValueError, OSError, http.client.HTTPException) as error:
         parser.error(str(error))
 
 

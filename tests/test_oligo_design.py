@@ -23,7 +23,7 @@ from baseevidence.oligo_design import (
     scan_enzyme_sites,
     verify_vector_sequence,
 )
-from baseevidence.site_analysis import get_locus, reverse_complement
+from baseevidence.site_analysis import EDITOR_PRESETS, get_locus, reverse_complement
 
 HBB = get_locus("hbb-e6v-rs334")
 B2M = get_locus("b2m-exon1-splice")
@@ -62,6 +62,23 @@ class VectorProfileChecks(unittest.TestCase):
             if vector["cloning_enzyme"] in ("BsaI", "BbsI", "BsmBI"):
                 self.assertEqual(len(vector["left_junction_context_top"]), 12)
                 self.assertEqual(len(vector["right_junction_context_top"]), 12)
+
+    def test_access_metadata_records_login_download_and_runbook(self):
+        profiles = load_vector_profiles()
+        self.assertEqual(profiles["access_date"], "2026-12-10")
+        note = profiles["access_note"].lower()
+        self.assertIn("login-gated", note)
+        self.assertIn("docs/addgene_access.md", note)
+        for name in ("pU6-pegRNA-GG-acceptor", "pU6-tevopreq1-GG-acceptor"):
+            vector = profiles["vectors"][name]
+            self.assertEqual(vector["sequence_access_date"], "2026-12-10")
+            self.assertEqual(vector["sequence_verified_via"], "addgene_web_login_download")
+
+    def test_aybe_preset_notes_mark_193967_as_external(self):
+        for name in ("spcas9_aybe_v3", "spg_aybe_v3"):
+            notes = EDITOR_PRESETS[name].notes
+            self.assertIn("Addgene #193967, AYBEv3 packaging plasmid", notes)
+            self.assertIn("external reference, not a bundled cloning-vector profile", notes)
 
     def test_lenticrispr_is_bsmbi_not_bbsi(self):
         vector = load_vector_profiles()["vectors"]["lentiCRISPR v2"]

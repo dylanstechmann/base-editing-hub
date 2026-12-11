@@ -365,8 +365,9 @@ def scan_indexed_reference(
     scoring then reuses the same per-site scorer as `scan_offtargets`.
 
     `verify_source` re-hashes the FASTA against the index source digest (the CLI flag arrives in a
-    later wave); `verify_index=True` additionally re-hashes the stored site rows and reports
-    `index_verified`. The default is off to keep whole-genome scans cheap.
+    later wave); `verify_index=True` additionally re-checks the stored row counts, re-hashes the
+    stored site and seed rows, and reports `index_verified`. The default is off to keep
+    whole-genome scans cheap.
     """
     spacer, pam_clean = _validate_scan_inputs(protospacer, pam, max_mismatches, seed_length, score_model)
     cache_path = Path(index_cache)
@@ -392,11 +393,10 @@ def scan_indexed_reference(
     hits: list[dict[str, Any]] = []
     candidate_sites = 0
     seed_queries = 0
-    seed_lookup_rows = 0
+    stats = {"seed_rows_fetched": 0, "duplicate_seed_rows": 0}
     connection = sqlite3.connect(readonly_uri(cache_path), uri=True)
     try:
-        for row in iter_candidate_rows(connection, spacer, max_mismatches=max_mismatches):
-            seed_lookup_rows += 1
+        for row in iter_candidate_rows(connection, spacer, max_mismatches=max_mismatches, stats=stats):
             candidate_sites += 1
             hit = score_site(
                 spacer,
@@ -438,9 +438,12 @@ def scan_indexed_reference(
             "record_count": len(meta["record_lengths"]),
             "reference_bases": sum(meta["record_lengths"].values()),
             "indexed_pam_sites": meta["site_count"],
+            "seedless_site_count": meta["seedless_site_count"],
             "seed_rows": meta["seed_count"],
             "seed_queries": seed_queries,
-            "seed_lookup_rows": seed_lookup_rows,
+            "seed_rows_fetched": stats["seed_rows_fetched"],
+            "duplicate_seed_rows": stats["duplicate_seed_rows"],
+            "seed_lookup_rows": stats["seed_rows_fetched"],
             "candidate_sites_examined": candidate_sites,
             "positions_both_strands": positions_both_strands,
             "candidate_fraction_of_positions": round(candidate_sites / positions_both_strands, 6) if positions_both_strands else None,

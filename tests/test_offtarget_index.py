@@ -4,6 +4,7 @@ import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from baseevidence.offtarget_index import (
     IndexFormatError,
@@ -192,7 +193,10 @@ class OfftargetIndexChecks(unittest.TestCase):
         stats = report["index"]
         self.assertGreater(stats["positions_both_strands"], 0)
         self.assertLess(stats["seed_lookup_rows"], stats["positions_both_strands"])
-        self.assertLessEqual(stats["candidate_sites_examined"], stats["seed_lookup_rows"])
+        self.assertLessEqual(stats["candidate_sites_examined"], stats["seed_rows_fetched"])
+        self.assertGreater(stats["duplicate_seed_rows"], 0)
+        self.assertEqual(stats["seed_rows_fetched"], stats["seed_lookup_rows"])
+        self.assertEqual(stats["seed_lookup_rows"], stats["candidate_sites_examined"] + stats["duplicate_seed_rows"])
         self.assertLess(stats["candidate_fraction_of_positions"], 0.5)
         self.assertEqual(stats["seed_queries"], 5)
         self.assertEqual(stats["indexed_pam_sites"], meta["site_count"])
@@ -257,6 +261,134 @@ class OfftargetIndexChecks(unittest.TestCase):
             scan_indexed_reference(SPACER, genome_fasta=fasta, index_cache=cache)
         self.assertNotIsInstance(caught.exception, sqlite3.OperationalError)
 
+    def test_verify_index_digest_covers_seed_rows(self):
+        records = [("one", "".join(random.Random(59).choices("ACGT", k=20_000)))]
+        _, cache, meta = self._build(records, name="seedtamper.fa")
+        verify_index_digest(cache)
+        connection = sqlite3.connect(cache)
+        try:
+            connection.executemany("DELETE FROM seeds WHERE site_id = ? AND chunk_ix = 0", [(site_id,) for site_id in range(1, 101)])
+            self.assertEqual(connection.total_changes, 100)
+            connection.commit()
+        finally:
+            connection.close()
+        with self.assertRaises(IndexFormatError):
+            verify_index_digest(cache)
+
+        rebuilt = build_index(self.root / "seedtamper.fa", cache, pam="NGG", spacer_length=len(SPACER))
+        self.assertEqual(rebuilt["seed_count"], meta["seed_count"])
+        verify_index_digest(cache)
+
+        connection = sqlite3.connect(cache)
+        try:
+            row = connection.execute("SELECT chunk_ix, seed FROM seeds ORDER BY site_id, chunk_ix LIMIT 1").fetchone()
+            replacement = "AAA" if row[1] != "AAA" else "CCC"
+            connection.execute("UPDATE seeds SET seed = ? WHERE chunk_ix = ? AND seed = ? AND site_id = 1", (replacement, row[0], row[1]))
+            connection.commit()
+        finally:
+            connection.close()
+        with self.assertRaises(IndexFormatError):
+            verify_index_digest(cache)
+
+    def test_verify_index_digest_rejects_row_count_mismatch_but_plain_read_does_not(self):
+        records = [("one", "".join(random.Random(67).choices("ACGT", k=10_000)))]
+        fasta, cache, meta = self._build(records, name="counts.fa")
+        connection = sqlite3.connect(cache)
+        try:
+            connection.execute("UPDATE meta SET value = ? WHERE key = 'site_count'", (str(meta["site_count"] + 1),))
+            connection.commit()
+        finally:
+            connection.close()
+        self.assertEqual(index_metadata(cache)["site_count"], meta["site_count"] + 1)
+        with self.assertRaises(IndexFormatError):
+            verify_index_digest(cache)
+        with mock.patch("baseevidence.offtarget_index._validate_row_counts",
+                        side_effect=AssertionError("plain scan counted rows")):
+            report = scan_indexed_reference(SPACER, genome_fasta=fasta, index_cache=cache, max_mismatches=2)
+        self.assertEqual(report["index"]["indexed_pam_sites"], meta["site_count"] + 1)
+        self.assertEqual(report["index"]["seedless_site_count"], meta["seedless_site_count"])
+
+        connection = sqlite3.connect(cache)
+        try:
+            connection.execute("UPDATE meta SET value = ? WHERE key = 'site_count'", (str(meta["site_count"]),))
+            connection.execute("UPDATE meta SET value = ? WHERE key = 'seed_count'", (str(meta["seed_count"] + 1),))
+            connection.commit()
+        finally:
+            connection.close()
+        self.assertEqual(index_metadata(cache)["seed_count"], meta["seed_count"] + 1)
+        with self.assertRaises(IndexFormatError):
+            verify_index_digest(cache)
+        with self.assertRaises(IndexFormatError):
+            scan_indexed_reference(SPACER, genome_fasta=fasta, index_cache=cache, max_mismatches=2,
+                                   verify_index=True)
+        scan_indexed_reference(SPACER, genome_fasta=fasta, index_cache=cache, max_mismatches=2)
+
+    def test_format_is_checked_before_required_keys(self):
+        records = [("one", "".join(random.Random(83).choices("ACGT", k=10_000)))]
+        _, cache, _ = self._build(records, name="format.fa")
+        connection = sqlite3.connect(cache)
+        try:
+            connection.execute("UPDATE meta SET value = ? WHERE key = 'format'",
+                               ('"baseevidence-offtarget-index/1"',))
+            connection.execute("DELETE FROM meta WHERE key = 'seedless_site_count'")
+            connection.commit()
+        finally:
+            connection.close()
+        with self.assertRaisesRegex(IndexFormatError, "Unsupported index format"):
+            index_metadata(cache)
+
+        connection = sqlite3.connect(cache)
+        try:
+            connection.execute("UPDATE meta SET value = ? WHERE key = 'format'", ('"baseevidence-offtarget-index/2"',))
+            connection.commit()
+        finally:
+            connection.close()
+        with self.assertRaisesRegex(IndexFormatError, "missing keys"):
+            index_metadata(cache)
+
+    def test_clean_index_verifies_and_seed_delete_breaks_distinct_count(self):
+        records = [("one", "".join(random.Random(71).choices("ACGT", k=10_000)))]
+        _, cache, meta = self._build(records, name="clean.fa")
+        verified = verify_index_digest(cache)
+        self.assertEqual(verified["seed_count"], meta["seed_count"])
+        connection = sqlite3.connect(cache)
+        try:
+            connection.execute("DELETE FROM seeds WHERE site_id = 1")
+            connection.commit()
+        finally:
+            connection.close()
+        index_metadata(cache)
+        with self.assertRaises(IndexFormatError):
+            verify_index_digest(cache)
+
+    def test_seedless_site_is_recorded_verified_and_reported(self):
+        reference = "".join(random.Random(79).choices("ACGT", k=8_000))
+        reference = _implant(reference, 2_000, "NA" * 10, "TGG")
+        fasta, cache, meta = self._build([("one", reference)], name="seedless.fa")
+        self.assertEqual(meta["seedless_site_count"], 1)
+        self.assertEqual(index_metadata(cache)["seedless_site_count"], 1)
+        verify_index_digest(cache)
+        report = scan_indexed_reference(SPACER, genome_fasta=fasta, index_cache=cache, max_mismatches=2,
+                                        verify_index=True)
+        self.assertEqual(report["index"]["seedless_site_count"], meta["seedless_site_count"])
+
+    def test_iter_candidate_rows_on_damaged_cache_raises_index_format_error(self):
+        records = [("one", "".join(random.Random(73).choices("ACGT", k=10_000)))]
+        _, cache, _ = self._build(records, name="damaged.fa")
+        connection = sqlite3.connect(cache)
+        try:
+            connection.execute("DROP TABLE meta")
+            connection.commit()
+        finally:
+            connection.close()
+        connection = sqlite3.connect(readonly_uri(cache), uri=True)
+        try:
+            with self.assertRaises(IndexFormatError) as caught:
+                list(iter_candidate_rows(connection, SPACER, max_mismatches=4))
+        finally:
+            connection.close()
+        self.assertNotIsInstance(caught.exception, sqlite3.OperationalError)
+
     def test_verify_index_digest_detects_tampering_and_is_opt_in(self):
         records = [("one", "".join(random.Random(47).choices("ACGT", k=10_000)))]
         fasta, cache, _ = self._build(records, name="tamper.fa")
@@ -279,13 +411,16 @@ class OfftargetIndexChecks(unittest.TestCase):
         records = [("one", "".join(random.Random(53).choices("ACGT", k=10_000)))]
         reference = _implant(records[0][1], 4_000, SPACER, "TGG")
         fasta, cache, _ = self._build([("one", reference)], name="dedup.fa")
+        stats = {}
         connection = sqlite3.connect(readonly_uri(cache), uri=True)
         try:
-            site_ids = [row["site_id"] for row in iter_candidate_rows(connection, SPACER, max_mismatches=4)]
+            site_ids = [row["site_id"] for row in iter_candidate_rows(connection, SPACER, max_mismatches=4, stats=stats)]
         finally:
             connection.close()
         self.assertGreater(len(site_ids), 0)
         self.assertEqual(len(site_ids), len(set(site_ids)))
+        self.assertGreater(stats["duplicate_seed_rows"], 0)
+        self.assertEqual(stats["seed_rows_fetched"], len(site_ids) + stats["duplicate_seed_rows"])
         exact = scan_offtargets(SPACER, references={"one": reference}, max_mismatches=0)
         self.assertEqual(len(exact["hits"]), 1)
 

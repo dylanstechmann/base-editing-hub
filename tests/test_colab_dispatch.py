@@ -127,6 +127,29 @@ class ColabDispatchTests(unittest.TestCase):
         self.assertEqual(self.run_cli()[0], 0)
         self.assertEqual(len(self.records()), 2)
 
+    def test_missing_trailing_newline_keeps_existing_bytes_as_prefix(self):
+        original = b'{"schema_id": "existing", "dispatch_status": "planned"}'
+        self.out.write_bytes(original)
+        self.assertEqual(self.run_cli()[0], 0)
+        after_first = self.out.read_bytes()
+        self.assertTrue(after_first.startswith(original))
+        self.assertEqual(after_first[len(original):len(original) + 1], b"\n")
+        self.assertEqual(self.run_cli()[0], 0)
+        after_second = self.out.read_bytes()
+        self.assertTrue(after_second.startswith(after_first))
+        records = self.records()
+        self.assertEqual(len(records), 3)
+        self.assertEqual(records[0]["schema_id"], "existing")
+        for record in records[1:]:
+            self.assertEqual(record["schema_id"], dispatch.SCHEMA_ID)
+
+    def test_three_appends_to_empty_locked_file_keep_lines_intact(self):
+        self.assertEqual(self.run_cli()[0], 0)
+        self.assertEqual(self.run_cli()[0], 0)
+        self.assertEqual(self.run_cli()[0], 0)
+        self.assertEqual(len(self.records()), 3)
+        self.assertTrue(self.out.read_bytes().endswith(b"\n"))
+
     def test_result_files_are_hashed(self):
         result = self.root / "scan.tsv"
         result.write_bytes(b"chrom\tstart\tend\nchr21\t1\t2\n")

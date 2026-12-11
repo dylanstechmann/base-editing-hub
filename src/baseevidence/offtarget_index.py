@@ -5,6 +5,9 @@ fixed-width spacer chunks. A query for at most `m` mismatches reads the first `m
 with `m + 1` chunks and at most `m` mismatches, at least one chunk must be exact, so no
 seed-recoverable hit is lost. Indexing is pure standard library and streaming; only
 PAM-adjacent chunks are materialized, never the whole genome in memory.
+
+The index digest covers the configuration, every site row and every seed row, so
+verification detects altered or deleted seed rows, not just edited site coordinates.
 """
 
 from __future__ import annotations
@@ -34,7 +37,7 @@ def _reverse_complement_iupac(sequence: str) -> str:
     return "".join(_IUPAC_COMPLEMENT[base] for base in reversed(sequence))
 
 
-INDEX_FORMAT = "baseevidence-offtarget-index/1"
+INDEX_FORMAT = "baseevidence-offtarget-index/2"
 DEFAULT_CHUNK_COUNT = 7
 MAX_SUPPORTED_MISMATCHES = 6
 DEFAULT_BLOCK_SIZE = 1 << 20
@@ -231,7 +234,12 @@ def _site_rows(path: Path, *, pam: str, spacer_length: int, chunk_count: int, bl
 
 
 def _compute_index_digest(connection: sqlite3.Connection, meta: dict[str, Any]) -> str:
-    """Hash the index config and PAM-site rows in a fixed order (format-compatible baseline)."""
+    """Hash the index config, every site row and every seed row in fixed orders.
+
+    Sites keep the coordinate ordering used by format /1; seed rows follow in
+    `(site_id, chunk_ix, seed)` order. Covering the seed table means a deleted,
+    duplicated or altered seed row changes the digest and fails verification.
+    """
     digest = hashlib.sha256()
     config = json.dumps(
         {
@@ -248,6 +256,8 @@ def _compute_index_digest(connection: sqlite3.Connection, meta: dict[str, Any]) 
     for row in connection.execute(
         "SELECT record, strand, start, end, pam_start, pam_end, site, pam FROM sites ORDER BY record, strand, start, end, site, pam"
     ):
+        digest.update(("\t".join(str(part) for part in row) + "\n").encode())
+    for row in connection.execute("SELECT site_id, chunk_ix, seed FROM seeds ORDER BY site_id, chunk_ix, seed"):
         digest.update(("\t".join(str(part) for part in row) + "\n").encode())
     return digest.hexdigest()
 
@@ -291,6 +301,7 @@ def build_index(
             seed_batch: list[tuple[int, str, int]] = []
             site_id = 0
             seed_count = 0
+            seedless_sites = 0
             for row in _site_rows(fasta_path, pam=pam, spacer_length=spacer_length, chunk_count=chunk_count, block_size=block_size):
                 site_id += 1
                 record, strand, start, end, pam_start, pam_end, site, pam_sequence, seeds = row
@@ -298,6 +309,8 @@ def build_index(
                 for chunk_ix, seed in seeds:
                     seed_batch.append((chunk_ix, seed, site_id))
                 seed_count += len(seeds)
+                if not seeds:
+                    seedless_sites += 1
                 if len(site_batch) >= SQL_INSERT_BATCH:
                     connection.executemany("INSERT INTO sites VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", site_batch)
                     connection.executemany("INSERT INTO seeds VALUES (?, ?, ?)", seed_batch)
@@ -320,6 +333,7 @@ def build_index(
                 "record_lengths": dict(sorted(record_lengths.items())),
                 "site_count": site_id,
                 "seed_count": seed_count,
+                "seedless_site_count": seedless_sites,
             }
             connection.executemany(
                 "INSERT INTO meta (key, value) VALUES (?, ?)",
@@ -347,20 +361,8 @@ def _connect_readonly(index_cache: str | Path) -> sqlite3.Connection:
     return sqlite3.connect(readonly_uri(path), uri=True)
 
 
-def index_metadata(index_cache: str | Path) -> dict[str, Any]:
-    """Read and validate index metadata."""
-    connection = _connect_readonly(index_cache)
-    try:
-        try:
-            raw = dict(connection.execute("SELECT key, value FROM meta").fetchall())
-        except sqlite3.DatabaseError as exc:
-            raise IndexFormatError(f"Not a valid off-target index: {index_cache}") from exc
-        tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
-        missing_tables = sorted({"meta", "sites", "seeds"} - tables)
-        if missing_tables:
-            raise IndexFormatError(f"Index is missing tables: {', '.join(missing_tables)}")
-    finally:
-        connection.close()
+def _parse_index_meta(raw: dict[str, str], index_cache: str | Path) -> dict[str, Any]:
+    """Decode and structurally validate raw metadata key/value strings."""
     try:
         meta = {key: json.loads(value) for key, value in raw.items()}
     except json.JSONDecodeError as exc:
@@ -377,27 +379,58 @@ def index_metadata(index_cache: str | Path) -> dict[str, Any]:
         "record_lengths",
         "site_count",
         "seed_count",
+        "seedless_site_count",
     }
+    if meta.get("format") != INDEX_FORMAT:
+        raise IndexFormatError(f"Unsupported index format: {meta.get('format')!r}")
     missing = sorted(required - set(meta))
     if missing:
         raise IndexFormatError(f"Index metadata missing keys: {', '.join(missing)}")
-    if meta["format"] != INDEX_FORMAT:
-        raise IndexFormatError(f"Unsupported index format: {meta['format']!r}")
     if meta["chunk_count"] != len(meta["chunk_offsets"]) or meta["chunk_count"] != len(meta["chunk_lengths"]):
         raise IndexFormatError("Index chunk metadata is inconsistent")
     return meta
 
 
+def _validate_row_counts(connection: sqlite3.Connection, meta: dict[str, Any]) -> None:
+    """Raise if the stored site/seed row counts disagree with the metadata.
+
+    A site gets no seed row when all of its chunks contain an ambiguous base, so the
+    metadata records how many such seedless sites exist; the distinct-site count must
+    then account for every remaining site.
+    """
+    site_rows = connection.execute("SELECT COUNT(*) FROM sites").fetchone()[0]
+    seed_rows = connection.execute("SELECT COUNT(*) FROM seeds").fetchone()[0]
+    distinct_sites = connection.execute("SELECT COUNT(DISTINCT site_id) FROM seeds").fetchone()[0]
+    if site_rows != meta["site_count"]:
+        raise IndexFormatError(f"Index sites table holds {site_rows} rows but metadata says {meta['site_count']}")
+    if seed_rows != meta["seed_count"]:
+        raise IndexFormatError(f"Index seeds table holds {seed_rows} rows but metadata says {meta['seed_count']}")
+    seedless = meta["site_count"] - distinct_sites
+    if seedless != meta["seedless_site_count"]:
+        raise IndexFormatError(f"Index seeds table leaves {seedless} sites without a seed row but metadata says {meta['seedless_site_count']}")
+
+
+def index_metadata(index_cache: str | Path) -> dict[str, Any]:
+    """Read and validate index metadata without the full-table row counts."""
+    connection = _connect_readonly(index_cache)
+    try:
+        meta = index_metadata_from_connection(connection, index_cache)
+    finally:
+        connection.close()
+    return meta
+
+
 def verify_index_digest(index_cache: str | Path) -> dict[str, Any]:
-    """Recompute the site digest and raise if it no longer matches the index metadata."""
+    """Recompute counts and the site-and-seed digest; raise if either disagrees with metadata."""
     meta = index_metadata(index_cache)
     connection = _connect_readonly(index_cache)
     try:
+        _validate_row_counts(connection, meta)
         actual = _compute_index_digest(connection, meta)
     finally:
         connection.close()
     if actual != meta["index_digest"]:
-        raise IndexFormatError("Index site digest does not match metadata; the index is corrupt or was tampered with")
+        raise IndexFormatError("Index site/seed digest does not match metadata; the index is corrupt or was tampered with")
     return meta
 
 
@@ -416,8 +449,13 @@ def iter_candidate_rows(
     spacer: str,
     *,
     max_mismatches: int,
+    stats: dict[str, int] | None = None,
 ) -> Iterator[dict[str, Any]]:
-    """Yield each candidate site row recovered from the first `max_mismatches + 1` chunks exactly once."""
+    """Yield each candidate site row recovered from the first `max_mismatches + 1` chunks once.
+
+    Optional `stats` receives `seed_rows_fetched` (raw seed-table rows read, duplicates
+    included) and `duplicate_seed_rows` (rows skipped because their site was already seen).
+    """
     meta = index_metadata_from_connection(connection)
     offsets = meta["chunk_offsets"]
     lengths = meta["chunk_lengths"]
@@ -440,7 +478,11 @@ def iter_candidate_rows(
             if not batch:
                 break
             for row in batch:
+                if stats is not None:
+                    stats["seed_rows_fetched"] = stats.get("seed_rows_fetched", 0) + 1
                 if row[0] in seen:
+                    if stats is not None:
+                        stats["duplicate_seed_rows"] = stats.get("duplicate_seed_rows", 0) + 1
                     continue
                 seen.add(row[0])
                 yield {
@@ -456,6 +498,14 @@ def iter_candidate_rows(
                 }
 
 
-def index_metadata_from_connection(connection: sqlite3.Connection) -> dict[str, Any]:
-    raw = dict(connection.execute("SELECT key, value FROM meta").fetchall())
-    return {key: json.loads(value) for key, value in raw.items()}
+def index_metadata_from_connection(connection: sqlite3.Connection, index_cache: str | Path = "open connection") -> dict[str, Any]:
+    """Read and validate metadata from an open connection, raising `IndexFormatError` when damaged."""
+    try:
+        tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+        missing_tables = sorted({"meta", "sites", "seeds"} - tables)
+        if missing_tables:
+            raise IndexFormatError(f"Index is missing tables: {', '.join(missing_tables)}")
+        raw = dict(connection.execute("SELECT key, value FROM meta").fetchall())
+    except sqlite3.DatabaseError as exc:
+        raise IndexFormatError(f"Not a valid off-target index: {index_cache}") from exc
+    return _parse_index_meta(raw, index_cache)

@@ -517,6 +517,19 @@ process.stdout.write(JSON.stringify(out));
         js = self._run_js({"v": {"fn": "validateVectorProfiles", "args": bundle["oligo_vector_profiles"]}})
         self.assertEqual(js["v"]["schema_id"], "baseevidence-oligo-vector-profiles/2")
 
+    def test_bench_panel_vector_access_note_wiring(self):
+        app = (REPO_ROOT / "docs" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("bench-vector-access-note", app)
+        self.assertIn("renderBenchVectorAccessNote", app)
+        self.assertIn("vector.sequence_access_date", app)
+        self.assertIn("vector.access_note", app)
+        self.assertNotIn("bench-vector-access-note.innerHTML", app)
+        bundle = json.loads(BUNDLE_PATH.read_text(encoding="utf-8"))
+        profiles = bundle["oligo_vector_profiles"]
+        self.assertEqual(profiles["access_date"], "2026-12-10")
+        self.assertIn("docs/ADDGENE_ACCESS.md", profiles["access_note"])
+        self.assertNotIn("No Addgene login was used", profiles["access_note"])
+
     def test_panel_26_and_registry(self):
         bundle = json.loads(BUNDLE_PATH.read_text(encoding="utf-8"))
         self.assertEqual(bundle["counts"]["loci"], 26)

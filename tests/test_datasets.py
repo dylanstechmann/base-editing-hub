@@ -23,9 +23,10 @@ from baseevidence.datasets import (
 
 
 class FakeResponse:
-    def __init__(self, payload, status=200):
+    def __init__(self, payload, status=200, headers=None):
         self.status = status
         self._payload = payload
+        self.headers = headers or {}
 
     def read(self, size=-1):
         if size is None or size < 0:
@@ -173,6 +174,36 @@ class FetcherChecks(unittest.TestCase):
         self.assertEqual(rows[0]["index"], 0)
         self.assertTrue(body)
 
+    def test_429_retry_after_is_honoured_and_capped(self):
+        from baseevidence.datasets import _get_page
+        with mock.patch("baseevidence.datasets.urlopen",
+                        side_effect=[FakeResponse(b"bad", 429, {"Retry-After": "120"}), FakeResponse(page(0))]), \
+                mock.patch("baseevidence.datasets._throttle"), mock.patch("baseevidence.datasets.time.sleep") as sleeper:
+            _get_page(page_url("bystander", 0), 0)
+        sleeper.assert_called_once_with(30.0)
+
+    def test_503_is_retried_with_jittered_backoff(self):
+        from baseevidence.datasets import _get_page
+        with mock.patch("baseevidence.datasets.urlopen",
+                        side_effect=[FakeResponse(b"bad", 503), FakeResponse(page(0))]), \
+                mock.patch("baseevidence.datasets._throttle"), mock.patch("baseevidence.datasets.time.sleep") as sleeper:
+            body, rows = _get_page(page_url("bystander", 0), 0)
+        self.assertEqual(rows[0]["index"], 0)
+        self.assertTrue(body)
+        wait = sleeper.call_args.args[0]
+        self.assertGreaterEqual(wait, 0.4)
+        self.assertLessEqual(wait, 0.6)
+
+    def test_malformed_retry_after_falls_back_to_backoff(self):
+        from baseevidence.datasets import _get_page
+        with mock.patch("baseevidence.datasets.urlopen",
+                        side_effect=[FakeResponse(b"bad", 429, {"Retry-After": "soon"}), FakeResponse(page(0))]), \
+                mock.patch("baseevidence.datasets._throttle"), mock.patch("baseevidence.datasets.time.sleep") as sleeper:
+            _get_page(page_url("bystander", 0), 0)
+        wait = sleeper.call_args.args[0]
+        self.assertGreaterEqual(wait, 12.0)
+        self.assertLessEqual(wait, 18.0)
+
     def test_oversized_page_body_is_retried(self):
         from baseevidence.datasets import _get_page
         oversized = b"x" * (MAX_PAGE_BYTES + 1)
@@ -200,6 +231,29 @@ class FetcherChecks(unittest.TestCase):
             with mock.patch("baseevidence.datasets.urlopen", side_effect=fake_urlopen), mock.patch("baseevidence.datasets._throttle"):
                 with self.assertRaisesRegex(ValueError, "append-only"):
                     fetch_be_datahive(out, workers=4)
+
+    def test_force_removes_only_this_fetchs_receipt(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory) / "be_datahive"
+            (out / "raw").mkdir(parents=True)
+            (out / "receipt-be-datahive.json").write_text("{}", encoding="utf-8")
+            (out / "receipt-other.json").write_text('{"other": true}', encoding="utf-8")
+            (out / "rows.jsonl").write_bytes(b"stale\n")
+            (out / "raw" / "pages.jsonl.gz").write_bytes(b"stale")
+
+            def fake_urlopen(request, timeout=None):
+                offset = int(dict(part.split("=") for part in request.full_url.split("?")[1].split("&"))["offset"])
+                return FakeResponse(page(offset))
+
+            with mock.patch("baseevidence.datasets.urlopen", side_effect=fake_urlopen), \
+                    mock.patch("baseevidence.datasets._throttle"), redirect_stdout(io.StringIO()):
+                self.assertEqual(main(["fetch-dataset", "be-datahive", "--out", str(out),
+                                       "--workers", "4", "--force"]), 0)
+            self.assertEqual((out / "receipt-other.json").read_text(encoding="utf-8"), '{"other": true}')
+            self.assertTrue((out / "receipt-be-datahive.json").is_file())
+            validate_dataset_receipt(
+                json.loads((out / "receipt-be-datahive.json").read_text(encoding="utf-8")),
+                "receipt-be-datahive.json", base_dir=out)
 
     def test_cli_fetch_dataset_and_verify_datasets(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -230,6 +284,21 @@ class FetcherChecks(unittest.TestCase):
             self.assertEqual(first["totals"], {"receipts": 1, "verified": 1, "failed": 0})
             self.assertEqual(first["schema"], "baseevidence-dataset-verification/1")
             self.assertTrue(good["kind"] == "dataset")
+
+
+class ScanFlagChecks(unittest.TestCase):
+    def assert_requires_genome(self, flag):
+        stderr = io.StringIO()
+        with redirect_stderr(stderr), self.assertRaises(SystemExit):
+            main(["scan-offtargets", "--protospacer", "TGACTGAAGGGCATGTGTTC",
+                  "--reference", "ACGT" * 20, flag])
+        self.assertIn(f"{flag} requires --genome-fasta", stderr.getvalue())
+
+    def test_verify_index_requires_genome_fasta(self):
+        self.assert_requires_genome("--verify-index")
+
+    def test_no_verify_source_requires_genome_fasta(self):
+        self.assert_requires_genome("--no-verify-source")
 
 
 if __name__ == "__main__":
