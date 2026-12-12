@@ -18,6 +18,7 @@ import json
 import os
 import sqlite3
 import tempfile
+import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -270,8 +271,13 @@ def build_index(
     spacer_length: int,
     block_size: int = DEFAULT_BLOCK_SIZE,
     chunk_count: int = DEFAULT_CHUNK_COUNT,
+    temp_prefix: str | None = None,
 ) -> dict[str, Any]:
-    """Build (or rebuild) a deterministic SQLite seed index and return its metadata."""
+    """Build (or rebuild) a deterministic SQLite seed index and return its metadata.
+
+    Pass a `temp_prefix` (for example a per-run token) to tag the build temp file
+    so concurrent builders sharing a directory can recognise their own temp.
+    """
     fasta_path = Path(genome_fasta)
     cache_path = Path(index_cache)
     if not fasta_path.is_file():
@@ -287,9 +293,19 @@ def build_index(
     offsets, lengths = chunk_layout(spacer_length, chunk_count)
     meta_store = {"pam": pam, "spacer_length": spacer_length, "chunk_offsets": list(offsets), "chunk_lengths": list(lengths)}
     cache_path.parent.mkdir(parents=True, exist_ok=True)
-    handle, temp_name = tempfile.mkstemp(prefix=f".{cache_path.name}.", suffix=".tmp", dir=cache_path.parent)
+    if temp_prefix is None:
+        prefix = f".{cache_path.name}."
+    else:
+        token = "".join(character for character in temp_prefix if character.isascii() and character.isalnum())
+        prefix = f".{cache_path.name}.{token}."
+    handle, temp_name = tempfile.mkstemp(prefix=prefix, suffix=".tmp", dir=cache_path.parent)
     os.close(handle)
     temp_path = Path(temp_name)
+    # Test-only synchronization hook: sleep after the unique temp exists so a
+    # concurrent test can prove two builders never share a temp or final cache.
+    test_delay = os.environ.get("GENOME_INDEX_TEST_DELAY")
+    if test_delay:
+        time.sleep(float(test_delay))
     try:
         connection = sqlite3.connect(temp_path)
         try:

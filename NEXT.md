@@ -74,11 +74,15 @@ optional metadata. Missing numerical values can be represented with JSON null.
 - `scripts/genome_scan_all.py` and `data/datasets/grch38_chromosomes/` prepare a
   receipted scan of all 24 hg38 nuclear chromosomes plus chrM (25 pinned gzip
   FASTAs, hashes manifest, 25 receipts). Every file and receipt is verified
-  before any build; caches are deleted per chromosome; existing reports are
-  refused unless `--resume`, which validates schema and guide.
-- Not yet run end-to-end. Expected ~6-8 h on a 2 vCPU Colab CPU runtime, no GPU
-  acceleration, one cache at a time. Runbook, Colab sequence and limits:
-  `docs/GENOME_WIDE_SCAN_ALL.md`.
+  before any build; token-suffixed caches are deleted per chromosome; existing
+  reports are refused unless `--resume`, which validates schema and guide.
+- Not yet run end-to-end. Expected ~6-8 h on a 2 vCPU Colab CPU runtime at
+  `--jobs 1` (arithmetic, not measured). `--jobs 8` uses an A100 runtime's
+  documented 12 host vCPU for an arithmetic 1-1.5 h floor (chr1+chr2 are ~16% of
+  the genome). The A100 is host CPU/RAM only, no CUDA; disk is gated with one
+  cache per worker, pool collapses retry twice before a single-worker
+  quarantine, and `--keep-cache` across all 25 can need 70+ GB.
+  Runbook, Colab sequence and limits: `docs/GENOME_WIDE_SCAN_ALL.md`.
 
 ## Open tranches, in rough value order
 

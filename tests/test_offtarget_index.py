@@ -1,7 +1,9 @@
 import gzip
+import os
 import random
 import sqlite3
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -76,6 +78,32 @@ class OfftargetIndexChecks(unittest.TestCase):
         cache = self.root / (name + ".sqlite")
         meta = build_index(fasta, cache, pam=pam, spacer_length=len(SPACER), block_size=block_size)
         return fasta, cache, meta
+
+    def test_build_index_temp_prefix_is_sanitized_and_default_kept(self):
+        fasta = self.root / "tiny.fa"
+        _write_fasta(fasta, [("chr1", "ACGT" * 100)])
+        cache = self.root / "tiny.sqlite"
+        seen: list[str | None] = []
+        real_mkstemp = tempfile.mkstemp
+
+        def capture(*args, **kwargs):
+            seen.append(kwargs.get("prefix"))
+            return real_mkstemp(*args, **kwargs)
+
+        with mock.patch("baseevidence.offtarget_index.tempfile.mkstemp", side_effect=capture):
+            build_index(fasta, cache, pam="NGG", spacer_length=20, block_size=64)
+            build_index(fasta, cache, pam="NGG", spacer_length=20, block_size=64, temp_prefix="ab-12/CD?!")
+        self.assertEqual(seen, [".tiny.sqlite.", ".tiny.sqlite.ab12CD."])
+
+    def test_build_index_test_delay_hook_sleeps_after_mkstemp(self):
+        fasta = self.root / "tiny.fa"
+        _write_fasta(fasta, [("chr1", "ACGT" * 100)])
+        cache = self.root / "tiny.sqlite"
+        with mock.patch.dict(os.environ, {"GENOME_INDEX_TEST_DELAY": "0.2"}):
+            started = time.monotonic()
+            build_index(fasta, cache, pam="NGG", spacer_length=20, block_size=64)
+        self.assertGreaterEqual(time.monotonic() - started, 0.15)
+        self.assertTrue(cache.is_file())
 
     def test_chunk_layout_is_deterministic_and_complete(self):
         offsets, lengths = chunk_layout(20)
