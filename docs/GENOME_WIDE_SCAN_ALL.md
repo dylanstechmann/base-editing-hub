@@ -1,13 +1,14 @@
 # Whole-genome off-target scan: all 24 nuclear chromosomes + chrM (prepared, receipted)
 
-Status: **prepared and validated, not yet executed end-to-end here**. The committed
-pipeline pins every UCSC hg38 primary chromosome, verifies each gzip against a
-receipt and an expected-hash manifest before building anything, scans one
-chromosome per worker (default one worker, in-process) with the repository's
-seed-indexed substitution scanner, and folds the per-chromosome reports into one
-deterministic aggregate whose hit array and report rows are canonically
-ordered. The scan itself is a multi-hour Colab job; this document records
-exactly how to run it, what it bounds, and what it does not claim.
+Status: **executed end-to-end once on an A100 runtime (2026-12-12) and
+prepared as a reusable runbook**. The committed pipeline pins every UCSC hg38
+primary chromosome, verifies each gzip against a receipt and an expected-hash
+manifest before building anything, scans one chromosome per worker (default one
+worker, in-process) with the repository's seed-indexed substitution scanner,
+and folds the per-chromosome reports into one deterministic aggregate whose hit
+array and report rows are canonically ordered. The observed run is recorded
+below; this document still records exactly how to run it, what it bounds, and
+what it does not claim.
 
 ## Scope
 
@@ -207,6 +208,65 @@ lock and exits 130 with no fresh aggregate, leaving the completed reports for
 
 Copy the reports, log and aggregate off the runtime before stopping it:
 consumer Colab is ephemeral (see Limits).
+
+## Observed all-chromosome run (A100)
+
+One full run of the committed driver exists, executed on a consumer Colab A100
+runtime on 2026-12-12. It is the only whole-genome execution so far and is
+recorded here as observed evidence, not as a benchmark promise.
+
+| Field | Value |
+| --- | --- |
+| Started (UTC) | 2026-12-12T01:17:05Z |
+| Session endpoint | `gpu-a100-hm-ass1c0-3espgrgoyktj1` (`behive-a100-hg38`) |
+| GPU | NVIDIA A100-SXM4-80GB, 80 GB, driver 580.82.07 |
+| Host | 12 vCPU, 167 GB RAM, 236 GB disk free pre-run (232 GB observed during run) |
+| Commit | `dc939be599b471b674ad1bcf4c5734cb6cbf7cce`, clean tree |
+| Command | `--jobs 12 --resume` (default guide, PAM `NGG`, max 4 mismatches, both models, `--fasta-dir`, `--out-dir`, `--receipt`, `--expected-hashes`, `--cache-dir`) |
+| Wall | 4,544 s (75.7 min) |
+| Driver + worker CPU-seconds | 51,187.7 s across 12 workers |
+| Compute units | 2,484.60 → 2,467.16 (Δ17.44; 13.1 CU/h) |
+| Exit / reports / failures | 0 / 25 of 25 / 0 |
+| Integrity | 25/25 receipts and raw hashes verified; every report `index_verified`; report SHA-256s match the aggregate |
+
+Totals over the full scope: **303,669,021 indexed PAM sites** and
+**3,088,286,401 bases** across 25 chromosomes, **290 hits** — 2
+`exact_match`, 14 `moderate_risk` (3 mismatches) and 274
+`low_risk_seed_disrupted` (4 mismatches). Per-chromosome hits (exact/moderate in
+parentheses where non-zero): chr1 28 (2), chr2 25 (3), chr3 18 (1), chr4 17,
+chr5 19 (1), chr6 16 (1), chr7 16 (1), chr8 16, chr9 12, chr10 20, chr11 15,
+chr12 12, chr13 6, chr14 8, chr15 10 (1), chr16 6 (2), chr17 9, chr18 4,
+chr19 3, chr20 7, chr21 6 (2 exact), chr22 2, chrX 14 (2), chrY 1, chrM 0. The
+14 moderate hits are spread over nine chromosomes; chr21 carries both exact
+hits, and no other chromosome has an exact hit.
+
+chr21 reproduces the earlier committed chr21 evidence exactly: **6/6 hits**
+(spans, strand, mismatch counts), 4,106,080 indexed sites, 46,709,983 bases and
+index digest `643950ab28b94704868be9737c27d6c3785305f2258c33c4c7268a5345f1dd8c`.
+The other 24 reports are new whole-chromosome evidence.
+
+Wall comparison, with caveats: the previous partial **T4** run completed
+chr1–chr7 in about 3.5 h before being stopped; this A100 run finished the
+**whole genome in 76 min**, about **6.7× less wall time** for roughly 3.2× the
+sequence. T4 and A100 ran the same pure-Python host-CPU scanner, so the gain is
+mostly 12-way parallelism plus host CPU and RAM, not GPU compute. Both runs sit
+behind the same ephemeral, no-guaranteed-machine caveat.
+
+Artifacts (relative links, retrieved and locally re-hashed after the run):
+
+- [`aggregate.json`](../results/genome-wide-scan/all-chromosomes/aggregate.json) — SHA-256 `18fcadd15f4f1283930601c56c760df4856585ec83fc726a37bf0b518d9ec850`
+- [`aggregate.md`](../results/genome-wide-scan/all-chromosomes/aggregate.md) — human summary and top hits
+- [`run.log`](../results/genome-wide-scan/all-chromosomes/run.log) — driver log, SHA-256 `6b5508fbca5eb2e8f76cffd84d5953eceff0f0837f443a33de3ffb1b9f17189f`
+- [`colab-runtime.json`](../results/genome-wide-scan/all-chromosomes/colab-runtime.json) — runtime facts, SHA-256 `035fe962cb9664028e0350a7cc0cf329fd0193100c393338d09503ad9cea8384`
+- [`out.tgz`](../results/genome-wide-scan/all-chromosomes/out.tgz) — retrieved report bundle, SHA-256 `75e805071995b3c5d7f700ebdfe92b9535b7fab8496a1a97ce379e9a0d0df546`
+- 25 `report-<chr>.json` files and `per-chromosome.log` alongside the aggregate
+
+Scope caveats unchanged: this is **in-silico, substitution-only, one guide**;
+the GPU was **unused** (host CPU only); there is **no CHANGE-seq, chromatin,
+bulge/indel or wet-lab validation**. It is a full-genome candidate set, not a
+specificity or safety claim. The run used an ephemeral consumer runtime: one
+predecessor session was pruned before launch, the 25 FASTAs were refetched and
+re-verified, and `--resume` started on an empty out-dir.
 
 ## Resume rule
 

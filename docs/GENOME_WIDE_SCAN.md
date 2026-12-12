@@ -11,7 +11,7 @@ logs contain only `time(1)` metrics, so the recorded wall times were not re-meas
 here. It is still one chromosome of 24, not a whole-genome parity result, and has no
 wet-lab or CHANGE-seq validation. The prepared follow-up scan over all 24 nuclear
 chromosomes plus chrM, with its own pinned receipt manifest and guarded driver,
-is documented in [`GENOME_WIDE_SCAN_ALL.md`](GENOME_WIDE_SCAN_ALL.md).
+is documented in [`GENOME_WIDE_SCAN_ALL.md`](GENOME_WIDE_SCAN_ALL.md); that all-chromosome scan has since been run on an A100 runtime, and the observed result is recorded in its [observed-run section](GENOME_WIDE_SCAN_ALL.md#observed-all-chromosome-run-a100).
 
 ## Pinned source
 

@@ -2,7 +2,7 @@
 
 > **Repository name:** `base-editing-hub` (forked and refocused on 2026-12-06 from `base-editing-evidence`). Versioned schema IDs, SHA-256 provenance receipts, cross-repository settlement contracts (`settlement-001`..`settlement-007`), and the `baseevidence` CLI/package entry point intentionally keep their legacy `base-editing-evidence` / `baseevidence` identifiers so pinned digests and sibling checks remain intact.
 
-**Release `v0.9.3`** — parallel all-chromosome UCSC hg38 off-target scan driver (worker pool, per-run cache tokens, bounded retries and crash quarantine, report shape validation, stale temp sweeps) on top of the **`v0.9.2`** prepared, receipted all-chromosome dataset (25 pinned FASTAs, hash manifest, per-file receipts, guarded resumable driver), on top of the **`v0.9.1`** receipted Addgene `#132777` / `#174038` full sequences downloaded through a free logged-in account and checked against pinned SHA-256 digests and BsaI cut sites, on top of the `v0.8.0` dataset-pinning provenance receipts, pinned deterministic BE-dataHIVE window benchmark, pinned GRCh38 chr21 off-target candidate scan and burst compute-dispatch receipts, and the `v0.7.0` bench-oligo / AYBEv3 / thermodynamics workbench. All checks remain **in-silico** analyses, not wet-lab validation.
+**Release `v0.9.4`** — first completed all-chromosome (24 nuclear + chrM) UCSC hg38 off-target candidate scan, run in-silico on an A100 host-CPU runtime: 25/25 chromosomes, 0 failures, 290 hits (2 exact, 14 moderate, 274 low) over 3.09 Gb, with exact 6/6 chr21 parity — building on the **`v0.9.3`** parallel driver (worker pool, per-run cache tokens, bounded retries and crash quarantine, report shape validation, stale temp sweeps) and the **`v0.9.2`** prepared, receipted all-chromosome dataset (25 pinned FASTAs, hash manifest, per-file receipts, guarded resumable driver), on top of the **`v0.9.1`** receipted Addgene `#132777` / `#174038` full sequences downloaded through a free logged-in account and checked against pinned SHA-256 digests and BsaI cut sites, on top of the `v0.8.0` dataset-pinning provenance receipts, pinned deterministic BE-dataHIVE window benchmark, pinned GRCh38 chr21 off-target candidate scan and burst compute-dispatch receipts, and the `v0.7.0` bench-oligo / AYBEv3 / thermodynamics workbench. All checks remain **in-silico** analyses, not wet-lab validation.
 
 A general reference hub, interactive browser workbench, and pure-Python computational toolkit for **CRISPR DNA base editing (ABE, CBE, OPTI-CGBE, AYBEv3, de novo iSTOP/splice knockout scanning), prime editing (`epegRNA` + silent PAM/MMR helpers + paired-flap `twinPE`/Bxb1 `attB`), epigenetic/transcriptional editing (CRISPRi/CRISPRa), RNA base editing (ADAR), unified & batch target strategy triage, dual MIT/CFD local **and genome-scale seed-indexed** off-target candidate scanning, diploid mosaicism & multiplex modeling, bench oligo/RNA/primer design, and evidence-scope auditing**.
 
@@ -62,15 +62,17 @@ Cas-OFFinder-parity, or CHANGE-seq claim.
   digest-identical, though the two report files are not byte-identical. It is still
   **in-silico, one chromosome, not whole-genome parity**, with no CHANGE-seq or
   wet-lab validation. See [`docs/GENOME_WIDE_SCAN.md`](docs/GENOME_WIDE_SCAN.md).
-- **Prepared all-chromosome off-target scan.** [`data/datasets/grch38_chromosomes/`](data/datasets/grch38_chromosomes/)
+- **All-chromosome off-target scan (in-silico, completed once).** [`data/datasets/grch38_chromosomes/`](data/datasets/grch38_chromosomes/)
   pins all 24 hg38 nuclear chromosomes plus chrM with 25 receipts and a hashed
   manifest. [`scripts/genome_scan_all.py`](scripts/genome_scan_all.py) re-verifies
   every file before building anything, scans one chromosome per worker
-  (`--jobs`, default 1) with token-suffixed per-chromosome caches (a shared
-  cache directory is isolated between concurrent runs), resumes safely and
-  aggregates hits; `--jobs 8` targets an A100 host's 12 vCPU, with an arithmetic
-  1-1.5 h floor (not measured end-to-end).
-  The run is prepared and tested, not yet executed whole-genome. See
+  (`--jobs`, default 1) with token-suffixed per-chromosome caches, resumes
+  safely and aggregates hits. A receipted A100 host-CPU run at `dc939be` with
+  `--jobs 12` completed 25/25 chromosomes in 4,544 s with 0 failures:
+  303,669,021 indexed sites, 3,088,286,401 bases and 290 hits (2 exact on
+  chr21, 14 moderate, 274 low), with chr21 exactly matching the earlier
+  6/6 committed evidence. Still in-silico, one guide, GPU unused, no
+  CHANGE-seq or wet-lab validation. See
   [`docs/GENOME_WIDE_SCAN_ALL.md`](docs/GENOME_WIDE_SCAN_ALL.md).
 - **Burst dispatch receipts.** `colab-mcp` is pinned to commit
   `b9ab3899e0f1fa493390b1fd6d54aa2e464ecdf1`; `scripts/colab_dispatch.py`

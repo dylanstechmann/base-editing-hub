@@ -1,0 +1,782 @@
+{
+  "cache_retained": false,
+  "driver": {
+    "index_verified": true,
+    "max_mismatches": 4,
+    "pam_pattern": "NGG",
+    "score_model": "both",
+    "seed_length": 8
+  },
+  "hits": [
+    {
+      "alignment_vs_spacer": "..T.A..G............",
+      "cfd_score": 0.258824,
+      "distal_mismatches": 3,
+      "forward_span": [
+        45512996,
+        45513015
+      ],
+      "mismatch_positions": [
+        3,
+        5,
+        8
+      ],
+      "mit_score": 0.024489,
+      "pam": "TGG",
+      "pam_forward_span": [
+        45512993,
+        45512995
+      ],
+      "reference": "chr2",
+      "risk_tier": "moderate_risk",
+      "seed_mismatches": 0,
+      "site_sequence": "TGTCAGAGGGGCATGTGTTC",
+      "strand": "-",
+      "total_mismatches": 3,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": "...G..C............G",
+      "cfd_score": 0.012868,
+      "distal_mismatches": 2,
+      "forward_span": [
+        231803374,
+        231803393
+      ],
+      "mismatch_positions": [
+        4,
+        7,
+        20
+      ],
+      "mit_score": 0.009544,
+      "pam": "AGG",
+      "pam_forward_span": [
+        231803394,
+        231803396
+      ],
+      "reference": "chr2",
+      "risk_tier": "moderate_risk",
+      "seed_mismatches": 1,
+      "site_sequence": "TGAGTGCAGGGCATGTGTTG",
+      "strand": "+",
+      "total_mismatches": 3,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": "...T...T......T.....",
+      "cfd_score": 0.04898,
+      "distal_mismatches": 2,
+      "forward_span": [
+        75207266,
+        75207285
+      ],
+      "mismatch_positions": [
+        4,
+        8,
+        15
+      ],
+      "mit_score": 0.00775,
+      "pam": "TGG",
+      "pam_forward_span": [
+        75207286,
+        75207288
+      ],
+      "reference": "chr2",
+      "risk_tier": "moderate_risk",
+      "seed_mismatches": 1,
+      "site_sequence": "TGATTGATGGGCATTTGTTC",
+      "strand": "+",
+      "total_mismatches": 3,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": false
+    },
+    {
+      "alignment_vs_spacer": ".CT.....A..G........",
+      "cfd_score": 0.139625,
+      "distal_mismatches": 4,
+      "forward_span": [
+        98938399,
+        98938418
+      ],
+      "mismatch_positions": [
+        2,
+        3,
+        9,
+        12
+      ],
+      "mit_score": 0.00431,
+      "pam": "AGG",
+      "pam_forward_span": [
+        98938396,
+        98938398
+      ],
+      "reference": "chr2",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 0,
+      "site_sequence": "TCTCTGAAAGGGATGTGTTC",
+      "strand": "-",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": "....AA...T..C.......",
+      "cfd_score": 0.085526,
+      "distal_mismatches": 3,
+      "forward_span": [
+        102918809,
+        102918828
+      ],
+      "mismatch_positions": [
+        5,
+        6,
+        10,
+        13
+      ],
+      "mit_score": 0.003036,
+      "pam": "AGG",
+      "pam_forward_span": [
+        102918806,
+        102918808
+      ],
+      "reference": "chr2",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 1,
+      "site_sequence": "TGACAAAAGTGCCTGTGTTC",
+      "strand": "-",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": "G..G....A.....T.....",
+      "cfd_score": 0.043922,
+      "distal_mismatches": 3,
+      "forward_span": [
+        85060807,
+        85060826
+      ],
+      "mismatch_positions": [
+        1,
+        4,
+        9,
+        15
+      ],
+      "mit_score": 0.002547,
+      "pam": "AGG",
+      "pam_forward_span": [
+        85060804,
+        85060806
+      ],
+      "reference": "chr2",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 1,
+      "site_sequence": "GGAGTGAAAGGCATTTGTTC",
+      "strand": "-",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": false
+    },
+    {
+      "alignment_vs_spacer": ".A.......A......T..G",
+      "cfd_score": 0.011614,
+      "distal_mismatches": 2,
+      "forward_span": [
+        176910901,
+        176910920
+      ],
+      "mismatch_positions": [
+        2,
+        10,
+        17,
+        20
+      ],
+      "mit_score": 0.002473,
+      "pam": "AGG",
+      "pam_forward_span": [
+        176910898,
+        176910900
+      ],
+      "reference": "chr2",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 2,
+      "site_sequence": "TAACTGAAGAGCATGTTTTG",
+      "strand": "-",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": "....A...A..G.......G",
+      "cfd_score": 0.008403,
+      "distal_mismatches": 3,
+      "forward_span": [
+        64464075,
+        64464094
+      ],
+      "mismatch_positions": [
+        5,
+        9,
+        12,
+        20
+      ],
+      "mit_score": 0.001985,
+      "pam": "GGG",
+      "pam_forward_span": [
+        64464072,
+        64464074
+      ],
+      "reference": "chr2",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 1,
+      "site_sequence": "TGACAGAAAGGGATGTGTTG",
+      "strand": "-",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": "...T...T......T...G.",
+      "cfd_score": 0.012245,
+      "distal_mismatches": 2,
+      "forward_span": [
+        163221309,
+        163221328
+      ],
+      "mismatch_positions": [
+        4,
+        8,
+        15,
+        19
+      ],
+      "mit_score": 0.001337,
+      "pam": "TGG",
+      "pam_forward_span": [
+        163221329,
+        163221331
+      ],
+      "reference": "chr2",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 2,
+      "site_sequence": "TGATTGATGGGCATTTGTGC",
+      "strand": "+",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": false
+    },
+    {
+      "alignment_vs_spacer": "..C.......C.C...A...",
+      "cfd_score": 0.03609,
+      "distal_mismatches": 2,
+      "forward_span": [
+        175058728,
+        175058747
+      ],
+      "mismatch_positions": [
+        3,
+        11,
+        13,
+        17
+      ],
+      "mit_score": 0.001268,
+      "pam": "TGG",
+      "pam_forward_span": [
+        175058748,
+        175058750
+      ],
+      "reference": "chr2",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 2,
+      "site_sequence": "TGCCTGAAGGCCCTGTATTC",
+      "strand": "+",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": "A..G......C..C......",
+      "cfd_score": 0.061224,
+      "distal_mismatches": 3,
+      "forward_span": [
+        75644621,
+        75644640
+      ],
+      "mismatch_positions": [
+        1,
+        4,
+        11,
+        14
+      ],
+      "mit_score": 0.001264,
+      "pam": "TGG",
+      "pam_forward_span": [
+        75644641,
+        75644643
+      ],
+      "reference": "chr2",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 1,
+      "site_sequence": "AGAGTGAAGGCCACGTGTTC",
+      "strand": "+",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": false
+    },
+    {
+      "alignment_vs_spacer": ".....AC.A......G....",
+      "cfd_score": 0.097356,
+      "distal_mismatches": 3,
+      "forward_span": [
+        39421278,
+        39421297
+      ],
+      "mismatch_positions": [
+        6,
+        7,
+        9,
+        16
+      ],
+      "mit_score": 0.000631,
+      "pam": "TGG",
+      "pam_forward_span": [
+        39421298,
+        39421300
+      ],
+      "reference": "chr2",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 1,
+      "site_sequence": "TGACTACAAGGCATGGGTTC",
+      "strand": "+",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": ".......G........AA.A",
+      "cfd_score": 0.228148,
+      "distal_mismatches": 1,
+      "forward_span": [
+        43343903,
+        43343922
+      ],
+      "mismatch_positions": [
+        8,
+        17,
+        18,
+        20
+      ],
+      "mit_score": 0.000473,
+      "pam": "TGG",
+      "pam_forward_span": [
+        43343900,
+        43343902
+      ],
+      "reference": "chr2",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 3,
+      "site_sequence": "TGACTGAGGGGCATGTAATA",
+      "strand": "-",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": ".......T.........GGT",
+      "cfd_score": 0.010714,
+      "distal_mismatches": 1,
+      "forward_span": [
+        132806173,
+        132806192
+      ],
+      "mismatch_positions": [
+        8,
+        18,
+        19,
+        20
+      ],
+      "mit_score": 0.000387,
+      "pam": "TGG",
+      "pam_forward_span": [
+        132806193,
+        132806195
+      ],
+      "reference": "chr2",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 3,
+      "site_sequence": "TGACTGATGGGCATGTGGGT",
+      "strand": "+",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": ".......T.........GGT",
+      "cfd_score": 0.010714,
+      "distal_mismatches": 1,
+      "forward_span": [
+        187784624,
+        187784643
+      ],
+      "mismatch_positions": [
+        8,
+        18,
+        19,
+        20
+      ],
+      "mit_score": 0.000387,
+      "pam": "TGG",
+      "pam_forward_span": [
+        187784644,
+        187784646
+      ],
+      "reference": "chr2",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 3,
+      "site_sequence": "TGACTGATGGGCATGTGGGT",
+      "strand": "+",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": "..C...C........C.C..",
+      "cfd_score": 0.053571,
+      "distal_mismatches": 2,
+      "forward_span": [
+        100629628,
+        100629647
+      ],
+      "mismatch_positions": [
+        3,
+        7,
+        16,
+        18
+      ],
+      "mit_score": 0.000359,
+      "pam": "TGG",
+      "pam_forward_span": [
+        100629648,
+        100629650
+      ],
+      "reference": "chr2",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 2,
+      "site_sequence": "TGCCTGCAGGGCATGCGCTC",
+      "strand": "+",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": "...A......C....A.A..",
+      "cfd_score": 0.218729,
+      "distal_mismatches": 2,
+      "forward_span": [
+        214975702,
+        214975721
+      ],
+      "mismatch_positions": [
+        4,
+        11,
+        16,
+        18
+      ],
+      "mit_score": 0.000291,
+      "pam": "TGG",
+      "pam_forward_span": [
+        214975699,
+        214975701
+      ],
+      "reference": "chr2",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 2,
+      "site_sequence": "TGAATGAAGGCCATGAGATC",
+      "strand": "-",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": false
+    },
+    {
+      "alignment_vs_spacer": ".......T......C..GA.",
+      "cfd_score": 0.011132,
+      "distal_mismatches": 1,
+      "forward_span": [
+        156762641,
+        156762660
+      ],
+      "mismatch_positions": [
+        8,
+        15,
+        18,
+        19
+      ],
+      "mit_score": 0.000245,
+      "pam": "TGG",
+      "pam_forward_span": [
+        156762638,
+        156762640
+      ],
+      "reference": "chr2",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 3,
+      "site_sequence": "TGACTGATGGGCATCTGGAC",
+      "strand": "-",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": ".......T......T..GG.",
+      "cfd_score": 0.005102,
+      "distal_mismatches": 1,
+      "forward_span": [
+        22309858,
+        22309877
+      ],
+      "mismatch_positions": [
+        8,
+        15,
+        18,
+        19
+      ],
+      "mit_score": 0.000245,
+      "pam": "TGG",
+      "pam_forward_span": [
+        22309878,
+        22309880
+      ],
+      "reference": "chr2",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 3,
+      "site_sequence": "TGACTGATGGGCATTTGGGC",
+      "strand": "+",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": ".......T......T..GG.",
+      "cfd_score": 0.005102,
+      "distal_mismatches": 1,
+      "forward_span": [
+        27985124,
+        27985143
+      ],
+      "mismatch_positions": [
+        8,
+        15,
+        18,
+        19
+      ],
+      "mit_score": 0.000245,
+      "pam": "TGG",
+      "pam_forward_span": [
+        27985144,
+        27985146
+      ],
+      "reference": "chr2",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 3,
+      "site_sequence": "TGACTGATGGGCATTTGGGC",
+      "strand": "+",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": ".......T......T..GG.",
+      "cfd_score": 0.005102,
+      "distal_mismatches": 1,
+      "forward_span": [
+        68519714,
+        68519733
+      ],
+      "mismatch_positions": [
+        8,
+        15,
+        18,
+        19
+      ],
+      "mit_score": 0.000245,
+      "pam": "TGG",
+      "pam_forward_span": [
+        68519734,
+        68519736
+      ],
+      "reference": "chr2",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 3,
+      "site_sequence": "TGACTGATGGGCATTTGGGC",
+      "strand": "+",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": ".......T......T..GG.",
+      "cfd_score": 0.005102,
+      "distal_mismatches": 1,
+      "forward_span": [
+        76214036,
+        76214055
+      ],
+      "mismatch_positions": [
+        8,
+        15,
+        18,
+        19
+      ],
+      "mit_score": 0.000245,
+      "pam": "TGG",
+      "pam_forward_span": [
+        76214033,
+        76214035
+      ],
+      "reference": "chr2",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 3,
+      "site_sequence": "TGACTGATGGGCATTTGGGC",
+      "strand": "-",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": ".......T......T..GG.",
+      "cfd_score": 0.005102,
+      "distal_mismatches": 1,
+      "forward_span": [
+        148989392,
+        148989411
+      ],
+      "mismatch_positions": [
+        8,
+        15,
+        18,
+        19
+      ],
+      "mit_score": 0.000245,
+      "pam": "TGG",
+      "pam_forward_span": [
+        148989412,
+        148989414
+      ],
+      "reference": "chr2",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 3,
+      "site_sequence": "TGACTGATGGGCATTTGGGC",
+      "strand": "+",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": ".......T......T..GG.",
+      "cfd_score": 0.005102,
+      "distal_mismatches": 1,
+      "forward_span": [
+        185576979,
+        185576998
+      ],
+      "mismatch_positions": [
+        8,
+        15,
+        18,
+        19
+      ],
+      "mit_score": 0.000245,
+      "pam": "TGG",
+      "pam_forward_span": [
+        185576999,
+        185577001
+      ],
+      "reference": "chr2",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 3,
+      "site_sequence": "TGACTGATGGGCATTTGGGC",
+      "strand": "+",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": ".......T......T..GG.",
+      "cfd_score": 0.005102,
+      "distal_mismatches": 1,
+      "forward_span": [
+        195921307,
+        195921326
+      ],
+      "mismatch_positions": [
+        8,
+        15,
+        18,
+        19
+      ],
+      "mit_score": 0.000245,
+      "pam": "TGG",
+      "pam_forward_span": [
+        195921304,
+        195921306
+      ],
+      "reference": "chr2",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 3,
+      "site_sequence": "TGACTGATGGGCATTTGGGC",
+      "strand": "-",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    }
+  ],
+  "in_silico_only": true,
+  "index": {
+    "cache_path": "/content/cache/chr2.507244f777.ngg.idx.sqlite",
+    "candidate_fraction_of_positions": 0.004555,
+    "candidate_sites_examined": 2206462,
+    "duplicate_seed_rows": 84853,
+    "format": "baseevidence-offtarget-index/2",
+    "index_digest": "0d9840a354b30d3e4373fa76342d8b80bcb6500d36d547a01c4b9d0071a4fb0c",
+    "indexed_pam_sites": 24131048,
+    "positions_both_strands": 484387014,
+    "record_count": 1,
+    "reference_bases": 242193529,
+    "seed_lookup_rows": 2291315,
+    "seed_queries": 5,
+    "seed_rows": 168917204,
+    "seed_rows_fetched": 2291315,
+    "seedless_site_count": 0,
+    "source_digest": "ce8218231e66738be04595107d085090d885e4166ee3caf75d25352889ca5857"
+  },
+  "index_verified": true,
+  "max_mismatches": 4,
+  "notes": [
+    "Seed-indexed candidate scan over every supplied FASTA record and both strands; only PAM-adjacent sites enter the index and no seed-recoverable hit is dropped (mismatch chunks are pigeonhole-complete). Indexed-reference specificity remains bounded and is not a whole-genome Cas-OFFinder parity guarantee.",
+    "Still in-silico: no chromatin context, no bulges/indels, no Cas-independent DNA/RNA deamination, and no wet-lab or CHANGE-seq validation; candidate prioritization only.",
+    "CFD scores use Doench et al. (2016) Supplementary Table 19 percent-active mismatch penalties multiplied by the final-two-base PAM activity; CFD is undefined for bulges/indels."
+  ],
+  "pam_pattern": "NGG",
+  "protospacer": "TGACTGAAGGGCATGTGTTC",
+  "references_scanned": {
+    "chr2": 242193529
+  },
+  "schema_id": "baseevidence-offtarget-scan-indexed/1",
+  "scope": "indexed_reference_genome_scan",
+  "score_model": "both",
+  "seed_length": 8,
+  "source_file_sha256": "748007e198312d16d6277dcdd48d4f050109273cacf1a7a09860f965f2060555",
+  "source_url": "https://hgdownload.soe.ucsc.edu/goldenPath/hg38/chromosomes/chr2.fa.gz",
+  "summary": {
+    "cfd_specificity_score": 41.92,
+    "counts_by_risk_tier": {
+      "low_risk_seed_disrupted": 22,
+      "moderate_risk": 3
+    },
+    "local_specificity_score": 93.94,
+    "offtarget_hits_with_window_a": 25,
+    "offtarget_hits_with_window_c": 20,
+    "total_hits": 25
+  }
+}

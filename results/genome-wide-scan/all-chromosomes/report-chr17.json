@@ -1,0 +1,320 @@
+{
+  "cache_retained": false,
+  "driver": {
+    "index_verified": true,
+    "max_mismatches": 4,
+    "pam_pattern": "NGG",
+    "score_model": "both",
+    "seed_length": 8
+  },
+  "hits": [
+    {
+      "alignment_vs_spacer": "...A....CA..T.......",
+      "cfd_score": 0.126964,
+      "distal_mismatches": 3,
+      "forward_span": [
+        39144771,
+        39144790
+      ],
+      "mismatch_positions": [
+        4,
+        9,
+        10,
+        13
+      ],
+      "mit_score": 0.003116,
+      "pam": "CGG",
+      "pam_forward_span": [
+        39144768,
+        39144770
+      ],
+      "reference": "chr17",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 1,
+      "site_sequence": "TGAATGAACAGCTTGTGTTC",
+      "strand": "-",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": false
+    },
+    {
+      "alignment_vs_spacer": ".C..A......T....T...",
+      "cfd_score": 0.046598,
+      "distal_mismatches": 3,
+      "forward_span": [
+        40761916,
+        40761935
+      ],
+      "mismatch_positions": [
+        2,
+        5,
+        12,
+        17
+      ],
+      "mit_score": 0.002999,
+      "pam": "TGG",
+      "pam_forward_span": [
+        40761936,
+        40761938
+      ],
+      "reference": "chr17",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 1,
+      "site_sequence": "TCACAGAAGGGTATGTTTTC",
+      "strand": "+",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": "A.C.............C.G.",
+      "cfd_score": 0.02521,
+      "distal_mismatches": 2,
+      "forward_span": [
+        15686970,
+        15686989
+      ],
+      "mismatch_positions": [
+        1,
+        3,
+        17,
+        19
+      ],
+      "mit_score": 0.002,
+      "pam": "AGG",
+      "pam_forward_span": [
+        15686990,
+        15686992
+      ],
+      "reference": "chr17",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 2,
+      "site_sequence": "AGCCTGAAGGGCATGTCTGC",
+      "strand": "+",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": "A.C.............C.G.",
+      "cfd_score": 0.02521,
+      "distal_mismatches": 2,
+      "forward_span": [
+        18695338,
+        18695357
+      ],
+      "mismatch_positions": [
+        1,
+        3,
+        17,
+        19
+      ],
+      "mit_score": 0.002,
+      "pam": "AGG",
+      "pam_forward_span": [
+        18695335,
+        18695337
+      ],
+      "reference": "chr17",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 2,
+      "site_sequence": "AGCCTGAAGGGCATGTCTGC",
+      "strand": "-",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": "...G....AC.......A..",
+      "cfd_score": 0.085714,
+      "distal_mismatches": 3,
+      "forward_span": [
+        34620654,
+        34620673
+      ],
+      "mismatch_positions": [
+        4,
+        9,
+        10,
+        18
+      ],
+      "mit_score": 0.001716,
+      "pam": "TGG",
+      "pam_forward_span": [
+        34620651,
+        34620653
+      ],
+      "reference": "chr17",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 1,
+      "site_sequence": "TGAGTGAAACGCATGTGATC",
+      "strand": "-",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": false
+    },
+    {
+      "alignment_vs_spacer": "........T..G..T.A...",
+      "cfd_score": 0.031605,
+      "distal_mismatches": 2,
+      "forward_span": [
+        58854742,
+        58854761
+      ],
+      "mismatch_positions": [
+        9,
+        12,
+        15,
+        17
+      ],
+      "mit_score": 0.000437,
+      "pam": "CGG",
+      "pam_forward_span": [
+        58854739,
+        58854741
+      ],
+      "reference": "chr17",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 2,
+      "site_sequence": "TGACTGAATGGGATTTATTC",
+      "strand": "-",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": ".C..........C..GC...",
+      "cfd_score": 0.011871,
+      "distal_mismatches": 1,
+      "forward_span": [
+        46805876,
+        46805895
+      ],
+      "mismatch_positions": [
+        2,
+        13,
+        16,
+        17
+      ],
+      "mit_score": 0.000406,
+      "pam": "AGG",
+      "pam_forward_span": [
+        46805896,
+        46805898
+      ],
+      "reference": "chr17",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 3,
+      "site_sequence": "TCACTGAAGGGCCTGGCTTC",
+      "strand": "+",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": "G..........G.G...A..",
+      "cfd_score": 0.0,
+      "distal_mismatches": 2,
+      "forward_span": [
+        43756377,
+        43756396
+      ],
+      "mismatch_positions": [
+        1,
+        12,
+        14,
+        18
+      ],
+      "mit_score": 0.000236,
+      "pam": "AGG",
+      "pam_forward_span": [
+        43756397,
+        43756399
+      ],
+      "reference": "chr17",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 2,
+      "site_sequence": "GGACTGAAGGGGAGGTGATC",
+      "strand": "+",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": ".............G.G.GC.",
+      "cfd_score": 0.0,
+      "distal_mismatches": 0,
+      "forward_span": [
+        17755482,
+        17755501
+      ],
+      "mismatch_positions": [
+        14,
+        16,
+        18,
+        19
+      ],
+      "mit_score": 2.1e-05,
+      "pam": "TGG",
+      "pam_forward_span": [
+        17755502,
+        17755504
+      ],
+      "reference": "chr17",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 4,
+      "site_sequence": "TGACTGAAGGGCAGGGGGCC",
+      "strand": "+",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    }
+  ],
+  "in_silico_only": true,
+  "index": {
+    "cache_path": "/content/cache/chr17.507244f777.ngg.idx.sqlite",
+    "candidate_fraction_of_positions": 0.005832,
+    "candidate_sites_examined": 971177,
+    "duplicate_seed_rows": 36980,
+    "format": "baseevidence-offtarget-index/2",
+    "index_digest": "5d0ba2b0d6a203f39b2ceae3043bd5b546b6f84b103c0df3368c944011673c2e",
+    "indexed_pam_sites": 10496088,
+    "positions_both_strands": 166514838,
+    "record_count": 1,
+    "reference_bases": 83257441,
+    "seed_lookup_rows": 1008157,
+    "seed_queries": 5,
+    "seed_rows": 73472297,
+    "seed_rows_fetched": 1008157,
+    "seedless_site_count": 5,
+    "source_digest": "3ba76853c2a04a91c7847c919eaa71889b0f4dc9d20dab95a23b94e9a534719a"
+  },
+  "index_verified": true,
+  "max_mismatches": 4,
+  "notes": [
+    "Seed-indexed candidate scan over every supplied FASTA record and both strands; only PAM-adjacent sites enter the index and no seed-recoverable hit is dropped (mismatch chunks are pigeonhole-complete). Indexed-reference specificity remains bounded and is not a whole-genome Cas-OFFinder parity guarantee.",
+    "Still in-silico: no chromatin context, no bulges/indels, no Cas-independent DNA/RNA deamination, and no wet-lab or CHANGE-seq validation; candidate prioritization only.",
+    "CFD scores use Doench et al. (2016) Supplementary Table 19 percent-active mismatch penalties multiplied by the final-two-base PAM activity; CFD is undefined for bulges/indels."
+  ],
+  "pam_pattern": "NGG",
+  "protospacer": "TGACTGAAGGGCATGTGTTC",
+  "references_scanned": {
+    "chr17": 83257441
+  },
+  "schema_id": "baseevidence-offtarget-scan-indexed/1",
+  "scope": "indexed_reference_genome_scan",
+  "score_model": "both",
+  "seed_length": 8,
+  "source_file_sha256": "9acaede8d9b0a190489b49ebf38063bc69897c0d5f125c7549a6f7ee91a0b3c0",
+  "source_url": "https://hgdownload.soe.ucsc.edu/goldenPath/hg38/chromosomes/chr17.fa.gz",
+  "summary": {
+    "cfd_specificity_score": 73.9,
+    "counts_by_risk_tier": {
+      "low_risk_seed_disrupted": 9
+    },
+    "local_specificity_score": 98.72,
+    "offtarget_hits_with_window_a": 9,
+    "offtarget_hits_with_window_c": 7,
+    "total_hits": 9
+  }
+}

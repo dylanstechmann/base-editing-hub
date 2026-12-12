@@ -69,20 +69,37 @@ optional metadata. Missing numerical values can be represented with JSON null.
   outcome records or biological evidence were added; this tranche is
   descriptive software coverage accounting.
 
-## Planned work: whole-genome off-target scan (prepared 2026-12-11)
+## Whole-genome off-target scan: completed once (2026-12-11 prep, 2026-12-12 run)
 
-- `scripts/genome_scan_all.py` and `data/datasets/grch38_chromosomes/` prepare a
-  receipted scan of all 24 hg38 nuclear chromosomes plus chrM (25 pinned gzip
-  FASTAs, hashes manifest, 25 receipts). Every file and receipt is verified
-  before any build; token-suffixed caches are deleted per chromosome; existing
-  reports are refused unless `--resume`, which validates schema and guide.
-- Not yet run end-to-end. Expected ~6-8 h on a 2 vCPU Colab CPU runtime at
-  `--jobs 1` (arithmetic, not measured). `--jobs 8` uses an A100 runtime's
-  documented 12 host vCPU for an arithmetic 1-1.5 h floor (chr1+chr2 are ~16% of
-  the genome). The A100 is host CPU/RAM only, no CUDA; disk is gated with one
-  cache per worker, pool collapses retry twice before a single-worker
-  quarantine, and `--keep-cache` across all 25 can need 70+ GB.
-  Runbook, Colab sequence and limits: `docs/GENOME_WIDE_SCAN_ALL.md`.
+- `scripts/genome_scan_all.py` and `data/datasets/grch38_chromosomes/` pin and
+  verify all 24 hg38 nuclear chromosomes plus chrM (25 gzip FASTAs, hash
+  manifest, 25 receipts) before any build; token-suffixed caches are deleted per
+  chromosome; existing reports are refused unless `--resume`, which validates
+  schema and guide.
+- **Ran end-to-end on 2026-12-12** on a receipted consumer Colab A100 runtime
+  (`gpu-a100-hm-ass1c0-3espgrgoyktj1`, A100-SXM4-80GB idle, 12 host vCPU /
+  167 GB / 236 GB disk) at clean `dc939be` with `--jobs 12 --resume`. Wall
+  4,544 s (75.7 min), driver+worker total 51,187.7 s, CU 2,484.60 → 2,467.16
+  (Δ17.44), exit 0. 25/25 reports, 0 failures, all `index_verified`, 25/25
+  receipts and raw hashes verified.
+- Totals: 303,669,021 indexed PAM sites, 3,088,286,401 bases, 290 hits
+  (2 exact, 14 moderate, 274 low). chr21 reproduces the committed 6/6 evidence
+  exactly, including 4,106,080 sites, 46,709,983 bases and index digest
+  `643950ab…`. The earlier T4 run did chr1–chr7 in ~3.5 h; the A100 did the full
+  genome in 76 min, ≈6.7× less wall for ~3.2× the sequence, with the GPU unused
+  (host-CPU scanner).
+- Evidence: `results/genome-wide-scan/all-chromosomes/` (`aggregate.json` SHA
+  `18fcadd1…`, `out.tgz` `75e8050719…`, `run.log` `6b5508fb…`, runtime
+  `035fe962…`), runbook and observed-run section in
+  `docs/GENOME_WIDE_SCAN_ALL.md`, receipt line in
+  `data/colab_dispatch_receipts.jsonl`. Still in-silico, substitution-only, one
+  guide; no CHANGE-seq or wet-lab validation.
+- Honest follow-ups, in rough value order: CHANGE-seq (or other experimental)
+  validation of the candidate set; a real GPU path (CUDA/CuPy index build or
+  scan) instead of host CPU only; multi-guide scaling and cache reuse across
+  guides; migration and eventual sweep of pre-token legacy caches; and the
+  LOW-severity review residuals (docs/driver polish) left from the parallel
+  wave.
 
 ## Open tranches, in rough value order
 

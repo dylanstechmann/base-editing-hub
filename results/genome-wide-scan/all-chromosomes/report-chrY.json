@@ -1,0 +1,88 @@
+{
+  "cache_retained": false,
+  "driver": {
+    "index_verified": true,
+    "max_mismatches": 4,
+    "pam_pattern": "NGG",
+    "score_model": "both",
+    "seed_length": 8
+  },
+  "hits": [
+    {
+      "alignment_vs_spacer": "..G.CT..........C...",
+      "cfd_score": 0.095861,
+      "distal_mismatches": 3,
+      "forward_span": [
+        26521599,
+        26521618
+      ],
+      "mismatch_positions": [
+        3,
+        5,
+        6,
+        17
+      ],
+      "mit_score": 0.003573,
+      "pam": "TGG",
+      "pam_forward_span": [
+        26521596,
+        26521598
+      ],
+      "reference": "chrY",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 1,
+      "site_sequence": "TGGCCTAAGGGCATGTCTTC",
+      "strand": "-",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    }
+  ],
+  "in_silico_only": true,
+  "index": {
+    "cache_path": "/content/cache/chrY.507244f777.ngg.idx.sqlite",
+    "candidate_fraction_of_positions": 0.001983,
+    "candidate_sites_examined": 226922,
+    "duplicate_seed_rows": 8050,
+    "format": "baseevidence-offtarget-index/2",
+    "index_digest": "1e2d077303921ca9a1a112564ace38346e58d3659b64990e421795bab035eeb4",
+    "indexed_pam_sites": 2602360,
+    "positions_both_strands": 114454786,
+    "record_count": 1,
+    "reference_bases": 57227415,
+    "seed_lookup_rows": 234972,
+    "seed_queries": 5,
+    "seed_rows": 18215985,
+    "seed_rows_fetched": 234972,
+    "seedless_site_count": 12,
+    "source_digest": "41f7f79cb02471696b342d3a72be7c49c22b0d33cfdaf4587eae0440e4441bc5"
+  },
+  "index_verified": true,
+  "max_mismatches": 4,
+  "notes": [
+    "Seed-indexed candidate scan over every supplied FASTA record and both strands; only PAM-adjacent sites enter the index and no seed-recoverable hit is dropped (mismatch chunks are pigeonhole-complete). Indexed-reference specificity remains bounded and is not a whole-genome Cas-OFFinder parity guarantee.",
+    "Still in-silico: no chromatin context, no bulges/indels, no Cas-independent DNA/RNA deamination, and no wet-lab or CHANGE-seq validation; candidate prioritization only.",
+    "CFD scores use Doench et al. (2016) Supplementary Table 19 percent-active mismatch penalties multiplied by the final-two-base PAM activity; CFD is undefined for bulges/indels."
+  ],
+  "pam_pattern": "NGG",
+  "protospacer": "TGACTGAAGGGCATGTGTTC",
+  "references_scanned": {
+    "chrY": 57227415
+  },
+  "schema_id": "baseevidence-offtarget-scan-indexed/1",
+  "scope": "indexed_reference_genome_scan",
+  "score_model": "both",
+  "seed_length": 8,
+  "source_file_sha256": "a51b0a5b35dc81cd251e39463800bc988419be62ccc5d8d91b980a4f8685512a",
+  "source_url": "https://hgdownload.soe.ucsc.edu/goldenPath/hg38/chromosomes/chrY.fa.gz",
+  "summary": {
+    "cfd_specificity_score": 91.25,
+    "counts_by_risk_tier": {
+      "low_risk_seed_disrupted": 1
+    },
+    "local_specificity_score": 99.64,
+    "offtarget_hits_with_window_a": 1,
+    "offtarget_hits_with_window_c": 1,
+    "total_hits": 1
+  }
+}

@@ -1,0 +1,117 @@
+{
+  "cache_retained": false,
+  "driver": {
+    "index_verified": true,
+    "max_mismatches": 4,
+    "pam_pattern": "NGG",
+    "score_model": "both",
+    "seed_length": 8
+  },
+  "hits": [
+    {
+      "alignment_vs_spacer": "..G.CT..........C...",
+      "cfd_score": 0.095861,
+      "distal_mismatches": 3,
+      "forward_span": [
+        38374425,
+        38374444
+      ],
+      "mismatch_positions": [
+        3,
+        5,
+        6,
+        17
+      ],
+      "mit_score": 0.003573,
+      "pam": "TGG",
+      "pam_forward_span": [
+        38374445,
+        38374447
+      ],
+      "reference": "chr22",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 1,
+      "site_sequence": "TGGCCTAAGGGCATGTCTTC",
+      "strand": "+",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": "...T...T......T..G..",
+      "cfd_score": 0.016327,
+      "distal_mismatches": 2,
+      "forward_span": [
+        32092347,
+        32092366
+      ],
+      "mismatch_positions": [
+        4,
+        8,
+        15,
+        18
+      ],
+      "mit_score": 0.000817,
+      "pam": "TGG",
+      "pam_forward_span": [
+        32092367,
+        32092369
+      ],
+      "reference": "chr22",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 2,
+      "site_sequence": "TGATTGATGGGCATTTGGTC",
+      "strand": "+",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": false
+    }
+  ],
+  "in_silico_only": true,
+  "index": {
+    "cache_path": "/content/cache/chr22.507244f777.ngg.idx.sqlite",
+    "candidate_fraction_of_positions": 0.004994,
+    "candidate_sites_examined": 507531,
+    "duplicate_seed_rows": 20017,
+    "format": "baseevidence-offtarget-index/2",
+    "index_digest": "159feaeedb1270d9ee7e5e003ddc449336757822f51c40087b461235f312b9be",
+    "indexed_pam_sites": 5295096,
+    "positions_both_strands": 101636892,
+    "record_count": 1,
+    "reference_bases": 50818468,
+    "seed_lookup_rows": 527548,
+    "seed_queries": 5,
+    "seed_rows": 37065463,
+    "seed_rows_fetched": 527548,
+    "seedless_site_count": 2,
+    "source_digest": "6eb9c694f00770d622bd1215e025e55a12335efb41de57b992518100fdfff58b"
+  },
+  "index_verified": true,
+  "max_mismatches": 4,
+  "notes": [
+    "Seed-indexed candidate scan over every supplied FASTA record and both strands; only PAM-adjacent sites enter the index and no seed-recoverable hit is dropped (mismatch chunks are pigeonhole-complete). Indexed-reference specificity remains bounded and is not a whole-genome Cas-OFFinder parity guarantee.",
+    "Still in-silico: no chromatin context, no bulges/indels, no Cas-independent DNA/RNA deamination, and no wet-lab or CHANGE-seq validation; candidate prioritization only.",
+    "CFD scores use Doench et al. (2016) Supplementary Table 19 percent-active mismatch penalties multiplied by the final-two-base PAM activity; CFD is undefined for bulges/indels."
+  ],
+  "pam_pattern": "NGG",
+  "protospacer": "TGACTGAAGGGCATGTGTTC",
+  "references_scanned": {
+    "chr22": 50818468
+  },
+  "schema_id": "baseevidence-offtarget-scan-indexed/1",
+  "scope": "indexed_reference_genome_scan",
+  "score_model": "both",
+  "seed_length": 8,
+  "source_file_sha256": "05f9d97d6fbfd08a44ca45b50837ca2ae9c471f35ba79dffec04d2cb5eaaf695",
+  "source_url": "https://hgdownload.soe.ucsc.edu/goldenPath/hg38/chromosomes/chr22.fa.gz",
+  "summary": {
+    "cfd_specificity_score": 89.91,
+    "counts_by_risk_tier": {
+      "low_risk_seed_disrupted": 2
+    },
+    "local_specificity_score": 99.56,
+    "offtarget_hits_with_window_a": 2,
+    "offtarget_hits_with_window_c": 1,
+    "total_hits": 2
+  }
+}

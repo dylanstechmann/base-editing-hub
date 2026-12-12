@@ -1,0 +1,27 @@
+Verifying 25 pinned chromosome(s) against receipt and hash manifest; free disk 251.0 GB
+PROGRESS {"chromosome": "chr12", "exact_hits": 0, "hits": 12, "status": "ok", "wall_seconds": 2372.131}
+PROGRESS {"chromosome": "chr10", "exact_hits": 0, "hits": 20, "status": "ok", "wall_seconds": 2460.221}
+PROGRESS {"chromosome": "chr11", "exact_hits": 0, "hits": 15, "status": "ok", "wall_seconds": 2490.872}
+PROGRESS {"chromosome": "chr8", "exact_hits": 0, "hits": 16, "status": "ok", "wall_seconds": 2500.897}
+PROGRESS {"chromosome": "chrX", "exact_hits": 0, "hits": 14, "status": "ok", "wall_seconds": 2615.132}
+PROGRESS {"chromosome": "chr7", "exact_hits": 0, "hits": 16, "status": "ok", "wall_seconds": 2816.248}
+PROGRESS {"chromosome": "chr6", "exact_hits": 0, "hits": 16, "status": "ok", "wall_seconds": 2883.938}
+PROGRESS {"chromosome": "chr4", "exact_hits": 0, "hits": 17, "status": "ok", "wall_seconds": 2995.716}
+PROGRESS {"chromosome": "chr5", "exact_hits": 0, "hits": 19, "status": "ok", "wall_seconds": 3047.047}
+PROGRESS {"chromosome": "chr3", "exact_hits": 0, "hits": 18, "status": "ok", "wall_seconds": 3358.33}
+PROGRESS {"chromosome": "chr13", "exact_hits": 0, "hits": 6, "status": "ok", "wall_seconds": 1522.558}
+PROGRESS {"chromosome": "chr21", "exact_hits": 2, "hits": 6, "status": "ok", "wall_seconds": 676.305}
+PROGRESS {"chromosome": "chr15", "exact_hits": 0, "hits": 10, "status": "ok", "wall_seconds": 1559.831}
+PROGRESS {"chromosome": "chrM", "exact_hits": 0, "hits": 0, "status": "ok", "wall_seconds": 0.262}
+PROGRESS {"chromosome": "chr14", "exact_hits": 0, "hits": 8, "status": "ok", "wall_seconds": 1586.302}
+PROGRESS {"chromosome": "chr18", "exact_hits": 0, "hits": 4, "status": "ok", "wall_seconds": 1285.809}
+PROGRESS {"chromosome": "chr2", "exact_hits": 0, "hits": 25, "status": "ok", "wall_seconds": 4196.244}
+PROGRESS {"chromosome": "chr16", "exact_hits": 0, "hits": 6, "status": "ok", "wall_seconds": 1625.15}
+PROGRESS {"chromosome": "chr20", "exact_hits": 0, "hits": 7, "status": "ok", "wall_seconds": 1249.225}
+PROGRESS {"chromosome": "chr1", "exact_hits": 0, "hits": 28, "status": "ok", "wall_seconds": 4250.886}
+PROGRESS {"chromosome": "chr19", "exact_hits": 0, "hits": 3, "status": "ok", "wall_seconds": 1238.311}
+PROGRESS {"chromosome": "chrY", "exact_hits": 0, "hits": 1, "status": "ok", "wall_seconds": 315.33}
+PROGRESS {"chromosome": "chr17", "exact_hits": 0, "hits": 9, "status": "ok", "wall_seconds": 1558.864}
+PROGRESS {"chromosome": "chr9", "exact_hits": 0, "hits": 12, "status": "ok", "wall_seconds": 2024.158}
+PROGRESS {"chromosome": "chr22", "exact_hits": 0, "hits": 2, "status": "ok", "wall_seconds": 557.946}
+Scanned 25 chromosome(s), skipped 0, 0 failed; 290 hit(s). Aggregate: /content/out/aggregate.json

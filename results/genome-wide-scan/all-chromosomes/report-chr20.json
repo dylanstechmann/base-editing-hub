@@ -1,0 +1,262 @@
+{
+  "cache_retained": false,
+  "driver": {
+    "index_verified": true,
+    "max_mismatches": 4,
+    "pam_pattern": "NGG",
+    "score_model": "both",
+    "seed_length": 8
+  },
+  "hits": [
+    {
+      "alignment_vs_spacer": "..C....CCT..........",
+      "cfd_score": 0.080357,
+      "distal_mismatches": 4,
+      "forward_span": [
+        24301752,
+        24301771
+      ],
+      "mismatch_positions": [
+        3,
+        8,
+        9,
+        10
+      ],
+      "mit_score": 0.007691,
+      "pam": "AGG",
+      "pam_forward_span": [
+        24301772,
+        24301774
+      ],
+      "reference": "chr20",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 0,
+      "site_sequence": "TGCCTGACCTGCATGTGTTC",
+      "strand": "+",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": ".TT.....A..G........",
+      "cfd_score": 0.128342,
+      "distal_mismatches": 4,
+      "forward_span": [
+        10266826,
+        10266845
+      ],
+      "mismatch_positions": [
+        2,
+        3,
+        9,
+        12
+      ],
+      "mit_score": 0.00431,
+      "pam": "AGG",
+      "pam_forward_span": [
+        10266823,
+        10266825
+      ],
+      "reference": "chr20",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 0,
+      "site_sequence": "TTTCTGAAAGGGATGTGTTC",
+      "strand": "-",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": "A......TC.........G.",
+      "cfd_score": 0.057692,
+      "distal_mismatches": 3,
+      "forward_span": [
+        34978397,
+        34978416
+      ],
+      "mismatch_positions": [
+        1,
+        8,
+        9,
+        19
+      ],
+      "mit_score": 0.003219,
+      "pam": "AGG",
+      "pam_forward_span": [
+        34978417,
+        34978419
+      ],
+      "reference": "chr20",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 1,
+      "site_sequence": "AGACTGATCGGCATGTGTGC",
+      "strand": "+",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": ".CT....T.....A......",
+      "cfd_score": 0.129652,
+      "distal_mismatches": 3,
+      "forward_span": [
+        25465375,
+        25465394
+      ],
+      "mismatch_positions": [
+        2,
+        3,
+        8,
+        14
+      ],
+      "mit_score": 0.002208,
+      "pam": "AGG",
+      "pam_forward_span": [
+        25465372,
+        25465374
+      ],
+      "reference": "chr20",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 1,
+      "site_sequence": "TCTCTGATGGGCAAGTGTTC",
+      "strand": "-",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": "G.G.........C....C..",
+      "cfd_score": 0.052741,
+      "distal_mismatches": 2,
+      "forward_span": [
+        36635500,
+        36635519
+      ],
+      "mismatch_positions": [
+        1,
+        3,
+        13,
+        18
+      ],
+      "mit_score": 0.001228,
+      "pam": "CGG",
+      "pam_forward_span": [
+        36635520,
+        36635522
+      ],
+      "reference": "chr20",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 2,
+      "site_sequence": "GGGCTGAAGGGCCTGTGCTC",
+      "strand": "+",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": "...G.......T.AC.....",
+      "cfd_score": 0.045455,
+      "distal_mismatches": 2,
+      "forward_span": [
+        31270223,
+        31270242
+      ],
+      "mismatch_positions": [
+        4,
+        12,
+        14,
+        15
+      ],
+      "mit_score": 0.00029,
+      "pam": "TGG",
+      "pam_forward_span": [
+        31270220,
+        31270222
+      ],
+      "reference": "chr20",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 2,
+      "site_sequence": "TGAGTGAAGGGTAACTGTTC",
+      "strand": "-",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": false
+    },
+    {
+      "alignment_vs_spacer": ".......T......T..GA.",
+      "cfd_score": 0.005831,
+      "distal_mismatches": 1,
+      "forward_span": [
+        16787637,
+        16787656
+      ],
+      "mismatch_positions": [
+        8,
+        15,
+        18,
+        19
+      ],
+      "mit_score": 0.000245,
+      "pam": "TGG",
+      "pam_forward_span": [
+        16787657,
+        16787659
+      ],
+      "reference": "chr20",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 3,
+      "site_sequence": "TGACTGATGGGCATTTGGAC",
+      "strand": "+",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    }
+  ],
+  "in_silico_only": true,
+  "index": {
+    "cache_path": "/content/cache/chr20.507244f777.ngg.idx.sqlite",
+    "candidate_fraction_of_positions": 0.005508,
+    "candidate_sites_examined": 709978,
+    "duplicate_seed_rows": 28210,
+    "format": "baseevidence-offtarget-index/2",
+    "index_digest": "96b4e11c4a46f3db1e0177001bf014f52a8c2d1ba8a34006a81467567212d9c0",
+    "indexed_pam_sites": 7555261,
+    "positions_both_strands": 128888290,
+    "record_count": 1,
+    "reference_bases": 64444167,
+    "seed_lookup_rows": 738188,
+    "seed_queries": 5,
+    "seed_rows": 52886403,
+    "seed_rows_fetched": 738188,
+    "seedless_site_count": 10,
+    "source_digest": "bfe048c3ff43a599347a1f752aabd088379a7f09d8bf08c40f58bc73d6f1bc2f"
+  },
+  "index_verified": true,
+  "max_mismatches": 4,
+  "notes": [
+    "Seed-indexed candidate scan over every supplied FASTA record and both strands; only PAM-adjacent sites enter the index and no seed-recoverable hit is dropped (mismatch chunks are pigeonhole-complete). Indexed-reference specificity remains bounded and is not a whole-genome Cas-OFFinder parity guarantee.",
+    "Still in-silico: no chromatin context, no bulges/indels, no Cas-independent DNA/RNA deamination, and no wet-lab or CHANGE-seq validation; candidate prioritization only.",
+    "CFD scores use Doench et al. (2016) Supplementary Table 19 percent-active mismatch penalties multiplied by the final-two-base PAM activity; CFD is undefined for bulges/indels."
+  ],
+  "pam_pattern": "NGG",
+  "protospacer": "TGACTGAAGGGCATGTGTTC",
+  "references_scanned": {
+    "chr20": 64444167
+  },
+  "schema_id": "baseevidence-offtarget-scan-indexed/1",
+  "scope": "indexed_reference_genome_scan",
+  "score_model": "both",
+  "seed_length": 8,
+  "source_file_sha256": "271ca0ee4247c2fa30c8491764ad8acd4bdde8eb3cf314f0720235010ae85c9f",
+  "source_url": "https://hgdownload.soe.ucsc.edu/goldenPath/hg38/chromosomes/chr20.fa.gz",
+  "summary": {
+    "cfd_specificity_score": 66.66,
+    "counts_by_risk_tier": {
+      "low_risk_seed_disrupted": 7
+    },
+    "local_specificity_score": 98.12,
+    "offtarget_hits_with_window_a": 7,
+    "offtarget_hits_with_window_c": 6,
+    "total_hits": 7
+  }
+}
