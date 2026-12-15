@@ -89,7 +89,7 @@
           "initial_cell_fraction": 1e-7,
           "altered_alleles_per_cell": 1,
           "baseline_net_growth_per_year": 0.02,
-          "notes": "Rare synthetic off-target clone; underlying state remains available below the assay threshold."
+          "notes": "Rare synthetic off-target clone; underlying linear/log state remains available below the clone-cell threshold, which is not variant-assay sensitivity."
         }
       ],
       "exposure_windows": [
@@ -104,6 +104,42 @@
             "rare-off-target-edit": 2.0
           },
           "notes": "Generic hypothetical exposure arithmetic only. These multipliers are deliberately synthetic, are not drug parameters, and do not represent testosterone, estrogen, BPC-157, growth-hormone secretagogues, or any other compound."
+        }
+      ]
+    },
+    {
+      "id": "log-state-recovery-sensitivity",
+      "description": "SYNTHETIC numerical stress scenario: equal initial clones, extreme initial selection against the minor clone, then a later exposure favoring it. Demonstrates log-state recovery, not biological extinction or calibrated growth.",
+      "clones": [
+        {
+          "id": "synthetic-initially-favored",
+          "role": "resident",
+          "locus": "synthetic-somatic-locus",
+          "initial_cell_fraction": 0.5,
+          "altered_alleles_per_cell": 1,
+          "baseline_net_growth_per_year": 1000.0,
+          "notes": "Extreme synthetic rate chosen solely to force linear-float underflow in the other clone."
+        },
+        {
+          "id": "synthetic-initially-disfavored",
+          "role": "preexisting_somatic",
+          "locus": "synthetic-somatic-locus",
+          "initial_cell_fraction": 0.5,
+          "altered_alleles_per_cell": 1,
+          "baseline_net_growth_per_year": 1.0,
+          "notes": "Positive initial state persists in log_cell_fraction even when the linear display underflows to zero."
+        }
+      ],
+      "exposure_windows": [
+        {
+          "id": "SYNTHETIC-later-minor-clone-advantage",
+          "start_year": 1,
+          "end_year": 2,
+          "clone_net_growth_multipliers": {
+            "synthetic-initially-favored": 0.0,
+            "synthetic-initially-disfavored": 1000.0
+          },
+          "notes": "Arbitrary numerical stress values only; the later window demonstrates recovery from preserved log state rather than new mutation acquisition."
         }
       ]
     }

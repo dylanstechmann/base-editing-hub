@@ -10,19 +10,20 @@ absolute cell counts, or rank scenarios as safe or unsafe.
 
 The simulator keeps these quantities separate:
 
-- the fraction of cells belonging to each tracked clone;
-- that clone's altered-allele fraction at its own tracked locus;
+- the fraction of cells belonging to each tracked clone and its finite log;
+- that clone's altered-allele fraction at its own tracked locus and its log;
 - baseline selection and time-windowed exposure multipliers;
 - intended-clean, pre-existing somatic, bystander, off-target, and other
   engineered cell-fraction classes;
-- assay detection and assay-observable values; and
-- arithmetic differences from the first (baseline) scenario.
+- clone-cell threshold status and threshold-observable values; and
+- arithmetic differences from the first (baseline) scenario only for compatible
+  clone identities.
 
 Permanent DNA clone dynamics are not interchangeable with reversible
 epigenetic or transcriptional editing, epigenetic reprogramming, or cosmetic
 pigmentation models. Reprogramming requires a separate state model.
 
-## Equations and time alignment
+## Equations, log state, and time alignment
 
 For clone \(i\), let \(f_i(t)\) be its cell fraction, \(r_i\) its baseline net
 growth per year, and \(m_i(t)\) the product of all exposure multipliers active
@@ -34,10 +35,30 @@ of duration \(\Delta t\), the exact homeostatic replicator update is:
   f_i(t+\Delta t) = \frac{w_i}{\sum_j w_j}.
 \]
 
-The implementation subtracts the largest exponent before exponentiation, so
-large positive exponents do not overflow merely because of the shared scale.
-Fractions are not rounded for display. Initially zero clones remain exactly
-zero; there is no spontaneous mutation or clone generation.
+The implementation performs this update entirely in the log domain. For a
+positive initial clone, \(\ell_i=\log f_i\), and:
+
+\[
+  \ell_i(t+\Delta t) = \ell_i(t) + r_i\Delta t m_i(t)
+  - \operatorname{logsumexp}_j\left(\ell_j(t)+r_j\Delta t m_j(t)\right).
+\]
+
+Log-sum-exp normalization avoids shared-scale overflow and preserves positive
+clones even when their linear fractions are far below the smallest JSON float.
+**Only an initially zero clone is a structural zero.** Its log is `null` and it
+remains zero; there is no spontaneous mutation or clone generation. A positive
+clone with finite `log_cell_fraction` has not become biologically extinct when
+its linear `cell_fraction` displays `0.0`.
+
+Linear fields remain available for usability. The accompanying
+`cell_fraction_float_underflow` is true when a positive log state converts to
+linear zero. `log_locus_variant_allele_fraction` and
+`locus_variant_allele_fraction_float_underflow` provide the analogous
+per-locus VAF state when `altered_alleles_per_cell > 0`. VAF logs are `null`
+for structural-zero clones or clones with zero altered alleles. Role totals,
+intended-clean totals, and unintended-edit totals also have log-domain sums and
+underflow flags, so a role composed only of extremely rare clones does not lose
+its state.
 
 The horizon, every exposure start, and every exposure end must lie on the
 `step_years` grid. Windows are half-open `[start_year, end_year)`. Multipliers
@@ -55,6 +76,11 @@ The input object uses schema `baseevidence-clonal-dynamics-input/1`:
   tracked locus label; and
 - a nonempty `scenarios` array.
 
+Despite the retained schema field name, each threshold is a **per-clone cell
+fraction threshold associated with that clone's locus label**. It is not bulk
+sequencing sensitivity, variant-assay sensitivity, or a locus-aggregate VAF
+threshold.
+
 Each scenario requires a unique `id`, a `description`, and a nonempty `clones`
 array. Each clone requires:
 
@@ -67,10 +93,11 @@ array. Each clone requires:
 
 Initial fractions within a scenario must sum to one within a tight tolerance.
 They are normalized once after validation. Missing values, booleans used as
-numbers, non-finite values, duplicate IDs, unknown fields, incomplete exposure
-multipliers, invalid zygosity, and misaligned time grids are errors. Limits on
-scenarios, clones, windows, steps, and total clone samples prevent accidental
-huge output.
+numbers, non-finite values, huge integers that do not convert to finite floats,
+duplicate IDs, unknown fields, incomplete exposure multipliers, invalid
+zygosity, and misaligned or non-finite time-grid quotients are errors. Limits
+on scenarios, clones, windows, steps, and total clone samples prevent
+accidental huge output.
 
 An optional exposure window has a unique `id`, aligned `start_year` and
 `end_year`, and `clone_net_growth_multipliers` covering **every** clone in that
@@ -78,12 +105,18 @@ scenario. Labels are generic. There are no built-in numerical claims for
 testosterone, estrogen, BPC-157, growth-hormone secretagogues, or other
 compounds.
 
-## Commands and example
+## Commands and examples
 
-The committed example is visibly synthetic. It contains a no-edit baseline and
-a permanent-edit scenario with shared clone IDs, a tiny pre-existing somatic
-clone, an intended-clean fraction, a separate rare off-target clone, and a
-clearly labelled uncalibrated systemic-exposure sensitivity window.
+The committed example is visibly synthetic. It contains:
+
+1. a no-edit baseline and permanent-edit scenario with shared clone IDs, a tiny
+   pre-existing somatic clone, an intended-clean fraction, a separate rare
+   off-target clone, and an uncalibrated systemic-exposure window; and
+2. a `log-state-recovery-sensitivity` stress scenario with equal initial
+   clones, extreme selection against one clone followed by a later advantage.
+   Its linear minor-clone fraction underflows at year 1 and recovers from the
+   preserved log state at year 2. This is numerical stress arithmetic, not a
+   biological extinction/revival mechanism.
 
 ```sh
 # Print the JSON report without writing a file.
@@ -96,39 +129,67 @@ basehub simulate-clonal-dynamics \
 ```
 
 The command performs no network access and has no browser control or web-parity
-requirement. Output schema is
+requirement. Output schema remains
 `baseevidence-clonal-dynamics-simulation/1`.
 
-## Interpretation and detection limits
+## Clone thresholds and interpretation
 
 At time zero and every subsequent step, each clone reports:
 
-- `cell_fraction`: the underlying normalized clone fraction;
-- `locus_variant_allele_fraction`:
-  `cell_fraction * altered_alleles_per_cell / ploidy`;
-- `assay_detected`: true only when a nonzero cell fraction meets or exceeds
-  that locus's cell-fraction threshold;
-- `assay_observable_cell_fraction` and
-  `assay_observable_locus_variant_allele_fraction`: the corresponding values
-  when detected, otherwise `null`.
+- `cell_fraction` and finite-or-null `log_cell_fraction`;
+- `locus_variant_allele_fraction` and its log, with linear underflow flags;
+- `clone_threshold_met`: true only when a positive clone's log cell fraction
+  meets or exceeds the threshold associated with its locus label;
+- `clone_threshold_observable_cell_fraction` and
+  `clone_threshold_observable_locus_variant_allele_fraction`: the corresponding
+  linear values when the clone threshold is met, otherwise `null`.
 
-Detection never erases or replaces the underlying state. A below-threshold or
-null assay-observable value is not evidence of absence. Detection is based on
-clone cell fraction, not on locus VAF. A zero threshold means every positive
-clone fraction is detectable; an exactly zero clone is still not detected.
+Threshold comparisons use log state, so linear underflow does not change the
+result. A wild-type clone above its clone-cell threshold reports
+`clone_threshold_met: true` while its locus VAF remains zero. Multiple clones
+at one locus are evaluated independently; the threshold is not applied to
+their aggregate VAF. A zero threshold means every positive clone meets the
+threshold; an exactly zero structural clone does not.
 
-Every sample includes all six role-fraction totals. It separately exposes
-`intended_clean_cell_fraction` and `unintended_edit_cell_fraction`, the latter
-being the sum of bystander and off-target roles. `other_engineered` remains a
-separate role total. Locus VAF is reported per clone and is not pooled across
-different loci.
+Every sample includes all six role-fraction totals and their log/underflow
+counterparts. It separately exposes intended-clean and unintended-edit linear
+and log totals, the latter summing bystander and off-target roles in the log
+domain. `other_engineered` remains a separate role total. Locus VAF is reported
+per clone and is not pooled across different loci.
 
-Per-clone and per-role summaries include initial, final, maximum, and
-fold-change fields. Fold change is `null` when its initial denominator is zero.
-`first_assay_detection_year` is `null` if detection never occurs. Scenario
-comparisons are arithmetic initial/final/maximum deltas against the first
-scenario. Unmatched clone IDs have `null` deltas. These comparisons are not
-clinical rankings.
+## Summaries, fold changes, and comparisons
+
+Per-clone and per-role summaries include initial, final, and maximum linear and
+log values plus underflow flags. Maxima are selected using logs rather than
+possibly underflowed linear displays.
+
+Each cell-fraction and per-locus-VAF fold summary has three fields:
+
+- a linear `*_fold_change`, which is finite when defined and otherwise `null`;
+- `*_fold_change_status`: `defined`, `overflow`, `underflow`, or
+  `undefined_zero_denominator`; and
+- finite `log2_*_fold_change` whenever initial and final states are positive.
+  It is `null` for an undefined zero denominator.
+
+Ratios are computed from log differences, not unchecked linear division. This
+keeps strict JSON finite even when the linear ratio would overflow or
+underflow.
+
+`first_sampled_clone_threshold_year` is the first **sampled grid point** at
+which the clone-cell threshold is met, or `null` if no sample meets it. It is
+not an exact crossing time. A crossing between samples is censored: the first
+sampled time is later than the crossing and, for a monotonically increasing
+fraction, is a grid-dependent upper bound on it. Refining the grid can change
+this sampled timestamp without changing the underlying trajectory arithmetic.
+
+Scenario clone comparisons check `role`, `locus`, and
+`altered_alleles_per_cell` before calculating deltas. Compatible IDs have
+`status: comparable` and arithmetic initial/final/maximum deltas under
+`deltas`. Same-ID identity mismatches have `status: incompatible_identity`,
+both identity records, the mismatched fields, and `deltas: null`. IDs absent
+from either scenario have `status: unmatched` and `deltas: null`. No mismatch
+is silently interpreted as comparable cell or VAF change, and no comparison is
+a clinical ranking.
 
 ## Evidence boundaries
 
@@ -142,10 +203,10 @@ or individual risk. No drug parameters are imported from those records.
 The recent regenerative-medicine desk evidence supports separating genotype,
 allele state, clone expansion, spatial extent, tissue function, and neoplasia
 rather than collapsing them into a single "cancer multiplier." This module
-implements only normalized genotype/allele and clone-fraction arithmetic plus
-assay visibility. It does not infer spatial extent, tissue function, malignant
-conversion, neoplasia, or clinical outcomes, and it imports no unverified
-numerical drug parameters.
+implements normalized genotype/allele and clone-fraction arithmetic plus
+clone-cell threshold visibility. It does not infer spatial extent, tissue
+function, malignant conversion, neoplasia, or clinical outcomes, and it imports
+no unverified numerical drug parameters.
 
 Every report repeats its limitations: fixed total population; no mutation
 acquisition, spatial structure, immune surveillance,

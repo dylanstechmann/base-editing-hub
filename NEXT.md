@@ -439,6 +439,10 @@ pages, so they no longer rest on indirect public-map cross-checks.
 
 ## 2026-12-15 wave 11: clonal-dynamics sensitivity simulator (agent-run)
 
+> Historical initial-wave record. Its field names, linear-underflow behavior,
+> test count, and demo digest are superseded by the additive review-fix entry
+> below; its original values are retained unchanged for audit continuity.
+
 - Added `baseevidence-clonal-dynamics-simulation/1` and the offline, CLI-only
   `basehub simulate-clonal-dynamics --scenario <JSON>` command with schemaed
   `baseevidence-clonal-dynamics-input/1` input and append-only `--out`.
@@ -472,3 +476,46 @@ pages, so they no longer rest on indirect public-map cross-checks.
   epigenetic/transcriptional editing and cosmetic pigmentation models. No
   pinned studies, outcomes, plant records, receipts, version, release files,
   or sibling repositories were changed.
+
+## 2026-12-15 wave 11 review fixes: log-state and semantics (agent-run)
+
+- Supersedes the initial wave-11 field semantics and verification above without
+  altering its historical record. Both schema IDs remain unchanged and the
+  original checkpoint tag is preserved.
+- Replaced linear internal clone state with log-fractions, log-weights, and
+  log-sum-exp normalization. Only initial structural zeros have null logs.
+  Positive clone, per-locus VAF, role, intended-clean, and unintended-edit
+  states now retain finite logs and explicit linear-float underflow flags.
+  Equal-initial-clone regressions demonstrate later recovery after linear
+  underflow at both 1-year and 0.5-year grids; all-rare unintended role logs
+  are covered as well.
+- Clone comparisons now require matching role, locus, and zygosity. Same-ID
+  mismatches return `incompatible_identity` metadata and null deltas; absent
+  IDs return explicit `unmatched` metadata and null deltas.
+- Renamed assay-like public fields to `clone_threshold_met`,
+  `clone_threshold_observable_*`, and `first_sampled_clone_threshold_year`.
+  Wild-type and mixed same-locus tests confirm these are per-clone cell
+  thresholds, not variant-assay sensitivity or aggregate VAF detection.
+  Threshold timing is documented as grid-sampled/censored, not exact crossing.
+- Clone, VAF, and role summaries now expose finite log2 fold changes for
+  positive initial/final states, linear fold-change nulls on overflow,
+  underflow, or undefined zero denominators, and explicit statuses. A
+  minimum-subnormal regression verifies finite strict JSON.
+- Grid validation rejects non-finite quotients before rounding, and numeric
+  conversion catches huge-integer overflow. API and CLI regressions verify
+  `ValueError`/exit 2 rather than leaked tracebacks.
+- Verification: 35 targeted tests pass; Ruff `check src tests` passes; the full
+  suite and `python3 -B scripts/verify_hub.py` pass with 533 tests, 20 receipts,
+  13 modality records, two vectors, and `web_bundle_status: ok`.
+- Re-executed the expanded three-scenario demo twice to external temporary
+  paths. Reports were byte-identical strict finite JSON, 356,098 bytes with
+  SHA-256 `3670ab59c9dea64f218388ce33dc9ee59d4643c43911dd1ce50907017ddb0a0d`;
+  all scenarios emitted 31 samples. A third invocation refused to overwrite
+  `--out` with exit 2 and preserved the original bytes. The synthetic stress
+  clone had linear fraction `0.0`, finite log fraction `-999.0`, and underflow
+  flag `true` at year 1, then recovered to `0.7310585786300049` at year 2.
+- `docs/CLONAL_DYNAMICS.md`, README, the regenerative-medicine guide, and the
+  committed example now document linear underflow versus underlying log state,
+  identity compatibility, clone-cell thresholds, fold statuses, and sampled
+  timing. The fixed-population/no-clinical-risk boundaries and separation of
+  permanent DNA editing from reversible or cosmetic models remain unchanged.

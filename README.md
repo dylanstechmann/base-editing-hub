@@ -177,7 +177,8 @@ basehub scan-offtargets --protospacer GCTCGATGCTGCTGCTGCTG --genome-fasta genome
 basehub simulate-mosaicism --delivery 0.35 --edit-prob 0.65 --purity 0.75 --ploidy 2
 
 # Deterministic long-horizon clonal-dynamics scenario arithmetic (CLI-only, offline).
-# Separates clone fractions, locus VAF, selection/exposure, assay visibility, and intended/unintended roles.
+# Separates clone fractions/logs, locus VAF/logs, selection/exposure, clone-cell thresholds, and roles.
+# Positive log state survives linear-float underflow; threshold timing is grid-sampled, not exact crossing.
 # Hypothetical sensitivity analysis only: no malignant-conversion or clinical cancer prediction.
 basehub simulate-clonal-dynamics --scenario examples/clonal_dynamics_demo.json
 

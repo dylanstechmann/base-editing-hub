@@ -101,8 +101,8 @@ class ClonalDynamicsChecks(unittest.TestCase):
         )
         report = self.run_model([scenario], horizon_years=2, step_years=1)
         for sample in report["scenarios"][0]["samples"]:
-            self.assertEqual(sample["clones"]["resident"]["cell_fraction"], 0.8)
-            self.assertEqual(sample["clones"]["variant"]["cell_fraction"], 0.2)
+            self.assertAlmostEqual(sample["clones"]["resident"]["cell_fraction"], 0.8, places=15)
+            self.assertAlmostEqual(sample["clones"]["variant"]["cell_fraction"], 0.2, places=15)
             self.assertEqual(sum(sample["role_cell_fractions"].values()), 1.0)
 
     def test_exact_two_clone_analytic_result(self):
@@ -125,6 +125,8 @@ class ClonalDynamicsChecks(unittest.TestCase):
         final = report["scenarios"][0]["samples"][-1]["clones"]
         self.assertEqual(final["variant"]["cell_fraction"], 1.0)
         self.assertEqual(final["resident"]["cell_fraction"], 0.0)
+        self.assertTrue(final["resident"]["cell_fraction_float_underflow"])
+        self.assertTrue(math.isfinite(final["resident"]["log_cell_fraction"]))
         self.assertEqual(math.fsum(value["cell_fraction"] for value in final.values()), 1.0)
 
     def test_mass_conservation_and_nonnegativity(self):
@@ -147,7 +149,9 @@ class ClonalDynamicsChecks(unittest.TestCase):
             self.assertEqual(sample["clones"]["variant"]["locus_variant_allele_fraction"], 0.0)
         summary = report["scenarios"][0]["clone_summary"]["variant"]
         self.assertIsNone(summary["cell_fraction_fold_change"])
-        self.assertIsNone(summary["first_assay_detection_year"])
+        self.assertEqual(summary["cell_fraction_fold_change_status"], "undefined_zero_denominator")
+        self.assertIsNone(summary["log2_cell_fraction_fold_change"])
+        self.assertIsNone(summary["first_sampled_clone_threshold_year"])
 
     def test_selective_advantage_has_expected_direction(self):
         advantageous = make_scenario(
@@ -235,26 +239,26 @@ class ClonalDynamicsChecks(unittest.TestCase):
         scenario = make_scenario(clones=two_clones(variant_initial=0.001))
         report = self.run_model([scenario], detection_threshold_cell_fraction={"locus-a": 0.01})
         value = report["scenarios"][0]["samples"][0]["clones"]["variant"]
-        self.assertEqual(value["cell_fraction"], 0.001)
-        self.assertEqual(value["locus_variant_allele_fraction"], 0.0005)
-        self.assertFalse(value["assay_detected"])
-        self.assertIsNone(value["assay_observable_cell_fraction"])
-        self.assertIsNone(value["assay_observable_locus_variant_allele_fraction"])
-        self.assertIsNone(report["scenarios"][0]["clone_summary"]["variant"]["first_assay_detection_year"])
+        self.assertAlmostEqual(value["cell_fraction"], 0.001)
+        self.assertAlmostEqual(value["locus_variant_allele_fraction"], 0.0005)
+        self.assertFalse(value["clone_threshold_met"])
+        self.assertIsNone(value["clone_threshold_observable_cell_fraction"])
+        self.assertIsNone(value["clone_threshold_observable_locus_variant_allele_fraction"])
+        self.assertIsNone(report["scenarios"][0]["clone_summary"]["variant"]["first_sampled_clone_threshold_year"])
 
-    def test_detection_threshold_and_zero_threshold_do_not_mean_absence(self):
+    def test_clone_threshold_and_zero_threshold_do_not_mean_absence(self):
         at_threshold = self.run_model(
             [make_scenario(clones=two_clones(variant_initial=0.001))],
             detection_threshold_cell_fraction={"locus-a": 0.001},
         )
         value = at_threshold["scenarios"][0]["samples"][0]["clones"]["variant"]
-        self.assertTrue(value["assay_detected"])
-        self.assertEqual(value["assay_observable_cell_fraction"], 0.001)
+        self.assertTrue(value["clone_threshold_met"])
+        self.assertAlmostEqual(value["clone_threshold_observable_cell_fraction"], 0.001)
         zero = self.run_model(
             [make_scenario(clones=two_clones(variant_initial=0.0))],
             detection_threshold_cell_fraction={"locus-a": 0.0},
         )
-        self.assertFalse(zero["scenarios"][0]["samples"][0]["clones"]["variant"]["assay_detected"])
+        self.assertFalse(zero["scenarios"][0]["samples"][0]["clones"]["variant"]["clone_threshold_met"])
 
     def test_role_totals_intended_and_unintended_fractions(self):
         clones = [
@@ -271,11 +275,40 @@ class ClonalDynamicsChecks(unittest.TestCase):
             "resident", "preexisting_somatic", "intended_clean", "unintended_bystander",
             "unintended_off_target", "other_engineered",
         })
-        self.assertEqual(sample["intended_clean_cell_fraction"], 0.15)
+        self.assertAlmostEqual(sample["intended_clean_cell_fraction"], 0.15)
         self.assertAlmostEqual(sample["unintended_edit_cell_fraction"], 0.04)
-        self.assertEqual(report["scenarios"][0]["role_summary"]["intended_clean"]["final_cell_fraction"], 0.15)
+        self.assertAlmostEqual(report["scenarios"][0]["role_summary"]["intended_clean"]["final_cell_fraction"], 0.15)
 
-    def test_first_detection_and_fold_change_summaries(self):
+    def test_all_rare_unintended_role_logs_survive_linear_underflow(self):
+        tiny = math.ulp(0.0)
+        clones = [
+            make_clone("resident", initial=1.0),
+            make_clone(
+                "bystander",
+                role="unintended_bystander",
+                initial=tiny,
+                altered=1,
+                growth=-2000.0,
+            ),
+            make_clone(
+                "off-target",
+                role="unintended_off_target",
+                initial=tiny,
+                altered=1,
+                growth=-2000.0,
+            ),
+        ]
+        report = self.run_model([make_scenario(clones=clones)])
+        final = report["scenarios"][0]["samples"][-1]
+        self.assertEqual(final["unintended_edit_cell_fraction"], 0.0)
+        self.assertTrue(final["unintended_edit_cell_fraction_float_underflow"])
+        self.assertTrue(math.isfinite(final["log_unintended_edit_cell_fraction"]))
+        for role in ("unintended_bystander", "unintended_off_target"):
+            self.assertEqual(final["role_cell_fractions"][role], 0.0)
+            self.assertTrue(final["role_cell_fraction_float_underflow"][role])
+            self.assertTrue(math.isfinite(final["log_role_cell_fractions"][role]))
+
+    def test_first_sampled_threshold_and_fold_change_summaries(self):
         exposures = [{
             "id": "brief-selection",
             "start_year": 0,
@@ -293,7 +326,7 @@ class ClonalDynamicsChecks(unittest.TestCase):
             detection_threshold_cell_fraction={"locus-a": 0.005},
         )
         summary = report["scenarios"][0]["clone_summary"]["variant"]
-        self.assertEqual(summary["first_assay_detection_year"], 1.0)
+        self.assertEqual(summary["first_sampled_clone_threshold_year"], 1.0)
         self.assertGreater(summary["max_cell_fraction"], summary["initial_cell_fraction"])
         self.assertGreater(summary["cell_fraction_fold_change"], 1.0)
 
@@ -304,9 +337,11 @@ class ClonalDynamicsChecks(unittest.TestCase):
         self.assertEqual(len(report["scenario_comparisons"]), 1)
         comparison = report["scenario_comparisons"][0]
         self.assertEqual(comparison["baseline_scenario_id"], "baseline")
-        self.assertAlmostEqual(comparison["clone_deltas"]["variant"]["initial_cell_fraction"], 0.1)
-        self.assertAlmostEqual(comparison["clone_deltas"]["variant"]["final_cell_fraction"], 0.1)
-        self.assertAlmostEqual(comparison["clone_deltas"]["variant"]["final_locus_variant_allele_fraction"], 0.05)
+        variant = comparison["clone_deltas"]["variant"]
+        self.assertEqual(variant["status"], "comparable")
+        self.assertAlmostEqual(variant["deltas"]["initial_cell_fraction"], 0.1)
+        self.assertAlmostEqual(variant["deltas"]["final_cell_fraction"], 0.1)
+        self.assertAlmostEqual(variant["deltas"]["final_locus_variant_allele_fraction"], 0.05)
         self.assertAlmostEqual(comparison["role_cell_fraction_deltas"]["resident"]["final_cell_fraction"], -0.1)
         self.assertNotIn("safe", json.dumps(comparison).lower())
 
@@ -317,8 +352,157 @@ class ClonalDynamicsChecks(unittest.TestCase):
         ])
         report = self.run_model([baseline, comparator])
         deltas = report["scenario_comparisons"][0]["clone_deltas"]
-        self.assertIsNone(deltas["resident"])
-        self.assertIsNone(deltas["different"])
+        self.assertEqual(deltas["resident"]["status"], "unmatched")
+        self.assertIsNone(deltas["resident"]["deltas"])
+        self.assertEqual(deltas["different"]["status"], "unmatched")
+        self.assertIsNone(deltas["different"]["deltas"])
+
+    def test_log_state_recovers_after_linear_underflow_with_grid_refinement(self):
+        final_fractions = []
+        for step in (1.0, 0.5):
+            with self.subTest(step=step):
+                clones = [
+                    make_clone("major", initial=0.5, altered=1, growth=1000.0),
+                    make_clone(
+                        "minor",
+                        role="preexisting_somatic",
+                        initial=0.5,
+                        altered=1,
+                        growth=1.0,
+                    ),
+                ]
+                exposure = {
+                    "id": "later-minor-advantage",
+                    "start_year": 1,
+                    "end_year": 2,
+                    "clone_net_growth_multipliers": {"major": 0.0, "minor": 1000.0},
+                }
+                report = self.run_model(
+                    [make_scenario(clones=clones, exposures=[exposure])],
+                    horizon_years=2,
+                    step_years=step,
+                )
+                samples = report["scenarios"][0]["samples"]
+                midpoint = samples[round(1.0 / step)]
+                minor = midpoint["clones"]["minor"]
+                self.assertEqual(minor["cell_fraction"], 0.0)
+                self.assertTrue(minor["cell_fraction_float_underflow"])
+                self.assertTrue(math.isfinite(minor["log_cell_fraction"]))
+                self.assertEqual(minor["locus_variant_allele_fraction"], 0.0)
+                self.assertTrue(minor["locus_variant_allele_fraction_float_underflow"])
+                self.assertTrue(math.isfinite(minor["log_locus_variant_allele_fraction"]))
+                self.assertEqual(midpoint["role_cell_fractions"]["preexisting_somatic"], 0.0)
+                self.assertTrue(midpoint["role_cell_fraction_float_underflow"]["preexisting_somatic"])
+                self.assertTrue(math.isfinite(midpoint["log_role_cell_fractions"]["preexisting_somatic"]))
+                final = samples[-1]["clones"]["minor"]
+                self.assertFalse(final["cell_fraction_float_underflow"])
+                self.assertAlmostEqual(final["cell_fraction"], math.exp(1.0) / (1.0 + math.exp(1.0)), places=13)
+                final_fractions.append(final["cell_fraction"])
+        self.assertAlmostEqual(final_fractions[0], final_fractions[1], places=13)
+
+    def test_same_id_identity_mismatches_have_no_comparable_deltas(self):
+        cases = {
+            "locus": {"locus": "locus-b"},
+            "altered_alleles_per_cell": {"altered": 1},
+            "role": {"role": "other_engineered"},
+        }
+        for field, override in cases.items():
+            with self.subTest(field=field):
+                baseline = make_scenario("baseline")
+                comparator_clone = make_clone("resident", initial=1.0, **override)
+                comparator = make_scenario("comparator", clones=[comparator_clone])
+                thresholds = {"locus-a": 0.1, "locus-b": 0.1} if field == "locus" else {"locus-a": 0.1}
+                report = self.run_model(
+                    [baseline, comparator],
+                    detection_threshold_cell_fraction=thresholds,
+                )
+                value = report["scenario_comparisons"][0]["clone_deltas"]["resident"]
+                self.assertEqual(value["status"], "incompatible_identity")
+                self.assertEqual(value["mismatched_identity_fields"], [field])
+                self.assertIsNone(value["deltas"])
+                self.assertIn("baseline_identity", value)
+                self.assertIn("scenario_identity", value)
+
+    def test_wild_type_and_mixed_same_locus_use_clone_cell_thresholds(self):
+        clones = [
+            make_clone("wild-type", initial=0.9, altered=0),
+            make_clone("variant", role="preexisting_somatic", initial=0.1, altered=1),
+        ]
+        report = self.run_model(
+            [make_scenario(clones=clones)],
+            detection_threshold_cell_fraction={"locus-a": 0.2},
+        )
+        sample = report["scenarios"][0]["samples"][0]
+        wild_type = sample["clones"]["wild-type"]
+        variant = sample["clones"]["variant"]
+        self.assertTrue(wild_type["clone_threshold_met"])
+        self.assertEqual(wild_type["clone_threshold_observable_cell_fraction"], 0.9)
+        self.assertEqual(wild_type["clone_threshold_observable_locus_variant_allele_fraction"], 0.0)
+        self.assertFalse(variant["clone_threshold_met"])
+        self.assertAlmostEqual(variant["locus_variant_allele_fraction"], 0.05)
+        self.assertIsNone(variant["clone_threshold_observable_locus_variant_allele_fraction"])
+        self.assertNotIn("assay_detected", wild_type)
+        summaries = report["scenarios"][0]["clone_summary"]
+        self.assertEqual(summaries["wild-type"]["first_sampled_clone_threshold_year"], 0.0)
+        self.assertIsNone(summaries["variant"]["first_sampled_clone_threshold_year"])
+
+    def test_subnormal_fold_changes_and_logs_emit_finite_strict_json(self):
+        tiny = math.ulp(0.0)
+        clones = [
+            make_clone("resident", initial=1.0, altered=1, growth=-2000.0),
+            make_clone(
+                "variant",
+                role="preexisting_somatic",
+                initial=tiny,
+                altered=1,
+                growth=2000.0,
+            ),
+        ]
+        report = self.run_model([make_scenario(clones=clones)])
+        encoded = encode_clonal_dynamics(report)
+        self.assertNotIn(b"Infinity", encoded)
+        self.assertNotIn(b"NaN", encoded)
+        self.assertEqual(json.loads(encoded), report)
+        variant = report["scenarios"][0]["clone_summary"]["variant"]
+        resident = report["scenarios"][0]["clone_summary"]["resident"]
+        for prefix in ("cell_fraction", "locus_variant_allele_fraction"):
+            self.assertIsNone(variant[f"{prefix}_fold_change"])
+            self.assertEqual(variant[f"{prefix}_fold_change_status"], "overflow")
+            self.assertTrue(math.isfinite(variant[f"log2_{prefix}_fold_change"]))
+            self.assertGreater(variant[f"log2_{prefix}_fold_change"], 1000.0)
+            self.assertIsNone(resident[f"{prefix}_fold_change"])
+            self.assertEqual(resident[f"{prefix}_fold_change_status"], "underflow")
+            self.assertTrue(math.isfinite(resident[f"log2_{prefix}_fold_change"]))
+        roles = report["scenarios"][0]["role_summary"]
+        self.assertEqual(roles["preexisting_somatic"]["cell_fraction_fold_change_status"], "overflow")
+        self.assertEqual(roles["resident"]["cell_fraction_fold_change_status"], "underflow")
+        final = report["scenarios"][0]["samples"][-1]
+        self.assertTrue(final["clones"]["resident"]["cell_fraction_float_underflow"])
+        self.assertTrue(math.isfinite(final["clones"]["resident"]["log_cell_fraction"]))
+        self.assertTrue(math.isfinite(final["log_role_cell_fractions"]["resident"]))
+
+    def test_first_sampled_threshold_is_grid_censored_not_crossing_time(self):
+        growth = math.log(3.0)
+        scenario = make_scenario(
+            clones=two_clones(variant_initial=0.1, variant_growth=growth)
+        )
+        report = self.run_model(
+            [scenario],
+            detection_threshold_cell_fraction={"locus-a": 0.2},
+        )
+        crossing_year = math.log(0.2 * 0.9 / (0.1 * 0.8)) / growth
+        self.assertGreater(crossing_year, 0.0)
+        self.assertLess(crossing_year, 1.0)
+        summary = report["scenarios"][0]["clone_summary"]["variant"]
+        self.assertGreater(crossing_year, 0.5)
+        self.assertEqual(summary["first_sampled_clone_threshold_year"], 1.0)
+        self.assertGreater(summary["first_sampled_clone_threshold_year"], crossing_year)
+
+    def test_subnormal_grid_quotient_and_huge_integer_raise_value_error(self):
+        with self.assertRaisesRegex(ValueError, "finite grid index"):
+            self.run_model(step_years=math.ulp(0.0))
+        with self.assertRaisesRegex(ValueError, "finite number"):
+            self.run_model(horizon_years=10 ** 1000)
 
     def test_aligned_grid_and_time_bounds_validation(self):
         with self.assertRaisesRegex(ValueError, "horizon_years must align"):
@@ -406,7 +590,7 @@ class ClonalDynamicsChecks(unittest.TestCase):
         exposure["clone_net_growth_multipliers"]["resident"] = -1.0
         with self.assertRaisesRegex(ValueError, "nonnegative"):
             self.run_model([make_scenario(exposures=[exposure])])
-        with self.assertRaisesRegex(ValueError, "non-finite effective growth"):
+        with self.assertRaisesRegex(ValueError, "non-finite effective log weight"):
             self.run_model(
                 [make_scenario(clones=[make_clone(growth=1e308)])],
                 horizon_years=10,
@@ -488,6 +672,25 @@ class ClonalDynamicsCliChecks(unittest.TestCase):
             self.assertEqual(caught.exception.code, 2)
             self.assertIn("schema_id", stderr.getvalue())
 
+    def test_cli_subnormal_step_and_huge_integer_do_not_leak_tracebacks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "bad-number.json"
+            documents = []
+            subnormal = make_input()
+            subnormal["step_years"] = math.ulp(0.0)
+            documents.append((subnormal, "finite grid index"))
+            huge = make_input()
+            huge["horizon_years"] = 10 ** 1000
+            documents.append((huge, "finite number"))
+            for document, message in documents:
+                source.write_text(json.dumps(document), encoding="utf-8")
+                with self.subTest(message=message), redirect_stdout(io.StringIO()), \
+                        redirect_stderr(io.StringIO()) as stderr, self.assertRaises(SystemExit) as caught:
+                    main(["simulate-clonal-dynamics", "--scenario", str(source)])
+                self.assertEqual(caught.exception.code, 2)
+                self.assertIn(message, stderr.getvalue())
+                self.assertNotIn("Traceback", stderr.getvalue())
+
     def test_json_loader_rejects_duplicate_keys_and_nonfinite_constants(self):
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / "bad.json"
@@ -509,6 +712,15 @@ class ClonalDynamicsCliChecks(unittest.TestCase):
         self.assertTrue({"preexisting_somatic", "intended_clean", "unintended_off_target"} <= roles)
         self.assertTrue(report["scenarios"][1]["exposure_windows"])
         self.assertIn("UNCALIBRATED", report["scenarios"][1]["exposure_windows"][0]["id"])
+        recovery = report["scenarios"][2]
+        minor = recovery["samples"][1]["clones"]["synthetic-initially-disfavored"]
+        self.assertEqual(minor["cell_fraction"], 0.0)
+        self.assertTrue(minor["cell_fraction_float_underflow"])
+        self.assertTrue(math.isfinite(minor["log_cell_fraction"]))
+        self.assertGreater(
+            recovery["samples"][2]["clones"]["synthetic-initially-disfavored"]["cell_fraction"],
+            0.7,
+        )
 
 
 if __name__ == "__main__":

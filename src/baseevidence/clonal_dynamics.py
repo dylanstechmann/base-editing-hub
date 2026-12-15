@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import math
 from collections.abc import Mapping, Sequence
+from decimal import Decimal, localcontext
 from pathlib import Path
 from typing import Any
 
@@ -34,6 +35,7 @@ MAX_HORIZON_YEARS = 1_000.0
 MAX_INPUT_BYTES = 10_000_000
 _INITIAL_SUM_TOLERANCE = 1e-12
 _GRID_TOLERANCE = 1e-9
+_LN2 = math.log(2.0)
 
 LIMITATIONS = (
     "Fixed total population: all values are normalized fractions, never absolute cell counts.",
@@ -45,7 +47,8 @@ LIMITATIONS = (
     "No malignant-conversion model, cancer probability, or clinical cancer-risk inference.",
     "No tissue-function model and no inference from clone expansion to neoplasia.",
     "Growth rates and exposure multipliers are hypothetical unless externally calibrated; no compound-specific numerical defaults are supplied.",
-    "Assay non-detection is not absence: thresholds hide observable values only and never erase underlying fractions.",
+    "Clone-cell thresholds are not variant-assay or bulk-sequencing sensitivity; non-detection is not absence.",
+    "Linear floats can underflow positive fractions to display zero; finite log fields preserve that state and explicit flags mark underflow.",
     "Permanent DNA clone dynamics are distinct from reversible epigenetic/transcriptional editing and cosmetic pigmentation models.",
     "Outputs are deterministic scenario arithmetic and arithmetic scenario deltas, not safe/unsafe rankings.",
 )
@@ -119,9 +122,15 @@ def _text(value: Any, name: str, *, maximum: int = 200, allow_empty: bool = Fals
 
 
 def _number(value: Any, name: str) -> float:
-    if type(value) not in (int, float) or not math.isfinite(value):
+    if type(value) not in (int, float):
         raise ValueError(f"{name} must be a finite number (booleans are not numbers)")
-    return float(value)
+    try:
+        number = float(value)
+    except (OverflowError, ValueError) as error:
+        raise ValueError(f"{name} must be a finite number") from error
+    if not math.isfinite(number):
+        raise ValueError(f"{name} must be a finite number (booleans are not numbers)")
+    return number
 
 
 def _fraction(value: Any, name: str) -> float:
@@ -133,6 +142,8 @@ def _fraction(value: Any, name: str) -> float:
 
 def _grid_index(value: float, step: float, name: str) -> int:
     quotient = value / step
+    if not math.isfinite(quotient):
+        raise ValueError(f"{name} / step_years must be a finite grid index")
     nearest = round(quotient)
     if not math.isclose(quotient, nearest, rel_tol=0.0, abs_tol=_GRID_TOLERANCE):
         raise ValueError(f"{name} must align with the step_years grid")
@@ -313,50 +324,110 @@ def _validate_scenarios(
     return validated
 
 
-def _role_totals(clones: Sequence[Mapping[str, Any]], fractions: Sequence[float]) -> dict[str, float]:
-    totals = {role: 0.0 for role in CLONE_ROLES}
-    for clone, fraction in zip(clones, fractions, strict=True):
-        totals[clone["role"]] += fraction
-    return totals
+def _log_sum_exp(values: Sequence[float | None]) -> float | None:
+    """Return a finite log sum, or None only when every input is structural zero."""
+    present = [value for value in values if value is not None]
+    if not present:
+        return None
+    maximum = max(present)
+    total = math.fsum(math.exp(value - maximum) for value in present)
+    result = maximum + math.log(total)
+    if not math.isfinite(result):
+        raise ValueError("log-sum-exp normalization produced a non-finite value")
+    return result
+
+
+def _linear_from_log(log_fraction: float | None) -> tuple[float, bool]:
+    """Return linear display value and whether a positive state underflowed to zero."""
+    if log_fraction is None:
+        return 0.0, False
+    linear = math.exp(log_fraction)
+    return linear, linear == 0.0
+
+
+def _role_log_totals(
+    clones: Sequence[Mapping[str, Any]],
+    log_fractions: Sequence[float | None],
+) -> dict[str, float | None]:
+    return {
+        role: _log_sum_exp([
+            log_fraction
+            for clone, log_fraction in zip(clones, log_fractions, strict=True)
+            if clone["role"] == role
+        ])
+        for role in CLONE_ROLES
+    }
 
 
 def _sample(
     clones: Sequence[Mapping[str, Any]],
-    fractions: Sequence[float],
+    log_fractions: Sequence[float | None],
     thresholds: Mapping[str, float],
     ploidy: int,
     time_years: float,
     active_exposure_ids: list[str],
 ) -> dict[str, Any]:
     clone_samples: dict[str, Any] = {}
-    for clone, fraction in zip(clones, fractions, strict=True):
-        variant_allele_fraction = fraction * clone["altered_alleles_per_cell"] / ploidy
-        detected = fraction > 0.0 and fraction >= thresholds[clone["locus"]]
+    for clone, log_cell_fraction in zip(clones, log_fractions, strict=True):
+        cell_fraction, cell_underflow = _linear_from_log(log_cell_fraction)
+        altered = clone["altered_alleles_per_cell"]
+        if altered > 0 and log_cell_fraction is not None:
+            log_vaf = log_cell_fraction + math.log(altered / ploidy)
+            vaf, vaf_underflow = _linear_from_log(log_vaf)
+        else:
+            log_vaf = None
+            vaf = 0.0
+            vaf_underflow = False
+        threshold = thresholds[clone["locus"]]
+        threshold_met = log_cell_fraction is not None and (
+            threshold == 0.0 or log_cell_fraction >= math.log(threshold)
+        )
         clone_samples[clone["id"]] = {
-            "cell_fraction": fraction,
-            "locus_variant_allele_fraction": variant_allele_fraction,
-            "assay_detected": detected,
-            "assay_observable_cell_fraction": fraction if detected else None,
-            "assay_observable_locus_variant_allele_fraction": variant_allele_fraction if detected else None,
+            "cell_fraction": cell_fraction,
+            "log_cell_fraction": log_cell_fraction,
+            "cell_fraction_float_underflow": cell_underflow,
+            "locus_variant_allele_fraction": vaf,
+            "log_locus_variant_allele_fraction": log_vaf,
+            "locus_variant_allele_fraction_float_underflow": vaf_underflow,
+            "clone_threshold_met": threshold_met,
+            "clone_threshold_observable_cell_fraction": cell_fraction if threshold_met else None,
+            "clone_threshold_observable_locus_variant_allele_fraction": vaf if threshold_met else None,
         }
-    roles = _role_totals(clones, fractions)
+    role_logs = _role_log_totals(clones, log_fractions)
+    role_values: dict[str, float] = {}
+    role_underflow: dict[str, bool] = {}
+    for role, log_total in role_logs.items():
+        role_values[role], role_underflow[role] = _linear_from_log(log_total)
+    unintended_log = _log_sum_exp([
+        role_logs["unintended_bystander"],
+        role_logs["unintended_off_target"],
+    ])
+    unintended_linear, unintended_underflow = _linear_from_log(unintended_log)
+    intended_log = role_logs["intended_clean"]
+    intended_linear, intended_underflow = _linear_from_log(intended_log)
     return {
         "time_years": time_years,
         "active_exposure_window_ids": active_exposure_ids,
         "clones": clone_samples,
-        "role_cell_fractions": roles,
-        "intended_clean_cell_fraction": roles["intended_clean"],
-        "unintended_edit_cell_fraction": roles["unintended_bystander"] + roles["unintended_off_target"],
+        "role_cell_fractions": role_values,
+        "log_role_cell_fractions": role_logs,
+        "role_cell_fraction_float_underflow": role_underflow,
+        "intended_clean_cell_fraction": intended_linear,
+        "log_intended_clean_cell_fraction": intended_log,
+        "intended_clean_cell_fraction_float_underflow": intended_underflow,
+        "unintended_edit_cell_fraction": unintended_linear,
+        "log_unintended_edit_cell_fraction": unintended_log,
+        "unintended_edit_cell_fraction_float_underflow": unintended_underflow,
     }
 
 
 def _advance(
     clones: Sequence[Mapping[str, Any]],
     exposures: Sequence[Mapping[str, Any]],
-    fractions: Sequence[float],
+    log_fractions: Sequence[float | None],
     step: float,
     step_index: int,
-) -> tuple[list[float], list[str]]:
+) -> tuple[list[float | None], list[str]]:
     active_ids: list[str] = []
     multipliers = {clone["id"]: 1.0 for clone in clones}
     for exposure in exposures:
@@ -365,57 +436,120 @@ def _advance(
             for clone in clones:
                 clone_id = clone["id"]
                 multipliers[clone_id] *= exposure["clone_net_growth_multipliers"][clone_id]
-    exponents: list[float] = []
-    for clone in clones:
+    log_weights: list[float | None] = []
+    for clone, log_fraction in zip(clones, log_fractions, strict=True):
         clone_id = clone["id"]
-        multiplier = multipliers[clone_id]
-        exponent = clone["baseline_net_growth_per_year"] * step * multiplier
-        if not math.isfinite(exponent):
-            raise ValueError(f"non-finite effective growth exponent for clone {clone_id} at step {step_index}")
-        exponents.append(exponent)
-    max_exponent = max(exponents)
-    weights = [
-        fraction * math.exp(exponent - max_exponent) if fraction > 0.0 else 0.0
-        for fraction, exponent in zip(fractions, exponents, strict=True)
-    ]
-    total = math.fsum(weights)
-    if not math.isfinite(total) or total <= 0.0:
-        raise ValueError(f"normalization failed at step {step_index}; check extreme growth values")
-    return [weight / total for weight in weights], active_ids
+        if log_fraction is None:
+            log_weights.append(None)
+            continue
+        exponent = clone["baseline_net_growth_per_year"] * step * multipliers[clone_id]
+        log_weight = log_fraction + exponent
+        if not math.isfinite(exponent) or not math.isfinite(log_weight):
+            raise ValueError(f"non-finite effective log weight for clone {clone_id} at step {step_index}")
+        log_weights.append(log_weight)
+    normalizer = _log_sum_exp(log_weights)
+    if normalizer is None:
+        raise ValueError(f"normalization failed at step {step_index}; every clone is a structural zero")
+    normalized: list[float | None] = []
+    for clone, log_weight in zip(clones, log_weights, strict=True):
+        if log_weight is None:
+            normalized.append(None)
+            continue
+        log_fraction = log_weight - normalizer
+        if not math.isfinite(log_fraction):
+            raise ValueError(f"non-finite normalized log fraction for clone {clone['id']} at step {step_index}")
+        normalized.append(log_fraction)
+    return normalized, active_ids
 
 
-def _fold_change(final: float, initial: float) -> float | None:
-    return final / initial if initial > 0.0 else None
+def _log2_difference(final: float, initial: float) -> float | int:
+    """Compute a finite base-2 log ratio without requiring a linear ratio."""
+    log_ratio = final - initial
+    if math.isfinite(log_ratio):
+        result = log_ratio / _LN2
+        if math.isfinite(result):
+            return result
+    scale = max(1.0, abs(final), abs(initial))
+    result = ((final / scale) / _LN2 - (initial / scale) / _LN2) * scale
+    if math.isfinite(result):
+        return result
+    # Extreme finite floats can have a log2 difference beyond float range.
+    # JSON integers remain finite strict-JSON numbers, so retain that magnitude.
+    with localcontext() as context:
+        context.prec = 80
+        exact = (Decimal.from_float(final) - Decimal.from_float(initial)) / Decimal.from_float(_LN2)
+        as_float = float(exact)
+        return as_float if math.isfinite(as_float) else int(exact)
+
+
+def _fold_metrics(log_values: Sequence[float | None], prefix: str) -> dict[str, Any]:
+    initial = log_values[0]
+    final = log_values[-1]
+    log2_key = f"log2_{prefix}_fold_change"
+    linear_key = f"{prefix}_fold_change"
+    status_key = f"{prefix}_fold_change_status"
+    if initial is None or final is None:
+        return {
+            linear_key: None,
+            log2_key: None,
+            status_key: "undefined_zero_denominator",
+        }
+    log2_fold_change = _log2_difference(final, initial)
+    log_ratio = final - initial
+    try:
+        linear = math.exp(log_ratio)
+    except OverflowError:
+        linear = math.inf
+    if math.isinf(linear):
+        return {linear_key: None, log2_key: log2_fold_change, status_key: "overflow"}
+    if linear == 0.0:
+        return {linear_key: None, log2_key: log2_fold_change, status_key: "underflow"}
+    return {linear_key: linear, log2_key: log2_fold_change, status_key: "defined"}
+
+
+def _state_summary(log_values: Sequence[float | None], prefix: str) -> dict[str, Any]:
+    initial_log = log_values[0]
+    final_log = log_values[-1]
+    max_log = max((value for value in log_values if value is not None), default=None)
+    initial, initial_underflow = _linear_from_log(initial_log)
+    final, final_underflow = _linear_from_log(final_log)
+    maximum, max_underflow = _linear_from_log(max_log)
+    return {
+        f"initial_{prefix}": initial,
+        f"initial_log_{prefix}": initial_log,
+        f"initial_{prefix}_float_underflow": initial_underflow,
+        f"final_{prefix}": final,
+        f"final_log_{prefix}": final_log,
+        f"final_{prefix}_float_underflow": final_underflow,
+        f"max_{prefix}": maximum,
+        f"max_log_{prefix}": max_log,
+        f"max_{prefix}_float_underflow": max_underflow,
+        **_fold_metrics(log_values, prefix),
+    }
 
 
 def _clone_summary(samples: Sequence[Mapping[str, Any]], clone_id: str) -> dict[str, Any]:
     values = [sample["clones"][clone_id] for sample in samples]
-    initial = values[0]["cell_fraction"]
-    final = values[-1]["cell_fraction"]
-    initial_vaf = values[0]["locus_variant_allele_fraction"]
-    final_vaf = values[-1]["locus_variant_allele_fraction"]
-    first_detection = next((sample["time_years"] for sample, value in zip(samples, values, strict=True) if value["assay_detected"]), None)
+    cell_logs = [value["log_cell_fraction"] for value in values]
+    vaf_logs = [value["log_locus_variant_allele_fraction"] for value in values]
+    first_sampled_threshold = next(
+        (
+            sample["time_years"]
+            for sample, value in zip(samples, values, strict=True)
+            if value["clone_threshold_met"]
+        ),
+        None,
+    )
     return {
-        "initial_cell_fraction": initial,
-        "final_cell_fraction": final,
-        "max_cell_fraction": max(value["cell_fraction"] for value in values),
-        "cell_fraction_fold_change": _fold_change(final, initial),
-        "initial_locus_variant_allele_fraction": initial_vaf,
-        "final_locus_variant_allele_fraction": final_vaf,
-        "max_locus_variant_allele_fraction": max(value["locus_variant_allele_fraction"] for value in values),
-        "locus_variant_allele_fraction_fold_change": _fold_change(final_vaf, initial_vaf),
-        "first_assay_detection_year": first_detection,
+        **_state_summary(cell_logs, "cell_fraction"),
+        **_state_summary(vaf_logs, "locus_variant_allele_fraction"),
+        "first_sampled_clone_threshold_year": first_sampled_threshold,
     }
 
 
 def _role_summary(samples: Sequence[Mapping[str, Any]], role: str) -> dict[str, Any]:
-    values = [sample["role_cell_fractions"][role] for sample in samples]
-    return {
-        "initial_cell_fraction": values[0],
-        "final_cell_fraction": values[-1],
-        "max_cell_fraction": max(values),
-        "cell_fraction_fold_change": _fold_change(values[-1], values[0]),
-    }
+    log_values = [sample["log_role_cell_fractions"][role] for sample in samples]
+    return _state_summary(log_values, "cell_fraction")
 
 
 def _scenario_summaries(scenario: Mapping[str, Any], samples: Sequence[Mapping[str, Any]]) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -424,23 +558,60 @@ def _scenario_summaries(scenario: Mapping[str, Any], samples: Sequence[Mapping[s
     return clone_summary, role_summary
 
 
+def _identity(clone: Mapping[str, Any]) -> dict[str, Any]:
+    return {
+        "role": clone["role"],
+        "locus": clone["locus"],
+        "altered_alleles_per_cell": clone["altered_alleles_per_cell"],
+    }
+
+
 def _comparison(scenario: Mapping[str, Any], baseline: Mapping[str, Any]) -> dict[str, Any]:
     clone_deltas: dict[str, Any] = {}
+    baseline_identities = {clone["id"]: clone for clone in baseline["clones"]}
+    scenario_identities = {clone["id"]: clone for clone in scenario["clones"]}
     clone_ids = list(baseline["clone_summary"])
     clone_ids.extend(clone_id for clone_id in scenario["clone_summary"] if clone_id not in baseline["clone_summary"])
     for clone_id in clone_ids:
         current = scenario["clone_summary"].get(clone_id)
         reference = baseline["clone_summary"].get(clone_id)
-        if current is None or reference is None:
-            clone_deltas[clone_id] = None
+        current_identity = scenario_identities.get(clone_id)
+        reference_identity = baseline_identities.get(clone_id)
+        if current is None or reference is None or current_identity is None or reference_identity is None:
+            clone_deltas[clone_id] = {
+                "status": "unmatched",
+                "baseline_clone_present": reference is not None,
+                "scenario_clone_present": current is not None,
+                "deltas": None,
+            }
+            continue
+        current_identity_fields = _identity(current_identity)
+        reference_identity_fields = _identity(reference_identity)
+        mismatched = sorted(
+            field
+            for field in current_identity_fields
+            if current_identity_fields[field] != reference_identity_fields[field]
+        )
+        if mismatched:
+            clone_deltas[clone_id] = {
+                "status": "incompatible_identity",
+                "mismatched_identity_fields": mismatched,
+                "baseline_identity": reference_identity_fields,
+                "scenario_identity": current_identity_fields,
+                "deltas": None,
+            }
             continue
         clone_deltas[clone_id] = {
-            "initial_cell_fraction": current["initial_cell_fraction"] - reference["initial_cell_fraction"],
-            "final_cell_fraction": current["final_cell_fraction"] - reference["final_cell_fraction"],
-            "max_cell_fraction": current["max_cell_fraction"] - reference["max_cell_fraction"],
-            "initial_locus_variant_allele_fraction": current["initial_locus_variant_allele_fraction"] - reference["initial_locus_variant_allele_fraction"],
-            "final_locus_variant_allele_fraction": current["final_locus_variant_allele_fraction"] - reference["final_locus_variant_allele_fraction"],
-            "max_locus_variant_allele_fraction": current["max_locus_variant_allele_fraction"] - reference["max_locus_variant_allele_fraction"],
+            "status": "comparable",
+            "identity": current_identity_fields,
+            "deltas": {
+                "initial_cell_fraction": current["initial_cell_fraction"] - reference["initial_cell_fraction"],
+                "final_cell_fraction": current["final_cell_fraction"] - reference["final_cell_fraction"],
+                "max_cell_fraction": current["max_cell_fraction"] - reference["max_cell_fraction"],
+                "initial_locus_variant_allele_fraction": current["initial_locus_variant_allele_fraction"] - reference["initial_locus_variant_allele_fraction"],
+                "final_locus_variant_allele_fraction": current["final_locus_variant_allele_fraction"] - reference["final_locus_variant_allele_fraction"],
+                "max_locus_variant_allele_fraction": current["max_locus_variant_allele_fraction"] - reference["max_locus_variant_allele_fraction"],
+            },
         }
     role_deltas: dict[str, Any] = {}
     for role in CLONE_ROLES:
@@ -475,6 +646,8 @@ def simulate_clonal_dynamics(
 
     The exact update for one interval is
     ``f_i' = f_i exp(r_i dt m_i) / sum_j(f_j exp(r_j dt m_j))``.
+    Internally, positive states are log-fractions normalized with log-sum-exp;
+    only an initially zero clone has a null log state.
     """
     if type(ploidy) is not int or ploidy not in (1, 2):
         raise ValueError("ploidy must be integer 1 (haploid) or 2 (diploid)")
@@ -502,14 +675,17 @@ def simulate_clonal_dynamics(
     for scenario in validated:
         clones = scenario["clones"]
         exposures = scenario["exposure_windows"]
-        fractions = [clone["initial_cell_fraction"] for clone in clones]
+        log_fractions = [
+            None if clone["initial_cell_fraction"] == 0.0 else math.log(clone["initial_cell_fraction"])
+            for clone in clones
+        ]
         initial_active_ids = [
             exposure["id"] for exposure in exposures if exposure["start_step"] == 0
         ]
         samples = [
             _sample(
                 clones,
-                fractions,
+                log_fractions,
                 thresholds,
                 ploidy,
                 0.0,
@@ -517,7 +693,7 @@ def simulate_clonal_dynamics(
             )
         ]
         for step_index in range(step_count):
-            fractions, _ = _advance(clones, exposures, fractions, step, step_index)
+            log_fractions, _ = _advance(clones, exposures, log_fractions, step, step_index)
             next_step = step_index + 1
             active_ids = [
                 exposure["id"]
@@ -527,7 +703,7 @@ def simulate_clonal_dynamics(
             samples.append(
                 _sample(
                     clones,
-                    fractions,
+                    log_fractions,
                     thresholds,
                     ploidy,
                     horizon if next_step == step_count else next_step * step,
@@ -571,7 +747,8 @@ def simulate_clonal_dynamics(
         },
         "scenarios": scenario_reports,
         "scenario_comparisons": comparisons,
-        "comparison_basis": "Arithmetic deltas versus the first scenario; unmatched clone IDs have null deltas; no safety or clinical ranking.",
+        "comparison_basis": "Arithmetic deltas versus the first scenario only for compatible clone identities; unmatched or incompatible identities have explicit metadata and null deltas; no safety or clinical ranking.",
+        "state_representation": "Internal log-fractions and log-sum-exp normalization preserve every positive initial clone; linear float underflow is flagged and is not structural extinction.",
         "limitations": list(LIMITATIONS),
     }
 
