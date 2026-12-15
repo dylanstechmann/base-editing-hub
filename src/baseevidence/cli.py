@@ -31,6 +31,11 @@ from baseevidence.datasets import (
     verification_summary as dataset_verification_summary,
 )
 from baseevidence.delivery import DELIVERY_MODALITIES, DELIVERY_TISSUES, compare_delivery
+from baseevidence.epigenetic_dynamics import (
+    encode_epigenetic_dynamics,
+    load_epigenetic_dynamics_input,
+    simulate_epigenetic_dynamics_input,
+)
 from baseevidence.fetch import write_receipt
 from baseevidence.knockout import scan_knockout_targets
 from baseevidence.mosaicism import simulate_mosaicism
@@ -281,6 +286,13 @@ def main(argv=None):
     )
     clonal.add_argument("--scenario", required=True, help="baseevidence-clonal-dynamics-input/1 JSON path")
     clonal.add_argument("--out", default=None, help="Optional append-only destination JSON file path")
+
+    epigenetic = actions.add_parser(
+        "simulate-epigenetic-dynamics",
+        help="CLI-only deterministic independent epigenetic-state sensitivity arithmetic; no clock or clinical prediction",
+    )
+    epigenetic.add_argument("--scenario", required=True, help="baseevidence-epigenetic-dynamics-input/1 JSON path")
+    epigenetic.add_argument("--out", default=None, help="Optional append-only destination JSON file path")
 
     mpx = actions.add_parser(
         "simulate-multiplex",
@@ -989,6 +1001,19 @@ def main(argv=None):
                 target = Path(args.out)
                 if target.exists():
                     raise ValueError(f"Output path already exists; clonal-dynamics reports are append-only: {target}")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with target.open("xb") as handle:
+                    handle.write(encoded)
+            print(encoded.decode("utf-8"), end="")
+            return 0
+        if args.command == "simulate-epigenetic-dynamics":
+            document = load_epigenetic_dynamics_input(args.scenario)
+            report = simulate_epigenetic_dynamics_input(document)
+            encoded = encode_epigenetic_dynamics(report)
+            if args.out is not None:
+                target = Path(args.out)
+                if target.exists():
+                    raise ValueError(f"Output path already exists; epigenetic-dynamics reports are append-only: {target}")
                 target.parent.mkdir(parents=True, exist_ok=True)
                 with target.open("xb") as handle:
                     handle.write(encoded)

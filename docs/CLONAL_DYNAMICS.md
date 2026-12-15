@@ -21,7 +21,13 @@ The simulator keeps these quantities separate:
 
 Permanent DNA clone dynamics are not interchangeable with reversible
 epigenetic or transcriptional editing, epigenetic reprogramming, or cosmetic
-pigmentation models. Reprogramming requires a separate state model.
+pigmentation models. Reprogramming requires a separate state model. The
+independent-axis [`simulate-epigenetic-dynamics`](EPIGENETIC_DYNAMICS.md)
+calculator provides that separate, composable scenario layer for hypothetical
+state drift, exposures, pulses, maintenance, and withdrawal. It does not alter
+clone fractions or supply mutation, clonal, functional, or clinical outcomes;
+DNA clone dynamics and epigenetic state dynamics remain distinct models with
+distinct inputs and interpretations.
 
 ## Equations, log state, and time alignment
 

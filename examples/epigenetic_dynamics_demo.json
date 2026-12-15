@@ -1,0 +1,277 @@
+{
+  "schema_id": "baseevidence-epigenetic-dynamics-input/1",
+  "horizon_years": 24,
+  "step_years": 1,
+  "scenarios": [
+    {
+      "id": "natural-drift-baseline",
+      "description": "VISIBLY SYNTHETIC natural-drift arithmetic baseline. Every value is invented for software demonstration, not calibrated biology or a clinical estimate.",
+      "states": [
+        {
+          "id": "chromatin-axis",
+          "kind": "chromatin_accessibility",
+          "initial_value": 0.65,
+          "drift_setpoint": 0.8,
+          "baseline_drift_rate_per_year": 0.015,
+          "notes": "Synthetic independent normalized accessibility scalar; not measured chromatin and not an efficacy score."
+        },
+        {
+          "id": "lineage-axis",
+          "kind": "lineage_identity",
+          "initial_value": 0.85,
+          "drift_setpoint": 0.55,
+          "baseline_drift_rate_per_year": 0.01,
+          "notes": "Synthetic independent lineage-identity scalar; intervention targets deliberately impose a tradeoff rather than improving every axis."
+        },
+        {
+          "id": "heterochromatin-axis",
+          "kind": "heterochromatin_homeostasis",
+          "initial_value": 0.7,
+          "drift_setpoint": 0.45,
+          "baseline_drift_rate_per_year": 0.012,
+          "notes": "Synthetic independent heterochromatin scalar; no heterochromatin assay or tissue function is represented."
+        },
+        {
+          "id": "repeat-axis",
+          "kind": "repeat_derepression",
+          "initial_value": 0.25,
+          "drift_setpoint": 0.55,
+          "baseline_drift_rate_per_year": 0.02,
+          "notes": "Synthetic repeat-derepression scalar; direction is not converted into an oncogenic or teratoma outcome."
+        },
+        {
+          "id": "surrogate-axis",
+          "kind": "surrogate_marker",
+          "initial_value": 0.2,
+          "drift_setpoint": 0.45,
+          "baseline_drift_rate_per_year": 0.01,
+          "notes": "Synthetic marker only; this axis must never be relabeled functional benefit, physiological durability, or rejuvenation."
+        }
+      ]
+    },
+    {
+      "id": "single-pulse-then-withdrawal",
+      "description": "VISIBLY SYNTHETIC single intervention pulse followed by withdrawal. The lineage target is deliberately adverse while other scalar targets move differently; no all-axes-benefit interpretation is allowed.",
+      "states": [
+        {
+          "id": "chromatin-axis",
+          "kind": "chromatin_accessibility",
+          "initial_value": 0.65,
+          "drift_setpoint": 0.8,
+          "baseline_drift_rate_per_year": 0.015,
+          "notes": "Synthetic independent normalized accessibility scalar; not measured chromatin and not an efficacy score."
+        },
+        {
+          "id": "lineage-axis",
+          "kind": "lineage_identity",
+          "initial_value": 0.85,
+          "drift_setpoint": 0.55,
+          "baseline_drift_rate_per_year": 0.01,
+          "notes": "Synthetic independent lineage-identity scalar; intervention targets deliberately impose a tradeoff rather than improving every axis."
+        },
+        {
+          "id": "heterochromatin-axis",
+          "kind": "heterochromatin_homeostasis",
+          "initial_value": 0.7,
+          "drift_setpoint": 0.45,
+          "baseline_drift_rate_per_year": 0.012,
+          "notes": "Synthetic independent heterochromatin scalar; no heterochromatin assay or tissue function is represented."
+        },
+        {
+          "id": "repeat-axis",
+          "kind": "repeat_derepression",
+          "initial_value": 0.25,
+          "drift_setpoint": 0.55,
+          "baseline_drift_rate_per_year": 0.02,
+          "notes": "Synthetic repeat-derepression scalar; direction is not converted into an oncogenic or teratoma outcome."
+        },
+        {
+          "id": "surrogate-axis",
+          "kind": "surrogate_marker",
+          "initial_value": 0.2,
+          "drift_setpoint": 0.45,
+          "baseline_drift_rate_per_year": 0.01,
+          "notes": "Synthetic marker only; this axis must never be relabeled functional benefit, physiological durability, or rejuvenation."
+        }
+      ],
+      "intervention_windows": [
+        {
+          "id": "SYNTHETIC-single-pulse",
+          "start_year": 4,
+          "end_year": 8,
+          "state_targets": {
+            "chromatin-axis": {"target_value": 0.3, "rate_per_year": 0.4},
+            "lineage-axis": {"target_value": 0.4, "rate_per_year": 0.35},
+            "heterochromatin-axis": {"target_value": 0.9, "rate_per_year": 0.45},
+            "repeat-axis": {"target_value": 0.1, "rate_per_year": 0.3},
+            "surrogate-axis": {"target_value": 0.8, "rate_per_year": 0.5}
+          },
+          "notes": "Arbitrary synthetic rates and targets only. The lineage-identity tradeoff and surrogate-marker increase are deliberate scope tests, not compound-specific defaults or functional claims."
+        }
+      ]
+    },
+    {
+      "id": "single-pulse-plus-adverse-exposure",
+      "description": "VISIBLY SYNTHETIC pulse with a simultaneous adverse environmental exposure. Interventions remain active during exposure; all exposure effects are explicit and uncalibrated.",
+      "states": [
+        {
+          "id": "chromatin-axis",
+          "kind": "chromatin_accessibility",
+          "initial_value": 0.65,
+          "drift_setpoint": 0.8,
+          "baseline_drift_rate_per_year": 0.015,
+          "notes": "Synthetic independent normalized accessibility scalar; not measured chromatin and not an efficacy score."
+        },
+        {
+          "id": "lineage-axis",
+          "kind": "lineage_identity",
+          "initial_value": 0.85,
+          "drift_setpoint": 0.55,
+          "baseline_drift_rate_per_year": 0.01,
+          "notes": "Synthetic independent lineage-identity scalar; intervention targets deliberately impose a tradeoff rather than improving every axis."
+        },
+        {
+          "id": "heterochromatin-axis",
+          "kind": "heterochromatin_homeostasis",
+          "initial_value": 0.7,
+          "drift_setpoint": 0.45,
+          "baseline_drift_rate_per_year": 0.012,
+          "notes": "Synthetic independent heterochromatin scalar; no heterochromatin assay or tissue function is represented."
+        },
+        {
+          "id": "repeat-axis",
+          "kind": "repeat_derepression",
+          "initial_value": 0.25,
+          "drift_setpoint": 0.55,
+          "baseline_drift_rate_per_year": 0.02,
+          "notes": "Synthetic repeat-derepression scalar; direction is not converted into an oncogenic or teratoma outcome."
+        },
+        {
+          "id": "surrogate-axis",
+          "kind": "surrogate_marker",
+          "initial_value": 0.2,
+          "drift_setpoint": 0.45,
+          "baseline_drift_rate_per_year": 0.01,
+          "notes": "Synthetic marker only; this axis must never be relabeled functional benefit, physiological durability, or rejuvenation."
+        }
+      ],
+      "intervention_windows": [
+        {
+          "id": "SYNTHETIC-single-pulse",
+          "start_year": 4,
+          "end_year": 8,
+          "state_targets": {
+            "chromatin-axis": {"target_value": 0.3, "rate_per_year": 0.4},
+            "lineage-axis": {"target_value": 0.4, "rate_per_year": 0.35},
+            "heterochromatin-axis": {"target_value": 0.9, "rate_per_year": 0.45},
+            "repeat-axis": {"target_value": 0.1, "rate_per_year": 0.3},
+            "surrogate-axis": {"target_value": 0.8, "rate_per_year": 0.5}
+          },
+          "notes": "The same arbitrary pulse as the withdrawal scenario, retained for controlled comparison with the added exposure."
+        }
+      ],
+      "environmental_exposure_windows": [
+        {
+          "id": "SYNTHETIC-adverse-environment",
+          "start_year": 4,
+          "end_year": 10,
+          "state_effects": {
+            "chromatin-axis": {"drift_rate_multiplier": 3.0, "drift_setpoint": 0.95},
+            "lineage-axis": {"drift_rate_multiplier": 2.0, "drift_setpoint": 0.3},
+            "heterochromatin-axis": {"drift_rate_multiplier": 2.0, "drift_setpoint": 0.25},
+            "repeat-axis": {"drift_rate_multiplier": 3.0, "drift_setpoint": 0.8},
+            "surrogate-axis": {"drift_rate_multiplier": 2.0, "drift_setpoint": 0.7}
+          },
+          "notes": "Generic hypothetical adverse exposure arithmetic. No environmental agent, dose, delivery, tissue outcome, or clinical risk is represented."
+        }
+      ]
+    },
+    {
+      "id": "repeated-maintenance-pulses",
+      "description": "VISIBLY SYNTHETIC repeated maintenance pulses separated by withdrawal intervals. Each pulse receives separate raw retention arithmetic; no durable functional benefit is inferred.",
+      "states": [
+        {
+          "id": "chromatin-axis",
+          "kind": "chromatin_accessibility",
+          "initial_value": 0.65,
+          "drift_setpoint": 0.8,
+          "baseline_drift_rate_per_year": 0.015,
+          "notes": "Synthetic independent normalized accessibility scalar; not measured chromatin and not an efficacy score."
+        },
+        {
+          "id": "lineage-axis",
+          "kind": "lineage_identity",
+          "initial_value": 0.85,
+          "drift_setpoint": 0.55,
+          "baseline_drift_rate_per_year": 0.01,
+          "notes": "Synthetic independent lineage-identity scalar; intervention targets deliberately impose a tradeoff rather than improving every axis."
+        },
+        {
+          "id": "heterochromatin-axis",
+          "kind": "heterochromatin_homeostasis",
+          "initial_value": 0.7,
+          "drift_setpoint": 0.45,
+          "baseline_drift_rate_per_year": 0.012,
+          "notes": "Synthetic independent heterochromatin scalar; no heterochromatin assay or tissue function is represented."
+        },
+        {
+          "id": "repeat-axis",
+          "kind": "repeat_derepression",
+          "initial_value": 0.25,
+          "drift_setpoint": 0.55,
+          "baseline_drift_rate_per_year": 0.02,
+          "notes": "Synthetic repeat-derepression scalar; direction is not converted into an oncogenic or teratoma outcome."
+        },
+        {
+          "id": "surrogate-axis",
+          "kind": "surrogate_marker",
+          "initial_value": 0.2,
+          "drift_setpoint": 0.45,
+          "baseline_drift_rate_per_year": 0.01,
+          "notes": "Synthetic marker only; this axis must never be relabeled functional benefit, physiological durability, or rejuvenation."
+        }
+      ],
+      "intervention_windows": [
+        {
+          "id": "SYNTHETIC-maintenance-pulse-1",
+          "start_year": 4,
+          "end_year": 7,
+          "state_targets": {
+            "chromatin-axis": {"target_value": 0.3, "rate_per_year": 0.4},
+            "lineage-axis": {"target_value": 0.4, "rate_per_year": 0.35},
+            "heterochromatin-axis": {"target_value": 0.9, "rate_per_year": 0.45},
+            "repeat-axis": {"target_value": 0.1, "rate_per_year": 0.3},
+            "surrogate-axis": {"target_value": 0.8, "rate_per_year": 0.5}
+          },
+          "notes": "First arbitrary maintenance pulse; not a treatment regimen or calibrated intervention."
+        },
+        {
+          "id": "SYNTHETIC-maintenance-pulse-2",
+          "start_year": 10,
+          "end_year": 13,
+          "state_targets": {
+            "chromatin-axis": {"target_value": 0.3, "rate_per_year": 0.4},
+            "lineage-axis": {"target_value": 0.4, "rate_per_year": 0.35},
+            "heterochromatin-axis": {"target_value": 0.9, "rate_per_year": 0.45},
+            "repeat-axis": {"target_value": 0.1, "rate_per_year": 0.3},
+            "surrogate-axis": {"target_value": 0.8, "rate_per_year": 0.5}
+          },
+          "notes": "Second arbitrary maintenance pulse with its own raw post-withdrawal record."
+        },
+        {
+          "id": "SYNTHETIC-maintenance-pulse-3",
+          "start_year": 16,
+          "end_year": 19,
+          "state_targets": {
+            "chromatin-axis": {"target_value": 0.3, "rate_per_year": 0.4},
+            "lineage-axis": {"target_value": 0.4, "rate_per_year": 0.35},
+            "heterochromatin-axis": {"target_value": 0.9, "rate_per_year": 0.45},
+            "repeat-axis": {"target_value": 0.1, "rate_per_year": 0.3},
+            "surrogate-axis": {"target_value": 0.8, "rate_per_year": 0.5}
+          },
+          "notes": "Third arbitrary maintenance pulse; repeated arithmetic does not establish physiological durability."
+        }
+      ]
+    }
+  ]
+}

@@ -182,6 +182,12 @@ basehub simulate-mosaicism --delivery 0.35 --edit-prob 0.65 --purity 0.75 --ploi
 # Hypothetical sensitivity analysis only: no malignant-conversion or clinical cancer prediction.
 basehub simulate-clonal-dynamics --scenario examples/clonal_dynamics_demo.json
 
+# Independent epigenetic-state sensitivity arithmetic (CLI-only, offline).
+# Exact relaxation/AUC for drift, exposures, pulses, maintenance, and withdrawal.
+# Raw state-shift retention is not causal efficacy; surrogate markers are not function.
+# No methylation clock, cell-state inference, rejuvenation, cancer, or clinical prediction.
+basehub simulate-epigenetic-dynamics --scenario examples/epigenetic_dynamics_demo.json
+
 # Multiplexed Graft Yield & Cas9 DSB Translocation Comparator (e.g., B2M + CIITA + TRAC hypoimmune KO)
 basehub simulate-multiplex --loci 3 --efficiency 0.8 0.75 0.7 --purity 0.9 --confidence 0.95
 

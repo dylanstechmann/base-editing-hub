@@ -553,3 +553,63 @@ pages, so they no longer rest on indirect public-map cross-checks.
   every scenario emitted 31 samples. Clone, role, and aggregate comparison
   metrics exposed the same three-field structure. A third invocation refused
   `--out` overwrite with exit 2 and preserved the original bytes.
+
+## 2026-12-15 wave 12: epigenetic-state sensitivity simulator (agent-run)
+
+- Added pure-stdlib `src/baseevidence/epigenetic_dynamics.py` with input schema
+  `baseevidence-epigenetic-dynamics-input/1`, output schema
+  `baseevidence-epigenetic-dynamics-simulation/1`, and the offline, CLI-only
+  `basehub simulate-epigenetic-dynamics --scenario <JSON>` command with
+  append-only `--out`. Six generic independent normalized state kinds remain
+  separate; no youth/rejuvenation aggregate or surrogate-as-function inference
+  is emitted.
+- Implemented exact exponential relaxation and exact per-interval AUC for
+  baseline drift, multiplicative environmental exposures, additive overlapping
+  intervention rates, rate-weighted targets, maintenance pulses, and withdrawal.
+  Complete per-state window mappings are required. Overlapping exposure
+  setpoints must be identical; zero multipliers disable drift but not
+  interventions, and zero intervention rates leave targets inert. Normalized
+  equilibrium weights, `expm1`, finite-result guards, and strict JSON prevent
+  non-finite output under extreme finite rates.
+- Every scenario has identical ordered state definitions. Reports include active
+  window IDs, per-state cumulative AUC, initial/final/min/max and raw deltas,
+  integrated/time-averaged values, baseline-adjusted final/min/max/AUC deltas,
+  and per-pulse raw state-shift retention. Raw retention is explicitly not
+  causal efficacy and is distinct from baseline-adjusted AUC; zero denominators
+  are null, and subnormal ratio overflow is null with an explicit status.
+- Added `examples/epigenetic_dynamics_demo.json` with natural drift, one pulse
+  plus withdrawal, the same pulse plus adverse exposure, and three maintenance
+  pulses across chromatin, lineage, heterochromatin, repeat, and surrogate axes.
+  The lineage target is a deliberate tradeoff. `docs/EPIGENETIC_DYNAMICS.md`
+  documents equations, exact AUC, overlap/alignment, command, raw-retention
+  semantics, `crisproff-nunez-2021` as motivation only, and all four regen
+  evidence pillars. README, Regime C, and `docs/CLONAL_DYNAMICS.md` cross-link
+  the separate composable models without changing clonal code or results.
+- Verification: 31 targeted tests pass; full `ruff check src tests` passes;
+  full unittest discovery and `python3 -B scripts/verify_hub.py` pass with 565
+  tests, 20 receipts, 13 modality records, two vectors, and
+  `web_bundle_status: ok`. Tests cover analytical values/AUC, withdrawal,
+  overlaps, exposure rules, extreme rates, independent axes, raw retention,
+  repeated pulses, comparisons, validation/caps, deterministic strict JSON,
+  CLI/append-only behavior, and fine-versus-coarse aligned grids.
+- External demo runs were byte-identical: 155,407-byte reports with SHA-256
+  `d9d9ce97edf6bb5d960a4347c5cc0e073cbc9e8a639b10f224bae54969ffe30c`.
+  Each of four scenarios emitted 25 samples; there were three baseline
+  comparisons and 25 post-withdrawal records total (5 single pulse, 5 adverse
+  exposure, 15 maintenance). A third invocation refused existing `--out` with
+  exit 2 and preserved that digest.
+- Synthetic single-pulse final values at year 24 were chromatin
+  `0.4718547347683886`, lineage `0.5133662856705824`, heterochromatin
+  `0.7857322325167967`, repeat `0.2729187757017089`, and surrogate
+  `0.6777669628378898`; corresponding raw retention fractions were
+  `0.6773742503307482`, `0.9808096872543105`, `0.5782850811198353`,
+  `0.0013983037492410876`, and `0.9221255930311257`. Repeated maintenance ended
+  at chromatin `0.3670146322263078`, lineage `0.42835923444594515`,
+  heterochromatin `0.8555144431069533`, repeat `0.18638220298737188`, and
+  surrogate `0.7685688797720294`. These are scenario arithmetic results, not
+  biological effect estimates.
+- No pinned studies, outcomes, plant records, receipts, clonal behavior,
+  versions, releases, origin/main, or sibling repositories changed. The model
+  supplies no donor, necropsy, chromatin, lineage, teratoma/dysplasia/tumor,
+  post-withdrawal physiological-function, functional-durability, or clinical
+  denominator or claim.

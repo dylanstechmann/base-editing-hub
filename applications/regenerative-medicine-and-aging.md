@@ -28,6 +28,7 @@ Aging involves widespread epigenetic drift, transcriptional noise, and senescent
 - **dCas9-based CRISPRa / CRISPRi** can transiently activate youthful transcriptional modules (e.g., partial reprogramming factors such as `OCT4`/`SOX2`/`KLF4` without permanent viral integration) or repress pro-inflammatory senescence/SASP drivers.
 - Directly pairs with `regen-workbench`'s virtual-cell perturbation adapters (`CellGemma`, `Arc State`, `Tahoe-x1`, `C2S-Scale`) and `geroscience-compound-atlas` hallmark mappings (`genomic_instability`, `epigenetic_alterations`, `cellular_senescence`).
 - Note that `base-editing-hub`'s `perturbation-request-pack` already exports bounded dry-run fixtures anchored to the 10 audited monogenic target symbols in `data/studies.json` (`PCSK9`, `HBG1`, `HBG2`, `COL7A1`, `KCNJ13`, `LMNA`, `HPD`, `PIK3CD`, `TRBC1`, `TRBC2`).
+- **Abstract persistence sensitivity only:** `basehub simulate-epigenetic-dynamics --scenario examples/epigenetic_dynamics_demo.json` compares independent normalized chromatin, lineage, heterochromatin, repeat, and surrogate scalars under hypothetical drift, exposures, intervention pulses, maintenance, and withdrawal. It uses exact relaxation and AUC, and reports raw state-shift retention separately from baseline-adjusted AUC deltas. It is not a methylation clock, cell-state simulator, rejuvenation predictor, cancer model, or clinical tool; surrogate axes are not functional benefit. It supplies none of the regen desk's chromatin/heterochromatin, somatic-lineage, donor/necropsy/teratoma/dysplasia/tumor, or post-withdrawal physiological-function denominators. See [`../docs/EPIGENETIC_DYNAMICS.md`](../docs/EPIGENETIC_DYNAMICS.md) and the stable [four-pillar evidence report](https://github.com/dylanstechmann/regen-workbench/blob/main/studies/epigenetic-chromatin-safety-denominators-2026-12-02/REPORT.md).
 
 ### Regime D — Why "Whole-Genome DNA Backup & Write-Back" Fails With In Vivo Base Editing
 Connects directly to `bioprinting-workbench`'s [`GENOME_RESTORE.md`](https://github.com/dylanstechmann/bioprinting-workbench/blob/main/docs/GENOME_RESTORE.md) and [`../reference/correction-scope.md`](../reference/correction-scope.md):
@@ -57,4 +58,5 @@ basehub analyze-prime --locus cftr-f508del-prime --epeg-motif tevopreQ1
 basehub analyze-rna-adar --locus idua-w402x-adar --shield-bystanders
 basehub simulate-multiplex --loci 3 --efficiency 0.75 --purity 0.9 --confidence 0.95
 basehub simulate-clonal-dynamics --scenario examples/clonal_dynamics_demo.json
+basehub simulate-epigenetic-dynamics --scenario examples/epigenetic_dynamics_demo.json
 ```
