@@ -91,9 +91,10 @@ The objective is the uniform, unweighted sum of squared residuals between
 observations and this exact prediction. There is no measurement-error model,
 weight-derived significance claim, p-value, confidence interval, posterior, or
 causal estimand. RMSE, maximum absolute residual, SSE, observed range, and
-`r * final_elapsed_time` are descriptive diagnostics. If that final product
-overflows a finite float, the report uses `null` with `overflow` status and
-marks adequacy false rather than emitting JSON Infinity.
+`r * final_elapsed_time` are descriptive diagnostics. If relative RMSE or that
+final product overflows a finite float, the corresponding report value is
+`null` with `overflow` status and adequacy is conservatively false rather than
+emitting JSON Infinity.
 
 For a candidate rate, define:
 
@@ -114,12 +115,14 @@ bounds, local-refinement termination, and iteration limits are reported.
 ## Insufficient data and identifiability fail closed
 
 A series returns `insufficient_data` with null parameters and residuals when it
-has fewer than four observations. Constant, two-level, plateau-like, and
-single-informative-point records return `not_identifiable` rather than
-inventing `T` and `r`. In particular, repeated reference values plus one
-informative endpoint can have an exact zero-residual alias but still cannot
-identify both parameters. Zero RMSE is therefore never treated as proof of
-identifiability.
+has fewer than four observations. Pre-fit degenerate constant, two-level, and
+single-informative-point records return `not_identifiable` with null parameters
+rather than inventing `T` and `r`. In particular, repeated reference values
+plus one informative endpoint can have an exact zero-residual alias but still
+cannot identify both parameters. Post-fit plateau-like records may retain
+`exploratory_fit` parameters, but they are explicitly inadequate and
+`limited_identifiability_or_fit_quality`, never biological validation. Zero RMSE
+is therefore never treated as proof of identifiability.
 
 Other series may yield an `exploratory_fit` with explicit limitations. The
 `adequate_for_research_parameterization` flag is true only when all of these
@@ -199,13 +202,20 @@ The schema and independent gates cover:
    gate, this requires a prespecified endpoint, exposure and post-withdrawal
    duration, at least two post-withdrawal measurements per independent unit,
    initial/final denominators, attrition and rebound counts, at least two
-   biological units, and a matched comparator.
+   biological units, and a matched comparator. Attrition cannot exceed the
+   initial denominator, rebound cannot exceed the final denominator, and final
+   denominator plus attrition cannot exceed the initial declared cohort.
 6. **Provenance and method limitations.** Nonempty limitations are mandatory;
    each evidence entry also carries its own limitations and provenance.
 
 Evidence gates output `not_assessed`, `insufficient`, `synthetic_only`, or
 `measured_complete_for_research_parameterization`, plus a boolean and blocking
-reasons. Synthetic inputs can never satisfy an empirical gate. A complete gate
+reasons. Missing and weak evidence preserve `not_assessed` and `insufficient`
+first; `synthetic_only` applies only to otherwise-sufficient evidence blocked
+by synthetic provenance. A synthetic dataset root **or any synthetic calibrated
+axis** forces every empirical research-parameterization gate false with an
+explicit reason, even when the ledger itself is complete and measured. The demo
+therefore remains `not_assessed` for all five empirical gates. A complete gate
 means only that declared research evidence fields and denominators are present
 and internally consistent; it does not mean that the underlying result is
 safe, beneficial, independent, or clinically persuasive.

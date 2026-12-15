@@ -730,7 +730,9 @@ def _fit_relaxation(series: Mapping[str, Any], bounds: Mapping[str, float]) -> d
     ]
     rmse = math.sqrt(sse / observed_n)
     max_abs_residual = max(abs(residual) for residual in residuals)
-    relative_rmse = rmse / observed_range
+    relative_rmse_value = rmse / observed_range
+    relative_rmse_is_finite = math.isfinite(relative_rmse_value)
+    relative_rmse = relative_rmse_value if relative_rmse_is_finite else None
     relaxation_span_value = rate * elapsed[-1]
     relaxation_span_is_finite = math.isfinite(relaxation_span_value)
     relaxation_span = relaxation_span_value if relaxation_span_is_finite else None
@@ -767,7 +769,11 @@ def _fit_relaxation(series: Mapping[str, Any], bounds: Mapping[str, float]) -> d
         quality_limitations.append("Target is at or numerically adjacent to a declared bound; target and rate can be poorly separated.")
     if rmse > ADEQUATE_MAX_RMSE:
         quality_limitations.append(f"RMSE exceeds the descriptive adequacy threshold {ADEQUATE_MAX_RMSE} normalized-state units.")
-    if relative_rmse > ADEQUATE_MAX_RELATIVE_RMSE:
+    if not relative_rmse_is_finite:
+        quality_limitations.append(
+            "Relative RMSE overflowed a finite float and is reported as null; adequacy is conservatively false."
+        )
+    elif relative_rmse_value > ADEQUATE_MAX_RELATIVE_RMSE:
         quality_limitations.append(f"RMSE exceeds {ADEQUATE_MAX_RELATIVE_RMSE} of the observed range.")
     if max_abs_residual > max(ADEQUATE_MAX_RMSE, ADEQUATE_MAX_RELATIVE_RMSE * observed_range):
         quality_limitations.append("Maximum absolute residual indicates localized or structured model mismatch despite the aggregate RMSE.")
@@ -824,6 +830,7 @@ def _fit_relaxation(series: Mapping[str, Any], bounds: Mapping[str, float]) -> d
             "rmse_unit": "normalized_fraction",
             "max_abs_residual": max_abs_residual,
             "relative_rmse_to_observed_range": relative_rmse,
+            "relative_rmse_status": "defined" if relative_rmse_is_finite else "overflow",
             "observed_range": observed_range,
             "rate_times_final_elapsed_time": relaxation_span,
             "rate_times_final_elapsed_time_status": "defined" if relaxation_span_is_finite else "overflow",
@@ -944,10 +951,16 @@ def _axis_report(axis: Mapping[str, Any], fits: Sequence[Mapping[str, Any]]) -> 
     }
 
 
-def _base_gate(entry: Mapping[str, Any], name: str) -> tuple[dict[str, Any], list[str]]:
+def _base_gate(
+    entry: Mapping[str, Any], name: str, synthetic_dataset_or_axis: bool
+) -> tuple[dict[str, Any], list[str]]:
     provenance = entry["provenance"]
     status = entry["status"]
     reasons: list[str] = []
+    if synthetic_dataset_or_axis:
+        reasons.append(
+            "Dataset root or at least one calibrated axis is synthetic; every empirical research-parameterization evidence gate must remain false."
+        )
     if provenance["record_kind"] != "measured":
         reasons.append(f"{name} provenance is synthetic, not a direct measured biological record.")
     if status == "not_assessed":
@@ -956,10 +969,10 @@ def _base_gate(entry: Mapping[str, Any], name: str) -> tuple[dict[str, Any], lis
         reasons.append(f"{name} is declared insufficient; present but weak evidence is not a pass.")
     elif status != "sufficient_for_research_parameterization":
         reasons.append(f"{name} does not declare sufficient research evidence.")
-    if provenance["record_kind"] == "synthetic":
-        evidence_status = "synthetic_only"
-    elif status in ("not_assessed", "insufficient"):
+    if status in ("not_assessed", "insufficient"):
         evidence_status = status
+    elif synthetic_dataset_or_axis or provenance["record_kind"] == "synthetic":
+        evidence_status = "synthetic_only"
     else:
         evidence_status = "insufficient"
     gate = {
@@ -990,7 +1003,7 @@ def _nonnegative(value: Any) -> bool:
     return value is not None and value >= 0
 
 
-def _evidence_gates(ledger: Mapping[str, Any]) -> dict[str, Any]:
+def _evidence_gates(ledger: Mapping[str, Any], synthetic_dataset_or_axis: bool) -> dict[str, Any]:
     gates: dict[str, Any] = {}
     chromatin_gate, chromatin_reasons = _base_gate(
         {
@@ -1006,6 +1019,7 @@ def _evidence_gates(ledger: Mapping[str, Any]) -> dict[str, Any]:
             },
         },
         "measured longitudinal chromatin for every calibrated axis",
+        synthetic_dataset_or_axis,
     )
     for entry in ledger["chromatin_longitudinal"]:
         axis_id = entry["axis_id"]
@@ -1020,7 +1034,7 @@ def _evidence_gates(ledger: Mapping[str, Any]) -> dict[str, Any]:
     gates["measured_longitudinal_chromatin"] = _finish_gate(chromatin_gate, chromatin_reasons)
 
     lineage = ledger["lineage_identity"]
-    lineage_gate, lineage_reasons = _base_gate(lineage, "lineage identity fidelity")
+    lineage_gate, lineage_reasons = _base_gate(lineage, "lineage identity fidelity", synthetic_dataset_or_axis)
     if not _at_least_two(lineage["independent_donor_count"]):
         lineage_reasons.append("Lineage evidence lacks at least two independent donors.")
     for initial, retained in (
@@ -1034,7 +1048,7 @@ def _evidence_gates(ledger: Mapping[str, Any]) -> dict[str, Any]:
     gates["lineage_identity_fidelity"] = _finish_gate(lineage_gate, lineage_reasons)
 
     oncogenic = ledger["oncogenic_safety"]
-    oncogenic_gate, oncogenic_reasons = _base_gate(oncogenic, "oncogenic safety evidence")
+    oncogenic_gate, oncogenic_reasons = _base_gate(oncogenic, "oncogenic safety evidence", synthetic_dataset_or_axis)
     if not _at_least_two(oncogenic["independent_biological_unit_count"]):
         oncogenic_reasons.append("Oncogenic evidence lacks at least two independent biological units.")
     if not _positive(oncogenic["exposure_duration_time_units"]):
@@ -1072,7 +1086,7 @@ def _evidence_gates(ledger: Mapping[str, Any]) -> dict[str, Any]:
     gates["oncogenic_safety_evidence"] = _finish_gate(oncogenic_gate, oncogenic_reasons)
 
     function = ledger["tissue_function"]
-    function_gate, function_reasons = _base_gate(function, "tissue function evidence")
+    function_gate, function_reasons = _base_gate(function, "tissue function evidence", synthetic_dataset_or_axis)
     if not function["endpoint_prespecified"]:
         function_reasons.append("The tissue-function endpoint was not declared prespecified.")
     if not _at_least_two(function["independent_biological_unit_count"]):
@@ -1092,7 +1106,9 @@ def _evidence_gates(ledger: Mapping[str, Any]) -> dict[str, Any]:
     gates["tissue_function_evidence"] = _finish_gate(function_gate, function_reasons)
 
     durability = ledger["post_withdrawal_durability"]
-    durability_gate, durability_reasons = _base_gate(durability, "post-withdrawal functional durability")
+    durability_gate, durability_reasons = _base_gate(
+        durability, "post-withdrawal functional durability", synthetic_dataset_or_axis
+    )
     if not durability["endpoint_prespecified"]:
         durability_reasons.append("The durability endpoint was not declared prespecified.")
     if not _at_least_two(durability["independent_biological_unit_count"]):
@@ -1113,6 +1129,23 @@ def _evidence_gates(ledger: Mapping[str, Any]) -> dict[str, Any]:
             durability_reasons.append(f"Durability {count_field} and {denominator_field} are incomplete or inconsistent.")
     if not _nonnegative(durability["attrition_count"]) or not _nonnegative(durability["rebound_count"]):
         durability_reasons.append("Durability attrition and rebound counts are not declared.")
+    attrition_count = durability["attrition_count"]
+    rebound_count = durability["rebound_count"]
+    initial_denominator = durability["initial_denominator"]
+    final_denominator = durability["final_denominator"]
+    if attrition_count is not None and initial_denominator is not None and attrition_count > initial_denominator:
+        durability_reasons.append("Durability attrition_count exceeds initial_denominator.")
+    if rebound_count is not None and final_denominator is not None and rebound_count > final_denominator:
+        durability_reasons.append("Durability rebound_count exceeds final_denominator.")
+    if (
+        attrition_count is not None
+        and initial_denominator is not None
+        and final_denominator is not None
+        and final_denominator + attrition_count > initial_denominator
+    ):
+        durability_reasons.append(
+            "Durability final_denominator plus attrition_count exceeds initial_denominator; declared cohort accounting is inconsistent."
+        )
     if durability["comparator_status"] != "declared":
         durability_reasons.append("Durability evidence lacks a declared matched comparator.")
     gates["post_withdrawal_functional_durability"] = _finish_gate(durability_gate, durability_reasons)
@@ -1156,6 +1189,9 @@ def calibrate_epigenetic_dynamics_input(document: Mapping[str, Any]) -> dict[str
     axes = _validate_axes(document["axes"], dataset_provenance)
     series = _validate_series(document["series"], axes)
     ledger = _validate_evidence_ledger(document["evidence_ledger"], axes)
+    synthetic_provenance = dataset_provenance["record_kind"] == "synthetic" or any(
+        axis["provenance"]["record_kind"] == "synthetic" for axis in axes
+    )
 
     axis_reports: list[dict[str, Any]] = []
     for axis in axes:
@@ -1164,13 +1200,10 @@ def calibrate_epigenetic_dynamics_input(document: Mapping[str, Any]) -> dict[str
             raise ValueError(f"declared axis has no longitudinal series: {axis['axis_id']}")
         fits = [_fit_relaxation(item, bounds) for item in axis_series]
         axis_reports.append(_axis_report(axis, fits))
-    evidence_gates = _evidence_gates(ledger)
+    evidence_gates = _evidence_gates(ledger, synthetic_provenance)
     claim_gates = _biological_claim_gates()
     total_observations = sum(len(item["observations"]) for item in series)
     fitted_series_count = sum(axis["fitted_series_count"] for axis in axis_reports)
-    synthetic_provenance = dataset_provenance["record_kind"] == "synthetic" or any(
-        axis["provenance"]["record_kind"] == "synthetic" for axis in axes
-    )
     if synthetic_provenance:
         parameterization_status = "synthetic_only"
     elif fitted_series_count == 0:

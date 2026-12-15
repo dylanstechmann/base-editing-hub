@@ -697,3 +697,25 @@ pages, so they no longer rest on indirect public-map cross-checks.
   digest. Inspection confirmed synthetic exact recovery only, two independent
   donor labels rather than 24 donor claims, and every biological/clinical gate
   blocked. No real or external observational record was created or fetched.
+
+## 2026-12-15 wave 13 calibration independent-review fixes
+
+- Closed the synthetic provenance gate bypass: root or any synthetic axis now
+  forces every empirical research-parameterization gate false, including an
+  otherwise-complete measured ledger. Missing/weak statuses retain
+  `not_assessed`/`insufficient` precedence; `synthetic_only` applies only to
+  otherwise-sufficient evidence blocked by synthetic provenance.
+- Relative RMSE overflow now serializes as `null` with `overflow` status and
+  conservative inadequacy. Durability rejects attrition above the initial
+  denominator, rebound above the final denominator, and final denominator plus
+  attrition above the initial cohort with separate precise reasons. Plateau
+  documentation now distinguishes pre-fit null-parameter degeneracy from
+  post-fit limited exploratory parameters.
+- Review verification: 32 focused calibration tests and 602 full-suite tests
+  pass; Ruff and `python3 -B scripts/verify_hub.py` pass with 20 receipts, 13
+  modality records, two vectors, and `web_bundle_status: ok`. Fresh external
+  reports were byte-identical strict finite JSON, 42,486 bytes with SHA-256
+  `94bd31967fdf8965cad04e39b8f8e2526574632b0ad33c08f954e257d85cd6a1`.
+  No-clobber preserved that digest. All five demo evidence statuses are
+  `not_assessed`, every empirical gate is false, and biological/clinical claims
+  remain blocked. No checkpoint tag, push, or `origin/main` change was made.

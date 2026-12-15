@@ -51,6 +51,101 @@ def exact_observations(times, x0, target, rate):
     return [{"time": time, "value": target + (x0 - target) * math.exp(-rate * time)} for time in times]
 
 
+def complete_measured_ledger_only(document):
+    """Complete ledger fields for gate-logic tests; no real measured record is implied."""
+    ledger = document["evidence_ledger"]
+
+    def measured_metadata(entry):
+        entry["status"] = "sufficient_for_research_parameterization"
+        entry["provenance"]["record_kind"] = "measured"
+        entry["provenance"]["source_description"] = (
+            "TEST-ONLY synthetic ledger-completion metadata; no real measured biological record or observational data."
+        )
+        entry["provenance"]["assay"] = "test_only_declared_assay_not_a_real_measurement"
+        if "comparator_status" in entry:
+            entry["comparator_status"] = "declared"
+            entry["comparator_description"] = "TEST-ONLY declared comparator metadata; no real experiment or control exists."
+        entry["limitations"] = "TEST-ONLY schema completion for adversarial gate tests; no biological evidence is asserted."
+
+    for entry in ledger["chromatin_longitudinal"]:
+        measured_metadata(entry)
+        entry["independent_donor_count"] = 2
+        entry["minimum_longitudinal_timepoints_per_donor"] = 2
+        entry["initial_denominator"] = 2
+        entry["final_denominator"] = 2
+
+    lineage = ledger["lineage_identity"]
+    measured_metadata(lineage)
+    lineage.update({
+        "independent_donor_count": 2,
+        "initial_identity_cells": 2,
+        "initial_identity_denominator": 2,
+        "retained_identity_cells": 2,
+        "retained_identity_denominator": 2,
+    })
+
+    oncogenic = ledger["oncogenic_safety"]
+    measured_metadata(oncogenic)
+    oncogenic.update({
+        "unit_kind": "animals",
+        "exposure_duration_time_units": 1,
+        "follow_up_duration_time_units": 1,
+        "independent_biological_unit_count": 2,
+        "initial_denominator": 2,
+        "final_denominator": 2,
+        "initial_neoplasia_count": 0,
+        "initial_teratoma_count": 0,
+        "initial_dysplasia_count": 0,
+        "initial_tumor_count": 0,
+        "final_neoplasia_count": 0,
+        "final_teratoma_count": 0,
+        "final_dysplasia_count": 0,
+        "final_tumor_count": 0,
+    })
+    oncogenic["animal_accounting"].update({
+        "enrolled": 2,
+        "dosed": 2,
+        "surviving": 2,
+        "early_deaths": 0,
+        "necropsied": 2,
+        "excluded": 0,
+    })
+
+    function = ledger["tissue_function"]
+    measured_metadata(function)
+    function.update({
+        "endpoint_prespecified": True,
+        "exposure_duration_time_units": 1,
+        "independent_biological_unit_count": 2,
+        "initial_functional_unit_count": 2,
+        "initial_denominator": 2,
+        "final_functional_unit_count": 2,
+        "final_denominator": 2,
+    })
+
+    durability = ledger["post_withdrawal_durability"]
+    measured_metadata(durability)
+    durability.update({
+        "endpoint_prespecified": True,
+        "exposure_duration_time_units": 1,
+        "post_withdrawal_duration_time_units": 1,
+        "independent_biological_unit_count": 2,
+        "minimum_post_withdrawal_measurements_per_unit": 2,
+        "initial_functional_unit_count": 2,
+        "initial_denominator": 2,
+        "final_functional_unit_count": 2,
+        "final_denominator": 2,
+        "attrition_count": 0,
+        "rebound_count": 0,
+    })
+    return document
+
+
+def durability_gate_reasons(document):
+    report = calibrate_epigenetic_dynamics_input(document)
+    return report["evidence_gates"]["post_withdrawal_functional_durability"]["blocking_reasons"]
+
+
 class EpigeneticCalibrationChecks(unittest.TestCase):
     def test_demo_recovers_irregular_multidonor_parameters_and_spread(self):
         report = calibrate_epigenetic_dynamics_input(make_input())
@@ -176,6 +271,34 @@ class EpigeneticCalibrationChecks(unittest.TestCase):
         self.assertNotIn(b"Infinity", encoded)
         self.assertNotIn(b"NaN", encoded)
 
+    def test_relative_rmse_overflow_is_null_and_strict_json(self):
+        document = one_series_document()
+        replace_observations(
+            document,
+            [
+                {"time": 0, "value": 0.0},
+                {"time": 1, "value": 5e-324},
+                {"time": 2, "value": 1e-323},
+                {"time": 3, "value": 1.5e-323},
+            ],
+        )
+        document["parameter_bounds"].update({
+            "target_min": 0.9,
+            "target_max": 1.0,
+            "min_rate_per_time_unit": 1e-12,
+            "max_rate_per_time_unit": 1e-6,
+        })
+        report = calibrate_epigenetic_dynamics_input(document)
+        fit = report["axes"][0]["series_fits"][0]
+        self.assertIsNone(fit["residual_summary"]["relative_rmse_to_observed_range"])
+        self.assertEqual(fit["residual_summary"]["relative_rmse_status"], "overflow")
+        self.assertFalse(fit["adequate_for_research_parameterization"])
+        self.assertTrue(any("Relative RMSE overflowed" in item for item in fit["limitations"]))
+        encoded = encode_epigenetic_calibration(report)
+        self.assertNotIn(b"Infinity", encoded)
+        self.assertNotIn(b"NaN", encoded)
+        self.assertEqual(json.loads(encoded), report)
+
     def test_monotone_wrong_model_residuals_block_adequacy(self):
         document = one_series_document()
         times = [0, 0.4, 1.3, 2.9, 5.7, 10]
@@ -232,6 +355,48 @@ class EpigeneticCalibrationChecks(unittest.TestCase):
         self.assertEqual(report["input_summary"]["declared_independent_donor_count"], 2)
         self.assertNotEqual(report["input_summary"]["declared_independent_donor_count"], 30)
 
+    def test_synthetic_root_blocks_otherwise_complete_measured_ledger_gates(self):
+        document = complete_measured_ledger_only(make_input())
+        report = calibrate_epigenetic_dynamics_input(document)
+        self.assertEqual(report["parameterization_status"], "synthetic_only")
+        self.assertFalse(report["biologically_calibrated"])
+        for gate in report["evidence_gates"].values():
+            self.assertEqual(gate["evidence_status"], "synthetic_only")
+            self.assertFalse(gate["gate_passed_for_research_parameterization"])
+            self.assertEqual(len(gate["blocking_reasons"]), 1)
+            self.assertTrue(any("Dataset root or at least one calibrated axis is synthetic" in reason for reason in gate["blocking_reasons"]))
+
+    def test_one_synthetic_axis_blocks_every_otherwise_complete_measured_gate(self):
+        document = complete_measured_ledger_only(make_input())
+        document["dataset_id"] = "SYNTHETIC-TEST-ONLY-one-axis-provenance-permutation"
+        document["provenance"]["record_kind"] = "measured"
+        document["provenance"]["source_description"] = (
+            "TEST-ONLY provenance permutation for gate isolation; all observations are synthetic and no real measured record exists."
+        )
+        document["axes"][0]["provenance"]["record_kind"] = "measured"
+        document["axes"][0]["provenance"]["source_description"] = (
+            "TEST-ONLY measured metadata permutation; observations remain synthetic software fixtures."
+        )
+        report = calibrate_epigenetic_dynamics_input(document)
+        self.assertEqual(report["parameterization_status"], "synthetic_only")
+        for gate in report["evidence_gates"].values():
+            self.assertEqual(gate["evidence_status"], "synthetic_only")
+            self.assertFalse(gate["gate_passed_for_research_parameterization"])
+            self.assertEqual(len(gate["blocking_reasons"]), 1)
+            self.assertTrue(any("Dataset root or at least one calibrated axis is synthetic" in reason for reason in gate["blocking_reasons"]))
+
+    def test_synthetic_plus_insufficient_preserves_insufficient_status(self):
+        document = complete_measured_ledger_only(make_input())
+        for entry in document["evidence_ledger"]["chromatin_longitudinal"]:
+            entry["status"] = "insufficient"
+        for name in ("lineage_identity", "oncogenic_safety", "tissue_function", "post_withdrawal_durability"):
+            document["evidence_ledger"][name]["status"] = "insufficient"
+        report = calibrate_epigenetic_dynamics_input(document)
+        for gate in report["evidence_gates"].values():
+            self.assertEqual(gate["evidence_status"], "insufficient")
+            self.assertFalse(gate["gate_passed_for_research_parameterization"])
+            self.assertTrue(any("declared insufficient" in reason for reason in gate["blocking_reasons"]))
+
     def test_synthetic_provenance_never_promotes_fit_to_biology_or_readiness(self):
         document = make_input()
         for entry in document["evidence_ledger"]["chromatin_longitudinal"]:
@@ -262,6 +427,7 @@ class EpigeneticCalibrationChecks(unittest.TestCase):
         }
         self.assertEqual(set(report["evidence_gates"]), expected)
         for gate in report["evidence_gates"].values():
+            self.assertEqual(gate["evidence_status"], "not_assessed")
             self.assertFalse(gate["gate_passed_for_research_parameterization"])
             self.assertTrue(gate["blocking_reasons"])
         ledger = report["evidence_ledger"]
@@ -273,6 +439,30 @@ class EpigeneticCalibrationChecks(unittest.TestCase):
         self.assertIn("at least two post-withdrawal measurements", durability_reasons)
         oncogenic_reasons = " ".join(report["evidence_gates"]["oncogenic_safety_evidence"]["blocking_reasons"])
         self.assertIn("accounting is incomplete", oncogenic_reasons)
+
+    def test_durability_attrition_cannot_exceed_initial_denominator(self):
+        document = complete_measured_ledger_only(one_series_document())
+        document["evidence_ledger"]["post_withdrawal_durability"]["attrition_count"] = 3
+        reasons = durability_gate_reasons(document)
+        self.assertIn("Durability attrition_count exceeds initial_denominator.", reasons)
+
+    def test_durability_rebound_cannot_exceed_final_denominator(self):
+        document = complete_measured_ledger_only(one_series_document())
+        document["evidence_ledger"]["post_withdrawal_durability"]["rebound_count"] = 4
+        reasons = durability_gate_reasons(document)
+        self.assertIn("Durability rebound_count exceeds final_denominator.", reasons)
+
+    def test_durability_final_plus_attrition_cannot_exceed_initial_cohort(self):
+        document = complete_measured_ledger_only(one_series_document())
+        durability = document["evidence_ledger"]["post_withdrawal_durability"]
+        durability["initial_denominator"] = 4
+        durability["attrition_count"] = 3
+        reasons = durability_gate_reasons(document)
+        self.assertNotIn("Durability attrition_count exceeds initial_denominator.", reasons)
+        self.assertIn(
+            "Durability final_denominator plus attrition_count exceeds initial_denominator; declared cohort accounting is inconsistent.",
+            reasons,
+        )
 
     def test_deterministic_strict_json_and_no_statistical_overclaims(self):
         first = calibrate_epigenetic_dynamics_input(make_input())
