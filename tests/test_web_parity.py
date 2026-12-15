@@ -50,7 +50,7 @@ const req = JSON.parse(await new Promise((resolve) => {{
 }}));
 const out = {{}};
 for (const [k, task] of Object.entries(req)) {{
-  out[k] = eng[task.fn](task.args);
+  out[k] = task.spread ? eng[task.fn](...task.spread) : eng[task.fn](task.args);
 }}
 process.stdout.write(JSON.stringify(out));
 """
@@ -191,10 +191,66 @@ process.stdout.write(JSON.stringify(out));
         tasks["site:aybe_zero"] = {"fn": "analyzeSite", "args": {"sequence": "AAAAAAAAAAAAAAAAAAAA", "position": 10, "alt": "C", "editors": ["spcas9_aybe_v3"]}}
         py_results["site:aybe_zero"] = analyze_site("AAAAAAAAAAAAAAAAAAAA", position=10, alt="C", editors=["spcas9_aybe_v3"])
 
-        for key, sequence in (("thermo:dna", "GCGCAATGCG"), ("thermo:rna", "GCGCAATGCG")):
-            polymer = "dna_dna" if key == "thermo:dna" else "rna_dna"
+        aybe_ngg_seq = "TTTTCTCTGGAGTCTCTCTCTGTC" + "TGG" + "TTTT"
+        tasks["site:aybe_ngg"] = {"fn": "analyzeSite", "args": {"sequence": aybe_ngg_seq, "position": 11, "alt": "C", "editors": ["spcas9_aybe_v3", "spg_aybe_v3"]}}
+        py_results["site:aybe_ngg"] = analyze_site(aybe_ngg_seq, position=11, alt="C", editors=["spcas9_aybe_v3", "spg_aybe_v3"])
+
+        for key, sequence, polymer in (
+            ("thermo:dna", "GCGCAATGCG", "dna_dna"),
+            ("thermo:rna", "GCGCAATGCG", "rna_dna"),
+            ("thermo:rna_t13", "T" * 13, "rna_dna"),
+            ("thermo:rna_a13", "A" * 13, "rna_dna"),
+            ("thermo:rna_ct6", "CTCTCTCTCTCT", "rna_dna"),
+        ):
             tasks[key] = {"fn": "calculateDuplexTmC", "args": {"sequence": sequence, "polymer": polymer}}
             py_results[key] = calculate_duplex_tm_c(sequence, polymer=polymer)
+
+        from baseevidence.thermo import (
+            assess_oligo,
+            best_duplex_alignment,
+            best_hairpin,
+            best_three_prime_cross_dimer,
+        )
+        tasks["thermo:hairpin"] = {"fn": "bestHairpin", "args": "GCGCAAAAGCGC"}
+        py_results["thermo:hairpin"] = best_hairpin("GCGCAAAAGCGC")
+        tasks["thermo:hairpin_tri_gc"] = {"fn": "bestHairpin", "args": "GCGAAACGC"}
+        py_results["thermo:hairpin_tri_gc"] = best_hairpin("GCGAAACGC")
+        tasks["thermo:hairpin_tri_at"] = {"fn": "bestHairpin", "args": "GCAAAATGC"}
+        py_results["thermo:hairpin_tri_at"] = best_hairpin("GCAAAATGC")
+        tasks["thermo:hairpin_long"] = {"fn": "bestHairpin", "args": "GCGCG" + "A" * 35 + "CGCGC"}
+        py_results["thermo:hairpin_long"] = best_hairpin("GCGCG" + "A" * 35 + "CGCGC")
+        tasks["thermo:3p_behind_internal"] = {"fn": "bestDuplexAlignment", "spread": ["GGGGGACGTA", "TACGACCCCCTTTT", {"minPaired": 3}]}
+        py_results["thermo:3p_behind_internal"] = best_duplex_alignment("GGGGGACGTA", "TACGACCCCCTTTT", min_paired=3)
+        tasks["thermo:3p_cross_hidden"] = {"fn": "bestThreePrimeCrossDimer", "spread": ["AAAAAAAGGGGCCCCAAAATCGAT", "TTTTTTTGGGGCCCCTTTATCGAT"]}
+        py_results["thermo:3p_cross_hidden"] = best_three_prime_cross_dimer("AAAAAAAGGGGCCCCAAAATCGAT", "TTTTTTTGGGGCCCCTTTATCGAT")
+        tasks["thermo:assess_hidden_cross"] = {"fn": "assessOligo", "spread": ["AAAAAAAGGGGCCCCAAAATCGAT", {"partner": "TTTTTTTGGGGCCCCTTTATCGAT"}]}
+        py_results["thermo:assess_hidden_cross"] = assess_oligo("AAAAAAAGGGGCCCCAAAATCGAT", partner="TTTTTTTGGGGCCCCTTTATCGAT")
+
+        # AYBE demo button locus (b2m-exon1-splice, T->G transversion) must produce canonical NGG + SpG AYBE candidates
+        b2m_loc = next(loc for loc in loci if loc["id"] == "b2m-exon1-splice")
+        tasks["site:aybe_demo_b2m"] = {
+            "fn": "analyzeSite",
+            "args": {
+                "sequence": b2m_loc["starting_sequence"],
+                "position": b2m_loc["position"],
+                "alt": "G",
+                "editors": ["spcas9_aybe_v3", "spg_aybe_v3"],
+                "frame": b2m_loc.get("frame"),
+                "codingStrand": b2m_loc.get("coding_strand", "+"),
+            },
+        }
+        py_results["site:aybe_demo_b2m"] = analyze_site(
+            b2m_loc["starting_sequence"],
+            position=b2m_loc["position"],
+            alt="G",
+            editors=["spcas9_aybe_v3", "spg_aybe_v3"],
+            frame=b2m_loc.get("frame"),
+            coding_strand=b2m_loc.get("coding_strand", "+"),
+        )
+        self.assertEqual(py_results["site:aybe_demo_b2m"]["chemistry"], "AYBE")
+        self.assertGreaterEqual(len(py_results["site:aybe_demo_b2m"]["candidates"]), 2)
+        self.assertEqual(py_results["site:aybe_demo_b2m"]["candidates"][0]["editor"], "spcas9_aybe_v3")
+        self.assertFalse(py_results["site:aybe_demo_b2m"]["aybe_context"]["pam_class_weakness"])
 
         # ADAR, Off-target, Mosaicism parity checks
         adar_seq = "GCCCGGCCGGCCGGCTAGCCGGCCAGCCG"
@@ -210,6 +266,14 @@ process.stdout.write(JSON.stringify(out));
 
         tasks["ot_cfd"] = {"fn": "scanOfftargets", "args": {"protospacer": "GCTCGATGCTGCTGCTGCTG", "references": {"r1": ot_ref}, "pam": "NGG", "maxMismatches": 3, "scoreModel": "both"}}
         py_results["ot_cfd"] = scan_offtargets("GCTCGATGCTGCTGCTGCTG", references={"r1": ot_ref}, pam="NGG", max_mismatches=3, score_model="both")
+
+        ot_non_ngg_ref = "CCCGCTCGATGCTGCTGCTGCTGAATCCCACTCGATGCTGCTGCTGCTGAATCCC"
+        tasks["ot_cfd_nrn"] = {"fn": "scanOfftargets", "args": {"protospacer": "GCTCGATGCTGCTGCTGCTG", "references": {"r1": ot_non_ngg_ref}, "pam": "NRN", "maxMismatches": 2, "scoreModel": "both"}}
+        py_results["ot_cfd_nrn"] = scan_offtargets("GCTCGATGCTGCTGCTGCTG", references={"r1": ot_non_ngg_ref}, pam="NRN", max_mismatches=2, score_model="both")
+
+        ot_distal4_ref = "AAAATGAGATGCTGCTGCTGCTGAGGAAA"
+        tasks["ot_distal4"] = {"fn": "scanOfftargets", "args": {"protospacer": "GCTCGATGCTGCTGCTGCTG", "references": {"r1": ot_distal4_ref}, "pam": "NGG", "maxMismatches": 4, "scoreModel": "both"}}
+        py_results["ot_distal4"] = scan_offtargets("GCTCGATGCTGCTGCTGCTG", references={"r1": ot_distal4_ref}, pam="NGG", max_mismatches=4, score_model="both")
 
         tasks["mos"] = {"fn": "simulateMosaicism", "args": {"deliveryFraction": 0.45, "perAlleleEditProb": 0.65, "bystanderFreeProb": 0.82, "ploidy": 2, "totalCells": 1000}}
         py_results["mos"] = simulate_mosaicism(delivery_fraction=0.45, per_allele_edit_prob=0.65, bystander_free_prob=0.82, ploidy=2, total_cells=1000)
@@ -314,6 +378,7 @@ process.stdout.write(JSON.stringify(out));
                 self.assertEqual(js_res["hits"], py_res["hits"], key)
                 self.assertEqual(js_res["summary"], py_res["summary"], key)
                 self.assertEqual(js_res.get("score_model"), py_res.get("score_model"), key)
+                self.assertEqual(js_res.get("cfd_pam_model"), py_res.get("cfd_pam_model"), key)
             elif key == "batch":
                 self.assertEqual(js_res["summary"], py_res["summary"])
                 self.assertEqual(js_res["results"], py_res["results"])
@@ -375,7 +440,7 @@ const req = JSON.parse(await new Promise((resolve) => {{
 }}));
 const out = {{}};
 for (const [k, task] of Object.entries(req)) {{
-  out[k] = eng[task.fn](task.args);
+  out[k] = task.spread ? eng[task.fn](...task.spread) : eng[task.fn](task.args);
 }}
 process.stdout.write(JSON.stringify(out));
 """
@@ -485,12 +550,14 @@ process.stdout.write(JSON.stringify(out));
         specs = {
             "standard": {"sequence": seq241, "editStart": 120, "editEnd": 121},
             "compact": {"sequence": hbb, "editStart": 60, "editEnd": 61},
+            "strict_false": {"sequence": hbb, "editStart": 60, "editEnd": 61, "compactWindowMode": False},
             "nopair": {"sequence": "A" * 60, "editStart": 30, "editEnd": 31},
         }
         tasks = {k: {"fn": "designAmpliconPrimers", "args": v} for k, v in specs.items()}
         py = {
             "standard": design_amplicon_primers(seq241, edit_start=120, edit_end=121),
             "compact": design_amplicon_primers(hbb, edit_start=60, edit_end=61),
+            "strict_false": design_amplicon_primers(hbb, edit_start=60, edit_end=61, compact_window_mode=False),
             "nopair": design_amplicon_primers("A" * 60, edit_start=30, edit_end=31),
         }
         js = self._run_js(tasks)
@@ -773,6 +840,127 @@ class WebUiStaticChecks(unittest.TestCase):
         for name in ("designGuideOligos", "designAmpliconPrimers", "formatOligoOrderCsv",
                      "validateVectorProfiles", "calculateDuplexTmC"):
             self.assertIn(f"export function {name}", self.engine)
+
+    def test_wave_c_aybe_and_empirical_benchmarks_ui(self):
+        self.assertIn("DNA Base Editing (ABE / CBE / CGBE / AYBE)", self.html)
+        self.assertIn('id="wb-aybe-demo-btn"', self.html)
+        self.assertIn("b2m-exon1-splice", self.app)
+        self.assertIn('id="empirical-benchmarks-section"', self.html)
+        self.assertIn('id="empirical-benchmarks-grid"', self.html)
+        self.assertIn("function renderEmpiricalBenchmarks()", self.app)
+        self.assertIn("bench-card-behive", self.app)
+        self.assertIn("bench-card-hg38", self.app)
+        self.assertIn("bench-card-guideseq", self.app)
+        self.assertIn("bench-card-vectors", self.app)
+        bundle = json.loads(BUNDLE_PATH.read_text(encoding="utf-8"))
+        eb = bundle["empirical_benchmarks"]
+        self.assertIn("behive_window_benchmark", eb)
+        self.assertIn("genome_wide_scan_all", eb)
+        self.assertIn("offtarget_calibration", eb)
+        self.assertIn("vector_verification_status", eb)
+        vec_sizes = {v["addgene_id"]: v["size_bp"] for v in eb["vector_verification_status"]}
+        self.assertEqual(vec_sizes["132777"], 3004)
+        self.assertEqual(vec_sizes["174038"], 3041)
+        self.assertEqual(vec_sizes["62988"], 9200)
+        self.assertEqual(vec_sizes["52961"], 14873)
+        self.assertIsNone(vec_sizes["132775"])
+        self.assertEqual(eb["genome_wide_scan_all"]["counts_by_mismatches"], {"0": 2, "3": 22, "4": 266})
+        self.assertEqual(eb["genome_wide_scan_all"]["seed_intact_4mm_count"], 16)
+        self.assertTrue(eb["offtarget_calibration"]["tsai2015_receipt_verified"])
+        self.assertTrue(eb["offtarget_calibration"]["kleinstiver2015_receipt_verified"])
+
+    def test_behive_five_prime_context_priors_non_empty_and_match_report(self):
+        from baseevidence.web_bundle import _summarize_empirical_benchmarks
+
+        report_path = REPO_ROOT / "results" / "behive-window-benchmark" / "report.json"
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+        report_priors = report["stratified_calibration"]["context_priors_in_window"]
+        self.assertTrue(report_priors)
+
+        bundle = json.loads(BUNDLE_PATH.read_text(encoding="utf-8"))
+        bundle_priors = bundle["empirical_benchmarks"]["behive_window_benchmark"]["five_prime_context_priors"]
+        self.assertTrue(bundle_priors)
+        self.assertEqual([p["subfamily"] for p in bundle_priors], sorted(report_priors))
+
+        by_subfam = {p["subfamily"]: p for p in bundle_priors}
+        for subfam, src in report_priors.items():
+            entry = by_subfam[subfam]
+            stats = src["preferred_vs_other_in_window"]
+            self.assertEqual(entry["preferred_motif"], src["preferred_motif"], subfam)
+            self.assertEqual(entry["preferred_mean"], stats["mean_in_window"], subfam)
+            self.assertEqual(entry["other_mean"], stats["mean_out_of_window"], subfam)
+            self.assertEqual(entry["auc_preferred_vs_other"], stats["auc_in_window"], subfam)
+            expected_dinuc = {
+                motif: {"n": vals["n"], "mean": vals["mean"]}
+                for motif, vals in sorted(src["motifs"].items())
+            }
+            self.assertEqual(entry["by_dinucleotide"], expected_dinuc, subfam)
+
+        # Tab 4 BE-dataHIVE card renders canonical ABE (5'-TA) and CBE (5'-TC) context lift
+        self.assertEqual(by_subfam["ABE_canonical"]["preferred_motif"], "TA")
+        self.assertEqual(by_subfam["CBE_canonical"]["preferred_motif"], "TC")
+        for canonical in ("ABE_canonical", "CBE_canonical"):
+            self.assertIsNotNone(by_subfam[canonical]["preferred_mean"], canonical)
+            self.assertIsNotNone(by_subfam[canonical]["other_mean"], canonical)
+            self.assertIsNotNone(by_subfam[canonical]["auc_preferred_vs_other"], canonical)
+
+        # Empty/missing/partial context_priors_in_window degrades cleanly
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            behive_dir = tmp_root / "results" / "behive-window-benchmark"
+            behive_dir.mkdir(parents=True)
+            (behive_dir / "report.json").write_text(
+                json.dumps({"schema_id": "test", "stratified_calibration": {}}),
+                encoding="utf-8",
+            )
+            summarized, _ = _summarize_empirical_benchmarks(tmp_root, {"vectors": {}})
+            self.assertEqual(summarized["behive_window_benchmark"]["five_prime_context_priors"], [])
+
+            (behive_dir / "report.json").write_text(
+                json.dumps(
+                    {
+                        "schema_id": "test",
+                        "stratified_calibration": {
+                            "context_priors_in_window": {
+                                "ABE_canonical": {
+                                    "preferred_motif": "TA",
+                                    "motifs": {"AA": {"n": 0}, "TA": {"n": 5, "mean": 0.2}, "GA": None},
+                                    "preferred_vs_other_in_window": None,
+                                },
+                                "BAD_SUBFAM": None,
+                            }
+                        },
+                    }
+                ),
+                encoding="utf-8",
+            )
+            summarized, _ = _summarize_empirical_benchmarks(tmp_root, {"vectors": {}})
+            self.assertEqual(
+                summarized["behive_window_benchmark"]["five_prime_context_priors"],
+                [
+                    {
+                        "subfamily": "ABE_canonical",
+                        "preferred_motif": "TA",
+                        "preferred_mean": None,
+                        "other_mean": None,
+                        "auc_preferred_vs_other": None,
+                        "by_dinucleotide": {"AA": {"n": 0, "mean": None}, "TA": {"n": 5, "mean": 0.2}},
+                    }
+                ],
+            )
+
+    def test_responsive_empirical_grid_and_bench_table_layout_guards(self):
+        self.assertIn("grid-template-columns: repeat(2, minmax(0, 1fr))", self.css)
+        self.assertIn("grid-template-columns: minmax(0, 1fr)", self.css)
+        self.assertIn("@media (max-width: 1160px)", self.css)
+        self.assertIn("table, caption, thead, tbody, tr, th, td { display: block; }", self.css)
+        self.assertIn('--label-8: "Notes";', self.css)
+        self.assertIn(".empirical-table td.empirical-cell-wrap", self.css)
+        self.assertIn(".empirical-table td.empirical-cell-wrap code", self.css)
+        self.assertIn("min-inline-size: 150px", self.css)
+        self.assertIn("overscroll-behavior-x: contain", self.css)
+        self.assertIn('className: "empirical-cell-wrap"', self.app)
+        self.assertIn("None (expr.)", self.app)
 
 
 if __name__ == "__main__":

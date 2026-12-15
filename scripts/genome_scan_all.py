@@ -34,8 +34,9 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 from baseevidence.datasets import validate_dataset_receipt  # noqa: E402
-from baseevidence.offtarget_index import build_index  # noqa: E402
-from baseevidence.offtarget_scanner import INDEX_SCHEMA_ID, scan_indexed_reference  # noqa: E402
+from baseevidence.offtarget_index import build_index, verify_index_digest  # noqa: E402
+from baseevidence.offtarget_scanner import INDEX_SCHEMA_ID, SCORE_MODELS, _validate_scan_inputs, scan_indexed_reference  # noqa: E402
+from baseevidence.site_analysis import analyze_site, load_loci  # noqa: E402
 
 DEFAULT_PROTOSPACER = "TGACTGAAGGGCATGTGTTC"
 PAM = "NGG"
@@ -44,6 +45,7 @@ SCORE_MODEL = "both"
 SEED_LENGTH = 8
 CHROMOSOMES = tuple([f"chr{n}" for n in range(1, 23)] + ["chrX", "chrY", "chrM"])
 AGGREGATE_SCHEMA = "baseevidence-genome-scan-all/1"
+BATCH_AGGREGATE_SCHEMA = "baseevidence-genome-scan-batch/1"
 LOCK_NAME = ".genome_scan_all.lock"
 GB = 1_000_000_000
 HASH_CHUNK = 1 << 20
@@ -248,7 +250,15 @@ def _normalize_span(value: dict[str, Any] | list[int]) -> list[int]:
 
 
 def _load_existing_report(
-    path: Path, protospacer: str, source_sha256: str, source_url: str
+    path: Path,
+    protospacer: str,
+    source_sha256: str,
+    source_url: str,
+    *,
+    pam: str = PAM,
+    max_mismatches: int = MAX_MISMATCHES,
+    score_model: str = SCORE_MODEL,
+    seed_length: int = SEED_LENGTH,
 ) -> dict[str, Any]:
     """Load a resume report and bind it to the current verified source and parameters."""
     if not path.is_file() or path.stat().st_size == 0:
@@ -275,10 +285,10 @@ def _load_existing_report(
     if not isinstance(driver, dict):
         raise PreparationError(f"resume report has no driver parameter block: {path}")
     expected_driver = {
-        "pam_pattern": PAM,
-        "max_mismatches": MAX_MISMATCHES,
-        "score_model": SCORE_MODEL,
-        "seed_length": SEED_LENGTH,
+        "pam_pattern": pam,
+        "max_mismatches": max_mismatches,
+        "score_model": score_model,
+        "seed_length": seed_length,
     }
     for key, wanted in expected_driver.items():
         if driver.get(key) != wanted:
@@ -371,6 +381,10 @@ def build_aggregate(
     hits: list[dict[str, Any]],
     failures: dict[str, str],
     chromosomes: list[str] | None = None,
+    pam: str = PAM,
+    max_mismatches: int = MAX_MISMATCHES,
+    score_model: str = SCORE_MODEL,
+    seed_length: int = SEED_LENGTH,
 ) -> dict[str, Any]:
     """Fold per-chromosome results into one deterministic aggregate (hits by mm, chromosome)."""
     for chromosome, hit in hits:
@@ -384,7 +398,12 @@ def build_aggregate(
             pair[1]["strand"],
         ),
     )
-    totals = {
+    offtarget_mit_sum = sum(
+        float(hit["mit_score"])
+        for _, hit in ordered_hits
+        if hit["total_mismatches"] > 0 and isinstance(hit.get("mit_score"), (int, float))
+    )
+    totals: dict[str, Any] = {
         "chromosomes_completed": len(per_chromosome),
         "chromosomes_failed": len(failures),
         "total_hits": len(ordered_hits),
@@ -392,7 +411,15 @@ def build_aggregate(
         "reference_bases": sum(entry["reference_bases"] or 0 for entry in per_chromosome.values()),
         "indexed_sites": sum(entry["indexed_sites"] or 0 for entry in per_chromosome.values()),
         "wall_seconds": round(sum(entry["wall_seconds"] for entry in per_chromosome.values()), 3),
+        "whole_genome_mit_specificity_score": round(100.0 / (1.0 + offtarget_mit_sum), 2),
     }
+    if score_model in ("cfd", "both"):
+        offtarget_cfd_sum = sum(
+            float(hit["cfd_score"])
+            for _, hit in ordered_hits
+            if hit["total_mismatches"] > 0 and isinstance(hit.get("cfd_score"), (int, float))
+        )
+        totals["whole_genome_cfd_specificity_score"] = round(100.0 / (1.0 + offtarget_cfd_sum), 2)
     tier_totals: dict[str, int] = {}
     for entry in per_chromosome.values():
         for tier, count in entry["counts_by_risk_tier"].items():
@@ -409,9 +436,10 @@ def build_aggregate(
         "in_silico_only": True,
         "scope": scope,
         "protospacer": guide,
-        "pam_pattern": PAM,
-        "max_mismatches": MAX_MISMATCHES,
-        "score_model": SCORE_MODEL,
+        "pam_pattern": pam,
+        "max_mismatches": max_mismatches,
+        "seed_length": seed_length,
+        "score_model": score_model,
         "chromosomes_expected": scope_list,
         "source_manifest_sha256": dict(sorted(manifest_hashes.items())),
         "per_chromosome": _canonical_dict(per_chromosome),
@@ -434,6 +462,7 @@ def _aggregate_markdown(aggregate: dict[str, Any]) -> str:
         if expected == list(CHROMOSOMES)
         else f"# Off-target scan subset: {', '.join(expected)} (in-silico)"
     )
+    spec_prefix = "Whole-genome" if expected == list(CHROMOSOMES) else "Subset"
     lines = [
         title,
         "",
@@ -442,6 +471,8 @@ def _aggregate_markdown(aggregate: dict[str, Any]) -> str:
         f"- Scope: `{aggregate['scope']}`; chromosomes completed: {totals['chromosomes_completed']} of {len(expected)}",
         f"- Failures: {totals['chromosomes_failed']}",
         f"- Hits: {totals['total_hits']} ({totals['exact_hits']} exact)",
+        f"- {spec_prefix} MIT specificity: {totals.get('whole_genome_mit_specificity_score')}"
+        + (f"; CFD specificity: {totals['whole_genome_cfd_specificity_score']}" if "whole_genome_cfd_specificity_score" in totals else ""),
         f"- Indexed PAM sites: {totals['indexed_sites']}",
         "",
         "| Chromosome | Status | Hits | Exact | Wall s | Report SHA-256 |",
@@ -545,6 +576,11 @@ def _scan_one(
     block_size: int,
     keep_cache: bool,
     token: str = "",
+    pam: str = PAM,
+    max_mismatches: int = MAX_MISMATCHES,
+    score_model: str = SCORE_MODEL,
+    seed_length: int = SEED_LENGTH,
+    chunk_count: int | None = None,
 ) -> tuple[dict[str, Any], str, float]:
     fasta = fasta_dir / f"{chromosome}.fa.gz"
     cache = _cache_path(cache_dir, chromosome, token)
@@ -553,16 +589,25 @@ def _scan_one(
     os.environ["SQLITE_TMPDIR"] = str(cache_dir)
     started = time.perf_counter()
     try:
-        build_index(fasta, cache, pam=PAM, spacer_length=len(guide), block_size=block_size, temp_prefix=token)
+        build_kwargs: dict[str, Any] = {
+            "pam": pam,
+            "spacer_length": len(guide),
+            "block_size": block_size,
+            "temp_prefix": token,
+        }
+        if chunk_count is not None:
+            build_kwargs["chunk_count"] = chunk_count
+        build_index(fasta, cache, **build_kwargs)
         report = scan_indexed_reference(
             guide,
             genome_fasta=fasta,
             index_cache=cache,
-            pam=PAM,
-            max_mismatches=MAX_MISMATCHES,
-            seed_length=SEED_LENGTH,
-            score_model=SCORE_MODEL,
+            pam=pam,
+            max_mismatches=max_mismatches,
+            seed_length=seed_length,
+            score_model=score_model,
             build=False,
+            verify_source=False,
             verify_index=True,
             block_size=block_size,
         )
@@ -570,10 +615,10 @@ def _scan_one(
         report["source_url"] = source_url
         report["cache_retained"] = keep_cache
         report["driver"] = {
-            "pam_pattern": PAM,
-            "max_mismatches": MAX_MISMATCHES,
-            "score_model": SCORE_MODEL,
-            "seed_length": SEED_LENGTH,
+            "pam_pattern": pam,
+            "max_mismatches": max_mismatches,
+            "score_model": score_model,
+            "seed_length": seed_length,
             "index_verified": True,
         }
         encoded = _write_json(report_path, report)
@@ -695,12 +740,27 @@ def _new_executor(jobs: int) -> ProcessPoolExecutor:
     return ProcessPoolExecutor(max_workers=jobs, mp_context=multiprocessing.get_context("fork"))
 
 
-def _terminate_workers(executor: ProcessPoolExecutor) -> None:
-    """SIGTERM every live worker so an interrupted run returns without waiting."""
-    for process in list((getattr(executor, "_processes", None) or {}).values()):
+def _terminate_workers(executor: ProcessPoolExecutor, *, timeout: float = 5.0) -> None:
+    """SIGTERM every live worker, wait up to timeout, then SIGKILL survivors and reap them."""
+    processes = list((getattr(executor, "_processes", None) or {}).values())
+    for process in processes:
         try:
             process.terminate()
         except Exception:  # noqa: BLE001 -- already-exited process
+            pass
+    deadline = time.monotonic() + timeout
+    for process in processes:
+        remaining = max(0.0, deadline - time.monotonic())
+        try:
+            process.join(timeout=remaining)
+        except Exception:  # noqa: BLE001 -- already-reaped process
+            pass
+    for process in processes:
+        try:
+            if process.is_alive():
+                process.kill()
+                process.join(timeout=2.0)
+        except Exception:  # noqa: BLE001 -- already-reaped process
             pass
 
 
@@ -718,6 +778,10 @@ def _accept_recovered_report(
     per_chromosome: dict[str, dict[str, Any]],
     hit_pairs: list[tuple[str, dict[str, Any]]],
     log_path: Path,
+    pam: str = PAM,
+    max_mismatches: int = MAX_MISMATCHES,
+    score_model: str = SCORE_MODEL,
+    seed_length: int = SEED_LENGTH,
 ) -> bool:
     """Accept a report a dying worker managed to write just before it crashed.
 
@@ -729,7 +793,16 @@ def _accept_recovered_report(
     try:
         if not path.is_file() or path.stat().st_size == 0:
             return False
-        report = _load_existing_report(path, guide, source_sha256, source_url)
+        report = _load_existing_report(
+            path,
+            guide,
+            source_sha256,
+            source_url,
+            pam=pam,
+            max_mismatches=max_mismatches,
+            score_model=score_model,
+            seed_length=seed_length,
+        )
         sha = _sha256_bytes(path.read_bytes())
     except (OSError, ValueError):
         return False
@@ -804,6 +877,10 @@ def _run_parallel(
             per_chromosome=per_chromosome,
             hit_pairs=hit_pairs,
             log_path=log_path,
+            pam=args.pam,
+            max_mismatches=args.max_mismatches,
+            score_model=args.score_model,
+            seed_length=args.seed_length,
         )
 
     def log_collapse(reason: str, chromosome: str) -> None:
@@ -822,11 +899,11 @@ def _run_parallel(
         if extra is not None:
             affected.append(extra)
         log_collapse(reason, ", ".join(sorted({chromosome for chromosome, _ in affected})))
-        # Terminate live workers before requeueing: a surviving worker would
-        # otherwise race the replacement on the same cache path and its finally
-        # could unlink the cache while the replacement scans it.
+        # Terminate and reap live workers, then wait for the old executor manager
+        # thread to exit completely before forking a replacement pool (prevents
+        # Python 3.12+ fork-after-threads deadlocks and cache/report races).
         _terminate_workers(executor)
-        executor.shutdown(wait=False, cancel_futures=True)
+        executor.shutdown(wait=True, cancel_futures=True)
         requeue: list[str] = []
         seen: set[str] = set()
         for chromosome, started in affected:
@@ -873,6 +950,11 @@ def _run_parallel(
                         "block_size": args.block_size,
                         "keep_cache": args.keep_cache,
                         "token": token,
+                        "pam": args.pam,
+                        "max_mismatches": args.max_mismatches,
+                        "score_model": args.score_model,
+                        "seed_length": args.seed_length,
+                        "chunk_count": args.chunk_count,
                     }
                     started = time.perf_counter()
                     try:
@@ -888,7 +970,7 @@ def _run_parallel(
                                 log_path=log_path,
                             )
                             _terminate_workers(executor)
-                            executor.shutdown(wait=False, cancel_futures=True)
+                            executor.shutdown(wait=True, cancel_futures=True)
                             executor = _new_executor(1)
                         else:
                             pool_break(repr(error), extra=(chromosome, started))
@@ -908,6 +990,7 @@ def _run_parallel(
                     result = {"ok": False, "error": f"{type(error).__name__}: {error}", "wall_seconds": wall}
                 if broken is not None:
                     if quarantine:
+                        _terminate_workers(executor)
                         if not recover(chromosome, started):
                             _record_failure(
                                 chromosome=chromosome,
@@ -973,18 +1056,386 @@ def _run_parallel(
         executor.shutdown(wait=True)
 
 
+def _resolve_guide_batch(args: argparse.Namespace) -> list[tuple[str, str]]:
+    """Resolve one or more (guide_id, protospacer) entries for single-guide or batch scans."""
+    if getattr(args, "locus_panel", False):
+        loci = load_loci()
+        track = getattr(args, "locus_track", None)
+        if track:
+            loci = [loc for loc in loci if track in loc.get("sibling_repos", [])]
+        entries: list[tuple[str, str]] = []
+        for loc in loci:
+            if loc.get("default_mode") != "base_editing":
+                continue
+            analysis = analyze_site(
+                loc["starting_sequence"],
+                position=loc["position"],
+                alt=loc["target_alt"],
+                editors=("spcas9_ngg",),
+                frame=loc.get("frame"),
+                coding_strand=loc.get("coding_strand", "+"),
+            )
+            cands = analysis.get("candidates") or []
+            if cands:
+                entries.append((loc["id"], cands[0]["protospacer"]))
+        if not entries:
+            raise PreparationError("locus-panel selected no base-editing NGG guide candidates")
+        return entries
+    multi = getattr(args, "protospacers", None)
+    if multi:
+        entries = []
+        seen: set[str] = set()
+        for idx, raw in enumerate(multi, start=1):
+            if "=" in raw:
+                label, seq = raw.split("=", 1)
+                gid = _sanitize_token(label) or f"guide_{idx}"
+            else:
+                seq = raw
+                gid = f"guide_{idx}"
+            seq_clean = seq.strip().upper()
+            if gid in seen:
+                gid = f"{gid}_{idx}"
+            seen.add(gid)
+            entries.append((gid, seq_clean))
+        return entries
+    return [("default", args.protospacer.strip().upper())]
+
+
+def _scan_batch_chromosome(
+    *,
+    chromosome: str,
+    fasta_dir: Path,
+    cache_dir: Path,
+    out_dir: Path,
+    guides: list[tuple[str, str]],
+    source_sha256: str,
+    source_url: str,
+    block_size: int,
+    keep_cache: bool,
+    token: str,
+    pam: str,
+    max_mismatches: int,
+    score_model: str,
+    seed_length: int,
+    chunk_count: int | None,
+) -> dict[str, tuple[dict[str, Any], str, float]]:
+    """Build one chromosome index once and query every guide in the batch against it."""
+    fasta = fasta_dir / f"{chromosome}.fa.gz"
+    cache = _cache_path(cache_dir, chromosome, token)
+    spacer_length = len(guides[0][1])
+    previous_sqlite_tmpdir = os.environ.get("SQLITE_TMPDIR")
+    os.environ["SQLITE_TMPDIR"] = str(cache_dir)
+    started_build = time.perf_counter()
+    results: dict[str, tuple[dict[str, Any], str, float]] = {}
+    try:
+        build_kwargs: dict[str, Any] = {
+            "pam": pam,
+            "spacer_length": spacer_length,
+            "block_size": block_size,
+            "temp_prefix": token,
+        }
+        if chunk_count is not None:
+            build_kwargs["chunk_count"] = chunk_count
+        build_index(fasta, cache, **build_kwargs)
+        verify_index_digest(cache)
+        build_wall = time.perf_counter() - started_build
+        for idx, (gid, guide) in enumerate(guides):
+            t0 = time.perf_counter()
+            report = scan_indexed_reference(
+                guide,
+                genome_fasta=fasta,
+                index_cache=cache,
+                pam=pam,
+                max_mismatches=max_mismatches,
+                seed_length=seed_length,
+                score_model=score_model,
+                build=False,
+                verify_source=False,
+                verify_index=False,
+                block_size=block_size,
+            )
+            report["index_verified"] = True
+            report["source_file_sha256"] = source_sha256
+            report["source_url"] = source_url
+            report["cache_retained"] = keep_cache
+            report["guide_id"] = gid
+            report["driver"] = {
+                "pam_pattern": pam,
+                "max_mismatches": max_mismatches,
+                "score_model": score_model,
+                "seed_length": seed_length,
+                "index_verified": True,
+            }
+            guide_out = out_dir / gid
+            encoded = _write_json(_report_path(guide_out, chromosome), report)
+            wall = (time.perf_counter() - t0) + (build_wall if idx == 0 else 0.0)
+            results[gid] = (report, hashlib.sha256(encoded).hexdigest(), wall)
+        return results
+    finally:
+        if not keep_cache:
+            _remove_cache(cache, token)
+        _restore_sqlite_tmpdir(previous_sqlite_tmpdir)
+
+
+def _scan_batch_worker(payload: dict[str, Any]) -> dict[str, Any]:
+    """Parallel batch worker: build one chromosome index once and write reports for all guides."""
+    os.environ["SQLITE_TMPDIR"] = str(payload["cache_dir"])
+    chromosome = payload["chromosome"]
+    try:
+        batch_res = _scan_batch_chromosome(**payload)
+        meta = {gid: {"report_sha256": sha, "wall_seconds": wall} for gid, (_rep, sha, wall) in batch_res.items()}
+        return {"chromosome": chromosome, "ok": True, "guides": meta}
+    except Exception as error:  # noqa: BLE001 -- return to parent as data
+        return {"chromosome": chromosome, "ok": False, "error": f"{type(error).__name__}: {error}"}
+
+
+def _run_batch_locked(
+    *,
+    args: argparse.Namespace,
+    fasta_dir: Path,
+    out_dir: Path,
+    cache_dir: Path,
+    guides: list[tuple[str, str]],
+    chromosomes: list[str],
+    verified: dict[str, str],
+    sources: dict[str, str],
+) -> int:
+    token = _sanitize_token(uuid.uuid4().hex[:10]) or "run"
+    _sweep_stale_temps(cache_dir, chromosomes)
+    per_guide_chr: dict[str, dict[str, dict[str, Any]]] = {gid: {} for gid, _ in guides}
+    per_guide_hits: dict[str, list[tuple[str, dict[str, Any]]]] = {gid: [] for gid, _ in guides}
+    per_guide_fail: dict[str, dict[str, str]] = {gid: {} for gid, _ in guides}
+
+    remaining: list[str] = []
+    for chromosome in chromosomes:
+        if args.resume:
+            resumed: dict[str, tuple[dict[str, Any], str]] = {}
+            all_present = True
+            resume_error: str | None = None
+            for gid, guide in guides:
+                rpath = _report_path(out_dir / gid, chromosome)
+                if not rpath.is_file() or rpath.stat().st_size == 0:
+                    all_present = False
+                    break
+                try:
+                    report = _load_existing_report(
+                        rpath,
+                        guide,
+                        verified[f"{chromosome}.fa.gz"],
+                        sources[f"{chromosome}.fa.gz"],
+                        pam=args.pam,
+                        max_mismatches=args.max_mismatches,
+                        score_model=args.score_model,
+                        seed_length=args.seed_length,
+                    )
+                    resumed[gid] = (report, _sha256_file(rpath))
+                except PreparationError as error:
+                    resume_error = f"{gid}: {error}"
+                    break
+            if resume_error is not None:
+                for gid, _ in guides:
+                    per_guide_fail[gid][chromosome] = resume_error
+                continue
+            if all_present:
+                for gid, (report, sha) in resumed.items():
+                    counts = _counts(report)
+                    per_guide_chr[gid][chromosome] = {
+                        "status": "skipped",
+                        "report_sha256": sha,
+                        "wall_seconds": 0.0,
+                        **counts,
+                    }
+                    per_guide_hits[gid].extend((chromosome, hit) for hit in report.get("hits") or [])
+                continue
+        remaining.append(chromosome)
+
+    if args.jobs > 1 and remaining:
+        order = {chromosome: idx for idx, chromosome in enumerate(remaining)}
+        remaining.sort(key=lambda c: (-_fasta_size(fasta_dir, c), order[c]))
+        executor = _new_executor(args.jobs)
+        try:
+            future_map: dict[Future[dict[str, Any]], str] = {}
+            for chromosome in remaining:
+                payload = {
+                    "chromosome": chromosome,
+                    "fasta_dir": fasta_dir,
+                    "cache_dir": cache_dir,
+                    "out_dir": out_dir,
+                    "guides": guides,
+                    "source_sha256": verified[f"{chromosome}.fa.gz"],
+                    "source_url": sources[f"{chromosome}.fa.gz"],
+                    "block_size": args.block_size,
+                    "keep_cache": args.keep_cache,
+                    "token": token,
+                    "pam": args.pam,
+                    "max_mismatches": args.max_mismatches,
+                    "score_model": args.score_model,
+                    "seed_length": args.seed_length,
+                    "chunk_count": args.chunk_count,
+                }
+                future_map[executor.submit(_scan_batch_worker, payload)] = chromosome
+            pending_set = set(future_map)
+            while pending_set:
+                done, pending_set = wait(pending_set, return_when=FIRST_COMPLETED)
+                for fut in done:
+                    chromosome = future_map[fut]
+                    try:
+                        res = fut.result()
+                    except Exception as error:  # noqa: BLE001
+                        for gid, _ in guides:
+                            per_guide_fail[gid][chromosome] = f"{type(error).__name__}: {error}"
+                        continue
+                    if not res.get("ok"):
+                        for gid, _ in guides:
+                            per_guide_fail[gid][chromosome] = res.get("error", "batch worker failed")
+                        continue
+                    for gid, _guide in guides:
+                        meta = res["guides"][gid]
+                        rpath = _report_path(out_dir / gid, chromosome)
+                        raw = rpath.read_bytes()
+                        actual_sha = _sha256_bytes(raw)
+                        if actual_sha != meta["report_sha256"]:
+                            rpath.unlink(missing_ok=True)
+                            per_guide_fail[gid][chromosome] = (
+                                f"report SHA-256 mismatch: worker {meta['report_sha256']} != file {actual_sha}"
+                            )
+                            continue
+                        report = json.loads(raw)
+                        counts = _counts(report)
+                        per_guide_chr[gid][chromosome] = {
+                            "status": "scanned",
+                            "report_sha256": actual_sha,
+                            "wall_seconds": round(meta["wall_seconds"], 3),
+                            **counts,
+                        }
+                        per_guide_hits[gid].extend((chromosome, hit) for hit in report.get("hits") or [])
+        except KeyboardInterrupt:
+            _terminate_workers(executor)
+            executor.shutdown(wait=True, cancel_futures=True)
+            raise
+        finally:
+            executor.shutdown(wait=True)
+    else:
+        for chromosome in remaining:
+            try:
+                batch_res = _scan_batch_chromosome(
+                    chromosome=chromosome,
+                    fasta_dir=fasta_dir,
+                    cache_dir=cache_dir,
+                    out_dir=out_dir,
+                    guides=guides,
+                    source_sha256=verified[f"{chromosome}.fa.gz"],
+                    source_url=sources[f"{chromosome}.fa.gz"],
+                    block_size=args.block_size,
+                    keep_cache=args.keep_cache,
+                    token=token,
+                    pam=args.pam,
+                    max_mismatches=args.max_mismatches,
+                    score_model=args.score_model,
+                    seed_length=args.seed_length,
+                    chunk_count=args.chunk_count,
+                )
+                for gid, (report, sha, wall) in batch_res.items():
+                    counts = _counts(report)
+                    per_guide_chr[gid][chromosome] = {
+                        "status": "scanned",
+                        "report_sha256": sha,
+                        "wall_seconds": round(wall, 3),
+                        **counts,
+                    }
+                    per_guide_hits[gid].extend((chromosome, hit) for hit in report.get("hits") or [])
+            except Exception as error:  # noqa: BLE001
+                for gid, _ in guides:
+                    per_guide_fail[gid][chromosome] = f"{type(error).__name__}: {error}"
+
+    batch_rows: list[dict[str, Any]] = []
+    any_failures = False
+    for gid, guide in guides:
+        agg = build_aggregate(
+            guide=guide,
+            manifest_hashes=verified,
+            per_chromosome=per_guide_chr[gid],
+            hits=per_guide_hits[gid],
+            failures=per_guide_fail[gid],
+            chromosomes=chromosomes,
+            pam=args.pam,
+            max_mismatches=args.max_mismatches,
+            score_model=args.score_model,
+            seed_length=args.seed_length,
+        )
+        guide_out = out_dir / gid
+        _write_json(guide_out / "aggregate.json", agg)
+        _write_text(guide_out / "aggregate.md", _aggregate_markdown(agg))
+        if agg["failures"]:
+            any_failures = True
+        batch_rows.append(
+            {
+                "guide_id": gid,
+                "protospacer": guide,
+                "total_hits": agg["totals"]["total_hits"],
+                "exact_hits": agg["totals"]["exact_hits"],
+                "whole_genome_mit_specificity_score": agg["totals"]["whole_genome_mit_specificity_score"],
+                "whole_genome_cfd_specificity_score": agg["totals"].get("whole_genome_cfd_specificity_score"),
+                "counts_by_risk_tier": agg["totals"]["counts_by_risk_tier"],
+                "failures": len(agg["failures"]),
+            }
+        )
+    batch_summary = {
+        "schema_id": BATCH_AGGREGATE_SCHEMA,
+        "generated_utc": _utc_now(),
+        "in_silico_only": True,
+        "pam_pattern": args.pam,
+        "max_mismatches": args.max_mismatches,
+        "seed_length": args.seed_length,
+        "score_model": args.score_model,
+        "chromosomes_expected": chromosomes,
+        "guide_count": len(guides),
+        "guides": batch_rows,
+    }
+    _write_json(out_dir / "batch-aggregate.json", batch_summary)
+    md_lines = [
+        "# Multi-guide whole-genome off-target batch scan (in-silico)",
+        "",
+        f"PAM `{args.pam}` / max {args.max_mismatches} mismatches / models `{args.score_model}` / {len(chromosomes)} chromosome(s).",
+        "",
+        "| Guide ID | Protospacer | Total hits | Exact | MIT spec | CFD spec | Failures |",
+        "| --- | --- | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for row in batch_rows:
+        cfd_str = "-" if row["whole_genome_cfd_specificity_score"] is None else str(row["whole_genome_cfd_specificity_score"])
+        md_lines.append(
+            f"| {row['guide_id']} | `{row['protospacer']}` | {row['total_hits']} | {row['exact_hits']} | "
+            f"{row['whole_genome_mit_specificity_score']} | {cfd_str} | {row['failures']} |"
+        )
+    _write_text(out_dir / "batch-aggregate.md", "\n".join(md_lines) + "\n")
+    return 1 if any_failures else 0
+
+
 def run(args: argparse.Namespace) -> int:
     fasta_dir = Path(args.fasta_dir)
     out_dir = Path(args.out_dir)
     cache_dir = Path(args.cache_dir)
-    guide = args.protospacer.strip().upper()
+    guides = _resolve_guide_batch(args)
+    multi_mode = len(guides) > 1 or bool(getattr(args, "protospacers", None)) or bool(getattr(args, "locus_panel", False))
+    guide = guides[0][1]
     chromosomes = _canonical_chromosomes(args.chromosomes)
     filenames = [f"{chrom}.fa.gz" for chrom in chromosomes]
 
-    if len(guide) < 18 or len(guide) > 25:
-        raise PreparationError("protospacer must be 18-25 nt")
-    if args.block_size < len(guide) + len(PAM):
-        raise PreparationError(f"block-size must be at least {len(guide) + len(PAM)}")
+    args.pam = args.pam.strip().upper()
+    try:
+        for _, gseq in guides:
+            _validate_scan_inputs(gseq, args.pam, args.max_mismatches, args.seed_length, args.score_model)
+    except ValueError as error:
+        raise PreparationError(str(error)) from None
+    spacer_lengths = {len(gseq) for _, gseq in guides}
+    if len(spacer_lengths) > 1:
+        raise PreparationError(f"all guides in a shared-index batch must have equal length; got {sorted(spacer_lengths)}")
+    if args.chunk_count is not None and args.chunk_count < args.max_mismatches + 1:
+        raise PreparationError(
+            f"chunk-count ({args.chunk_count}) must be at least max-mismatches + 1 ({args.max_mismatches + 1})"
+        )
+    if args.block_size < len(guide) + len(args.pam):
+        raise PreparationError(f"block-size must be at least {len(guide) + len(args.pam)}")
     if args.jobs > 1:
         _require_fork()
 
@@ -1007,9 +1458,21 @@ def run(args: argparse.Namespace) -> int:
     aggregate_json = out_dir / "aggregate.json"
     aggregate_md = out_dir / "aggregate.md"
     existing_reports = [path for path in (_report_path(out_dir, chrom) for chrom in chromosomes) if path.exists()]
+    if multi_mode:
+        for gid, _ in guides:
+            gdir = out_dir / gid
+            existing_reports.extend(path for path in (_report_path(gdir, chrom) for chrom in chromosomes) if path.exists())
+            for agg_file in (gdir / "aggregate.json", gdir / "aggregate.md"):
+                if agg_file.exists():
+                    existing_reports.append(agg_file)
     if not args.resume and existing_reports:
         raise PreparationError(f"output report exists (use --resume): {existing_reports[0]}")
-    if not args.resume and (aggregate_json.exists() or aggregate_md.exists()):
+    if not args.resume and (
+        aggregate_json.exists()
+        or aggregate_md.exists()
+        or (out_dir / "batch-aggregate.json").exists()
+        or (out_dir / "batch-aggregate.md").exists()
+    ):
         raise PreparationError(f"aggregate output exists (use --resume): {aggregate_json}")
 
     verified, sources = _verify_sources(fasta_dir, filenames, expected, receipts)
@@ -1024,6 +1487,17 @@ def run(args: argparse.Namespace) -> int:
     try:
         os.write(lock_fd, f"{os.getpid()} {_utc_now()}\n".encode("utf-8"))
         os.close(lock_fd)
+        if multi_mode:
+            return _run_batch_locked(
+                args=args,
+                fasta_dir=fasta_dir,
+                out_dir=out_dir,
+                cache_dir=cache_dir,
+                guides=guides,
+                chromosomes=chromosomes,
+                verified=verified,
+                sources=sources,
+            )
         return _run_locked(
             args=args,
             fasta_dir=fasta_dir,
@@ -1075,7 +1549,16 @@ def _run_locked(
         report_path = _report_path(out_dir, chromosome)
         if args.resume and report_path.exists() and report_path.stat().st_size > 0:
             try:
-                report = _load_existing_report(report_path, guide, verified[f"{chromosome}.fa.gz"], sources[f"{chromosome}.fa.gz"])
+                report = _load_existing_report(
+                    report_path,
+                    guide,
+                    verified[f"{chromosome}.fa.gz"],
+                    sources[f"{chromosome}.fa.gz"],
+                    pam=args.pam,
+                    max_mismatches=args.max_mismatches,
+                    score_model=args.score_model,
+                    seed_length=args.seed_length,
+                )
                 sha = _sha256_file(report_path)
                 counts = _counts(report)
                 per_chromosome[chromosome] = {
@@ -1125,6 +1608,11 @@ def _run_locked(
                     block_size=args.block_size,
                     keep_cache=args.keep_cache,
                     token=token,
+                    pam=args.pam,
+                    max_mismatches=args.max_mismatches,
+                    score_model=args.score_model,
+                    seed_length=args.seed_length,
+                    chunk_count=args.chunk_count,
                 )
                 _record_scan_success(
                     chromosome=chromosome,
@@ -1144,7 +1632,18 @@ def _run_locked(
                     log_path=log_path,
                 )
 
-    aggregate = build_aggregate(guide=guide, manifest_hashes=verified, per_chromosome=per_chromosome, hits=hit_pairs, failures=failures, chromosomes=chromosomes)
+    aggregate = build_aggregate(
+        guide=guide,
+        manifest_hashes=verified,
+        per_chromosome=per_chromosome,
+        hits=hit_pairs,
+        failures=failures,
+        chromosomes=chromosomes,
+        pam=args.pam,
+        max_mismatches=args.max_mismatches,
+        score_model=args.score_model,
+        seed_length=args.seed_length,
+    )
     _write_json(aggregate_json, aggregate)
     _write_text(aggregate_md, _aggregate_markdown(aggregate))
 
@@ -1177,6 +1676,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--fasta-dir", required=True, help="Directory holding chr1.fa.gz ... chr22.fa.gz, chrX.fa.gz, chrY.fa.gz, chrM.fa.gz")
     parser.add_argument("--protospacer", default=DEFAULT_PROTOSPACER, help=f"Guide protospacer (default: chr21 guide {DEFAULT_PROTOSPACER})")
+    parser.add_argument("--protospacers", nargs="+", default=None, help="Multi-guide batch (SPACER or LABEL=SPACER) sharing one index build per chromosome")
+    parser.add_argument("--locus-panel", action="store_true", help="Scan top SpCas9 NGG guides across curated base-editing loci in one shared-index pass")
+    parser.add_argument("--locus-track", default=None, help="Optional sibling-repo track filter for --locus-panel")
+    parser.add_argument("--pam", default=PAM, help=f"IUPAC PAM pattern (default: {PAM})")
+    parser.add_argument("--max-mismatches", type=int, default=MAX_MISMATCHES, help=f"Maximum mismatches 0..6 (default: {MAX_MISMATCHES})")
+    parser.add_argument("--score-model", choices=SCORE_MODELS, default=SCORE_MODEL, help=f"Off-target score model (default: {SCORE_MODEL})")
+    parser.add_argument("--seed-length", type=int, default=SEED_LENGTH, help=f"PAM-proximal seed length (default: {SEED_LENGTH})")
+    parser.add_argument("--chunk-count", type=int, default=None, help="Optional seed chunk count (e.g. 5 for 4-nt seeds at max-mismatches<=4; default 7)")
     parser.add_argument("--out-dir", required=True, help="Destination for per-chromosome reports, log and aggregate")
     parser.add_argument("--receipt", action="append", required=True, metavar="PATH", help="Pinned dataset receipt (repeatable, or pass a directory)")
     parser.add_argument("--expected-hashes", required=True, help="JSON object mapping each FASTA filename to its pinned SHA-256")

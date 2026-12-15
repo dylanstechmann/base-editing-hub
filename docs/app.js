@@ -162,10 +162,12 @@ function renderEditorCheckboxes() {
   for (const preset of Object.values(EDITOR_PRESETS)) {
     const input = el("input", { type: "checkbox", name: "editor", value: preset.name, checked: "" });
     input.addEventListener("change", runWorkbench);
-    const lbl = el("label", { className: "chip-label", title: preset.notes }, [
+    const chemLabel = (preset.chemistries || []).join("/");
+    const isAybe = (preset.chemistries || []).includes("AYBE");
+    const lbl = el("label", { className: `chip-label${isAybe ? " is-aybe-chip" : ""}`, title: preset.notes }, [
       input,
       el("span", { textContent: `${preset.cas_scaffold} (${preset.name.replace("spcas9_", "").replaceAll("_", " ")})` }),
-      el("code", { textContent: `${preset.pam} [${preset.window_start}-${preset.window_end}]` }),
+      el("code", { textContent: `${preset.pam} [${preset.window_start}-${preset.window_end}] · ${chemLabel}` }),
     ]);
     box.append(lbl);
   }
@@ -608,7 +610,7 @@ function renderWorkbenchResults(mode, report) {
 
   const cands = report.candidates || [];
   if (mode === "base_editing") {
-    badge.className = `badge ${report.chemistry === "CBE" ? "cbe" : report.chemistry === "CGBE" ? "cgbe" : report.chemistry === "transversion" ? "prime" : ""}`;
+    badge.className = `badge ${report.chemistry === "CBE" ? "cbe" : report.chemistry === "CGBE" ? "cgbe" : report.chemistry === "AYBE" ? "aybe" : report.chemistry === "transversion" ? "prime" : ""}`;
     badge.textContent = `${report.chemistry} · ${cands.length} candidate${cands.length === 1 ? "" : "s"}`;
     summary.append(
       el("span", { textContent: `Edit: ${report.ref_base}→${report.alt_base} (pos ${report.position})` }),
@@ -662,11 +664,13 @@ function renderWorkbenchResults(mode, report) {
 
   if (!cands.length) {
     const hint =
-      mode === "base_editing" && report.chemistry === "transversion"
-        ? "This is a non-C↔G transversion outside ABE/CBE/CGBE chemistries — switch Analysis Modality to Prime Editing above!"
-        : mode === "base_editing" && report.chemistry === "CGBE"
-          ? "No OPTI-CGBE PAM/window candidates matched the checked editors — check OPTI-CGBE scaffolds above or switch to Prime Editing."
-          : "No matching PAM/window candidates found for the checked editors in this sequence region.";
+      mode === "base_editing" && report.chemistry === "AYBE"
+        ? "No AYBE (SpCas9-AYBEv3 / SpG-AYBEv3) PAM/window candidates matched the checked editors — check AYBEv3 scaffolds above or switch to Prime Editing."
+        : mode === "base_editing" && report.chemistry === "transversion"
+          ? "This transversion is outside the checked ABE/CBE/CGBE/AYBE scaffolds — switch Analysis Modality to Prime Editing above!"
+          : mode === "base_editing" && report.chemistry === "CGBE"
+            ? "No OPTI-CGBE PAM/window candidates matched the checked editors — check OPTI-CGBE scaffolds above or switch to Prime Editing."
+            : "No matching PAM/window candidates found for the checked editors in this sequence region.";
     list.append(el("p", { className: "muted-note", textContent: hint }));
     return;
   }
@@ -811,6 +815,9 @@ function runOfftargetScan() {
     if (res.summary.cfd_specificity_score !== undefined) {
       summarySpans.push(el("span", { textContent: `CFD Specificity: ${res.summary.cfd_specificity_score.toFixed(1)}/100` }));
     }
+    if (res.cfd_pam_model === "spcas9_wt_ngg_inapplicable") {
+      summarySpans.push(el("span", { className: "badge warn", textContent: "CFD PAM weight=1.0 (WT SpCas9 NGG table inapplicable)" }));
+    }
     summarySpans.push(
       el("span", { textContent: `Hits: ${res.hits.length} across ${Object.keys(refs).length} window(s)` }),
       el("span", {
@@ -820,12 +827,18 @@ function runOfftargetScan() {
     out.append(el("div", { className: "summary-strip", style: "margin-bottom: 8px;" }, summarySpans));
     for (const hit of res.hits.slice(0, 20)) {
       const winFlags = [hit.window_4_8_has_a ? "A" : null, hit.window_4_8_has_c ? "C" : null].filter(Boolean).join("+") || "none";
+      const tierBadgeClass =
+        hit.risk_tier === "high_risk_seed_match" || hit.risk_tier === "low_risk_distal_mismatches"
+          ? "warn"
+          : hit.risk_tier === "exact_match"
+            ? ""
+            : "prime";
       out.append(
         el("div", { className: "ot-hit" }, [
           el("div", { className: "cand-top" }, [
             el("strong", { textContent: `${hit.reference} (${hit.strand} ${hit.forward_span[0]}..${hit.forward_span[1]})` }),
             el("span", {
-              className: `badge ${hit.risk_tier === "high_risk_seed_match" ? "warn" : hit.risk_tier === "exact_match" ? "" : "prime"}`,
+              className: `badge ${tierBadgeClass}`,
               textContent: `${hit.risk_tier} (${hit.total_mismatches} MM, ${hit.seed_mismatches} seed, MIT ${hit.mit_score.toFixed(3)}${hit.cfd_score !== undefined ? `, CFD ${hit.cfd_score.toFixed(3)}` : ""})`,
             }),
           ]),
@@ -1177,25 +1190,33 @@ function benchTsv() {
 function benchCliCommand() {
   const locus = document.getElementById("locus-select").value;
   const seq = benchSequence();
-  const mode = STATE.benchMode;
   const guideType = STATE.benchGuideType;
   const primerOnly = !guideType;
   const parts = ["basehub design-oligos"];
   if (locus) parts.push(`--locus ${locus}`);
   else parts.push(`--sequence ${seq}`);
   parts.push("--mode", primerOnly ? "primer" : "all");
+  let emittedSpan = false;
   if (guideType) {
     parts.push("--guide-type", guideType);
     parts.push("--candidate-index", String(STATE.benchCandidateIndex));
     const vector = STATE.bundle.oligo_vector_profiles.vectors[STATE.benchVector || ""];
-    if (vector?.cloning_enzyme) parts.push("--cloning-enzyme", vector.cloning_enzyme);
-    if (guideType === "sgRNA") {
-      parts.push("--position", document.getElementById("pos-input").value);
-      parts.push("--alt", document.getElementById("alt-input").value.trim().toUpperCase());
+    if (vector?.addgene_id) parts.push("--vector", vector.addgene_id);
+    else if (vector?.cloning_enzyme) parts.push("--cloning-enzyme", vector.cloning_enzyme);
+    const locusObj = locus ? (STATE.bundle?.loci || []).find((item) => item.id === locus) : null;
+    const posStr = document.getElementById("pos-input").value;
+    const altStr = document.getElementById("alt-input").value.trim().toUpperCase();
+    const locusPosAltDiffers = Boolean(
+      locusObj && (String(locusObj.position ?? "") !== posStr || String(locusObj.target_alt ?? "").toUpperCase() !== altStr)
+    );
+    if (guideType === "sgRNA" || ((guideType === "pegRNA" || guideType === "epegRNA") && (!locus || locusPosAltDiffers))) {
+      parts.push("--position", posStr);
+      parts.push("--alt", altStr);
     }
     if (guideType === "twinPE") {
       parts.push("--edit-start", document.getElementById("tpe-start-input").value);
       parts.push("--edit-end", document.getElementById("tpe-end-input").value);
+      emittedSpan = true;
       const preset = document.getElementById("tpe-preset-select").value;
       if (preset === "bxb1_attb_38bp" || preset === "bxb1_attp_48bp") parts.push("--payload-preset", preset);
       else if (preset === "custom") parts.push("--payload", document.getElementById("tpe-payload-input").value.trim().toUpperCase());
@@ -1209,13 +1230,15 @@ function benchCliCommand() {
       parts.push("--rtt-overhang", rttValue);
     }
     if (guideType === "twinPE" && overlapValue !== "20") parts.push("--overlap-length", overlapValue);
-    if (motifValue && (guideType !== "twinPE" || motifValue !== "tevopreQ1")) {
-      parts.push("--epeg-motif", motifValue);
+    if ((guideType === "epegRNA" || guideType === "twinPE") && motifValue && motifValue !== "none") {
+      if (guideType !== "twinPE" || motifValue !== "tevopreQ1") {
+        parts.push("--epeg-motif", motifValue);
+      }
     }
     if (STATE.benchDesign?.pe3_guides || StatePe3Wanted()) parts.push("--include-pe3");
   }
   const span = STATE.benchSpan;
-  if (span) parts.push("--edit-start", String(span.editStart), "--edit-end", String(span.editEnd));
+  if (span && !emittedSpan) parts.push("--edit-start", String(span.editStart), "--edit-end", String(span.editEnd));
   return parts.join(" ");
 }
 
@@ -1240,13 +1263,23 @@ function renderBenchVectorAccessNote(vectorSelect, profiles) {
     note.hidden = true;
     return;
   }
+  const verified = Boolean(vector.sequence_canonical_sha256);
   const lines = [];
   if (vector.sequence_access_date) lines.push(`Sequence access date: ${vector.sequence_access_date}.`);
+  if (vector.excised_stuffer_bp) lines.push(`Excised BsaI stuffer: -${vector.excised_stuffer_bp} bp.`);
   if (vector.access_note) lines.push(vector.access_note);
   if (!vector.sequence_access_date && !vector.access_note) {
     lines.push(`No sequence-level access record for this profile. ${profiles.access_note}`);
   }
-  note.textContent = lines.join(" ");
+  note.textContent = "";
+  note.append(
+    el("span", {
+      className: `badge ${verified ? "verified" : "protocol-only"}`,
+      textContent: verified ? "Sequence-verified (SHA-256 pinned)" : "Protocol-only (Addgene sequence login-gated)",
+    }),
+    " ",
+    lines.join(" ")
+  );
   note.hidden = false;
 }
 
@@ -1280,14 +1313,6 @@ function renderBenchPanel(mode, report, candidateIndex = 0) {
     errLine.hidden = false;
     return;
   }
-  const validVectors = Object.entries(profiles.vectors)
-    .filter(([, vector]) => OLIGO_ENZYMES.includes(vector.cloning_enzyme))
-    .map(([name]) => name);
-  for (const name of validVectors) {
-    const vector = profiles.vectors[name];
-    vectorSelect.append(el("option", { value: name, textContent: `${name} (#${vector.addgene_id}, ${vector.cloning_enzyme})` }));
-  }
-
   const sequence = benchSequence();
   const span = benchSpan(mode, report, candidateIndex);
   STATE.benchSpan = span;
@@ -1296,9 +1321,29 @@ function renderBenchPanel(mode, report, candidateIndex = 0) {
   let primerError = null;
 
   const config = benchGuideConfig(mode, report, candidateIndex, span);
+  const selectedMotif = document.getElementById("epeg-motif-select").value || null;
+  const validVectors = Object.entries(profiles.vectors)
+    .filter(([, vector]) => {
+      if (!OLIGO_ENZYMES.includes(vector.cloning_enzyme)) return false;
+      if (!config) return true;
+      if (config.guideType === "sgRNA") return vector.addgene_id !== "174038";
+      if (vector.cloning_enzyme !== "BsaI") return false;
+      if ((config.guideType === "epegRNA" || config.guideType === "twinPE") && selectedMotif === "mpknot") {
+        return vector.addgene_id !== "174038";
+      }
+      return true;
+    })
+    .map(([name]) => name);
+  for (const name of validVectors) {
+    const vector = profiles.vectors[name];
+    const verifiedTag = vector.sequence_canonical_sha256 ? "✓ seq-verified" : "⚠ protocol-only";
+    vectorSelect.append(el("option", { value: name, textContent: `${name} (#${vector.addgene_id}, ${vector.cloning_enzyme} · ${verifiedTag})` }));
+  }
+
   let guideDesign = null;
   if (config) {
-    const chosen = STATE.benchVector && validVectors.includes(STATE.benchVector) ? STATE.benchVector : benchDefaultVector(mode);
+    const fallbackVector = validVectors.includes(config.vector) ? config.vector : (validVectors[0] || benchDefaultVector(mode));
+    const chosen = STATE.benchVector && validVectors.includes(STATE.benchVector) ? STATE.benchVector : fallbackVector;
     config.vector = chosen;
     vectorSelect.value = chosen;
     vectorSelect.disabled = false;
@@ -2069,6 +2114,204 @@ function renderCatalog() {
   }
 }
 
+function renderEmpiricalBenchmarks() {
+  const grid = document.getElementById("empirical-benchmarks-grid");
+  if (!grid) return;
+  grid.textContent = "";
+  const eb = STATE.bundle?.empirical_benchmarks;
+  if (!eb) {
+    grid.append(el("p", { className: "muted-note", textContent: "No bundled empirical benchmark summaries available." }));
+    return;
+  }
+
+  const fmtNum = (val, digits = 3) => (val === null || val === undefined ? "n/a" : Number(val).toFixed(digits));
+
+  // 1. BE-dataHIVE Stratified Window & 5'-Context Calibration
+  if (eb.behive_window_benchmark) {
+    const bh = eb.behive_window_benchmark;
+    const subRows = (bh.by_subfamily_editable_base || []).map((s) =>
+      el("tr", {}, [
+        el("td", {}, [el("code", { textContent: s.subfamily })]),
+        el("td", { textContent: `${s.editable_base} [${s.window_1based[0]}–${s.window_1based[1]}]` }),
+        el("td", { textContent: fmtNum(s.auc_in_window, 3) }),
+        el("td", { textContent: fmtNum(s.cohens_d, 3) }),
+        el("td", { textContent: `${fmtNum(s.mean_in_window, 3)} / ${fmtNum(s.mean_out_of_window, 3)}` }),
+      ])
+    );
+    const contextNotes = (bh.five_prime_context_priors || [])
+      .filter((c) => (c.subfamily === "CBE_canonical" || c.subfamily === "ABE_canonical") && c.preferred_motif)
+      .map((c) => `${c.subfamily} 5′\u2011${c.preferred_motif}: ${fmtNum(c.preferred_mean, 3)} vs ${fmtNum(c.other_mean, 3)} (AUC ${fmtNum(c.auc_preferred_vs_other, 3)})`)
+      .join(" · ");
+
+    grid.append(
+      el("article", { className: "empirical-card", id: "bench-card-behive" }, [
+        el("div", { className: "empirical-card-head" }, [
+          el("h4", { textContent: "BE-dataHIVE Stratified Window & 5′\u2011Context Calibration" }),
+          el("span", { className: "badge verified", textContent: bh.receipt_verified ? "Pinned empirical dataset · Verified" : "Empirical dataset" }),
+        ]),
+        el("p", {
+          className: "muted-note",
+          textContent: `n=${bh.records_used} stride-sampled rows; overall unstratified AUC ${fmtNum(bh.overall?.auc_in_window, 3)} (d=${fmtNum(bh.overall?.cohens_d, 3)}). Filtered below by editable base (A/C) and editor subfamily:`,
+        }),
+        el("div", { className: "empirical-table-wrap", tabindex: "0", role: "region", "aria-label": "BE-dataHIVE stratified window calibration metrics" }, [
+          el("table", { className: "empirical-table" }, [
+            el("thead", {}, [
+              el("tr", {}, [
+                el("th", { textContent: "Subfamily" }),
+                el("th", { textContent: "Base [Win]" }),
+                el("th", { textContent: "AUC" }),
+                el("th", { textContent: "Cohen's d" }),
+                el("th", { textContent: "Mean In / Out" }),
+              ]),
+            ]),
+            el("tbody", {}, subRows),
+          ]),
+        ]),
+        contextNotes ? el("p", { className: "empirical-footnote", textContent: `5′\u2011dinucleotide context lift: ${contextNotes}.` }) : null,
+      ].filter(Boolean))
+    );
+  }
+
+  // 2. 25-Chromosome GRCh38 Whole-Genome Off-Target Scan
+  if (eb.genome_wide_scan_all) {
+    const gs = eb.genome_wide_scan_all;
+    const mm = gs.counts_by_mismatches || {};
+    grid.append(
+      el("article", { className: "empirical-card", id: "bench-card-hg38" }, [
+        el("div", { className: "empirical-card-head" }, [
+          el("h4", { textContent: "25-Chromosome GRCh38 Whole-Genome Off-Target Scan" }),
+          el("span", { className: "badge prime", textContent: "In-silico whole-genome scan" }),
+        ]),
+        el("p", {
+          className: "muted-note",
+          textContent: `Protospacer ${gs.protospacer} (${gs.pam_pattern}, ≤${gs.max_mismatches} mm, MIT+CFD) across all ${gs.chromosomes_completed}/${gs.chromosomes_expected} UCSC hg38 primary chromosomes (${(gs.indexed_sites / 1e6).toFixed(1)}M indexed NGG sites).`,
+        }),
+        el("dl", { className: "empirical-kpis" }, [
+          el("div", {}, [el("dt", { textContent: "Total Hits (≤4 mm)" }), el("dd", { textContent: String(gs.total_hits) })]),
+          el("div", {}, [el("dt", { textContent: "Mismatch Split" }), el("dd", { textContent: `0-mm: ${mm["0"] ?? 0} · 3-mm: ${mm["3"] ?? 0} · 4-mm: ${mm["4"] ?? 0}` })]),
+          el("div", {}, [el("dt", { textContent: "Whole-Genome Specificity" }), el("dd", { textContent: `MIT ${fmtNum(gs.whole_genome_mit_specificity_score, 2)} · CFD ${fmtNum(gs.whole_genome_cfd_specificity_score, 2)}` })]),
+          el("div", {}, [el("dt", { textContent: "Seed-Intact 4-mm Sites" }), el("dd", { textContent: `${gs.seed_intact_4mm_count} (distal-only MMs)` })]),
+        ]),
+        el("p", {
+          className: "empirical-footnote",
+          textContent: `Exact hits (${gs.exact_hits}) occur on chr21 (${gs.chr21_hits} total chr21 hits, exact parity with standalone chr21 scan). Substitution-only; excludes indels/bulges and chromatin state.`,
+        }),
+      ])
+    );
+  }
+
+  // 3. GUIDE-seq Empirical MIT vs. CFD Calibration
+  if (eb.offtarget_calibration) {
+    const oc = eb.offtarget_calibration;
+    const k4All = oc.kleinstiver_1_to_4mm_all_pams || {};
+    const k4Ngg = oc.kleinstiver_1_to_4mm_ngg_only || {};
+    const tsOt = oc.tsai_offtarget_only || {};
+    const tsSeed = oc.tsai_seed_intact || {};
+    const bothVerified = oc.tsai2015_receipt_verified && oc.kleinstiver2015_receipt_verified;
+    grid.append(
+      el("article", { className: "empirical-card", id: "bench-card-guideseq" }, [
+        el("div", { className: "empirical-card-head" }, [
+          el("h4", { textContent: "GUIDE-seq Empirical Calibration: MIT vs. CFD" }),
+          el("span", { className: "badge verified", textContent: bothVerified ? "Pinned empirical datasets · Verified" : "Empirical datasets" }),
+        ]),
+        el("p", {
+          className: "muted-note",
+          textContent: `Evaluated on pinned Kleinstiver 2015 (${oc.kleinstiver_active} active / ${oc.kleinstiver_sites} genomic candidates) and Tsai 2015 (${oc.tsai_offtarget_sites} cellular off-targets across 10 canonical guides).`,
+        }),
+        el("div", { className: "empirical-table-wrap", tabindex: "0", role: "region", "aria-label": "GUIDE-seq MIT versus CFD calibration metrics" }, [
+          el("table", { className: "empirical-table" }, [
+            el("thead", {}, [
+              el("tr", {}, [
+                el("th", { textContent: "Benchmark Stratum" }),
+                el("th", { textContent: "MIT" }),
+                el("th", { textContent: "CFD" }),
+              ]),
+            ]),
+            el("tbody", {}, [
+              el("tr", {}, [
+                el("td", { textContent: "Kleinstiver 1–4 mm (all PAMs) ROC / PR" }),
+                el("td", { textContent: `${fmtNum(k4All.mit_roc_auc, 3)} / ${fmtNum(k4All.mit_pr_auc, 3)}` }),
+                el("td", { textContent: `${fmtNum(k4All.cfd_roc_auc, 3)} / ${fmtNum(k4All.cfd_pr_auc, 3)}` }),
+              ]),
+              el("tr", {}, [
+                el("td", { textContent: "Kleinstiver 1–4 mm (NGG only) ROC / PR" }),
+                el("td", { textContent: `${fmtNum(k4Ngg.mit_roc_auc, 3)} / ${fmtNum(k4Ngg.mit_pr_auc, 3)}` }),
+                el("td", { textContent: `${fmtNum(k4Ngg.cfd_roc_auc, 3)} / ${fmtNum(k4Ngg.cfd_pr_auc, 3)}` }),
+              ]),
+              el("tr", {}, [
+                el("td", { textContent: "Tsai 2015 all off-targets Spearman ρ" }),
+                el("td", { textContent: fmtNum(tsOt.mit_spearman_reads, 3) }),
+                el("td", { textContent: fmtNum(tsOt.cfd_spearman_reads, 3) }),
+              ]),
+              el("tr", {}, [
+                el("td", { textContent: "Tsai 2015 seed-intact (0 seed mm) ρ" }),
+                el("td", { textContent: fmtNum(tsSeed.mit_spearman_reads, 3) }),
+                el("td", { textContent: fmtNum(tsSeed.cfd_spearman_reads, 3) }),
+              ]),
+            ]),
+          ]),
+        ]),
+        el("p", {
+          className: "empirical-footnote",
+          textContent: `CFD zero-collapse positives (CFD=0.0 due to zero table cells): ${oc.kleinstiver_cfd_zero_collapse_count} in Kleinstiver, ${oc.tsai_cfd_zero_collapse_count} in Tsai — supporting dual MIT+CFD reporting.`,
+        }),
+      ])
+    );
+  }
+
+  // 4. Addgene Vector Sequence Verification Status
+  if (Array.isArray(eb.vector_verification_status) && eb.vector_verification_status.length) {
+    const vecRows = eb.vector_verification_status.map((v) => {
+      const rawEnzyme = v.cloning_enzyme || "—";
+      const isExprOnly = rawEnzyme.toLowerCase().startsWith("none");
+      const enzymeLabel = isExprOnly ? "None (expr.)" : rawEnzyme;
+      const statusTitle = v.status_label || (v.sequence_verified ? "Sequence-verified (SHA-256 pinned)" : "Protocol-only (login-gated Addgene sequence pending)");
+      return el("tr", {}, [
+        el("td", { className: "empirical-cell-wrap" }, [el("code", { textContent: `#${v.addgene_id}` }), " ", v.name]),
+        el("td", { textContent: enzymeLabel, title: rawEnzyme !== enzymeLabel ? rawEnzyme : undefined }),
+        el("td", { textContent: v.size_bp ? `${v.size_bp} bp` : "pending" }),
+        el("td", { textContent: v.excised_stuffer_bp ? `-${v.excised_stuffer_bp} bp` : (isExprOnly ? "n/a" : "pending") }),
+        el("td", {}, [
+          el("span", {
+            className: `badge ${v.sequence_verified ? "verified" : "protocol-only"}`,
+            textContent: v.sequence_verified ? "Seq-verified" : "Protocol-only",
+            title: statusTitle,
+          }),
+        ]),
+      ]);
+    });
+    grid.append(
+      el("article", { className: "empirical-card", id: "bench-card-vectors" }, [
+        el("div", { className: "empirical-card-head" }, [
+          el("h4", { textContent: "Addgene Cloning Vector Sequence Verification" }),
+          el("span", {
+            className: "badge",
+            textContent: `${eb.vector_verification_status.filter((v) => v.sequence_verified).length}/${eb.vector_verification_status.length} SHA-256 verified`,
+          }),
+        ]),
+        el("p", {
+          className: "muted-note",
+          textContent: "Full-plasmid GenBank receipts verified locally by verify-vector-sequence; remaining Addgene sequences require an authenticated Addgene session.",
+        }),
+        el("div", { className: "empirical-table-wrap", tabindex: "0", role: "region", "aria-label": "Addgene cloning vector verification status" }, [
+          el("table", { className: "empirical-table" }, [
+            el("thead", {}, [
+              el("tr", {}, [
+                el("th", { textContent: "Vector" }),
+                el("th", { textContent: "Enzyme" }),
+                el("th", { textContent: "Size" }),
+                el("th", { textContent: "Stuffer" }),
+                el("th", { textContent: "Status" }),
+              ]),
+            ]),
+            el("tbody", {}, vecRows),
+          ]),
+        ]),
+      ])
+    );
+  }
+}
+
 /* ---------- Panel 5: Sibling Applications ---------- */
 function renderApplications(activateTab) {
   const grid = document.getElementById("application-cards");
@@ -2396,6 +2639,21 @@ async function init() {
     downloadJson(`base-editing-hub-strategy-${locus}.json`, STATE.lastStrategy?.report);
   });
 
+  document.getElementById("wb-aybe-demo-btn")?.addEventListener("click", () => {
+    const b2m = STATE.bundle.loci.find((l) => l.id === "b2m-exon1-splice");
+    if (b2m) {
+      loadLocusIntoWorkbench(b2m.id);
+    }
+    document.getElementById("mode-select").value = "base_editing";
+    document.getElementById("alt-input").value = "G";
+    for (const cb of document.querySelectorAll('#editor-checkboxes input[type="checkbox"]')) {
+      if (cb.value === "spcas9_aybe_v3" || cb.value === "spg_aybe_v3") cb.checked = true;
+    }
+    syncModeFields();
+    runWorkbench();
+    writeHashState();
+  });
+
   document.getElementById("wb-copy-cli").addEventListener("click", (ev) => {
     copyWithFeedback(ev.currentTarget, buildWorkbenchCliCommand());
   });
@@ -2554,6 +2812,7 @@ async function init() {
   renderMosaicism();
   renderMultiplex();
   renderCatalog();
+  renderEmpiricalBenchmarks();
   renderApplications(activateTab);
   renderLocusPanelTable(activateTab);
   document.getElementById("batch-input").value = DEMO_BATCH_CSV;

@@ -308,18 +308,69 @@ class GuideRouteChecks(unittest.TestCase):
         report = _design("epegRNA", vector="pU6-tevopreq1-GG-acceptor")
         extension = next(o["sequence_5to3"] for o in report["oligos"] if o["role"] == "extension_top")
         bottom = next(o["sequence_5to3"] for o in report["oligos"] if o["role"] == "extension_bottom")
-        self.assertEqual(extension, "GTGC" + report["source_candidate"]["extension_3p_sequence"])
+        cand = report["source_candidate"]
+        expected_ext = cand["extension_3p_sequence"] + cand["epeg_linker"]
+        self.assertEqual(extension, "GTGC" + expected_ext)
         self.assertNotIn("CGCGGTTCTAT", extension)
         self.assertTrue(bottom.startswith("CGCG"))
         self.assertEqual(report["ligation"]["junctions"][-1]["actual_overhang"], "CGCG")
         self.assertNotEqual(report["ligation"]["junctions"][-1]["actual_overhang"], "AAAA")
+        self.assertEqual(report["ligation"]["excised_stuffer_bp"], 825)
+        self.assertFalse(report["ligation"]["circular_size_includes_unexcised_stuffer"])
+        self.assertEqual(
+            report["ligation"]["circular_size_bp"],
+            report["ligation"]["vector_size_bp"] - 825 + report["ligation"]["insert_length_bp"],
+        )
+        # Verify cloned plasmid transcription matches synthetic_rna byte-for-byte
+        # (strip leading CACC overhang, append 37-nt tevopreQ1 motif supplied by #174038)
+        from baseevidence.prime_editing import EPEG_MOTIFS
+        transcribed_dna = report["ligation"]["assembled_insert_top_5to3"][4:] + EPEG_MOTIFS["tevopreQ1"]
+        synthetic = next(o for o in report["oligos"] if o["role"] == "synthetic_rna")
+        self.assertEqual(transcribed_dna, synthetic["sequence_dna_5to3"])
         assembled = (report["ligation"]["assembled_insert_top_5to3"] +
                      report["vector_profile"]["right_overhang_5to3"] +
                      report["vector_profile"]["right_junction_context_top"])
         self.assertEqual(assembled.count("CGCGGTTCTATCTAG"), 1)
-        synthetic = next(o for o in report["oligos"] if o["role"] == "synthetic_rna")
         self.assertIn("CGCGGUUCUAUCUAGUUACGCG", synthetic["sequence_5to3"])
         self.assertIn("U", synthetic["sequence_5to3"])
+
+    def test_174038_pe3_nick_guides_routed_to_132777_not_174038(self):
+        report = _design("epegRNA", vector="pU6-tevopreq1-GG-acceptor", include_pe3=True)
+        self.assertTrue(report["pe3_guides"])
+        self.assertEqual(report["order_route"]["pe3_vector"], "pU6-pegRNA-GG-acceptor")
+        self.assertEqual(report["order_route"]["pe3_vector_addgene_id"], "132777")
+        nick_bottoms = [o["sequence_5to3"] for o in report["oligos"] if o["role"] == "nick_scaffold_bottom"]
+        self.assertTrue(nick_bottoms)
+        for seq in nick_bottoms:
+            self.assertTrue(seq.startswith("AAAA"))
+            self.assertFalse(seq.startswith("CGCG"))
+
+    def test_ligation_rejects_mismatched_interior_and_junction_enzyme_site(self):
+        from baseevidence.oligo_design import _build_ligation
+        profiles = load_vector_profiles()
+        vector = profiles["vectors"]["pU6-pegRNA-GG-acceptor"]
+        rule = _enzyme_rule(profiles, "BsaI")
+        junctions = [
+            {"left_part": "vector_left", "right_part": "spacer_top", "expected_overhang": "GGTG",
+             "actual_overhang": "CACC", "paired": True, "phosphate_carrier": "vector_left",
+             "phosphate_carrier_5prime_phosphate": True, "note": ""},
+        ]
+        # Interior mismatch: top has AAAA, bottom rc has CCCC
+        with self.assertRaisesRegex(ValueError, "Watson-Crick complementary"):
+            _build_ligation(
+                parts=[{"name": "spacer", "top": "CACCAAAA", "bottom": "AAAAGGGG"}],
+                junctions=junctions, vector=vector, right_overhang="TTTT", rule=rule,
+            )
+        # Newly created BsaI site across extension/vector-right junction on #174038:
+        # insert ending with GGTCT + right_overhang CGCG -> GGTCTC!
+        vec174 = profiles["vectors"]["pU6-tevopreq1-GG-acceptor"]
+        insert_body = "AAAAAAAAAAAAAAAAAGGTCT"
+        with self.assertRaisesRegex(ValueError, "unintended BsaI site"):
+            _build_ligation(
+                parts=[{"name": "spacer", "top": "CACC" + insert_body,
+                        "bottom": "CGCG" + reverse_complement(insert_body)}],
+                junctions=junctions, vector=vec174, right_overhang="CGCG", rule=rule,
+            )
 
     def test_twinpe_emits_a_and_b(self):
         report = design_guide_oligos(
@@ -392,8 +443,10 @@ class GuideRouteChecks(unittest.TestCase):
         self.assertTrue(ligation["reconstruction_round_trip"])
         self.assertEqual(ligation["junctions"][-1]["actual_overhang"], "TTTT")
         self.assertGreater(ligation["insert_length_bp"], 76)
+        self.assertEqual(ligation["excised_stuffer_bp"], 825)
+        self.assertFalse(ligation["circular_size_includes_unexcised_stuffer"])
         self.assertEqual(ligation["circular_size_bp"],
-                         ligation["vector_size_bp"] + ligation["insert_length_bp"])
+                         ligation["vector_size_bp"] - 825 + ligation["insert_length_bp"])
         self.assertLessEqual(ligation["insert_length_bp"],
                              len(by_role["spacer_top"]["sequence_5to3"]) + 80)
 
@@ -476,6 +529,34 @@ class PrimerChecks(unittest.TestCase):
         self.assertTrue(report["pairs"])
         self.assertGreaterEqual(report["pairs"][0]["product_length_bp"], 100)
         self.assertEqual(report["pairs"][0]["product_span_1based"][0], 1)
+
+    def test_left_clearance_never_overlaps_edit_start_and_compact_false_is_honored(self):
+        # Explicit compact_window_mode=False on a 121-bp template must NOT fall back to compact pairs
+        strict = design_amplicon_primers(HBB["starting_sequence"], edit_start=60, edit_end=61, compact_window_mode=False)
+        self.assertFalse(strict["compact_window_mode"])
+        self.assertEqual(strict["pairs"], [])
+        self.assertTrue(any("No primer pair" in w for w in strict["warnings"]))
+
+        # Compact mode with tight left boundary: forward primer must end strictly before edit_start
+        # (forward.end_1based <= edit_start - 1) and left_clearance_bp == edit_start - 1 - end_1based >= 0
+        seq = HBB["starting_sequence"]
+        tight = design_amplicon_primers(seq, edit_start=20, edit_end=21, compact_window_mode=True)
+        for pair in tight["pairs"]:
+            self.assertLessEqual(pair["forward"]["end_1based"], 19)
+            self.assertEqual(pair["left_clearance_bp"], 20 - 1 - pair["forward"]["end_1based"])
+            self.assertGreaterEqual(pair["left_clearance_bp"], 0)
+            self.assertGreaterEqual(pair["reverse"]["start_1based"], 22)
+            self.assertEqual(pair["right_clearance_bp"], pair["reverse"]["start_1based"] - 1 - 21)
+            self.assertGreaterEqual(pair["right_clearance_bp"], 0)
+
+        # Standard mode exact clearance formula check
+        seq241 = LONG_LOCUS["starting_sequence"][:241]
+        std = design_amplicon_primers(seq241, edit_start=120, edit_end=121)
+        for pair in std["pairs"]:
+            self.assertEqual(pair["left_clearance_bp"], 120 - 1 - pair["forward"]["end_1based"])
+            self.assertEqual(pair["right_clearance_bp"], pair["reverse"]["start_1based"] - 1 - 121)
+            self.assertGreaterEqual(pair["left_clearance_bp"], 40)
+            self.assertGreaterEqual(pair["right_clearance_bp"], 40)
 
 
 class CsvChecks(unittest.TestCase):
@@ -566,6 +647,57 @@ class CliChecks(unittest.TestCase):
             with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
                 with self.assertRaises(SystemExit):
                     main(argv)
+
+    def test_design_oligos_cli_all_26_loci_primer_mode_and_mpknot_vector_selection(self):
+        from baseevidence.site_analysis import load_loci
+        # All 26 curated loci must succeed in --mode primer (null twinpe_edit_start fallback)
+        for loc in load_loci():
+            stdout = io.StringIO()
+            with redirect_stdout(stdout):
+                code = main(["design-oligos", "--locus", loc["id"], "--mode", "primer"])
+            self.assertEqual(code, 0, loc["id"])
+            report = json.loads(stdout.getvalue())
+            self.assertEqual(report["schema_id"], "baseevidence-oligo-primers/1", loc["id"])
+
+        # Auto-compact warning appears when --compact-window-mode is omitted (default None) on 121-bp HBB
+        stdout = io.StringIO()
+        with redirect_stdout(stdout):
+            self.assertEqual(main(["design-oligos", "--locus", "hbb-e6v-rs334", "--mode", "primer"]), 0)
+        hbb_primer = json.loads(stdout.getvalue())
+        self.assertTrue(hbb_primer["compact_window_mode"])
+        self.assertTrue(any("auto-enabled" in w for w in hbb_primer["warnings"]))
+
+        # --no-compact-window-mode strictly enforces standard window and returns 0 pairs on 121-bp HBB
+        stdout = io.StringIO()
+        with redirect_stdout(stdout):
+            self.assertEqual(
+                main(["design-oligos", "--locus", "hbb-e6v-rs334", "--mode", "primer", "--no-compact-window-mode"]), 0
+            )
+        hbb_strict = json.loads(stdout.getvalue())
+        self.assertFalse(hbb_strict["compact_window_mode"])
+        self.assertEqual(hbb_strict["pairs"], [])
+
+        # --epeg-motif mpknot automatically routes to #132777 instead of failing on #174038
+        stdout = io.StringIO()
+        with redirect_stdout(stdout):
+            self.assertEqual(
+                main(["design-oligos", "--locus", "hbb-e6v-rs334", "--mode", "all",
+                      "--guide-type", "epegRNA", "--epeg-motif", "mpknot"]), 0
+            )
+        mp_report = json.loads(stdout.getvalue())
+        self.assertEqual(mp_report["guide"]["vector_profile"]["addgene_id"], "132777")
+        self.assertEqual(mp_report["guide"]["inputs"]["epeg_motif"], "mpknot")
+        self.assertTrue(mp_report["primers"]["pairs"])
+
+        # Explicit --vector 132777 override works for epegRNA tevopreQ1
+        stdout = io.StringIO()
+        with redirect_stdout(stdout):
+            self.assertEqual(
+                main(["design-oligos", "--locus", "hbb-e6v-rs334", "--mode", "guide",
+                      "--guide-type", "epegRNA", "--vector", "132777"]), 0
+            )
+        override_report = json.loads(stdout.getvalue())
+        self.assertEqual(override_report["vector_profile"]["addgene_id"], "132777")
 
 
 if __name__ == "__main__":

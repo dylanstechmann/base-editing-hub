@@ -63,17 +63,23 @@ which covers the Europe PMC receipts, not this JSON-lines file).
 it. `--list-templates` finds stored templates under `notebooks/`, then
 `docs/`.
 
-## First real use
+## Observed remote runs & optional GPU path
 
-The full chr21 off-target scan on 2026-12-10 is the worked example: a runtime-mode
-dispatch, requested `T4`, hashed results retrieved, session stopped, about 0.14 CU
-(see `data/colab_dispatch_receipts.jsonl` and `results/genome-wide-scan/`). That
-single receipt is `observed` and records the runtime and pre-regeneration result
-hashes; the regenerated reports no longer match its `result_sha256`, so treat the
-hash as a retrieval record, not a current-file check. Its
-CPU-bound indexing was **not GPU-accelerated** — the T4 did nothing for it; the
-value was extra CPU, RAM and background time past the local 20-minute guard. A GPU
-mainly helps future GPU-native tools, not this stdlib scanner.
+1. **Full chr21 scan (2026-12-10, Colab T4 runtime):** runtime-mode dispatch, requested `T4`,
+   hashed results retrieved, session stopped, about 0.14 CU (see
+   `data/colab_dispatch_receipts.jsonl` and `results/genome-wide-scan/`). That receipt is
+   `observed` and records the runtime and pre-regeneration result hashes; later locally
+   regenerated reports no longer match its `result_sha256`, so treat the hash as a retrieval
+   record, not a current-file check. Its CPU-bound indexing was **not GPU-accelerated** — the T4
+   was idle and the benefit came from extra CPU, RAM, and runtime beyond the local guard.
+2. **All-chromosome 25-file hg38 scan (2026-12-12, Colab A100 runtime):** completed all 24
+   nuclear chromosomes plus `chrM` in 4,544 s (75.7 min, 17.44 CU, `--jobs 12`) using the same
+   pure-Python host-CPU scanner (GPU unused); see [`GENOME_WIDE_SCAN_ALL.md`](GENOME_WIDE_SCAN_ALL.md#observed-all-chromosome-run-a100).
+3. **Optional GPU-native scanner (`scripts/genome_scan_gpu.py`):** Wave B added a standalone
+   optional 2-bit bit-parallel scanner (PyTorch CUDA GPU with a pure-stdlib CPU parity backend)
+   that reuses `baseevidence.offtarget_scanner.score_site` for field-identical hits. CPU parity
+   is verified in `tests/test_genome_scan_gpu.py`; live remote A100 CUDA execution remains
+   pending when a GPU runtime is next dispatched.
 
 ## Rules
 

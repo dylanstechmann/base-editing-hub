@@ -15,6 +15,7 @@ import json
 import math
 import statistics
 from pathlib import Path
+from typing import Any
 
 from baseevidence.audit import parse_json
 from baseevidence.datasets import ROWS_NAME, validate_dataset_receipt
@@ -22,6 +23,27 @@ from baseevidence.datasets import ROWS_NAME, validate_dataset_receipt
 SCHEMA_ID = "baseevidence-behive-window-benchmark/1"
 WINDOWS = {"CBE": (4, 8), "ABE": (4, 8)}
 SECONDARY_CBE_WINDOW = (4, 7)
+SUBFAMILY_WINDOWS: dict[str, tuple[int, int]] = {
+    "ABE_canonical": (4, 8),
+    "ABE_CP": (4, 12),
+    "CBE_canonical": (4, 8),
+    "CBE_CP": (4, 12),
+    "CGBE": (4, 7),
+}
+SUBFAMILY_EDITABLE_BASE: dict[str, str] = {
+    "ABE_canonical": "A",
+    "ABE_CP": "A",
+    "CBE_canonical": "C",
+    "CBE_CP": "C",
+    "CGBE": "C",
+}
+SUBFAMILY_PREFERRED_5P_MOTIF: dict[str, str] = {
+    "ABE_canonical": "TA",
+    "ABE_CP": "TA",
+    "CBE_canonical": "TC",
+    "CBE_CP": "TC",
+    "CGBE": "TC",
+}
 READ_POSITIONS = tuple(range(1, 21))
 COMPLEMENT = {"A": "T", "C": "G", "G": "C", "T": "A"}
 LIMITS = [
@@ -30,7 +52,7 @@ LIMITS = [
     "The sample is a deterministic fixed-offset stride (about 2000 rows per endpoint), not a uniform random sample; study and editor groups are descriptive, not population estimates.",
     "No abundance, sequence-context, chromatin, cell-state, PAM strength or energy terms are modelled.",
     "AUC here is P(in-window fraction > out-of-window fraction) with average ranks for ties; 0.5 is no discrimination.",
-    "Positions are not filtered to the editor's editable base, so part of any window advantage reflects where editable bases are available.",
+    "Top-level overall and by_editor_class tables are not filtered to the editor's editable base (preserving backward compatibility), so part of their window advantage reflects where editable bases occur; stratified_calibration filters strictly to A or C and separates canonical ABE/CBE, CGBE, and CP subfamilies.",
     "Study 3 reports percent in Position_n while other studies report fractions; the unit scale is decided once per study (any measured value above 1.0 marks the study as percent) and every record of a percent study is divided by 100. Pooling still mixes source scales and the grouped statistics remain descriptive, not population estimates.",
 ]
 
@@ -44,6 +66,20 @@ def editor_class(base_editor):
     if not isinstance(base_editor, str) or not base_editor.strip():
         return None
     return "ABE" if base_editor.strip().upper().startswith("ABE") else "CBE"
+
+
+def editor_subfamily(base_editor):
+    """Separate canonical ABE/CBE from CGBE and circularly-permuted (CP) shifted-window editors."""
+    if not isinstance(base_editor, str) or not base_editor.strip():
+        return None
+    upper = base_editor.strip().upper()
+    if "CGBE" in upper:
+        return "CGBE"
+    if "CP" in upper:
+        return "ABE_CP" if upper.startswith("ABE") else "CBE_CP"
+    if upper.startswith("ABE"):
+        return "ABE_canonical"
+    return "CBE_canonical"
 
 
 def _mismatches_within(left, right, limit=1):
@@ -192,7 +228,15 @@ def build_report(records, rows_path, receipt=None):
                 skipped["value"] += 1
                 continue
             measured.append((position, float(value)))
-        prepared.append({"kind": kind, "study": str(record.get("study_id")), "measured": measured})
+        prepared.append({
+            "kind": kind,
+            "subfamily": editor_subfamily(record.get("base_editor")),
+            "editor_name": str(record.get("base_editor")).strip(),
+            "study": str(record.get("study_id")),
+            "sequence": mapped["sequence"],
+            "offset": mapped["offset"],
+            "measured": measured,
+        })
 
     study_scale = {}
     for item in prepared:
@@ -203,6 +247,12 @@ def build_report(records, rows_path, receipt=None):
         study_scale[study] = scale
 
     observations = []
+    subfamily_unfiltered: dict[str, list[tuple[float, bool]]] = {}
+    subfamily_editable: dict[str, list[tuple[float, bool]]] = {}
+    editor_editable: dict[str, list[tuple[float, bool]]] = {}
+    context_values: dict[str, dict[str, list[float]]] = {}
+    pos_values: dict[str, dict[int, list[float]]] = {}
+
     for item in prepared:
         study = item["study"]
         over = any(value > 1.0 for _, value in item["measured"])
@@ -211,14 +261,33 @@ def build_report(records, rows_path, receipt=None):
         counts["records_with_any_value_over_1" if over else "records_all_values_le_1"] += 1
         divisor = 100.0 if study_scale[study] == "percent" else 1.0
         window = WINDOWS[item["kind"]]
+        subfam = item["subfamily"]
+        sub_win = SUBFAMILY_WINDOWS[subfam]
+        target_base = SUBFAMILY_EDITABLE_BASE[subfam]
+        seq = item["sequence"].upper()
+        offset = item["offset"]
+        protospacer = seq[offset : offset + 20]
         for position, value in item["measured"]:
+            norm_value = value / divisor
             observations.append({
                 "editor_class": item["kind"],
                 "study": study,
                 "position": position,
                 "in_window": window[0] <= position <= window[1],
-                "value": value / divisor,
+                "value": norm_value,
             })
+            in_sub_win = sub_win[0] <= position <= sub_win[1]
+            subfamily_unfiltered.setdefault(subfam, []).append((norm_value, in_sub_win))
+            if len(protospacer) >= position and protospacer[position - 1] == target_base:
+                subfamily_editable.setdefault(subfam, []).append((norm_value, in_sub_win))
+                editor_editable.setdefault(item["editor_name"], []).append((norm_value, in_sub_win))
+                pos_values.setdefault(subfam, {}).setdefault(position, []).append(norm_value)
+                if in_sub_win:
+                    abs_idx = offset + (position - 1)
+                    prev_base = seq[abs_idx - 1] if abs_idx > 0 else ""
+                    if prev_base in "ACGT":
+                        motif = prev_base + target_base
+                        context_values.setdefault(subfam, {}).setdefault(motif, []).append(norm_value)
     units_by_study = {
         study: {
             "scale": study_scale[study],
@@ -236,6 +305,64 @@ def build_report(records, rows_path, receipt=None):
     by_study = {}
     for item in observations:
         by_study.setdefault(item["study"], []).append((item["value"], item["in_window"]))
+
+    context_priors: dict[str, Any] = {}
+    for subfam in sorted(context_values):
+        motif_map = context_values[subfam]
+        preferred = SUBFAMILY_PREFERRED_5P_MOTIF[subfam]
+        motifs_out = {}
+        pref_obs: list[tuple[float, bool]] = []
+        for motif, vals in sorted(motif_map.items()):
+            motifs_out[motif] = {
+                "n": len(vals),
+                "mean": statistics.fmean(vals) if vals else None,
+                "median": statistics.median(vals) if vals else None,
+            }
+            is_pref = motif == preferred
+            pref_obs.extend((v, is_pref) for v in vals)
+        context_priors[subfam] = {
+            "preferred_motif": preferred,
+            "motifs": motifs_out,
+            "preferred_vs_other_in_window": group_stats(pref_obs),
+        }
+
+    per_position_mean_editable = {
+        subfam: {
+            str(pos): round(statistics.fmean(vals), 6)
+            for pos, vals in sorted(positions.items())
+            if vals
+        }
+        for subfam, positions in sorted(pos_values.items())
+    }
+
+    stratified_calibration = {
+        "subfamily_windows_1based": {subfam: list(win) for subfam, win in sorted(SUBFAMILY_WINDOWS.items())},
+        "subfamily_editable_base": dict(sorted(SUBFAMILY_EDITABLE_BASE.items())),
+        "by_subfamily_unfiltered": [
+            {"subfamily": subfam, "window_1based": list(SUBFAMILY_WINDOWS[subfam]), **group_stats(items)}
+            for subfam, items in sorted(subfamily_unfiltered.items())
+        ],
+        "by_subfamily_editable_base": [
+            {
+                "subfamily": subfam,
+                "editable_base": SUBFAMILY_EDITABLE_BASE[subfam],
+                "window_1based": list(SUBFAMILY_WINDOWS[subfam]),
+                **group_stats(items),
+            }
+            for subfam, items in sorted(subfamily_editable.items())
+        ],
+        "by_editor_editable_base": [
+            {
+                "editor": ed_name,
+                "subfamily": editor_subfamily(ed_name),
+                "editable_base": SUBFAMILY_EDITABLE_BASE[editor_subfamily(ed_name)],
+                **group_stats(items),
+            }
+            for ed_name, items in sorted(editor_editable.items())
+        ],
+        "context_priors_in_window": context_priors,
+        "per_position_mean_editable": per_position_mean_editable,
+    }
     report = {
         "schema_id": SCHEMA_ID,
         "in_silico_only": True,
@@ -278,6 +405,7 @@ def build_report(records, rows_path, receipt=None):
             "cbe_4_7": group_stats([(value, 4 <= position <= 7) for value, position in cbe_positions]),
         },
         "by_study": [{"study_id": study, **group_stats(items)} for study, items in sorted(by_study.items())],
+        "stratified_calibration": stratified_calibration,
         "interpretation": (
             "Means are unit-normalized per study: a study with any measured value above 1.0 is treated as percent and "
             "every record in that study is divided by 100, including its records whose own values stay at or below 1.0. "
@@ -343,6 +471,42 @@ def format_markdown(report):
         lines.append(row(f"CBE window {key}", stats))
     for entry in report["by_study"]:
         lines.append(row(f"study {entry['study_id']}", entry))
+
+    strat = report.get("stratified_calibration") or {}
+    if strat.get("by_subfamily_editable_base"):
+        lines += [
+            "",
+            "## Stratified calibration (subfamily & editable-base filtered)",
+            "",
+            "Separates canonical ABE/CBE (4-8), CGBE (4-7), and circularly-permuted CP editors (4-12) and filters positions strictly to the editor's editable base (`A` or `C`).",
+            "",
+            "| Subfamily (base, window) | n in | n out | mean in | mean out | median in | median out | AUC | Cohen's d |",
+            "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+        ]
+        for entry in strat["by_subfamily_editable_base"]:
+            win = entry["window_1based"]
+            lines.append(row(f"{entry['subfamily']} ({entry['editable_base']}, {win[0]}-{win[1]})", entry))
+
+    if strat.get("context_priors_in_window"):
+        lines += [
+            "",
+            "## 5'-dinucleotide sequence-context priors (in-window editable bases)",
+            "",
+            "| Subfamily | Preferred motif | Preferred mean | Other mean | Motif AUC | Per-motif means |",
+            "| --- | --- | ---: | ---: | ---: | --- |",
+        ]
+        for subfam, ctx in sorted(strat["context_priors_in_window"].items()):
+            stats = ctx["preferred_vs_other_in_window"]
+            m_in = "-" if stats["mean_in_window"] is None else f"{stats['mean_in_window']:.4f}"
+            m_out = "-" if stats["mean_out_of_window"] is None else f"{stats['mean_out_of_window']:.4f}"
+            m_auc = "-" if stats["auc_in_window"] is None else f"{stats['auc_in_window']:.3f}"
+            breakdown = ", ".join(
+                f"{m}={d['mean']:.4f} (n={d['n']})"
+                for m, d in sorted(ctx["motifs"].items())
+                if d["mean"] is not None
+            )
+            lines.append(f"| {subfam} | `{ctx['preferred_motif']}` | {m_in} | {m_out} | {m_auc} | {breakdown} |")
+
     lines += ["", report["interpretation"], "", "## Limits", ""]
     lines += [f"- {limit}" for limit in report["limits"]]
     return "\n".join(lines) + "\n"

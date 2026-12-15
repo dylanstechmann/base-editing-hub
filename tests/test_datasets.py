@@ -1,6 +1,8 @@
 import hashlib
 import io
 import json
+import os
+import stat
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -13,6 +15,8 @@ from baseevidence.datasets import (
     _inspect_receipt,
     _raw_bytes,
     _rows_bytes,
+    _write_atomic,
+    _write_exclusive,
     fetch_be_datahive,
     page_url,
     sample_offsets,
@@ -155,6 +159,51 @@ class DatasetReceiptChecks(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Duplicate dataset receipt basename"):
                 verify_dataset_receipts([first, second])
 
+    def test_expected_sha256_mismatch_fails_and_inspect_hashes_raw_once(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            raw_file = base / "raw" / "sample.bin"
+            raw_file.parent.mkdir()
+            raw_file.write_bytes(b"deterministic raw payload\n")
+            raw_sha = hashlib.sha256(raw_file.read_bytes()).hexdigest()
+            receipt = {
+                "kind": "dataset",
+                "fetch": "url_file",
+                "dataset": "single-file-check",
+                "source_url": "https://example.test/sample.bin",
+                "queries": ["https://example.test/sample.bin"],
+                "retrieved_utc": "2026-12-13T00:00:00+00:00",
+                "row_count": 1,
+                "rows_sha256": raw_sha,
+                "raw_path": "raw/sample.bin",
+                "raw_sha256": raw_sha,
+                "expected_sha256": raw_sha,
+                "scope": "synthetic single file",
+                "limits": "synthetic test",
+            }
+            receipt_path = base / "receipt-single.json"
+            receipt_path.write_text(json.dumps(receipt), encoding="utf-8")
+
+            # _inspect_receipt must hash the raw file only once (not twice)
+            hashed_paths: list[Path] = []
+            from baseevidence import datasets as ds_mod
+            real_sha = ds_mod._file_sha256
+
+            def counting_sha(path):
+                hashed_paths.append(Path(path).resolve())
+                return real_sha(path)
+
+            with mock.patch("baseevidence.datasets._file_sha256", side_effect=counting_sha):
+                entry = _inspect_receipt(receipt_path)
+            self.assertEqual(entry["status"], "verified")
+            self.assertTrue(entry["rows_block_ok"])
+            self.assertEqual(hashed_paths.count(raw_file.resolve()), 1)
+
+            # Mismatched expected_sha256 must fail closed
+            bad_receipt = {**receipt, "expected_sha256": "0" * 64}
+            with self.assertRaisesRegex(ValueError, "expected_sha256"):
+                validate_dataset_receipt(bad_receipt, "receipt-single.json", base_dir=base)
+
 
 class FetcherChecks(unittest.TestCase):
     def test_stride_is_fixed_and_covers_the_documented_total(self):
@@ -284,6 +333,16 @@ class FetcherChecks(unittest.TestCase):
             self.assertEqual(first["totals"], {"receipts": 1, "verified": 1, "failed": 0})
             self.assertEqual(first["schema"], "baseevidence-dataset-verification/1")
             self.assertTrue(good["kind"] == "dataset")
+
+    @unittest.skipIf(os.name != "posix", "POSIX file mode check")
+    def test_write_helpers_set_standard_0644_permissions(self):
+        with tempfile.TemporaryDirectory() as directory:
+            atomic_path = Path(directory) / "atomic.json"
+            exclusive_path = Path(directory) / "exclusive.json"
+            _write_atomic(atomic_path, b'{"ok": true}\n')
+            _write_exclusive(exclusive_path, b'{"ok": true}\n')
+            self.assertEqual(stat.S_IMODE(atomic_path.stat().st_mode), 0o644)
+            self.assertEqual(stat.S_IMODE(exclusive_path.stat().st_mode), 0o644)
 
 
 class ScanFlagChecks(unittest.TestCase):

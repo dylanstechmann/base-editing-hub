@@ -1,10 +1,18 @@
 name: tests
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+concurrency:
+  group: tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
   unit:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       matrix:
         python: ['3.11', '3.12', '3.13']
@@ -22,3 +30,5 @@ jobs:
       - run: PYTHONPATH=src python -m unittest discover -s tests -v
       - run: PYTHONPATH=src python -m baseevidence.cli build-web-bundle --check
       - run: PYTHONPATH=src python -m baseevidence.cli audit-modalities
+      - run: PYTHONPATH=src python -m baseevidence.cli verify-vector-sequence --vector 132777 --seq data/datasets/addgene_132777/raw/132777.gbk
+      - run: PYTHONPATH=src python -m baseevidence.cli verify-vector-sequence --vector 174038 --seq data/datasets/addgene_174038/raw/174038.gbk

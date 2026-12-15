@@ -200,8 +200,11 @@ def get_locus(locus_id: str, path: str | Path | None = None) -> dict[str, Any]:
     raise ValueError(f"Unknown locus '{locus_id}'. Available: {available}")
 
 
+_COMPLEMENT_TRANS = str.maketrans(COMPLEMENT)
+
+
 def reverse_complement(seq: str) -> str:
-    return "".join(COMPLEMENT[base] for base in reversed(seq))
+    return seq.translate(_COMPLEMENT_TRANS)[::-1]
 
 
 def _matches_iupac(candidate: str, pattern: str) -> bool:
@@ -568,8 +571,7 @@ def analyze_site(
         elif aybe_context is not None:
             aybe_context["purity_caution"] = True
             aybe_context["purity_note"] = "No AYBE PAM/window candidate; A>G byproduct and lower purity remain expected if a guide is found."
-        if aybe_context is not None:
-            aybe_context["pam_class_weakness"] = any(name.startswith("spg") for name in editors_checked)
+            aybe_context["pam_class_weakness"] = bool(editors_checked) and all(name.startswith("spg") for name in editors_checked)
 
     return {
         "schema_id": SCHEMA_ID,

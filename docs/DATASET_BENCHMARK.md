@@ -139,14 +139,27 @@ mixes differently scaled source measurements. Medians are often zero because
 most positions are unedited, so the rank statistic is more informative than the
 median.
 
+## Stratified calibration (subfamily, editable-base filter & 5'-context priors)
+
+Wave D.1 added `stratified_calibration` to `results/behive-window-benchmark/report.json` alongside the backward-compatible unstratified summary above. It separates canonical SpCas9 editors (`ABE_canonical` 4–8, `CBE_canonical` 4–8) from shifted circularly-permuted variants (`ABE_CP` 4–12, `CBE_CP` 4–12) and `CGBE` (4–7), restricts observations strictly to each editor's editable base (`A` or `C`), and evaluates 5′-dinucleotide sequence-context priors inside the window:
+
+| Subfamily (base, window) | n in | n out | Mean in | Mean out | AUC | Cohen's d |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `ABE_canonical` (`A`, 4–8) | 891 | 2,398 | 0.1046 | 0.0539 | 0.656 | 0.444 |
+| `CBE_canonical` (`C`, 4–8) | 1,344 | 3,216 | 0.2075 | 0.1509 | 0.609 | 0.267 |
+| `ABE_CP` (`A`, 4–12) | 271 | 265 | 0.2175 | 0.2255 | 0.503 | -0.042 |
+| `CBE_CP` (`C`, 4–12) | 476 | 495 | 0.1543 | 0.1370 | 0.554 | 0.136 |
+| `CGBE` (`C`, 4–7) | 287 | 928 | 0.0182 | 0.0094 | 0.523 | 0.177 |
+
+- **5′-dinucleotide context lift (in-window editable bases):** `CBE_canonical` peaks on 5′-`TC` (mean `0.2550` vs. `0.1935` for non-`TC`, motif AUC `0.577`); `ABE_canonical` peaks on 5′-`TA` (mean `0.1242` vs. `0.0977`, AUC `0.546`); `ABE_CP` peaks on `TA` (`0.2525` vs. `0.2083`, AUC `0.590`); `CGBE` (dominated by A3G-CGBE in this stride sample) peaks on `CC` (`0.0228`) rather than `TC` (`0.0107`).
+- **Shifted CP windows:** `ABE_CP` and `CBE_CP` confirm broadened/shifted activity profiles compared with canonical 4–8 windows, explaining why pooling CP and CGBE variants with canonical editors depressed the unstratified AUC to `0.584`.
+
 ## Limits
 
 - The sample is a deterministic offset stride, not a uniform random sample.
   Windows of 100 contiguous rows are nearby records; studies and editors are
   not equally represented and no confidence interval is claimed.
-- Window membership only. No abundance, sequence-context, chromatin,
-  cell-state, PAM-strength or energy term is modelled, and the repository's
-  wider priors are not otherwise validated.
+- The unstratified top-level table tests window membership only without filtering to editable bases; the additive `stratified_calibration` block filters strictly to `A`/`C` and tests 5′-dinucleotide context priors, but still does not model abundance, chromatin, cell-state, PAM strength, or free-energy terms and is not a guide-ranking efficiency predictor.
 - `Position_n` is a measured read fraction for the source study. Study 3
   reports percent while the others report fractions; the scale is decided per
   study (any value above 1.0 marks the whole study as percent) and all of its

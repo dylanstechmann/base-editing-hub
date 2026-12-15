@@ -2,13 +2,13 @@
 
 **Date:** 2026-11-27
 
-**Updated:** 2026-12-10 (agent-run)
+**Updated:** 2026-12-13 (agent-run)
 
 This note separates reproducible repository checks from unresolved biological and clinical questions. “Established” here describes the current catalog and software audit, not independent confirmation of every underlying source.
 
 ## Established: reproducible catalog and software audit
 
-- `PYTHONPATH=src python3 -m unittest discover -s tests -v` passes all **68 tests**.
+- `python3 -B scripts/verify_hub.py` and `PYTHONPATH=src python3 -B -m unittest discover -s tests` pass all automated unit, parity, receipt, modality, vector-sequence, and web-bundle checks (the original 2026-11-27 baseline had 68 tests; later dated updates below record subsequent expansions).
 - With the LF-designated catalogs, `PYTHONPATH=src python3 -B -m baseevidence.cli audit-outcomes data/outcomes.json --studies data/studies.json --out fresh-full` creates `fresh-full/report.json` at **101,772 bytes** with SHA-256 `9ef4b8c0d76a35b5249c55808414abcee38bf5e5fadb85073395cb50582f29c6`. The committed reproducible snapshot is byte-identical; earlier snapshots remain historical.
 - The adverse-events domain review covers 23 catalogued studies: **16 have `no_catalog_row`**, while **seven have recorded outcomes**. A missing row means only that this catalog has no adverse-events observation for that study. It is not a zero count, a source-reported absence of signal, or a negative biological finding. Recorded `source_reports_no_signal` rows remain distinct source-scoped observations.
 
@@ -70,3 +70,11 @@ substitution-only, and the measured benchmark is a 4,034-row stride sample
 overall AUC 0.584 with CBE 4-8 primary and 4-7 as a narrowed secondary window.
 No whole-genome parity or Cas-OFFinder equivalence, and the AUC separation
 stays modest.
+
+## Update — 25-chromosome hg38 scan, scientific remediation & GUIDE-seq / stratified BE-dataHIVE calibration (2026-12-13, agent-run)
+
+- **Whole-genome in-silico candidate scan (25/25 hg38 chromosomes):** Completed once on a Colab A100 host-CPU runtime (`303,669,021` indexed NGG sites, `3.09 Gb`, `290` hits: `2` exact on chr21, `22` at 3 mm, `266` at 4 mm including `16` seed-intact distal-only sites; whole-genome MIT specificity `65.50`, CFD `5.22`), with exact 6/6 chr21 parity. Still in-silico, substitution-only, and without chromatin/bulge modeling.
+- **Stratified BE-dataHIVE calibration (Wave D.1):** Separating canonical ABE/CBE (4–8), shifted circularly-permuted CP editors (4–12), and CGBE (4–7) and filtering strictly to editable bases (`A`/`C`) increases canonical separation (`ABE_canonical` editable-A AUC `0.656`, `CBE_canonical` editable-C AUC `0.609` with 5′-`TC` mean `0.2550` vs `0.1935`), while confirming shifted/broadened windows in `ABE_CP` and `CBE_CP`. Still descriptive on a fixed-offset stride sample, not an efficiency predictor.
+- **Empirical GUIDE-seq calibration of MIT vs. CFD (Wave D.2):** Commit-pinned Tsai et al. (2015) Supplementary Table 2 (`412` canonical 20-nt cellular cleavage sites) and Kleinstiver et al. (2015) 5-gRNA whole-genome candidates (`54` active / `95,775` inactive) with SHA-256 receipts (`benchmark-offtarget`). Within `1–4 mm` across all PAMs, CFD strongly outperforms MIT (ROC-AUC `0.9581` vs `0.8465`, PR-AUC `0.2625` vs `0.0607`), and on seed-intact Tsai off-targets CFD correlates better with reads (ρ `0.4761` vs `0.3426`), while MIT stays competitive on pure `NGG` sites and avoids Doench's rare `CFD=0.0` table-cell collapses — supporting dual MIT+CFD reporting.
+- **Addgene vector sequence verification:** `#132777` and `#174038` full GenBank files are pinned, verified inside `verify_hub.py` and CI, and model exact 825-bp excised stuffers and `#174038` pegLIT linker retention; `#132775`, `#62988`, and `#52961` remain protocol-only pending authenticated Addgene access.
+- **Unchanged biological boundary:** Passing software verification and empirical calibration on published wild-type SpCas9 / BE-dataHIVE tables does not establish clinical efficacy, base-editor Cas-independent safety, or wet-lab validation of any specific guide design.

@@ -138,6 +138,7 @@ def _write_atomic(path, block):
     try:
         with os.fdopen(fd, "wb") as stream:
             stream.write(block)
+        os.chmod(temp_name, 0o644)
         os.replace(temp_name, path)
     except BaseException:
         Path(temp_name).unlink(missing_ok=True)
@@ -152,6 +153,7 @@ def _write_exclusive(path, block):
             stream.write(block)
             stream.flush()
             os.fsync(stream.fileno())
+        os.chmod(temp_name, 0o644)
         try:
             os.link(temp_name, path)
         except FileExistsError as error:
@@ -194,7 +196,14 @@ def _verify_raw_pages(base_dir, name, raw_path):
         raise ValueError(f"{name}: raw page archive is malformed: {error}") from error
 
 
-def validate_dataset_receipt(receipt, name, base_dir):
+def validate_dataset_receipt(
+    receipt,
+    name,
+    base_dir,
+    *,
+    _precomputed_raw_sha256=None,
+    _precomputed_rows_sha256=None,
+):
     """Structural dataset-receipt checks with local re-hashing; never re-retrieval."""
     if not isinstance(receipt, dict):
         raise ValueError(f"{name}: receipt must be an object")  # noqa: TRY004 -- malformed external data is a CLI validation error
@@ -215,6 +224,8 @@ def validate_dataset_receipt(receipt, name, base_dir):
         expected = receipt["expected_sha256"]
         if not isinstance(expected, str) or not HEX64.fullmatch(expected):
             raise ValueError(f"{name}: expected_sha256 must be a lowercase 64-hex SHA-256")
+        if expected != receipt.get("raw_sha256"):
+            raise ValueError(f"{name}: expected_sha256 does not match raw_sha256")
     queries = receipt.get("queries")
     if not isinstance(queries, list) or not queries:
         raise ValueError(f"{name}: queries must be a nonempty list")
@@ -240,7 +251,8 @@ def validate_dataset_receipt(receipt, name, base_dir):
     raw_file = _contained_file(base, raw_path, name)
     if not raw_file.is_file():
         raise ValueError(f"{name}: retained raw pages not found at {raw_path.as_posix()}")
-    if _file_sha256(raw_file) != receipt["raw_sha256"]:
+    actual_raw_sha = _precomputed_raw_sha256 if _precomputed_raw_sha256 is not None else _file_sha256(raw_file)
+    if actual_raw_sha != receipt["raw_sha256"]:
         raise ValueError(f"{name}: raw_sha256 does not bind the retained raw page archive")
     if receipt.get("fetch") == "url_file":
         if row_count != 1:
@@ -253,7 +265,12 @@ def validate_dataset_receipt(receipt, name, base_dir):
     if not rows_path.is_file():
         raise ValueError(f"{name}: canonical rows not found at {ROWS_NAME}")
     rows_raw = rows_path.read_bytes()
-    if hashlib.sha256(rows_raw).hexdigest() != receipt["rows_sha256"]:
+    actual_rows_sha = (
+        _precomputed_rows_sha256
+        if _precomputed_rows_sha256 is not None
+        else hashlib.sha256(rows_raw).hexdigest()
+    )
+    if actual_rows_sha != receipt["rows_sha256"]:
         raise ValueError(f"{name}: rows_sha256 does not bind the canonical rows block")
     if not rows_raw.endswith(b"\n"):
         raise ValueError(f"{name}: canonical rows block must be newline terminated")
@@ -275,11 +292,12 @@ def _inspect_receipt(path):
     except (ValueError, OSError) as error:
         entry["status"] = str(error)
         return entry
+    raw_sha = None
+    rows_sha = None
     if isinstance(receipt, dict):
-        declared, rows_sha = receipt.get("rows_sha256"), None
+        declared = receipt.get("rows_sha256")
         try:
             if receipt.get("fetch") == "url_file":
-                raw_sha = None
                 if isinstance(receipt.get("raw_path"), str):
                     raw_path = _contained_file(path.parent, Path(receipt["raw_path"]), path.name)
                     if raw_path.is_file():
@@ -296,7 +314,13 @@ def _inspect_receipt(path):
         except (ValueError, OSError):
             entry["rows_block_ok"] = False
     try:
-        validate_dataset_receipt(receipt, path.name, base_dir=path.parent)
+        validate_dataset_receipt(
+            receipt,
+            path.name,
+            base_dir=path.parent,
+            _precomputed_raw_sha256=raw_sha,
+            _precomputed_rows_sha256=rows_sha,
+        )
     except (ValueError, OSError) as error:
         entry["status"] = str(error)
         return entry

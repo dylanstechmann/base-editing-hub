@@ -464,6 +464,356 @@ class OfftargetIndexChecks(unittest.TestCase):
         with self.assertRaises(IndexFormatError):
             build_index(self.root / "missing.fa", self.root / "missing.sqlite", pam="NGG", spacer_length=20)
 
+    def test_four_nt_chunk_count_5_exact_parity_and_cutoff_guard(self):
+        records = _synthetic_genome(length=200_000, seed=1234)
+        fasta = self.root / "chunk5.fa"
+        _write_fasta(fasta, records)
+        cache = self.root / "chunk5.sqlite"
+        meta = build_index(fasta, cache, pam="NGG", spacer_length=len(SPACER), chunk_count=5)
+        self.assertEqual(meta["chunk_count"], 5)
+        self.assertEqual(meta["chunk_lengths"], [4, 4, 4, 4, 4])
+        self.assertEqual(meta["digest_order"], "pk_v2")
+        verify_index_digest(cache)
+
+        brute = scan_offtargets(SPACER, references=dict(records), pam="NGG", max_mismatches=4, score_model="both")
+        indexed = scan_indexed_reference(
+            SPACER, genome_fasta=fasta, index_cache=cache, pam="NGG", max_mismatches=4, score_model="both", verify_index=True
+        )
+        self.assertEqual(indexed["hits"], brute["hits"])
+        # Fewer candidate lookups than 3-nt seeds (chunk_count=7)
+        cache7 = self.root / "chunk7.sqlite"
+        indexed7 = scan_indexed_reference(
+            SPACER, genome_fasta=fasta, index_cache=cache7, pam="NGG", max_mismatches=4, score_model="both"
+        )
+        self.assertLess(indexed["index"]["candidate_sites_examined"], indexed7["index"]["candidate_sites_examined"])
+        self.assertLess(meta["seed_count"], index_metadata(cache7)["seed_count"])
+        # Asking for max_mismatches=5 on a 5-chunk index must fail closed
+        with self.assertRaises(IndexFormatError):
+            scan_indexed_reference(SPACER, genome_fasta=fasta, index_cache=cache, pam="NGG", max_mismatches=5)
+
+    def test_verify_index_digest_scans_seeds_table_once_for_pk_v2_and_legacy(self):
+        import json
+
+        from baseevidence import offtarget_index as oi
+
+        records = _synthetic_genome(length=40_000, seed=404)
+        _, cache, _ = self._build(records, name="single_scan.fa")
+
+        def count_seed_queries(path: Path) -> int:
+            seed_queries: list[str] = []
+            real_connect = oi._connect_readonly
+
+            class CountingConn:
+                def __init__(self, inner):
+                    self._inner = inner
+
+                def execute(self, sql, *args, **kwargs):
+                    if "from seeds" in sql.lower():
+                        seed_queries.append(sql)
+                    return self._inner.execute(sql, *args, **kwargs)
+
+                def close(self):
+                    return self._inner.close()
+
+            with mock.patch("baseevidence.offtarget_index._connect_readonly", side_effect=lambda p: CountingConn(real_connect(p))):
+                verify_index_digest(path)
+            return len(seed_queries)
+
+        self.assertEqual(count_seed_queries(cache), 1)
+
+        # Convert a copy to legacy format (no digest_order key, legacy seed ordering digest)
+        legacy_cache = self.root / "legacy.sqlite"
+        legacy_cache.write_bytes(cache.read_bytes())
+        con = sqlite3.connect(legacy_cache)
+        try:
+            con.execute("DELETE FROM meta WHERE key = 'digest_order'")
+            raw = dict(con.execute("SELECT key, value FROM meta").fetchall())
+            meta = {k: json.loads(v) for k, v in raw.items()}
+            legacy_digest = oi._compute_index_digest(con, meta)
+            con.execute("UPDATE meta SET value = ? WHERE key = 'index_digest'", (json.dumps(legacy_digest),))
+            con.commit()
+        finally:
+            con.close()
+
+        self.assertIsNone(index_metadata(legacy_cache).get("digest_order"))
+        self.assertEqual(count_seed_queries(legacy_cache), 1)
+
+        # Tampering legacy cache must still fail closed
+        con = sqlite3.connect(legacy_cache)
+        try:
+            con.execute("DELETE FROM seeds WHERE site_id = 1")
+            con.commit()
+        finally:
+            con.close()
+        with self.assertRaises(IndexFormatError):
+            verify_index_digest(legacy_cache)
+
+    def test_single_flush_and_multi_flush_produce_identical_digest_and_verify(self):
+        records = _synthetic_genome(length=60_000, seed=505)
+        fasta = self.root / "flush.fa"
+        _write_fasta(fasta, records)
+        single_cache = self.root / "single.sqlite"
+        multi_cache = self.root / "multi.sqlite"
+
+        meta_single = build_index(fasta, single_cache, pam="NGG", spacer_length=len(SPACER), chunk_count=5)
+        with mock.patch("baseevidence.offtarget_index._SEED_BUFFER_LIMIT", 1000):
+            meta_multi = build_index(fasta, multi_cache, pam="NGG", spacer_length=len(SPACER), chunk_count=5)
+
+        self.assertEqual(meta_single["index_digest"], meta_multi["index_digest"])
+        self.assertEqual(meta_single["site_count"], meta_multi["site_count"])
+        self.assertEqual(meta_single["seed_count"], meta_multi["seed_count"])
+        verify_index_digest(single_cache)
+        verify_index_digest(multi_cache)
+        rep_single = scan_indexed_reference(SPACER, genome_fasta=fasta, index_cache=single_cache, max_mismatches=4)
+        rep_multi = scan_indexed_reference(SPACER, genome_fasta=fasta, index_cache=multi_cache, max_mismatches=4)
+        self.assertEqual(rep_single["hits"], rep_multi["hits"])
+
+    def test_empty_sites_and_tampered_text_site_id_and_small_seen_cap(self):
+        # Zero-site FASTA (no NGG PAM anywhere)
+        empty_fa = self.root / "nopam.fa"
+        _write_fasta(empty_fa, [("chr_empty", "A" * 80)])
+        empty_cache = self.root / "nopam.sqlite"
+        empty_meta = build_index(empty_fa, empty_cache, pam="NGG", spacer_length=len(SPACER), chunk_count=5)
+        self.assertEqual(empty_meta["site_count"], 0)
+        self.assertEqual(empty_meta["seed_count"], 0)
+        self.assertEqual(empty_meta["seedless_site_count"], 0)
+        verify_index_digest(empty_cache)
+
+        # Small _SEEN_BYTEARRAY_CAP exercises extra_seen overflow set cleanly
+        records = [("one", "".join(random.Random(91).choices("ACGT", k=10_000)))]
+        _, cache, _ = self._build(records, name="cap.fa")
+        with mock.patch("baseevidence.offtarget_index._SEEN_BYTEARRAY_CAP", 25):
+            verify_index_digest(cache)
+
+        # Tampered TEXT site_id containing a comma fails closed in verify_index_digest and
+        # stays identical to streaming in _compute_index_digest
+        from baseevidence import offtarget_index as oi
+
+        con = sqlite3.connect(cache)
+        try:
+            row = con.execute("SELECT chunk_ix, seed, site_id FROM seeds LIMIT 1").fetchone()
+            con.execute("DELETE FROM seeds WHERE chunk_ix = ? AND seed = ? AND site_id = ?", row)
+            con.execute("INSERT INTO seeds (chunk_ix, seed, site_id) VALUES (?, ?, ?)", (row[0], row[1], "1,2"))
+            con.commit()
+            meta = oi.index_metadata_from_connection(con)
+            fast_digest = oi._compute_index_digest(con, meta)
+            import hashlib
+            h = hashlib.sha256(oi._digest_config_prefix(meta))
+            oi._hash_sites(con, h)
+            oi._scan_seeds_pk_v2_streaming(con, h, max_site_id=None)
+            self.assertEqual(fast_digest, h.hexdigest())
+        finally:
+            con.close()
+        with self.assertRaises(IndexFormatError):
+            verify_index_digest(cache)
+
+    def test_verify_index_digest_rejects_blob_and_non_canonical_column_types(self):
+        import json
+
+        from baseevidence import offtarget_index as oi
+
+        seq = "A" * 40 + SPACER + "AGG" + "C" * 40
+        fasta, cache, _ = self._build([("chrT", seq)], name="blobcheck.fa")
+        con = sqlite3.connect(cache)
+        try:
+            hit_sid = con.execute("SELECT id FROM sites WHERE site = ?", (SPACER,)).fetchone()[0]
+        finally:
+            con.close()
+
+        # 1. BLOB site_id with identical ASCII digits must fail closed (would silently hide hits)
+        blob_seeds = self.root / "blob_seeds.sqlite"
+        blob_seeds.write_bytes(cache.read_bytes())
+        con = sqlite3.connect(blob_seeds)
+        try:
+            rows = con.execute("SELECT chunk_ix, seed, site_id FROM seeds WHERE site_id = ?", (hit_sid,)).fetchall()
+            con.execute("DELETE FROM seeds WHERE site_id = ?", (hit_sid,))
+            for cix, sd, sid in rows:
+                con.execute("INSERT INTO seeds (chunk_ix, seed, site_id) VALUES (?, ?, ?)", (cix, sd, str(sid).encode("ascii")))
+            con.commit()
+        finally:
+            con.close()
+        with self.assertRaises(IndexFormatError):
+            verify_index_digest(blob_seeds)
+
+        # 2. BLOB sites.site with identical ASCII bytes must fail closed
+        blob_sites = self.root / "blob_sites.sqlite"
+        blob_sites.write_bytes(cache.read_bytes())
+        con = sqlite3.connect(blob_sites)
+        try:
+            con.execute("UPDATE sites SET site = CAST(site AS BLOB) WHERE id = ?", (hit_sid,))
+            con.commit()
+        finally:
+            con.close()
+        with self.assertRaises(IndexFormatError):
+            verify_index_digest(blob_sites)
+
+        # 3. Underscore TEXT site_id ('1_0') must fail closed in both fast and streaming paths
+        text_seeds = self.root / "text_seeds.sqlite"
+        text_seeds.write_bytes(cache.read_bytes())
+        con = sqlite3.connect(text_seeds)
+        try:
+            con.execute("INSERT INTO seeds (chunk_ix, seed, site_id) VALUES (0, 'ZZZZ', '1_0')")
+            con.commit()
+            with self.assertRaises(IndexFormatError):
+                oi._scan_seeds_pk_v2(con, __import__("hashlib").sha256(), max_site_id=50)
+            with self.assertRaises(IndexFormatError):
+                oi._scan_seeds_pk_v2_streaming(con, __import__("hashlib").sha256(), max_site_id=50)
+        finally:
+            con.close()
+
+        # 4. Chunked digest update (SQL_FETCH_BATCH=2) and streaming fallback on DataError stay valid
+        with mock.patch("baseevidence.offtarget_index.SQL_FETCH_BATCH", 2):
+            verify_index_digest(cache)
+        real_connect = oi._connect_readonly
+
+        class FailGroupConcatConn:
+            def __init__(self, inner):
+                self._inner = inner
+
+            def execute(self, sql, *args, **kwargs):
+                if "group_concat" in sql.lower():
+                    raise sqlite3.DataError("string or blob too big")
+                return self._inner.execute(sql, *args, **kwargs)
+
+            def close(self):
+                return self._inner.close()
+
+        with mock.patch("baseevidence.offtarget_index._connect_readonly", side_effect=lambda p: FailGroupConcatConn(real_connect(p))):
+            verify_index_digest(cache)
+
+        # 5. All-seedless sites (site_count > 0, seed_count == 0) build and verify cleanly
+        sl_fa = self.root / "all_seedless.fa"
+        _write_fasta(sl_fa, [("chrSL", "A" * 20 + "NA" * 10 + "AGG" + "C" * 20)])
+        sl_cache = self.root / "all_seedless.sqlite"
+        sl_meta = build_index(sl_fa, sl_cache, pam="NGG", spacer_length=len(SPACER), chunk_count=5)
+        self.assertGreaterEqual(sl_meta["site_count"], 1)
+        self.assertEqual(sl_meta["seed_count"], 0)
+        self.assertEqual(sl_meta["seedless_site_count"], sl_meta["site_count"])
+        verify_index_digest(sl_cache)
+
+        # 6. Legacy cache with BLOB site_id fails closed
+        legacy_blob = self.root / "legacy_blob.sqlite"
+        legacy_blob.write_bytes(cache.read_bytes())
+        con = sqlite3.connect(legacy_blob)
+        try:
+            con.execute("DELETE FROM meta WHERE key = 'digest_order'")
+            raw = dict(con.execute("SELECT key, value FROM meta").fetchall())
+            lmeta = {k: json.loads(v) for k, v in raw.items()}
+            con.execute("UPDATE meta SET value = ? WHERE key = 'index_digest'", (json.dumps(oi._compute_index_digest(con, lmeta)),))
+            rows = con.execute("SELECT chunk_ix, seed, site_id FROM seeds WHERE site_id = ?", (hit_sid,)).fetchall()
+            con.execute("DELETE FROM seeds WHERE site_id = ?", (hit_sid,))
+            for cix, sd, sid in rows:
+                con.execute("INSERT INTO seeds (chunk_ix, seed, site_id) VALUES (?, ?, ?)", (cix, sd, str(sid).encode("ascii")))
+            con.commit()
+        finally:
+            con.close()
+        with self.assertRaises(IndexFormatError):
+            verify_index_digest(legacy_blob)
+        self.assertEqual(len(scan_indexed_reference(SPACER, genome_fasta=fasta, index_cache=cache, max_mismatches=4, verify_index=True)["hits"]), 1)
+
+    def test_build_index_and_verify_use_file_temp_store_and_honor_runtime_sqlite_tmpdir(self):
+        from baseevidence import offtarget_index as oi
+
+        fasta = self.root / "temp_store.fa"
+        _write_fasta(fasta, _synthetic_genome(length=300_000, seed=77))
+        cache = self.root / "temp_store.sqlite"
+        custom_tmp = self.root / "sqlite_spill_dir"
+        custom_tmp.mkdir()
+
+        real_connect = sqlite3.connect
+        executed_pragmas: list[str] = []
+        observed_temp_stores: list[int] = []
+        observed_temp_dirs: list[str | None] = []
+        observed_spill_paths: list[str] = []
+
+        class RecordingConn:
+            def __init__(self, inner):
+                self._inner = inner
+
+            def execute(self, sql, *args, **kwargs):
+                lower = sql.lower()
+                if "pragma" in lower:
+                    executed_pragmas.append(sql)
+                cur = self._inner.execute(sql, *args, **kwargs)
+                if "from sites order by" in lower:
+                    observed_temp_stores.append(self._inner.execute("PRAGMA temp_store").fetchone()[0])
+                    row = self._inner.execute("PRAGMA temp_store_directory").fetchone()
+                    observed_temp_dirs.append(row[0] if row else None)
+                    if os.path.isdir("/proc/self/fd"):
+                        cur.fetchone()
+                        for fd in os.listdir("/proc/self/fd"):
+                            try:
+                                target = os.readlink(f"/proc/self/fd/{fd}")
+                                if "etilqs" in target:
+                                    observed_spill_paths.append(target)
+                            except OSError:
+                                pass
+                        cur.close()
+                        return self._inner.execute(sql, *args, **kwargs)
+                return cur
+
+            def executemany(self, *args, **kwargs):
+                return self._inner.executemany(*args, **kwargs)
+
+            def executescript(self, *args, **kwargs):
+                return self._inner.executescript(*args, **kwargs)
+
+            def commit(self):
+                return self._inner.commit()
+
+            def close(self):
+                return self._inner.close()
+
+        prev_env = os.environ.get("SQLITE_TMPDIR")
+        os.environ["SQLITE_TMPDIR"] = str(custom_tmp)
+        try:
+            with (
+                mock.patch("baseevidence.offtarget_index._CACHE_SIZE_KIB", -64),
+                mock.patch("baseevidence.offtarget_index.sqlite3.connect", side_effect=lambda *a, **kw: RecordingConn(real_connect(*a, **kw))),
+            ):
+                build_index(fasta, cache, pam="NGG", spacer_length=20, block_size=4096, chunk_count=5)
+                verify_index_digest(cache)
+        finally:
+            if prev_env is None:
+                os.environ.pop("SQLITE_TMPDIR", None)
+            else:
+                os.environ["SQLITE_TMPDIR"] = prev_env
+
+        self.assertTrue(executed_pragmas)
+        self.assertFalse(
+            any("temp_store=memory" in p.lower().replace(" ", "") or "temp_store=2" in p.lower().replace(" ", "") for p in executed_pragmas),
+            executed_pragmas,
+        )
+        self.assertEqual(len(observed_temp_stores), 2)
+        self.assertEqual(observed_temp_stores, [1, 1])
+        self.assertEqual(observed_temp_dirs, [str(custom_tmp), str(custom_tmp)])
+        if os.path.isdir("/proc/self/fd"):
+            self.assertGreaterEqual(len(observed_spill_paths), 2, observed_spill_paths)
+            for spill_path in observed_spill_paths:
+                self.assertTrue(spill_path.startswith(str(custom_tmp) + "/"), spill_path)
+
+        # temp_store_directory is cleanly restored after exit
+        check_con = sqlite3.connect(":memory:")
+        try:
+            restored = check_con.execute("PRAGMA temp_store_directory").fetchone()
+            self.assertIsNone(restored)
+        finally:
+            check_con.close()
+
+        # iter_candidate_rows uses native (chunk_ix, seed, site_id) PK order with no temp B-tree
+        ro = oi._connect_readonly(cache)
+        try:
+            plan = ro.execute(
+                "EXPLAIN QUERY PLAN "
+                "SELECT s.site_id, si.record, si.strand, si.start, si.end, si.pam_start, si.pam_end, si.site, si.pam "
+                "FROM seeds s JOIN sites si ON si.id = s.site_id "
+                "WHERE s.chunk_ix = ? AND s.seed = ? ORDER BY s.site_id",
+                (0, "AAAA"),
+            ).fetchall()
+            self.assertFalse(any("TEMP B-TREE" in str(row[-1]).upper() for row in plan), plan)
+        finally:
+            ro.close()
+
 
 if __name__ == "__main__":
     unittest.main()

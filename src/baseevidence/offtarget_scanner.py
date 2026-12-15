@@ -82,13 +82,31 @@ def compute_mit_score(mismatch_positions_1based: list[int], spacer_length: int) 
     return round(prod * damping * density, 6)
 
 
-def compute_cfd_score(spacer: str, site_sequence: str, pam_sequence: str) -> float:
+# Wild-type SpCas9 PAM patterns for which Doench et al. (2016) CFD PAM activity weights apply.
+CFD_WT_SPCAS9_PAM_PATTERNS = frozenset({"NGG", "NRG"})
+
+
+def _is_wt_spcas9_cfd_pam(pam_pattern: str | None) -> bool:
+    if pam_pattern is None:
+        return True
+    return pam_pattern.strip().upper() in CFD_WT_SPCAS9_PAM_PATTERNS
+
+
+def compute_cfd_score(
+    spacer: str,
+    site_sequence: str,
+    pam_sequence: str,
+    *,
+    pam_pattern: str | None = None,
+) -> float:
     """Compute the Doench et al. (2016) CFD score in [0.0, 1.0] for one aligned off-target site.
 
     The CFD table is only defined for 20 guide positions. For 18-25 nt spacers the table is anchored
     at the PAM-proximal end; positions falling outside the published 20 (possible above 20 nt) are
-    treated as unpenalized (1.0). The PAM weight uses the final two PAM bases (Doench's convention)
-    and is 1.0 if ambiguous.
+    treated as unpenalized (1.0). Wild-type SpCas9 PAM weights (`CFD_PAM_SCORES`) are applied only
+    when `pam_pattern` is None or a wild-type SpCas9 pattern (`NGG`, `NRG`); for engineered or
+    ortholog PAMs (`NGN`, `NRN`, `NNGRRT`, etc.) the PAM weight is 1.0 so non-NGG sites are not
+    collapsed to zero by wild-type SpCas9 PAM penalties.
     """
     penalty = 1.0
     spacer_length = len(spacer)
@@ -103,7 +121,10 @@ def compute_cfd_score(spacer: str, site_sequence: str, pam_sequence: str) -> flo
         if row is None:
             continue
         penalty *= row[table_index]
-    pam_weight = CFD_PAM_SCORES.get(pam_sequence.upper()[-2:], 1.0)
+    if _is_wt_spcas9_cfd_pam(pam_pattern):
+        pam_weight = CFD_PAM_SCORES.get(pam_sequence.upper()[-2:], 1.0)
+    else:
+        pam_weight = 1.0
     return round(penalty * pam_weight, 6)
 
 
@@ -142,6 +163,8 @@ def _classify_risk(total_mm: int, seed_mm: int) -> str:
         return "high_risk_seed_match"
     if seed_mm <= 1 and total_mm <= 3:
         return "moderate_risk"
+    if seed_mm == 0:
+        return "low_risk_distal_mismatches"
     return "low_risk_seed_disrupted"
 
 
@@ -173,6 +196,7 @@ def score_site(
     seed_start_1based: int,
     max_mismatches: int,
     score_model: str,
+    pam_pattern: str | None = None,
 ) -> dict[str, Any] | None:
     """Score one PAM-matched, already-oriented site; return None above the mismatch cutoff.
 
@@ -205,7 +229,7 @@ def score_site(
         "risk_tier": _classify_risk(total_mm, seed_mm),
     }
     if score_model in ("cfd", "both"):
-        hit["cfd_score"] = compute_cfd_score(spacer, site_sequence, pam_sequence)
+        hit["cfd_score"] = compute_cfd_score(spacer, site_sequence, pam_sequence, pam_pattern=pam_pattern)
     return hit
 
 
@@ -278,6 +302,7 @@ def _scan_reference_map(
                     seed_start_1based=seed_start_1based,
                     max_mismatches=max_mismatches,
                     score_model=score_model,
+                    pam_pattern=pam_clean,
                 )
                 if hit is not None:
                     hits.append(hit)
@@ -327,6 +352,8 @@ def scan_offtargets(
     }
     if score_model != "mit":
         report["score_model"] = score_model
+    if score_model in ("cfd", "both"):
+        report["cfd_pam_model"] = "spcas9_wt_ngg" if _is_wt_spcas9_cfd_pam(pam_clean) else "spcas9_wt_ngg_inapplicable"
     report.update(
         {
             "references_scanned": {name: len(seq) for name, seq in ref_map.items()},
@@ -338,9 +365,14 @@ def scan_offtargets(
         }
     )
     if score_model in ("cfd", "both"):
-        report["notes"].append(
-            "CFD scores use Doench et al. (2016) Supplementary Table 19 percent-active mismatch penalties multiplied by the final-two-base PAM activity; CFD is undefined for bulges/indels and remains in-silico."
-        )
+        if _is_wt_spcas9_cfd_pam(pam_clean):
+            report["notes"].append(
+                "CFD scores use Doench et al. (2016) Supplementary Table 19 percent-active mismatch penalties multiplied by the final-two-base PAM activity; CFD is undefined for bulges/indels and remains in-silico."
+            )
+        else:
+            report["notes"].append(
+                f"CFD scores use Doench et al. (2016) mismatch penalties with pam_weight=1.0 because wild-type SpCas9 NGG PAM weights are inapplicable to PAM pattern {pam_clean!r}; CFD is undefined for bulges/indels and remains in-silico."
+            )
     return report
 
 
@@ -357,6 +389,7 @@ def scan_indexed_reference(
     verify_source: bool = True,
     verify_index: bool = False,
     block_size: int = 1 << 20,
+    chunk_count: int | None = None,
 ) -> dict[str, Any]:
     """Stream a genome FASTA through a seed index and score PAM-adjacent candidate sites.
 
@@ -377,7 +410,10 @@ def scan_indexed_reference(
     else:
         missing = not cache_path.exists()
     if missing:
-        build_index(fasta_path, cache_path, pam=pam_clean, spacer_length=len(spacer), block_size=block_size)
+        build_kwargs: dict[str, Any] = {"pam": pam_clean, "spacer_length": len(spacer), "block_size": block_size}
+        if chunk_count is not None:
+            build_kwargs["chunk_count"] = chunk_count
+        build_index(fasta_path, cache_path, **build_kwargs)
 
     meta = index_metadata(cache_path)
     if meta["pam"] != pam_clean:
@@ -409,6 +445,7 @@ def scan_indexed_reference(
                 seed_start_1based=seed_start_1based,
                 max_mismatches=max_mismatches,
                 score_model=score_model,
+                pam_pattern=pam_clean,
             )
             if hit is not None:
                 hits.append(hit)
@@ -428,6 +465,7 @@ def scan_indexed_reference(
         "max_mismatches": max_mismatches,
         "seed_length": seed_length,
         "score_model": score_model,
+        **({"cfd_pam_model": "spcas9_wt_ngg" if _is_wt_spcas9_cfd_pam(pam_clean) else "spcas9_wt_ngg_inapplicable"} if score_model in ("cfd", "both") else {}),
         "references_scanned": dict(sorted(meta["record_lengths"].items())),
         "index_verified": verify_index,
         "index": {
@@ -456,7 +494,12 @@ def scan_indexed_reference(
         ],
     }
     if score_model in ("cfd", "both"):
-        report["notes"].append(
-            "CFD scores use Doench et al. (2016) Supplementary Table 19 percent-active mismatch penalties multiplied by the final-two-base PAM activity; CFD is undefined for bulges/indels."
-        )
+        if _is_wt_spcas9_cfd_pam(pam_clean):
+            report["notes"].append(
+                "CFD scores use Doench et al. (2016) Supplementary Table 19 percent-active mismatch penalties multiplied by the final-two-base PAM activity; CFD is undefined for bulges/indels."
+            )
+        else:
+            report["notes"].append(
+                f"CFD scores use Doench et al. (2016) mismatch penalties with pam_weight=1.0 because wild-type SpCas9 NGG PAM weights are inapplicable to PAM pattern {pam_clean!r}; CFD is undefined for bulges/indels."
+            )
     return report

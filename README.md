@@ -2,7 +2,7 @@
 
 > **Repository name:** `base-editing-hub` (forked and refocused on 2026-12-06 from `base-editing-evidence`). Versioned schema IDs, SHA-256 provenance receipts, cross-repository settlement contracts (`settlement-001`..`settlement-007`), and the `baseevidence` CLI/package entry point intentionally keep their legacy `base-editing-evidence` / `baseevidence` identifiers so pinned digests and sibling checks remain intact.
 
-**Release `v0.9.4`** — first completed all-chromosome (24 nuclear + chrM) UCSC hg38 off-target candidate scan, run in-silico on an A100 host-CPU runtime: 25/25 chromosomes, 0 failures, 290 hits (2 exact, 14 moderate, 274 low) over 3.09 Gb, with exact 6/6 chr21 parity — building on the **`v0.9.3`** parallel driver (worker pool, per-run cache tokens, bounded retries and crash quarantine, report shape validation, stale temp sweeps) and the **`v0.9.2`** prepared, receipted all-chromosome dataset (25 pinned FASTAs, hash manifest, per-file receipts, guarded resumable driver), on top of the **`v0.9.1`** receipted Addgene `#132777` / `#174038` full sequences downloaded through a free logged-in account and checked against pinned SHA-256 digests and BsaI cut sites, on top of the `v0.8.0` dataset-pinning provenance receipts, pinned deterministic BE-dataHIVE window benchmark, pinned GRCh38 chr21 off-target candidate scan and burst compute-dispatch receipts, and the `v0.7.0` bench-oligo / AYBEv3 / thermodynamics workbench. All checks remain **in-silico** analyses, not wet-lab validation.
+**Release `v0.9.4` + Waves A–D remediation (on wave branch)** — builds on the completed all-chromosome (24 nuclear + chrM) UCSC hg38 off-target candidate scan (`25/25` chromosomes, `0` failures, `290` hits over `3.09 Gb`: `2` exact on chr21, `22` at 3 mm, `266` at 4 mm incl. `16` seed-intact distal-only; whole-genome MIT specificity `65.50`, CFD `5.22`, exact `6/6` chr21 parity) with: (a) **Wave A** scientific/cloning fixes (16-step asymmetric Sugimoto 1995 RNA:DNA thermodynamics, unimolecular SantaLucia 2004 DNA hairpins, `#174038` pegLIT linker preservation & 825-bp stuffer excision, non-`NGG` CFD PAM guard, AYBE `NGG` parity, worker-reap deadlock fix & CI vector verification), (b) **Wave B** single-pass FASTA indexing, PK-order streaming index digests (`pk_v2`), multi-guide/configurable-PAM genome scans, and an optional standalone 2-bit GPU scanner (`scripts/genome_scan_gpu.py`), (c) **Wave C** Web Explorer refresh surfacing AYBEv3 in Tab 1 and empirical benchmarks + Addgene verification badges in Tab 4, and (d) **Wave D** stratified BE-dataHIVE calibration (subfamilies, editable bases `A`/`C`, 5′-context priors) plus receipt-pinned Tsai 2015 & Kleinstiver 2015 GUIDE-seq MIT vs. CFD calibration (`basehub benchmark-offtarget`). All checks remain **in-silico** or offline empirical dataset analyses, not wet-lab validation.
 
 A general reference hub, interactive browser workbench, and pure-Python computational toolkit for **CRISPR DNA base editing (ABE, CBE, OPTI-CGBE, AYBEv3, de novo iSTOP/splice knockout scanning), prime editing (`epegRNA` + silent PAM/MMR helpers + paired-flap `twinPE`/Bxb1 `attB`), epigenetic/transcriptional editing (CRISPRi/CRISPRa), RNA base editing (ADAR), unified & batch target strategy triage, dual MIT/CFD local **and genome-scale seed-indexed** off-target candidate scanning, diploid mosaicism & multiplex modeling, bench oligo/RNA/primer design, and evidence-scope auditing**.
 
@@ -16,7 +16,7 @@ This is a personal hobby and learning project developed with substantial AI codi
 
 | Directory / File | Purpose |
 |---|---|
-| [`docs/index.html`](docs/index.html) | Zero-dependency interactive web workbench (5 tabs: GRCh38 + IRGSP-1.0 Sequence & Editor Workbench with `+/-` coding-strand translation, `OPTI-CGBE` motif rules, AYBEv3 `A>C`/`A>T` product profiles and RNA:DNA/DNA:DNA Tm badges, De Novo Knockout Scanner (`iSTOP` + splice-KO), `epegRNA` + silent PAM/MMR helpers, paired-flap `twinPE` / Bxb1 `attB` designer, ADAR `A–G` bystander shielding, live Unified Strategy Triage, MIT/CFD off-target scoring & CSV/JSON exports; Cargo/Tissue Delivery Comparator & Modality Matrix; Delivery / 100-Cell Mosaicism & Multiplex Graft Simulator; 23+13 Study Evidence Catalog with 18 direct Full-Text Review links to 16 distinct reviews & CSV export; and Sibling Applications + 26-Locus Panel + Batch Multi-Target Triage Runner) with automated Python↔JS parity ([`docs/engine.js`](docs/engine.js)); Tab 1 also carries the bench-ready oligo/RNA/primer order panel (IDT/Twist CSV, TSV, JSON, CLI) |
+| [`docs/index.html`](docs/index.html) | Zero-dependency interactive web workbench (5 tabs: GRCh38 + IRGSP-1.0 Sequence & Editor Workbench with `+/-` coding-strand translation, `OPTI-CGBE` motif rules, `AYBEv3` (`SpCas9-AYBEv3` / `SpG-AYBEv3`) quick demo & product profiles, RNA:DNA/DNA:DNA Tm badges, De Novo Knockout Scanner (`iSTOP` + splice-KO), `epegRNA` + silent PAM/MMR helpers, paired-flap `twinPE` / Bxb1 `attB` designer, ADAR `A–G` bystander shielding, live Unified Strategy Triage, MIT/CFD off-target scoring & CSV/JSON exports; Cargo/Tissue Delivery Comparator & Modality Matrix; Delivery / 100-Cell Mosaicism & Multiplex Graft Simulator; 23+13 Study Evidence Catalog with 18 direct Full-Text Review links to 16 distinct reviews, CSV export, and bundled Empirical Benchmarks & Vector Verification cards; and Sibling Applications + 26-Locus Panel + Batch Multi-Target Triage Runner) with automated Python↔JS parity ([`docs/engine.js`](docs/engine.js)); Tab 1 also carries the bench-ready oligo/RNA/primer order panel (IDT/Twist CSV, TSV, JSON, CLI) with Addgene verification badges |
 | [`reference/`](reference/) | Field-level guides: [editing modalities & delivery platforms](reference/editing-modalities.md) (CBE, ABE, prime, CRISPRi/a, ADAR RNA, LNP/AAV/eVLP), [sequence mechanics](reference/window-pam-bystanders.md) (PAMs, editing windows, bystanders, off-targets, cell denominators), and [correction-direction scope](reference/correction-scope.md) |
 | [`applications/`](applications/) | Cross-repository application guides connecting base/CRISPR/RNA editing to sibling projects: [iris color change](applications/iris-color-change.md), [balding & hair follicles](applications/balding-and-hair-follicles.md), [regenerative medicine & aging](applications/regenerative-medicine-and-aging.md), [artificial wombs & IVF](applications/artificial-wombs-and-ivf.md), and [crops & controlled habitats](applications/crops-and-habitats.md) |
 | [`case-studies/`](case-studies/README.md) | Sixteen open-access full-text literature reviews (18 catalog review links) (`CBE/ABE/Prime`, `CBE fidelity`, `ABE8e-Y149V`, `epegRNAs` Nelson 2022, `PE4/PE5/PEmax` Chen 2021, `OPTI-CGBE` Yuan 2021, `twinPE/Bxb1` Anzalone 2022, `multiplex T-cell BE` Webber 2019, `eVLPs` Banskota 2022, `COL7A1`, `KCNJ13`, `LMNA` progeria, `PCSK9` macaques, `CAR-T PIK3CD`, `eePASSIGE/eeBxb1` Pandey 2024, `ABE8e` Richter 2020) |
@@ -45,15 +45,29 @@ Cas-OFFinder-parity, or CHANGE-seq claim.
   response bytes and canonical rows under `data/datasets/`; `basehub
   fetch-dataset`, `fetch-be-datahive`, `fetch-dataset-url` and `verify-datasets`
   retrieve, append-only pin and structurally verify samples without re-fetching.
-- **BE-dataHIVE stride sample and window benchmark.** [`data/datasets/be_datahive/`](data/datasets/be_datahive/)
+- **BE-dataHIVE stride sample and stratified window benchmark.** [`data/datasets/be_datahive/`](data/datasets/be_datahive/)
   is a deterministic fixed-offset stride subset (4,034 rows) of the API-only
   BE-dataHIVE database — **not the full database**. `basehub benchmark-behive`
-  compares the existing CBE 4–8 / ABE 4–8 window priors with unit-normalized
-  measured per-position fractions: overall AUC **0.584** (ABE 0.611, CBE 4–8
-  0.567; narrowed CBE 4–7 secondary 0.578), in-window mean 0.0687 vs 0.0352
-  out. The direction matches the prior, but separation is **modest and is not
-  efficiency prediction**. See
+  evaluates both the legacy unstratified window prior (overall AUC **0.584**, ABE
+  0.611, CBE 4–8 0.567) and the Wave D.1 stratified editable-base calibration
+  (`ABE_canonical` editable-A AUC **0.656**, `CBE_canonical` editable-C AUC
+  **0.609** with 5′-`TC` mean `0.2550` vs. `0.1935`, `ABE_CP` 0.503 / `CBE_CP`
+  0.554 shifted windows, and `CGBE` 0.523). Separation remains descriptive and
+  **not an efficiency prediction**. See
   [`docs/DATASET_BENCHMARK.md`](docs/DATASET_BENCHMARK.md).
+- **GUIDE-seq empirical calibration (MIT vs. CFD).**
+  [`data/datasets/guideseq_tsai2015/`](data/datasets/guideseq_tsai2015/) (Tsai et
+  al., 2015 *Nat Biotechnol* Supplementary Table 2, 412 canonical 20-nt cellular
+  cleavage sites) and
+  [`data/datasets/guideseq_kleinstiver2015/`](data/datasets/guideseq_kleinstiver2015/)
+  (Kleinstiver et al., 2015 *Nature*, 54 active / 95,775 inactive genomic
+  candidates across 5 guides) are commit-pinned with SHA-256 receipts.
+  `basehub benchmark-offtarget` shows CFD strongly outperforming MIT within
+  1–4 mm across all PAMs (ROC-AUC **0.9581 vs. 0.8465**, PR-AUC **0.2625 vs.
+  0.0607**) and on seed-intact Tsai off-targets (Spearman ρ **0.4761 vs.
+  0.3426**), while MIT stays competitive on pure `NGG` candidates and avoids
+  Doench's rare `CFD=0.0` table collapses — supporting dual MIT+CFD reporting.
+  See [`docs/OFFTARGET_CALIBRATION.md`](docs/OFFTARGET_CALIBRATION.md).
 - **Pinned GRCh38 chr21 and full-chromosome indexed scan.** [`data/datasets/grch38_chr21/`](data/datasets/grch38_chr21/)
   pins UCSC hg38 chr21 with a receipt. A receipted Colab T4 run indexed and
   scanned the whole 46.7 Mb chromosome: **2 exact hits** (the on-target site
@@ -70,9 +84,14 @@ Cas-OFFinder-parity, or CHANGE-seq claim.
   safely and aggregates hits. A receipted A100 host-CPU run at `dc939be` with
   `--jobs 12` completed 25/25 chromosomes in 4,544 s with 0 failures:
   303,669,021 indexed sites, 3,088,286,401 bases and 290 hits (2 exact on
-  chr21, 14 moderate, 274 low), with chr21 exactly matching the earlier
-  6/6 committed evidence. Still in-silico, one guide, GPU unused, no
-  CHANGE-seq or wet-lab validation. See
+  chr21, 22 at 3 mm, 266 at 4 mm — 14 moderate and 274 low under committed
+  `v0.9.4` labels, including 16 seed-intact 4-mm sites reclassified as
+  `low_risk_distal_mismatches` on new scans; whole-genome specificity MIT
+  65.50 / CFD 5.22), with chr21 exactly matching the earlier 6/6 committed
+  evidence. Wave B added configurable `--pam`/`--max-mismatches`/`--chunk-count`,
+  multi-guide/locus-panel batching, and an optional standalone 2-bit GPU scanner
+  (`scripts/genome_scan_gpu.py`, CPU-parity verified; live A100 GPU run pending).
+  Still in-silico, substitution-only, no CHANGE-seq or wet-lab validation. See
   [`docs/GENOME_WIDE_SCAN_ALL.md`](docs/GENOME_WIDE_SCAN_ALL.md).
 - **Burst dispatch receipts.** `colab-mcp` is pinned to commit
   `b9ab3899e0f1fa493390b1fd6d54aa2e464ecdf1`; `scripts/colab_dispatch.py`
@@ -202,6 +221,7 @@ basehub fetch-be-datahive --out data/datasets/be_datahive
 basehub fetch-dataset-url grch38_chr21 https://hgdownload.soe.ucsc.edu/goldenPath/hg38/chromosomes/chr21.fa.gz --out data/datasets/grch38_chr21 --filename chr21.fa.gz
 basehub verify-datasets
 basehub benchmark-behive
+basehub benchmark-offtarget
 ```
 
 ### 3. Cross-Repo Portfolio Settlement & Perturbation Pack Commands
@@ -226,8 +246,10 @@ PYTHONPATH=src python3 -B -m unittest discover -s tests -v
 python3 -B scripts/verify_hub.py
 ```
 
-The current suite runs **316 tests**; `verify_hub.py` covers modalities, receipts
-and the web bundle.
+`scripts/verify_hub.py` runs the full unittest suite alongside receipt verification,
+additive modality auditing, pinned Addgene vector sequence verification (`#132777` &
+`#174038`), and byte-exact `docs/data/hub-bundle.json` checking, emitting a live
+machine-readable JSON summary of counts rather than relying on static prose totals.
 
 ---
 

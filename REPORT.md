@@ -696,3 +696,22 @@ Review fixes landed; scope, sources and pinned data are unchanged.
   separately, and both chr21 caches/reports were regenerated locally with
   `--verify-index` (identical hits). The numbers quoted in the paragraph above
   are the earlier per-record run; the regenerated report supersedes them.
+
+## 2026-12-13 multi-wave remediation (Waves A–D, agent-run)
+
+Following the completed 25-chromosome GRCh38 off-target scan (`v0.9.4`, 290 hits across 3.09 Gb with 6/6 chr21 parity), a four-wave audit and remediation pass landed on branch `wave/genome-parallel-a100-2026-12-11` while keeping all byte-pinned literature catalogs (`data/studies.json`, `data/outcomes.json`, `data/plant_addendum.json`, `data/*receipt*.json`) untouched:
+
+- **Wave A (scientific & reliability fixes):**
+  - `thermo.py` & `docs/engine.js`: added the missing 16th Sugimoto (1995) RNA:DNA step (`TT`), removed asymmetric reverse-complement strand inversion on `rna_dna`, rejected `bool`/non-finite numeric arguments, fixed 3′-terminal self- and cross-dimer detection behind longer internal runs, and replaced bimolecular hairpin scoring with unimolecular SantaLucia & Hicks (2004) Table 4 / Eqs. 7–8 DNA loop thermodynamics (including triloop closing A·T penalty).
+  - `oligo_design.py`, `data/oligo_vector_profiles.json` & `docs/engine.js`: fixed `#174038` `tevopreq1_junction` typo, preserved the 8-nt pegLIT linker in `#174038` cloned inserts (matching `synthetic_rna`), subtracted the verified 825-bp excised BsaI stuffer on `#132777`/`#174038`, scanned ligation junctions for unintended Type IIS sites and verified interior Watson-Crick complementarity, routed PE3 nicking guides away from `#174038` into `#132777`, fixed `left_clear` and explicit `compact_window_mode=False` in `design_amplicon_primers`, and fixed `design-oligos --locus` / `--vector` / `--epeg-motif mpknot` CLI & browser `benchCliCommand` wiring.
+  - `site_analysis.py` & `offtarget_scanner.py` (Python + JS): prevented relaxed-PAM AYBE checks from clobbering `NGG` `pam_class_weakness`, restricted wild-type SpCas9 CFD PAM weights to `NGG`/`NRG` (marking non-NGG scans `cfd_pam_model: spcas9_wt_ngg_inapplicable`), and separated seed-intact 4-mm sites into `low_risk_distal_mismatches`.
+  - Concurrency & CI: reaped terminated workers and shut down broken pools before respawning in `scripts/genome_scan_all.py`, eliminated thread-across-`fork` test deadlocks, added CI timeout/concurrency guards, and wired pinned Addgene vector verification into `scripts/verify_hub.py` and CI.
+- **Wave B (scanner throughput & multi-guide / GPU options):**
+  - Single-pass FASTA ingestion, C-speed `str.maketrans` reverse complement & PAM literal search, PK-order streaming index digest (`pk_v2`, avoiding billion-row SQLite temp B-tree sorts), configurable `chunk_count`, and single-pass archive hashing in `datasets.py`.
+  - Extended `scripts/genome_scan_all.py` with `--pam`, `--max-mismatches`, `--score-model`, `--seed-length`, `--chunk-count`, multi-guide `--protospacers` / `--locus-panel`, and whole-genome MIT/CFD specificity scores.
+  - Added optional standalone 2-bit bit-parallel scanner `scripts/genome_scan_gpu.py` (PyTorch CUDA GPU + pure-stdlib CPU backend verified for field-for-field hit parity against `offtarget_scanner.py`).
+- **Wave C (web explorer & doc sync):**
+  - Compiled `empirical_benchmarks` (stratified BE-dataHIVE, 25-chromosome hg38 scan, GUIDE-seq MIT vs. CFD calibration, and Addgene vector verification status) into `docs/data/hub-bundle.json`, surfaced AYBEv3 controls in Tab 1 and empirical benchmark / vector verification cards in Tab 4, and reconciled stale documentation across `README.md`, `REPORT.md`, and `docs/*.md`.
+- **Wave D (empirical calibration):**
+  - Added subfamily/editable-base/5′-context stratified calibration to `behive_benchmark.py` (`ABE_canonical` A AUC `0.656`, `CBE_canonical` C AUC `0.609`, 5′-`TC` lift `0.2550` vs `0.1935`).
+  - Commit-pinned Tsai et al. (2015) and Kleinstiver et al. (2015) GUIDE-seq datasets with SHA-256 receipts (`verify-datasets`: 31/31 verified), added `offtarget_benchmark.py` and `benchmark-offtarget`, and published `results/offtarget-calibration/report.{json,md}` and `docs/OFFTARGET_CALIBRATION.md`.

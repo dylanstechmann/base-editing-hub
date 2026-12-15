@@ -21,6 +21,12 @@ from baseevidence.site_analysis import (
     analyze_site,
     reverse_complement,
 )
+from baseevidence.thermo import (
+    _longest_homopolymer,
+    _round_to,
+    best_three_prime_cross_dimer,
+    best_three_prime_self_dimer,
+)
 from baseevidence.thermo import assess_oligo as _thermo_assess_oligo
 from baseevidence.thermo import calculate_duplex_tm_c as _thermo_tm
 from baseevidence.twinpe import analyze_twinpe
@@ -248,6 +254,15 @@ def _validate_profile_document(document: dict[str, Any]) -> None:
             _require(type(size_bp) is int and size_bp > 0,
                      f"Vector {name} needs a positive size_bp for its BsaI site table")
             _validate_site_block(name, vector, size_bp)
+        excised_stuffer = vector.get("excised_stuffer_bp")
+        if excised_stuffer is not None:
+            size_bp = vector.get("size_bp")
+            _require(type(excised_stuffer) is int and 0 <= excised_stuffer < size_bp,
+                     f"Vector {name} excised_stuffer_bp must be an integer in 0..size_bp-1")
+            if "bsai_sites_1based" in vector and len(vector["bsai_sites_1based"]) == 2:
+                expected_stuffer = vector["bsai_sites_1based"][1]["top_cut"] - vector["bsai_sites_1based"][0]["top_cut"]
+                _require(excised_stuffer == expected_stuffer,
+                         f"Vector {name} excised_stuffer_bp {excised_stuffer} does not match BsaI cut span {expected_stuffer}")
         canonical_digest = vector.get("sequence_canonical_sha256")
         if canonical_digest is not None:
             _require(isinstance(canonical_digest, str) and len(canonical_digest) == 64 and
@@ -605,23 +620,51 @@ def _build_ligation(
     junctions: list[dict[str, Any]],
     vector: dict[str, Any],
     right_overhang: str,
+    rule: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     top = "".join(part["top"] for part in parts)
     bottom = "".join(part["bottom"] for part in reversed(parts))
     _require(_is_dna(top) and _is_dna(bottom), "Assembled insert is not ACGT")
     _require(all(junction["paired"] for junction in junctions), "A ligation junction is unpaired")
     # Round-trip: reverse-complementing the bottom must recover the top outside
-    # the two vector overhangs and the scaffold split must be exact.
+    # the two vector overhangs with exact interior Watson-Crick complementarity.
     rc_bottom = reverse_complement(bottom)
     left_overhang = junctions[0]["expected_overhang"]
+    left_actual = junctions[0]["actual_overhang"]
     right = right_overhang
     _require(rc_bottom.endswith(right),
              "Bottom terminal overhang does not encode the vector-right overhang")
-    _require(top.startswith(junctions[0]["actual_overhang"]) or parts[0]["name"] != "spacer",
+    _require(top.startswith(left_actual) or parts[0]["name"] != "spacer",
              "Top does not start with its left overhang")
+    _require(len(top) == len(rc_bottom),
+             "Assembled insert top and bottom strands have mismatched lengths")
+    _require(top[len(left_actual):] == rc_bottom[:-len(right)],
+             "Assembled insert interior strands are not Watson-Crick complementary")
+    if rule is not None:
+        left_ctx = vector.get("left_junction_context_top") or ""
+        right_ctx = vector.get("right_junction_context_top") or ""
+        assembled_context = left_ctx + top + right + right_ctx
+        junction_sites = scan_enzyme_sites(assembled_context, rule["recognition"])
+        _require(
+            not junction_sites,
+            f"Assembled insert/vector junction creates an unintended {vector.get('cloning_enzyme', 'cloning')} "
+            f"site at offset(s) {junction_sites}",
+        )
     insert_length = len(top)
     vector_size = vector.get("size_bp")
     _require(type(vector_size) is int and vector_size > 0, "Selected vector has no size_bp")
+    excised_stuffer = vector.get("excised_stuffer_bp")
+    if excised_stuffer is None:
+        bsai_sites = vector.get("bsai_sites_1based")
+        if isinstance(bsai_sites, list) and len(bsai_sites) == 2:
+            excised_stuffer = bsai_sites[1]["top_cut"] - bsai_sites[0]["top_cut"]
+    if type(excised_stuffer) is int and 0 <= excised_stuffer < vector_size:
+        circular_size = vector_size - excised_stuffer + insert_length
+        includes_unexcised_stuffer = False
+    else:
+        excised_stuffer = None
+        circular_size = vector_size + insert_length
+        includes_unexcised_stuffer = True
     return {
         "assembled_insert_top_5to3": top,
         "assembled_insert_bottom_5to3": bottom,
@@ -632,7 +675,10 @@ def _build_ligation(
         "junction_count": len(junctions),
         "insert_length_bp": insert_length,
         "vector_size_bp": vector_size,
-        "circular_size_bp": vector_size + insert_length,
+        "excised_stuffer_bp": excised_stuffer,
+        "circular_size_bp": circular_size,
+        "circular_size_includes_unexcised_stuffer": includes_unexcised_stuffer,
+        "junction_enzyme_sites_clean": True,
         "reconstruction_round_trip": True,
     }
 
@@ -778,6 +824,11 @@ def _build_nick_guide(
     spacer = nick["protospacer"]
     spacer, _ = _apply_u6_g(spacer)
     _validate_spacer(spacer, enzyme, rule, label="nick spacer")
+    _require(
+        vector.get("addgene_id") != "174038",
+        "PE3 nicking sgRNAs must not be cloned into #174038 (which appends tevopreQ1); "
+        "route to #132777 or a BbsI/BsmBI sgRNA vector",
+    )
     warnings: list[str] = []
     if enzyme == "BsaI":
         terminal = vector["extension_bottom_overhang_5to3"]
@@ -1105,6 +1156,14 @@ def design_guide_oligos(
     report["target"] = target
     report["warnings"].extend(analysis.get("warnings", []))
 
+    pe3_vector_name, pe3_vector = (
+        ("pU6-pegRNA-GG-acceptor", profiles["vectors"]["pU6-pegRNA-GG-acceptor"])
+        if vector.get("addgene_id") == "174038"
+        else (vector_name, vector)
+    )
+    pe3_enzyme = pe3_vector.get("cloning_enzyme", enzyme)
+    pe3_rule = _enzyme_rule(profiles, pe3_enzyme)
+
     if guide_type == "twinPE":
         pair = candidate
         report["warnings"].extend(pair.get("warnings", []))
@@ -1116,12 +1175,15 @@ def design_guide_oligos(
             full_extension = _full_epeg_extension(side)
             _require(isinstance(full_extension, str) and full_extension,
                      "twinPE side has no epeg extension")
-            extension = (side["extension_3p_sequence"]
-                         if vector["addgene_id"] == "174038" else full_extension)
-            _validate_extension(extension, enzyme, rule)
             if vector["addgene_id"] == "174038":
+                extension = side["extension_3p_sequence"] + side.get("epeg_linker", "")
                 _require("CGCGGTTCTAT" not in extension,
                          "#174038 insert extension must exclude the vector-supplied motif")
+                _require(extension + EPEG_MOTIFS["tevopreQ1"] == full_extension,
+                         "#174038 insert extension plus vector tevopreQ1 must match full epegRNA extension")
+            else:
+                extension = full_extension
+            _validate_extension(extension, enzyme, rule)
             oligos, lig_parts, _ = _build_three_part_insert(
                 spacer=spacer,
                 extension=extension,
@@ -1134,6 +1196,7 @@ def design_guide_oligos(
                 junctions=lig_parts["junctions"],
                 vector=vector,
                 right_overhang=lig_parts["right_overhang"],
+                rule=rule,
             )
             synthetic_seq = spacer + scaffold["sequence_5to3"] + full_extension
             flags = _synthetic_flags(len(synthetic_seq))
@@ -1159,7 +1222,7 @@ def design_guide_oligos(
         report["ligation"] = {"kind": "twinPE_two_vector_inserts", "inserts": pair_inserts}
         if include_pe3:
             report["pe3_guides"] = _twinpe_pe3_guides(
-                seq, edit_start, edit_end, editor_list, vector, scaffold, enzyme, rule, report,
+                seq, edit_start, edit_end, editor_list, pe3_vector, scaffold, pe3_enzyme, pe3_rule, report,
                 pbs_length=pbs, rtt_overhang=rtt,
             )
     else:
@@ -1176,6 +1239,7 @@ def design_guide_oligos(
                 junctions=lig_parts["junctions"],
                 vector=vector,
                 right_overhang=lig_parts["right_overhang"],
+                rule=rule,
             )
             synthetic_seq = spacer + scaffold["sequence_5to3"]
             report["oligos"].extend(oligos)
@@ -1193,11 +1257,14 @@ def design_guide_oligos(
                 _require(full_extension.endswith(EPEG_MOTIFS[motif or "tevopreQ1"]),
                          f"epegRNA extension must carry the selected {motif or 'tevopreQ1'} motif")
                 synthetic_extension = full_extension
-                extension = (candidate["extension_3p_sequence"]
-                             if vector["addgene_id"] == "174038" else full_extension)
                 if vector["addgene_id"] == "174038":
+                    extension = candidate["extension_3p_sequence"] + candidate.get("epeg_linker", "")
                     _require("CGCGGTTCTAT" not in extension,
                              "#174038 insert extension must exclude the vector-supplied motif")
+                    _require(extension + EPEG_MOTIFS["tevopreQ1"] == full_extension,
+                             "#174038 insert extension plus vector tevopreQ1 must match full epegRNA extension")
+                else:
+                    extension = full_extension
             else:
                 extension = candidate.get("extension_3p_sequence")
                 synthetic_extension = extension
@@ -1211,6 +1278,7 @@ def design_guide_oligos(
                 junctions=lig_parts["junctions"],
                 vector=vector,
                 right_overhang=lig_parts["right_overhang"],
+                rule=rule,
             )
             synthetic_seq = spacer + scaffold["sequence_5to3"] + synthetic_extension
             report["oligos"].extend(oligos)
@@ -1224,7 +1292,7 @@ def design_guide_oligos(
             report["ligation"] = ligation
             if include_pe3 and candidate.get("pe3_nick_guides"):
                 report["pe3_guides"] = _build_pe3_guides(
-                    candidate["pe3_nick_guides"][:2], vector, scaffold, enzyme, rule, report
+                    candidate["pe3_nick_guides"][:2], pe3_vector, scaffold, pe3_enzyme, pe3_rule, report
                 )
             elif include_pe3:
                 report["warnings"].append("No PE3 nicking guide found within the configured distance.")
@@ -1234,8 +1302,6 @@ def design_guide_oligos(
         report["warnings"].append("Synthetic RNA exceeds 150 nt; confirm vendor length limit.")
     elif report["synthetic_rna"]["synthetic_rna_gt_130nt"]:
         report["warnings"].append("Synthetic RNA exceeds 130 nt; choose a high-purity long-RNA vendor.")
-    if any("TTTT" in report["synthetic_rna"].get("sequence", "") for _ in (0,)):
-        pass
 
     report["order_route"] = {
         "vector": vector_name,
@@ -1250,14 +1316,27 @@ def design_guide_oligos(
             "Ligate, transform, and sequence-verify all junctions.",
         ],
     }
+    if include_pe3 and report.get("pe3_guides"):
+        report["order_route"]["pe3_vector"] = pe3_vector_name
+        report["order_route"]["pe3_vector_addgene_id"] = pe3_vector.get("addgene_id")
     report["notes"].extend([
         f"Vector {vector_name} (#{vector.get('addgene_id')}); enzyme {enzyme}; route {report['order_route']['strategy']}.",
         "All coordinates are in-silico; confirm the vector map and sequence before ordering.",
     ])
-    if guide_type in ("pegRNA", "epegRNA", "twinPE") and vector["addgene_id"] == "174038":
+    if guide_type in ("epegRNA", "twinPE") and vector["addgene_id"] == "174038":
         report["notes"].append(
-            "#174038 supplies the trimmed tevopreQ1 after CGCG: the insert extension is RTT+PBS only, "
-            "while the standalone synthetic RNA appends the selected linker+motif."
+            "#174038 supplies the 37-nt tevopreQ1 motif starting at the CGCG overhang (no linker): "
+            "the insert extension carries RTT+PBS+linker so the cloned plasmid transcribes the same "
+            "epegRNA as the standalone synthetic RNA."
+        )
+    elif guide_type == "pegRNA" and vector["addgene_id"] == "174038":
+        report["notes"].append(
+            "#174038 supplies tevopreQ1 after CGCG; use #132777 for plain pegRNAs without a 3' motif."
+        )
+    if include_pe3 and report.get("pe3_guides") and vector["addgene_id"] == "174038":
+        report["notes"].append(
+            "PE3 nicking sgRNAs are routed to pU6-pegRNA-GG-acceptor (#132777, AAAA/TTTT junction) "
+            "instead of #174038 so they do not acquire a 3' tevopreQ1 motif."
         )
     report["verification"].update({
         "candidate_found": True,
@@ -1365,16 +1444,34 @@ def _build_pe3_guides(
 # Amplicon primers
 
 
-def _primer_record(sequence: str, start0: int, end0: int, role: str) -> dict[str, Any]:
-    seq = sequence[start0:end0] if role == "primer_forward" else reverse_complement(sequence[start0:end0])
-    thermo = calculate_duplex_tm_c(seq)
-    return {
+def _screen_primer(sequence: str, start0: int, end0: int, role: str) -> tuple[dict[str, Any], int, bool] | None:
+    length = end0 - start0
+    if not (PRIMER_MIN_NT <= length <= PRIMER_MAX_NT):
+        return None
+    if role == "primer_forward":
+        if sequence[end0 - 1] not in "GC":
+            return None
+        pseq = sequence[start0:end0]
+    else:
+        if sequence[start0] not in "GC":
+            return None
+        pseq = reverse_complement(sequence[start0:end0])
+    gc_pct = _round_to(100.0 * (pseq.count("G") + pseq.count("C")) / length, 2)
+    if not (PRIMER_GC_MIN <= gc_pct <= PRIMER_GC_MAX):
+        return None
+    homo = _longest_homopolymer(pseq)
+    if homo > PRIMER_MAX_HOMOPOLYMER:
+        return None
+    thermo = calculate_duplex_tm_c(pseq)
+    if thermo["tm_c"] is None or not (50.0 <= thermo["tm_c"] <= 70.0):
+        return None
+    record = {
         "name": role,
-        "sequence_5to3": seq,
+        "sequence_5to3": pseq,
         "scale": "25nmol",
         "purification": "desalted",
         "role": role,
-        "length_nt": len(seq),
+        "length_nt": length,
         "tm_c": thermo["tm_c"],
         "gc_pct": thermo["gc_pct"],
         "orientation": "top" if role == "primer_forward" else "bottom",
@@ -1385,20 +1482,8 @@ def _primer_record(sequence: str, start0: int, end0: int, role: str) -> dict[str
         "end_1based": end0,
         "thermo_inputs": thermo["inputs"],
     }
-
-
-def _primer_ok(record: dict[str, Any]) -> bool:
-    if not (PRIMER_MIN_NT <= record["length_nt"] <= PRIMER_MAX_NT):
-        return False
-    if not (PRIMER_GC_MIN <= record["gc_pct"] <= PRIMER_GC_MAX):
-        return False
-    if record["tm_c"] is None or not (50.0 <= record["tm_c"] <= 70.0):
-        return False
-    if assess_oligo(record["sequence_5to3"])["longest_homopolymer"] > PRIMER_MAX_HOMOPOLYMER:
-        return False
-    if record["sequence_5to3"][-1] not in "GC":
-        return False
-    return True
+    has_3p_dimer = best_three_prime_self_dimer(pseq) is not None
+    return record, homo, has_3p_dimer
 
 
 def design_amplicon_primers(
@@ -1409,40 +1494,59 @@ def design_amplicon_primers(
     compact_window_mode: bool | None = None,
     top_n: int = 5,
 ) -> dict[str, Any]:
-    """Rank Sanger/NGS amplicon primer pairs around an edit; compact mode auto-enables."""
+    """Rank Sanger/NGS amplicon primer pairs around an edit; compact mode auto-enables when None."""
     seq = _normalize_sequence(sequence)
     _require(type(edit_start) is int and type(edit_end) is int, "edit_start and edit_end must be integers")
     _require(1 <= edit_start <= edit_end <= len(seq), "Require 1 <= edit_start <= edit_end <= sequence length")
     _require(type(top_n) is int and 1 <= top_n <= 20, "top_n must be an integer between 1 and 20")
+    _require(compact_window_mode is None or type(compact_window_mode) is bool,
+             "compact_window_mode must be True, False, or None")
 
-    fwd_cache: dict[tuple[int, int], tuple[dict[str, Any], dict[str, Any]]] = {}
-    rev_cache: dict[tuple[int, int], tuple[dict[str, Any], dict[str, Any]]] = {}
-    for start in range(len(seq)):
-        for length in range(PRIMER_MIN_NT, PRIMER_MAX_NT + 1):
-            end = start + length
-            if end > len(seq):
-                break
-            forward = _primer_record(seq, start, end, "primer_forward")
-            if _primer_ok(forward):
-                fwd_cache[(start, end)] = (forward, assess_oligo(forward["sequence_5to3"]))
-            reverse = _primer_record(seq, start, end, "primer_reverse")
-            if _primer_ok(reverse):
-                rev_cache[(start, end)] = (reverse, assess_oligo(reverse["sequence_5to3"]))
+    # Forward primers must end strictly before edit_start (0-based end <= edit_start - 1);
+    # reverse primers must start strictly after edit_end (0-based start >= edit_end).
+    fwd_end_limit = (
+        edit_start - 1 - PRIMER_MIN_CLEARANCE_BP
+        if compact_window_mode is False
+        else edit_start - 1
+    )
+    rev_start_min = (
+        edit_end + PRIMER_MIN_CLEARANCE_BP
+        if compact_window_mode is False
+        else edit_end
+    )
+
+    fwd_cache: dict[tuple[int, int], tuple[dict[str, Any], int, bool]] = {}
+    for start in range(0, max(0, fwd_end_limit - PRIMER_MIN_NT + 1)):
+        max_end = min(fwd_end_limit, start + PRIMER_MAX_NT)
+        for end in range(start + PRIMER_MIN_NT, max_end + 1):
+            screened = _screen_primer(seq, start, end, "primer_forward")
+            if screened is not None:
+                fwd_cache[(start, end)] = screened
+
+    rev_cache: dict[tuple[int, int], tuple[dict[str, Any], int, bool]] = {}
+    for start in range(rev_start_min, max(rev_start_min, len(seq) - PRIMER_MIN_NT + 1)):
+        max_end = min(len(seq), start + PRIMER_MAX_NT)
+        for end in range(start + PRIMER_MIN_NT, max_end + 1):
+            screened = _screen_primer(seq, start, end, "primer_reverse")
+            if screened is not None:
+                rev_cache[(start, end)] = screened
 
     def evaluate(f_start: int, f_end: int, r_start: int, r_end: int, *, compact: bool) -> dict[str, Any] | None:
-        if (f_start, f_end) not in fwd_cache or (r_start, r_end) not in rev_cache:
+        f_entry = fwd_cache.get((f_start, f_end))
+        r_entry = rev_cache.get((r_start, r_end))
+        if f_entry is None or r_entry is None:
             return None
-        forward, f_assess = fwd_cache[(f_start, f_end)]
-        reverse, r_assess = rev_cache[(r_start, r_end)]
+        forward, f_homo, f_dimer = f_entry
+        reverse, r_homo, r_dimer = r_entry
         dimer_flags = []
-        if f_assess.get("three_prime_self_dimer"):
+        if f_dimer:
             dimer_flags.append("forward")
-        if r_assess.get("three_prime_self_dimer"):
+        if r_dimer:
             dimer_flags.append("reverse")
         tm_diff = round(abs(forward["tm_c"] - reverse["tm_c"]), 2)
         gc_dev = round(abs(forward["gc_pct"] - 50.0) + abs(reverse["gc_pct"] - 50.0), 2)
-        homo_max = max(f_assess["longest_homopolymer"], r_assess["longest_homopolymer"])
-        left_clear = edit_start - f_end
+        homo_max = max(f_homo, r_homo)
+        left_clear = edit_start - 1 - f_end
         right_clear = r_start - edit_end
         clearance_ok = left_clear >= PRIMER_MIN_CLEARANCE_BP and right_clear >= PRIMER_MIN_CLEARANCE_BP
         product_length = r_end - f_start
@@ -1479,34 +1583,39 @@ def design_amplicon_primers(
         return pair
 
     standard = []
-    for f_start in range(0, max(0, edit_start - 1 - PRIMER_MIN_CLEARANCE_BP - PRIMER_MIN_NT + 1) + 1):
-        for f_len in range(PRIMER_MIN_NT, PRIMER_MAX_NT + 1):
-            f_end = f_start + f_len
-            if f_end > edit_start - 1 - PRIMER_MIN_CLEARANCE_BP:
-                break
-            for product_len in range(PRIMER_STANDARD_MIN_BP, PRIMER_STANDARD_MAX_BP + 1):
-                r_end = f_start + product_len
-                if r_end > len(seq):
-                    break
-                for r_len in range(PRIMER_MIN_NT, PRIMER_MAX_NT + 1):
-                    r_start = r_end - r_len
-                    if r_start < edit_end + PRIMER_MIN_CLEARANCE_BP:
-                        continue
-                    if r_start <= f_end:
-                        continue
-                    pair = evaluate(f_start, f_end, r_start, r_end, compact=False)
-                    if pair is not None:
-                        standard.append(pair)
-
-    auto_compact = compact_window_mode is None and not standard
-    use_compact = compact_window_mode is True or auto_compact or not standard
-    compact_pairs = []
-    if use_compact:
-        for f_start in range(0, max(0, edit_start - 1) + 1):
+    if compact_window_mode is not True:
+        std_f_limit = edit_start - 1 - PRIMER_MIN_CLEARANCE_BP
+        std_r_min = edit_end + PRIMER_MIN_CLEARANCE_BP
+        for f_start in range(0, max(0, std_f_limit - PRIMER_MIN_NT + 1)):
             for f_len in range(PRIMER_MIN_NT, PRIMER_MAX_NT + 1):
                 f_end = f_start + f_len
-                if f_end > edit_start:
+                if f_end > std_f_limit:
                     break
+                if (f_start, f_end) not in fwd_cache:
+                    continue
+                for product_len in range(PRIMER_STANDARD_MIN_BP, PRIMER_STANDARD_MAX_BP + 1):
+                    r_end = f_start + product_len
+                    if r_end > len(seq):
+                        break
+                    for r_len in range(PRIMER_MIN_NT, PRIMER_MAX_NT + 1):
+                        r_start = r_end - r_len
+                        if r_start < std_r_min or r_start <= f_end:
+                            continue
+                        pair = evaluate(f_start, f_end, r_start, r_end, compact=False)
+                        if pair is not None:
+                            standard.append(pair)
+
+    auto_compact = compact_window_mode is None and not standard
+    use_compact = compact_window_mode is True or auto_compact
+    compact_pairs = []
+    if use_compact:
+        for f_start in range(0, max(0, edit_start - 1 - PRIMER_MIN_NT + 1)):
+            for f_len in range(PRIMER_MIN_NT, PRIMER_MAX_NT + 1):
+                f_end = f_start + f_len
+                if f_end > edit_start - 1:
+                    break
+                if (f_start, f_end) not in fwd_cache:
+                    continue
                 for r_len in range(PRIMER_MIN_NT, PRIMER_MAX_NT + 1):
                     for r_end in range(len(seq), edit_end + r_len - 1, -1):
                         r_start = r_end - r_len
@@ -1516,15 +1625,15 @@ def design_amplicon_primers(
                         if pair is not None:
                             compact_pairs.append(pair)
                             break
-    candidates = compact_pairs if (compact_window_mode is True or auto_compact) else standard
-    if not candidates:
-        candidates = standard + compact_pairs
+    candidates = compact_pairs if use_compact else standard
     candidates.sort(key=lambda item: item["_rank"])
     shortlist = candidates[:50]
     for pair in shortlist:
-        cross = assess_oligo(pair["forward"]["sequence_5to3"],
-                             partner=pair["reverse"]["sequence_5to3"])
-        if cross.get("cross_dimer") and cross["cross_dimer"].get("extendable"):
+        cross = best_three_prime_cross_dimer(
+            pair["forward"]["sequence_5to3"],
+            pair["reverse"]["sequence_5to3"],
+        )
+        if cross is not None:
             pair["warnings"].append("Dimer caution (cross).")
             rank = list(pair["_rank"])
             rank[6] = 1

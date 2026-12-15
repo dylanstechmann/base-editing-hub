@@ -104,7 +104,7 @@
               <div class="field grow-1">
                 <label for="mode-select">Analysis Modality</label>
                 <select id="mode-select">
-                  <option value="base_editing">DNA Base Editing (ABE / CBE / CGBE)</option>
+                  <option value="base_editing">DNA Base Editing (ABE / CBE / CGBE / AYBE)</option>
                   <option value="knockout_scan">De Novo Knockout Scanner (iSTOP + Splice KO)</option>
                   <option value="prime_editing">Prime Editing (epegRNA + Silent Helpers + PE3)</option>
                   <option value="twinpe">twinPE Paired-Flap &amp; Bxb1 attB / Deletion</option>
@@ -214,7 +214,11 @@
             </div>
 
             <fieldset id="editors-fieldset" class="editor-chips">
-              <legend>Cas / Editor Scaffolds</legend>
+              <legend>Cas / Editor Scaffolds (ABE · CBE · CGBE · AYBE)</legend>
+              <div class="editor-fieldset-bar">
+                <span class="muted-note">Check scaffolds to include in Tab 1 scans, including SpCas9-AYBEv3 &amp; SpG-AYBEv3 (A→C/T, T→G/A).</span>
+                <button type="button" id="wb-aybe-demo-btn" class="subtle-btn">Try AYBE example (B2M splice T→G)</button>
+              </div>
               <div id="editor-checkboxes" class="chip-grid"></div>
             </fieldset>
           </div>
@@ -225,7 +229,7 @@
             <div class="stage-header">
               <div>
                 <h3 class="card-title">Unified Strategy Triage</h3>
-                <p class="muted-note">Ranks ABE/CBE/CGBE, Prime (epegRNA), ADAR, CRISPRi, and pathway pharmacology by sequence feasibility, reversibility, and tissue delivery barriers.</p>
+                <p class="muted-note">Ranks ABE/CBE/CGBE/AYBE, Prime (epegRNA), ADAR, CRISPRi, and pathway pharmacology by sequence feasibility, reversibility, and tissue delivery barriers.</p>
               </div>
               <div class="action-bar">
                 <button type="button" id="strat-copy-cli" class="subtle-btn">Copy CLI</button>
@@ -658,6 +662,21 @@
               </table>
             </div>
           </div>
+
+          <section id="empirical-benchmarks-section" class="empirical-benchmarks-section" aria-labelledby="empirical-benchmarks-heading">
+            <div class="card">
+              <div class="stage-header">
+                <div>
+                  <h3 class="card-title" id="empirical-benchmarks-heading">Empirical Benchmarks, Whole-Genome Scan &amp; Vector Verification</h3>
+                  <p class="muted-note">
+                    Compiled directly into <code>docs/data/hub-bundle.json</code> from committed, SHA-256-tracked calibration reports.
+                    Distinguishes pinned empirical datasets (BE-dataHIVE, Tsai 2015 &amp; Kleinstiver 2015 GUIDE-seq) from in-silico GRCh38 scans and Addgene sequence receipts.
+                  </p>
+                </div>
+              </div>
+              <div id="empirical-benchmarks-grid" class="empirical-grid" aria-live="polite"></div>
+            </div>
+          </section>
         </div>
       </section>
 

@@ -5,7 +5,7 @@ import importlib.util
 import io
 import json
 import os
-import signal
+import subprocess
 import sys
 import tempfile
 import threading
@@ -1109,6 +1109,8 @@ class GenomeScanAllChecks(unittest.TestCase):
             return real_scan(*args, **kwargs)
 
         root = self.root
+        cache = self.cache
+        temp_during_delay: list[str] = []
 
         class SecondSubmitFailsExecutor(driver.ProcessPoolExecutor):
             calls = 0
@@ -1120,32 +1122,26 @@ class GenomeScanAllChecks(unittest.TestCase):
                     while not (root / "building-chr1").exists() and time.monotonic() < deadline:
                         time.sleep(0.01)
                     assert (root / "building-chr1").exists(), "chr1 never started before second submit"
+                    # Poll on the main thread (never a live concurrent thread across fork)
+                    # until the worker creates its build temp during GENOME_INDEX_TEST_DELAY.
+                    while not list(cache.glob(f".chr*{driver.CACHE_SUFFIX}*.tmp")) and time.monotonic() < deadline:
+                        time.sleep(0.01)
+                    if list(cache.glob(f".chr*{driver.CACHE_SUFFIX}*.tmp")):
+                        temp_during_delay.append(os.environ.get("GENOME_INDEX_TEST_DELAY", ""))
                     raise BlockingIOError(11, "fork: resource temporarily unavailable")
                 return super().submit(fn, payload)
 
         sizes = {"chr1": 300, "chr2": 200}
-        temp_during_delay: list[str] = []
-
-        def watch_for_temp():
-            deadline = time.monotonic() + 10
-            while time.monotonic() < deadline:
-                if list(self.cache.glob(f".chr*{driver.CACHE_SUFFIX}*.tmp")):
-                    temp_during_delay.append(os.environ.get("GENOME_INDEX_TEST_DELAY", ""))
-                    return
-                time.sleep(0.01)
 
         previous = os.environ.get("GENOME_INDEX_TEST_DELAY")
         os.environ["GENOME_INDEX_TEST_DELAY"] = "1.0"
-        watcher = threading.Thread(target=watch_for_temp, daemon=True)
         try:
             with mock.patch.object(driver, "ProcessPoolExecutor", SecondSubmitFailsExecutor), \
                     mock.patch.object(driver, "build_index", marking_build), \
                     mock.patch.object(driver, "scan_indexed_reference", counting_scan), \
                     mock.patch.object(driver, "_fasta_size", side_effect=lambda _dir, chrom: sizes[chrom]):
-                watcher.start()
                 code, _, stderr = self._run("--jobs", "2")
         finally:
-            watcher.join(1)
             if previous is None:
                 os.environ.pop("GENOME_INDEX_TEST_DELAY", None)
             else:
@@ -1173,18 +1169,23 @@ class GenomeScanAllChecks(unittest.TestCase):
             time.sleep(30)
             return real_build(fasta, cache, **kwargs)
 
-        def interrupt_when_both_run():
-            deadline = time.monotonic() + 10
-            while len(list(self.root.glob("started-*"))) < 2 and time.monotonic() < deadline:
-                time.sleep(0.02)
-            time.sleep(0.2)
-            os.kill(os.getpid(), signal.SIGINT)
-
-        with mock.patch.object(driver, "build_index", slow_build):
-            threading.Thread(target=interrupt_when_both_run, daemon=True).start()
-            started = time.monotonic()
-            code, _, stderr = self._run("--jobs", "2")
-            elapsed = time.monotonic() - started
+        # Send SIGINT from an isolated child process rather than a live thread in this process
+        # so the parent process remains strictly single-threaded when fork() runs.
+        helper_code = (
+            "import os, pathlib, signal, sys, time; "
+            "root = pathlib.Path(sys.argv[1]); pid = int(sys.argv[2]); "
+            "deadline = time.monotonic() + 10; "
+            "exec('while len(list(root.glob(\"started-*\"))) < 2 and time.monotonic() < deadline: time.sleep(0.02)'); "
+            "time.sleep(0.2); os.kill(pid, signal.SIGINT)"
+        )
+        sender = subprocess.Popen([sys.executable, "-B", "-c", helper_code, str(self.root), str(os.getpid())])
+        try:
+            with mock.patch.object(driver, "build_index", slow_build):
+                started = time.monotonic()
+                code, _, stderr = self._run("--jobs", "2")
+                elapsed = time.monotonic() - started
+        finally:
+            sender.wait(timeout=15)
         self.assertEqual(code, 130)
         self.assertLess(elapsed, 10.0)
         self.assertIn("INTERRUPTED", stderr)
@@ -1195,6 +1196,79 @@ class GenomeScanAllChecks(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("free disk", stderr)
         self.assertFalse(self.out.exists())
+
+    def test_configurable_pam_chunk_count_and_whole_genome_specificity(self):
+        code, _, stderr = self._run(
+            "--pam", "NGN",
+            "--max-mismatches", "3",
+            "--score-model", "both",
+            "--seed-length", "8",
+            "--chunk-count", "4",
+        )
+        self.assertEqual(code, 0, stderr)
+        aggregate = json.loads((self.out / "aggregate.json").read_text(encoding="utf-8"))
+        self.assertEqual(aggregate["pam_pattern"], "NGN")
+        self.assertEqual(aggregate["max_mismatches"], 3)
+        self.assertEqual(aggregate["seed_length"], 8)
+        self.assertIn("whole_genome_mit_specificity_score", aggregate["totals"])
+        self.assertIn("whole_genome_cfd_specificity_score", aggregate["totals"])
+        self.assertGreaterEqual(aggregate["totals"]["whole_genome_mit_specificity_score"], 0.0)
+        self.assertLessEqual(aggregate["totals"]["whole_genome_mit_specificity_score"], 100.0)
+
+    def test_multi_guide_batch_builds_index_once_per_chromosome(self):
+        real_build = driver.build_index
+        with mock.patch.object(driver, "build_index", wraps=real_build) as build_spy:
+            code, _, stderr = self._run(
+                "--protospacers", f"primary={GUIDE}", f"alt={OTHER}",
+                "--chunk-count", "5",
+            )
+        self.assertEqual(code, 0, stderr)
+        # 2 chromosomes, 2 guides -> index built exactly 2 times (once per chromosome), NOT 4!
+        self.assertEqual(build_spy.call_count, 2)
+        batch = json.loads((self.out / "batch-aggregate.json").read_text(encoding="utf-8"))
+        self.assertEqual(batch["schema_id"], driver.BATCH_AGGREGATE_SCHEMA)
+        self.assertEqual(batch["guide_count"], 2)
+        self.assertEqual([g["guide_id"] for g in batch["guides"]], ["primary", "alt"])
+        self.assertTrue((self.out / "batch-aggregate.md").is_file())
+        self.assertTrue((self.out / "primary" / "aggregate.json").is_file())
+        self.assertTrue((self.out / "alt" / "aggregate.json").is_file())
+
+    def test_multi_guide_batch_guards_overwrite_resumes_and_parallelizes(self):
+        # 1. Parallel batch run with --jobs 2
+        code, _, stderr = self._run(
+            "--protospacers", f"primary={GUIDE}", f"alt={OTHER}",
+            "--chunk-count", "5",
+            "--jobs", "2",
+        )
+        self.assertEqual(code, 0, stderr)
+        first_batch = json.loads((self.out / "batch-aggregate.json").read_text(encoding="utf-8"))
+        first_primary = json.loads((self.out / "primary" / "aggregate.json").read_text(encoding="utf-8"))
+
+        # 2. Re-running without --resume must refuse even if only per-guide reports exist
+        (self.out / "batch-aggregate.json").unlink()
+        (self.out / "batch-aggregate.md").unlink()
+        code, _, stderr = self._run(
+            "--protospacers", f"primary={GUIDE}", f"alt={OTHER}",
+            "--chunk-count", "5",
+        )
+        self.assertEqual(code, 1)
+        self.assertIn("output report exists", stderr)
+
+        # 3. Re-running with --resume skips already-completed chromosomes (0 index builds!)
+        real_build = driver.build_index
+        with mock.patch.object(driver, "build_index", wraps=real_build) as build_spy:
+            code, _, stderr = self._run(
+                "--protospacers", f"primary={GUIDE}", f"alt={OTHER}",
+                "--chunk-count", "5",
+                "--resume",
+            )
+        self.assertEqual(code, 0, stderr)
+        self.assertEqual(build_spy.call_count, 0)
+        resumed_batch = json.loads((self.out / "batch-aggregate.json").read_text(encoding="utf-8"))
+        resumed_primary = json.loads((self.out / "primary" / "aggregate.json").read_text(encoding="utf-8"))
+        self.assertEqual(resumed_batch["guides"], first_batch["guides"])
+        self.assertEqual(resumed_primary["hits"], first_primary["hits"])
+        self.assertTrue(all(v["status"] == "skipped" for v in resumed_primary["per_chromosome"].values()))
 
 
 if __name__ == "__main__":

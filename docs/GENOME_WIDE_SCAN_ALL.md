@@ -230,9 +230,16 @@ recorded here as observed evidence, not as a benchmark promise.
 | Integrity | 25/25 receipts and raw hashes verified; every report `index_verified`; report SHA-256s match the aggregate |
 
 Totals over the full scope: **303,669,021 indexed PAM sites** and
-**3,088,286,401 bases** across 25 chromosomes, **290 hits** — 2
-`exact_match`, 14 `moderate_risk` (3 mismatches) and 274
-`low_risk_seed_disrupted` (4 mismatches). Per-chromosome hits (exact/moderate in
+**3,088,286,401 bases** across 25 chromosomes, **290 hits** — by mismatch
+count, **2 exact (0 mm)**, **22 at 3 mismatches** (14 `moderate_risk` with
+0–1 seed mismatches plus 8 with ≥2 seed mismatches), and **266 at 4
+mismatches** (250 seed-disrupted plus 16 seed-intact distal-only). Under the
+committed `v0.9.4` `aggregate.json` risk labels, those appear as 2
+`exact_match`, 14 `moderate_risk`, and 274 `low_risk_seed_disrupted`
+(whole-genome specificity: MIT **65.50**, CFD **5.22**). Subsequent Wave A
+updates in `offtarget_scanner._classify_risk` distinguish seed-intact 4-mm
+sites as `low_risk_distal_mismatches` on new scans while leaving the committed
+`v0.9.4` artifacts untouched. Per-chromosome hits (exact/moderate in
 parentheses where non-zero): chr1 28 (2), chr2 25 (3), chr3 18 (1), chr4 17,
 chr5 19 (1), chr6 16 (1), chr7 16 (1), chr8 16, chr9 12, chr10 20, chr11 15,
 chr12 12, chr13 6, chr14 8, chr15 10 (1), chr16 6 (2), chr17 9, chr18 4,
@@ -267,6 +274,15 @@ bulge/indel or wet-lab validation**. It is a full-genome candidate set, not a
 specificity or safety claim. The run used an ephemeral consumer runtime: one
 predecessor session was pruned before launch, the 25 FASTAs were refetched and
 re-verified, and `--resume` started on an empty out-dir.
+
+## Post-run driver enhancements (Waves A–B)
+
+Subsequent updates to `scripts/genome_scan_all.py` and `offtarget_index.py` (without mutating the committed `v0.9.4` run artifacts above) added:
+
+- **Concurrency & worker cleanup:** terminated worker processes are reaped (`SIGTERM` → `join` → `SIGKILL` fallback) and broken pools shut down cleanly before spawning replacement pools.
+- **Scanner & index throughput:** single-pass FASTA ingestion during index build (avoiding redundant gzip re-reads), C-speed translation/PAM literal scanning, PK-order streaming index digest (`pk_v2`, avoiding multi-billion-row SQLite external merge sorts), and configurable `--chunk-count` (e.g., 5 chunks of 4 nt for `max_mismatches <= 4`).
+- **Multi-guide & configurable-PAM scans:** `--pam`, `--max-mismatches`, `--score-model`, `--seed-length`, `--chunk-count`, `--protospacers`, and `--locus-panel` / `--locus-track` batch support, plus `whole_genome_mit_specificity_score` and `whole_genome_cfd_specificity_score` in newly built aggregates.
+- **Optional standalone GPU script:** [`scripts/genome_scan_gpu.py`](../scripts/genome_scan_gpu.py) implements a 2-bit bit-parallel scanner (PyTorch CUDA GPU + pure-stdlib CPU backend) verified for field-for-field hit parity against `offtarget_scanner.py` on CPU fixtures; live remote A100 GPU timing has not yet been run.
 
 ## Resume rule
 

@@ -30,6 +30,15 @@ from baseevidence.fetch import write_receipt
 from baseevidence.knockout import scan_knockout_targets
 from baseevidence.mosaicism import simulate_mosaicism
 from baseevidence.multiplex import simulate_multiplex
+from baseevidence.offtarget_benchmark import (
+    default_paths as offtarget_benchmark_default_paths,
+)
+from baseevidence.offtarget_benchmark import (
+    run_offtarget_benchmark,
+)
+from baseevidence.offtarget_benchmark import (
+    write_benchmark_outputs as write_offtarget_benchmark_outputs,
+)
 from baseevidence.offtarget_scanner import load_fasta, scan_indexed_reference, scan_offtargets
 from baseevidence.oligo_design import (
     design_amplicon_primers,
@@ -411,6 +420,16 @@ def main(argv=None):
     bench.add_argument("--receipt", default=None, help="Pinned receipt; defaults to receipt-be-datahive.json beside --rows")
     bench.add_argument("--out-dir", default=None, help="Destination directory; defaults to results/behive-window-benchmark")
     bench.add_argument("--allow-unverified", action="store_true", help="Run without a receipt, recording inputs.receipt_verified=false")
+    ot_bench = actions.add_parser(
+        "benchmark-offtarget",
+        help="Empirically calibrate MIT (Hsu 2013) vs. CFD (Doench 2016) against pinned GUIDE-seq datasets",
+    )
+    ot_bench.add_argument("--tsai-raw", default=None, help="Pinned Tsai 2015 nbt.3117-S2.txt path")
+    ot_bench.add_argument("--tsai-receipt", default=None, help="Pinned Tsai 2015 dataset receipt path")
+    ot_bench.add_argument("--kleinstiver-raw", default=None, help="Pinned Kleinstiver 2015 CSV path")
+    ot_bench.add_argument("--kleinstiver-receipt", default=None, help="Pinned Kleinstiver 2015 dataset receipt path")
+    ot_bench.add_argument("--out-dir", default=None, help="Destination directory; defaults to results/offtarget-calibration")
+    ot_bench.add_argument("--allow-unverified", action="store_true", help="Run without receipts, recording receipt_verified=false")
     fetch = actions.add_parser("fetch-receipt", help="Live exact-EXT_ID Europe PMC retrieval; retains raw response bytes, adds no interpretation")
     fetch.add_argument("ext_id")
     fetch.add_argument("--out", required=True)
@@ -558,6 +577,8 @@ def main(argv=None):
     design.add_argument("--payload", default="")
     design.add_argument("--payload-preset", default=None)
     design.add_argument("--cloning-enzyme", choices=("BsaI", "BbsI", "BsmBI"), default=None)
+    design.add_argument("--vector", default=None,
+                        help="Vector profile key or Addgene ID override (e.g., 132777, 174038, 62988, 52961)")
     design.add_argument("--candidate-index", type=int, default=0)
     design.add_argument("--include-pe3", action="store_true")
     design.add_argument("--pbs-length", type=int, default=None,
@@ -568,7 +589,8 @@ def main(argv=None):
                         help="twinPE 3'-flap overlap override; default 20")
     design.add_argument("--epeg-motif", choices=["tevopreQ1", "mpknot"], default=None,
                         help="epegRNA 3' motif override")
-    design.add_argument("--compact-window-mode", action="store_true")
+    design.add_argument("--compact-window-mode", action=argparse.BooleanOptionalAction, default=None,
+                        help="Force compact amplicon window (--compact-window-mode) or standard-only (--no-compact-window-mode); default auto-enables compact mode when needed")
     design.add_argument("--frame", type=int, choices=(0, 1, 2), default=None)
     design.add_argument("--coding-strand", choices=("+", "-"), default=None)
     design.add_argument("--csv-out", default=None, help="Canonical CRLF order CSV (append-only)")
@@ -743,10 +765,13 @@ def main(argv=None):
                 seq_val = args.sequence if args.sequence is not None else loc["starting_sequence"]
                 pos_val = args.position if args.position is not None else loc.get("position")
                 alt_val = args.alt if args.alt is not None else loc.get("target_alt")
+                fallback_pos = pos_val if pos_val is not None else loc.get("tss_position")
+                loc_edit_start = loc.get("twinpe_edit_start")
+                loc_edit_end = loc.get("twinpe_edit_end")
                 edit_start_val = (args.edit_start if args.edit_start is not None
-                                  else loc.get("twinpe_edit_start", pos_val))
+                                  else (loc_edit_start if loc_edit_start is not None else fallback_pos))
                 edit_end_val = (args.edit_end if args.edit_end is not None
-                                else loc.get("twinpe_edit_end", edit_start_val))
+                                else (loc_edit_end if loc_edit_end is not None else edit_start_val))
                 payload_val = args.payload
                 preset_val = (args.payload_preset if args.payload_preset is not None
                               else loc.get("twinpe_payload_preset"))
@@ -777,19 +802,43 @@ def main(argv=None):
                         raise ValueError("Custom guide design requires --position and --alt")
                     if guide_val == "twinPE" and (edit_start_val is None or edit_end_val is None):
                         raise ValueError("Custom twinPE design requires --edit-start and --edit-end")
-            enzyme = args.cloning_enzyme
-            if enzyme is None:
-                enzyme = "BbsI" if guide_val == "sgRNA" else "BsaI"
-            if enzyme != "BsaI" and guide_val != "sgRNA":
-                raise ValueError("Only sgRNA can use BbsI or BsmBI; prime/twinPE routes need BsaI")
-            vector_name = {
-                ("sgRNA", "BsaI"): "pU6-pegRNA-GG-acceptor",
-                ("sgRNA", "BbsI"): "pSpCas9(BB)-2A-Puro (PX459) V2.0",
-                ("sgRNA", "BsmBI"): "lentiCRISPR v2",
-                ("pegRNA", "BsaI"): "pU6-pegRNA-GG-acceptor",
-                ("epegRNA", "BsaI"): "pU6-tevopreq1-GG-acceptor",
-                ("twinPE", "BsaI"): "pU6-tevopreq1-GG-acceptor",
-            }[(guide_val, enzyme)]
+            if args.vector is not None:
+                profiles_doc = load_vector_profiles()
+                vector_name = None
+                if args.vector in profiles_doc["vectors"]:
+                    vector_name = args.vector
+                else:
+                    for v_name, v_obj in profiles_doc["vectors"].items():
+                        if v_obj.get("addgene_id") == args.vector:
+                            vector_name = v_name
+                            break
+                if vector_name is None:
+                    raise ValueError(f"Unknown vector profile '{args.vector}'")
+                vec_enzyme = profiles_doc["vectors"][vector_name].get("cloning_enzyme")
+                if args.cloning_enzyme is not None and args.cloning_enzyme != vec_enzyme:
+                    raise ValueError(
+                        f"Selected vector '{vector_name}' uses {vec_enzyme}, not --cloning-enzyme {args.cloning_enzyme}"
+                    )
+                enzyme = vec_enzyme
+                if enzyme != "BsaI" and guide_val != "sgRNA":
+                    raise ValueError("Only sgRNA can use BbsI or BsmBI; prime/twinPE routes need BsaI")
+            else:
+                enzyme = args.cloning_enzyme
+                if enzyme is None:
+                    enzyme = "BbsI" if guide_val == "sgRNA" else "BsaI"
+                if enzyme != "BsaI" and guide_val != "sgRNA":
+                    raise ValueError("Only sgRNA can use BbsI or BsmBI; prime/twinPE routes need BsaI")
+                if guide_val in ("epegRNA", "twinPE") and args.epeg_motif == "mpknot":
+                    vector_name = "pU6-pegRNA-GG-acceptor"
+                else:
+                    vector_name = {
+                        ("sgRNA", "BsaI"): "pU6-pegRNA-GG-acceptor",
+                        ("sgRNA", "BbsI"): "pSpCas9(BB)-2A-Puro (PX459) V2.0",
+                        ("sgRNA", "BsmBI"): "lentiCRISPR v2",
+                        ("pegRNA", "BsaI"): "pU6-pegRNA-GG-acceptor",
+                        ("epegRNA", "BsaI"): "pU6-tevopreq1-GG-acceptor",
+                        ("twinPE", "BsaI"): "pU6-tevopreq1-GG-acceptor",
+                    }[(guide_val, enzyme)]
             guide_report = None
             primer_report = None
             if args.mode in ("guide", "all"):
@@ -1248,6 +1297,32 @@ def main(argv=None):
             if receipt is None:
                 print(f"warning: no verified receipt for {rows}; benchmark inputs are unpinned", file=sys.stderr)
             report = run_behive_benchmark(rows, out_dir, receipt_path=receipt, verify_required=verify_required)
+            print(json.dumps(report, indent=2, sort_keys=True, allow_nan=False))
+            return 0
+        if args.command == "benchmark-offtarget":
+            defaults = offtarget_benchmark_default_paths(_data_root())
+            tsai_raw = Path(args.tsai_raw) if args.tsai_raw is not None else defaults["tsai_raw"]
+            tsai_rcpt = Path(args.tsai_receipt) if args.tsai_receipt is not None else (
+                tsai_raw.parent.parent / "receipt-guideseq-tsai2015.json"
+                if args.tsai_raw is not None
+                else defaults["tsai_receipt"]
+            )
+            kl_raw = Path(args.kleinstiver_raw) if args.kleinstiver_raw is not None else defaults["kleinstiver_raw"]
+            kl_rcpt = Path(args.kleinstiver_receipt) if args.kleinstiver_receipt is not None else (
+                kl_raw.parent.parent / "receipt-guideseq-kleinstiver2015.json"
+                if args.kleinstiver_raw is not None
+                else defaults["kleinstiver_receipt"]
+            )
+            out_dir = Path(args.out_dir) if args.out_dir is not None else defaults["out_dir"]
+            report = run_offtarget_benchmark(
+                tsai_raw=tsai_raw,
+                tsai_receipt=tsai_rcpt,
+                kleinstiver_raw=kl_raw,
+                kleinstiver_receipt=kl_rcpt,
+                allow_unverified=args.allow_unverified,
+                repo_root=_data_root(),
+            )
+            write_offtarget_benchmark_outputs(report, out_dir)
             print(json.dumps(report, indent=2, sort_keys=True, allow_nan=False))
             return 0
         if args.command == "fetch-receipt":

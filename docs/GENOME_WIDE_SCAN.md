@@ -26,8 +26,10 @@ is documented in [`GENOME_WIDE_SCAN_ALL.md`](GENOME_WIDE_SCAN_ALL.md); that all-
 | Retrieval | one streamed HTTPS GET, server `Content-Length` echoed (12,709,705) and matched |
 | Machine-readable source map | `results/genome-wide-scan/scan-source.json` (8 Mb fallback run) |
 
-`PYTHONPATH=src python3 -B -m baseevidence.cli verify-datasets` reports both pinned dataset
-receipts (`be_datahive` and `grch38_chr21`) as `verified`, with no failures. The generic
+`PYTHONPATH=src python3 -B -m baseevidence.cli verify-datasets` verifies all pinned dataset
+receipts under `data/datasets/` (originally `be_datahive` and `grch38_chr21`; now also the 25
+`grch38_chromosomes` receipts, 2 Addgene vector GenBank receipts, and 2 GUIDE-seq calibration
+receipts — 31 receipts total) with zero failures. The generic
 fetcher (`fetch-dataset-url`) retains one file verbatim and hashes the stream while writing;
 `row_count` is one raw file and `rows_sha256` repeats `raw_sha256` over the same bytes.
 
@@ -57,12 +59,13 @@ same pinned bytes reproduces the same guide and coordinate.
 - Score surviving candidates with both published substitution models: MIT position weights
   (Hsu et al., Nat Biotechnol 2013) and CFD (Doench et al., Nat Biotechnol 2016,
   Supplementary Table 19), PAM `NGG`, maximum 4 mismatches, 8-nt seed accounting.
-- The full-chromosome index uses format `baseevidence-offtarget-index/2`, whose digest
-  hashes the configuration, every site row and every seed row; it records
-  normalized-source SHA-256
-  `ada41316efeceba192072555146e1e7155f3d07f58a310a98be2018a6727dc40` and its own index
-  digest `643950ab28b94704868be9737c27d6c3785305f2258c33c4c7268a5345f1dd8c`; `data/cache/` is gitignored and rebuilt from the pinned
-  raw file.
+- The committed chr21 report uses format `baseevidence-offtarget-index/2` with normalized-source
+  SHA-256 `ada41316efeceba192072555146e1e7155f3d07f58a310a98be2018a6727dc40` and legacy index
+  digest `643950ab28b94704868be9737c27d6c3785305f2258c33c4c7268a5345f1dd8c`; `data/cache/` is
+  gitignored and rebuilt from the pinned raw file. Wave B index builds keep the same
+  `baseevidence-offtarget-index/2` schema while switching new caches to single-pass FASTA
+  ingestion and primary-key-ordered streaming digests (`digest_order: pk_v2`, avoiding SQLite
+  temp B-tree sorts), while preserving backward verification for existing legacy caches.
 - Determinism cross-check: an independent rerun of the same guide against the same
   pinned source was hit-identical. The post-fix local regeneration (wave 6B) rebuilt
   both caches, re-verified each with `--verify-index` and rewrote both reports; the

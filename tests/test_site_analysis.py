@@ -297,6 +297,28 @@ class SiteAnalysisChecks(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 main(["analyze-site", "--sequence", seq, "--position", "9", "--alt", "G", "--out", str(out_path)])
 
+    def test_aybe_top_level_pam_class_weakness_respects_canonical_ngg_candidate(self):
+        # Canonical NGG protospacer with target A at window pos 7 (index 6) and PAM TGG
+        # Checking both spcas9_aybe_v3 (NGG) and spg_aybe_v3 (NGN) must NOT mark top-level
+        # aybe_context.pam_class_weakness=True when the top-ranked candidate uses canonical NGG.
+        seq = "TTTTTTCTCTGGAGTCTCTCCTCTGGTTTTTT"  # pos 7..26 = CTCTGGAGTCTCTCCTCTGG -> A at pos 7 of spacer, PAM TGG?
+        # Build explicit exact sequence: prefix(4) + spacer(20: CTCTGGAGTCTCTCTCTGTC -> A at pos 7) + PAM(TGG) + suffix(4)
+        seq = "TTTT" + "CTCTGGAGTCTCTCTCTGTC" + "TGG" + "TTTT"
+        rep = analyze_site(seq, position=11, alt="C", editors=["spcas9_aybe_v3", "spg_aybe_v3"])
+        self.assertEqual(rep["chemistry"], "AYBE")
+        self.assertGreaterEqual(len(rep["candidates"]), 1)
+        self.assertEqual(rep["candidates"][0]["editor"], "spcas9_aybe_v3")
+        self.assertFalse(rep["candidates"][0]["pam_class_weakness"])
+        self.assertFalse(rep["aybe_context"]["pam_class_weakness"])
+
+        # When only relaxed NGN PAM exists (AGA instead of TGG), top candidate is spg_aybe_v3 -> True
+        seq_ngn = "TTTT" + "CTCTGGAGTCTCTCTCTGTC" + "AGA" + "TTTT"
+        rep_ngn = analyze_site(seq_ngn, position=11, alt="C", editors=["spcas9_aybe_v3", "spg_aybe_v3"])
+        self.assertGreaterEqual(len(rep_ngn["candidates"]), 1)
+        self.assertEqual(rep_ngn["candidates"][0]["editor"], "spg_aybe_v3")
+        self.assertTrue(rep_ngn["candidates"][0]["pam_class_weakness"])
+        self.assertTrue(rep_ngn["aybe_context"]["pam_class_weakness"])
+
 
 if __name__ == "__main__":
     unittest.main()

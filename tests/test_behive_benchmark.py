@@ -8,6 +8,7 @@ from baseevidence.behive_benchmark import (
     build_report,
     default_paths,
     editor_class,
+    editor_subfamily,
     load_records,
     map_record,
     run_benchmark,
@@ -81,6 +82,12 @@ class MappingChecks(unittest.TestCase):
         self.assertEqual(editor_class("BE4"), "CBE")
         self.assertEqual(editor_class("elgan-OPTI-CGBE"), "CBE")
         self.assertIsNone(editor_class(""))
+        self.assertEqual(editor_subfamily("ABE8e"), "ABE_canonical")
+        self.assertEqual(editor_subfamily("ABE-CP1040"), "ABE_CP")
+        self.assertEqual(editor_subfamily("BE4"), "CBE_canonical")
+        self.assertEqual(editor_subfamily("BE4-CP1028"), "CBE_CP")
+        self.assertEqual(editor_subfamily("elgan-OPTI-CGBE"), "CGBE")
+        self.assertIsNone(editor_subfamily(""))
 
 
 class BenchmarkChecks(unittest.TestCase):
@@ -177,6 +184,34 @@ class BenchmarkChecks(unittest.TestCase):
             self.assertIn("| overall |", (out / "report.md").read_text(encoding="utf-8"))
             self.assertEqual(first["schema_id"], "baseevidence-behive-window-benchmark/1")
             self.assertTrue((out / "report.json").read_bytes().endswith(b"\n"))
+
+    def test_stratified_calibration_subfamilies_editable_base_and_context_priors(self):
+        # Construct records with TC vs AC in-window cytosines for canonical CBE, CGBE, and CP-CBE
+        # Position 4=C preceded by T (pos 3=T) -> TC high (0.9); Position 6=C preceded by A (pos 5=A) -> AC low (0.2)
+        grna_cbe = "GGTCTACGGGGGTTTTTTTT"  # pos 4='C'(prev T -> TC), pos 6='C'? wait: 1G 2G 3T 4C 5T 6A 7C...
+        # 1:G 2:G 3:T 4:C 5:A 6:C 7:G 8:G 9:G 10:G 11:T 12:C 13:G 14:G 15:G 16:G 17:G 18:G 19:G 20:G
+        grna_cbe = "GGTCACGGGGTCGGGGGGGG"
+        row_cbe = record(grna_cbe, "BE4", 1, 0.2, 0.05)
+        row_cbe["Position_4"] = 0.9  # TC in window
+        row_cbe["Position_6"] = 0.2  # AC in window
+        row_cgbe = record(grna_cbe, "A3G-CGBE", 1, 0.3, 0.02)
+        row_cp = record(grna_cbe, "BE4-CP1028", 1, 0.4, 0.05)
+        row_cp["Position_12"] = 0.8  # shifted window 4-12
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "strat.jsonl"
+            path.write_text("".join(json.dumps(r) + "\n" for r in (row_cbe, row_cgbe, row_cp)), encoding="utf-8")
+            report = build_report(load_records(path), path)
+        strat = report["stratified_calibration"]
+        by_sub = {entry["subfamily"]: entry for entry in strat["by_subfamily_editable_base"]}
+        self.assertEqual(set(by_sub), {"CBE_canonical", "CGBE", "CBE_CP"})
+        # Only C positions (pos 4, 6, 12 -> 2 in window 4-8, 1 out for CBE_canonical; 3 in window 4-12 for CBE_CP)
+        self.assertEqual((by_sub["CBE_canonical"]["n_in_window"], by_sub["CBE_canonical"]["n_out_of_window"]), (2, 1))
+        self.assertEqual((by_sub["CBE_CP"]["n_in_window"], by_sub["CBE_CP"]["n_out_of_window"]), (3, 0))
+        ctx = strat["context_priors_in_window"]["CBE_canonical"]
+        self.assertEqual(ctx["preferred_motif"], "TC")
+        self.assertAlmostEqual(ctx["motifs"]["TC"]["mean"], 0.9)
+        self.assertAlmostEqual(ctx["motifs"]["AC"]["mean"], 0.2)
+        self.assertEqual(ctx["preferred_vs_other_in_window"]["auc_in_window"], 1.0)
 
 
 if __name__ == "__main__":

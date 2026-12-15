@@ -104,6 +104,35 @@ class OfftargetScannerChecks(unittest.TestCase):
         self.assertIn("cfd_specificity_score", both["summary"])
         self.assertNotIn("cfd_specificity_score", default["summary"])
         self.assertEqual(default["hits"], [{k: v for k, v in h.items() if k != "cfd_score"} for h in both["hits"]])
+        self.assertEqual(both["cfd_pam_model"], "spcas9_wt_ngg")
+
+    def test_non_ngg_pam_cfd_uses_unit_pam_weight_and_flags_inapplicable_model(self):
+        spacer = "GCTCGATGCTGCTGCTGCTG"
+        # SpRY NRN PAM "AAT" and SaCas9 NNGRRT PAM "AAGAAT" and SpG NGN PAM "AGT"
+        for pam_pat, site_pam in (("NRN", "AAT"), ("NNGRRT", "AAGAAT"), ("NGN", "AGT")):
+            ref = "CCC" + spacer + site_pam + "CCC" + "ACTCGATGCTGCTGCTGCTG" + site_pam + "CCC"
+            rep = scan_offtargets(spacer, references={"r": ref}, pam=pam_pat, max_mismatches=2, score_model="both")
+            self.assertEqual(rep["cfd_pam_model"], "spcas9_wt_ngg_inapplicable", pam_pat)
+            exact = next(h for h in rep["hits"] if h["total_mismatches"] == 0)
+            distal = next(h for h in rep["hits"] if h["total_mismatches"] == 1)
+            self.assertEqual(exact["cfd_score"], 1.0, pam_pat)
+            self.assertEqual(distal["cfd_score"], 0.9, pam_pat)
+            self.assertLess(rep["summary"]["cfd_specificity_score"], 100.0, pam_pat)
+            self.assertTrue(any("pam_weight=1.0" in note for note in rep["notes"]), pam_pat)
+
+    def test_four_distal_mismatches_with_intact_seed_not_mislabeled_seed_disrupted(self):
+        spacer = "GCTCGATGCTGCTGCTGCTG"  # seed = pos 13..20
+        # 4 mismatches strictly in distal positions 1..4 (seed_mismatches == 0)
+        distal4 = "ATGAGATGCTGCTGCTGCTG"
+        # 4 mismatches including 1 in seed (pos 1,2,3,20)
+        seed1_4 = "ATGCGATGCTGCTGCTGCTA"
+        ref = "AAA" + distal4 + "AGG" + "AAA" + seed1_4 + "AGG" + "AAA"
+        rep = scan_offtargets(spacer, references={"r": ref}, pam="NGG", max_mismatches=4, score_model="both")
+        by_seq = {h["site_sequence"]: h for h in rep["hits"]}
+        self.assertEqual(by_seq[distal4]["seed_mismatches"], 0)
+        self.assertEqual(by_seq[distal4]["risk_tier"], "low_risk_distal_mismatches")
+        self.assertEqual(by_seq[seed1_4]["seed_mismatches"], 1)
+        self.assertEqual(by_seq[seed1_4]["risk_tier"], "low_risk_seed_disrupted")
 
     def test_validation(self):
         with self.assertRaises(ValueError):

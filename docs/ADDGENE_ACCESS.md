@@ -44,8 +44,16 @@ Both commands print `"digest_state": "match"`. The canonical digest is computed
 over uppercase ACGT in the public map frame, so it equals the historical
 `verified_sequence_sha256`; site scanning finds exactly the two pinned BsaI
 starts (`496` and `1309` for `#132777`; `2129` and `2942` for `#174038`), with
-top cuts at `490`/`1315` and `2123`/`2948`. The `#174038` `CGCG` junction is
-confirmed in the retained sequence, so `AAAA` is still not reused there.
+top cuts at `490`/`1315` and `2123`/`2948` (excising an exact **825 bp** stuffer
+fragment, recorded as `"excised_stuffer_bp": 825` in `data/oligo_vector_profiles.json`
+so cloned `circular_size_bp` reflects stuffer excision rather than simple addition).
+The `#174038` `CGCG` junction (`GGTCTC|G|CGCG|GTTCTATCTAGTTACGCGTTAAACCAACTAGAA`)
+is confirmed verbatim in the retained GenBank sequence, `#174038` epegRNA/twinPE
+inserts preserve the 8-nt pegLIT linker upstream of `tevopreQ1` (matching the
+`synthetic_rna` transcript), and `scripts/verify_hub.py` plus GitHub Actions CI now
+run `verify-vector-sequence` automatically on both pinned GenBank files. The remaining
+vectors (`#132775`, `#62988`, `#52961`) stay protocol-only (`excised_stuffer_bp: null`)
+until authenticated Addgene sequence downloads are run.
 
 The 2026-12-10 exports are already in the public map frame, so
 `depositor_to_map_rotation_bp` is `0` for both. Earlier provenance came from
