@@ -436,3 +436,39 @@ pages, so they no longer rest on indirect public-map cross-checks.
   metrics, so this is a post-fix local rerun, not a re-measurement of the T4
   session.
 - No pinned catalogs, cache gitignore behavior or sibling-owned files changed.
+
+## 2026-12-15 wave 11: clonal-dynamics sensitivity simulator (agent-run)
+
+- Added `baseevidence-clonal-dynamics-simulation/1` and the offline, CLI-only
+  `basehub simulate-clonal-dynamics --scenario <JSON>` command with schemaed
+  `baseevidence-clonal-dynamics-input/1` input and append-only `--out`.
+- The pure-standard-library model applies exact max-shifted homeostatic
+  replicator steps on an aligned grid. It preserves underlying cell fractions
+  and per-locus VAF below assay thresholds, separately reports role totals,
+  intended/unintended classes, fold changes and first detection, and emits only
+  arithmetic deltas against the first scenario. Overlapping generic exposure
+  multipliers compose multiplicatively; zero initial clones stay zero.
+- Added `examples/clonal_dynamics_demo.json` with visibly synthetic baseline
+  and permanent-edit scenarios, shared clone IDs, a tiny pre-existing somatic
+  clone, intended-clean and rare off-target fractions, and an explicitly
+  uncalibrated systemic-exposure sensitivity window. Added equations,
+  detection-limit behavior, evidence boundaries, and commands in
+  `docs/CLONAL_DYNAMICS.md`, plus README and regenerative-medicine guidance.
+- Verification: 27 targeted tests pass; Ruff `check src tests` passes; the full
+  suite and `python3 -B scripts/verify_hub.py` pass with 525 tests, 20 receipts,
+  13 modality records, two vectors, and `web_bundle_status: ok`.
+- External temporary demo verification produced 31 samples per scenario and
+  byte-identical 132,799-byte reports on repeat runs (SHA-256
+  `2879e57d9acf872de1a061130c8b360f4ba6a2fe88bfa5e3ff9f61b4c41e19a2`).
+  A third run against the same `--out` refused overwrite with exit 2 and left
+  the original bytes unchanged. The initial rare off-target fraction remained
+  `1e-7` with a null assay-observable value below threshold; baseline zero
+  intended-clean fraction remained exactly zero at year 30.
+- Scope remains deterministic fixed-population scenario arithmetic, not
+  calibrated biology: no mutation acquisition, absolute cell counts, spatial
+  structure, immune surveillance, lineage transitions, epigenetic state,
+  malignant conversion, cancer probability, or individual clinical risk.
+  Permanent DNA clone dynamics remain separate from reversible
+  epigenetic/transcriptional editing and cosmetic pigmentation models. No
+  pinned studies, outcomes, plant records, receipts, version, release files,
+  or sibling repositories were changed.

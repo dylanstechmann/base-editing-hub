@@ -13,6 +13,11 @@ from baseevidence.agriculture_rollup import build_agriculture_rollup, encode_agr
 from baseevidence.audit import STAGES, coverage, load, study_report, substitution
 from baseevidence.batch import format_batch_csv, load_batch_targets, run_batch_triage
 from baseevidence.behive_benchmark import run_benchmark as run_behive_benchmark
+from baseevidence.clonal_dynamics import (
+    encode_clonal_dynamics,
+    load_clonal_dynamics_input,
+    simulate_clonal_dynamics_input,
+)
 from baseevidence.correction import correction
 from baseevidence.coverage_audit import build_coverage_audit
 from baseevidence.datasets import (
@@ -269,6 +274,13 @@ def main(argv=None):
     mos.add_argument("--ploidy", type=int, choices=(1, 2), default=2)
     mos.add_argument("--cells", type=int, default=1000)
     mos.add_argument("--out", default=None, help="Optional append-only destination JSON file path")
+
+    clonal = actions.add_parser(
+        "simulate-clonal-dynamics",
+        help="CLI-only deterministic fixed-population clonal-dynamics scenario arithmetic; no clinical cancer prediction",
+    )
+    clonal.add_argument("--scenario", required=True, help="baseevidence-clonal-dynamics-input/1 JSON path")
+    clonal.add_argument("--out", default=None, help="Optional append-only destination JSON file path")
 
     mpx = actions.add_parser(
         "simulate-multiplex",
@@ -967,6 +979,19 @@ def main(argv=None):
                     raise ValueError(f"Output path already exists: {target}")
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(encoded)
+            print(encoded.decode("utf-8"), end="")
+            return 0
+        if args.command == "simulate-clonal-dynamics":
+            document = load_clonal_dynamics_input(args.scenario)
+            report = simulate_clonal_dynamics_input(document)
+            encoded = encode_clonal_dynamics(report)
+            if args.out is not None:
+                target = Path(args.out)
+                if target.exists():
+                    raise ValueError(f"Output path already exists; clonal-dynamics reports are append-only: {target}")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with target.open("xb") as handle:
+                    handle.write(encoded)
             print(encoded.decode("utf-8"), end="")
             return 0
         if args.command == "simulate-multiplex":

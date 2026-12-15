@@ -1,0 +1,111 @@
+{
+  "schema_id": "baseevidence-clonal-dynamics-input/1",
+  "horizon_years": 30,
+  "step_years": 1,
+  "ploidy": 2,
+  "detection_threshold_cell_fraction": {
+    "synthetic-intended-locus": 0.000001,
+    "synthetic-somatic-locus": 0.000001,
+    "synthetic-off-target-locus": 0.000001
+  },
+  "scenarios": [
+    {
+      "id": "baseline-no-edit",
+      "description": "SYNTHETIC no-edit comparator. Every numerical value is chosen for software demonstration and is not a biological default or clinical estimate.",
+      "clones": [
+        {
+          "id": "resident-cells",
+          "role": "resident",
+          "locus": "synthetic-intended-locus",
+          "initial_cell_fraction": 0.9999999,
+          "altered_alleles_per_cell": 0,
+          "baseline_net_growth_per_year": 0.0,
+          "notes": "Synthetic fixed-population remainder; not a measured resident-cell growth rate."
+        },
+        {
+          "id": "tiny-preexisting-somatic",
+          "role": "preexisting_somatic",
+          "locus": "synthetic-somatic-locus",
+          "initial_cell_fraction": 1e-7,
+          "altered_alleles_per_cell": 1,
+          "baseline_net_growth_per_year": 0.03,
+          "notes": "Synthetic tiny clone and arbitrary selection coefficient; not calibrated to any tissue or person."
+        },
+        {
+          "id": "intended-clean-edit",
+          "role": "intended_clean",
+          "locus": "synthetic-intended-locus",
+          "initial_cell_fraction": 0.0,
+          "altered_alleles_per_cell": 1,
+          "baseline_net_growth_per_year": 0.0,
+          "notes": "Zero remains zero: this simulator does not create editing or mutation events."
+        },
+        {
+          "id": "rare-off-target-edit",
+          "role": "unintended_off_target",
+          "locus": "synthetic-off-target-locus",
+          "initial_cell_fraction": 0.0,
+          "altered_alleles_per_cell": 1,
+          "baseline_net_growth_per_year": 0.02,
+          "notes": "Zero in the no-edit comparator; arbitrary nonzero growth only exercises scenario arithmetic."
+        }
+      ]
+    },
+    {
+      "id": "permanent-edit-sensitivity",
+      "description": "SYNTHETIC permanent-DNA-edit sensitivity scenario with arbitrary initial fractions and an uncalibrated systemic-exposure window; not a cancer or treatment model.",
+      "clones": [
+        {
+          "id": "resident-cells",
+          "role": "resident",
+          "locus": "synthetic-intended-locus",
+          "initial_cell_fraction": 0.7999998,
+          "altered_alleles_per_cell": 0,
+          "baseline_net_growth_per_year": 0.0,
+          "notes": "Synthetic remainder after assigning the other initial fractions."
+        },
+        {
+          "id": "tiny-preexisting-somatic",
+          "role": "preexisting_somatic",
+          "locus": "synthetic-somatic-locus",
+          "initial_cell_fraction": 1e-7,
+          "altered_alleles_per_cell": 1,
+          "baseline_net_growth_per_year": 0.03,
+          "notes": "Same synthetic clone ID as baseline; no claim that the rate applies to clonal hematopoiesis or another tissue."
+        },
+        {
+          "id": "intended-clean-edit",
+          "role": "intended_clean",
+          "locus": "synthetic-intended-locus",
+          "initial_cell_fraction": 0.2,
+          "altered_alleles_per_cell": 1,
+          "baseline_net_growth_per_year": 0.0,
+          "notes": "Visibly synthetic intended-clean fraction, kept separate from bystander and off-target classes."
+        },
+        {
+          "id": "rare-off-target-edit",
+          "role": "unintended_off_target",
+          "locus": "synthetic-off-target-locus",
+          "initial_cell_fraction": 1e-7,
+          "altered_alleles_per_cell": 1,
+          "baseline_net_growth_per_year": 0.02,
+          "notes": "Rare synthetic off-target clone; underlying state remains available below the assay threshold."
+        }
+      ],
+      "exposure_windows": [
+        {
+          "id": "UNCALIBRATED-systemic-exposure-sensitivity",
+          "start_year": 5,
+          "end_year": 10,
+          "clone_net_growth_multipliers": {
+            "resident-cells": 1.0,
+            "tiny-preexisting-somatic": 3.0,
+            "intended-clean-edit": 1.0,
+            "rare-off-target-edit": 2.0
+          },
+          "notes": "Generic hypothetical exposure arithmetic only. These multipliers are deliberately synthetic, are not drug parameters, and do not represent testosterone, estrogen, BPC-157, growth-hormone secretagogues, or any other compound."
+        }
+      ]
+    }
+  ]
+}

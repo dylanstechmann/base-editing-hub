@@ -176,6 +176,11 @@ basehub scan-offtargets --protospacer GCTCGATGCTGCTGCTGCTG --genome-fasta genome
 # Diploid Allele-to-Cell Coverage & 100-Cell Tissue Mosaicism Simulator
 basehub simulate-mosaicism --delivery 0.35 --edit-prob 0.65 --purity 0.75 --ploidy 2
 
+# Deterministic long-horizon clonal-dynamics scenario arithmetic (CLI-only, offline).
+# Separates clone fractions, locus VAF, selection/exposure, assay visibility, and intended/unintended roles.
+# Hypothetical sensitivity analysis only: no malignant-conversion or clinical cancer prediction.
+basehub simulate-clonal-dynamics --scenario examples/clonal_dynamics_demo.json
+
 # Multiplexed Graft Yield & Cas9 DSB Translocation Comparator (e.g., B2M + CIITA + TRAC hypoimmune KO)
 basehub simulate-multiplex --loci 3 --efficiency 0.8 0.75 0.7 --purity 0.9 --confidence 0.95
 
