@@ -556,6 +556,11 @@ pages, so they no longer rest on indirect public-map cross-checks.
 
 ## 2026-12-15 wave 12: epigenetic-state sensitivity simulator (agent-run)
 
+> Historical initial-wave record. Its output-budget, cumulative-AUC accumulation,
+> nested-loader behavior, test count, and demo digest are superseded by the
+> additive review-fix entry below; the original record and checkpoint remain
+> unchanged for audit continuity.
+
 - Added pure-stdlib `src/baseevidence/epigenetic_dynamics.py` with input schema
   `baseevidence-epigenetic-dynamics-input/1`, output schema
   `baseevidence-epigenetic-dynamics-simulation/1`, and the offline, CLI-only
@@ -613,3 +618,51 @@ pages, so they no longer rest on indirect public-map cross-checks.
   supplies no donor, necropsy, chromatin, lineage, teratoma/dysplasia/tumor,
   post-withdrawal physiological-function, functional-durability, or clinical
   denominator or claim.
+
+## 2026-12-15 wave 12 review fixes: output budgets, compensated AUC, nested JSON (agent-run)
+
+- Supersedes the initial wave-12 verification and numerical-accumulation details
+  above without erasing them. Original commit `b87b493` and annotated tag
+  `checkpoint/wave12-epigenetic-dynamics-2026-12-15` remain preserved. Exact
+  relaxation, interval AUC equations, scenario comparisons, raw-retention
+  semantics, and scientific scope are unchanged.
+- Added all-scenario preflight output budgets: 250,000 state samples, 100,000
+  post-withdrawal records, 250,000 sampled active-ID references, and 20,000,000
+  approximate sampled-active-ID JSON bytes. Every intervention/exposure
+  contributes `end_step-start_step` ID references. Byte accounting uses escaped
+  `json.dumps(id, ensure_ascii=True)` length plus four delimiter bytes per
+  reference. Long Unicode IDs and many full-horizon windows fail before
+  simulation with clear `ValueError` messages. Accepted reports expose used and
+  limiting values under `output_budget`.
+- Replaced naive cumulative-area `+=` with Neumaier compensated accumulation.
+  Raw totals and compensation remain internal; emitted cumulative values use
+  their sum with only last-bit clamping to `[0, elapsed_time]`, and final time
+  averages are bounded to `[0,1]`. The 10,000-step constant-one/1,000-year
+  regression now emits integrated area exactly `1000.0` and average `1.0`.
+  A separate 10,000-step mixed drift/intervention/exposure scenario matches
+  piecewise analytical values and totals at every window boundary.
+- `load_epigenetic_dynamics_input` now catches `RecursionError` from `json.loads`
+  and raises bounded `ValueError: epigenetic-dynamics input JSON nesting is too
+  deep`. A 10,000-level nested-array fixture verifies both the loader error and
+  CLI exit 2 without a traceback.
+- Verification: 36 targeted tests pass; full `ruff check src tests` passes;
+  full unittest discovery and `python3 -B scripts/verify_hub.py` pass with 570
+  tests, 20 receipts, 13 modality records, two vectors, and
+  `web_bundle_status: ok`. The five added regressions cover both active-ID
+  budgets and metadata, 10,000-step constant AUC, long mixed analytical AUC,
+  and nested loader/CLI failures.
+- Re-executed the demo twice externally. Reports were byte-identical strict
+  finite JSON, 155,784 bytes with SHA-256
+  `dee03aed30538635692f4db305fb78a76411a7d61ff420690ef4fbbc62f9d719`.
+  A third invocation refused existing `--out` with exit 2 and preserved that
+  digest. All four scenarios' final state values are identical to the initial
+  wave's arithmetic results. Demo `output_budget` is 500 state samples, 25
+  post-withdrawal records, 23 sampled active-ID references, and 749 approximate
+  active-ID JSON bytes.
+- Residual limits: the 20 MB byte budget is an explicit estimate for repeated
+  escaped IDs plus small delimiters, not a full serialized-report byte count;
+  state samples, withdrawal records, steps, scenarios, states, and windows retain
+  separate caps. The model remains abstract scenario arithmetic and supplies no
+  empirical chromatin, lineage, donor, necropsy, tumor, physiological-function,
+  durability, safety, or clinical denominator or claim. No pinned records,
+  clonal behavior, version, release, origin/main, or sibling repository changed.

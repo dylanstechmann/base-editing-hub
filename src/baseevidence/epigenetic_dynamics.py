@@ -31,10 +31,13 @@ MAX_INTERVENTION_WINDOWS_PER_SCENARIO = 64
 MAX_EXPOSURE_WINDOWS_PER_SCENARIO = 64
 MAX_STEPS = 10_000
 MAX_STATE_SAMPLES = 250_000
-MAX_POST_WITHDRAWAL_RECORDS = 250_000
+MAX_POST_WITHDRAWAL_RECORDS = 100_000
+MAX_SAMPLED_ACTIVE_ID_REFERENCES = 250_000
+MAX_SAMPLED_ACTIVE_ID_JSON_BYTES = 20_000_000
 MAX_HORIZON_YEARS = 1_000.0
 MAX_INPUT_BYTES = 10_000_000
 _GRID_TOLERANCE = 1e-9
+_ACTIVE_ID_JSON_DELIMITER_BYTES = 4
 
 LIMITATIONS = (
     "Abstract independent normalized scalar axes only; states are not aggregated into a youth, rejuvenation, efficacy, or safety score.",
@@ -82,6 +85,8 @@ def load_epigenetic_dynamics_input(path: str | Path) -> dict[str, Any]:
         )
     except UnicodeDecodeError as error:
         raise ValueError("epigenetic-dynamics input must be UTF-8 JSON") from error
+    except RecursionError as error:
+        raise ValueError("epigenetic-dynamics input JSON nesting is too deep") from error
     if not isinstance(document, dict):
         raise ValueError("epigenetic-dynamics input must be a JSON object")
     return document
@@ -341,8 +346,6 @@ def _validate_scenarios(
     validated: list[dict[str, Any]] = []
     scenario_ids: set[str] = set()
     reference_states: list[dict[str, Any]] | None = None
-    total_state_samples = 0
-    total_withdrawal_records = 0
     for scenario_index, raw_scenario in enumerate(scenarios):
         name = f"scenarios[{scenario_index}]"
         scenario = _mapping(raw_scenario, name)
@@ -422,17 +425,6 @@ def _validate_scenarios(
             exposures.append(exposure)
         _validate_exposure_setpoint_overlaps(exposures, state_ids, name)
 
-        total_state_samples += (step_count + 1) * len(states)
-        if total_state_samples > MAX_STATE_SAMPLES:
-            raise ValueError(
-                f"simulation would exceed {MAX_STATE_SAMPLES} state samples; reduce scenarios, states, or steps"
-            )
-        total_withdrawal_records += len(interventions) * len(states)
-        if total_withdrawal_records > MAX_POST_WITHDRAWAL_RECORDS:
-            raise ValueError(
-                f"simulation would exceed {MAX_POST_WITHDRAWAL_RECORDS} post-withdrawal records; "
-                "reduce scenarios, states, or intervention windows"
-            )
         validated.append(
             {
                 "id": scenario_id,
@@ -443,6 +435,58 @@ def _validate_scenarios(
             }
         )
     return validated
+
+
+def _output_budget(scenarios: Sequence[Mapping[str, Any]], step_count: int) -> dict[str, Any]:
+    """Preflight all repeated sample IDs and other bounded output collections."""
+    state_samples = 0
+    post_withdrawal_records = 0
+    active_id_references = 0
+    active_id_json_bytes = 0
+    for scenario in scenarios:
+        state_samples += (step_count + 1) * len(scenario["states"])
+        post_withdrawal_records += len(scenario["intervention_windows"]) * len(scenario["states"])
+        for windows in (scenario["intervention_windows"], scenario["environmental_exposure_windows"]):
+            for window in windows:
+                duration = window["end_step"] - window["start_step"]
+                active_id_references += duration
+                encoded_id_bytes = len(json.dumps(window["id"], ensure_ascii=True))
+                active_id_json_bytes += duration * (encoded_id_bytes + _ACTIVE_ID_JSON_DELIMITER_BYTES)
+    if state_samples > MAX_STATE_SAMPLES:
+        raise ValueError(
+            f"simulation would exceed {MAX_STATE_SAMPLES} state samples; reduce scenarios, states, or steps"
+        )
+    if post_withdrawal_records > MAX_POST_WITHDRAWAL_RECORDS:
+        raise ValueError(
+            f"simulation would exceed {MAX_POST_WITHDRAWAL_RECORDS} post-withdrawal records; "
+            "reduce scenarios, states, or intervention windows"
+        )
+    if active_id_references > MAX_SAMPLED_ACTIVE_ID_REFERENCES:
+        raise ValueError(
+            f"simulation would exceed {MAX_SAMPLED_ACTIVE_ID_REFERENCES} sampled active-ID references; "
+            "reduce window durations, overlaps, scenarios, or steps"
+        )
+    if active_id_json_bytes > MAX_SAMPLED_ACTIVE_ID_JSON_BYTES:
+        raise ValueError(
+            f"simulation would exceed {MAX_SAMPLED_ACTIVE_ID_JSON_BYTES} approximate JSON bytes for "
+            "sampled active IDs; use shorter IDs or reduce window durations, overlaps, scenarios, or steps"
+        )
+    return {
+        "state_samples": {"used": state_samples, "limit": MAX_STATE_SAMPLES},
+        "post_withdrawal_records": {
+            "used": post_withdrawal_records,
+            "limit": MAX_POST_WITHDRAWAL_RECORDS,
+        },
+        "sampled_active_id_references": {
+            "used": active_id_references,
+            "limit": MAX_SAMPLED_ACTIVE_ID_REFERENCES,
+        },
+        "sampled_active_id_approximate_json_bytes": {
+            "used": active_id_json_bytes,
+            "limit": MAX_SAMPLED_ACTIVE_ID_JSON_BYTES,
+            "delimiter_allowance_per_reference": _ACTIVE_ID_JSON_DELIMITER_BYTES,
+        },
+    }
 
 
 def _active_windows(windows: Sequence[Mapping[str, Any]], step_index: int) -> list[Mapping[str, Any]]:
@@ -519,6 +563,16 @@ def _advance_state(
     return next_value, area
 
 
+def _compensated_add(total: float, compensation: float, value: float) -> tuple[float, float]:
+    """Neumaier accumulation; retain the raw total and compensation separately."""
+    updated = total + value
+    if abs(total) >= abs(value):
+        compensation += (total - updated) + value
+    else:
+        compensation += (value - updated) + total
+    return updated, compensation
+
+
 def _sample(
     states: Sequence[Mapping[str, Any]],
     values: Mapping[str, float],
@@ -555,7 +609,7 @@ def _state_summary(samples: Sequence[Mapping[str, Any]], state_id: str, horizon:
         "min_value": minimum,
         "max_value": maximum,
         "integrated_state_value_years": integrated,
-        "time_averaged_state_value": integrated / horizon,
+        "time_averaged_state_value": min(1.0, max(0.0, integrated / horizon)),
         "raw_final_minus_initial_value": final - initial,
         "raw_min_minus_initial_value": minimum - initial,
         "raw_max_minus_initial_value": maximum - initial,
@@ -658,12 +712,15 @@ def simulate_epigenetic_dynamics(
     validated = _validate_scenarios(
         _sequence(scenarios, "scenarios"), horizon=horizon, step=step, step_count=step_count
     )
+    output_budget = _output_budget(validated, step_count)
     scenario_reports: list[dict[str, Any]] = []
     for scenario in validated:
         states = scenario["states"]
         interventions = scenario["intervention_windows"]
         exposures = scenario["environmental_exposure_windows"]
         values = {state["id"]: state["initial_value"] for state in states}
+        area_totals = {state["id"]: 0.0 for state in states}
+        area_compensations = {state["id"]: 0.0 for state in states}
         cumulative_areas = {state["id"]: 0.0 for state in states}
         samples = [
             _sample(
@@ -683,15 +740,25 @@ def simulate_epigenetic_dynamics(
                 next_value, area = _advance_state(
                     state, active_interventions, active_exposures, values[state_id], step, step_index
                 )
-                cumulative_areas[state_id] += area
+                area_totals[state_id], area_compensations[state_id] = _compensated_add(
+                    area_totals[state_id], area_compensations[state_id], area
+                )
                 values[state_id] = next_value
             next_step = step_index + 1
+            elapsed_time = horizon if next_step == step_count else next_step * step
+            cumulative_areas = {
+                state["id"]: min(
+                    elapsed_time,
+                    max(0.0, area_totals[state["id"]] + area_compensations[state["id"]]),
+                )
+                for state in states
+            }
             samples.append(
                 _sample(
                     states,
                     values,
                     cumulative_areas,
-                    horizon if next_step == step_count else next_step * step,
+                    elapsed_time,
                     _active_ids_at_sample(interventions, next_step, step_count),
                     _active_ids_at_sample(exposures, next_step, step_count),
                 )
@@ -727,6 +794,7 @@ def simulate_epigenetic_dynamics(
             "step_years": step,
             "step_count": step_count,
         },
+        "output_budget": output_budget,
         "scenarios": scenario_reports,
         "scenario_comparisons": comparisons,
         "comparison_basis": (

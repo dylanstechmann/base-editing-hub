@@ -12,6 +12,8 @@ from baseevidence.epigenetic_dynamics import (
     INPUT_SCHEMA_ID,
     MAX_EXPOSURE_WINDOWS_PER_SCENARIO,
     MAX_INTERVENTION_WINDOWS_PER_SCENARIO,
+    MAX_SAMPLED_ACTIVE_ID_JSON_BYTES,
+    MAX_SAMPLED_ACTIVE_ID_REFERENCES,
     MAX_SCENARIOS,
     MAX_STATE_SAMPLES,
     MAX_STATES_PER_SCENARIO,
@@ -148,6 +150,57 @@ class EpigeneticDynamicsChecks(unittest.TestCase):
         retention = report["scenarios"][0]["post_withdrawal_state_shift_records"][0]
         self.assertEqual(retention["raw_shift_retention_status"], "undefined_zero_window_shift")
         self.assertIsNone(retention["raw_shift_retention_fraction_at_horizon"])
+
+    def test_compensated_auc_constant_state_ten_thousand_steps(self):
+        state = make_state(initial=1.0, setpoint=0.0, drift=0.0)
+        report = self.run_model([make_scenario(states=[state])], horizon=1000, step=0.1)
+        samples = report["scenarios"][0]["samples"]
+        self.assertEqual(len(samples), MAX_STEPS + 1)
+        for index, sample in enumerate(samples):
+            area = sample["states"]["axis"]["cumulative_integrated_state_value_years"]
+            self.assertGreaterEqual(area, 0.0)
+            self.assertLessEqual(area, index * 0.1)
+        summary = report["scenarios"][0]["state_summary"]["axis"]
+        self.assertEqual(summary["integrated_state_value_years"], 1000.0)
+        self.assertEqual(summary["time_averaged_state_value"], 1.0)
+
+    def test_compensated_auc_long_mixed_scenario_matches_analytical_totals(self):
+        state = make_state(initial=0.2, setpoint=0.7, drift=0.15)
+        pulse = make_intervention(states=[state], target=0.9, rate=0.4, start=100, end=250)
+        exposure = make_exposure(states=[state], multiplier=2.0, setpoint=0.5, start=200, end=800)
+        scenario = make_scenario(states=[state], interventions=[pulse], exposures=[exposure])
+        report = self.run_model([scenario], horizon=1000, step=0.1)
+        samples = report["scenarios"][0]["samples"]
+        expected_value = 0.2
+        expected_area = 0.0
+        segments = (
+            (0, 100, False, False),
+            (100, 200, True, False),
+            (200, 250, True, True),
+            (250, 800, False, True),
+            (800, 1000, False, False),
+        )
+        for start, end, intervention_active, exposure_active in segments:
+            drift_rate = 0.15 * (2.0 if exposure_active else 1.0)
+            setpoint = 0.5 if exposure_active else 0.7
+            intervention_rate = 0.4 if intervention_active else 0.0
+            total_rate = drift_rate + intervention_rate
+            equilibrium = (
+                (drift_rate * setpoint + intervention_rate * 0.9) / total_rate
+                if total_rate > 0.0 else 0.0
+            )
+            expected_value, interval_area = exact_relaxation(
+                expected_value, equilibrium, total_rate, end - start
+            )
+            expected_area += interval_area
+            sample = samples[round(end / 0.1)]["states"]["axis"]
+            self.assertAlmostEqual(sample["value"], expected_value, places=12)
+            self.assertAlmostEqual(sample["cumulative_integrated_state_value_years"], expected_area, places=10)
+        summary = report["scenarios"][0]["state_summary"]["axis"]
+        self.assertAlmostEqual(summary["integrated_state_value_years"], expected_area, places=10)
+        self.assertAlmostEqual(summary["time_averaged_state_value"], expected_area / 1000, places=12)
+        self.assertGreaterEqual(summary["time_averaged_state_value"], 0.0)
+        self.assertLessEqual(summary["time_averaged_state_value"], 1.0)
 
     def test_combined_drift_intervention_equilibrium_value_and_auc(self):
         state = make_state(initial=0.1, setpoint=0.7, drift=0.2)
@@ -447,6 +500,45 @@ class EpigeneticDynamicsChecks(unittest.TestCase):
                 step=1.0 / MAX_STEPS,
             )
 
+    def test_sampled_active_id_reference_cap_preflight_and_budget_metadata(self):
+        state = make_state(drift=0.0)
+        windows = [
+            make_intervention(f"full-{index}", states=[state], rate=0.0)
+            for index in range(26)
+        ]
+        with self.assertRaisesRegex(ValueError, f"{MAX_SAMPLED_ACTIVE_ID_REFERENCES} sampled active-ID references"):
+            self.run_model(
+                [make_scenario(states=[state], interventions=windows)],
+                step=1.0 / MAX_STEPS,
+            )
+
+        accepted = self.run_model([make_scenario(states=[state], interventions=[make_intervention(states=[state])])])
+        budget = accepted["output_budget"]
+        self.assertEqual(budget["state_samples"], {"used": 2, "limit": MAX_STATE_SAMPLES})
+        self.assertEqual(budget["post_withdrawal_records"]["used"], 1)
+        self.assertEqual(budget["sampled_active_id_references"], {
+            "used": 1,
+            "limit": MAX_SAMPLED_ACTIVE_ID_REFERENCES,
+        })
+        expected_bytes = len(json.dumps("pulse", ensure_ascii=True)) + 4
+        self.assertEqual(budget["sampled_active_id_approximate_json_bytes"], {
+            "used": expected_bytes,
+            "limit": MAX_SAMPLED_ACTIVE_ID_JSON_BYTES,
+            "delimiter_allowance_per_reference": 4,
+        })
+
+    def test_sampled_active_id_unicode_byte_cap_preflight(self):
+        state = make_state(drift=0.0)
+        windows = [
+            make_intervention(("࿿" * 190) + f"-{index}", states=[state], rate=0.0)
+            for index in range(2)
+        ]
+        with self.assertRaisesRegex(ValueError, f"{MAX_SAMPLED_ACTIVE_ID_JSON_BYTES} approximate JSON bytes"):
+            self.run_model(
+                [make_scenario(states=[state], interventions=windows)],
+                step=1.0 / MAX_STEPS,
+            )
+
     def test_deterministic_repeat_strict_json_and_required_limitations(self):
         state = make_state()
         scenario = make_scenario(states=[state], interventions=[make_intervention(states=[state])])
@@ -564,6 +656,19 @@ class EpigeneticDynamicsCliChecks(unittest.TestCase):
                 source.write_bytes(raw)
                 with self.subTest(raw=raw), self.assertRaises(ValueError):
                     load_epigenetic_dynamics_input(source)
+
+    def test_deeply_nested_json_has_bounded_loader_and_cli_errors(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "nested.json"
+            source.write_text("[" * 10000 + "]" * 10000, encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "JSON nesting is too deep"):
+                load_epigenetic_dynamics_input(source)
+            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as stderr, \
+                    self.assertRaises(SystemExit) as caught:
+                main(["simulate-epigenetic-dynamics", "--scenario", str(source)])
+            self.assertEqual(caught.exception.code, 2)
+            self.assertIn("JSON nesting is too deep", stderr.getvalue())
+            self.assertNotIn("Traceback", stderr.getvalue())
 
     def test_committed_demo_covers_required_synthetic_regimens_and_tradeoff(self):
         demo_path = Path(__file__).resolve().parents[1] / "examples" / "epigenetic_dynamics_demo.json"

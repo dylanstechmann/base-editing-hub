@@ -48,9 +48,33 @@ Each state requires:
 
 The loader enforces bounded UTF-8 JSON, duplicate-object-key rejection, strict
 fields, finite numbers (including huge-integer conversion checks), and rejection
-of booleans as numbers. Limits cover scenarios, states, each window type, steps,
-total output state samples, and post-withdrawal records. Non-finite grid
-quotients and effective rate/multiplier products are errors.
+of booleans as numbers. Excessively nested JSON raises a bounded `ValueError`
+rather than leaking `RecursionError`. Limits cover scenarios, states, each window
+type, steps, total output state samples, and post-withdrawal records. Non-finite
+grid quotients and effective rate/multiplier products are errors.
+
+### Output budgets
+
+Preflight runs after validation and before simulation across **all** scenarios.
+It caps state samples at `250,000` and post-withdrawal records at `100,000`.
+Repeated active IDs have two additional independent budgets:
+
+- at most `250,000` sampled active-ID references; and
+- at most `20,000,000` approximate JSON bytes for those IDs.
+
+For each intervention or exposure, the reference count is its duration
+`end_step - start_step`, because its ID appears on the initial sample for each
+active interval and on no terminal boundary sample. The approximate byte count
+is that duration multiplied by
+`len(json.dumps(id, ensure_ascii=True)) + 4`; the four-byte allowance covers
+small delimiters, while escaped Unicode is charged at its actual ASCII-JSON
+length. Both budgets include overlapping windows and both window types. Exceeding
+either one is a pre-simulation `ValueError`, so long IDs or many full-horizon
+windows cannot bypass the state-sample cap.
+
+Every accepted report's `output_budget` records used and limiting values for all
+four collections, including the delimiter allowance. These are output-size
+budgets, not biological or scenario-quality limits.
 
 ## Windows, alignment, and overlap
 
@@ -145,6 +169,13 @@ bounded form \(A=\Delta t\,[E+(x-E)\phi(z)]\), with the limiting values
 used.** Cumulative `integrated_state_value_years` appears at every sample;
 scenario summaries also report `time_averaged_state_value`, which is total area
 divided by the horizon.
+
+Interval areas remain the exact expressions above. Their running totals use
+Neumaier compensated accumulation with separate internal raw totals and
+compensation terms. Each emitted cumulative value is the compensated sum,
+clamped only for last-bit excursions to `[0, elapsed_time]`; final time averages
+are bounded to `[0,1]`. Thus long grids do not accumulate naive-`+=` drift such
+as a constant-one trajectory exceeding its elapsed-time AUC.
 
 Values and interval areas are convex-relaxation results bounded by their inputs
 and endpoints. The implementation guards against last-bit excursions outside
