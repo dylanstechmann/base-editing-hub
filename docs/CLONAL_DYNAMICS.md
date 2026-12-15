@@ -184,12 +184,29 @@ this sampled timestamp without changing the underlying trajectory arithmetic.
 
 Scenario clone comparisons check `role`, `locus`, and
 `altered_alleles_per_cell` before calculating deltas. Compatible IDs have
-`status: comparable` and arithmetic initial/final/maximum deltas under
-`deltas`. Same-ID identity mismatches have `status: incompatible_identity`,
-both identity records, the mismatched fields, and `deltas: null`. IDs absent
-from either scenario have `status: unmatched` and `deltas: null`. No mismatch
-is silently interpreted as comparable cell or VAF change, and no comparison is
-a clinical ranking.
+`status: comparable` and initial/final/maximum metric objects under `deltas`.
+Every clone-cell, clone-VAF, role, intended-clean, and unintended-edit metric
+object contains:
+
+- `linear_delta`: current minus reference when neither linear operand has its
+  float-underflow flag set; otherwise `null`;
+- `status`: `defined` for the ordinary arithmetic delta, or
+  `underflowed_operand` when either display operand underflowed; and
+- `log2_ratio`: `(current_log - reference_log) / ln(2)` when both log operands
+  are non-null, otherwise `null` for a structural-zero operand.
+
+The log2 ratio is a ratio on the log2 scale, **not** an additive log-fraction
+delta. It preserves direction and magnitude when both linear displays are zero
+for different positive states. A null underflowed linear delta must not be
+read as no change; consult the metric's log2 ratio and underlying log fields.
+The same semantics apply to `role_cell_fraction_deltas` and the final
+intended-clean/unintended-edit aggregate comparison fields.
+
+Same-ID identity mismatches have `status: incompatible_identity`, both identity
+records, the mismatched fields, and `deltas: null`. IDs absent from either
+scenario have `status: unmatched` and `deltas: null`. No mismatch is silently
+interpreted as comparable cell or VAF change, and no comparison is a clinical
+ranking.
 
 ## Evidence boundaries
 

@@ -339,11 +339,73 @@ class ClonalDynamicsChecks(unittest.TestCase):
         self.assertEqual(comparison["baseline_scenario_id"], "baseline")
         variant = comparison["clone_deltas"]["variant"]
         self.assertEqual(variant["status"], "comparable")
-        self.assertAlmostEqual(variant["deltas"]["initial_cell_fraction"], 0.1)
-        self.assertAlmostEqual(variant["deltas"]["final_cell_fraction"], 0.1)
-        self.assertAlmostEqual(variant["deltas"]["final_locus_variant_allele_fraction"], 0.05)
-        self.assertAlmostEqual(comparison["role_cell_fraction_deltas"]["resident"]["final_cell_fraction"], -0.1)
+        initial = variant["deltas"]["initial_cell_fraction"]
+        final = variant["deltas"]["final_cell_fraction"]
+        final_vaf = variant["deltas"]["final_locus_variant_allele_fraction"]
+        self.assertAlmostEqual(initial["linear_delta"], 0.1)
+        self.assertEqual(initial["status"], "defined")
+        self.assertAlmostEqual(initial["log2_ratio"], 1.0)
+        self.assertAlmostEqual(final["linear_delta"], 0.1)
+        self.assertEqual(final["status"], "defined")
+        self.assertAlmostEqual(final["log2_ratio"], 1.0)
+        self.assertAlmostEqual(final_vaf["linear_delta"], 0.05)
+        self.assertAlmostEqual(final_vaf["log2_ratio"], 1.0)
+        resident = comparison["role_cell_fraction_deltas"]["resident"]["final_cell_fraction"]
+        self.assertAlmostEqual(resident["linear_delta"], -0.1)
+        self.assertEqual(resident["status"], "defined")
+        self.assertLess(resident["log2_ratio"], 0.0)
         self.assertNotIn("safe", json.dumps(comparison).lower())
+
+    def test_underflowed_comparisons_use_null_linear_deltas_and_log2_ratios(self):
+        tiny = math.ulp(0.0)
+
+        def clones(growth):
+            return [
+                make_clone("resident", initial=1.0),
+                make_clone(
+                    "clean",
+                    role="intended_clean",
+                    initial=tiny,
+                    altered=1,
+                    growth=growth,
+                ),
+                make_clone(
+                    "off-target",
+                    role="unintended_off_target",
+                    initial=tiny,
+                    altered=1,
+                    growth=growth,
+                ),
+            ]
+
+        baseline = make_scenario("baseline", clones=clones(-1000.0))
+        comparator = make_scenario("comparator", clones=clones(-2000.0))
+        report = self.run_model([baseline, comparator])
+        comparison = report["scenario_comparisons"][0]
+        expected_log2 = -1000.0 / math.log(2.0)
+        clone_metrics = comparison["clone_deltas"]["off-target"]["deltas"]
+        for metric in ("final_cell_fraction", "final_locus_variant_allele_fraction"):
+            value = clone_metrics[metric]
+            self.assertIsNone(value["linear_delta"])
+            self.assertEqual(value["status"], "underflowed_operand")
+            self.assertAlmostEqual(value["log2_ratio"], expected_log2, places=12)
+        self.assertEqual(clone_metrics["initial_cell_fraction"]["linear_delta"], 0.0)
+        self.assertEqual(clone_metrics["initial_cell_fraction"]["status"], "defined")
+        self.assertEqual(clone_metrics["initial_cell_fraction"]["log2_ratio"], 0.0)
+        for role in ("intended_clean", "unintended_off_target"):
+            value = comparison["role_cell_fraction_deltas"][role]["final_cell_fraction"]
+            self.assertIsNone(value["linear_delta"])
+            self.assertEqual(value["status"], "underflowed_operand")
+            self.assertAlmostEqual(value["log2_ratio"], expected_log2, places=12)
+        for aggregate in (
+            "final_intended_clean_cell_fraction_delta",
+            "final_unintended_edit_cell_fraction_delta",
+        ):
+            value = comparison[aggregate]
+            self.assertIsNone(value["linear_delta"])
+            self.assertEqual(value["status"], "underflowed_operand")
+            self.assertAlmostEqual(value["log2_ratio"], expected_log2, places=12)
+        self.assertNotIn(b"Infinity", encode_clonal_dynamics(report))
 
     def test_unmatched_comparison_clone_has_null_delta(self):
         baseline = make_scenario("baseline")

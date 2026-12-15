@@ -48,7 +48,7 @@ LIMITATIONS = (
     "No tissue-function model and no inference from clone expansion to neoplasia.",
     "Growth rates and exposure multipliers are hypothetical unless externally calibrated; no compound-specific numerical defaults are supplied.",
     "Clone-cell thresholds are not variant-assay or bulk-sequencing sensitivity; non-detection is not absence.",
-    "Linear floats can underflow positive fractions to display zero; finite log fields preserve that state and explicit flags mark underflow.",
+    "Linear floats can underflow positive fractions to display zero; finite logs preserve state, flags mark underflow, and affected comparison deltas are null with log2 ratios instead of misleading numeric zeros.",
     "Permanent DNA clone dynamics are distinct from reversible epigenetic/transcriptional editing and cosmetic pigmentation models.",
     "Outputs are deterministic scenario arithmetic and arithmetic scenario deltas, not safe/unsafe rankings.",
 )
@@ -566,6 +566,47 @@ def _identity(clone: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+def _comparison_delta(
+    current_linear: float,
+    reference_linear: float,
+    current_log: float | None,
+    reference_log: float | None,
+    current_underflow: bool,
+    reference_underflow: bool,
+) -> dict[str, Any]:
+    """Compare display fractions without hiding underflowed log-state changes."""
+    underflowed = current_underflow or reference_underflow
+    return {
+        "linear_delta": None if underflowed else current_linear - reference_linear,
+        "status": "underflowed_operand" if underflowed else "defined",
+        "log2_ratio": (
+            _log2_difference(current_log, reference_log)
+            if current_log is not None and reference_log is not None
+            else None
+        ),
+    }
+
+
+def _summary_comparison_deltas(
+    current: Mapping[str, Any],
+    reference: Mapping[str, Any],
+    prefixes: Sequence[str],
+) -> dict[str, Any]:
+    deltas: dict[str, Any] = {}
+    for prefix in prefixes:
+        for period in ("initial", "final", "max"):
+            metric = f"{period}_{prefix}"
+            deltas[metric] = _comparison_delta(
+                current[metric],
+                reference[metric],
+                current[f"{period}_log_{prefix}"],
+                reference[f"{period}_log_{prefix}"],
+                current[f"{period}_{prefix}_float_underflow"],
+                reference[f"{period}_{prefix}_float_underflow"],
+            )
+    return deltas
+
+
 def _comparison(scenario: Mapping[str, Any], baseline: Mapping[str, Any]) -> dict[str, Any]:
     clone_deltas: dict[str, Any] = {}
     baseline_identities = {clone["id"]: clone for clone in baseline["clones"]}
@@ -604,24 +645,17 @@ def _comparison(scenario: Mapping[str, Any], baseline: Mapping[str, Any]) -> dic
         clone_deltas[clone_id] = {
             "status": "comparable",
             "identity": current_identity_fields,
-            "deltas": {
-                "initial_cell_fraction": current["initial_cell_fraction"] - reference["initial_cell_fraction"],
-                "final_cell_fraction": current["final_cell_fraction"] - reference["final_cell_fraction"],
-                "max_cell_fraction": current["max_cell_fraction"] - reference["max_cell_fraction"],
-                "initial_locus_variant_allele_fraction": current["initial_locus_variant_allele_fraction"] - reference["initial_locus_variant_allele_fraction"],
-                "final_locus_variant_allele_fraction": current["final_locus_variant_allele_fraction"] - reference["final_locus_variant_allele_fraction"],
-                "max_locus_variant_allele_fraction": current["max_locus_variant_allele_fraction"] - reference["max_locus_variant_allele_fraction"],
-            },
+            "deltas": _summary_comparison_deltas(
+                current,
+                reference,
+                ("cell_fraction", "locus_variant_allele_fraction"),
+            ),
         }
     role_deltas: dict[str, Any] = {}
     for role in CLONE_ROLES:
         current = scenario["role_summary"][role]
         reference = baseline["role_summary"][role]
-        role_deltas[role] = {
-            "initial_cell_fraction": current["initial_cell_fraction"] - reference["initial_cell_fraction"],
-            "final_cell_fraction": current["final_cell_fraction"] - reference["final_cell_fraction"],
-            "max_cell_fraction": current["max_cell_fraction"] - reference["max_cell_fraction"],
-        }
+        role_deltas[role] = _summary_comparison_deltas(current, reference, ("cell_fraction",))
     current_final = scenario["samples"][-1]
     baseline_final = baseline["samples"][-1]
     return {
@@ -629,8 +663,22 @@ def _comparison(scenario: Mapping[str, Any], baseline: Mapping[str, Any]) -> dic
         "baseline_scenario_id": baseline["id"],
         "clone_deltas": clone_deltas,
         "role_cell_fraction_deltas": role_deltas,
-        "final_intended_clean_cell_fraction_delta": current_final["intended_clean_cell_fraction"] - baseline_final["intended_clean_cell_fraction"],
-        "final_unintended_edit_cell_fraction_delta": current_final["unintended_edit_cell_fraction"] - baseline_final["unintended_edit_cell_fraction"],
+        "final_intended_clean_cell_fraction_delta": _comparison_delta(
+            current_final["intended_clean_cell_fraction"],
+            baseline_final["intended_clean_cell_fraction"],
+            current_final["log_intended_clean_cell_fraction"],
+            baseline_final["log_intended_clean_cell_fraction"],
+            current_final["intended_clean_cell_fraction_float_underflow"],
+            baseline_final["intended_clean_cell_fraction_float_underflow"],
+        ),
+        "final_unintended_edit_cell_fraction_delta": _comparison_delta(
+            current_final["unintended_edit_cell_fraction"],
+            baseline_final["unintended_edit_cell_fraction"],
+            current_final["log_unintended_edit_cell_fraction"],
+            baseline_final["log_unintended_edit_cell_fraction"],
+            current_final["unintended_edit_cell_fraction_float_underflow"],
+            baseline_final["unintended_edit_cell_fraction_float_underflow"],
+        ),
     }
 
 
@@ -747,7 +795,7 @@ def simulate_clonal_dynamics(
         },
         "scenarios": scenario_reports,
         "scenario_comparisons": comparisons,
-        "comparison_basis": "Arithmetic deltas versus the first scenario only for compatible clone identities; unmatched or incompatible identities have explicit metadata and null deltas; no safety or clinical ranking.",
+        "comparison_basis": "Compatible identities report linear deltas only when neither operand underflowed; otherwise linear_delta is null with underflowed_operand status. Each initial/final/max clone, role, and aggregate metric also reports a log2_ratio for non-null log operands. Unmatched or incompatible identities have explicit metadata and null deltas; no safety or clinical ranking.",
         "state_representation": "Internal log-fractions and log-sum-exp normalization preserve every positive initial clone; linear float underflow is flagged and is not structural extinction.",
         "limitations": list(LIMITATIONS),
     }

@@ -479,6 +479,10 @@ pages, so they no longer rest on indirect public-map cross-checks.
 
 ## 2026-12-15 wave 11 review fixes: log-state and semantics (agent-run)
 
+> Historical review-fix record. Its comparison-delta representation, test
+> count, and demo digest are superseded by the additive comparison follow-up
+> below; the original values remain unchanged for audit continuity.
+
 - Supersedes the initial wave-11 field semantics and verification above without
   altering its historical record. Both schema IDs remain unchanged and the
   original checkpoint tag is preserved.
@@ -519,3 +523,33 @@ pages, so they no longer rest on indirect public-map cross-checks.
   identity compatibility, clone-cell thresholds, fold statuses, and sampled
   timing. The fixed-population/no-clinical-risk boundaries and separation of
   permanent DNA editing from reversible or cosmetic models remain unchanged.
+
+## 2026-12-15 wave 11 comparison follow-up: underflow-safe deltas (agent-run)
+
+- Supersedes the prior review entry's comparison representation and verification
+  without erasing it. Existing schema IDs and all earlier checkpoint tags remain
+  unchanged.
+- Added a shared comparison-delta helper used by every initial/final/max clone
+  cell/VAF metric, every role metric, and final intended-clean/unintended-edit
+  aggregate. Each metric now reports `linear_delta`, `status`, and `log2_ratio`.
+  Ordinary operands retain arithmetic deltas with `defined`; if either operand
+  underflowed, the linear delta is null with `underflowed_operand` rather than a
+  misleading zero. Non-null log operands retain finite log2 ratios, while
+  structural-zero operands produce null ratios.
+- Added the exact reviewer regression: identical minimum-subnormal
+  intended-clean and off-target clones with final growth -1000 versus -2000.
+  Both linear final operands are zero, but clone, role, and aggregate deltas
+  are null with `underflowed_operand`, and log2 ratios preserve
+  -1000/ln(2), approximately -1442.695. Ordinary numeric-delta tests remain.
+- Updated `comparison_basis`, report limitations, and
+  `docs/CLONAL_DYNAMICS.md` to distinguish null underflowed linear deltas from
+  log2 ratios and to prohibit interpreting null as no change.
+- Verification: 36 targeted tests pass; Ruff `check src tests` passes; the full
+  suite and `python3 -B scripts/verify_hub.py` pass with 534 tests, 20 receipts,
+  13 modality records, two vectors, and `web_bundle_status: ok`.
+- Re-executed the three-scenario demo twice to external temporary paths. Both
+  reports were byte-identical strict finite JSON, 363,576 bytes with SHA-256
+  `39821e3c273be0e90f10b1c176f1359c84ef3d79deedfa5bff224c9173fe9829`;
+  every scenario emitted 31 samples. Clone, role, and aggregate comparison
+  metrics exposed the same three-field structure. A third invocation refused
+  `--out` overwrite with exit 2 and preserved the original bytes.
