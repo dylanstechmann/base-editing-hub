@@ -9,6 +9,13 @@ and epigenetic-state dynamics are separate models that can be composed only as
 explicit scenario inputs, never treated as the same state or as evidence for one
 another.
 
+For explicit longitudinal observations, the separate research-only
+[`calibrate-epigenetic-dynamics`](EPIGENETIC_CALIBRATION.md) command fits
+per-series effective single-segment parameters with donor-aware spread and an
+independent biological evidence/readiness ledger. It never turns a curve fit
+into chromatin fidelity, functional rejuvenation, physiological durability,
+oncogenic safety, or clinical readiness.
+
 This is **normalized scenario arithmetic**, not a methylation clock, cell-state
 simulator, rejuvenation predictor, cancer model, delivery model, or clinical
 tool. The six state labels are `chromatin_accessibility`, `lineage_identity`,

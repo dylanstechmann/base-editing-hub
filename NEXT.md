@@ -666,3 +666,34 @@ pages, so they no longer rest on indirect public-map cross-checks.
   empirical chromatin, lineage, donor, necropsy, tumor, physiological-function,
   durability, safety, or clinical denominator or claim. No pinned records,
   clonal behavior, version, release, origin/main, or sibling repository changed.
+
+## 2026-12-15 wave 13 additive checkpoint intent: donor-aware epigenetic calibration
+
+- Branch `wave/epigenetic-calibration-2026-12-15` starts from reviewed wave-12
+  commit `9e50307969d5def16f87c24c0cdaa517ca8368c3`. This additive wave does
+  not create or push a checkpoint tag; independent review and any tagging stay
+  with the orchestrator. `origin/main`, versions, dependencies, pinned catalogs,
+  receipts, vectors, keys, web bundles, and sibling repositories stay untouched.
+- Add only the offline, pure-standard-library
+  `calibrate-epigenetic-dynamics --dataset <JSON> [--out <PATH>]` path, its
+  synthetic demo, focused tests, and linked documentation. Effective
+  single-segment target/rate fits remain donor/series explicit, irregular-time
+  capable, bounded, residual-reporting, and non-population; no intervention/drift
+  decomposition or durability claim is allowed.
+- A required independent evidence ledger fail-closes chromatin, lineage,
+  oncogenic, tissue-function, and post-withdrawal durability gates. Missing
+  direct evidence is `not_assessed`, weak evidence is `insufficient`, unknown
+  denominators stay null, and synthetic equation recovery stays `synthetic_only`
+  with all biological and clinical readiness claims blocked.
+- Verification intent: focused adversarial tests, full Ruff/unittest/verify_hub,
+  two byte-identical external demo reports, no-clobber preservation, strict
+  finite JSON, and scientific-overclaim inspection before the scoped commit.
+- Completion verification: 25 focused calibration tests and 595 full-suite tests
+  pass; `ruff check src tests` and `python3 -B scripts/verify_hub.py` pass with
+  20 receipts, 13 modality records, two vectors, and `web_bundle_status: ok`.
+  Two fresh external reports were byte-identical strict finite JSON, 41,583
+  bytes with SHA-256 `2e0ab77d9240b8090bedcffa10dda6d873b6528dc3b39231df3639379ac5ac80`.
+  A third invocation refused existing `--out` with exit 2 and preserved that
+  digest. Inspection confirmed synthetic exact recovery only, two independent
+  donor labels rather than 24 donor claims, and every biological/clinical gate
+  blocked. No real or external observational record was created or fetched.

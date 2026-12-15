@@ -1,0 +1,287 @@
+{
+  "schema_id": "baseevidence-epigenetic-calibration-input/1",
+  "dataset_id": "SYNTHETIC-epigenetic-calibration-demo-not-biological-data",
+  "provenance": {
+    "record_kind": "synthetic",
+    "source_description": "VISIBLY SYNTHETIC software-generated observations from declared exponential equations with known effective targets and rates. No donor, experiment, laboratory assay, observational cohort, clinical record, or biological measurement exists for this demo.",
+    "assay": "synthetic_exponential_equation_generator_not_a_laboratory_assay",
+    "value_unit": "normalized_fraction",
+    "time_unit": "day"
+  },
+  "parameter_bounds": {
+    "target_min": 0.0,
+    "target_max": 1.0,
+    "min_rate_per_time_unit": 0.001,
+    "max_rate_per_time_unit": 2.0
+  },
+  "axes": [
+    {
+      "axis_id": "synthetic-chromatin-axis",
+      "kind": "chromatin_accessibility",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC normalized accessibility-like scalar only. It is not measured ATAC-seq, chromatin fidelity, heterochromatin integrity, or a beneficial direction.",
+        "assay": "synthetic_scalar_generator_no_chromatin_assay",
+        "value_unit": "normalized_fraction",
+        "time_unit": "day"
+      }
+    },
+    {
+      "axis_id": "synthetic-lineage-axis",
+      "kind": "lineage_identity",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC normalized lineage-like scalar only. It is not a lineage marker, retained-identity fraction, dedifferentiation measurement, or tissue-function endpoint.",
+        "assay": "synthetic_scalar_generator_no_lineage_assay",
+        "value_unit": "normalized_fraction",
+        "time_unit": "day"
+      }
+    }
+  ],
+  "series": [
+    {
+      "donor_id": "SYNTHETIC-donor-A",
+      "series_id": "SYNTHETIC-chromatin-series-A-known-T0.25-r0.35",
+      "axis_id": "synthetic-chromatin-axis",
+      "initial_conditions": {
+        "reference_value": 0.8,
+        "description": "Arbitrary synthetic x0=0.8; not a measured reference condition."
+      },
+      "window": {
+        "window_id": "SYNTHETIC-chromatin-constant-window-A",
+        "kind": "intervention",
+        "start_time": 0,
+        "end_time": 10,
+        "time_unit": "day",
+        "constant_single_axis_conditions": true,
+        "description": "Synthetic constant segment generated with effective T=0.25 and r=0.35/day solely for exact-recovery testing."
+      },
+      "observations": [
+        {"time": 0, "value": 0.8},
+        {"time": 0.4, "value": 0.7281470294693433},
+        {"time": 1.3, "value": 0.5989463823715255},
+        {"time": 2.9, "value": 0.44932133640786975},
+        {"time": 5.7, "value": 0.3248075097917671},
+        {"time": 10, "value": 0.2666085608822752}
+      ]
+    },
+    {
+      "donor_id": "SYNTHETIC-donor-B",
+      "series_id": "SYNTHETIC-chromatin-series-B-known-T0.35-r0.22",
+      "axis_id": "synthetic-chromatin-axis",
+      "initial_conditions": {
+        "reference_value": 0.75,
+        "description": "Arbitrary synthetic x0=0.75 for a second independent software donor label; not a person or cell line."
+      },
+      "window": {
+        "window_id": "SYNTHETIC-chromatin-constant-window-B",
+        "kind": "intervention",
+        "start_time": 0,
+        "end_time": 10,
+        "time_unit": "day",
+        "constant_single_axis_conditions": true,
+        "description": "Synthetic constant segment generated with effective T=0.35 and r=0.22/day to retain between-donor spread."
+      },
+      "observations": [
+        {"time": 0, "value": 0.75},
+        {"time": 0.4, "value": 0.7163043506893303},
+        {"time": 1.3, "value": 0.6505050463787544},
+        {"time": 2.9, "value": 0.5613392256717564},
+        {"time": 5.7, "value": 0.4641444266632506},
+        {"time": 10, "value": 0.39432126334493356}
+      ]
+    },
+    {
+      "donor_id": "SYNTHETIC-donor-A",
+      "series_id": "SYNTHETIC-lineage-series-A-known-T0.55-r0.18",
+      "axis_id": "synthetic-lineage-axis",
+      "initial_conditions": {
+        "reference_value": 0.9,
+        "description": "Arbitrary synthetic x0=0.9; this scalar does not measure somatic identity."
+      },
+      "window": {
+        "window_id": "SYNTHETIC-lineage-constant-window-A",
+        "kind": "exposure",
+        "start_time": 0,
+        "end_time": 10,
+        "time_unit": "day",
+        "constant_single_axis_conditions": true,
+        "description": "Synthetic constant segment generated with effective T=0.55 and r=0.18/day; no exposure or biological lineage effect is represented."
+      },
+      "observations": [
+        {"time": 0, "value": 0.9},
+        {"time": 0.4, "value": 0.875685813533922},
+        {"time": 1.3, "value": 0.8269766355634544},
+        {"time": 2.9, "value": 0.7576664432930682},
+        {"time": 5.7, "value": 0.675453246897648},
+        {"time": 10, "value": 0.6078546108775553}
+      ]
+    },
+    {
+      "donor_id": "SYNTHETIC-donor-B",
+      "series_id": "SYNTHETIC-lineage-series-B-known-T0.45-r0.12",
+      "axis_id": "synthetic-lineage-axis",
+      "initial_conditions": {
+        "reference_value": 0.85,
+        "description": "Arbitrary synthetic x0=0.85 for donor-spread arithmetic only."
+      },
+      "window": {
+        "window_id": "SYNTHETIC-lineage-constant-window-B",
+        "kind": "exposure",
+        "start_time": 0,
+        "end_time": 10,
+        "time_unit": "day",
+        "constant_single_axis_conditions": true,
+        "description": "Synthetic constant segment generated with effective T=0.45 and r=0.12/day; not an exposure parameter or lineage-fidelity estimate."
+      },
+      "observations": [
+        {"time": 0, "value": 0.85},
+        {"time": 0.4, "value": 0.8312535148310018},
+        {"time": 1.3, "value": 0.7922236761484074},
+        {"time": 2.9, "value": 0.7324395504857537},
+        {"time": 5.7, "value": 0.6518378287734204},
+        {"time": 10, "value": 0.5704776847648808}
+      ]
+    }
+  ],
+  "evidence_ledger": {
+    "chromatin_longitudinal": [
+      {
+        "axis_id": "synthetic-chromatin-axis",
+        "status": "not_assessed",
+        "provenance": {
+          "record_kind": "synthetic",
+          "source_description": "No direct chromatin evidence is supplied. The axis is a synthetic scalar, not a measured chromatin record.",
+          "assay": "not_assayed",
+          "value_unit": "normalized_fraction",
+          "time_unit": "day"
+        },
+        "independent_donor_count": null,
+        "minimum_longitudinal_timepoints_per_donor": null,
+        "initial_denominator": null,
+        "final_denominator": null,
+        "limitations": "Missing measured locus/cell-specific chromatin, heterochromatin, repeat, QC, comparator, and persistence evidence; unknown denominators remain null."
+      },
+      {
+        "axis_id": "synthetic-lineage-axis",
+        "status": "not_assessed",
+        "provenance": {
+          "record_kind": "synthetic",
+          "source_description": "No direct longitudinal measurement corresponds to this synthetic lineage-like axis.",
+          "assay": "not_assayed",
+          "value_unit": "normalized_fraction",
+          "time_unit": "day"
+        },
+        "independent_donor_count": null,
+        "minimum_longitudinal_timepoints_per_donor": null,
+        "initial_denominator": null,
+        "final_denominator": null,
+        "limitations": "A lineage-like scalar cannot satisfy the measured longitudinal-axis evidence gate; all biological denominators are unassessed."
+      }
+    ],
+    "lineage_identity": {
+      "status": "not_assessed",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "No initial or retained somatic-lineage identity measurement is supplied.",
+        "assay": "not_assayed",
+        "value_unit": "cells",
+        "time_unit": "day"
+      },
+      "independent_donor_count": null,
+      "initial_identity_cells": null,
+      "initial_identity_denominator": null,
+      "retained_identity_cells": null,
+      "retained_identity_denominator": null,
+      "comparator_status": "not_assessed",
+      "comparator_description": "No donor-, experiment-, duration-, vector-, or mock-matched comparator is supplied.",
+      "limitations": "No single-cell lineage retention, off-lineage clustering, exogenous-versus-endogenous pluripotency separation, genomic-integrity, or clonal-selection denominator."
+    },
+    "oncogenic_safety": {
+      "status": "not_assessed",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "No neoplasia, teratoma, dysplasia, tumor, animal survival, necropsy, or histopathology record is supplied.",
+        "assay": "not_assayed",
+        "value_unit": "animals_or_cells",
+        "time_unit": "day"
+      },
+      "unit_kind": "not_assessed",
+      "exposure_duration_time_units": null,
+      "follow_up_duration_time_units": null,
+      "independent_biological_unit_count": null,
+      "initial_denominator": null,
+      "final_denominator": null,
+      "initial_neoplasia_count": null,
+      "initial_teratoma_count": null,
+      "initial_dysplasia_count": null,
+      "initial_tumor_count": null,
+      "final_neoplasia_count": null,
+      "final_teratoma_count": null,
+      "final_dysplasia_count": null,
+      "final_tumor_count": null,
+      "animal_accounting": {
+        "enrolled": null,
+        "dosed": null,
+        "surviving": null,
+        "early_deaths": null,
+        "necropsied": null,
+        "excluded": null
+      },
+      "comparator_status": "not_assessed",
+      "comparator_description": "No vehicle, doxycycline-only, delivery-only, positive-hazard, age/sex-matched, or blinded-pathology comparator is supplied.",
+      "limitations": "No complete intention-to-treat cohort accounting, exposure/follow-up window, multi-organ blinded necropsy, wild-type control, or oncogenic denominator; missing counts are null, never zero."
+    },
+    "tissue_function": {
+      "status": "not_assessed",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "No tissue or organ physiological function measurement is supplied.",
+        "assay": "not_assayed",
+        "value_unit": "independent_functional_units",
+        "time_unit": "day"
+      },
+      "endpoint_description": "No functional endpoint assessed; the synthetic normalized axes are not function.",
+      "endpoint_prespecified": false,
+      "exposure_duration_time_units": null,
+      "independent_biological_unit_count": null,
+      "initial_functional_unit_count": null,
+      "initial_denominator": null,
+      "final_functional_unit_count": null,
+      "final_denominator": null,
+      "comparator_status": "not_assessed",
+      "comparator_description": "No untreated, age-matched, mock-vector, vehicle, young-reference, or delivery-only comparator is supplied.",
+      "limitations": "No prespecified organ-specific physiological endpoint, initial/final denominator, independent-unit result, exposure window, or functional comparator."
+    },
+    "post_withdrawal_durability": {
+      "status": "not_assessed",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "No post-withdrawal physiological function or durability measurement is supplied.",
+        "assay": "not_assayed",
+        "value_unit": "independent_functional_units",
+        "time_unit": "day"
+      },
+      "endpoint_description": "No post-withdrawal functional endpoint assessed.",
+      "endpoint_prespecified": false,
+      "exposure_duration_time_units": null,
+      "post_withdrawal_duration_time_units": null,
+      "independent_biological_unit_count": null,
+      "minimum_post_withdrawal_measurements_per_unit": null,
+      "initial_functional_unit_count": null,
+      "initial_denominator": null,
+      "final_functional_unit_count": null,
+      "final_denominator": null,
+      "attrition_count": null,
+      "rebound_count": null,
+      "comparator_status": "not_assessed",
+      "comparator_description": "No matched mock-withdrawal, vehicle, untreated, young-reference, or doxycycline/delivery-only comparator is supplied.",
+      "limitations": "No washout, two-or-more post-withdrawal measurements per independent unit, matched controls, attrition/rebound accounting, or functional-durability denominator."
+    },
+    "method_limitations": [
+      "All observations and donor labels are synthetic software fixtures generated from known equations. No measured biological dataset or independent donor exists.",
+      "Exact recovery tests software optimization only and never promotes the synthetic scalars to chromatin fidelity, retained lineage, functional rejuvenation, physiological durability, oncogenic safety, or clinical safety.",
+      "The demo has no direct biological evidence ledger entries; every biological evidence and readiness gate must remain blocked with unknown denominators represented by null."
+    ]
+  }
+}

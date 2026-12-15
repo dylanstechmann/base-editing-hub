@@ -22,6 +22,7 @@ from baseevidence.correction import correction
 from baseevidence.coverage_audit import build_coverage_audit
 from baseevidence.datasets import (
     _require_https,
+    _write_exclusive,
     fetch_be_datahive,
     fetch_url_dataset,
     validate_url_filename,
@@ -31,6 +32,11 @@ from baseevidence.datasets import (
     verification_summary as dataset_verification_summary,
 )
 from baseevidence.delivery import DELIVERY_MODALITIES, DELIVERY_TISSUES, compare_delivery
+from baseevidence.epigenetic_calibration import (
+    calibrate_epigenetic_dynamics_input,
+    encode_epigenetic_calibration,
+    load_epigenetic_calibration_input,
+)
 from baseevidence.epigenetic_dynamics import (
     encode_epigenetic_dynamics,
     load_epigenetic_dynamics_input,
@@ -293,6 +299,13 @@ def main(argv=None):
     )
     epigenetic.add_argument("--scenario", required=True, help="baseevidence-epigenetic-dynamics-input/1 JSON path")
     epigenetic.add_argument("--out", default=None, help="Optional append-only destination JSON file path")
+
+    calibration = actions.add_parser(
+        "calibrate-epigenetic-dynamics",
+        help="CLI-only donor-aware effective single-segment relaxation fits with independent biological evidence gates",
+    )
+    calibration.add_argument("--dataset", required=True, help="baseevidence-epigenetic-calibration-input/1 JSON path")
+    calibration.add_argument("--out", default=None, help="Optional append-only destination JSON file path")
 
     mpx = actions.add_parser(
         "simulate-multiplex",
@@ -1017,6 +1030,18 @@ def main(argv=None):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 with target.open("xb") as handle:
                     handle.write(encoded)
+            print(encoded.decode("utf-8"), end="")
+            return 0
+        if args.command == "calibrate-epigenetic-dynamics":
+            document = load_epigenetic_calibration_input(args.dataset)
+            report = calibrate_epigenetic_dynamics_input(document)
+            encoded = encode_epigenetic_calibration(report)
+            if args.out is not None:
+                target = Path(args.out)
+                if target.exists():
+                    raise ValueError(f"Output path already exists; epigenetic-calibration reports are append-only: {target}")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                _write_exclusive(target, encoded)
             print(encoded.decode("utf-8"), end="")
             return 0
         if args.command == "simulate-multiplex":
