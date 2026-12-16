@@ -32,10 +32,10 @@
   "ledger_id": "SYNTHETIC-chromatin-multiomic-safety-ledger-unverified-demo",
   "reports": [
     {
-      "bytes": 48296,
+      "bytes": 49699,
       "path": "chromatin_multiomic_empirical.json",
       "scope_id": "SYNTHETIC-chromatin-multiomic-unverified-scope",
-      "sha256": "4d0a3d20b390104aeeba703711feadc59da118f4f91e9e245e776d3df7d33baf",
+      "sha256": "108f9eacf549265d397b01bd831f9b18761bae2712e240443c707f4f99f687ab",
       "source_id": "SYNTHETIC-chromatin-multiomic-empirical-unverified"
     }
   ],

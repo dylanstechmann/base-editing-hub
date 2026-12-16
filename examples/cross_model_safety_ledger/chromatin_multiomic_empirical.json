@@ -183,20 +183,27 @@
         "early_deaths": 0,
         "enrolled": 0,
         "excluded": 0,
+        "missing_itt_unit_arm_row_count": 0,
         "necropsied": 0,
+        "non_excluded_and_necropsied": 0,
         "non_excluded_dosed": 0,
         "non_excluded_dosed_and_necropsied": 0,
+        "structured_arm_allocation_count": 0,
         "surviving": 0,
         "unclassified_terminal_disposition_unit_count": 0,
+        "unexpected_itt_unit_arm_row_count": 0,
         "unknown_disposition_unit_count": 0
       },
+      "final_coverage_by_arm": {},
       "final_denominator": 0,
       "final_dosed_denominator": 0,
       "gap_count": 0,
       "gaps": [],
       "gaps_truncated": false,
       "initial_denominator": 0,
-      "treated_final_necropsied_unit_count": 0
+      "missing_itt_unit_arm_rows": [],
+      "treated_final_necropsied_unit_count": 0,
+      "unexpected_itt_unit_arm_rows": []
     },
     "chromatin_multiomic_empirical.post_withdrawal_durability": {
       "attrition_count": 0,
@@ -358,7 +365,7 @@
         "chromatin_multiomic_empirical.post_withdrawal_durability is not_assessed; missing evidence is not complete.",
         "chromatin_multiomic_empirical.post_withdrawal_durability requires structured treated and comparator arms; a comparator text label alone cannot pass.",
         "chromatin_multiomic_empirical.post_withdrawal_durability physiological endpoint is not prespecified.",
-        "Durability requires declared washout and positive follow-up duration.",
+        "Durability requires declared washout, a positive washout duration, and positive follow-up duration.",
         "Durability schedule, horizon, and rebound definition must be prespecified."
       ],
       "domain": "chromatin_multiomic_empirical.post_withdrawal_durability",
@@ -548,7 +555,8 @@
       "status": "not_assessed",
       "treated_arm_ids": [],
       "units": [],
-      "washout_declared": false
+      "washout_declared": false,
+      "washout_duration_time_units": null
     },
     "tissue_function": {
       "comparator_arm_ids": [],
@@ -606,6 +614,7 @@
       "role": "physiology_endpoint"
     }
   ],
+  "independent_unit_assessments": [],
   "independent_units": [],
   "inference_boundaries": {
     "calibration_rerun": false,
@@ -637,7 +646,8 @@
     "Independent-unit identities, direct measured provenance, source locators, comparators, batch assignments, pairing, blinding, and scope declarations remain unverified.",
     "Native assay values and units are retained without cross-assay normalization, unit conversion, numerical comparison, pooling, averaging, or parameter transfer.",
     "Missing, null, unknown, unevaluable, synthetic, derived, and model records fail closed and are never converted to zero or measured evidence.",
-    "Complete research-accounting gates require direct measured occurrences and at least two independent units per required treated/comparator arm; repeated technical observations never increase n.",
+    "Complete research-accounting gates require direct measured occurrences and at least two measured-provenance independent units per required treated/comparator arm; repeated technical observations never increase n.",
+    "Nonresponse means no initial response, so rebound or loss of that response is contradictory; valid measured nonresponse, rebound, loss, and correctly inapplicable attrited/excluded outcomes remain distinct research classifications, never efficacy claims.",
     "Research completeness enables at most scoped human review and establishes no chromatin fidelity, off-target safety, lineage specificity, oncogenic safety, function restoration, durability, rejuvenation, clinical claim, or intervention authorization."
   ],
   "multiomic_links": [],
@@ -815,7 +825,7 @@
       "chromatin_multiomic_empirical.post_withdrawal_durability: chromatin_multiomic_empirical.post_withdrawal_durability is not_assessed; missing evidence is not complete.",
       "chromatin_multiomic_empirical.post_withdrawal_durability: chromatin_multiomic_empirical.post_withdrawal_durability requires structured treated and comparator arms; a comparator text label alone cannot pass.",
       "chromatin_multiomic_empirical.post_withdrawal_durability: chromatin_multiomic_empirical.post_withdrawal_durability physiological endpoint is not prespecified.",
-      "chromatin_multiomic_empirical.post_withdrawal_durability: Durability requires declared washout and positive follow-up duration.",
+      "chromatin_multiomic_empirical.post_withdrawal_durability: Durability requires declared washout, a positive washout duration, and positive follow-up duration.",
       "chromatin_multiomic_empirical.post_withdrawal_durability: Durability schedule, horizon, and rebound definition must be prespecified."
     ],
     "evidence_status": "not_assessed",
@@ -835,6 +845,11 @@
     "batches": {
       "limit": 256,
       "used": 0
+    },
+    "blocking_reasons": {
+      "checked_during_and_after_gate_materialization": true,
+      "limit": 20000,
+      "used": 47
     },
     "features": {
       "limit": 512,
@@ -869,6 +884,19 @@
     },
     "qc_records": {
       "limit": 1024,
+      "used": 0
+    },
+    "required_combinations": {
+      "by_domain": {
+        "chromatin_multiomic_empirical.chromatin_state": 0,
+        "chromatin_multiomic_empirical.lineage_specificity": 0,
+        "chromatin_multiomic_empirical.off_target_chromatin_changes": 0,
+        "chromatin_multiomic_empirical.post_withdrawal_durability": 0,
+        "chromatin_multiomic_empirical.tissue_function": 0,
+        "chromatin_multiomic_empirical.transcriptional_translational_effects": 0
+      },
+      "limit": 200000,
+      "per_domain_limit": 100000,
       "used": 0
     },
     "serialized_output_bytes": {

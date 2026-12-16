@@ -176,7 +176,10 @@ The chromatin/multi-omic adapter likewise requires exact scope-label equality
 and byte pins, then privately rebuilds every native identity, registry,
 independent-unit/arm link, directness flag, QC declaration, multi-omic pairing,
 cohort summary, domain gate, nonclaim, and readiness mirror. It inventories all
-seven native domains with compact summaries and per-observation statuses.
+seven native domains with compact summaries, per-observation statuses, and
+per-domain independent-unit provenance assessments. Synthetic, derived, and
+model units therefore remain visible blockers rather than being laundered by
+measured-looking observations.
 Exact `feature_ids`, `cell_type_ids`, and `perturbation_ids` participate in the
 same missing-ID, mixed-provenance, duplicate, and contradictory-source rules as
 the older native ID kinds. Native chromatin, off-target, RNA,
@@ -470,8 +473,10 @@ fail-closed behavior. Complete measured-looking empirical research coverage
 reaches scoped human review only; clinical and intervention flags stay false.
 The chromatin/multi-omic tranche adds all seven domains, exact feature/cell-type/
 perturbation coverage and gaps, private native report revalidation, forged
-status/gate/directness/readiness mirrors, mixed provenance, identical and
-contradictory sources, cross-schema non-composition, independent-unit and batch
-adversaries, RNA-only/unlinked layers, missing QC and treated necropsy, and
-final-horizon durability checks. The Wave 17 mixed-provenance regional-sampling
+status/gate/directness/readiness mirrors, mixed provenance and independent-unit
+provenance propagation, exact ITT allocation and valid exclusions, strict QC-
+assay mappings, per-arm-pair batch checks, temporal/horizon/washout schedules,
+graph-wide materialization budgets, nested identifier fuzz, identical and
+contradictory sources, cross-schema non-composition, RNA-only/unlinked layers,
+and valid paired-cohort deterministic replay. The Wave 17 mixed-provenance regional-sampling
 regression is also covered without changing either legacy pinned replay hash.

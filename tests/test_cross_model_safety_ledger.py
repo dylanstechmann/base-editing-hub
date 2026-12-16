@@ -1330,6 +1330,48 @@ class CrossModelSafetyLedgerChecks(unittest.TestCase):
             self.assertIn("native_identifier_synthetic", coverage["blocking_codes"])
             self.assertTrue(any(item["status"] == "synthetic_declared" for item in coverage["native_identifier_statuses"]))
 
+    def test_chromatin_independent_unit_provenance_blocks_native_ledger(self):
+        document = self.chromatin_helpers["measured_document"]()
+        document["scope_id"] = SCOPE
+        unit = next(item for item in document["independent_units"] if item["unit_id"] == "TEST-U-A")
+        unit["provenance"] = self.chromatin_helpers["provenance"]("synthetic")
+        raw = encode_chromatin_multiomic_empirical(assess_chromatin_multiomic_empirical_input(document))
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory, [("chromatin-unit-synthetic", raw, SCOPE)],
+                [research([{
+                    "domain": CHROMATIN_DOMAINS[0], "feature_ids": ["TEST-H3K9me3"],
+                    "cell_type_ids": ["TEST-somatic-cell"], "perturbation_ids": ["TEST-perturbation-chromatin_state-treated"],
+                }])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            coverage = report["coverage"][0]
+            self.assertEqual(coverage["status"], "blocked_synthetic")
+            self.assertIn("native_identifier_synthetic", coverage["blocking_codes"])
+            self.assertTrue(any(item["id_kind"] == "cell_type_id" and item["status"] == "synthetic_declared" for item in coverage["native_identifier_statuses"]))
+            native_domain = next(item for item in report["sources"][0]["native_domains"] if item["domain"] == CHROMATIN_DOMAINS[0])
+            self.assertTrue(any(item["id_kind"] == "unit_id" and item["id"] == "TEST-U-A" and item["status"] == "synthetic_declared" for item in native_domain["native_identifier_statuses"]))
+            self.assertIn("cannot launder unit provenance", json.dumps(native_domain["native_gate_snapshot"]["blocking_reasons"]))
+            self.assertTrue(any(item["empirical_status"] == "synthetic_declared" for item in native_domain["native_evidence_snapshot"]["native_independent_unit_assessments"]))
+            self.assertNotEqual(report["claims"][0]["status"], "eligible_for_scoped_human_review")
+
+    def test_chromatin_ledger_nested_identifier_fuzz_fails_closed_without_output(self):
+        for index, (field, value) in enumerate((("feature_id", []), ("assay_id", None), ("cell_type_id", []), ("domain", []))):
+            document = copy.deepcopy(self.complete_chromatin_document)
+            document["observations"][0][field] = value
+            raw = encode_chromatin_multiomic_empirical(document)
+            with self.subTest(field=field, value=value), tempfile.TemporaryDirectory() as directory:
+                request = self.write_request(directory, [("chromatin-fuzz", raw, SCOPE)], [research([{"domain": CHROMATIN_DOMAINS[0]}])])
+                with self.assertRaises(ValueError):
+                    compose_safety_evidence_ledger(request)
+                target = Path(directory) / "absent" / "ledger.json"
+                with redirect_stdout(io.StringIO()) as stdout, redirect_stderr(io.StringIO()) as stderr, self.assertRaises(SystemExit) as caught:
+                    main(["compose-safety-evidence-ledger", "--request", str(request), "--out", str(target)])
+                self.assertEqual(caught.exception.code, 2)
+                self.assertEqual(stdout.getvalue(), "")
+                self.assertNotIn("Traceback", stderr.getvalue())
+                self.assertFalse(target.exists())
+
     def test_chromatin_duplicate_and_contradictory_sources_never_select_winner(self):
         with tempfile.TemporaryDirectory() as directory:
             request = self.write_request(
@@ -1409,7 +1451,7 @@ class CrossModelSafetyLedgerChecks(unittest.TestCase):
                 self.assertEqual(target.read_bytes(), stdout.getvalue().encode("utf-8"))
                 outputs.append(target.read_bytes())
             self.assertEqual(outputs[0], outputs[1])
-            self.assertEqual(hashlib.sha256(outputs[0]).hexdigest(), "c9bd305af621c8f7411b6fca4a0e264c8c99bc216e6262b3268b361c10debe00")
+            self.assertEqual(hashlib.sha256(outputs[0]).hexdigest(), "69ed6d5f8eb50e6d0641c3f4f6d567fcb983a98d7eace7597c4796166f26b162")
             report = json.loads(outputs[0])
             claims = {claim["claim_kind"]: claim for claim in report["claims"]}
             self.assertEqual(claims["research_evidence_completeness"]["status"], "blocked_synthetic")

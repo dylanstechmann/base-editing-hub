@@ -240,18 +240,42 @@ def measured_document():
         "design": {"mode": "parallel_independent", "description": "TEST-ONLY declared washout and prespecified parallel schedule."},
         "treated_arm_ids": [function_treated], "comparator_arm_ids": [function_comparator],
         "endpoint_id": "TEST-physiology", "endpoint_description": document["evidence_ledger"]["tissue_function"]["endpoint_description"],
-        "endpoint_prespecified": True, "washout_declared": True, "follow_up_duration_time_units": 20,
-        "schedule": {"prespecified": True, "required_times": [10, 20], "final_required_horizon": 20, "description": "TEST-ONLY two-point schedule including the required final horizon."},
+        "endpoint_prespecified": True, "washout_declared": True, "washout_duration_time_units": 5, "follow_up_duration_time_units": 40,
+        "schedule": {"prespecified": True, "required_times": [35, 40], "final_required_horizon": 40, "description": "TEST-ONLY positive-washout schedule with every required time and the final horizon."},
         "rebound_definition": {"prespecified": True, "description": "TEST-ONLY rebound declaration; no biological validation."}, "units": durability_units,
         "limitations": "TEST-ONLY horizon coverage is accounting, never durable function or rejuvenation.",
     }
     for arm_id in (function_treated, function_comparator):
         for unit_index in range(2):
             add_observation(FUNCTION_DOMAIN, "TEST-physiology", "baseline", 0, arm_id, unit_index, assay_by_role["physiology"])
-            add_observation(FUNCTION_DOMAIN, "TEST-physiology", "final", 10, arm_id, unit_index, assay_by_role["physiology"])
-            add_observation(DURABILITY_DOMAIN, "TEST-physiology", "post_withdrawal", 10, arm_id, unit_index, assay_by_role["physiology"])
-            add_observation(DURABILITY_DOMAIN, "TEST-physiology", "post_withdrawal", 20, arm_id, unit_index, assay_by_role["physiology"])
+            add_observation(FUNCTION_DOMAIN, "TEST-physiology", "final", 30, arm_id, unit_index, assay_by_role["physiology"])
+            add_observation(DURABILITY_DOMAIN, "TEST-physiology", "post_withdrawal", 35, arm_id, unit_index, assay_by_role["physiology"])
+            add_observation(DURABILITY_DOMAIN, "TEST-physiology", "post_withdrawal", 40, arm_id, unit_index, assay_by_role["physiology"])
     return document
+
+
+def paired_terminal_document():
+    """Valid paired function/durability fixture used for n and replay tests."""
+    document = measured_document()
+    paired_units = ["TEST-FN-T-A", "TEST-FN-T-B"]
+    comparator = next(arm for arm in document["arms"] if arm["arm_id"] == "TEST-arm-function-matched")
+    for index, pu_id in enumerate(comparator["perturbation_unit_ids"]):
+        perturbation_unit = next(item for item in document["perturbation_units"] if item["perturbation_unit_id"] == pu_id)
+        perturbation_unit["unit_id"] = paired_units[index]
+    for key in ("tissue_function", "post_withdrawal_durability"):
+        entry = document["evidence_ledger"][key]
+        entry["design"]["mode"] = "paired_within_unit"
+        comparator_rows = [row for row in entry["units"] if row["arm_id"] == comparator["arm_id"]]
+        for row, unit_id in zip(comparator_rows, paired_units, strict=True):
+            row["unit_id"] = unit_id
+    return document
+
+
+def not_assessed_pathology():
+    return {
+        "status": "not_assessed", "provenance": provenance(), "direct_empirical": False, "direct_measurement": False,
+        "organs": [{"organ_id": organ, **{outcome: None for outcome in empirical.OUTCOME_NAMES}} for organ in ("TEST-brain", "TEST-liver")],
+    }
 
 
 def reverse_arrays(value):
@@ -301,6 +325,11 @@ class ChromatinMultiomicEmpiricalChecks(unittest.TestCase):
         forged["readiness"]["clinical_ready"] = True
         with self.assertRaisesRegex(ValueError, "native identities"):
             empirical._validate_emitted_report(forged)
+        paired = paired_terminal_document()
+        self.assertEqual(
+            encode_chromatin_multiomic_empirical(assess_chromatin_multiomic_empirical_input(paired)),
+            encode_chromatin_multiomic_empirical(assess_chromatin_multiomic_empirical_input(reverse_arrays(paired))),
+        )
 
     def gate(self, document, domain):
         return assess_chromatin_multiomic_empirical_input(document)["evidence_gates"][domain]
@@ -437,7 +466,7 @@ class ChromatinMultiomicEmpiricalChecks(unittest.TestCase):
                 observation["batch_ids"] = ["TEST-shared-culture", replacement]
         gate = self.gate(document, CHROMATIN_STATE_DOMAIN)
         self.assertFalse(gate["gate_passed_for_research_evidence"])
-        self.assertIn("perfectly confounded treated-versus-comparator sequencing", json.dumps(gate["blocking_reasons"]))
+        self.assertIn("perfectly confounded sequencing", json.dumps(gate["blocking_reasons"]))
 
     def test_synthetic_observation_under_measured_assay_cannot_be_laundered(self):
         document = measured_document()
@@ -458,24 +487,15 @@ class ChromatinMultiomicEmpiricalChecks(unittest.TestCase):
             if assay_kind == "sequence_level_only":
                 assay = next(item for item in document["assays"] if item["assay_id"] == "TEST-assay-chromatin_off_target")
                 assay["kind"] = assay_kind
+                with self.assertRaisesRegex(ValueError, "incompatible with native assay kind"):
+                    assess_chromatin_multiomic_empirical_input(document)
+                continue
             gate = self.gate(document, OFF_TARGET_DOMAIN)
             self.assertFalse(gate["gate_passed_for_research_evidence"])
             self.assertIn("cannot satisfy", json.dumps(gate["blocking_reasons"]))
 
     def test_paired_function_and_durability_units_never_double_n(self):
-        document = measured_document()
-        paired_units = ["TEST-FN-T-A", "TEST-FN-T-B"]
-        comparator = next(arm for arm in document["arms"] if arm["arm_id"] == "TEST-arm-function-matched")
-        for index, pu_id in enumerate(comparator["perturbation_unit_ids"]):
-            perturbation_unit = next(item for item in document["perturbation_units"] if item["perturbation_unit_id"] == pu_id)
-            perturbation_unit["unit_id"] = paired_units[index]
-        for key in ("tissue_function", "post_withdrawal_durability"):
-            entry = document["evidence_ledger"][key]
-            entry["design"]["mode"] = "paired_within_unit"
-            comparator_rows = [row for row in entry["units"] if row["arm_id"] == comparator["arm_id"]]
-            for row, unit_id in zip(comparator_rows, paired_units, strict=True):
-                row["unit_id"] = unit_id
-        report = assess_chromatin_multiomic_empirical_input(document)
+        report = assess_chromatin_multiomic_empirical_input(paired_terminal_document())
         for domain in (FUNCTION_DOMAIN, DURABILITY_DOMAIN):
             self.assertTrue(report["evidence_gates"][domain]["gate_passed_for_research_evidence"], report["evidence_gates"][domain]["blocking_reasons"])
             self.assertEqual(report["domain_summaries"][domain]["initial_denominator"], 2)
@@ -492,10 +512,10 @@ class ChromatinMultiomicEmpiricalChecks(unittest.TestCase):
         document = measured_document()
         for observation in document["observations"]:
             if observation["domain"] == DURABILITY_DOMAIN:
-                observation["time"] = 1 if observation["time"] == 10 else 2
+                observation["time"] = 1 if observation["time"] == 35 else 40
         gate = self.gate(document, DURABILITY_DOMAIN)
         self.assertFalse(gate["gate_passed_for_research_evidence"])
-        self.assertIn("final required horizon", json.dumps(gate["blocking_reasons"]))
+        self.assertIn("prespecified required times", json.dumps(gate["blocking_reasons"]))
 
     def test_attrited_rebound_not_applicable_is_not_unknown(self):
         document = measured_document()
@@ -531,6 +551,253 @@ class ChromatinMultiomicEmpiricalChecks(unittest.TestCase):
         report = assess_chromatin_multiomic_empirical_input(document)
         self.assertIn("final outcomes must be null for excluded", json.dumps(report["evidence_gates"][ONCOGENIC_DOMAIN]["blocking_reasons"]))
         self.assertFalse(report["evidence_gates"][ONCOGENIC_DOMAIN]["gate_passed_for_research_evidence"])
+
+    def test_independent_unit_provenance_propagates_to_every_affected_domain(self):
+        cases = (
+            (CHROMATIN_STATE_DOMAIN, "TEST-U-A"), (OFF_TARGET_DOMAIN, "TEST-U-A"),
+            (TRANSCRIPTION_DOMAIN, "TEST-U-A"), (LINEAGE_DOMAIN, "TEST-U-A"),
+            (ONCOGENIC_DOMAIN, "TEST-ONC-T-A"), (FUNCTION_DOMAIN, "TEST-FN-T-A"),
+            (DURABILITY_DOMAIN, "TEST-FN-T-A"),
+        )
+        for domain, unit_id in cases:
+            for kind in (("synthetic", "derived", "model") if domain == CHROMATIN_STATE_DOMAIN else ("synthetic",)):
+                with self.subTest(domain=domain, kind=kind):
+                    document = measured_document()
+                    unit = next(item for item in document["independent_units"] if item["unit_id"] == unit_id)
+                    unit["provenance"] = provenance(kind)
+                    report = assess_chromatin_multiomic_empirical_input(document)
+                    affected = [domain]
+                    if domain == FUNCTION_DOMAIN:
+                        affected.append(DURABILITY_DOMAIN)
+                    for affected_domain in affected:
+                        gate = report["evidence_gates"][affected_domain]
+                        self.assertFalse(gate["gate_passed_for_research_evidence"])
+                        self.assertEqual(gate["evidence_status"], "synthetic_only" if kind == "synthetic" else "inferred_only")
+                        self.assertIn("independent unit", json.dumps(gate["blocking_reasons"]))
+                        self.assertIn("cannot launder unit provenance", json.dumps(gate["blocking_reasons"]))
+                    assessment = next(item for item in report["independent_unit_assessments"] if item["domain"] == domain and item["unit_id"] == unit_id)
+                    self.assertEqual(assessment["empirical_status"], "synthetic_declared" if kind == "synthetic" else "inferred_only")
+                    self.assertNotEqual(report["research_completeness"]["human_review_status"], "eligible_for_scoped_human_review")
+
+    def test_oncogenic_exact_itt_allocation_non_dosed_and_parallel_requirement(self):
+        document = measured_document()
+        unit_id = "TEST-ONC-T-C"
+        document["independent_units"].append({"unit_id": unit_id, "cell_type_id": "TEST-animal", "provenance": provenance()})
+        treated = next(arm for arm in document["arms"] if arm["arm_id"] == "TEST-arm-onc-treated")
+        perturbation_id = "TEST-ONC-T-C-perturbation"
+        pu_id = "TEST-ONC-T-C-PU"
+        document["perturbations"].append({"perturbation_id": perturbation_id, "description": "TEST-ONLY omitted ITT allocation."})
+        document["perturbation_units"].append({"perturbation_unit_id": pu_id, "unit_id": unit_id, "perturbation_id": perturbation_id, "kind": "longitudinal_series"})
+        treated["perturbation_unit_ids"].append(pu_id)
+        report = assess_chromatin_multiomic_empirical_input(document)
+        summary = report["domain_summaries"][ONCOGENIC_DOMAIN]
+        self.assertEqual(summary["animal_accounting"]["structured_arm_allocation_count"], 5)
+        self.assertEqual(summary["animal_accounting"]["missing_itt_unit_arm_row_count"], 1)
+        self.assertFalse(report["evidence_gates"][ONCOGENIC_DOMAIN]["gate_passed_for_research_evidence"])
+        self.assertIn("exactly equal structured arm allocation", json.dumps(report["evidence_gates"][ONCOGENIC_DOMAIN]["blocking_reasons"]))
+
+        document = measured_document()
+        row = next(item for item in document["evidence_ledger"]["oncogenic_outcomes"]["animals"] if item["arm_id"] == "TEST-arm-onc-treated")
+        row.update(dosed=False, necropsied=False, initial=not_assessed_pathology(), final=not_assessed_pathology())
+        report = assess_chromatin_multiomic_empirical_input(document)
+        self.assertFalse(report["evidence_gates"][ONCOGENIC_DOMAIN]["gate_passed_for_research_evidence"])
+        self.assertIn("final non-excluded required treated/comparator/hazard", json.dumps(report["evidence_gates"][ONCOGENIC_DOMAIN]["blocking_reasons"]))
+        document = measured_document()
+        row = next(item for item in document["evidence_ledger"]["oncogenic_outcomes"]["animals"] if item["arm_id"] == "TEST-arm-onc-treated")
+        row.update(dosed=False, initial=not_assessed_pathology())
+        gate = self.gate(document, ONCOGENIC_DOMAIN)
+        self.assertTrue(gate["gate_passed_for_research_evidence"], gate["blocking_reasons"])
+        document = measured_document()
+        document["evidence_ledger"]["oncogenic_outcomes"]["design"]["mode"] = "paired_within_unit"
+        with self.assertRaisesRegex(ValueError, "must be parallel_independent"):
+            assess_chromatin_multiomic_empirical_input(document)
+
+    def test_valid_oncogenic_exclusion_is_inapplicable_and_denominator_bounded(self):
+        document = measured_document()
+        comparator = next(arm for arm in document["arms"] if arm["arm_id"] == "TEST-arm-onc-hazard")
+        unit_id = "TEST-ONC-C-C"
+        document["independent_units"].append({"unit_id": unit_id, "cell_type_id": "TEST-animal", "provenance": provenance()})
+        perturbation_id = "TEST-ONC-C-C-perturbation"
+        pu_id = "TEST-ONC-C-C-PU"
+        document["perturbations"].append({"perturbation_id": perturbation_id, "description": "TEST-ONLY valid exclusion allocation."})
+        document["perturbation_units"].append({"perturbation_unit_id": pu_id, "unit_id": unit_id, "perturbation_id": perturbation_id, "kind": "longitudinal_series"})
+        comparator["perturbation_unit_ids"].append(pu_id)
+        excluded = copy.deepcopy(next(item for item in document["evidence_ledger"]["oncogenic_outcomes"]["animals"] if item["arm_id"] == comparator["arm_id"]))
+        excluded.update(unit_id=unit_id, surviving=False, early_death=False, necropsied=False, excluded=True, final=not_assessed_pathology())
+        document["evidence_ledger"]["oncogenic_outcomes"]["animals"].append(excluded)
+        report = assess_chromatin_multiomic_empirical_input(document)
+        gate = report["evidence_gates"][ONCOGENIC_DOMAIN]
+        self.assertTrue(gate["gate_passed_for_research_evidence"], gate["blocking_reasons"])
+        self.assertEqual(gate["evidence_status"], "measured_complete_for_research_evidence")
+        self.assertEqual(report["domain_summaries"][ONCOGENIC_DOMAIN]["animal_accounting"]["excluded"], 1)
+        self.assertFalse(report["evidence_gates"][ONCOGENIC_DOMAIN]["blocking_reasons"])
+
+    def test_temporal_required_times_distinct_windows_and_positive_washout(self):
+        document = measured_document()
+        for observation in document["observations"]:
+            if observation["domain"] == DURABILITY_DOMAIN and observation["time"] == 35:
+                observation["time"] = 1
+        gate = self.gate(document, DURABILITY_DOMAIN)
+        self.assertFalse(gate["gate_passed_for_research_evidence"])
+        self.assertIn("prespecified required times", json.dumps(gate["blocking_reasons"]))
+        document = measured_document()
+        for observation in document["observations"]:
+            if observation["domain"] == DURABILITY_DOMAIN and observation["time"] == 35:
+                observation["time"] = 40
+        gate = self.gate(document, DURABILITY_DOMAIN)
+        self.assertFalse(gate["gate_passed_for_research_evidence"])
+        self.assertIn("distinct direct measured timestamps", json.dumps(gate["blocking_reasons"]))
+        for final_time in (10, 999):
+            document = measured_document()
+            for observation in document["observations"]:
+                if observation["domain"] == FUNCTION_DOMAIN and observation["phase"] == "final":
+                    observation["time"] = final_time
+            gate = self.gate(document, FUNCTION_DOMAIN)
+            self.assertFalse(gate["gate_passed_for_research_evidence"])
+            self.assertIn("declared final follow-up horizon", json.dumps(gate["blocking_reasons"]))
+        document = measured_document()
+        for observation in document["observations"]:
+            if observation["domain"] == DURABILITY_DOMAIN and observation["time"] == 35:
+                observation["time"] = 34
+        gate = self.gate(document, DURABILITY_DOMAIN)
+        self.assertFalse(gate["gate_passed_for_research_evidence"])
+        self.assertIn("function-final-plus-washout", json.dumps(gate["blocking_reasons"]))
+
+    def test_qc_requires_permissible_native_assay_kind(self):
+        for assay_kind in ("RNA", "translation_or_protein", "pathology"):
+            document = measured_document()
+            assay_id = f"TEST-unrelated-{assay_kind}"
+            document["assays"].append({
+                "assay_id": assay_id, "kind": assay_kind, "cell_type_id": "TEST-somatic-cell", "provenance": provenance(),
+                "direct_empirical": True, "direct_measurement": True, "description": "TEST-ONLY unrelated QC assay.",
+            })
+            next(item for item in document["qc_records"] if item["kind"] == "TSS_enrichment")["assay_id"] = assay_id
+            with self.subTest(assay_kind=assay_kind), self.assertRaisesRegex(ValueError, "incompatible with native assay kind"):
+                assess_chromatin_multiomic_empirical_input(document)
+        document = measured_document()
+        next(item for item in document["qc_records"] if item["kind"] == "off_target_coverage_qc")["assay_id"] = "TEST-assay-ATAC"
+        with self.assertRaisesRegex(ValueError, "incompatible with native assay kind"):
+            assess_chromatin_multiomic_empirical_input(document)
+        document = measured_document()
+        next(item for item in document["assays"] if item["assay_id"] == "TEST-assay-ATAC")["kind"] = "snATAC"
+        self.assertTrue(self.gate(document, CHROMATIN_STATE_DOMAIN)["gate_passed_for_research_evidence"])
+
+    def test_second_treated_arm_cannot_hide_batch_confounding(self):
+        document = measured_document()
+        source_arm = next(arm for arm in document["arms"] if arm["arm_id"] == "TEST-arm-chromatin_state-treated")
+        arm_id = "TEST-arm-chromatin_state-second-treated"
+        perturbation_id = "TEST-second-treated-perturbation"
+        document["perturbations"].append({"perturbation_id": perturbation_id, "description": "TEST-ONLY second treated arm."})
+        pu_map = {}
+        pu_ids = []
+        for index, unit_id in enumerate(("TEST-U-A", "TEST-U-B")):
+            pu_id = f"TEST-second-treated-PU-{index}"
+            pu_map[index] = pu_id
+            pu_ids.append(pu_id)
+            document["perturbation_units"].append({"perturbation_unit_id": pu_id, "unit_id": unit_id, "perturbation_id": perturbation_id, "kind": "longitudinal_series"})
+        document["arms"].append({"arm_id": arm_id, "role": "treated", "comparator_kind": None, "perturbation_unit_ids": pu_ids, "description": "TEST-ONLY second treated arm with isolated batches."})
+        document["batches"].extend([
+            {"batch_id": "TEST-second-culture", "role": "culture", "description": "TEST-ONLY second-arm culture."},
+            {"batch_id": "TEST-second-seq", "role": "sequencing", "description": "TEST-ONLY second-arm sequencing."},
+        ])
+        for index in range(2):
+            source_pu = source_arm["perturbation_unit_ids"][index]
+            for original in [item for item in document["observations"] if item["arm_id"] == source_arm["arm_id"] and item["perturbation_unit_id"] == source_pu]:
+                observation = copy.deepcopy(original)
+                observation["observation_id"] += "-second-treated"
+                observation["arm_id"] = arm_id
+                observation["perturbation_unit_id"] = pu_map[index]
+                observation["batch_ids"] = ["TEST-second-culture", "TEST-second-seq"]
+                document["observations"].append(observation)
+        document["evidence_ledger"]["chromatin_state"]["treated_arm_ids"].append(arm_id)
+        gate = self.gate(document, CHROMATIN_STATE_DOMAIN)
+        self.assertFalse(gate["gate_passed_for_research_evidence"])
+        self.assertIn(f"{arm_id}", json.dumps(gate["blocking_reasons"]))
+        self.assertIn("perfectly confounded culture", json.dumps(gate["blocking_reasons"]))
+        self.assertIn("perfectly confounded sequencing", json.dumps(gate["blocking_reasons"]))
+
+    def test_durability_outcome_classifications_are_consistent_but_not_efficacy(self):
+        document = measured_document()
+        for row in document["evidence_ledger"]["post_withdrawal_durability"]["units"]:
+            row["nonresponse"] = True
+        report = assess_chromatin_multiomic_empirical_input(document)
+        self.assertTrue(report["evidence_gates"][DURABILITY_DOMAIN]["gate_passed_for_research_evidence"])
+        self.assertEqual(report["domain_summaries"][DURABILITY_DOMAIN]["nonresponse_count"], 4)
+        self.assertFalse(report["readiness"]["durable_tissue_function_established"])
+        document = measured_document()
+        document["evidence_ledger"]["post_withdrawal_durability"]["units"][0].update(nonresponse=True, rebound=True)
+        gate = self.gate(document, DURABILITY_DOMAIN)
+        self.assertFalse(gate["gate_passed_for_research_evidence"])
+        self.assertIn("contradictory nonresponse plus rebound/loss", json.dumps(gate["blocking_reasons"]))
+        document = measured_document()
+        document["evidence_ledger"]["post_withdrawal_durability"]["units"][0]["rebound"] = True
+        report = assess_chromatin_multiomic_empirical_input(document)
+        self.assertTrue(report["evidence_gates"][DURABILITY_DOMAIN]["gate_passed_for_research_evidence"])
+        self.assertEqual(report["domain_summaries"][DURABILITY_DOMAIN]["rebound_count"], 1)
+        self.assertFalse(report["readiness"]["durable_tissue_function_established"])
+
+    def test_off_target_and_transcription_hazard_control_cannot_substitute(self):
+        for domain, key, label in ((OFF_TARGET_DOMAIN, "off_target_chromatin_changes", "mock"), (TRANSCRIPTION_DOMAIN, "transcriptional_translational_effects", "matched")):
+            document = measured_document()
+            arm = next(item for item in document["arms"] if item["arm_id"] == f"TEST-arm-{key}-{label}")
+            arm["comparator_kind"] = "hazard_control"
+            gate = self.gate(document, domain)
+            self.assertFalse(gate["gate_passed_for_research_evidence"])
+            self.assertIn("hazard control cannot substitute", json.dumps(gate["blocking_reasons"]))
+
+    def test_nested_null_identifier_fuzz_native_and_cli_fail_closed(self):
+        mutations = (
+            ("feature_id", []), ("feature_id", None), ("assay_id", []), ("domain", []),
+            ("perturbation_unit_id", []), ("arm_id", None), ("cell_type_id", []), ("link_group_id", []),
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for index, (field, value) in enumerate(mutations):
+                document = measured_document()
+                document["observations"][0][field] = value
+                with self.subTest(field=field, value=value):
+                    with self.assertRaises(ValueError):
+                        assess_chromatin_multiomic_empirical_input(document)
+                    dataset = root / f"fuzz-{index}.json"
+                    target = root / f"fuzz-output-{index}" / "report.json"
+                    dataset.write_bytes(encoded(document))
+                    with redirect_stdout(io.StringIO()) as stdout, redirect_stderr(io.StringIO()) as stderr, self.assertRaises(SystemExit) as caught:
+                        main(["assess-chromatin-evidence", "--dataset", str(dataset), "--out", str(target)])
+                    self.assertEqual(caught.exception.code, 2)
+                    self.assertEqual(stdout.getvalue(), "")
+                    self.assertNotIn("Traceback", stderr.getvalue())
+                    self.assertFalse(target.exists())
+            report = assess_chromatin_multiomic_empirical_input(measured_document())
+            report["observations"][0]["feature_id"] = []
+            with self.assertRaises(ValueError):
+                empirical._validate_emitted_report(report)
+
+    def test_graph_wide_combination_budget_precedes_cartesian_materialization(self):
+        document = synthetic_document()
+        document["independent_units"] = [{"unit_id": "GRAPH-U", "cell_type_id": "GRAPH-CT", "provenance": provenance()}]
+        document["features"] = [item for item in document["features"] if item["role"] == "physiology_endpoint"]
+        feature_ids = []
+        for index in range(511):
+            feature_id = f"GRAPH-feature-{index}"
+            feature_ids.append(feature_id)
+            document["features"].append({"feature_id": feature_id, "domain": OFF_TARGET_DOMAIN, "role": "off_target_locus", "description": "TEST-ONLY graph budget feature."})
+        arm_ids = []
+        for index in range(128):
+            perturbation_id = f"GRAPH-perturbation-{index}"
+            pu_id = f"GRAPH-PU-{index}"
+            arm_id = f"GRAPH-arm-{index}"
+            arm_ids.append(arm_id)
+            document["perturbations"].append({"perturbation_id": perturbation_id, "description": "TEST-ONLY graph budget perturbation."})
+            document["perturbation_units"].append({"perturbation_unit_id": pu_id, "unit_id": "GRAPH-U", "perturbation_id": perturbation_id, "kind": "library"})
+            document["arms"].append({"arm_id": arm_id, "role": "treated", "comparator_kind": None, "perturbation_unit_ids": [pu_id], "description": "TEST-ONLY graph budget arm."})
+        entry = document["evidence_ledger"]["off_target_chromatin_changes"]
+        entry.update(treated_arm_ids=arm_ids, required_feature_ids=feature_ids, required_cell_type_ids=[f"GRAPH-cell-{index}" for index in range(512)])
+        with self.assertRaisesRegex(ValueError, "pre-materialization budget"):
+            assess_chromatin_multiomic_empirical_input(document)
+        with mock.patch.object(empirical, "MAX_REQUIRED_COMBINATIONS_PER_DOMAIN", 1), self.assertRaisesRegex(ValueError, "pre-materialization budget"):
+            assess_chromatin_multiomic_empirical_input(measured_document())
+        with mock.patch.object(empirical, "MAX_BLOCKING_REASONS", 1), self.assertRaisesRegex(ValueError, "blocking-reason budget"):
+            assess_chromatin_multiomic_empirical_input(synthetic_document())
 
     def test_strict_json_depth_size_huge_numbers_and_resource_caps(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -126,6 +126,7 @@
       "endpoint_description": "SYNTHETIC endpoint placeholder; chromatin, clocks, RNA, and surrogates are not this endpoint.",
       "endpoint_prespecified": false,
       "washout_declared": false,
+      "washout_duration_time_units": null,
       "follow_up_duration_time_units": null,
       "schedule": {"prespecified": false, "required_times": [1], "final_required_horizon": 1, "description": "SYNTHETIC placeholder horizon only; no observations."},
       "rebound_definition": {"prespecified": false, "description": "SYNTHETIC unknown rebound definition; no durable-function claim."},

@@ -1270,6 +1270,7 @@ def _adapt_chromatin_multiomic_empirical(source_id: str, document: Mapping[str, 
     features = report["feature_registry"]
     observations = {item["observation_id"]: item for item in report["observations"]}
     assessments = report["observation_assessments"]
+    unit_assessments = report["independent_unit_assessments"]
     units = {item["unit_id"]: item for item in report["independent_units"]}
     perturbation_units = {item["perturbation_unit_id"]: item for item in report["perturbation_units"]}
     arms = {item["arm_id"]: item for item in report["arms"]}
@@ -1294,6 +1295,19 @@ def _adapt_chromatin_multiomic_empirical(source_id: str, document: Mapping[str, 
         cell_type_ids = sorted({units[unit_id]["cell_type_id"] for unit_id in domain_unit_ids} | {item["cell_type_id"] for item in domain_observations})
         id_statuses = []
         covered_status_ids = set()
+        for index, assessment in enumerate(unit_assessments):
+            if assessment["domain"] != domain:
+                continue
+            unit_id = assessment["unit_id"]
+            arm_pu_ids = [pu_id for pu_id in arms[assessment["arm_id"]]["perturbation_unit_ids"] if perturbation_units[pu_id]["unit_id"] == unit_id]
+            identifiers_for_unit = [("unit_id", unit_id), ("cell_type_id", units[unit_id]["cell_type_id"])]
+            identifiers_for_unit.extend(("perturbation_id", perturbation_units[pu_id]["perturbation_id"]) for pu_id in arm_pu_ids)
+            for id_kind, identifier in identifiers_for_unit:
+                id_statuses.append({
+                    "id_kind": id_kind, "id": identifier, "status": assessment["empirical_status"],
+                    "record_kind": assessment["record_kind"], "json_pointer": f"/independent_unit_assessments/{index}/empirical_status",
+                })
+                covered_status_ids.add((id_kind, identifier))
         for index, assessment in enumerate(assessments):
             if assessment["domain"] != domain:
                 continue
@@ -1313,6 +1327,8 @@ def _adapt_chromatin_multiomic_empirical(source_id: str, document: Mapping[str, 
                 covered_status_ids.add((id_kind, identifier))
         if domain == EMPIRICAL_CHROMATIN_ONCOGENIC_DOMAIN:
             for index, animal in enumerate(entry["animals"]):
+                if animal["excluded"] is True:
+                    continue
                 status, record_kind = _chromatin_pathology_status(animal["final"])
                 cell_type_id = units[animal["unit_id"]]["cell_type_id"]
                 animal_pu_ids = [pu_id for pu_id in arms[animal["arm_id"]]["perturbation_unit_ids"] if perturbation_units[pu_id]["unit_id"] == animal["unit_id"]]
@@ -1342,6 +1358,7 @@ def _adapt_chromatin_multiomic_empirical(source_id: str, document: Mapping[str, 
         snapshot = {
             "summary": report["domain_summaries"][domain],
             "native_observation_assessments": [item for item in assessments if item["domain"] == domain],
+            "native_independent_unit_assessments": [item for item in unit_assessments if item["domain"] == domain],
         }
         domains.append(_empirical_domain(domain, report["evidence_gates"][domain], identifiers, id_statuses, snapshot))
     domains.sort(key=lambda item: item["domain"])

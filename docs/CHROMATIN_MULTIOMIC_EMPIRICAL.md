@@ -67,8 +67,11 @@ unknown denominator blocks the affected gate.
 
 Input JSON must be UTF-8 with unique object keys and finite numbers. Duplicate
 keys, NaN, Infinity, overflowed floats, invalid UTF-8, excessive nesting,
-unknown fields, duplicate registry IDs, invalid links, and collection-limit
-violations fail closed. File input is read in bounded chunks.
+unknown fields, duplicate registry IDs, invalid links, nested/list/null
+identifier containers, and collection-limit violations fail closed with
+validation errors rather than uncaught type failures. File input is read in
+bounded chunks. Both native and ledger CLIs return exit 2 without a traceback,
+stdout, or output file for these failures.
 
 ## Independent-unit and design accounting
 
@@ -81,17 +84,22 @@ never increment it. Every domain explicitly declares either:
 - `paired_within_unit`: required arms must share the same declared units, with
   within-unit comparisons counted once rather than doubled.
 
-Complete accounting requires **at least two independent units per required
-treated/comparator arm**, not two pooled across arms. One donor with many
-libraries remains `n=1`; one treated and one comparator unit remains `n=1` in
-each arm. A `declared_matched` text label without structured comparator
-observations cannot pass. Pairing across unrelated donors is not a valid
-multi-omic link.
+Complete accounting requires **at least two measured-provenance independent
+units per required treated/comparator arm**, not two pooled across arms. Every
+contributing unit's own `measured`/`synthetic`/`derived`/`model` provenance is
+propagated into `independent_unit_assessments`, its domain gate, and the native
+ledger. A measured root, assay, or observation cannot launder a nonmeasured
+unit. One donor with many libraries remains `n=1`; one treated and one
+comparator unit remains `n=1` in each arm. A `declared_matched` text label
+without structured comparator observations cannot pass. Pairing across
+unrelated donors is not a valid multi-omic link.
 
-For every molecular domain, all treated/comparator batch roles are inspected
-for perfect arm confounding. A shared or matched culture batch cannot cancel a
-sequencing-batch confound. Missing molecular batch assignments and non-same-
-batch mock/vehicle comparisons remain explicit blockers.
+For every molecular domain, **each treated arm × each required comparator arm ×
+each declared batch role** is inspected independently for perfect confounding.
+A second treated arm cannot hide behind a first arm's shared batches, and a
+matched culture batch cannot cancel a sequencing-batch confound. Missing
+molecular batch assignments and non-same-batch mock/vehicle comparisons remain
+explicit blockers.
 
 ## Provenance and evidence status
 
@@ -100,7 +108,9 @@ provenance and both directness flags. Direct measured status requires measured
 observation provenance, measured assay provenance, and direct empirical/direct
 measurement flags on both. A measured root or assay cannot launder a synthetic,
 derived, model, or non-direct observation. QC and cell-composition handling are
-also directness-checked.
+also directness-checked. Independent-unit provenance is a separate required
+input to direct measured accounting; synthetic, derived, and model units remain
+nonmeasured in every domain and in exact ledger identifier statuses.
 
 Every gate reports one of:
 
@@ -123,12 +133,18 @@ No composite safety or readiness score is computed.
 | Native domain | Required research-accounting coverage |
 | --- | --- |
 | `chromatin_multiomic_empirical.chromatin_state` | Baseline/intervention/post-withdrawal direct measurements for every required feature/cell type/arm/unit; ATAC or snATAC with cell-type-specific TSS enrichment, FRiP, nucleosomal periodicity, and mitochondrial-fraction QC; somatic versus pluripotency enhancers; H3K9me3, H3K27me3, LAD, and LINE-1/ERV roles; same-batch mock/vehicle plus failed-reprogramming or catalytically inactive comparators; direct cell-composition stratification or deconvolution. |
-| `chromatin_multiomic_empirical.off_target_chromatin_changes` | Separate required off-target locus features and baseline/final direct coverage in declared relevant cell types with comparators and off-target QC. On-target and sequence-level-only features cannot satisfy it. Non-detection never yields `off_target_free` or safety. |
-| `chromatin_multiomic_empirical.transcriptional_translational_effects` | Independent RNA and translation_or_protein subgates plus full-domain within-unit multi-omic linkage. Layers must share a perturbation unit or an explicit valid within-independent-unit link. RNA-only cannot satisfy the full domain; unrelated donor matching cannot link layers. |
+| `chromatin_multiomic_empirical.off_target_chromatin_changes` | Separate required off-target locus features and baseline/final direct coverage in declared relevant cell types with mock, vehicle, or matched-control comparators and off-target QC. A hazard-control arm cannot substitute. On-target and sequence-level-only features cannot satisfy it. Non-detection never yields `off_target_free` or safety. |
+| `chromatin_multiomic_empirical.transcriptional_translational_effects` | Independent RNA and translation_or_protein subgates plus full-domain within-unit multi-omic linkage. Layers must share a perturbation unit or an explicit valid within-independent-unit link. RNA-only cannot satisfy the full domain; unrelated donor matching cannot link layers. Only mock, vehicle, or matched-control observations satisfy comparator scope; hazard control cannot substitute. |
 | `chromatin_multiomic_empirical.lineage_specificity` | Baseline/final lineage TF and terminal-effector retention; separate exogenous-vector and endogenous pluripotency markers; off-lineage and dedifferentiated fractions; karyotype/CNV/aneuploidy and TP53/oncogene clonal-selection assessed denominators; matched controls and cell-composition handling. Function never overrides these requirements. |
-| `chromatin_multiomic_empirical.oncogenic_outcomes` | Row-derived ITT cohort conservation; dosed/surviving/early-death/necropsied/excluded consistency; at least two non-excluded treated units with final necropsy; complete direct final blinded multi-organ pathology for every non-excluded dosed required arm unit; early-death retention; positive exposure/follow-up; and scoped comparator/hazard-control declarations. |
-| `chromatin_multiomic_empirical.tissue_function` | A prespecified native tissue-specific physiological endpoint distinct from chromatin, clocks, RNA, and surrogates; nonnull baseline/final native values/times; at least two initially and finally assessed units per required arm; matched comparator observations; disjoint final-assessed/attrited/excluded accounting. |
-| `chromatin_multiomic_empirical.post_withdrawal_durability` | Exact function endpoint identity, declared washout/follow-up, prespecified schedule/horizon, at least two nonnull post-withdrawal measurements per completer, and a direct measured assessment at or through the declared final required horizon. Two early points cannot imply durability. Attrition/exclusion/nonresponse/rebound/loss stay explicit; correctly declared inapplicable outcomes for attrited/excluded units are not mislabeled unknown. |
+| `chromatin_multiomic_empirical.oncogenic_outcomes` | Exact equality between structured `(unit_id, arm_id)` allocation and ITT rows, with mandatory `parallel_independent` disjoint terminal-animal cohorts (paired oncology is intentionally rejected rather than accepted-but-unsatisfiable). Dosed/surviving/early-death/necropsied/excluded consistency; at least two covered units per required arm; complete direct final blinded multi-organ pathology for **every non-excluded required treated/comparator/hazard animal, whether dosed or not**; early-death retention; positive exposure/follow-up; and scoped controls. Properly inapplicable excluded pathology does not block when enough other covered units remain. |
+| `chromatin_multiomic_empirical.tissue_function` | A prespecified native tissue-specific physiological endpoint distinct from chromatin, clocks, RNA, and surrogates; nonnull baseline/final native values/times within exposure/follow-up windows; final coverage exactly at the declared final follow-up horizon; at least two initially and finally assessed measured-provenance units per required arm; matched comparator observations; disjoint final-assessed/attrited/excluded accounting. |
+| `chromatin_multiomic_empirical.post_withdrawal_durability` | Exact function endpoint identity, positive declared washout duration after the function final horizon, follow-up bounds, every prespecified required time, distinct direct measured timestamps, at least two nonnull post-withdrawal measurements per completer, and a direct measured assessment at or through the final required horizon. Early points cannot replace a required time or imply durability. Attrition/exclusion/nonresponse/rebound/loss stay explicit; nonresponse with rebound/loss is contradictory, while valid measured nonresponse or rebound/loss classifications remain research accounting only. Correctly inapplicable attrited/excluded outcomes are not unknown. |
+
+QC kinds are assay-checked before gate evaluation: TSS enrichment, FRiP,
+nucleosomal periodicity, and mitochondrial fraction accept only ATAC or snATAC;
+`off_target_coverage_qc` accepts only `chromatin_off_target`. RNA, protein,
+pathology, sequence-only, and ordinary ATAC records cannot substitute for the
+wrong native QC role.
 
 A requirement gap blocks only its native domain. For example, missing FRiP
 blocks chromatin state, not tissue function; RNA-only blocks the full
@@ -158,15 +174,15 @@ effects or a composite score.
 revalidates it with the private `_build_report`, never the public assessment
 entrypoint. Exact report byte count and SHA-256 pins are mandatory. The adapter
 retains compact domain summaries, native gates, per-ID occurrence statuses,
-and all seven domains. Requirements support exact `feature_ids`,
+independent-unit provenance assessments, and all seven domains. Requirements support exact `feature_ids`,
 `cell_type_ids`, and `perturbation_ids`; genes/proteins are never overloaded
 into `axis_ids`.
 
 The separate committed artifacts are:
 
 - `examples/cross_model_safety_ledger/chromatin_multiomic_empirical.json`
-  (48,296 bytes; SHA-256
-  `4d0a3d20b390104aeeba703711feadc59da118f4f91e9e245e776d3df7d33baf`); and
+  (49,699 bytes; SHA-256
+  `108f9eacf549265d397b01bd831f9b18761bae2712e240443c707f4f99f687ab`); and
 - `examples/cross_model_safety_ledger/request_chromatin_multiomic.json`.
 
 ```sh
@@ -190,8 +206,12 @@ units; 128 arms; 512 features; 256 assays; 256 batches; 8,192 observations;
 256 observations per independent unit; 1,024 QC records; 256 multi-omic links;
 4,096 animal/function/durability rows; and 64,000,000 serialized output bytes.
 Strings, native values, required schedules, requested IDs, and retained gap
-inventories are separately bounded. `resource_usage` records the applicable
-used/limit values; output size is checked during streaming encoding.
+inventories are separately bounded. Before any Cartesian coverage product is
+materialized, the validator enforces at most 100,000 required combinations per
+domain and 200,000 graph-wide. Gate construction stops at 20,000 blocking
+reasons, and graph-wide reason totals are checked again after each domain.
+`resource_usage` records these used/limit values; output size is checked during
+streaming encoding.
 
 ## Verification
 
@@ -204,15 +224,18 @@ PYTHONPATH=src python3 -B -m unittest discover -s tests -v
 python3 -B scripts/verify_hub.py
 ```
 
-Tests include one-donor/many-library and split-arm inflation, parallel overlap,
-paired-cohort `n`, comparator label-only declarations, batch-arm confounding,
-unknown and invalid denominators, missing features/QC/composition, on-target
-and sequence-only substitutions, RNA-only and unlinked layers, synthetic
-observations under measured assays, native report forgery, missing treated
-necropsy, early-death retention, attrition/exclusion overlap, inapplicable
-rebound, early durability points, strict JSON/resource limits, recursive
-reordering, deterministic replay, stdout/file equality, and exclusive
-no-clobber behavior. Wave 17 regression tests additionally prove that mixed
+Tests include per-domain independent-unit provenance propagation and native
+ledger blocking; exact oncogenic ITT allocation, non-dosed final coverage,
+parallel-only validation and valid exclusions; every required durability time,
+distinct timestamps, function follow-up bounds and positive washout; wrong
+RNA/protein/pathology/ATAC QC roles; second-treated-arm batch confounding;
+domain-specific comparator substitution; valid and contradictory nonresponse/
+rebound/loss classifications; nested/list/null identifier fuzz through both
+CLIs; pre-materialization graph budgets; valid paired-cohort replay; one-donor/
+many-library and split-arm inflation; unknown denominators; missing features/
+QC/composition; RNA-only and unlinked layers; synthetic observations under
+measured assays; native report forgery; early-death retention; strict JSON/
+resource limits; stdout/file equality; and exclusive no-clobber behavior. Wave 17 regression tests additionally prove that mixed
 provenance blocks regional sampling and that early clonal durability points do
 not cover the declared horizon while the original pinned reports replay
 byte-for-byte.

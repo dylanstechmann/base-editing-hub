@@ -55,6 +55,9 @@ MAX_MULTIOMIC_LINKS = 256
 MAX_ANIMAL_UNITS = 4096
 MAX_FUNCTION_UNITS = 4096
 MAX_GAPS_RETAINED = 512
+MAX_REQUIRED_COMBINATIONS_PER_DOMAIN = 100_000
+MAX_REQUIRED_COMBINATIONS_TOTAL = 200_000
+MAX_BLOCKING_REASONS = 20_000
 MAX_NATIVE_NUMBER = 1e300
 MAX_COUNT = 1_000_000_000_000_000
 
@@ -95,7 +98,8 @@ LIMITATIONS = (
     "Independent-unit identities, direct measured provenance, source locators, comparators, batch assignments, pairing, blinding, and scope declarations remain unverified.",
     "Native assay values and units are retained without cross-assay normalization, unit conversion, numerical comparison, pooling, averaging, or parameter transfer.",
     "Missing, null, unknown, unevaluable, synthetic, derived, and model records fail closed and are never converted to zero or measured evidence.",
-    "Complete research-accounting gates require direct measured occurrences and at least two independent units per required treated/comparator arm; repeated technical observations never increase n.",
+    "Complete research-accounting gates require direct measured occurrences and at least two measured-provenance independent units per required treated/comparator arm; repeated technical observations never increase n.",
+    "Nonresponse means no initial response, so rebound or loss of that response is contradictory; valid measured nonresponse, rebound, loss, and correctly inapplicable attrited/excluded outcomes remain distinct research classifications, never efficacy claims.",
     "Research completeness enables at most scoped human review and establishes no chromatin fidelity, off-target safety, lineage specificity, oncogenic safety, function restoration, durability, rejuvenation, clinical claim, or intervention authorization.",
 )
 
@@ -125,6 +129,13 @@ FEATURE_ASSAY_KINDS = {
     "karyotype_CNV_aneuploidy": {"clonal_selection"},
     "TP53_oncogene_clonal_selection": {"clonal_selection"},
     "physiology_endpoint": {"physiology"},
+}
+QC_ASSAY_KINDS = {
+    "TSS_enrichment": {"ATAC", "snATAC"},
+    "FRiP": {"ATAC", "snATAC"},
+    "nucleosomal_periodicity": {"ATAC", "snATAC"},
+    "mitochondrial_fraction": {"ATAC", "snATAC"},
+    "off_target_coverage_qc": {"chromatin_off_target"},
 }
 DOMAIN_PHASES = {
     CHROMATIN_STATE_DOMAIN: {"baseline", "intervention", "post_withdrawal"},
@@ -343,6 +354,9 @@ def _validate_registries(document: Mapping[str, Any]) -> dict[str, Any]:
     for index, perturbation_unit in enumerate(_registry(document["perturbation_units"], "perturbation_units", "perturbation_unit_id", MAX_PERTURBATION_UNITS)):
         name = f"perturbation_units[{index}]"
         _keys(perturbation_unit, required={"perturbation_unit_id", "unit_id", "perturbation_id", "kind"}, name=name)
+        _text(perturbation_unit["unit_id"], f"{name}.unit_id")
+        _text(perturbation_unit["perturbation_id"], f"{name}.perturbation_id")
+        _text(perturbation_unit["kind"], f"{name}.kind")
         if perturbation_unit["unit_id"] not in unit_ids or perturbation_unit["perturbation_id"] not in perturbation_ids:
             raise ValueError(f"{name} must link exactly one declared independent unit and perturbation")
         if perturbation_unit["kind"] not in ("aliquot", "library", "construct", "longitudinal_series"):
@@ -355,6 +369,9 @@ def _validate_registries(document: Mapping[str, Any]) -> dict[str, Any]:
     for index, arm in enumerate(_registry(document["arms"], "arms", "arm_id", MAX_ARMS)):
         name = f"arms[{index}]"
         _keys(arm, required={"arm_id", "role", "comparator_kind", "perturbation_unit_ids", "description"}, name=name)
+        _text(arm["role"], f"{name}.role")
+        if arm["comparator_kind"] is not None:
+            _text(arm["comparator_kind"], f"{name}.comparator_kind")
         if arm["role"] not in ("treated", "comparator"):
             raise ValueError(f"{name}.role must be treated or comparator")
         if (arm["role"] == "treated" and arm["comparator_kind"] is not None) or (arm["role"] == "comparator" and arm["comparator_kind"] not in comparator_kinds):
@@ -376,6 +393,8 @@ def _validate_registries(document: Mapping[str, Any]) -> dict[str, Any]:
     for index, feature in enumerate(_registry(document["features"], "features", "feature_id", MAX_FEATURES)):
         name = f"features[{index}]"
         _keys(feature, required={"feature_id", "domain", "role", "description"}, name=name)
+        _text(feature["domain"], f"{name}.domain")
+        _text(feature["role"], f"{name}.role")
         if feature["domain"] not in EMPIRICAL_DOMAINS or feature["role"] not in FEATURE_ASSAY_KINDS:
             raise ValueError(f"{name} has an unsupported domain or feature role")
         if feature["role"] == "physiology_endpoint" and feature["domain"] not in (FUNCTION_DOMAIN, DURABILITY_DOMAIN):
@@ -390,6 +409,7 @@ def _validate_registries(document: Mapping[str, Any]) -> dict[str, Any]:
     for index, assay in enumerate(_registry(document["assays"], "assays", "assay_id", MAX_ASSAYS)):
         name = f"assays[{index}]"
         _keys(assay, required={"assay_id", "kind", "cell_type_id", "provenance", "direct_empirical", "direct_measurement", "description"}, name=name)
+        _text(assay["kind"], f"{name}.kind")
         if assay["kind"] not in {kind for kinds in FEATURE_ASSAY_KINDS.values() for kind in kinds} | {"pathology"}:
             raise ValueError(f"{name}.kind is unsupported")
         assays.append({
@@ -401,6 +421,7 @@ def _validate_registries(document: Mapping[str, Any]) -> dict[str, Any]:
     for index, batch in enumerate(_registry(document["batches"], "batches", "batch_id", MAX_BATCHES)):
         name = f"batches[{index}]"
         _keys(batch, required={"batch_id", "role", "description"}, name=name)
+        _text(batch["role"], f"{name}.role")
         if batch["role"] not in ("culture", "sequencing", "library_preparation", "processing", "nuclei_isolation"):
             raise ValueError(f"{name}.role is unsupported")
         batches.append({
@@ -423,6 +444,8 @@ def _validate_links(value: Any, registries: Mapping[str, Any]) -> list[dict[str,
     for index, link in enumerate(_registry(value, "multiomic_links", "link_group_id", MAX_MULTIOMIC_LINKS)):
         name = f"multiomic_links[{index}]"
         _keys(link, required={"link_group_id", "unit_id", "perturbation_unit_ids", "design"}, name=name)
+        _text(link["unit_id"], f"{name}.unit_id")
+        _text(link["design"], f"{name}.design")
         if link["design"] != "paired_within_independent_unit":
             raise ValueError(f"{name}.design must be paired_within_independent_unit")
         pu_ids = _ids(link["perturbation_unit_ids"], f"{name}.perturbation_unit_ids", maximum=MAX_PERTURBATION_UNITS)
@@ -439,13 +462,17 @@ def _validate_links(value: Any, registries: Mapping[str, Any]) -> list[dict[str,
 def _validate_qc(value: Any, registries: Mapping[str, Any]) -> list[dict[str, Any]]:
     assays = {item["assay_id"]: item for item in registries["assays"]}
     records = []
-    kinds = {"TSS_enrichment", "FRiP", "nucleosomal_periodicity", "mitochondrial_fraction", "off_target_coverage_qc"}
     for index, qc in enumerate(_registry(value, "qc_records", "qc_id", MAX_QC_RECORDS)):
         name = f"qc_records[{index}]"
         required = {"qc_id", "assay_id", "kind", "cell_type_id", "status", "provenance", "direct_empirical", "direct_measurement", "native_value", "native_unit"}
         _keys(qc, required=required, name=name)
-        if qc["assay_id"] not in assays or qc["cell_type_id"] != assays[qc["assay_id"]]["cell_type_id"] or qc["kind"] not in kinds:
+        _text(qc["assay_id"], f"{name}.assay_id")
+        _text(qc["kind"], f"{name}.kind")
+        _text(qc["cell_type_id"], f"{name}.cell_type_id")
+        if qc["assay_id"] not in assays or qc["cell_type_id"] != assays[qc["assay_id"]]["cell_type_id"] or qc["kind"] not in QC_ASSAY_KINDS:
             raise ValueError(f"{name} has an invalid assay, cell type, or QC kind")
+        if assays[qc["assay_id"]]["kind"] not in QC_ASSAY_KINDS[qc["kind"]]:
+            raise ValueError(f"{name}.kind {qc['kind']} is incompatible with native assay kind {assays[qc['assay_id']]['kind']}")
         if qc["status"] not in ("measured", "not_assessed", "unevaluable"):
             raise ValueError(f"{name}.status is unsupported")
         if qc["status"] != "measured" and qc["native_value"] is not None:
@@ -475,7 +502,11 @@ def _validate_observations(value: Any, registries: Mapping[str, Any], links: Seq
     for index, observation in enumerate(_registry(value, "observations", "observation_id", MAX_OBSERVATIONS)):
         name = f"observations[{index}]"
         _keys(observation, required=required_fields, name=name)
-        domain = observation["domain"]
+        domain = _text(observation["domain"], f"{name}.domain")
+        for identifier_field in ("feature_id", "assay_id", "perturbation_unit_id", "arm_id", "cell_type_id", "phase", "status"):
+            _text(observation[identifier_field], f"{name}.{identifier_field}")
+        if observation["link_group_id"] is not None:
+            _text(observation["link_group_id"], f"{name}.link_group_id")
         feature = features.get(observation["feature_id"])
         assay = assays.get(observation["assay_id"])
         pu = pus.get(observation["perturbation_unit_id"])
@@ -585,7 +616,7 @@ def _validate_evidence_ledger(value: Any, registries: Mapping[str, Any]) -> dict
         "lineage_specificity": {"required_feature_ids", "required_cell_type_ids", "cell_composition_handling"},
         "oncogenic_outcomes": {"exposure_duration_time_units", "follow_up_duration_time_units", "pathology", "comparator_scope_description", "hazard_control_description", "animals"},
         "tissue_function": {"endpoint_id", "endpoint_description", "endpoint_prespecified", "exposure_duration_time_units", "follow_up_duration_time_units", "units"},
-        "post_withdrawal_durability": {"endpoint_id", "endpoint_description", "endpoint_prespecified", "washout_declared", "follow_up_duration_time_units", "schedule", "rebound_definition", "units"},
+        "post_withdrawal_durability": {"endpoint_id", "endpoint_description", "endpoint_prespecified", "washout_declared", "washout_duration_time_units", "follow_up_duration_time_units", "schedule", "rebound_definition", "units"},
     }
     for key in sorted(expected):
         name = f"evidence_ledger.{key}"
@@ -616,6 +647,8 @@ def _validate_evidence_ledger(value: Any, registries: Mapping[str, Any]) -> dict
                     raise ValueError(f"{name}.{field} contains an invalid feature role")
             normalized["required_cell_type_ids"] = _ids(entry["required_cell_type_ids"], f"{name}.required_cell_type_ids")
         elif key == "oncogenic_outcomes":
+            if normalized["design"]["mode"] != "parallel_independent":
+                raise ValueError(f"{name}.design.mode must be parallel_independent because terminal animal cohorts require explicit disjoint treated/comparator allocation")
             normalized["exposure_duration_time_units"] = _number(entry["exposure_duration_time_units"], f"{name}.exposure_duration_time_units", nullable=True)
             normalized["follow_up_duration_time_units"] = _number(entry["follow_up_duration_time_units"], f"{name}.follow_up_duration_time_units", nullable=True)
             pathology = _mapping(entry["pathology"], f"{name}.pathology")
@@ -638,14 +671,15 @@ def _validate_evidence_ledger(value: Any, registries: Mapping[str, Any]) -> dict
                 row = _mapping(animal, row_name)
                 _keys(row, required={"unit_id", "arm_id", "dosed", "surviving", "early_death", "necropsied", "excluded", "initial", "final"}, name=row_name)
                 unit_id = _text(row["unit_id"], f"{row_name}.unit_id")
+                arm_id = _text(row["arm_id"], f"{row_name}.arm_id")
                 if unit_id in seen:
                     raise ValueError(f"duplicate oncogenic unit_id: {unit_id}")
                 seen.add(unit_id)
-                arm = arms.get(row["arm_id"])
+                arm = arms.get(arm_id)
                 arm_unit_ids = set() if arm is None else {pus_by_id[pu_id]["unit_id"] for pu_id in arm["perturbation_unit_ids"]}
                 if arm is None or unit_id not in arm_unit_ids:
                     raise ValueError(f"{row_name} unit/arm linkage is invalid")
-                record = {"unit_id": unit_id, "arm_id": row["arm_id"]}
+                record = {"unit_id": unit_id, "arm_id": arm_id}
                 for field in ("dosed", "surviving", "early_death", "necropsied", "excluded"):
                     record[field] = _nullable_boolean(row[field], f"{row_name}.{field}")
                 record["initial"] = _pathology_record(row["initial"], f"{row_name}.initial")
@@ -684,7 +718,7 @@ def _validate_evidence_ledger(value: Any, registries: Mapping[str, Any]) -> dict
                     "attrited": _nullable_boolean(row["attrited"], f"{row_name}.attrited"),
                     "excluded": _nullable_boolean(row["excluded"], f"{row_name}.excluded"),
                 })
-            rows.sort(key=lambda item: item["unit_id"])
+            rows.sort(key=lambda item: (item["unit_id"], item["arm_id"]))
             normalized["units"] = rows
         else:
             normalized.update({
@@ -692,6 +726,7 @@ def _validate_evidence_ledger(value: Any, registries: Mapping[str, Any]) -> dict
                 "endpoint_description": _text(entry["endpoint_description"], f"{name}.endpoint_description", maximum=4000),
                 "endpoint_prespecified": _boolean(entry["endpoint_prespecified"], f"{name}.endpoint_prespecified"),
                 "washout_declared": _boolean(entry["washout_declared"], f"{name}.washout_declared"),
+                "washout_duration_time_units": _number(entry["washout_duration_time_units"], f"{name}.washout_duration_time_units", nullable=True),
                 "follow_up_duration_time_units": _number(entry["follow_up_duration_time_units"], f"{name}.follow_up_duration_time_units", nullable=True),
             })
             schedule = _mapping(entry["schedule"], f"{name}.schedule")
@@ -729,7 +764,7 @@ def _validate_evidence_ledger(value: Any, registries: Mapping[str, Any]) -> dict
                 for field in fields - {"unit_id", "arm_id"}:
                     record[field] = _nullable_boolean(row[field], f"{row_name}.{field}")
                 rows.append(record)
-            rows.sort(key=lambda item: item["unit_id"])
+            rows.sort(key=lambda item: (item["unit_id"], item["arm_id"]))
             normalized["units"] = rows
         ledger[key] = normalized
     return ledger
@@ -777,6 +812,12 @@ def _base_gate_state(entry: Mapping[str, Any], label: str, root_kind: str) -> tu
 def _make_gate(domain: str, entry: Mapping[str, Any], label: str, root_kind: str, reasons: list[str], occurrence_statuses: Sequence[str], **extra: Any) -> dict[str, Any]:
     base_reasons, status = _base_gate_state(entry, label, root_kind)
     reasons = list(dict.fromkeys(base_reasons + reasons))
+    if not reasons and not occurrence_statuses:
+        reasons.append(f"{label} has no direct measured required occurrences.")
+    if not reasons and any(item != "measured_declared" for item in occurrence_statuses):
+        reasons.append(f"{label} contains nonmeasured required occurrences; every contributing occurrence must be direct measured.")
+    if len(reasons) > MAX_BLOCKING_REASONS:
+        raise ValueError(f"{label} exceeds the graph-wide blocking-reason budget of {MAX_BLOCKING_REASONS}")
     if status is None:
         if any(item == "synthetic_declared" for item in occurrence_statuses):
             status = "synthetic_only"
@@ -803,6 +844,29 @@ def _arm_maps(registries: Mapping[str, Any]) -> tuple[dict[str, Mapping[str, Any
         for arm in registries["arms"]
     }
     return arms, arm_units
+
+
+def _unit_provenance_accounting(domain: str, entry: Mapping[str, Any], registries: Mapping[str, Any]) -> dict[str, Any]:
+    """Propagate each contributing biological unit's provenance into its native domain."""
+    units = {item["unit_id"]: item for item in registries["independent_units"]}
+    _, arm_units = _arm_maps(registries)
+    reasons = []
+    statuses = []
+    assessments = []
+    for arm_id in sorted(entry["treated_arm_ids"] + entry["comparator_arm_ids"]):
+        measured_units = set()
+        for unit_id in sorted(arm_units[arm_id]):
+            kind = units[unit_id]["provenance"]["record_kind"]
+            status = "measured_declared" if kind == "measured" else "synthetic_declared" if kind == "synthetic" else "inferred_only"
+            statuses.append(status)
+            assessments.append({"domain": domain, "unit_id": unit_id, "arm_id": arm_id, "empirical_status": status, "record_kind": kind})
+            if kind == "measured":
+                measured_units.add(unit_id)
+            else:
+                reasons.append(f"{domain} independent unit {unit_id} in arm {arm_id} has {kind} provenance; contributing units must be measured and observation-direct.")
+        if len(measured_units) < 2:
+            reasons.append(f"{domain} arm {arm_id} has fewer than two measured-provenance independent units; observations cannot launder unit provenance.")
+    return {"reasons": reasons, "statuses": statuses, "assessments": assessments}
 
 
 def _design_reasons(entry: Mapping[str, Any], arms: Mapping[str, Any], arm_units: Mapping[str, set[str]], label: str) -> list[str]:
@@ -870,6 +934,8 @@ def _coverage(
                             "reason": "missing_or_nonmeasured_required_occurrence",
                         })
                         reasons.append(f"{domain} requires direct measured {phase} coverage for feature {feature_id}, cell type {cell_type_id}, arm {arm_id}, and every required independent unit.")
+                        if len(reasons) > MAX_BLOCKING_REASONS:
+                            raise ValueError(f"{domain} exceeds the graph-wide blocking-reason budget of {MAX_BLOCKING_REASONS}")
                     else:
                         counts["complete_combinations"] += 1
     return reasons, gaps, counts
@@ -882,26 +948,28 @@ def _batch_reasons(domain: str, observations: Sequence[Mapping[str, Any]], asses
     batches = {item["batch_id"]: item for item in registries["batches"]}
     arms = {item["arm_id"]: item for item in registries["arms"]}
     records = [item for item in observations if item["domain"] == domain and assessments[item["observation_id"]] == "measured_declared"]
-    roles = sorted({batches[batch_id]["role"] for item in records for batch_id in item["batch_ids"]})
     for role in ("culture", "sequencing"):
         missing = [item["observation_id"] for item in records if not any(batches[batch_id]["role"] == role for batch_id in item["batch_ids"])]
         if missing:
             reasons.append(f"{domain} lacks declared {role} batch assignments on direct molecular observations: {', '.join(sorted(missing))}.")
-    for role in roles:
-        treated_batches = {batch_id for item in records if arms[item["arm_id"]]["role"] == "treated" for batch_id in item["batch_ids"] if batches[batch_id]["role"] == role}
-        comparator_batches = {batch_id for item in records if arms[item["arm_id"]]["role"] == "comparator" for batch_id in item["batch_ids"] if batches[batch_id]["role"] == role}
-        if treated_batches and comparator_batches and treated_batches.isdisjoint(comparator_batches):
-            reasons.append(f"{domain} has perfectly confounded treated-versus-comparator {role} batches; matched culture batch cannot cancel another batch role.")
-    treated = [item for item in records if arms[item["arm_id"]]["role"] == "treated"]
-    for comparator_id in entry["comparator_arm_ids"]:
-        if arms[comparator_id]["comparator_kind"] not in ("mock", "vehicle"):
-            continue
-        comparators = [item for item in records if item["arm_id"] == comparator_id]
-        for role in ("culture", "sequencing"):
-            left = {batch_id for item in treated for batch_id in item["batch_ids"] if batches[batch_id]["role"] == role}
-            right = {batch_id for item in comparators for batch_id in item["batch_ids"] if batches[batch_id]["role"] == role}
-            if not left & right:
-                reasons.append(f"{domain} mock/vehicle comparator {comparator_id} is not same-{role}-batch matched to treated observations.")
+    # Never aggregate away a confounded treated arm behind another treated arm
+    # that happens to share batches with a comparator.
+    for treated_id in sorted(entry["treated_arm_ids"]):
+        treated = [item for item in records if item["arm_id"] == treated_id]
+        for comparator_id in sorted(entry["comparator_arm_ids"]):
+            comparators = [item for item in records if item["arm_id"] == comparator_id]
+            roles = sorted({batches[batch_id]["role"] for item in treated + comparators for batch_id in item["batch_ids"]})
+            for role in roles:
+                left = {batch_id for item in treated for batch_id in item["batch_ids"] if batches[batch_id]["role"] == role}
+                right = {batch_id for item in comparators for batch_id in item["batch_ids"] if batches[batch_id]["role"] == role}
+                if left and right and left.isdisjoint(right):
+                    reasons.append(f"{domain} treated arm {treated_id} versus comparator arm {comparator_id} has perfectly confounded {role} batches; another treated arm or matched culture batch cannot cancel this role.")
+            if arms[comparator_id]["comparator_kind"] in ("mock", "vehicle"):
+                for role in ("culture", "sequencing"):
+                    left = {batch_id for item in treated for batch_id in item["batch_ids"] if batches[batch_id]["role"] == role}
+                    right = {batch_id for item in comparators for batch_id in item["batch_ids"] if batches[batch_id]["role"] == role}
+                    if not left & right:
+                        reasons.append(f"{domain} mock/vehicle comparator {comparator_id} is not same-{role}-batch matched to treated arm {treated_id}.")
     return reasons
 
 
@@ -939,6 +1007,7 @@ def _feature_role_reasons(domain: str, required_ids: Sequence[str], features: Ma
 
 def _summary_base(domain: str, observations: Sequence[Mapping[str, Any]], assessments: Mapping[str, str], registries: Mapping[str, Any], entry: Mapping[str, Any], gaps: Sequence[Mapping[str, Any]], counts: Mapping[str, int]) -> dict[str, Any]:
     _, arm_units = _arm_maps(registries)
+    unit_kinds = {item["unit_id"]: item["provenance"]["record_kind"] for item in registries["independent_units"]}
     arm_ids = sorted(entry["treated_arm_ids"] + entry["comparator_arm_ids"])
     domain_observations = [item for item in observations if item["domain"] == domain]
     status_counts = {status: sum(assessments[item["observation_id"]] == status for item in domain_observations) for status in ("measured_declared", "synthetic_declared", "inferred_only", "not_assessed", "unevaluable", "insufficient")}
@@ -946,7 +1015,7 @@ def _summary_base(domain: str, observations: Sequence[Mapping[str, Any]], assess
         "domain": domain,
         "independent_unit_count": len(set().union(*(arm_units[arm_id] for arm_id in arm_ids))) if arm_ids else 0,
         "arm_accounting": [
-            {"arm_id": arm_id, "independent_unit_count": len(arm_units[arm_id]), "perturbation_unit_count": len(next(item for item in registries["arms"] if item["arm_id"] == arm_id)["perturbation_unit_ids"])}
+            {"arm_id": arm_id, "independent_unit_count": len(arm_units[arm_id]), "measured_independent_unit_count": sum(unit_kinds[unit_id] == "measured" for unit_id in arm_units[arm_id]), "perturbation_unit_count": len(next(item for item in registries["arms"] if item["arm_id"] == arm_id)["perturbation_unit_ids"])}
             for arm_id in arm_ids
         ],
         "observation_count": len(domain_observations),
@@ -957,11 +1026,12 @@ def _summary_base(domain: str, observations: Sequence[Mapping[str, Any]], assess
     }
 
 
-def _molecular_gate(domain: str, ledger_key: str, root_kind: str, document: Mapping[str, Any], registries: Mapping[str, Any], observations: Sequence[Mapping[str, Any]], assessments: Mapping[str, str], qc_records: Sequence[Mapping[str, Any]]) -> tuple[dict[str, Any], dict[str, Any]]:
+def _molecular_gate(domain: str, ledger_key: str, root_kind: str, document: Mapping[str, Any], registries: Mapping[str, Any], observations: Sequence[Mapping[str, Any]], assessments: Mapping[str, str], qc_records: Sequence[Mapping[str, Any]], unit_accounting: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
     entry = document["evidence_ledger"][ledger_key]
     features = {item["feature_id"]: item for item in registries["features"]}
     assays = {item["assay_id"]: item for item in registries["assays"]}
     reasons = _design_reasons(entry, *_arm_maps(registries), domain)
+    reasons.extend(unit_accounting["reasons"])
     if domain == TRANSCRIPTION_DOMAIN:
         rna_ids = entry["required_rna_feature_ids"]
         protein_ids = entry["required_translation_or_protein_feature_ids"]
@@ -982,6 +1052,7 @@ def _molecular_gate(domain: str, ledger_key: str, root_kind: str, document: Mapp
     reasons.extend(coverage_reasons)
     domain_observations = [item for item in observations if item["domain"] == domain]
     occurrence_statuses = [assessments[item["observation_id"]] for item in domain_observations]
+    occurrence_statuses.extend(unit_accounting["statuses"])
     for item in domain_observations:
         status = assessments[item["observation_id"]]
         if status != "measured_declared":
@@ -1004,6 +1075,8 @@ def _molecular_gate(domain: str, ledger_key: str, root_kind: str, document: Mapp
         if not comparator_kinds & {"failed_reprogramming", "catalytically_inactive"}:
             reasons.append(f"{domain} lacks failed-reprogramming or catalytically inactive comparator coverage.")
     elif domain == OFF_TARGET_DOMAIN:
+        if entry["status"] == "sufficient_for_research_evidence" and any(item["arm_id"] in entry["comparator_arm_ids"] and item["comparator_kind"] not in ("mock", "vehicle", "matched_control") for item in registries["arms"]):
+            reasons.append(f"{domain} requires mock, vehicle, or matched-control comparator observations; hazard control cannot substitute.")
         if any(features[feature_id]["role"] != "off_target_locus" for feature_id in feature_ids):
             reasons.append(f"{domain} on-target or sequence-level-only features cannot satisfy the separate off-target locus registry requirement.")
         reasons.extend(_feature_role_reasons(domain, feature_ids, features, {"off_target_locus"}))
@@ -1019,6 +1092,8 @@ def _molecular_gate(domain: str, ledger_key: str, root_kind: str, document: Mapp
         occurrence_statuses.append(composition_status)
     subgates = {}
     if domain == TRANSCRIPTION_DOMAIN:
+        if entry["status"] == "sufficient_for_research_evidence" and any(item["arm_id"] in entry["comparator_arm_ids"] and item["comparator_kind"] not in ("mock", "vehicle", "matched_control") for item in registries["arms"]):
+            reasons.append(f"{domain} requires mock, vehicle, or matched-control comparator observations; hazard control cannot substitute.")
         layers = {"rna": ("RNA", rna_ids), "translation_or_protein": ("translation_or_protein", protein_ids)}
         by_pu: dict[tuple[str, str, str], set[str]] = {}
         by_group: dict[tuple[str, str, str], set[str]] = {}
@@ -1042,6 +1117,7 @@ def _molecular_gate(domain: str, ledger_key: str, root_kind: str, document: Mapp
             sub_coverage_reasons, sub_gaps, sub_counts = _coverage(domain, entry, observations, assessments, registries, ids, cell_type_ids, phases)
             sub_reasons.extend(sub_coverage_reasons)
             sub_statuses = [assessments[item["observation_id"]] for item in domain_observations if item["feature_id"] in ids]
+            sub_statuses.extend(unit_accounting["statuses"])
             subgates[subgate_name] = {
                 "gate": _make_gate(domain, entry, f"{domain}.{subgate_name}", root_kind, sub_reasons, sub_statuses),
                 **_gap_payload(sub_gaps), "required_combination_count": sub_counts["required_combinations"],
@@ -1053,21 +1129,33 @@ def _molecular_gate(domain: str, ledger_key: str, root_kind: str, document: Mapp
     return gate, summary
 
 
-def _pathology_accounting(entry: Mapping[str, Any], registries: Mapping[str, Any], root_kind: str) -> tuple[dict[str, Any], dict[str, Any], list[str]]:
+def _pathology_accounting(entry: Mapping[str, Any], registries: Mapping[str, Any], root_kind: str, unit_accounting: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, Any], list[str]]:
     domain = ONCOGENIC_DOMAIN
     reasons = _design_reasons(entry, *_arm_maps(registries), domain)
+    reasons.extend(unit_accounting["reasons"])
     animals = entry["animals"]
+    _, arm_units = _arm_maps(registries)
+    required_pairs = {(unit_id, arm_id) for arm_id in entry["treated_arm_ids"] + entry["comparator_arm_ids"] for unit_id in arm_units[arm_id]}
+    row_pairs = {(row["unit_id"], row["arm_id"]) for row in animals}
+    missing_pairs = sorted(required_pairs - row_pairs)
+    unexpected_pairs = sorted(row_pairs - required_pairs)
+    if missing_pairs or unexpected_pairs:
+        reasons.append("Oncogenic ITT (unit_id, arm_id) rows must exactly equal structured arm allocation; omitted or substituted rows cannot be replaced by another animal.")
     accounting = {field: sum(row[field] is True for row in animals) for field in ("dosed", "surviving", "early_death", "necropsied", "excluded")}
     accounting.update({
-        "enrolled": len(animals), "early_deaths": sum(row["early_death"] is True for row in animals),
+        "enrolled": len(animals), "structured_arm_allocation_count": len(required_pairs),
+        "missing_itt_unit_arm_row_count": len(missing_pairs), "unexpected_itt_unit_arm_row_count": len(unexpected_pairs),
+        "early_deaths": sum(row["early_death"] is True for row in animals),
         "non_excluded_dosed": sum(row["dosed"] is True and row["excluded"] is False for row in animals),
         "non_excluded_dosed_and_necropsied": sum(row["dosed"] is True and row["excluded"] is False and row["necropsied"] is True for row in animals),
+        "non_excluded_and_necropsied": sum(row["excluded"] is False and row["necropsied"] is True for row in animals),
         "unclassified_terminal_disposition_unit_count": sum(not any(row[field] is True for field in ("surviving", "early_death", "excluded")) for row in animals),
         "unknown_disposition_unit_count": sum(any(row[field] is None for field in ("dosed", "surviving", "early_death", "necropsied", "excluded")) for row in animals),
     })
     required_organs = set(entry["pathology"]["required_organ_ids"])
-    occurrence_statuses = []
+    occurrence_statuses = list(unit_accounting["statuses"])
     gaps = []
+    final_coverage_by_arm = {arm_id: set() for arm_id in entry["treated_arm_ids"] + entry["comparator_arm_ids"]}
     for row in animals:
         terminal_count = sum(row[field] is True for field in ("surviving", "early_death", "excluded"))
         if terminal_count != 1:
@@ -1083,24 +1171,29 @@ def _pathology_accounting(entry: Mapping[str, Any], registries: Mapping[str, Any
         for period in ("initial", "final"):
             record = row[period]
             status = _occurrence_status(record)
-            occurrence_statuses.append(status)
+            applicable = row["dosed"] is True if period == "initial" else row["excluded"] is False
+            if applicable:
+                occurrence_statuses.append(status)
             by_organ = {organ["organ_id"]: organ for organ in record["organs"]}
             missing_organs = sorted(required_organs - by_organ.keys())
             unknown = []
             for organ_id in sorted(required_organs & by_organ.keys()):
                 unknown.extend(f"{organ_id}.{outcome}" for outcome in OUTCOME_NAMES if by_organ[organ_id][outcome] is None)
-            eligible = row["dosed"] is True if period == "initial" else row["dosed"] is True and row["excluded"] is False
-            if eligible and (status != "measured_declared" or missing_organs or unknown or (period == "final" and row["necropsied"] is not True)):
+            complete = status == "measured_declared" and not missing_organs and not unknown
+            if period == "final" and applicable and complete and row["necropsied"] is True:
+                final_coverage_by_arm[row["arm_id"]].add(row["unit_id"])
+            if applicable and (not complete or (period == "final" and row["necropsied"] is not True)):
                 gaps.append({"unit_id": row["unit_id"], "period": period, "missing_organ_ids": missing_organs, "unknown_outcomes": unknown, "status": status})
-                reasons.append(f"Oncogenic unit {row['unit_id']} lacks complete direct measured {period} blinded multi-organ pathology.")
+                scope = "initial dosed" if period == "initial" else "final non-excluded required treated/comparator/hazard"
+                reasons.append(f"Oncogenic unit {row['unit_id']} lacks complete direct measured {scope} blinded multi-organ pathology.")
         if row["early_death"] is True and row["necropsied"] is not True:
             reasons.append(f"Early-death oncogenic unit {row['unit_id']} was not retained for necropsy/pathology.")
     if not animals:
         reasons.append("Oncogenic evidence requires row-derived ITT animal cohort accounting.")
     if not entry["exposure_duration_time_units"] or not entry["follow_up_duration_time_units"]:
         reasons.append("Oncogenic evidence requires positive exposure and follow-up durations.")
-    if accounting["non_excluded_dosed_and_necropsied"] != accounting["non_excluded_dosed"]:
-        reasons.append("Every non-excluded dosed treated/comparator animal requires final necropsy and pathology coverage.")
+    if accounting["non_excluded_and_necropsied"] != sum(row["excluded"] is False for row in animals):
+        reasons.append("Every non-excluded required treated/comparator/hazard animal, dosed or not, requires final necropsy and pathology coverage.")
     if accounting["enrolled"] != accounting["surviving"] + accounting["early_deaths"] + accounting["excluded"]:
         reasons.append("Enrolled units do not equal surviving plus early-death plus excluded units.")
     if accounting["unknown_disposition_unit_count"]:
@@ -1110,28 +1203,35 @@ def _pathology_accounting(entry: Mapping[str, Any], registries: Mapping[str, Any
     comparator_kinds = {item["comparator_kind"] for item in registries["arms"] if item["arm_id"] in entry["comparator_arm_ids"]}
     if not comparator_kinds & {"matched_control", "hazard_control"}:
         reasons.append("Oncogenic evidence lacks scoped matched-comparator or hazard-control arms.")
-    _, arm_units = _arm_maps(registries)
+    for arm_id, covered_units in final_coverage_by_arm.items():
+        if len(covered_units) < 2:
+            reasons.append(f"Oncogenic required arm {arm_id} has fewer than two non-excluded independent units with complete final blinded multi-organ pathology.")
     treated_units = set().union(*(arm_units[arm_id] for arm_id in entry["treated_arm_ids"])) if entry["treated_arm_ids"] else set()
-    treated_final = {row["unit_id"] for row in animals if row["unit_id"] in treated_units and row["dosed"] is True and row["excluded"] is False and row["necropsied"] is True}
+    treated_final = {row["unit_id"] for row in animals if row["unit_id"] in treated_units and row["excluded"] is False and row["necropsied"] is True}
     if len(treated_final) < 2:
         reasons.append("Fewer than two non-excluded treated independent units have final necropsy coverage.")
     summary = {
-        "animal_accounting": accounting, "initial_denominator": accounting["dosed"], "final_denominator": accounting["necropsied"],
+        "animal_accounting": accounting, "initial_denominator": accounting["dosed"], "final_denominator": accounting["non_excluded_and_necropsied"],
         "final_dosed_denominator": accounting["non_excluded_dosed_and_necropsied"], "treated_final_necropsied_unit_count": len(treated_final),
+        "final_coverage_by_arm": {arm_id: len(covered_units) for arm_id, covered_units in sorted(final_coverage_by_arm.items())},
+        "missing_itt_unit_arm_rows": [{"unit_id": unit_id, "arm_id": arm_id} for unit_id, arm_id in missing_pairs],
+        "unexpected_itt_unit_arm_rows": [{"unit_id": unit_id, "arm_id": arm_id} for unit_id, arm_id in unexpected_pairs],
         **_gap_payload(gaps),
     }
     gate = _make_gate(domain, entry, domain, root_kind, reasons, occurrence_statuses)
     return gate, summary, occurrence_statuses
 
 
-def _function_and_durability(root_kind: str, registries: Mapping[str, Any], observations: Sequence[Mapping[str, Any]], assessments: Mapping[str, str], function: Mapping[str, Any], durability: Mapping[str, Any]) -> dict[str, tuple[dict[str, Any], dict[str, Any], list[str]]]:
+def _function_and_durability(root_kind: str, registries: Mapping[str, Any], observations: Sequence[Mapping[str, Any]], assessments: Mapping[str, str], function: Mapping[str, Any], durability: Mapping[str, Any], unit_accounting_by_domain: Mapping[str, Mapping[str, Any]]) -> dict[str, tuple[dict[str, Any], dict[str, Any], list[str]]]:
     results = {}
     arms, arm_units = _arm_maps(registries)
     del arms
     for domain, entry in ((FUNCTION_DOMAIN, function), (DURABILITY_DOMAIN, durability)):
         reasons = _design_reasons(entry, *_arm_maps(registries), domain)
+        reasons.extend(unit_accounting_by_domain[domain]["reasons"])
         domain_observations = [item for item in observations if item["domain"] == domain]
         statuses = [assessments[item["observation_id"]] for item in domain_observations]
+        statuses.extend(unit_accounting_by_domain[domain]["statuses"])
         for item in domain_observations:
             if assessments[item["observation_id"]] != "measured_declared":
                 reasons.append(f"{domain} observation {item['observation_id']} is not direct measured native physiology.")
@@ -1148,13 +1248,29 @@ def _function_and_durability(root_kind: str, registries: Mapping[str, Any], obse
         if not entry["endpoint_prespecified"]:
             reasons.append(f"{domain} physiological endpoint is not prespecified.")
         if domain == FUNCTION_DOMAIN:
-            if not entry["exposure_duration_time_units"] or not entry["follow_up_duration_time_units"]:
+            exposure = entry["exposure_duration_time_units"]
+            follow_up = entry["follow_up_duration_time_units"]
+            if not exposure or not follow_up:
                 reasons.append("Tissue function requires positive exposure and follow-up durations.")
+            if exposure is not None and follow_up is not None and exposure > follow_up:
+                reasons.append("Tissue-function exposure duration cannot exceed the declared final follow-up horizon.")
+            for item in domain_observations:
+                if follow_up is not None and item["time"] > follow_up:
+                    reasons.append(f"Tissue-function observation {item['observation_id']} exceeds the declared follow-up window.")
+                if item["phase"] == "final" and item["time"] != follow_up:
+                    reasons.append(f"Tissue-function final observation {item['observation_id']} must occur at the declared final follow-up horizon, not merely at an arbitrary time.")
+                if exposure is not None and item["phase"] == "final" and item["time"] < exposure:
+                    reasons.append(f"Tissue-function final observation {item['observation_id']} precedes the declared exposure duration.")
         else:
             if entry["endpoint_id"] != function["endpoint_id"] or entry["endpoint_description"] != function["endpoint_description"]:
                 reasons.append("Durability endpoint identity/description does not exactly match tissue function.")
-            if not entry["washout_declared"] or not entry["follow_up_duration_time_units"]:
-                reasons.append("Durability requires declared washout and positive follow-up duration.")
+            if not entry["washout_declared"] or not entry["washout_duration_time_units"] or not entry["follow_up_duration_time_units"]:
+                reasons.append("Durability requires declared washout, a positive washout duration, and positive follow-up duration.")
+            washout_end = None
+            if function["follow_up_duration_time_units"] is not None and entry["washout_duration_time_units"] is not None:
+                washout_end = function["follow_up_duration_time_units"] + entry["washout_duration_time_units"]
+                if entry["follow_up_duration_time_units"] is not None and entry["follow_up_duration_time_units"] < washout_end:
+                    reasons.append("Durability follow-up must extend beyond the function final horizon plus positive washout duration.")
             schedule = entry["schedule"]
             if not schedule["prespecified"] or not entry["rebound_definition"]["prespecified"] or not schedule["required_times"]:
                 reasons.append("Durability schedule, horizon, and rebound definition must be prespecified.")
@@ -1164,6 +1280,8 @@ def _function_and_durability(root_kind: str, registries: Mapping[str, Any], obse
                 reasons.append("The final required horizon exceeds declared follow-up.")
             if entry["follow_up_duration_time_units"] is not None and any(time > entry["follow_up_duration_time_units"] for time in schedule["required_times"]):
                 reasons.append("One or more prespecified durability schedule times exceed declared follow-up.")
+            if washout_end is not None and any(time < washout_end for time in schedule["required_times"]):
+                reasons.append("Every prespecified durability time must be at or after the function final horizon plus declared washout duration.")
             if set(by_pair) != {(row["unit_id"], row["arm_id"]) for row in function["units"]}:
                 reasons.append("Durability and tissue-function ITT unit/arm cohorts do not match.")
         gaps = []
@@ -1197,6 +1315,7 @@ def _function_and_durability(root_kind: str, registries: Mapping[str, Any], obse
             unknown_disposition = row["attrited"] is None or row["excluded"] is None or row["initial_functional"] is None
             horizon_covered = False
             outcome_unknown = False
+            missing_required_times = []
             if domain == DURABILITY_DOMAIN:
                 horizon = entry["schedule"]["final_required_horizon"]
                 horizon_covered = any(item["time"] >= horizon and assessments[item["observation_id"]] == "measured_declared" for item in unit_records)
@@ -1204,10 +1323,16 @@ def _function_and_durability(root_kind: str, registries: Mapping[str, Any], obse
                 inapplicable = row["attrited"] is True or row["excluded"] is True
                 if completer:
                     outcome_unknown = row["outcomes_inapplicable"] is not False or any(row[field] is None for field in ("nonresponse", "rebound", "loss_of_function"))
-                    if len(assessed) < 2:
-                        reasons.append(f"Durability completer {unit_id} has fewer than two nonnull post-withdrawal measurements; timestamps alone cannot pass.")
+                    direct_times = [item["time"] for item in unit_records if item["native_value"] is not None and assessments[item["observation_id"]] == "measured_declared"]
+                    missing_required_times = sorted(set(entry["schedule"]["required_times"]) - set(direct_times))
+                    if len(assessed) < 2 or len(set(direct_times)) != len(direct_times):
+                        reasons.append(f"Durability completer {unit_id} requires at least two nonnull measurements at distinct direct measured timestamps; duplicate timestamps cannot pass.")
+                    if missing_required_times:
+                        reasons.append(f"Durability completer {unit_id} lacks direct measured assessments at prespecified required times: {missing_required_times}.")
                     if not horizon_covered:
                         reasons.append(f"Durability completer {unit_id} lacks a direct measured assessment at or through the final required horizon; early measurements cannot imply durability.")
+                    if row["nonresponse"] is True and (row["rebound"] is True or row["loss_of_function"] is True):
+                        reasons.append(f"Durability completer {unit_id} has contradictory nonresponse plus rebound/loss outcomes; no initial response cannot rebound or be lost.")
                 elif inapplicable:
                     outcome_unknown = row["outcomes_inapplicable"] is not True or any(row[field] is not None for field in ("nonresponse", "rebound", "loss_of_function"))
                     if unit_records:
@@ -1227,11 +1352,15 @@ def _function_and_durability(root_kind: str, registries: Mapping[str, Any], obse
                 "unit_id": unit_id, "arm_id": row["arm_id"], "assessed_measurement_count": len(assessed), "final_assessed": final_assessed,
                 "attrited": row["attrited"], "excluded": row["excluded"], "terminal_category_overlap": overlap, "unclassified": unclassified,
                 "unknown_disposition": unknown_disposition, "horizon_covered": horizon_covered if domain == DURABILITY_DOMAIN else None,
+                "distinct_direct_measurement_time_count": len({item["time"] for item in unit_records if assessments[item["observation_id"]] == "measured_declared"}) if domain == DURABILITY_DOMAIN else None,
+                "missing_required_times": missing_required_times,
             })
         if domain == DURABILITY_DOMAIN:
             for item in domain_observations:
                 if entry["follow_up_duration_time_units"] is not None and item["time"] > entry["follow_up_duration_time_units"]:
                     reasons.append(f"Durability observation {item['observation_id']} exceeds declared follow-up.")
+                if washout_end is not None and item["time"] < washout_end:
+                    reasons.append(f"Durability observation {item['observation_id']} occurs before the declared function-final-plus-washout boundary.")
         summary = {
             "initial_denominator": len(declared_units),
             "initial_assessed_unit_count": len({row["unit_id"] for row in rows if row["initial_functional"] is not None}),
@@ -1268,6 +1397,43 @@ def _claim_gates() -> dict[str, Any]:
     }
 
 
+def _validate_graph_budgets(ledger: Mapping[str, Any], registries: Mapping[str, Any]) -> tuple[int, dict[str, int]]:
+    """Reject oversized Cartesian products before gate materialization."""
+    _, arm_units = _arm_maps(registries)
+    ledger_domains = {
+        CHROMATIN_STATE_DOMAIN: "chromatin_state", OFF_TARGET_DOMAIN: "off_target_chromatin_changes",
+        TRANSCRIPTION_DOMAIN: "transcriptional_translational_effects", LINEAGE_DOMAIN: "lineage_specificity",
+        FUNCTION_DOMAIN: "tissue_function", DURABILITY_DOMAIN: "post_withdrawal_durability",
+    }
+    per_domain = {}
+    total = 0
+    for domain, key in ledger_domains.items():
+        entry = ledger[key]
+        arm_count = len(entry["treated_arm_ids"] + entry["comparator_arm_ids"])
+        if domain == TRANSCRIPTION_DOMAIN:
+            feature_count = len(entry["required_rna_feature_ids"] + entry["required_translation_or_protein_feature_ids"])
+            multiplier = 2  # full-domain plus the two native layer subgates
+        elif domain in (FUNCTION_DOMAIN, DURABILITY_DOMAIN):
+            feature_count = 1
+            multiplier = 1
+        else:
+            feature_count = len(entry["required_feature_ids"])
+            multiplier = 1
+        if domain in MOLECULAR_DOMAINS:
+            cell_count = len(entry["required_cell_type_ids"])
+        else:
+            unit_ids = set().union(*(arm_units[arm_id] for arm_id in entry["treated_arm_ids"] + entry["comparator_arm_ids"])) if arm_count else set()
+            cell_count = len({item["cell_type_id"] for item in registries["independent_units"] if item["unit_id"] in unit_ids})
+        combinations = feature_count * cell_count * arm_count * len(DOMAIN_PHASES[domain]) * multiplier
+        per_domain[domain] = combinations
+        if combinations > MAX_REQUIRED_COMBINATIONS_PER_DOMAIN:
+            raise ValueError(f"{domain} required-combination graph has {combinations} entries, exceeding the pre-materialization budget of {MAX_REQUIRED_COMBINATIONS_PER_DOMAIN}")
+        total += combinations
+        if total > MAX_REQUIRED_COMBINATIONS_TOTAL:
+            raise ValueError(f"graph-wide required-combination total {total} exceeds the pre-materialization budget of {MAX_REQUIRED_COMBINATIONS_TOTAL}")
+    return total, per_domain
+
+
 def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
     document = _mapping(document, "chromatin/multi-omic empirical input")
     required = {
@@ -1288,7 +1454,19 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
     qc_records = _validate_qc(document["qc_records"], registries)
     observations = _validate_observations(document["observations"], registries, links)
     ledger = _validate_evidence_ledger(document["evidence_ledger"], registries)
+    required_combination_total, required_combinations_by_domain = _validate_graph_budgets(ledger, registries)
     normalized_document = {**document, "evidence_ledger": ledger}
+    unit_accounting_by_domain = {}
+    independent_unit_assessments = []
+    for domain, ledger_key in {
+        CHROMATIN_STATE_DOMAIN: "chromatin_state", OFF_TARGET_DOMAIN: "off_target_chromatin_changes",
+        TRANSCRIPTION_DOMAIN: "transcriptional_translational_effects", LINEAGE_DOMAIN: "lineage_specificity",
+        ONCOGENIC_DOMAIN: "oncogenic_outcomes", FUNCTION_DOMAIN: "tissue_function", DURABILITY_DOMAIN: "post_withdrawal_durability",
+    }.items():
+        accounting = _unit_provenance_accounting(domain, ledger[ledger_key], registries)
+        unit_accounting_by_domain[domain] = accounting
+        independent_unit_assessments.extend(accounting["assessments"])
+    independent_unit_assessments.sort(key=lambda item: (item["domain"], item["unit_id"], item["arm_id"]))
     assays = {item["assay_id"]: item for item in registries["assays"]}
     observation_assessments = []
     assessment_by_id = {}
@@ -1305,21 +1483,31 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
     ]
     gates: dict[str, Any] = {}
     summaries: dict[str, Any] = {}
+    blocking_reason_total = 0
     molecular_keys = {
         CHROMATIN_STATE_DOMAIN: "chromatin_state", OFF_TARGET_DOMAIN: "off_target_chromatin_changes",
         TRANSCRIPTION_DOMAIN: "transcriptional_translational_effects", LINEAGE_DOMAIN: "lineage_specificity",
     }
     for domain, ledger_key in molecular_keys.items():
-        gate, summary = _molecular_gate(domain, ledger_key, root_kind, normalized_document, registries, observations, assessment_by_id, qc_records)
+        gate, summary = _molecular_gate(domain, ledger_key, root_kind, normalized_document, registries, observations, assessment_by_id, qc_records, unit_accounting_by_domain[domain])
         gates[domain] = gate
         summaries[domain] = summary
-    oncogenic_gate, oncogenic_summary, _ = _pathology_accounting(ledger["oncogenic_outcomes"], registries, root_kind)
+        blocking_reason_total += len(gate["blocking_reasons"])
+        if blocking_reason_total > MAX_BLOCKING_REASONS:
+            raise ValueError(f"graph-wide blocking-reason total exceeds {MAX_BLOCKING_REASONS}")
+    oncogenic_gate, oncogenic_summary, _ = _pathology_accounting(ledger["oncogenic_outcomes"], registries, root_kind, unit_accounting_by_domain[ONCOGENIC_DOMAIN])
     gates[ONCOGENIC_DOMAIN] = oncogenic_gate
     summaries[ONCOGENIC_DOMAIN] = oncogenic_summary
-    terminal = _function_and_durability(root_kind, registries, observations, assessment_by_id, ledger["tissue_function"], ledger["post_withdrawal_durability"])
+    blocking_reason_total += len(oncogenic_gate["blocking_reasons"])
+    if blocking_reason_total > MAX_BLOCKING_REASONS:
+        raise ValueError(f"graph-wide blocking-reason total exceeds {MAX_BLOCKING_REASONS}")
+    terminal = _function_and_durability(root_kind, registries, observations, assessment_by_id, ledger["tissue_function"], ledger["post_withdrawal_durability"], unit_accounting_by_domain)
     for domain, (gate, summary, _) in terminal.items():
         gates[domain] = gate
         summaries[domain] = summary
+        blocking_reason_total += len(gate["blocking_reasons"])
+        if blocking_reason_total > MAX_BLOCKING_REASONS:
+            raise ValueError(f"graph-wide blocking-reason total exceeds {MAX_BLOCKING_REASONS}")
     overall_reasons = [f"{domain}: {reason}" for domain in EMPIRICAL_DOMAINS for reason in gates[domain]["blocking_reasons"]]
     overall_complete = all(gates[domain]["gate_passed_for_research_evidence"] for domain in EMPIRICAL_DOMAINS)
     native_statuses = {gate["evidence_status"] for gate in gates.values()}
@@ -1340,7 +1528,7 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
         **registry_output,
         "feature_registry": registry_output["features"], "assay_registry": registry_output["assays"], "batch_registry": registry_output["batches"],
         "multiomic_links": links, "qc_records": qc_records, "observations": observations,
-        "observation_assessments": observation_assessments, "qc_assessments": qc_assessments,
+        "observation_assessments": observation_assessments, "independent_unit_assessments": independent_unit_assessments, "qc_assessments": qc_assessments,
         "evidence_ledger": ledger, "domain_summaries": summaries, "evidence_gates": gates,
         "research_completeness": {
             "evidence_status": overall_status, "gate_passed_for_research_evidence": overall_complete,
@@ -1373,6 +1561,8 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
             "assays": {"used": len(registries["assays"]), "limit": MAX_ASSAYS}, "batches": {"used": len(registries["batches"]), "limit": MAX_BATCHES},
             "observations": {"used": len(observations), "limit": MAX_OBSERVATIONS}, "observations_per_unit": {"limit": MAX_OBSERVATIONS_PER_UNIT},
             "qc_records": {"used": len(qc_records), "limit": MAX_QC_RECORDS}, "multiomic_links": {"used": len(links), "limit": MAX_MULTIOMIC_LINKS},
+            "required_combinations": {"used": required_combination_total, "limit": MAX_REQUIRED_COMBINATIONS_TOTAL, "per_domain_limit": MAX_REQUIRED_COMBINATIONS_PER_DOMAIN, "by_domain": required_combinations_by_domain},
+            "blocking_reasons": {"used": blocking_reason_total, "limit": MAX_BLOCKING_REASONS, "checked_during_and_after_gate_materialization": True},
             "serialized_output_bytes": {"limit": MAX_OUTPUT_BYTES, "checked_at_encoding": True},
         },
         "limitations": limitations, "method_limitations": list(LIMITATIONS),
@@ -1381,7 +1571,10 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
 
 def assess_chromatin_multiomic_empirical_input(document: Mapping[str, Any]) -> dict[str, Any]:
     """Validate declared native records and return fail-closed research accounting."""
-    return _build_report(document)
+    try:
+        return _build_report(document)
+    except (TypeError, AttributeError, KeyError) as error:
+        raise ValueError(f"invalid chromatin/multi-omic empirical structure: {error}") from error
 
 
 def _validate_emitted_report(document: Mapping[str, Any], *, source_id: str = "native report") -> dict[str, Any]:
@@ -1397,8 +1590,9 @@ def _validate_emitted_report(document: Mapping[str, Any], *, source_id: str = "n
     if missing:
         raise ValueError(f"source {source_id} is missing native report fields: {', '.join(missing)}")
     observations = []
-    for observation in report["observations"]:
-        reconstructed_observation = {key: value for key, value in observation.items() if key != "unit_id"}
+    for index, observation in enumerate(_sequence(report["observations"], f"source {source_id}.observations")):
+        item = _mapping(observation, f"source {source_id}.observations[{index}]")
+        reconstructed_observation = {key: value for key, value in item.items() if key != "unit_id"}
         observations.append(reconstructed_observation)
     reconstructed = {
         "schema_id": INPUT_SCHEMA_ID, "dataset_id": report["dataset_id"], "scope_id": report["scope_id"], "tissue_id": report["tissue_id"], "time_unit": report["time_unit"],
@@ -1407,7 +1601,10 @@ def _validate_emitted_report(document: Mapping[str, Any], *, source_id: str = "n
         "assays": report["assay_registry"], "batches": report["batch_registry"], "multiomic_links": report["multiomic_links"],
         "qc_records": report["qc_records"], "observations": observations, "evidence_ledger": report["evidence_ledger"], "limitations": report["limitations"],
     }
-    expected = _build_report(reconstructed)
+    try:
+        expected = _build_report(reconstructed)
+    except (TypeError, AttributeError, KeyError) as error:
+        raise ValueError(f"source {source_id} has invalid native reconstruction structure: {error}") from error
     if not _json_exact_equal(report, expected):
         raise ValueError(f"source {source_id} chromatin/multi-omic native identities, linkages, counts, gates, claims, or readiness mirrors are inconsistent")
     return report
