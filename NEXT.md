@@ -1110,3 +1110,125 @@ pages, so they no longer rest on indirect public-map cross-checks.
   no-clobber checks. No push, tag, checkpoint manifest, sibling-repository
   change, pinned external catalog/receipt/vector/web change, or `origin/main`
   change was made.
+
+## 2026-12-16 wave 18: chromatin/multi-omic empirical evidence intake, independent-audit closure, and checkpoint (agent-run)
+
+- Branch `wave/chromatin-multiomic-empirical-2026-12-16` started from reviewed
+  baseline `585ef755316823cdb01954b709466722ccd2f8ce`. The independently
+  reviewed implementation head is `88c20ce34187b557df3215773e6d76e23368da81`.
+  Added deterministic, offline, standard-library-only
+  `basehub assess-chromatin-evidence --dataset <JSON> [--out <PATH>]` with exact
+  input schema `baseevidence-chromatin-multiomic-empirical-input/1` and canonical
+  output schema `baseevidence-chromatin-multiomic-empirical/1`. The bounded
+  strict-finite JSON reader, native time/value/unit preservation, null-as-unknown
+  semantics, graph/resource budgets, exclusive no-clobber writer, sorted strict
+  JSON output, compact machine-readable nonclaims, and private native report
+  revalidation are documented in `docs/CHROMATIN_MULTIOMIC_EMPIRICAL.md`.
+- Seven separate native domains are inventoried without a composite safety score:
+  `chromatin_multiomic_empirical.chromatin_state`,
+  `off_target_chromatin_changes`, `transcriptional_translational_effects`,
+  `lineage_specificity`, `oncogenic_outcomes`, `tissue_function`, and
+  `post_withdrawal_durability`. Chromatin gates require baseline/intervention/
+  post-withdrawal measurements, ATAC/snATAC QC, somatic/pluripotency enhancer and
+  H3K9me3/H3K27me3/LAD/LINE-1-ERV roles, matched mock/vehicle and failed-
+  reprogramming or catalytically inactive controls, and composition handling.
+  Off-target gates require a separate locus registry and direct coverage; on-
+  target and sequence-only evidence cannot substitute. RNA and translation/
+  protein are separate subgates requiring common-PU or valid within-unit links.
+  Lineage gates retain terminal effectors, exogenous/endogenous pluripotency,
+  off-lineage/dedifferentiated fractions, karyotype/CNV/aneuploidy and TP53/
+  oncogene clonal-selection denominators independent of functional outcomes.
+- Only independent biological units contribute n, and every contributing unit
+  must itself have measured provenance compatible with direct observations.
+  Aliquots, libraries, constructs, nuclei, wells, timepoints, longitudinal series
+  and technical replicates never increment n. Parallel arms require disjoint
+  allocation; paired arms share units without doubling n. Complete accounting
+  requires at least two measured-provenance independent units per required arm,
+  never n=2 pooled or a comparator label alone. Batch confounding is checked for
+  every treated-arm x comparator-arm x batch-role tuple, and matched culture
+  batches cannot cancel sequencing or another confounded role. QC kinds accept
+  only their permissible native assay kinds. Off-target and transcription
+  comparators are mock/vehicle/matched controls; hazard arms cannot substitute.
+- Oncogenic accounting requires exact `(unit_id, arm_id)` equality between
+  structured allocation and ITT rows, parallel-disjoint terminal cohorts,
+  dosed/surviving/early-death/necropsied/excluded consistency, early-death
+  retention, positive exposure/follow-up, and complete final blinded multi-organ
+  pathology for every applicable non-excluded required treated/comparator/hazard
+  animal regardless of dosing, with per-arm denominators. Properly inapplicable
+  excluded pathology does not block when enough other covered units remain.
+  Function requires prespecified native physiology, nonnull baseline/final values
+  within exposure/follow-up, final coverage at the declared final horizon,
+  matched observations, and disjoint final/attrition/exclusion categories.
+  Durability requires exact endpoint identity, positive declared washout after
+  the function final horizon, every prespecified time, distinct direct measured
+  timestamps, at least two nonnull measurements per completer, and actual final-
+  horizon coverage. Early points cannot imply durability. Nonresponse with
+  rebound/loss is contradictory; valid nonresponse, rebound/loss and inapplicable
+  attrition/exclusion classifications remain explicit research accounting only.
+- The cross-model safety ledger adapter accepts the exact native schema and
+  privately revalidates report bytes and every native registry, unit/arm link,
+  directness flag, QC declaration, multi-omic pairing, cohort summary, gate,
+  nonclaim and readiness mirror. It supports exact `feature_ids`, `cell_type_ids`
+  and `perturbation_ids` without overloading `axis_ids`, retains compact native
+  snapshots and independent-unit statuses, and preserves
+  `simulation_models_rerun=false`, `calibration_rerun=false`,
+  `public_assessment_entrypoints_invoked=false`, and
+  `empirical_assessments_recomputed_for_native_validation=true`. No parameter
+  transfer, metric pooling, state coupling, averaging, conflict winner or
+  composite readiness is authorized. Canonical registries sort by explicit
+  primary identities, including perturbation units by `perturbation_unit_id`, so
+  object-key permutation, recursive reorder and sorted JSON round trips preserve
+  exact native and composed bytes.
+- Wave 17 regressions remain fixed: mixed synthetic/derived occurrences now block
+  regional sampling with consistent status and boolean, and early clonal
+  durability measurements no longer satisfy the declared final horizon. The
+  legacy compact clonal report remains 36,703 bytes with SHA-256
+  `f82108b4c621b5702226181640dae464236b5a219598bcc72e7125a0ba51dc08`; the
+  original composed ledger remains 213,331 bytes with SHA-256
+  `ee91631f935e47c2722877b3bdfe7467bc09ecea72c13449d78aa2d02de358ac`.
+- Independent audit remediation was exhaustive. The initial twelve findings
+  covered (1) independent-unit provenance propagation, (2) exact oncology
+  allocation and non-dosed/comparator pathology, (3) required schedules,
+  follow-up windows and positive washout, (4) QC-to-assay compatibility,
+  (5) pairwise treated/comparator batch confounding, (6) nonresponse/rebound/loss
+  contradictions, (7) domain-specific comparator substitution, (8) valid
+  exclusions and actionable blockers, (9) parallel-only oncology instead of an
+  unsatisfiable paired schema, (10) malformed identifier/container fail-closed
+  behavior, (11) pre-materialization graph budgets, and (12) paired terminal-row
+  canonical ordering. A final canonical perturbation-unit registry-ordering
+  blocker was then fixed with lexically divergent identities, valid-exclusion
+  in-memory and serialized JSON round trips, PU object-key permutations,
+  recursive reorder, and exact-byte ledger composition. The independent closure
+  reviewer explicitly reports no material findings; final independent review is
+  clean.
+- Final verification: `uvx ruff check src tests` passes; 102 focused tests pass;
+  all 779 repository tests pass under
+  `PYTHONPATH=src python3 -B -m unittest discover -s tests -v`;
+  `python3 -B scripts/verify_hub.py` also runs 779 passing tests and verifies 20
+  receipts, 13 modality records, two vectors, and `web_bundle_status: ok`.
+  Changed-file and staged secrets scans are clean. Native and composed demos each
+  replay twice with identical stdout/file bytes, recursive input/key reordering
+  is byte-identical, valid-exclusion ledger composition is byte-identical, and
+  direct no-clobber retries exit 2 with empty stdout while preserving outputs.
+- Final artifact pins: synthetic input SHA-256
+  `d23a7f349ea65af7df6c9626f947fa5f8b4ad2673b3b836a1108e0aef33878fb`;
+  separate request SHA-256
+  `d365587a2a8fa240dd2e9c36052e2163c3696169dbeba3fceb47d1f69e148436`;
+  native report 49,699 bytes, SHA-256
+  `108f9eacf549265d397b01bd831f9b18761bae2712e240443c707f4f99f687ab`;
+  composed chromatin ledger 86,367 bytes, SHA-256
+  `69ed6d5f8eb50e6d0641c3f4f6d567fcb983a98d7eace7597c4796166f26b162`.
+  Checked-in examples are visibly synthetic/test-only and do not satisfy measured
+  gates. Declared measured-looking fixtures are TEST-ONLY and unverified;
+  complete-looking research accounting reaches at most
+  `eligible_for_scoped_human_review`. It never authenticates provenance or
+  establishes chromatin fidelity, off-target-free status or safety, lineage
+  specificity, oncogenic safety, function restoration, durable function,
+  rejuvenation, population effects, clinical safety/efficacy/readiness, or
+  intervention authorization. All biological/clinical readiness flags remain
+  false.
+- Checkpoint `checkpoint/wave18-chromatin-multiomic-empirical-review-fixes-2026-12-16`
+  records this reviewed history on the wave branch only. No sibling repository,
+  pinned external catalog/receipt/vector/web bundle, PR, release, main merge, or
+  `origin/main` change is included; `origin/main` remains
+  `4e74ef6ac5e09f4a900bd1d0cf8004ae190bebf8`.
