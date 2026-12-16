@@ -65,6 +65,11 @@ from baseevidence.oligo_design import (
 )
 from baseevidence.outcomes import DESIGNS, DOMAINS, HIERARCHIES, SIGNAL_ROLES, STATUSES, domain_rollup, outcome_report
 from baseevidence.perturbation_request_pack import check_perturbation_pack, emit_perturbation_pack
+from baseevidence.pigmentation_dynamics import (
+    encode_pigmentation_dynamics,
+    load_pigmentation_dynamics_input,
+    simulate_pigmentation_dynamics_input,
+)
 from baseevidence.plant_addendum import audit_plant_addendum, export_desk_receipt
 from baseevidence.prime_editing import analyze_prime_site
 from baseevidence.receipts import verification_summary, verify_receipts
@@ -306,6 +311,13 @@ def main(argv=None):
     )
     calibration.add_argument("--dataset", required=True, help="baseevidence-epigenetic-calibration-input/1 JSON path")
     calibration.add_argument("--out", default=None, help="Optional append-only destination JSON file path")
+
+    pigmentation = actions.add_parser(
+        "simulate-pigmentation-dynamics",
+        help="CLI-only regional normalized old/new skin-pigment arithmetic with UV, withdrawal, static edits, and fail-closed evidence gates",
+    )
+    pigmentation.add_argument("--scenario", required=True, help="baseevidence-pigmentation-dynamics-input/1 JSON path")
+    pigmentation.add_argument("--out", default=None, help="Optional append-only destination JSON file path")
 
     mpx = actions.add_parser(
         "simulate-multiplex",
@@ -1040,6 +1052,18 @@ def main(argv=None):
                 target = Path(args.out)
                 if target.exists():
                     raise ValueError(f"Output path already exists; epigenetic-calibration reports are append-only: {target}")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                _write_exclusive(target, encoded)
+            print(encoded.decode("utf-8"), end="")
+            return 0
+        if args.command == "simulate-pigmentation-dynamics":
+            document = load_pigmentation_dynamics_input(args.scenario)
+            report = simulate_pigmentation_dynamics_input(document)
+            encoded = encode_pigmentation_dynamics(report)
+            if args.out is not None:
+                target = Path(args.out)
+                if target.exists():
+                    raise ValueError(f"Output path already exists; pigmentation-dynamics reports are append-only: {target}")
                 target.parent.mkdir(parents=True, exist_ok=True)
                 _write_exclusive(target, encoded)
             print(encoded.decode("utf-8"), end="")

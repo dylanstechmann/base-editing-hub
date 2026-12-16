@@ -719,3 +719,61 @@ pages, so they no longer rest on indirect public-map cross-checks.
   No-clobber preserved that digest. All five demo evidence statuses are
   `not_assessed`, every empirical gate is false, and biological/clinical claims
   remain blocked. No checkpoint tag, push, or `origin/main` change was made.
+
+## 2026-12-16 wave 14: regional pigmentation dynamics (agent-run)
+
+- Branch `wave/pigmentation-dynamics-2026-12-16` starts from reviewed wave-13
+  commit `a02e1d9db26c22beede75e41d8bc05e719d10256`. Added pure-stdlib
+  `src/baseevidence/pigmentation_dynamics.py`, input schema
+  `baseevidence-pigmentation-dynamics-input/1`, output schema
+  `baseevidence-pigmentation-dynamics-simulation/1`, and offline CLI-only
+  `basehub simulate-pigmentation-dynamics --scenario <JSON> [--out <PATH>]`
+  with strict finite bounded JSON and atomic append-only output.
+- Regional normalized signaling uses exact piecewise-constant relaxation with
+  baseline return to zero, UV-driven terms, independent hypothetical
+  interventions, additive overlapping rates, rate-weighted targets, and exact
+  signaling/UV-input AUC. Old pigment clears independently by exact exponential.
+  New pigment uses exact interval-mean signaling as a declared constant driver
+  with separate production/clearance and exact equilibrium/transition/AUC;
+  this is not a continuously coupled time-varying ODE or Euler integration.
+- Static region/locus intended-clean, bystander, off-target, pre-existing-clone
+  direct cell fractions remain distinct from bulk allele fractions and have no
+  automatic signaling/pigment edge. Missing/unevaluable values stay null.
+  Reports preserve full regional trajectories, separate old/new indices,
+  arithmetic `pool_index_sum`, zero-denominator-null `old_fraction`, regional
+  ranges, missing coverage, raw withdrawal states, and identity-checked
+  baseline-minus-scenario deltas. The deliberately altered fourth demo case
+  returns `incompatible_region_definitions` and null numeric deltas.
+- Added `examples/pigmentation_dynamics_demo.json` with visibly synthetic
+  no-UV baseline, UV pulse/withdrawal, UV plus reversible signaling inhibition,
+  and uneven static coverage/regional parameters. Added equations, exact AUC,
+  interval-mean coupling semantics, spatial and old/new boundaries, evidence
+  requirements, and nonclaims in `docs/PIGMENTATION_DYNAMICS.md`; linked the
+  README, iris skin-vs-iris boundary, regenerative-medicine safety guide, and
+  this continuation record without editing sibling repositories.
+- Independent editing/spatial, exposure/phenotype, and oncogenic evidence gates
+  fail closed. The oncogenic rubric retains complete enrolled/dosed/surviving/
+  early-death/necropsied/excluded accounting, matched controls,
+  wavelength-resolved UV details, follow-up, blinded site-specific pathology,
+  and positive initial/final denominators. Synthetic/model output never passes
+  empirical gates; measured evidence completeness is not oncogenic safety.
+  Shade/fading, SPF, UV->CPD/mutation, melanoma/clinical risk, human cosmetic
+  efficacy, clinical readiness, genotype coupling, spatial uniformity, and
+  post-withdrawal cosmetic durability remain explicitly unestablished.
+- Verification: 31 focused tests and 633 full-suite tests pass;
+  `uvx ruff check src tests` and `python3 -B scripts/verify_hub.py` pass with
+  20 receipts, 13 modality records, two vectors, and `web_bundle_status: ok`.
+  Tests cover independent analytic transitions/AUC, 10,000-step compensated
+  accumulation, overlaps, extreme finite rates, withdrawal, null fractions,
+  spatial spread, static-genotype independence, identity failures, evidence
+  rubrics, strict/deep JSON, CLI help/validation/no-clobber/determinism, and
+  actual output-size limits.
+- Two external demo reports were byte-identical strict finite JSON, 168,744
+  bytes with SHA-256 `d35dce1305899b72f76843f355cd72a7223d08b43d2b96ab1e07744df9ab4a4e`.
+  A third invocation refused existing `--out` with exit 2 and preserved that
+  digest. Inspection confirmed bounded states, null zero-denominator old
+  fractions, all demo evidence gates `not_assessed`, every biological/clinical
+  claim gate blocked, and no cancer-risk multiplier. No checkpoint tag, push,
+  version/dependency/package, pinned evidence/receipt/vector/key/web bundle,
+  sibling repository, or `origin/main` change was made; independent review and
+  checkpointing remain with the orchestrator.

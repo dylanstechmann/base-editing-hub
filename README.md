@@ -193,6 +193,12 @@ basehub simulate-epigenetic-dynamics --scenario examples/epigenetic_dynamics_dem
 # The committed demo is synthetic_only: exact recovery is not biological calibration, validation, safety, durability, or readiness.
 basehub calibrate-epigenetic-dynamics --dataset examples/epigenetic_calibration_demo.json
 
+# Regional normalized skin-pigmentation state arithmetic (CLI-only, offline).
+# Separate old/new pool indices, exact relaxation/AUC, UV input and withdrawal, and independent signaling interventions.
+# Static direct-cell/bulk edit fractions have no genotype-signaling edge; ranges retain regional mosaicism without a mean.
+# Synthetic/model states never pass empirical evidence gates or establish shade, SPF, mutation, cancer, cosmetic, or clinical claims.
+basehub simulate-pigmentation-dynamics --scenario examples/pigmentation_dynamics_demo.json
+
 # Multiplexed Graft Yield & Cas9 DSB Translocation Comparator (e.g., B2M + CIITA + TRAC hypoimmune KO)
 basehub simulate-multiplex --loci 3 --efficiency 0.8 0.75 0.7 --purity 0.9 --confidence 0.95
 

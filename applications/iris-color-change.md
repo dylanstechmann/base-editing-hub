@@ -48,3 +48,4 @@ Human iris pigmentation depends primarily on the quantity and type of melanin (e
    basehub simulate-mosaicism --delivery 0.35 --edit-prob 0.65 --purity 0.75 --ploidy 2
    ```
 3. See [`../case-studies/EVLP_BANSKOTA_2022_REVIEW.md`](../case-studies/EVLP_BANSKOTA_2022_REVIEW.md) for why ~100–150 nm particles still face tissue-diffusion limits in dense stromal matrices compared with small molecules or synthetic oligos.
+4. **Do not cross-calibrate skin and iris.** The CLI-only [`simulate-pigmentation-dynamics`](../docs/PIGMENTATION_DYNAMICS.md) model concerns named **skin-region** normalized signaling and separate old/new pool indices. It supplies no anterior-iris-stromal rate, shade, optical response, washout time, fading time, efficacy, or safety calibration. Skin appearance and surface turnover are not iris pigment fate; iris old/new pigment, free-compound withdrawal, function, and visible anterior-stromal appearance require their own measured evidence.

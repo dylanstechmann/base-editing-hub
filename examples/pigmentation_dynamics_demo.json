@@ -1,0 +1,502 @@
+{
+  "schema_id": "baseevidence-pigmentation-dynamics-input/1",
+  "time_unit": "synthetic_time_unit",
+  "horizon_time_units": 12,
+  "step_time_units": 1,
+  "uv_input_unit": "synthetic_uv_input_unit",
+  "provenance": {
+    "record_kind": "synthetic",
+    "source_description": "VISIBLY SYNTHETIC software-only regional pigmentation arithmetic. Every rate, target, fraction, area, UV input, and region parameter is invented; no measured biological, optical, oncogenic, cosmetic, or clinical record is represented."
+  },
+  "scenarios": [
+    {
+      "id": "SYNTHETIC-no-uv-baseline",
+      "description": "VISIBLY SYNTHETIC no-UV baseline with independent regional parameters and static uneven edit metadata. No biological calibration or appearance claim.",
+      "regions": [
+        {
+          "id": "synthetic-region-A",
+          "description": "SYNTHETIC region A baseline; normalized indices only, not a body site, shade, or measured tissue.",
+          "initial_signaling": 0.2,
+          "baseline_return_rate_per_time_unit": 0.15,
+          "initial_old_pigment_pool_index": 0.65,
+          "clearance_old_per_time_unit": 0.04,
+          "initial_new_pigment_pool_index": 0.1,
+          "new_production_rate_per_time_unit": 0.6,
+          "clearance_new_per_time_unit": 0.08,
+          "spatial_coverage": {
+            "area": {"value": 10, "unit": "synthetic_area_unit", "record_kind": "synthetic"},
+            "cell_fraction": 0.4,
+            "cell_fraction_status": "synthetic_declared",
+            "notes": "Synthetic area and direct cell coverage only; no spatial uniformity or whole-region inference."
+          },
+          "static_edit_coverage": [
+            {
+              "locus_id": "synthetic-locus-1",
+              "evaluation_status": "synthetic_declared",
+              "intended_clean_cell_fraction": 0.2,
+              "bystander_cell_fraction": 0.03,
+              "off_target_cell_fraction": 0.01,
+              "pre_existing_clone_cell_fraction": 0.001,
+              "bulk_intended_allele_fraction": 0.1,
+              "bulk_off_target_allele_fraction": 0.005,
+              "notes": "Static synthetic marginal direct cell fractions and separate bulk allele fractions; no genotype-to-signaling edge."
+            },
+            {
+              "locus_id": "synthetic-locus-2",
+              "evaluation_status": "unevaluable",
+              "intended_clean_cell_fraction": null,
+              "bystander_cell_fraction": null,
+              "off_target_cell_fraction": null,
+              "pre_existing_clone_cell_fraction": null,
+              "bulk_intended_allele_fraction": null,
+              "bulk_off_target_allele_fraction": null,
+              "notes": "Unevaluable and missing values remain null, never zero."
+            }
+          ]
+        },
+        {
+          "id": "synthetic-region-B",
+          "description": "SYNTHETIC region B baseline with different pools, rates, and missing spatial cell coverage.",
+          "initial_signaling": 0.4,
+          "baseline_return_rate_per_time_unit": 0.2,
+          "initial_old_pigment_pool_index": 0.35,
+          "clearance_old_per_time_unit": 0.02,
+          "initial_new_pigment_pool_index": 0.25,
+          "new_production_rate_per_time_unit": 0.45,
+          "clearance_new_per_time_unit": 0.12,
+          "spatial_coverage": {
+            "area": null,
+            "cell_fraction": null,
+            "cell_fraction_status": "unevaluable",
+            "notes": "Area and evaluable cell coverage are unknown and remain null."
+          },
+          "static_edit_coverage": [
+            {
+              "locus_id": "synthetic-locus-1",
+              "evaluation_status": "synthetic_declared",
+              "intended_clean_cell_fraction": 0.05,
+              "bystander_cell_fraction": 0.02,
+              "off_target_cell_fraction": null,
+              "pre_existing_clone_cell_fraction": null,
+              "bulk_intended_allele_fraction": null,
+              "bulk_off_target_allele_fraction": null,
+              "notes": "Uneven synthetic coverage; null off-target and clone fractions are unassessed, not zero."
+            },
+            {
+              "locus_id": "synthetic-locus-2",
+              "evaluation_status": "not_assessed",
+              "intended_clean_cell_fraction": null,
+              "bystander_cell_fraction": null,
+              "off_target_cell_fraction": null,
+              "pre_existing_clone_cell_fraction": null,
+              "bulk_intended_allele_fraction": null,
+              "bulk_off_target_allele_fraction": null,
+              "notes": "No evaluation."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "SYNTHETIC-uv-pulse-withdrawal",
+      "description": "VISIBLY SYNTHETIC UV pulse from time 2 through 5 followed by withdrawal. UV is an arbitrary input scalar, not dosimetry or DNA damage.",
+      "regions": [
+        {
+          "id": "synthetic-region-A",
+          "description": "SYNTHETIC region A baseline; normalized indices only, not a body site, shade, or measured tissue.",
+          "initial_signaling": 0.2,
+          "baseline_return_rate_per_time_unit": 0.15,
+          "initial_old_pigment_pool_index": 0.65,
+          "clearance_old_per_time_unit": 0.04,
+          "initial_new_pigment_pool_index": 0.1,
+          "new_production_rate_per_time_unit": 0.6,
+          "clearance_new_per_time_unit": 0.08,
+          "spatial_coverage": {
+            "area": {"value": 10, "unit": "synthetic_area_unit", "record_kind": "synthetic"},
+            "cell_fraction": 0.4,
+            "cell_fraction_status": "synthetic_declared",
+            "notes": "Synthetic area and direct cell coverage only; no spatial uniformity or whole-region inference."
+          },
+          "static_edit_coverage": [
+            {
+              "locus_id": "synthetic-locus-1",
+              "evaluation_status": "synthetic_declared",
+              "intended_clean_cell_fraction": 0.2,
+              "bystander_cell_fraction": 0.03,
+              "off_target_cell_fraction": 0.01,
+              "pre_existing_clone_cell_fraction": 0.001,
+              "bulk_intended_allele_fraction": 0.1,
+              "bulk_off_target_allele_fraction": 0.005,
+              "notes": "Static synthetic marginal direct cell fractions and separate bulk allele fractions; no genotype-to-signaling edge."
+            },
+            {
+              "locus_id": "synthetic-locus-2",
+              "evaluation_status": "unevaluable",
+              "intended_clean_cell_fraction": null,
+              "bystander_cell_fraction": null,
+              "off_target_cell_fraction": null,
+              "pre_existing_clone_cell_fraction": null,
+              "bulk_intended_allele_fraction": null,
+              "bulk_off_target_allele_fraction": null,
+              "notes": "Unevaluable and missing values remain null, never zero."
+            }
+          ],
+          "uv_windows": [
+            {
+              "id": "SYNTHETIC-uv-pulse-A",
+              "start_time": 2,
+              "end_time": 5,
+              "uv_input_rate_per_time": 2.0,
+              "signaling_rate_per_uv_input_unit": 0.3,
+              "signaling_target": 0.9,
+              "notes": "Synthetic UV input and signaling conversion only; no wavelength, dose, CPD, mutation, melanoma, SPF, or tan model."
+            }
+          ]
+        },
+        {
+          "id": "synthetic-region-B",
+          "description": "SYNTHETIC region B baseline with different pools, rates, and missing spatial cell coverage.",
+          "initial_signaling": 0.4,
+          "baseline_return_rate_per_time_unit": 0.2,
+          "initial_old_pigment_pool_index": 0.35,
+          "clearance_old_per_time_unit": 0.02,
+          "initial_new_pigment_pool_index": 0.25,
+          "new_production_rate_per_time_unit": 0.45,
+          "clearance_new_per_time_unit": 0.12,
+          "spatial_coverage": {
+            "area": null,
+            "cell_fraction": null,
+            "cell_fraction_status": "unevaluable",
+            "notes": "Area and evaluable cell coverage are unknown and remain null."
+          },
+          "static_edit_coverage": [
+            {
+              "locus_id": "synthetic-locus-1",
+              "evaluation_status": "synthetic_declared",
+              "intended_clean_cell_fraction": 0.05,
+              "bystander_cell_fraction": 0.02,
+              "off_target_cell_fraction": null,
+              "pre_existing_clone_cell_fraction": null,
+              "bulk_intended_allele_fraction": null,
+              "bulk_off_target_allele_fraction": null,
+              "notes": "Uneven synthetic coverage; null off-target and clone fractions are unassessed, not zero."
+            },
+            {
+              "locus_id": "synthetic-locus-2",
+              "evaluation_status": "not_assessed",
+              "intended_clean_cell_fraction": null,
+              "bystander_cell_fraction": null,
+              "off_target_cell_fraction": null,
+              "pre_existing_clone_cell_fraction": null,
+              "bulk_intended_allele_fraction": null,
+              "bulk_off_target_allele_fraction": null,
+              "notes": "No evaluation."
+            }
+          ],
+          "uv_windows": [
+            {
+              "id": "SYNTHETIC-uv-pulse-B",
+              "start_time": 2,
+              "end_time": 5,
+              "uv_input_rate_per_time": 1.0,
+              "signaling_rate_per_uv_input_unit": 0.2,
+              "signaling_target": 0.75,
+              "notes": "Independent synthetic regional UV signaling parameters; no cross-region averaging or biological dose interpretation."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "SYNTHETIC-uv-plus-reversible-inhibition",
+      "description": "VISIBLY SYNTHETIC UV pulse plus an independent reversible signaling-inhibition window, then withdrawal. This is not a genotype-linked response or an efficacy model.",
+      "regions": [
+        {
+          "id": "synthetic-region-A",
+          "description": "SYNTHETIC region A baseline; normalized indices only, not a body site, shade, or measured tissue.",
+          "initial_signaling": 0.2,
+          "baseline_return_rate_per_time_unit": 0.15,
+          "initial_old_pigment_pool_index": 0.65,
+          "clearance_old_per_time_unit": 0.04,
+          "initial_new_pigment_pool_index": 0.1,
+          "new_production_rate_per_time_unit": 0.6,
+          "clearance_new_per_time_unit": 0.08,
+          "spatial_coverage": {
+            "area": {"value": 10, "unit": "synthetic_area_unit", "record_kind": "synthetic"},
+            "cell_fraction": 0.4,
+            "cell_fraction_status": "synthetic_declared",
+            "notes": "Synthetic area and direct cell coverage only; no spatial uniformity or whole-region inference."
+          },
+          "static_edit_coverage": [
+            {
+              "locus_id": "synthetic-locus-1",
+              "evaluation_status": "synthetic_declared",
+              "intended_clean_cell_fraction": 0.2,
+              "bystander_cell_fraction": 0.03,
+              "off_target_cell_fraction": 0.01,
+              "pre_existing_clone_cell_fraction": 0.001,
+              "bulk_intended_allele_fraction": 0.1,
+              "bulk_off_target_allele_fraction": 0.005,
+              "notes": "Static synthetic marginal direct cell fractions and separate bulk allele fractions; no genotype-to-signaling edge."
+            },
+            {
+              "locus_id": "synthetic-locus-2",
+              "evaluation_status": "unevaluable",
+              "intended_clean_cell_fraction": null,
+              "bystander_cell_fraction": null,
+              "off_target_cell_fraction": null,
+              "pre_existing_clone_cell_fraction": null,
+              "bulk_intended_allele_fraction": null,
+              "bulk_off_target_allele_fraction": null,
+              "notes": "Unevaluable and missing values remain null, never zero."
+            }
+          ],
+          "uv_windows": [
+            {
+              "id": "SYNTHETIC-uv-pulse-A",
+              "start_time": 2,
+              "end_time": 5,
+              "uv_input_rate_per_time": 2.0,
+              "signaling_rate_per_uv_input_unit": 0.3,
+              "signaling_target": 0.9,
+              "notes": "Same synthetic UV input as the pulse-only scenario for controlled arithmetic comparison."
+            }
+          ],
+          "signaling_intervention_windows": [
+            {
+              "id": "SYNTHETIC-reversible-inhibitor-A",
+              "start_time": 2,
+              "end_time": 5,
+              "rate_per_time_unit": 0.8,
+              "target": 0.0,
+              "notes": "Independent hypothetical signaling inhibition, explicitly not derived from any static edit fraction."
+            }
+          ]
+        },
+        {
+          "id": "synthetic-region-B",
+          "description": "SYNTHETIC region B baseline with different pools, rates, and missing spatial cell coverage.",
+          "initial_signaling": 0.4,
+          "baseline_return_rate_per_time_unit": 0.2,
+          "initial_old_pigment_pool_index": 0.35,
+          "clearance_old_per_time_unit": 0.02,
+          "initial_new_pigment_pool_index": 0.25,
+          "new_production_rate_per_time_unit": 0.45,
+          "clearance_new_per_time_unit": 0.12,
+          "spatial_coverage": {
+            "area": null,
+            "cell_fraction": null,
+            "cell_fraction_status": "unevaluable",
+            "notes": "Area and evaluable cell coverage are unknown and remain null."
+          },
+          "static_edit_coverage": [
+            {
+              "locus_id": "synthetic-locus-1",
+              "evaluation_status": "synthetic_declared",
+              "intended_clean_cell_fraction": 0.05,
+              "bystander_cell_fraction": 0.02,
+              "off_target_cell_fraction": null,
+              "pre_existing_clone_cell_fraction": null,
+              "bulk_intended_allele_fraction": null,
+              "bulk_off_target_allele_fraction": null,
+              "notes": "Uneven synthetic coverage; null off-target and clone fractions are unassessed, not zero."
+            },
+            {
+              "locus_id": "synthetic-locus-2",
+              "evaluation_status": "not_assessed",
+              "intended_clean_cell_fraction": null,
+              "bystander_cell_fraction": null,
+              "off_target_cell_fraction": null,
+              "pre_existing_clone_cell_fraction": null,
+              "bulk_intended_allele_fraction": null,
+              "bulk_off_target_allele_fraction": null,
+              "notes": "No evaluation."
+            }
+          ],
+          "uv_windows": [
+            {
+              "id": "SYNTHETIC-uv-pulse-B",
+              "start_time": 2,
+              "end_time": 5,
+              "uv_input_rate_per_time": 1.0,
+              "signaling_rate_per_uv_input_unit": 0.2,
+              "signaling_target": 0.75,
+              "notes": "Same synthetic UV input as the pulse-only scenario for controlled arithmetic comparison."
+            }
+          ],
+          "signaling_intervention_windows": [
+            {
+              "id": "SYNTHETIC-reversible-inhibitor-B",
+              "start_time": 2,
+              "end_time": 5,
+              "rate_per_time_unit": 0.6,
+              "target": 0.0,
+              "notes": "Independent hypothetical regional inhibition with withdrawal; no compound, delivery, or cosmetic durability claim."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "SYNTHETIC-uneven-static-coverage-and-regional-parameters",
+      "description": "VISIBLY SYNTHETIC intentionally uneven static edit coverage and altered regional parameters. Baseline comparison must fail identity checking rather than hide these differences in a mean.",
+      "regions": [
+        {
+          "id": "synthetic-region-A",
+          "description": "SYNTHETIC altered region A with different initial old pool and static fractions; incompatible with baseline identity.",
+          "initial_signaling": 0.2,
+          "baseline_return_rate_per_time_unit": 0.15,
+          "initial_old_pigment_pool_index": 0.8,
+          "clearance_old_per_time_unit": 0.04,
+          "initial_new_pigment_pool_index": 0.1,
+          "new_production_rate_per_time_unit": 0.6,
+          "clearance_new_per_time_unit": 0.08,
+          "spatial_coverage": {
+            "area": {"value": 25, "unit": "synthetic_area_unit", "record_kind": "synthetic"},
+            "cell_fraction": 0.7,
+            "cell_fraction_status": "synthetic_declared",
+            "notes": "Different synthetic area/cell coverage; never pooled into a whole-skin average."
+          },
+          "static_edit_coverage": [
+            {
+              "locus_id": "synthetic-locus-1",
+              "evaluation_status": "synthetic_declared",
+              "intended_clean_cell_fraction": 0.55,
+              "bystander_cell_fraction": 0.08,
+              "off_target_cell_fraction": 0.02,
+              "pre_existing_clone_cell_fraction": 0.003,
+              "bulk_intended_allele_fraction": 0.25,
+              "bulk_off_target_allele_fraction": 0.01,
+              "notes": "Altered static synthetic fractions only; no dynamic genotype edge."
+            },
+            {
+              "locus_id": "synthetic-locus-2",
+              "evaluation_status": "synthetic_declared",
+              "intended_clean_cell_fraction": 0.1,
+              "bystander_cell_fraction": null,
+              "off_target_cell_fraction": null,
+              "pre_existing_clone_cell_fraction": null,
+              "bulk_intended_allele_fraction": 0.04,
+              "bulk_off_target_allele_fraction": null,
+              "notes": "Partial synthetic coverage with unknown values kept null."
+            }
+          ],
+          "uv_windows": [
+            {
+              "id": "SYNTHETIC-uv-pulse-A-uneven",
+              "start_time": 2,
+              "end_time": 5,
+              "uv_input_rate_per_time": 2.0,
+              "signaling_rate_per_uv_input_unit": 0.3,
+              "signaling_target": 0.9,
+              "notes": "Synthetic UV input under altered region identity; comparison must remain incompatible."
+            }
+          ]
+        },
+        {
+          "id": "synthetic-region-B",
+          "description": "SYNTHETIC altered region B with a different production rate and mostly unevaluable static coverage.",
+          "initial_signaling": 0.4,
+          "baseline_return_rate_per_time_unit": 0.2,
+          "initial_old_pigment_pool_index": 0.35,
+          "clearance_old_per_time_unit": 0.02,
+          "initial_new_pigment_pool_index": 0.25,
+          "new_production_rate_per_time_unit": 0.3,
+          "clearance_new_per_time_unit": 0.12,
+          "spatial_coverage": {
+            "area": null,
+            "cell_fraction": null,
+            "cell_fraction_status": "unevaluable",
+            "notes": "Spatial area and cell coverage remain unevaluable nulls."
+          },
+          "static_edit_coverage": [
+            {
+              "locus_id": "synthetic-locus-1",
+              "evaluation_status": "unevaluable",
+              "intended_clean_cell_fraction": null,
+              "bystander_cell_fraction": null,
+              "off_target_cell_fraction": null,
+              "pre_existing_clone_cell_fraction": null,
+              "bulk_intended_allele_fraction": null,
+              "bulk_off_target_allele_fraction": null,
+              "notes": "Unevaluable region/locus coverage is not zero coverage."
+            },
+            {
+              "locus_id": "synthetic-locus-2",
+              "evaluation_status": "not_assessed",
+              "intended_clean_cell_fraction": null,
+              "bystander_cell_fraction": null,
+              "off_target_cell_fraction": null,
+              "pre_existing_clone_cell_fraction": null,
+              "bulk_intended_allele_fraction": null,
+              "bulk_off_target_allele_fraction": null,
+              "notes": "No evaluation."
+            }
+          ],
+          "uv_windows": [
+            {
+              "id": "SYNTHETIC-uv-pulse-B-uneven",
+              "start_time": 2,
+              "end_time": 5,
+              "uv_input_rate_per_time": 1.0,
+              "signaling_rate_per_uv_input_unit": 0.2,
+              "signaling_target": 0.75,
+              "notes": "Synthetic regional input; no spatial or clinical inference."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "evidence_ledger": {
+    "editing_spatial_coverage": {
+      "status": "not_assessed",
+      "provenance": {"record_kind": "synthetic", "source_description": "No independent measured editing or spatial evidence; synthetic demo only."},
+      "covered_region_ids": [],
+      "covered_locus_ids": [],
+      "direct_cell_fraction_measurement_complete": false,
+      "spatial_area_cell_coverage_complete": false,
+      "bulk_to_cell_conversion_validated": false,
+      "matched_comparator_status": "not_assessed",
+      "limitations": "No measured direct cell fractions, spatial coverage, validated bulk-to-cell conversion, or matched comparator."
+    },
+    "exposure_phenotype_measurement": {
+      "status": "not_assessed",
+      "provenance": {"record_kind": "synthetic", "source_description": "No measured UV, signaling, old/new pigment, or appearance evidence; synthetic demo only."},
+      "covered_region_ids": [],
+      "wavelength_resolved_uv_dose_schedule_area_duration_complete": false,
+      "signaling_measurement_complete": false,
+      "old_new_pigment_measurement_complete": false,
+      "appearance_measurement_complete": false,
+      "matched_comparator_status": "not_assessed",
+      "follow_up_duration_time_units": null,
+      "initial_denominator": null,
+      "final_denominator": null,
+      "limitations": "No wavelength-resolved UV record, signaling assay, separate old/new pigment measurement, appearance measurement, follow-up, denominator, or matched comparator."
+    },
+    "oncogenic_outcomes": {
+      "status": "not_assessed",
+      "provenance": {"record_kind": "synthetic", "source_description": "No oncogenic outcome record; synthetic normalized arithmetic cannot establish safety."},
+      "unit_kind": "not_assessed",
+      "independent_biological_unit_count": null,
+      "uv_exposure_duration_time_units": null,
+      "follow_up_duration_time_units": null,
+      "wavelength_resolved_uv_dose_schedule_area_duration_complete": false,
+      "blinded_site_specific_pathology": false,
+      "initial_positive_count": null,
+      "final_positive_count": null,
+      "initial_denominator": null,
+      "final_denominator": null,
+      "animal_accounting": {
+        "enrolled": null,
+        "dosed": null,
+        "surviving": null,
+        "early_deaths": null,
+        "necropsied": null,
+        "excluded": null
+      },
+      "matched_control_status": "not_assessed",
+      "limitations": "No enrolled/dosed/surviving/early-death/necropsied/excluded accounting, matched controls, wavelength-resolved UV record, follow-up, blinded site-specific pathology, or positive initial/final denominators."
+    }
+  }
+}
