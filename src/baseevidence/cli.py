@@ -117,6 +117,11 @@ from baseevidence.settlement_multisite import (
     write_settlement_multisite_outputs,
 )
 from baseevidence.site_analysis import EDITOR_PRESETS, analyze_locus_panel, analyze_site, get_locus, load_loci
+from baseevidence.spatial_clonal_dynamics import (
+    encode_spatial_clonal_dynamics,
+    load_spatial_clonal_dynamics_input,
+    simulate_spatial_clonal_dynamics_input,
+)
 from baseevidence.strategy import recommend_strategy
 from baseevidence.twinpe import TWINPE_PAYLOAD_PRESETS, analyze_twinpe
 from baseevidence.variants import variant_batch_report
@@ -297,6 +302,13 @@ def main(argv=None):
     )
     clonal.add_argument("--scenario", required=True, help="baseevidence-clonal-dynamics-input/1 JSON path")
     clonal.add_argument("--out", default=None, help="Optional append-only destination JSON file path")
+
+    spatial_clonal = actions.add_parser(
+        "simulate-spatial-clonal-dynamics",
+        help="CLI-only normalized global-mass selection and conservative directed movement; no spatial extent or clinical prediction",
+    )
+    spatial_clonal.add_argument("--scenario", required=True, help="baseevidence-spatial-clonal-input/1 JSON path")
+    spatial_clonal.add_argument("--out", default=None, help="Optional exclusive append-only destination JSON file path")
 
     epigenetic = actions.add_parser(
         "simulate-epigenetic-dynamics",
@@ -1029,6 +1041,18 @@ def main(argv=None):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 with target.open("xb") as handle:
                     handle.write(encoded)
+            print(encoded.decode("utf-8"), end="")
+            return 0
+        if args.command == "simulate-spatial-clonal-dynamics":
+            document = load_spatial_clonal_dynamics_input(args.scenario)
+            report = simulate_spatial_clonal_dynamics_input(document)
+            encoded = encode_spatial_clonal_dynamics(report)
+            if args.out is not None:
+                target = Path(args.out)
+                if target.exists():
+                    raise ValueError(f"Output path already exists; spatial-clonal reports are append-only: {target}")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                _write_exclusive(target, encoded)
             print(encoded.decode("utf-8"), end="")
             return 0
         if args.command == "simulate-epigenetic-dynamics":

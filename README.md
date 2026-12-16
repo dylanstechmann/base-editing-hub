@@ -182,6 +182,12 @@ basehub simulate-mosaicism --delivery 0.35 --edit-prob 0.65 --purity 0.75 --ploi
 # Hypothetical sensitivity analysis only: no malignant-conversion or clinical cancer prediction.
 basehub simulate-clonal-dynamics --scenario examples/clonal_dynamics_demo.json
 
+# Normalized regional clonal masses with global selection and conservative directed movement (CLI-only, offline).
+# First-order operator splitting, regional/global VAF and roles, surveillance partitions, and conservative detection bounds.
+# Finite logs preserve positive underflowed states. Coverage is not sensitivity; non-detection is not absence or spatial extent.
+# Synthetic sensitivity only: no geometry, absolute counts, tissue function, metastasis, or clinical prediction.
+basehub simulate-spatial-clonal-dynamics --scenario examples/spatial_clonal_dynamics_demo.json
+
 # Independent epigenetic-state sensitivity arithmetic (CLI-only, offline).
 # Exact relaxation/AUC for drift, exposures, pulses, maintenance, and withdrawal.
 # Raw state-shift retention is not causal efficacy; surrogate markers are not function.

@@ -1,0 +1,506 @@
+{
+  "schema_id": "baseevidence-spatial-clonal-input/1",
+  "horizon_years": 2,
+  "step_years": 1,
+  "ploidy": 2,
+  "scenarios": [
+    {
+      "id": "synthetic-no-edit-baseline",
+      "description": "SYNTHETIC no-edit baseline with arbitrary normalized masses, unequal surveillance, and no movement. Values are software fixtures, not biological estimates.",
+      "regions": [
+        {
+          "id": "synthetic-region-a",
+          "surveillance_cell_fraction": 0.25,
+          "detection_threshold_cell_fraction": {
+            "synthetic-intended-locus": 0.000001,
+            "synthetic-somatic-locus": 0.000001,
+            "synthetic-off-target-locus": 0.000001
+          },
+          "clones": [
+            {
+              "id": "resident-cells",
+              "role": "resident",
+              "locus": "synthetic-intended-locus",
+              "initial_global_cell_fraction": 0.7999999,
+              "altered_alleles_per_cell": 0,
+              "baseline_net_growth_per_year": 0.0,
+              "notes": "Synthetic region-A remainder; not a measured growth rate."
+            },
+            {
+              "id": "tiny-preexisting-somatic",
+              "role": "preexisting_somatic",
+              "locus": "synthetic-somatic-locus",
+              "initial_global_cell_fraction": 1e-7,
+              "altered_alleles_per_cell": 1,
+              "baseline_net_growth_per_year": 0.01,
+              "notes": "Tiny arbitrary synthetic clone used only to exercise log-state and surveillance arithmetic."
+            },
+            {
+              "id": "intended-clean-edit",
+              "role": "intended_clean",
+              "locus": "synthetic-intended-locus",
+              "initial_global_cell_fraction": 0.0,
+              "altered_alleles_per_cell": 1,
+              "baseline_net_growth_per_year": 0.0,
+              "notes": "No-edit baseline: zero remains zero because the model has no mutation or editing event generator."
+            },
+            {
+              "id": "rare-off-target-edit",
+              "role": "unintended_off_target",
+              "locus": "synthetic-off-target-locus",
+              "initial_global_cell_fraction": 0.0,
+              "altered_alleles_per_cell": 1,
+              "baseline_net_growth_per_year": 0.02,
+              "notes": "Zero in the no-edit baseline; arbitrary nonzero growth is retained for identity-matched comparisons."
+            }
+          ],
+          "exposure_windows": [
+            {
+              "id": "baseline-region-a-neutral",
+              "start_year": 0,
+              "end_year": 2,
+              "clone_net_growth_multipliers": {
+                "resident-cells": 1.0,
+                "tiny-preexisting-somatic": 1.0,
+                "intended-clean-edit": 1.0,
+                "rare-off-target-edit": 1.0
+              },
+              "notes": "Required neutral full-grid coverage; all values are synthetic."
+            }
+          ]
+        },
+        {
+          "id": "synthetic-region-b",
+          "surveillance_cell_fraction": 0.0,
+          "detection_threshold_cell_fraction": {
+            "synthetic-intended-locus": 0.000001,
+            "synthetic-somatic-locus": 0.000001,
+            "synthetic-off-target-locus": 0.000001
+          },
+          "clones": [
+            {
+              "id": "resident-cells",
+              "role": "resident",
+              "locus": "synthetic-intended-locus",
+              "initial_global_cell_fraction": 0.2,
+              "altered_alleles_per_cell": 0,
+              "baseline_net_growth_per_year": 0.0,
+              "notes": "Synthetic region-B remainder with zero surveillance coverage."
+            },
+            {
+              "id": "tiny-preexisting-somatic",
+              "role": "preexisting_somatic",
+              "locus": "synthetic-somatic-locus",
+              "initial_global_cell_fraction": 0.0,
+              "altered_alleles_per_cell": 1,
+              "baseline_net_growth_per_year": 0.01,
+              "notes": "Same synthetic identity as region A; zero initial mass."
+            },
+            {
+              "id": "intended-clean-edit",
+              "role": "intended_clean",
+              "locus": "synthetic-intended-locus",
+              "initial_global_cell_fraction": 0.0,
+              "altered_alleles_per_cell": 1,
+              "baseline_net_growth_per_year": 0.0,
+              "notes": "Same synthetic identity as region A; zero initial mass."
+            },
+            {
+              "id": "rare-off-target-edit",
+              "role": "unintended_off_target",
+              "locus": "synthetic-off-target-locus",
+              "initial_global_cell_fraction": 0.0,
+              "altered_alleles_per_cell": 1,
+              "baseline_net_growth_per_year": 0.02,
+              "notes": "Same synthetic identity as region A; zero initial mass."
+            }
+          ],
+          "exposure_windows": [
+            {
+              "id": "baseline-region-b-neutral",
+              "start_year": 0,
+              "end_year": 2,
+              "clone_net_growth_multipliers": {
+                "resident-cells": 1.0,
+                "tiny-preexisting-somatic": 1.0,
+                "intended-clean-edit": 1.0,
+                "rare-off-target-edit": 1.0
+              },
+              "notes": "Required neutral full-grid coverage; zero coverage is not a sensitivity model."
+            }
+          ]
+        }
+      ],
+      "movement_windows": [
+        {
+          "id": "baseline-resident-immobile",
+          "clone_id": "resident-cells",
+          "start_year": 0,
+          "end_year": 2,
+          "edges": [],
+          "notes": "Synthetic immobile full-grid coverage."
+        },
+        {
+          "id": "baseline-somatic-immobile",
+          "clone_id": "tiny-preexisting-somatic",
+          "start_year": 0,
+          "end_year": 2,
+          "edges": [],
+          "notes": "Synthetic immobile full-grid coverage."
+        },
+        {
+          "id": "baseline-intended-immobile",
+          "clone_id": "intended-clean-edit",
+          "start_year": 0,
+          "end_year": 2,
+          "edges": [],
+          "notes": "Synthetic immobile full-grid coverage."
+        },
+        {
+          "id": "baseline-off-target-immobile",
+          "clone_id": "rare-off-target-edit",
+          "start_year": 0,
+          "end_year": 2,
+          "edges": [],
+          "notes": "Synthetic immobile full-grid coverage."
+        }
+      ]
+    },
+    {
+      "id": "synthetic-region-edit-off-target-immobile",
+      "description": "SYNTHETIC region-A intended edit plus separate rare off-target clone, immobile movement and unequal surveillance. Arbitrary values only; no spatial extent or outcome claim.",
+      "regions": [
+        {
+          "id": "synthetic-region-a",
+          "surveillance_cell_fraction": 0.25,
+          "detection_threshold_cell_fraction": {
+            "synthetic-intended-locus": 0.000001,
+            "synthetic-somatic-locus": 0.000001,
+            "synthetic-off-target-locus": 0.000001
+          },
+          "clones": [
+            {
+              "id": "resident-cells",
+              "role": "resident",
+              "locus": "synthetic-intended-locus",
+              "initial_global_cell_fraction": 0.5999998,
+              "altered_alleles_per_cell": 0,
+              "baseline_net_growth_per_year": 0.0,
+              "notes": "Synthetic remainder after assigning region-A edit masses."
+            },
+            {
+              "id": "tiny-preexisting-somatic",
+              "role": "preexisting_somatic",
+              "locus": "synthetic-somatic-locus",
+              "initial_global_cell_fraction": 1e-7,
+              "altered_alleles_per_cell": 1,
+              "baseline_net_growth_per_year": 0.01,
+              "notes": "Same tiny synthetic clone as baseline."
+            },
+            {
+              "id": "intended-clean-edit",
+              "role": "intended_clean",
+              "locus": "synthetic-intended-locus",
+              "initial_global_cell_fraction": 0.2,
+              "altered_alleles_per_cell": 1,
+              "baseline_net_growth_per_year": 0.0,
+              "notes": "Visibly synthetic region-A intended-clean initial global mass."
+            },
+            {
+              "id": "rare-off-target-edit",
+              "role": "unintended_off_target",
+              "locus": "synthetic-off-target-locus",
+              "initial_global_cell_fraction": 1e-7,
+              "altered_alleles_per_cell": 1,
+              "baseline_net_growth_per_year": 0.02,
+              "notes": "Separate rare synthetic off-target mass, not a measured editing rate."
+            }
+          ],
+          "exposure_windows": [
+            {
+              "id": "immobile-region-a-arbitrary-selection",
+              "start_year": 0,
+              "end_year": 2,
+              "clone_net_growth_multipliers": {
+                "resident-cells": 1.0,
+                "tiny-preexisting-somatic": 2.0,
+                "intended-clean-edit": 1.0,
+                "rare-off-target-edit": 2.0
+              },
+              "notes": "Arbitrary region-specific sensitivity multipliers; no compound or empirical calibration is represented."
+            }
+          ]
+        },
+        {
+          "id": "synthetic-region-b",
+          "surveillance_cell_fraction": 0.0,
+          "detection_threshold_cell_fraction": {
+            "synthetic-intended-locus": 0.000001,
+            "synthetic-somatic-locus": 0.000001,
+            "synthetic-off-target-locus": 0.000001
+          },
+          "clones": [
+            {
+              "id": "resident-cells",
+              "role": "resident",
+              "locus": "synthetic-intended-locus",
+              "initial_global_cell_fraction": 0.2,
+              "altered_alleles_per_cell": 0,
+              "baseline_net_growth_per_year": 0.0,
+              "notes": "Same synthetic region-B resident state as baseline."
+            },
+            {
+              "id": "tiny-preexisting-somatic",
+              "role": "preexisting_somatic",
+              "locus": "synthetic-somatic-locus",
+              "initial_global_cell_fraction": 0.0,
+              "altered_alleles_per_cell": 1,
+              "baseline_net_growth_per_year": 0.01,
+              "notes": "Zero initial region-B mass; immobile scenario keeps it zero."
+            },
+            {
+              "id": "intended-clean-edit",
+              "role": "intended_clean",
+              "locus": "synthetic-intended-locus",
+              "initial_global_cell_fraction": 0.0,
+              "altered_alleles_per_cell": 1,
+              "baseline_net_growth_per_year": 0.0,
+              "notes": "Zero initial region-B mass; immobile scenario keeps it zero."
+            },
+            {
+              "id": "rare-off-target-edit",
+              "role": "unintended_off_target",
+              "locus": "synthetic-off-target-locus",
+              "initial_global_cell_fraction": 0.0,
+              "altered_alleles_per_cell": 1,
+              "baseline_net_growth_per_year": 0.02,
+              "notes": "Zero initial region-B mass; immobile scenario keeps it zero."
+            }
+          ],
+          "exposure_windows": [
+            {
+              "id": "immobile-region-b-neutral",
+              "start_year": 0,
+              "end_year": 2,
+              "clone_net_growth_multipliers": {
+                "resident-cells": 1.0,
+                "tiny-preexisting-somatic": 1.0,
+                "intended-clean-edit": 1.0,
+                "rare-off-target-edit": 1.0
+              },
+              "notes": "Neutral full-grid coverage with zero surveillance."
+            }
+          ]
+        }
+      ],
+      "movement_windows": [
+        {
+          "id": "immobile-resident-full-grid",
+          "clone_id": "resident-cells",
+          "start_year": 0,
+          "end_year": 2,
+          "edges": [],
+          "notes": "Synthetic immobile full-grid coverage."
+        },
+        {
+          "id": "immobile-somatic-full-grid",
+          "clone_id": "tiny-preexisting-somatic",
+          "start_year": 0,
+          "end_year": 2,
+          "edges": [],
+          "notes": "Synthetic immobile full-grid coverage."
+        },
+        {
+          "id": "immobile-intended-full-grid",
+          "clone_id": "intended-clean-edit",
+          "start_year": 0,
+          "end_year": 2,
+          "edges": [],
+          "notes": "Synthetic immobile full-grid coverage."
+        },
+        {
+          "id": "immobile-off-target-full-grid",
+          "clone_id": "rare-off-target-edit",
+          "start_year": 0,
+          "end_year": 2,
+          "edges": [],
+          "notes": "Synthetic immobile full-grid coverage."
+        }
+      ]
+    },
+    {
+      "id": "synthetic-region-edit-off-target-directed-movement",
+      "description": "SYNTHETIC same region-A edit/off-target state and unequal surveillance as the immobile case, plus arbitrary directed movement. This is operator-split sensitivity arithmetic, not metastasis.",
+      "regions": [
+        {
+          "id": "synthetic-region-a",
+          "surveillance_cell_fraction": 0.25,
+          "detection_threshold_cell_fraction": {
+            "synthetic-intended-locus": 0.000001,
+            "synthetic-somatic-locus": 0.000001,
+            "synthetic-off-target-locus": 0.000001
+          },
+          "clones": [
+            {
+              "id": "resident-cells",
+              "role": "resident",
+              "locus": "synthetic-intended-locus",
+              "initial_global_cell_fraction": 0.5999998,
+              "altered_alleles_per_cell": 0,
+              "baseline_net_growth_per_year": 0.0,
+              "notes": "Same synthetic initial state as the immobile edit scenario."
+            },
+            {
+              "id": "tiny-preexisting-somatic",
+              "role": "preexisting_somatic",
+              "locus": "synthetic-somatic-locus",
+              "initial_global_cell_fraction": 1e-7,
+              "altered_alleles_per_cell": 1,
+              "baseline_net_growth_per_year": 0.01,
+              "notes": "Same tiny synthetic clone as the immobile edit scenario."
+            },
+            {
+              "id": "intended-clean-edit",
+              "role": "intended_clean",
+              "locus": "synthetic-intended-locus",
+              "initial_global_cell_fraction": 0.2,
+              "altered_alleles_per_cell": 1,
+              "baseline_net_growth_per_year": 0.0,
+              "notes": "Same arbitrary intended-clean mass as the immobile edit scenario."
+            },
+            {
+              "id": "rare-off-target-edit",
+              "role": "unintended_off_target",
+              "locus": "synthetic-off-target-locus",
+              "initial_global_cell_fraction": 1e-7,
+              "altered_alleles_per_cell": 1,
+              "baseline_net_growth_per_year": 0.02,
+              "notes": "Same arbitrary off-target mass as the immobile edit scenario."
+            }
+          ],
+          "exposure_windows": [
+            {
+              "id": "movement-region-a-arbitrary-selection",
+              "start_year": 0,
+              "end_year": 2,
+              "clone_net_growth_multipliers": {
+                "resident-cells": 1.0,
+                "tiny-preexisting-somatic": 2.0,
+                "intended-clean-edit": 1.0,
+                "rare-off-target-edit": 2.0
+              },
+              "notes": "Same arbitrary region-specific multipliers as the immobile case; no compound is modeled."
+            }
+          ]
+        },
+        {
+          "id": "synthetic-region-b",
+          "surveillance_cell_fraction": 0.0,
+          "detection_threshold_cell_fraction": {
+            "synthetic-intended-locus": 0.000001,
+            "synthetic-somatic-locus": 0.000001,
+            "synthetic-off-target-locus": 0.000001
+          },
+          "clones": [
+            {
+              "id": "resident-cells",
+              "role": "resident",
+              "locus": "synthetic-intended-locus",
+              "initial_global_cell_fraction": 0.2,
+              "altered_alleles_per_cell": 0,
+              "baseline_net_growth_per_year": 0.0,
+              "notes": "Same synthetic region-B resident state as the immobile case."
+            },
+            {
+              "id": "tiny-preexisting-somatic",
+              "role": "preexisting_somatic",
+              "locus": "synthetic-somatic-locus",
+              "initial_global_cell_fraction": 0.0,
+              "altered_alleles_per_cell": 1,
+              "baseline_net_growth_per_year": 0.01,
+              "notes": "Zero initial region-B mass; this clone remains immobile."
+            },
+            {
+              "id": "intended-clean-edit",
+              "role": "intended_clean",
+              "locus": "synthetic-intended-locus",
+              "initial_global_cell_fraction": 0.0,
+              "altered_alleles_per_cell": 1,
+              "baseline_net_growth_per_year": 0.0,
+              "notes": "Zero initial region-B mass can receive existing clone mass by directed movement."
+            },
+            {
+              "id": "rare-off-target-edit",
+              "role": "unintended_off_target",
+              "locus": "synthetic-off-target-locus",
+              "initial_global_cell_fraction": 0.0,
+              "altered_alleles_per_cell": 1,
+              "baseline_net_growth_per_year": 0.02,
+              "notes": "Zero initial region-B mass can receive existing clone mass by directed movement."
+            }
+          ],
+          "exposure_windows": [
+            {
+              "id": "movement-region-b-neutral",
+              "start_year": 0,
+              "end_year": 2,
+              "clone_net_growth_multipliers": {
+                "resident-cells": 1.0,
+                "tiny-preexisting-somatic": 1.0,
+                "intended-clean-edit": 1.0,
+                "rare-off-target-edit": 1.0
+              },
+              "notes": "Same neutral full-grid coverage and zero surveillance as the immobile case."
+            }
+          ]
+        }
+      ],
+      "movement_windows": [
+        {
+          "id": "movement-resident-immobile",
+          "clone_id": "resident-cells",
+          "start_year": 0,
+          "end_year": 2,
+          "edges": [],
+          "notes": "Resident clone remains immobile."
+        },
+        {
+          "id": "movement-somatic-immobile",
+          "clone_id": "tiny-preexisting-somatic",
+          "start_year": 0,
+          "end_year": 2,
+          "edges": [],
+          "notes": "Pre-existing synthetic clone remains immobile."
+        },
+        {
+          "id": "movement-intended-directed",
+          "clone_id": "intended-clean-edit",
+          "start_year": 0,
+          "end_year": 2,
+          "edges": [
+            {
+              "from": "synthetic-region-a",
+              "to": "synthetic-region-b",
+              "rate": 0.2
+            }
+          ],
+          "notes": "Arbitrary directed rate solely for conservative movement demonstration; not observed migration."
+        },
+        {
+          "id": "movement-off-target-directed",
+          "clone_id": "rare-off-target-edit",
+          "start_year": 0,
+          "end_year": 2,
+          "edges": [
+            {
+              "from": "synthetic-region-a",
+              "to": "synthetic-region-b",
+              "rate": 0.2
+            }
+          ],
+          "notes": "Arbitrary directed rate solely for conservative movement demonstration; not metastasis or clinical risk."
+        }
+      ]
+    }
+  ]
+}

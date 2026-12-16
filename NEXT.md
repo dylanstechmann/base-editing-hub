@@ -801,3 +801,86 @@ pages, so they no longer rest on indirect public-map cross-checks.
   `d35dce1305899b72f76843f355cd72a7223d08b43d2b96ab1e07744df9ab4a4e`.
   No-clobber preserved that digest. No tag, push, checkpoint, sibling repository,
   or `origin/main` change was made.
+
+## 2026-12-16 wave 15: spatial clonal dynamics (agent-run)
+
+- Branch `wave/spatial-clonal-dynamics-2026-12-16` starts from clean commit
+  `61f7f192acaa0ad010d6ef7ffe4aad39c82e468e`. Added pure-standard-library
+  `src/baseevidence/spatial_clonal_dynamics.py`, strict input schema
+  `baseevidence-spatial-clonal-input/1`, deterministic output schema
+  `baseevidence-spatial-clonal-simulation/1`, and offline CLI-only
+  `basehub simulate-spatial-clonal-dynamics --scenario <JSON> [--out <PATH>]`
+  with exclusive append-only output. Existing clonal code and pinned data were
+  not modified.
+- The normalized global-mass model applies exact region-and-clone exposure
+  replicator selection with global log-sum-exp normalization, then synchronous
+  conservative directed movement per clone using exact retention/outgoing
+  exponentials and rate splits. It is documented first-order operator
+  splitting, not a coupled spatial ODE. Finite logs, subnormal movement
+  handling, and underflow flags distinguish positive states from structural
+  zero.
+- Samples report active exposure/movement windows separately, regional totals,
+  regional/global mass and VAF, all six roles, intended/unintended aggregates,
+  evaluated/unevaluated surveillance partitions, detected lower bounds,
+  unresolved upper bounds, threshold-positive regions, and unevaluated
+  regions. Initial/final/max summaries, grid-censored detection times, and
+  identity/region/surveillance-gated final baseline comparisons retain log2
+  ratios and underflow-null linear deltas without region averaging.
+- Added `examples/spatial_clonal_dynamics_demo.json` with visibly synthetic
+  no-edit, region-specific edit/off-target immobile unequal-surveillance, and
+  matching directed-movement scenarios. Added equations, schema, surveillance
+  semantics, comparisons, commands, static fail-closed claims, and limitations
+  in `docs/SPATIAL_CLONAL_DYNAMICS.md`; linked the existing clonal guide,
+  regenerative-medicine quick commands/safety boundary, and README.
+- Verification: 28 focused tests and 663 full-suite tests pass;
+  `uvx ruff check src tests` and `python3 -B scripts/verify_hub.py` pass with
+  20 receipts, 13 modality records, two vectors, and `web_bundle_status: ok`.
+  Tests include independent analytic selection, directed hand calculations,
+  bidirectional refinement toward the continuous two-state solution,
+  conservation, zero clones, overlap, tiny-rate log preservation, strict
+  extreme JSON, VAF/roles, surveillance bounds, threshold timing,
+  compatibility failures, deterministic replay, malformed input, and CLI
+  stdout/no-clobber behavior. The 36 legacy clonal tests also pass.
+- All spatial-delivery/editing, clone-movement, tissue-function, oncogenic,
+  and clinical-readiness claims remain `not_assessed` with
+  `claim_supported: false`. No absolute counts, geometry/distance, mutation,
+  immunity, lineage/epigenetic/pigment coupling, tissue function, malignant
+  conversion, neoplasia, metastasis, clinical risk, assay sensitivity, or true
+  spatial extent is inferred. No tag, push, commit, version/release change,
+  pinned-data change, sibling-repository change, or `origin/main` change was
+  made; files remain uncommitted for orchestrator review.
+
+## 2026-12-16 wave-15 independent-audit remediation (agent-run)
+
+- Added `MAX_REPORT_BYTES = 64,000,000` with incremental bounded
+  `JSONEncoder.iterencode` output, plus preflight budgets of 250,000 sampled
+  active-ID references and 4,000,000 active-ID characters across all region
+  exposures, clone movements, samples, and scenarios. The 64-by-200-character
+  by-10,000-step review case now fails analytically before sample or giant
+  string allocation. `resource_usage` reports actual counts and limits.
+- Overlapping exposure multipliers now compose by compensated log summation;
+  zero growth and any zero multiplier short-circuit, tiny nonzero growth is
+  preserved, and effective exponents beyond the finite float range fail with a
+  clear `ValueError`. The 52-overlap `1e-320 * (1e6)**52 = 1e-8` regression
+  passes without an overflowing intermediate product.
+- Surveillance components are computed first, then a documented roundoff-only
+  guard clamps lower logs to no more than true global logs and upper logs to no
+  less than true global logs before deriving linear values and underflow flags.
+  Two independent one-ulp upper-bound inversion reproductions and seeded
+  mixed-coverage/threshold/underflow invariants pass. Threshold equality uses a
+  `1e-12` absolute log tolerance; zero thresholds detect every positive covered
+  clone but not structural zero. Exact threshold-map mismatches now return
+  `incompatible_detection_thresholds`, mismatched region IDs, and null deltas.
+- Input loading reads at most `MAX_INPUT_BYTES + 1` bytes and converts deep JSON
+  recursion to `ValueError("JSON nesting is too deep")`; oversized and deep CLI
+  errors are controlled. Added multi-clone three-region fan-in/fan-out
+  conservation with unequal post-selection masses and overlapping movement,
+  plus tiny-rate multi-source/multi-destination positive-log regressions.
+- Updated `docs/SPATIAL_CLONAL_DYNAMICS.md` and focused tests for all review
+  findings. Verification: 42 focused spatial tests and 36 legacy clonal tests
+  pass; the full suite now has 677 passing tests; `uvx ruff check src tests` and
+  `python3 -B scripts/verify_hub.py` pass with 20 receipts, 13 modality records,
+  two vectors, and `web_bundle_status: ok`. The committed three-scenario demo
+  remains deterministic strict finite JSON below the serialized cap. No commit,
+  push, tag, pinned-data change, legacy-module change, or `origin/main` change
+  was made; the wave remains uncommitted.

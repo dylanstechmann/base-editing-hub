@@ -19,6 +19,15 @@ The simulator keeps these quantities separate:
 - arithmetic differences from the first (baseline) scenario only for compatible
   clone identities.
 
+The additive [`simulate-spatial-clonal-dynamics`](SPATIAL_CLONAL_DYNAMICS.md)
+model keeps normalized **global** regional masses, applies exact global
+selection followed by synchronous conservative directed movement, and reports
+regional/global VAF plus surveillance lower/unresolved-upper bounds. It is a
+separate first-order operator-split schema, not a coupled spatial ODE or a
+change to this simulator's fixed-population behavior. Coverage is not assay
+sensitivity, non-detection is not absence, and directed movement is not true
+spatial extent or metastasis.
+
 Permanent DNA clone dynamics are not interchangeable with reversible
 epigenetic or transcriptional editing, epigenetic reprogramming, or cosmetic
 pigmentation models. Reprogramming requires a separate state model. The
