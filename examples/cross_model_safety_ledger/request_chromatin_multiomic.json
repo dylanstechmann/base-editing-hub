@@ -1,0 +1,43 @@
+{
+  "claims": [
+    {
+      "claim_id": "SYNTHETIC-chromatin-multiomic-research-completeness-not-biology",
+      "claim_kind": "research_evidence_completeness",
+      "requirements": [
+        {"domain": "chromatin_multiomic_empirical.chromatin_state"},
+        {"domain": "chromatin_multiomic_empirical.off_target_chromatin_changes"},
+        {"domain": "chromatin_multiomic_empirical.transcriptional_translational_effects"},
+        {"domain": "chromatin_multiomic_empirical.lineage_specificity"},
+        {"domain": "chromatin_multiomic_empirical.oncogenic_outcomes"},
+        {"domain": "chromatin_multiomic_empirical.tissue_function"},
+        {"domain": "chromatin_multiomic_empirical.post_withdrawal_durability"}
+      ],
+      "scope_id": "SYNTHETIC-chromatin-multiomic-unverified-scope"
+    },
+    {
+      "claim_id": "SYNTHETIC-chromatin-biological-clinical-claims-always-blocked",
+      "claim_kind": "biological_or_clinical",
+      "requirements": [
+        {"domain": "chromatin_multiomic_empirical.chromatin_state"},
+        {"domain": "chromatin_multiomic_empirical.off_target_chromatin_changes"},
+        {"domain": "chromatin_multiomic_empirical.transcriptional_translational_effects"},
+        {"domain": "chromatin_multiomic_empirical.lineage_specificity"},
+        {"domain": "chromatin_multiomic_empirical.oncogenic_outcomes"},
+        {"domain": "chromatin_multiomic_empirical.tissue_function"},
+        {"domain": "chromatin_multiomic_empirical.post_withdrawal_durability"}
+      ],
+      "scope_id": "SYNTHETIC-chromatin-multiomic-unverified-scope"
+    }
+  ],
+  "ledger_id": "SYNTHETIC-chromatin-multiomic-safety-ledger-unverified-demo",
+  "reports": [
+    {
+      "bytes": 48296,
+      "path": "chromatin_multiomic_empirical.json",
+      "scope_id": "SYNTHETIC-chromatin-multiomic-unverified-scope",
+      "sha256": "4d0a3d20b390104aeeba703711feadc59da118f4f91e9e245e776d3df7d33baf",
+      "source_id": "SYNTHETIC-chromatin-multiomic-empirical-unverified"
+    }
+  ],
+  "schema_id": "baseevidence-cross-model-safety-ledger-input/1"
+}

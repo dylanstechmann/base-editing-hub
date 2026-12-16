@@ -13,6 +13,11 @@ from baseevidence.agriculture_rollup import build_agriculture_rollup, encode_agr
 from baseevidence.audit import STAGES, coverage, load, study_report, substitution
 from baseevidence.batch import format_batch_csv, load_batch_targets, run_batch_triage
 from baseevidence.behive_benchmark import run_benchmark as run_behive_benchmark
+from baseevidence.chromatin_multiomic_empirical import (
+    assess_chromatin_multiomic_empirical_input,
+    encode_chromatin_multiomic_empirical,
+    load_chromatin_multiomic_empirical_input,
+)
 from baseevidence.clonal_dynamics import (
     encode_clonal_dynamics,
     load_clonal_dynamics_input,
@@ -340,6 +345,13 @@ def main(argv=None):
     )
     clonal_empirical.add_argument("--dataset", required=True, help="baseevidence-clonal-spatial-empirical-input/1 JSON path")
     clonal_empirical.add_argument("--out", default=None, help="Optional exclusive append-only destination JSON file path")
+
+    chromatin_empirical = actions.add_parser(
+        "assess-chromatin-evidence",
+        help="CLI-only declared independent-unit chromatin/multi-omic empirical accounting; no model fitting, biological, or clinical claim",
+    )
+    chromatin_empirical.add_argument("--dataset", required=True, help="baseevidence-chromatin-multiomic-empirical-input/1 JSON path")
+    chromatin_empirical.add_argument("--out", default=None, help="Optional exclusive append-only destination JSON file path")
 
     pigmentation = actions.add_parser(
         "simulate-pigmentation-dynamics",
@@ -1112,6 +1124,18 @@ def main(argv=None):
                 target = Path(args.out)
                 if target.exists():
                     raise ValueError(f"Output path already exists; clonal/spatial empirical reports are append-only: {target}")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                _write_exclusive(target, encoded)
+            print(encoded.decode("utf-8"), end="")
+            return 0
+        if args.command == "assess-chromatin-evidence":
+            document = load_chromatin_multiomic_empirical_input(args.dataset)
+            report = assess_chromatin_multiomic_empirical_input(document)
+            encoded = encode_chromatin_multiomic_empirical(report)
+            if args.out is not None:
+                target = Path(args.out)
+                if target.exists():
+                    raise ValueError(f"Output path already exists; chromatin/multi-omic empirical reports are append-only: {target}")
                 target.parent.mkdir(parents=True, exist_ok=True)
                 _write_exclusive(target, encoded)
             print(encoded.decode("utf-8"), end="")

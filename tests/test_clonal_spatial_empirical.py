@@ -603,6 +603,32 @@ class ClonalSpatialEmpiricalChecks(unittest.TestCase):
                 self.assertIn(message, stderr.getvalue())
                 self.assertFalse(output.exists())
 
+    def test_mixed_provenance_blocks_regional_sampling_gate_and_status_agree(self):
+        for record_kind, measurement_kind, source_kind, expected in (
+            ("synthetic", "model_inference", "simulator", "synthetic_only"),
+            ("measured", "derived_measurement", "derived_empirical", "inferred_only"),
+        ):
+            document = measured_document()
+            assay = document["assays"][0]
+            assay["provenance"]["record_kind"] = record_kind
+            assay["measurement_kind"] = measurement_kind
+            assay["source_kind"] = source_kind
+            report = assess_clonal_spatial_empirical_input(document)
+            gate = report["evidence_gates"][REGIONAL_SAMPLING_DOMAIN]
+            self.assertEqual(gate["evidence_status"], expected)
+            self.assertFalse(gate["gate_passed_for_research_evidence"])
+            self.assertTrue(any("not direct measured evidence" in reason for reason in gate["blocking_reasons"]))
+
+    def test_durability_early_measurements_cannot_cover_declared_horizon(self):
+        document = measured_document()
+        for unit in document["evidence_ledger"]["post_withdrawal_durability"]["units"]:
+            for measurement, time in zip(unit["measurements"], (1, 2), strict=True):
+                measurement["time"] = time
+        report = assess_clonal_spatial_empirical_input(document)
+        gate = report["evidence_gates"][DURABILITY_DOMAIN]
+        self.assertFalse(gate["gate_passed_for_research_evidence"])
+        self.assertTrue(any("final horizon" in reason for reason in gate["blocking_reasons"]))
+
     def test_committed_demo_is_visibly_synthetic_and_deterministic(self):
         document = load_clonal_spatial_empirical_input(DEMO_PATH)
         self.assertIn("SYNTHETIC", document["dataset_id"])

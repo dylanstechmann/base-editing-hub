@@ -10,8 +10,14 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
+from baseevidence import chromatin_multiomic_empirical as chromatin_module
 from baseevidence import clonal_spatial_empirical as empirical_module
 from baseevidence import cross_model_safety_ledger as ledger_module
+from baseevidence.chromatin_multiomic_empirical import EMPIRICAL_DOMAINS as CHROMATIN_DOMAINS
+from baseevidence.chromatin_multiomic_empirical import (
+    assess_chromatin_multiomic_empirical_input,
+    encode_chromatin_multiomic_empirical,
+)
 from baseevidence.cli import main
 from baseevidence.clonal_spatial_empirical import (
     EMPIRICAL_DOMAINS,
@@ -176,6 +182,18 @@ class CrossModelSafetyLedgerChecks(unittest.TestCase):
         cls.synthetic_empirical_raw = empirical_raw(empirical_helpers["synthetic_document"]())
         cls.committed_empirical_raw = encode_clonal_spatial_empirical(
             assess_clonal_spatial_empirical_input(empirical_helpers["synthetic_document"]())
+        )
+        chromatin_helpers = runpy.run_path(str(TEST_DIR / "test_chromatin_multiomic_empirical.py"))
+        cls.chromatin_helpers = chromatin_helpers
+        cls.complete_chromatin_document = assess_chromatin_multiomic_empirical_input(
+            {**chromatin_helpers["measured_document"](), "scope_id": SCOPE}
+        )
+        cls.complete_chromatin_raw = encode_chromatin_multiomic_empirical(cls.complete_chromatin_document)
+        cls.synthetic_chromatin_raw = encode_chromatin_multiomic_empirical(
+            assess_chromatin_multiomic_empirical_input({**chromatin_helpers["synthetic_document"](), "scope_id": SCOPE})
+        )
+        cls.committed_chromatin_raw = encode_chromatin_multiomic_empirical(
+            assess_chromatin_multiomic_empirical_input(chromatin_helpers["synthetic_document"]())
         )
 
     def complete_pigmentation_with_static_status(self, status):
@@ -1226,6 +1244,197 @@ class CrossModelSafetyLedgerChecks(unittest.TestCase):
         report = json.loads(raw)
         self.assertEqual(report["dataset_provenance"]["record_kind"], "synthetic")
         self.assertFalse(report["research_completeness"]["gate_passed_for_research_evidence"])
+
+    def test_chromatin_adapter_all_seven_domains_private_revalidation_and_exact_ids(self):
+        feature_id = "TEST-H3K9me3"
+        cell_type_id = "TEST-somatic-cell"
+        perturbation_id = "TEST-perturbation-chromatin_state-treated"
+        requirements = [{"domain": domain} for domain in CHROMATIN_DOMAINS]
+        requirements[0].update(feature_ids=[feature_id], cell_type_ids=[cell_type_id], perturbation_ids=[perturbation_id])
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory, [("chromatin-a", self.complete_chromatin_raw, SCOPE)],
+                [research(requirements), biological([{"domain": domain} for domain in CHROMATIN_DOMAINS])],
+            )
+            with (
+                mock.patch("baseevidence.chromatin_multiomic_empirical.assess_chromatin_multiomic_empirical_input") as assessor,
+                mock.patch("baseevidence.chromatin_multiomic_empirical._build_report", wraps=chromatin_module._build_report) as private_builder,
+                mock.patch("baseevidence.clonal_dynamics.simulate_clonal_dynamics_input") as simulator,
+                mock.patch("baseevidence.epigenetic_calibration.calibrate_epigenetic_dynamics_input") as calibrator,
+            ):
+                report = compose_safety_evidence_ledger(request)
+            private_builder.assert_called_once()
+            assessor.assert_not_called()
+            simulator.assert_not_called()
+            calibrator.assert_not_called()
+            source = report["sources"][0]
+            self.assertEqual(source["schema_id"], "baseevidence-chromatin-multiomic-empirical/1")
+            self.assertEqual({item["domain"] for item in source["native_domains"]}, set(CHROMATIN_DOMAINS))
+            inventory = source["native_identifier_inventory"]
+            self.assertIn(feature_id, inventory["feature_ids"])
+            self.assertIn(cell_type_id, inventory["cell_type_ids"])
+            self.assertIn(perturbation_id, inventory["perturbation_ids"])
+            self.assertEqual(inventory["axis_ids"], [])
+            self.assertTrue(all(item["status"] == "satisfied_measured_complete" for item in report["coverage"]))
+            claims = {claim["claim_kind"]: claim for claim in report["claims"]}
+            self.assertEqual(claims["research_evidence_completeness"]["status"], "eligible_for_scoped_human_review")
+            self.assertEqual(claims["biological_or_clinical"]["status"], "blocked_biological_or_clinical_nonclaim")
+            self.assertFalse(report["composition"]["simulation_models_rerun"])
+            self.assertFalse(report["composition"]["calibration_rerun"])
+            self.assertFalse(report["composition"]["public_assessment_entrypoints_invoked"])
+            self.assertTrue(report["composition"]["empirical_assessments_recomputed_for_native_validation"])
+            self.assertFalse(report["composition"]["parameters_transferred"])
+            self.assertFalse(report["composition"]["numerical_metrics_pooled"])
+
+    def test_chromatin_native_report_forgery_is_recomputed_not_trusted(self):
+        domain = CHROMATIN_DOMAINS[0]
+        cases = []
+        forged = copy.deepcopy(self.complete_chromatin_document)
+        forged["evidence_gates"][domain]["gate_passed_for_research_evidence"] = False
+        cases.append(("gate", forged))
+        forged = copy.deepcopy(self.complete_chromatin_document)
+        forged["evidence_gates"][domain]["gate_passed_for_research_evidence"] = 1
+        cases.append(("boolean lookalike", forged))
+        forged = copy.deepcopy(self.complete_chromatin_document)
+        forged["evidence_gates"][domain]["evidence_status"] = "synthetic_only"
+        cases.append(("status", forged))
+        forged = copy.deepcopy(self.complete_chromatin_document)
+        forged["domain_summaries"][domain]["independent_unit_count"] = 999
+        cases.append(("unit count", forged))
+        forged = copy.deepcopy(self.complete_chromatin_document)
+        forged["readiness"]["clinical_ready"] = True
+        cases.append(("readiness", forged))
+        forged = copy.deepcopy(self.complete_chromatin_document)
+        forged["observations"][0]["direct_empirical"] = False
+        cases.append(("directness", forged))
+        for name, document in cases:
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as directory:
+                request = self.write_request(directory, [("chromatin-a", encode_chromatin_multiomic_empirical(document), SCOPE)], [research([{"domain": domain}])])
+                with self.assertRaisesRegex(ValueError, "native identities|inconsistent"):
+                    compose_safety_evidence_ledger(request)
+
+    def test_chromatin_mixed_provenance_requested_feature_blocks_coverage(self):
+        document = self.chromatin_helpers["measured_document"]()
+        document["scope_id"] = SCOPE
+        target = next(item for item in document["observations"] if item["feature_id"] == "TEST-H3K9me3")
+        target["provenance"] = self.chromatin_helpers["provenance"]("synthetic")
+        raw = encode_chromatin_multiomic_empirical(assess_chromatin_multiomic_empirical_input(document))
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory, [("chromatin-mixed", raw, SCOPE)],
+                [research([{"domain": CHROMATIN_DOMAINS[0], "feature_ids": ["TEST-H3K9me3"]}])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            coverage = report["coverage"][0]
+            self.assertEqual(coverage["status"], "blocked_synthetic")
+            self.assertIn("native_identifier_synthetic", coverage["blocking_codes"])
+            self.assertTrue(any(item["status"] == "synthetic_declared" for item in coverage["native_identifier_statuses"]))
+
+    def test_chromatin_duplicate_and_contradictory_sources_never_select_winner(self):
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory, [("chromatin-a", self.complete_chromatin_raw, SCOPE), ("chromatin-b", self.complete_chromatin_raw, SCOPE)],
+                [research([{"domain": CHROMATIN_DOMAINS[0]}])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            self.assertEqual(report["coverage"][0]["status"], "blocked_ambiguous")
+            self.assertEqual(report["conflicts"][0]["kind"], "ambiguous_duplicate_source_coverage")
+        document = self.chromatin_helpers["measured_document"]()
+        document["scope_id"] = SCOPE
+        document["observations"][0]["provenance"] = self.chromatin_helpers["provenance"]("synthetic")
+        mixed_raw = encode_chromatin_multiomic_empirical(assess_chromatin_multiomic_empirical_input(document))
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory, [("chromatin-complete", self.complete_chromatin_raw, SCOPE), ("chromatin-mixed", mixed_raw, SCOPE)],
+                [research([{"domain": CHROMATIN_DOMAINS[0]}])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            self.assertEqual(report["conflicts"][0]["kind"], "unresolved_evidence_status_conflict")
+            self.assertNotEqual(report["coverage"][0]["status"], "satisfied_measured_complete")
+            self.assertNotEqual(report["claims"][0]["status"], "eligible_for_scoped_human_review")
+
+    def test_chromatin_exact_feature_cell_perturbation_gaps_and_axis_non_overload(self):
+        with tempfile.TemporaryDirectory() as directory:
+            requirement = {
+                "domain": CHROMATIN_DOMAINS[0], "feature_ids": ["TEST-H3K9me3", "missing-feature"],
+                "cell_type_ids": ["TEST-somatic-cell", "missing-cell"], "perturbation_ids": ["TEST-perturbation-chromatin_state-treated", "missing-perturbation"],
+            }
+            request = self.write_request(directory, [("chromatin-a", self.complete_chromatin_raw, SCOPE)], [research([requirement])])
+            coverage = compose_safety_evidence_ledger(request)["coverage"][0]
+            self.assertEqual(coverage["status"], "blocked_missing")
+            self.assertEqual(coverage["missing_feature_ids"], ["missing-feature"])
+            self.assertEqual(coverage["missing_cell_type_ids"], ["missing-cell"])
+            self.assertEqual(coverage["missing_perturbation_ids"], ["missing-perturbation"])
+            self.assertEqual(coverage["gap_ids"], ["cell_type_id:missing-cell", "feature_id:missing-feature", "perturbation_id:missing-perturbation"])
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory, [("chromatin-a", self.complete_chromatin_raw, SCOPE)],
+                [research([{"domain": CHROMATIN_DOMAINS[2], "axis_ids": ["TEST-RNA"]}])],
+            )
+            coverage = compose_safety_evidence_ledger(request)["coverage"][0]
+            self.assertEqual(coverage["missing_axis_ids"], ["TEST-RNA"])
+            self.assertEqual(coverage["status"], "blocked_missing")
+
+    def test_chromatin_request_resource_cap_and_cross_schema_noncomposition(self):
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory, [("chromatin-a", self.complete_chromatin_raw, SCOPE)],
+                [research([{"domain": CHROMATIN_DOMAINS[0], "feature_ids": ["one", "two"]}])],
+            )
+            with mock.patch.object(ledger_module, "MAX_IDS_PER_KIND", 1), self.assertRaisesRegex(ValueError, "exceeds 1 entries"):
+                compose_safety_evidence_ledger(request)
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("chromatin-a", self.complete_chromatin_raw, SCOPE), ("clonal-a", self.default_raw["clonal"], SCOPE)],
+                [research([{"domain": CHROMATIN_DOMAINS[0]}, {"domain": "clonal_dynamics.model_output"}])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            codes = set(report["compatibilities"][0]["incompatibility_codes"])
+            self.assertIn("native_chromatin_assays_not_cross_assay_normalization", codes)
+            self.assertIn("empirical_multiomic_linkage_not_state_coupling", codes)
+            self.assertFalse(report["compatibilities"][0]["numerical_pooling_authorized"])
+            self.assertFalse(report["compatibilities"][0]["parameter_transfer_authorized"])
+
+    def test_committed_chromatin_ledger_cli_replay_no_clobber_and_nonclaims(self):
+        request_path = EXAMPLE_DIR / "request_chromatin_multiomic.json"
+        original_request = (EXAMPLE_DIR / "request.json").read_bytes()
+        with tempfile.TemporaryDirectory() as directory:
+            outputs = []
+            for name in ("first.json", "second.json"):
+                target = Path(directory) / name
+                with redirect_stdout(io.StringIO()) as stdout:
+                    result = main(["compose-safety-evidence-ledger", "--request", str(request_path), "--out", str(target)])
+                self.assertEqual(result, 0)
+                self.assertEqual(target.read_bytes(), stdout.getvalue().encode("utf-8"))
+                outputs.append(target.read_bytes())
+            self.assertEqual(outputs[0], outputs[1])
+            self.assertEqual(hashlib.sha256(outputs[0]).hexdigest(), "c9bd305af621c8f7411b6fca4a0e264c8c99bc216e6262b3268b361c10debe00")
+            report = json.loads(outputs[0])
+            claims = {claim["claim_kind"]: claim for claim in report["claims"]}
+            self.assertEqual(claims["research_evidence_completeness"]["status"], "blocked_synthetic")
+            self.assertEqual(claims["biological_or_clinical"]["status"], "blocked_biological_or_clinical_nonclaim")
+            original = (Path(directory) / "first.json").read_bytes()
+            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                main(["compose-safety-evidence-ledger", "--request", str(request_path), "--out", str(Path(directory) / "first.json")])
+            self.assertEqual((Path(directory) / "first.json").read_bytes(), original)
+        self.assertEqual((EXAMPLE_DIR / "request.json").read_bytes(), original_request)
+
+    def test_committed_chromatin_synthetic_report_is_compact_and_exactly_pinned(self):
+        path = EXAMPLE_DIR / "chromatin_multiomic_empirical.json"
+        self.assertTrue(path.is_file())
+        raw = path.read_bytes()
+        self.assertEqual(raw, self.committed_chromatin_raw)
+        request_document = json.loads((EXAMPLE_DIR / "request_chromatin_multiomic.json").read_text())
+        entry = request_document["reports"][0]
+        self.assertEqual(entry["path"], "chromatin_multiomic_empirical.json")
+        self.assertEqual(entry["bytes"], len(raw))
+        self.assertEqual(entry["sha256"], hashlib.sha256(raw).hexdigest())
+        self.assertEqual({item["domain"] for claim in request_document["claims"] for item in claim["requirements"]}, set(CHROMATIN_DOMAINS))
+        report = json.loads(raw)
+        self.assertEqual(report["dataset_provenance"]["record_kind"], "synthetic")
+        self.assertFalse(report["research_completeness"]["gate_passed_for_research_evidence"])
+        self.assertTrue(all(value is False for value in report["readiness"].values()))
 
 
 if __name__ == "__main__":

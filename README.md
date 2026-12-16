@@ -206,6 +206,12 @@ basehub calibrate-epigenetic-dynamics --dataset examples/epigenetic_calibration_
 # Schema and nonclaims: docs/CLONAL_SPATIAL_EMPIRICAL.md
 basehub assess-clonal-evidence --dataset examples/clonal_spatial_empirical_demo.json
 
+# Declared independent-unit chromatin/multi-omic empirical evidence accounting (CLI-only, offline).
+# Seven separate native gates retain direct provenance, per-arm independent n, QC/batch/comparator and within-unit linkage requirements.
+# Native ATAC/RNA/protein/pathology/physiology values are never normalized or compared; null stays unknown and synthetic/derived/model records cannot pass measured gates.
+# Complete-looking declarations enable scoped human review only; all biological/clinical flags stay false. Schema: docs/CHROMATIN_MULTIOMIC_EMPIRICAL.md
+basehub assess-chromatin-evidence --dataset examples/chromatin_multiomic_empirical_demo.json
+
 # Regional normalized skin-pigmentation state arithmetic (CLI-only, offline).
 # Separate old/new pool indices, exact relaxation/AUC, UV input and withdrawal, and independent signaling interventions.
 # Static direct-cell/bulk edit fractions have no genotype-signaling edge; ranges retain regional mosaicism without a mean.
@@ -217,6 +223,9 @@ basehub simulate-pigmentation-dynamics --scenario examples/pigmentation_dynamics
 # Exact raw-byte pins, native scope/gates, empirical directness/LOD/cohort mirrors, scope/ID gaps, duplicate conflicts, and nonclaims are retained.
 # Measured-looking declarations remain unverified; complete empirical/oncogenic evidence is review-only, never safety or readiness.
 basehub compose-safety-evidence-ledger --request examples/cross_model_safety_ledger/request.json
+
+# Separate byte-pinned chromatin/multi-omic adapter: seven native domains, exact feature/cell-type/perturbation IDs, compact native snapshots, private report revalidation.
+basehub compose-safety-evidence-ledger --request examples/cross_model_safety_ledger/request_chromatin_multiomic.json
 
 # Multiplexed Graft Yield & Cas9 DSB Translocation Comparator (e.g., B2M + CIITA + TRAC hypoimmune KO)
 basehub simulate-multiplex --loci 3 --efficiency 0.8 0.75 0.7 --purity 0.9 --confidence 0.95

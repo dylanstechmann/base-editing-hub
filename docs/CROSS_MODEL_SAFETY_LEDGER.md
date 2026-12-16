@@ -19,11 +19,14 @@ Output schema: `baseevidence-cross-model-safety-ledger/1`.
 
 ## Offline command and committed synthetic example
 
-`examples/cross_model_safety_ledger/` contains six small, visibly synthetic
-report artifacts and a byte/hash-pinned `request.json`, including the compact
-`clonal_spatial_empirical.json` emitted by `assess-clonal-evidence`. Their IDs,
-descriptions, and provenance say `SYNTHETIC`; none is an observational or
-biological record. Tests that use **declared measured-looking** fixtures mark
+`examples/cross_model_safety_ledger/` contains the original six small, visibly
+synthetic report artifacts and byte/hash-pinned `request.json`, including the
+compact `clonal_spatial_empirical.json` emitted by `assess-clonal-evidence`.
+A separate `chromatin_multiomic_empirical.json` and
+`request_chromatin_multiomic.json` add the seven-domain chromatin/multi-omic
+adapter without editing the original request or any original source artifact.
+All IDs, descriptions, and provenance say `SYNTHETIC`; none is an observational
+or biological record. Tests that use **declared measured-looking** fixtures mark
 them `TEST-ONLY`, synthetic, and unverified. A `measured` string in any fixture
 or report is not authentication by this composer.
 
@@ -36,6 +39,10 @@ basehub compose-safety-evidence-ledger \
 basehub compose-safety-evidence-ledger \
   --request examples/cross_model_safety_ledger/request.json \
   --out artifacts/cross-model-safety-ledger.json
+
+# Separate seven-domain chromatin/multi-omic composition; original pins are untouched.
+basehub compose-safety-evidence-ledger \
+  --request examples/cross_model_safety_ledger/request_chromatin_multiomic.json
 ```
 
 The command prints the same JSON to stdout with or without `--out`. It performs
@@ -87,10 +94,14 @@ Each claim has exactly:
 - a nonempty bounded `requirements` array.
 
 A requirement contains a native `domain` and may contain exact unique
-`region_ids`, `locus_ids`, and `axis_ids`. It has no scope field: every
-requirement inherits the enclosing claim's exact `scope_id`. Empty or omitted
-ID arrays impose no additional ID restriction. Expressions, unit conversions,
-arbitrary mapping keys, and caller-defined evidence mappings are not accepted.
+`region_ids`, `locus_ids`, and `axis_ids`. Chromatin/multi-omic empirical
+requirements additionally accept exact unique `feature_ids`, `cell_type_ids`,
+and `perturbation_ids`; genes, proteins, and other native features are never
+overloaded into `axis_ids`. These three newer ID kinds are rejected for older
+schemas rather than silently reinterpreted. A requirement has no scope field:
+it inherits the enclosing claim's exact `scope_id`. Empty or omitted ID arrays
+impose no additional ID restriction. Expressions, unit conversions, arbitrary
+mapping keys, and caller-defined evidence mappings are not accepted.
 
 The accepted native domains are:
 
@@ -108,8 +119,15 @@ The accepted native domains are:
 - `clonal_spatial_empirical.clone_cell_counts`;
 - `clonal_spatial_empirical.regional_sampling`;
 - `clonal_spatial_empirical.oncogenic_outcomes`;
-- `clonal_spatial_empirical.tissue_function`; and
-- `clonal_spatial_empirical.post_withdrawal_durability`.
+- `clonal_spatial_empirical.tissue_function`;
+- `clonal_spatial_empirical.post_withdrawal_durability`;
+- `chromatin_multiomic_empirical.chromatin_state`;
+- `chromatin_multiomic_empirical.off_target_chromatin_changes`;
+- `chromatin_multiomic_empirical.transcriptional_translational_effects`;
+- `chromatin_multiomic_empirical.lineage_specificity`;
+- `chromatin_multiomic_empirical.oncogenic_outcomes`;
+- `chromatin_multiomic_empirical.tissue_function`; and
+- `chromatin_multiomic_empirical.post_withdrawal_durability`.
 
 ### Exact supported report versions
 
@@ -120,8 +138,9 @@ Only these source schemas are accepted, with a secondary exact
 - `baseevidence-spatial-clonal-simulation/1`;
 - `baseevidence-epigenetic-dynamics-simulation/1`;
 - `baseevidence-epigenetic-calibration/1`;
-- `baseevidence-pigmentation-dynamics-simulation/1`; and
-- `baseevidence-clonal-spatial-empirical/1`.
+- `baseevidence-pigmentation-dynamics-simulation/1`;
+- `baseevidence-clonal-spatial-empirical/1`; and
+- `baseevidence-chromatin-multiomic-empirical/1`.
 
 Unknown versions do not degrade into approximate adapters. Consumed native
 IDs, scope inventories, evidence statuses, provenance kinds, gate booleans,
@@ -153,6 +172,19 @@ retain exact region gaps and every measured, synthetic, inferred, insufficient,
 unevaluable, or not-assessed occurrence. See
 [`CLONAL_SPATIAL_EMPIRICAL.md`](CLONAL_SPATIAL_EMPIRICAL.md).
 
+The chromatin/multi-omic adapter likewise requires exact scope-label equality
+and byte pins, then privately rebuilds every native identity, registry,
+independent-unit/arm link, directness flag, QC declaration, multi-omic pairing,
+cohort summary, domain gate, nonclaim, and readiness mirror. It inventories all
+seven native domains with compact summaries and per-observation statuses.
+Exact `feature_ids`, `cell_type_ids`, and `perturbation_ids` participate in the
+same missing-ID, mixed-provenance, duplicate, and contradictory-source rules as
+the older native ID kinds. Native chromatin, off-target, RNA,
+translation/protein, lineage, pathology, and physiology values remain separate;
+cross-schema comparisons authorize no normalization, parameter transfer,
+metric pooling, state coupling, averaging, or composite score. See
+[`CHROMATIN_MULTIOMIC_EMPIRICAL.md`](CHROMATIN_MULTIOMIC_EMPIRICAL.md).
+
 All JSON inputs must be UTF-8 with unique object keys and finite numbers.
 NaN, Infinity, non-JSON values, invalid UTF-8, non-object reports, and excessive
 nesting fail closed. Missing or unknown evidence is never converted to zero.
@@ -165,7 +197,7 @@ nesting fail closed. Missing or unknown evidence is never converted to zero.
 - raw `bytes` and `sha256`;
 - `scope_id`, `scope_provenance: declared_unverified`, and
   `scope_authenticated: false`;
-- native scenario, clone, region, locus, axis, series, independent-unit, and assay identifier inventories as applicable, plus exact required-region inventories;
+- native scenario, clone, region, locus, axis, series, feature, cell-type, perturbation, independent-unit, and assay identifier inventories as applicable, plus exact required-region inventories;
 - native comparison direction and semantic snapshots;
 - native domain inventories with JSON Pointers, covered-ID inventories,
   native evidence snapshots, native gate snapshots, and native gate booleans;
@@ -233,8 +265,9 @@ array order does not affect output bytes. Every record includes:
 
 - the exact requirement and same-scope source refs;
 - native evidence statuses and native gate declarations;
-- exact missing `region_ids`, `locus_ids`, and `axis_ids` sets plus prefixed
-  `gap_ids`;
+- exact missing `region_ids`, `locus_ids`, `axis_ids`, and, for the chromatin
+  adapter, `feature_ids`, `cell_type_ids`, and `perturbation_ids` sets plus
+  prefixed `gap_ids`;
 - deterministic `blocking_codes` and human-readable blocking reasons; and
 - any associated conflict IDs.
 
@@ -251,7 +284,7 @@ Model domains yield `blocked_synthetic` with `present_model_only`. Native
 Measured-complete research vocabulary is never normalized to “safe.”
 
 Requested-ID coverage checks **every native occurrence**. Even when a domain
-and gate are measured-complete, a region/locus/axis occurrence that is
+and gate are measured-complete, a region/locus/axis/feature/cell-type/perturbation occurrence that is
 `not_assessed` or missing yields `blocked_missing`; `synthetic_declared`,
 `synthetic_only`, or `present_model_only` yields `blocked_synthetic`;
 `unevaluable` or empirical `inferred_only` yields `blocked_unevaluable`; and
@@ -301,8 +334,11 @@ remain visible as non-blocking audit records. Provenance remains
 human review. It does not authorize intervention or human use. A complete
 measured-looking empirical source follows exactly this same upper bound: its
 five native domains can satisfy measured research coverage only, never a
-biological/clinical claim, true spatial extent, oncogenic safety, tissue
-restoration, durable function, or clinical readiness.
+  biological/clinical claim, true spatial extent, oncogenic safety, tissue
+  restoration, durable function, or clinical readiness. The seven chromatin/
+  multi-omic domains have the same upper bound and additionally never establish
+  chromatin fidelity, off-target safety, lineage specificity, durable function,
+  rejuvenation, or intervention authorization.
 
 Anything else is blocked with stable statuses including
 `blocked_missing`, `blocked_unevaluable`, `blocked_insufficient`,
@@ -406,6 +442,7 @@ and [the pigmentation model boundary](PIGMENTATION_DYNAMICS.md).
 ## Focused verification
 
 ```sh
+PYTHONPATH=src python3 -B -m unittest tests.test_chromatin_multiomic_empirical -v
 PYTHONPATH=src python3 -B -m unittest tests.test_cross_model_safety_ledger -v
 ruff check src tests
 PYTHONPATH=src python3 -B -m unittest discover -s tests -v
@@ -431,3 +468,10 @@ readiness forgeries, exact empirical region gaps, no-assessor/no-simulator
 mocks, identical-complete duplicate ambiguity, and contradictory-source
 fail-closed behavior. Complete measured-looking empirical research coverage
 reaches scoped human review only; clinical and intervention flags stay false.
+The chromatin/multi-omic tranche adds all seven domains, exact feature/cell-type/
+perturbation coverage and gaps, private native report revalidation, forged
+status/gate/directness/readiness mirrors, mixed provenance, identical and
+contradictory sources, cross-schema non-composition, independent-unit and batch
+adversaries, RNA-only/unlinked layers, missing QC and treated necropsy, and
+final-horizon durability checks. The Wave 17 mixed-provenance regional-sampling
+regression is also covered without changing either legacy pinned replay hash.

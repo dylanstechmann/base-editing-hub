@@ -954,6 +954,8 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
         clonal_reasons.append(f"Clonal evidence gap {gap['status']} at unit {gap['unit_id']}, region {gap['region_id']}, clone {gap['clone_id']}.")
         if gap["status"] in ("missing_region", "missing_clone"):
             sampling_reasons.append(f"Regional sampling has an exact required-ID gap: {gap['status']} at {gap['region_id']}.")
+        elif gap["status"] in ("synthetic_declared", "inferred_only") and not root_synthetic and clonal["provenance"]["record_kind"] == "measured":
+            sampling_reasons.append(f"Regional sampling occurrence at unit {gap['unit_id']}, region {gap['region_id']}, clone {gap['clone_id']} is {gap['status']}, not direct measured evidence.")
     for unit in clonal["independent_units"]:
         for observation in unit["observations"]:
             for region in observation["regions"]:
@@ -1040,6 +1042,12 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
         durability_reasons.append("Durability initial functional outcomes are incomplete or null.")
     if durability_summary["minimum_post_withdrawal_measurements_per_unit"] < 2 or durability_summary["units_with_fewer_than_two_measurements"]:
         durability_reasons.append("Every post-withdrawal assessed independent unit requires at least two distinct ordered nonnull functional measurements; timestamps alone cannot pass.")
+    if durability["post_withdrawal_duration_time_units"] is not None and any(
+        unit["measurements"] and unit["measurements"][-1]["functional"] is not None
+        and unit["measurements"][-1]["time"] < durability["post_withdrawal_duration_time_units"]
+        for unit in durability["units"]
+    ):
+        durability_reasons.append("Every post-withdrawal assessed independent unit requires a nonnull functional measurement at the declared final horizon; earlier measurements cannot imply durability.")
     if durability_summary["unknown_measurement_count"] or durability_summary["units_with_unknown_measurements"]:
         durability_reasons.append("Post-withdrawal functional measurements contain unknown or unevaluable null values.")
     if durability_summary["assessed_units_with_unknown_rebound"]:

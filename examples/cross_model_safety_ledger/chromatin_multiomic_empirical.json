@@ -1,0 +1,885 @@
+{
+  "analysis_kind": "offline_deterministic_chromatin_multiomic_independent_unit_evidence_accounting",
+  "arms": [],
+  "assay_registry": [],
+  "assays": [],
+  "batch_registry": [],
+  "batches": [],
+  "biological_and_clinical_claim_gates": {
+    "chromatin_fidelity_established": {
+      "blocking_reasons": [
+        "Measured, direct-empirical, direct-measurement, scope, source, comparator, pairing, and QC declarations are inventoried, not authenticated.",
+        "No clinical safety, clinical efficacy, clinical readiness, intervention, or human use is established or authorized."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_tool"
+    },
+    "clinical_efficacy_established": {
+      "blocking_reasons": [
+        "Measured, direct-empirical, direct-measurement, scope, source, comparator, pairing, and QC declarations are inventoried, not authenticated.",
+        "No clinical safety, clinical efficacy, clinical readiness, intervention, or human use is established or authorized."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_tool"
+    },
+    "clinical_ready": {
+      "blocking_reasons": [
+        "Measured, direct-empirical, direct-measurement, scope, source, comparator, pairing, and QC declarations are inventoried, not authenticated.",
+        "No clinical safety, clinical efficacy, clinical readiness, intervention, or human use is established or authorized."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_tool"
+    },
+    "clinical_safety_established": {
+      "blocking_reasons": [
+        "Measured, direct-empirical, direct-measurement, scope, source, comparator, pairing, and QC declarations are inventoried, not authenticated.",
+        "No clinical safety, clinical efficacy, clinical readiness, intervention, or human use is established or authorized."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_tool"
+    },
+    "durable_tissue_function_established": {
+      "blocking_reasons": [
+        "Measured, direct-empirical, direct-measurement, scope, source, comparator, pairing, and QC declarations are inventoried, not authenticated.",
+        "No clinical safety, clinical efficacy, clinical readiness, intervention, or human use is established or authorized."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_tool"
+    },
+    "intervention_authorized": {
+      "blocking_reasons": [
+        "Measured, direct-empirical, direct-measurement, scope, source, comparator, pairing, and QC declarations are inventoried, not authenticated.",
+        "No clinical safety, clinical efficacy, clinical readiness, intervention, or human use is established or authorized."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_tool"
+    },
+    "lineage_specificity_established": {
+      "blocking_reasons": [
+        "Measured, direct-empirical, direct-measurement, scope, source, comparator, pairing, and QC declarations are inventoried, not authenticated.",
+        "No clinical safety, clinical efficacy, clinical readiness, intervention, or human use is established or authorized."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_tool"
+    },
+    "off_target_chromatin_safety_established": {
+      "blocking_reasons": [
+        "Measured, direct-empirical, direct-measurement, scope, source, comparator, pairing, and QC declarations are inventoried, not authenticated.",
+        "No clinical safety, clinical efficacy, clinical readiness, intervention, or human use is established or authorized."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_tool"
+    },
+    "off_target_free": {
+      "blocking_reasons": [
+        "Measured, direct-empirical, direct-measurement, scope, source, comparator, pairing, and QC declarations are inventoried, not authenticated.",
+        "No clinical safety, clinical efficacy, clinical readiness, intervention, or human use is established or authorized."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_tool"
+    },
+    "oncogenic_safety_established": {
+      "blocking_reasons": [
+        "Measured, direct-empirical, direct-measurement, scope, source, comparator, pairing, and QC declarations are inventoried, not authenticated.",
+        "No clinical safety, clinical efficacy, clinical readiness, intervention, or human use is established or authorized."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_tool"
+    },
+    "rejuvenation_established": {
+      "blocking_reasons": [
+        "Measured, direct-empirical, direct-measurement, scope, source, comparator, pairing, and QC declarations are inventoried, not authenticated.",
+        "No clinical safety, clinical efficacy, clinical readiness, intervention, or human use is established or authorized."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_tool"
+    },
+    "tissue_function_restoration_established": {
+      "blocking_reasons": [
+        "Measured, direct-empirical, direct-measurement, scope, source, comparator, pairing, and QC declarations are inventoried, not authenticated.",
+        "No clinical safety, clinical efficacy, clinical readiness, intervention, or human use is established or authorized."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_tool"
+    },
+    "transcriptional_translational_safety_established": {
+      "blocking_reasons": [
+        "Measured, direct-empirical, direct-measurement, scope, source, comparator, pairing, and QC declarations are inventoried, not authenticated.",
+        "No clinical safety, clinical efficacy, clinical readiness, intervention, or human use is established or authorized."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_tool"
+    }
+  },
+  "biological_validation_status": "not_established_by_this_tool",
+  "dataset_id": "SYNTHETIC-chromatin-multiomic-empirical-demo-unverified",
+  "dataset_provenance": {
+    "record_kind": "synthetic",
+    "source_description": "SYNTHETIC TEST-ONLY empty evidence fixture; no donor, cell, assay, animal, pathology, physiology, or clinical record exists.",
+    "source_locator": "SYNTHETIC://examples/chromatin_multiomic_empirical_demo.json; unverified software fixture only"
+  },
+  "domain_summaries": {
+    "chromatin_multiomic_empirical.chromatin_state": {
+      "arm_accounting": [],
+      "complete_combination_count": 0,
+      "domain": "chromatin_multiomic_empirical.chromatin_state",
+      "gap_count": 0,
+      "gaps": [],
+      "gaps_truncated": false,
+      "independent_unit_count": 0,
+      "observation_count": 0,
+      "occurrence_status_counts": {
+        "inferred_only": 0,
+        "insufficient": 0,
+        "measured_declared": 0,
+        "not_assessed": 0,
+        "synthetic_declared": 0,
+        "unevaluable": 0
+      },
+      "required_combination_count": 0
+    },
+    "chromatin_multiomic_empirical.lineage_specificity": {
+      "arm_accounting": [],
+      "complete_combination_count": 0,
+      "domain": "chromatin_multiomic_empirical.lineage_specificity",
+      "gap_count": 0,
+      "gaps": [],
+      "gaps_truncated": false,
+      "independent_unit_count": 0,
+      "observation_count": 0,
+      "occurrence_status_counts": {
+        "inferred_only": 0,
+        "insufficient": 0,
+        "measured_declared": 0,
+        "not_assessed": 0,
+        "synthetic_declared": 0,
+        "unevaluable": 0
+      },
+      "required_combination_count": 0
+    },
+    "chromatin_multiomic_empirical.off_target_chromatin_changes": {
+      "arm_accounting": [],
+      "complete_combination_count": 0,
+      "domain": "chromatin_multiomic_empirical.off_target_chromatin_changes",
+      "gap_count": 0,
+      "gaps": [],
+      "gaps_truncated": false,
+      "independent_unit_count": 0,
+      "observation_count": 0,
+      "occurrence_status_counts": {
+        "inferred_only": 0,
+        "insufficient": 0,
+        "measured_declared": 0,
+        "not_assessed": 0,
+        "synthetic_declared": 0,
+        "unevaluable": 0
+      },
+      "required_combination_count": 0
+    },
+    "chromatin_multiomic_empirical.oncogenic_outcomes": {
+      "animal_accounting": {
+        "dosed": 0,
+        "early_death": 0,
+        "early_deaths": 0,
+        "enrolled": 0,
+        "excluded": 0,
+        "necropsied": 0,
+        "non_excluded_dosed": 0,
+        "non_excluded_dosed_and_necropsied": 0,
+        "surviving": 0,
+        "unclassified_terminal_disposition_unit_count": 0,
+        "unknown_disposition_unit_count": 0
+      },
+      "final_denominator": 0,
+      "final_dosed_denominator": 0,
+      "gap_count": 0,
+      "gaps": [],
+      "gaps_truncated": false,
+      "initial_denominator": 0,
+      "treated_final_necropsied_unit_count": 0
+    },
+    "chromatin_multiomic_empirical.post_withdrawal_durability": {
+      "attrition_count": 0,
+      "complete_combination_count": 0,
+      "excluded_count": 0,
+      "final_denominator": 0,
+      "gap_count": 0,
+      "gaps": [],
+      "gaps_truncated": false,
+      "horizon_covered_unit_count": 0,
+      "initial_assessed_unit_count": 0,
+      "initial_denominator": 0,
+      "loss_of_function_count": 0,
+      "nonresponse_count": 0,
+      "rebound_count": 0,
+      "rebound_not_applicable_unit_count": 0,
+      "required_combination_count": 0,
+      "terminal_category_overlap_unit_count": 0,
+      "unclassified_unit_count": 0,
+      "unit_measurement_accounting": [],
+      "unknown_disposition_unit_count": 0
+    },
+    "chromatin_multiomic_empirical.tissue_function": {
+      "attrition_count": 0,
+      "complete_combination_count": 0,
+      "excluded_count": 0,
+      "final_denominator": 0,
+      "gap_count": 0,
+      "gaps": [],
+      "gaps_truncated": false,
+      "initial_assessed_unit_count": 0,
+      "initial_denominator": 0,
+      "required_combination_count": 0,
+      "terminal_category_overlap_unit_count": 0,
+      "unclassified_unit_count": 0,
+      "unit_measurement_accounting": [],
+      "unknown_disposition_unit_count": 0
+    },
+    "chromatin_multiomic_empirical.transcriptional_translational_effects": {
+      "arm_accounting": [],
+      "complete_combination_count": 0,
+      "domain": "chromatin_multiomic_empirical.transcriptional_translational_effects",
+      "gap_count": 0,
+      "gaps": [],
+      "gaps_truncated": false,
+      "independent_unit_count": 0,
+      "observation_count": 0,
+      "occurrence_status_counts": {
+        "inferred_only": 0,
+        "insufficient": 0,
+        "measured_declared": 0,
+        "not_assessed": 0,
+        "synthetic_declared": 0,
+        "unevaluable": 0
+      },
+      "required_combination_count": 0,
+      "subgates": {
+        "rna": {
+          "gap_count": 0,
+          "gaps": [],
+          "gaps_truncated": false,
+          "gate": {
+            "blocking_reasons": [
+              "chromatin_multiomic_empirical.transcriptional_translational_effects.rna has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+              "chromatin_multiomic_empirical.transcriptional_translational_effects.rna is not_assessed; missing evidence is not complete.",
+              "chromatin_multiomic_empirical.transcriptional_translational_effects.rna requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+              "chromatin_multiomic_empirical.transcriptional_translational_effects.rna has no required features."
+            ],
+            "domain": "chromatin_multiomic_empirical.transcriptional_translational_effects",
+            "evidence_status": "not_assessed",
+            "gate_passed_for_research_evidence": false
+          },
+          "required_combination_count": 0
+        },
+        "translation_or_protein": {
+          "gap_count": 0,
+          "gaps": [],
+          "gaps_truncated": false,
+          "gate": {
+            "blocking_reasons": [
+              "chromatin_multiomic_empirical.transcriptional_translational_effects.translation_or_protein has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+              "chromatin_multiomic_empirical.transcriptional_translational_effects.translation_or_protein is not_assessed; missing evidence is not complete.",
+              "chromatin_multiomic_empirical.transcriptional_translational_effects.translation_or_protein requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+              "chromatin_multiomic_empirical.transcriptional_translational_effects.translation_or_protein has no required features."
+            ],
+            "domain": "chromatin_multiomic_empirical.transcriptional_translational_effects",
+            "evidence_status": "not_assessed",
+            "gate_passed_for_research_evidence": false
+          },
+          "required_combination_count": 0
+        }
+      }
+    }
+  },
+  "evidence_gates": {
+    "chromatin_multiomic_empirical.chromatin_state": {
+      "blocking_reasons": [
+        "chromatin_multiomic_empirical.chromatin_state has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+        "chromatin_multiomic_empirical.chromatin_state requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+        "chromatin_multiomic_empirical.chromatin_state has no required native feature registry entries.",
+        "chromatin_multiomic_empirical.chromatin_state has no declared relevant cell types.",
+        "chromatin_multiomic_empirical.chromatin_state required feature registry is missing role(s): H3K27me3, H3K9me3, LAD, LINE1_ERV, chromatin_accessibility, pluripotency_enhancer, somatic_enhancer.",
+        "chromatin_multiomic_empirical.chromatin_state lacks direct measured cell-composition stratification or deconvolution handling.",
+        "chromatin_multiomic_empirical.chromatin_state lacks a same-batch mock/vehicle comparator arm.",
+        "chromatin_multiomic_empirical.chromatin_state lacks failed-reprogramming or catalytically inactive comparator coverage."
+      ],
+      "domain": "chromatin_multiomic_empirical.chromatin_state",
+      "evidence_status": "synthetic_only",
+      "gate_passed_for_research_evidence": false,
+      "subgates": {}
+    },
+    "chromatin_multiomic_empirical.lineage_specificity": {
+      "blocking_reasons": [
+        "chromatin_multiomic_empirical.lineage_specificity has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+        "chromatin_multiomic_empirical.lineage_specificity is not_assessed; missing evidence is not complete.",
+        "chromatin_multiomic_empirical.lineage_specificity requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+        "chromatin_multiomic_empirical.lineage_specificity has no required native feature registry entries.",
+        "chromatin_multiomic_empirical.lineage_specificity has no declared relevant cell types.",
+        "chromatin_multiomic_empirical.lineage_specificity required feature registry is missing role(s): TP53_oncogene_clonal_selection, dedifferentiated_fraction, endogenous_pluripotency_marker, exogenous_vector_pluripotency_marker, karyotype_CNV_aneuploidy, lineage_TF, off_lineage_fraction, terminal_effector.",
+        "chromatin_multiomic_empirical.lineage_specificity lacks direct measured cell-composition stratification or deconvolution handling."
+      ],
+      "domain": "chromatin_multiomic_empirical.lineage_specificity",
+      "evidence_status": "not_assessed",
+      "gate_passed_for_research_evidence": false,
+      "subgates": {}
+    },
+    "chromatin_multiomic_empirical.off_target_chromatin_changes": {
+      "blocking_reasons": [
+        "chromatin_multiomic_empirical.off_target_chromatin_changes has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+        "chromatin_multiomic_empirical.off_target_chromatin_changes is not_assessed; missing evidence is not complete.",
+        "chromatin_multiomic_empirical.off_target_chromatin_changes requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+        "chromatin_multiomic_empirical.off_target_chromatin_changes has no required native feature registry entries.",
+        "chromatin_multiomic_empirical.off_target_chromatin_changes has no declared relevant cell types.",
+        "chromatin_multiomic_empirical.off_target_chromatin_changes required feature registry is missing role(s): off_target_locus."
+      ],
+      "domain": "chromatin_multiomic_empirical.off_target_chromatin_changes",
+      "evidence_status": "not_assessed",
+      "gate_passed_for_research_evidence": false,
+      "subgates": {}
+    },
+    "chromatin_multiomic_empirical.oncogenic_outcomes": {
+      "blocking_reasons": [
+        "chromatin_multiomic_empirical.oncogenic_outcomes has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+        "chromatin_multiomic_empirical.oncogenic_outcomes is not_assessed; missing evidence is not complete.",
+        "chromatin_multiomic_empirical.oncogenic_outcomes requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+        "Oncogenic evidence requires row-derived ITT animal cohort accounting.",
+        "Oncogenic evidence requires positive exposure and follow-up durations.",
+        "Oncogenic completeness requires blinded site-specific multi-organ pathology with a required organ registry.",
+        "Oncogenic evidence lacks scoped matched-comparator or hazard-control arms.",
+        "Fewer than two non-excluded treated independent units have final necropsy coverage."
+      ],
+      "domain": "chromatin_multiomic_empirical.oncogenic_outcomes",
+      "evidence_status": "not_assessed",
+      "gate_passed_for_research_evidence": false
+    },
+    "chromatin_multiomic_empirical.post_withdrawal_durability": {
+      "blocking_reasons": [
+        "chromatin_multiomic_empirical.post_withdrawal_durability has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+        "chromatin_multiomic_empirical.post_withdrawal_durability is not_assessed; missing evidence is not complete.",
+        "chromatin_multiomic_empirical.post_withdrawal_durability requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+        "chromatin_multiomic_empirical.post_withdrawal_durability physiological endpoint is not prespecified.",
+        "Durability requires declared washout and positive follow-up duration.",
+        "Durability schedule, horizon, and rebound definition must be prespecified."
+      ],
+      "domain": "chromatin_multiomic_empirical.post_withdrawal_durability",
+      "evidence_status": "not_assessed",
+      "gate_passed_for_research_evidence": false
+    },
+    "chromatin_multiomic_empirical.tissue_function": {
+      "blocking_reasons": [
+        "chromatin_multiomic_empirical.tissue_function has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+        "chromatin_multiomic_empirical.tissue_function is not_assessed; missing evidence is not complete.",
+        "chromatin_multiomic_empirical.tissue_function requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+        "chromatin_multiomic_empirical.tissue_function physiological endpoint is not prespecified.",
+        "Tissue function requires positive exposure and follow-up durations."
+      ],
+      "domain": "chromatin_multiomic_empirical.tissue_function",
+      "evidence_status": "not_assessed",
+      "gate_passed_for_research_evidence": false
+    },
+    "chromatin_multiomic_empirical.transcriptional_translational_effects": {
+      "blocking_reasons": [
+        "chromatin_multiomic_empirical.transcriptional_translational_effects has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+        "chromatin_multiomic_empirical.transcriptional_translational_effects is not_assessed; missing evidence is not complete.",
+        "chromatin_multiomic_empirical.transcriptional_translational_effects requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+        "chromatin_multiomic_empirical.transcriptional_translational_effects requires a nonempty RNA feature registry; RNA evidence cannot be inferred absent a declared layer.",
+        "chromatin_multiomic_empirical.transcriptional_translational_effects requires a nonempty translation_or_protein feature registry; RNA-only evidence cannot satisfy the full domain.",
+        "chromatin_multiomic_empirical.transcriptional_translational_effects has no required native feature registry entries.",
+        "chromatin_multiomic_empirical.transcriptional_translational_effects has no declared relevant cell types."
+      ],
+      "domain": "chromatin_multiomic_empirical.transcriptional_translational_effects",
+      "evidence_status": "not_assessed",
+      "gate_passed_for_research_evidence": false,
+      "subgates": {
+        "rna": {
+          "blocking_reasons": [
+            "chromatin_multiomic_empirical.transcriptional_translational_effects.rna has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+            "chromatin_multiomic_empirical.transcriptional_translational_effects.rna is not_assessed; missing evidence is not complete.",
+            "chromatin_multiomic_empirical.transcriptional_translational_effects.rna requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+            "chromatin_multiomic_empirical.transcriptional_translational_effects.rna has no required features."
+          ],
+          "domain": "chromatin_multiomic_empirical.transcriptional_translational_effects",
+          "evidence_status": "not_assessed",
+          "gate_passed_for_research_evidence": false
+        },
+        "translation_or_protein": {
+          "blocking_reasons": [
+            "chromatin_multiomic_empirical.transcriptional_translational_effects.translation_or_protein has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+            "chromatin_multiomic_empirical.transcriptional_translational_effects.translation_or_protein is not_assessed; missing evidence is not complete.",
+            "chromatin_multiomic_empirical.transcriptional_translational_effects.translation_or_protein requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+            "chromatin_multiomic_empirical.transcriptional_translational_effects.translation_or_protein has no required features."
+          ],
+          "domain": "chromatin_multiomic_empirical.transcriptional_translational_effects",
+          "evidence_status": "not_assessed",
+          "gate_passed_for_research_evidence": false
+        }
+      }
+    }
+  },
+  "evidence_ledger": {
+    "chromatin_state": {
+      "cell_composition_handling": {
+        "description": "Unknown cell-composition handling remains a chromatin-domain blocker.",
+        "direct_empirical": false,
+        "direct_measurement": false,
+        "method": "not_assessed",
+        "provenance": {
+          "record_kind": "synthetic",
+          "source_description": "SYNTHETIC missing cell-composition handling.",
+          "source_locator": "SYNTHETIC://cell-composition/not-assessed"
+        },
+        "status": "not_assessed"
+      },
+      "comparator_arm_ids": [],
+      "design": {
+        "description": "SYNTHETIC declaration only; no allocated biological units.",
+        "mode": "parallel_independent"
+      },
+      "limitations": "Synthetic status text cannot create measured chromatin evidence.",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC complete-looking label with deliberately absent required feature, QC, comparator, batch, and direct measured coverage.",
+        "source_locator": "SYNTHETIC://chromatin/no-measured-records"
+      },
+      "required_cell_type_ids": [],
+      "required_feature_ids": [],
+      "status": "sufficient_for_research_evidence",
+      "treated_arm_ids": []
+    },
+    "lineage_specificity": {
+      "cell_composition_handling": {
+        "description": "Unknown composition and lineage fractions remain unknown.",
+        "direct_empirical": false,
+        "direct_measurement": false,
+        "method": "not_assessed",
+        "provenance": {
+          "record_kind": "synthetic",
+          "source_description": "SYNTHETIC missing lineage cell-composition handling.",
+          "source_locator": "SYNTHETIC://lineage-composition/not-assessed"
+        },
+        "status": "not_assessed"
+      },
+      "comparator_arm_ids": [],
+      "design": {
+        "description": "No lineage or clonal-selection record.",
+        "mode": "paired_within_unit"
+      },
+      "limitations": "No lineage, dedifferentiation, karyotype/CNV/aneuploidy, or TP53/oncogene clonal-selection evidence exists.",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC lineage evidence not assessed.",
+        "source_locator": "SYNTHETIC://lineage/not-assessed"
+      },
+      "required_cell_type_ids": [],
+      "required_feature_ids": [],
+      "status": "not_assessed",
+      "treated_arm_ids": []
+    },
+    "off_target_chromatin_changes": {
+      "comparator_arm_ids": [],
+      "design": {
+        "description": "No off-target allocation or measurement.",
+        "mode": "parallel_independent"
+      },
+      "limitations": "No on-target, sequence-level, or off-target chromatin measurement is declared; off-target freedom is unknown.",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC off-target evidence not assessed.",
+        "source_locator": "SYNTHETIC://off-target/not-assessed"
+      },
+      "required_cell_type_ids": [],
+      "required_feature_ids": [],
+      "status": "not_assessed",
+      "treated_arm_ids": []
+    },
+    "oncogenic_outcomes": {
+      "animals": [],
+      "comparator_arm_ids": [],
+      "comparator_scope_description": "SYNTHETIC no comparator evidence; unknown is not matched.",
+      "design": {
+        "description": "No animals, dosing, follow-up, necropsy, or pathology.",
+        "mode": "parallel_independent"
+      },
+      "exposure_duration_time_units": null,
+      "follow_up_duration_time_units": null,
+      "hazard_control_description": "SYNTHETIC no hazard-control evidence; unknown is not safe.",
+      "limitations": "No oncogenic safety or clinical claim is supported.",
+      "pathology": {
+        "blinded": false,
+        "required_organ_ids": [],
+        "site_specific": false
+      },
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC oncogenic cohort not assessed.",
+        "source_locator": "SYNTHETIC://oncogenic/not-assessed"
+      },
+      "status": "not_assessed",
+      "treated_arm_ids": []
+    },
+    "post_withdrawal_durability": {
+      "comparator_arm_ids": [],
+      "design": {
+        "description": "No washout, schedule, horizon, or post-withdrawal physiology measurement.",
+        "mode": "paired_within_unit"
+      },
+      "endpoint_description": "SYNTHETIC endpoint placeholder; chromatin, clocks, RNA, and surrogates are not this endpoint.",
+      "endpoint_id": "SYNTHETIC-physiology-endpoint-not-measured",
+      "endpoint_prespecified": false,
+      "follow_up_duration_time_units": null,
+      "limitations": "Early points cannot imply durability; attrition, exclusion, nonresponse, rebound, and loss remain unknown here.",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC post-withdrawal durability not assessed.",
+        "source_locator": "SYNTHETIC://durability/not-assessed"
+      },
+      "rebound_definition": {
+        "description": "SYNTHETIC unknown rebound definition; no durable-function claim.",
+        "prespecified": false
+      },
+      "schedule": {
+        "description": "SYNTHETIC placeholder horizon only; no observations.",
+        "final_required_horizon": 1.0,
+        "prespecified": false,
+        "required_times": [
+          1.0
+        ]
+      },
+      "status": "not_assessed",
+      "treated_arm_ids": [],
+      "units": [],
+      "washout_declared": false
+    },
+    "tissue_function": {
+      "comparator_arm_ids": [],
+      "design": {
+        "description": "No baseline or final native physiology observations.",
+        "mode": "paired_within_unit"
+      },
+      "endpoint_description": "SYNTHETIC endpoint placeholder; chromatin, clocks, RNA, and surrogates are not this endpoint.",
+      "endpoint_id": "SYNTHETIC-physiology-endpoint-not-measured",
+      "endpoint_prespecified": false,
+      "exposure_duration_time_units": null,
+      "follow_up_duration_time_units": null,
+      "limitations": "No function restoration or clinical efficacy is established.",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC physiological endpoint not assessed.",
+        "source_locator": "SYNTHETIC://function/not-assessed"
+      },
+      "status": "not_assessed",
+      "treated_arm_ids": [],
+      "units": []
+    },
+    "transcriptional_translational_effects": {
+      "comparator_arm_ids": [],
+      "design": {
+        "description": "No RNA, translation, protein, or multi-omic linkage record.",
+        "mode": "paired_within_unit"
+      },
+      "limitations": "RNA-only and unrelated donor labels cannot satisfy this domain.",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC RNA and translation/protein evidence not assessed.",
+        "source_locator": "SYNTHETIC://multiomic/not-assessed"
+      },
+      "required_cell_type_ids": [],
+      "required_rna_feature_ids": [],
+      "required_translation_or_protein_feature_ids": [],
+      "status": "not_assessed",
+      "treated_arm_ids": []
+    }
+  },
+  "feature_registry": [
+    {
+      "description": "SYNTHETIC placeholder endpoint identity only; no physiological measurement or restoration claim.",
+      "domain": "chromatin_multiomic_empirical.tissue_function",
+      "feature_id": "SYNTHETIC-physiology-endpoint-not-measured",
+      "role": "physiology_endpoint"
+    }
+  ],
+  "features": [
+    {
+      "description": "SYNTHETIC placeholder endpoint identity only; no physiological measurement or restoration claim.",
+      "domain": "chromatin_multiomic_empirical.tissue_function",
+      "feature_id": "SYNTHETIC-physiology-endpoint-not-measured",
+      "role": "physiology_endpoint"
+    }
+  ],
+  "independent_units": [],
+  "inference_boundaries": {
+    "calibration_rerun": false,
+    "composite_safety_or_readiness_score_computed": false,
+    "cross_assay_values_normalized_or_compared": false,
+    "models_fit": false,
+    "population_effects_inferred": false,
+    "simulation_models_rerun": false,
+    "simulators_or_calibrators_invoked": false,
+    "timepoints_nuclei_wells_libraries_or_technical_replicates_are_independent_units": false
+  },
+  "input_summary": {
+    "assay_count": 0,
+    "durability_unit_count": 0,
+    "feature_count": 1,
+    "independent_unit_count": 0,
+    "multiomic_link_count": 0,
+    "observation_count": 0,
+    "oncogenic_unit_count": 0,
+    "perturbation_unit_count": 0,
+    "population_effects_estimated": false,
+    "qc_record_count": 0,
+    "technical_observations_are_independent_units": false,
+    "tissue_function_unit_count": 0
+  },
+  "limitations": "ENTIRE DATASET IS SYNTHETIC, TEST-ONLY, DECLARED, AND UNVERIFIED. Empty and null evidence remains unknown. No measured gate, biological validation, safety, efficacy, restoration, durability, rejuvenation, intervention, or clinical claim is supported.",
+  "method_limitations": [
+    "Deterministic standard-library evidence validation, linkage, inventory, and accounting only; no statistical estimator, biological model, simulator, or calibrator is run.",
+    "Independent-unit identities, direct measured provenance, source locators, comparators, batch assignments, pairing, blinding, and scope declarations remain unverified.",
+    "Native assay values and units are retained without cross-assay normalization, unit conversion, numerical comparison, pooling, averaging, or parameter transfer.",
+    "Missing, null, unknown, unevaluable, synthetic, derived, and model records fail closed and are never converted to zero or measured evidence.",
+    "Complete research-accounting gates require direct measured occurrences and at least two independent units per required treated/comparator arm; repeated technical observations never increase n.",
+    "Research completeness enables at most scoped human review and establishes no chromatin fidelity, off-target safety, lineage specificity, oncogenic safety, function restoration, durability, rejuvenation, clinical claim, or intervention authorization."
+  ],
+  "multiomic_links": [],
+  "nonclaims": [
+    {
+      "blocking_reasons": [
+        "Complete declared chromatin research evidence is not chromatin fidelity or rejuvenation."
+      ],
+      "claim_supported": false,
+      "code": "chromatin_completeness_not_chromatin_fidelity",
+      "status": "not_established_by_this_tool"
+    },
+    {
+      "blocking_reasons": [
+        "Complete cohort and blinded multi-organ pathology accounting does not establish oncogenic safety."
+      ],
+      "claim_supported": false,
+      "code": "cohort_completeness_not_oncogenic_safety",
+      "status": "not_established_by_this_tool"
+    },
+    {
+      "blocking_reasons": [
+        "Measured, direct-empirical, direct-measurement, scope, source, comparator, pairing, and QC declarations are inventoried, not authenticated."
+      ],
+      "claim_supported": false,
+      "code": "declared_measured_provenance_is_unverified",
+      "status": "not_established_by_this_tool"
+    },
+    {
+      "blocking_reasons": [
+        "Post-withdrawal accounting, including horizon coverage, is not durable function, rejuvenation, or clinical readiness."
+      ],
+      "claim_supported": false,
+      "code": "durability_completeness_not_durable_function",
+      "status": "not_established_by_this_tool"
+    },
+    {
+      "blocking_reasons": [
+        "Physiological endpoint completeness is not tissue-function restoration or clinical efficacy."
+      ],
+      "claim_supported": false,
+      "code": "function_completeness_not_restoration",
+      "status": "not_established_by_this_tool"
+    },
+    {
+      "blocking_reasons": [
+        "Functional improvement never overrides lineage, dedifferentiation, karyotype/CNV/aneuploidy, or clonal-selection concerns."
+      ],
+      "claim_supported": false,
+      "code": "function_never_overrides_lineage",
+      "status": "not_established_by_this_tool"
+    },
+    {
+      "blocking_reasons": [
+        "Only independent biological units contribute n; timepoints, nuclei, wells, libraries, technical replicates, aliquots, constructs, and longitudinal series do not."
+      ],
+      "claim_supported": false,
+      "code": "independent_units_are_only_n",
+      "status": "not_established_by_this_tool"
+    },
+    {
+      "blocking_reasons": [
+        "ATAC, RNA, translation/protein, pathology, and physiology values and units remain native and are never numerically compared or pooled across assays."
+      ],
+      "claim_supported": false,
+      "code": "native_assay_values_are_not_normalized_or_compared",
+      "status": "not_established_by_this_tool"
+    },
+    {
+      "blocking_reasons": [
+        "No clinical safety, clinical efficacy, clinical readiness, intervention, or human use is established or authorized."
+      ],
+      "claim_supported": false,
+      "code": "no_clinical_safety_efficacy_or_readiness",
+      "status": "not_established_by_this_tool"
+    },
+    {
+      "blocking_reasons": [
+        "No population effect, cross-assay composite safety score, or aggregate readiness estimate is fitted or inferred."
+      ],
+      "claim_supported": false,
+      "code": "no_population_effect_or_composite_score",
+      "status": "not_established_by_this_tool"
+    },
+    {
+      "blocking_reasons": [
+        "Null values and unknown denominators remain unknown, never zero or a favorable outcome."
+      ],
+      "claim_supported": false,
+      "code": "null_remains_unknown",
+      "status": "not_established_by_this_tool"
+    },
+    {
+      "blocking_reasons": [
+        "Declared off-target chromatin coverage, including non-detection, never establishes off-target-free status or safety; on-target and sequence-level-only evidence cannot satisfy it."
+      ],
+      "claim_supported": false,
+      "code": "off_target_coverage_not_absence_or_safety",
+      "status": "not_established_by_this_tool"
+    },
+    {
+      "blocking_reasons": [
+        "RNA evidence alone is not translation/protein evidence, and unrelated donor matching is not linked multi-omic evidence."
+      ],
+      "claim_supported": false,
+      "code": "rna_only_not_translation_or_linked_multiomics",
+      "status": "not_established_by_this_tool"
+    }
+  ],
+  "observation_assessments": [],
+  "observations": [],
+  "perturbation_units": [],
+  "perturbations": [],
+  "qc_assessments": [],
+  "qc_records": [],
+  "readiness": {
+    "chromatin_fidelity_established": false,
+    "clinical_efficacy_established": false,
+    "clinical_ready": false,
+    "clinical_safety_established": false,
+    "durable_tissue_function_established": false,
+    "intervention_authorized": false,
+    "lineage_specificity_established": false,
+    "off_target_chromatin_safety_established": false,
+    "off_target_free": false,
+    "oncogenic_safety_established": false,
+    "rejuvenation_established": false,
+    "tissue_function_restoration_established": false,
+    "transcriptional_translational_safety_established": false
+  },
+  "research_completeness": {
+    "blocking_reasons": [
+      "chromatin_multiomic_empirical.chromatin_state: chromatin_multiomic_empirical.chromatin_state has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+      "chromatin_multiomic_empirical.chromatin_state: chromatin_multiomic_empirical.chromatin_state requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+      "chromatin_multiomic_empirical.chromatin_state: chromatin_multiomic_empirical.chromatin_state has no required native feature registry entries.",
+      "chromatin_multiomic_empirical.chromatin_state: chromatin_multiomic_empirical.chromatin_state has no declared relevant cell types.",
+      "chromatin_multiomic_empirical.chromatin_state: chromatin_multiomic_empirical.chromatin_state required feature registry is missing role(s): H3K27me3, H3K9me3, LAD, LINE1_ERV, chromatin_accessibility, pluripotency_enhancer, somatic_enhancer.",
+      "chromatin_multiomic_empirical.chromatin_state: chromatin_multiomic_empirical.chromatin_state lacks direct measured cell-composition stratification or deconvolution handling.",
+      "chromatin_multiomic_empirical.chromatin_state: chromatin_multiomic_empirical.chromatin_state lacks a same-batch mock/vehicle comparator arm.",
+      "chromatin_multiomic_empirical.chromatin_state: chromatin_multiomic_empirical.chromatin_state lacks failed-reprogramming or catalytically inactive comparator coverage.",
+      "chromatin_multiomic_empirical.off_target_chromatin_changes: chromatin_multiomic_empirical.off_target_chromatin_changes has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+      "chromatin_multiomic_empirical.off_target_chromatin_changes: chromatin_multiomic_empirical.off_target_chromatin_changes is not_assessed; missing evidence is not complete.",
+      "chromatin_multiomic_empirical.off_target_chromatin_changes: chromatin_multiomic_empirical.off_target_chromatin_changes requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+      "chromatin_multiomic_empirical.off_target_chromatin_changes: chromatin_multiomic_empirical.off_target_chromatin_changes has no required native feature registry entries.",
+      "chromatin_multiomic_empirical.off_target_chromatin_changes: chromatin_multiomic_empirical.off_target_chromatin_changes has no declared relevant cell types.",
+      "chromatin_multiomic_empirical.off_target_chromatin_changes: chromatin_multiomic_empirical.off_target_chromatin_changes required feature registry is missing role(s): off_target_locus.",
+      "chromatin_multiomic_empirical.transcriptional_translational_effects: chromatin_multiomic_empirical.transcriptional_translational_effects has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+      "chromatin_multiomic_empirical.transcriptional_translational_effects: chromatin_multiomic_empirical.transcriptional_translational_effects is not_assessed; missing evidence is not complete.",
+      "chromatin_multiomic_empirical.transcriptional_translational_effects: chromatin_multiomic_empirical.transcriptional_translational_effects requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+      "chromatin_multiomic_empirical.transcriptional_translational_effects: chromatin_multiomic_empirical.transcriptional_translational_effects requires a nonempty RNA feature registry; RNA evidence cannot be inferred absent a declared layer.",
+      "chromatin_multiomic_empirical.transcriptional_translational_effects: chromatin_multiomic_empirical.transcriptional_translational_effects requires a nonempty translation_or_protein feature registry; RNA-only evidence cannot satisfy the full domain.",
+      "chromatin_multiomic_empirical.transcriptional_translational_effects: chromatin_multiomic_empirical.transcriptional_translational_effects has no required native feature registry entries.",
+      "chromatin_multiomic_empirical.transcriptional_translational_effects: chromatin_multiomic_empirical.transcriptional_translational_effects has no declared relevant cell types.",
+      "chromatin_multiomic_empirical.lineage_specificity: chromatin_multiomic_empirical.lineage_specificity has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+      "chromatin_multiomic_empirical.lineage_specificity: chromatin_multiomic_empirical.lineage_specificity is not_assessed; missing evidence is not complete.",
+      "chromatin_multiomic_empirical.lineage_specificity: chromatin_multiomic_empirical.lineage_specificity requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+      "chromatin_multiomic_empirical.lineage_specificity: chromatin_multiomic_empirical.lineage_specificity has no required native feature registry entries.",
+      "chromatin_multiomic_empirical.lineage_specificity: chromatin_multiomic_empirical.lineage_specificity has no declared relevant cell types.",
+      "chromatin_multiomic_empirical.lineage_specificity: chromatin_multiomic_empirical.lineage_specificity required feature registry is missing role(s): TP53_oncogene_clonal_selection, dedifferentiated_fraction, endogenous_pluripotency_marker, exogenous_vector_pluripotency_marker, karyotype_CNV_aneuploidy, lineage_TF, off_lineage_fraction, terminal_effector.",
+      "chromatin_multiomic_empirical.lineage_specificity: chromatin_multiomic_empirical.lineage_specificity lacks direct measured cell-composition stratification or deconvolution handling.",
+      "chromatin_multiomic_empirical.oncogenic_outcomes: chromatin_multiomic_empirical.oncogenic_outcomes has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+      "chromatin_multiomic_empirical.oncogenic_outcomes: chromatin_multiomic_empirical.oncogenic_outcomes is not_assessed; missing evidence is not complete.",
+      "chromatin_multiomic_empirical.oncogenic_outcomes: chromatin_multiomic_empirical.oncogenic_outcomes requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+      "chromatin_multiomic_empirical.oncogenic_outcomes: Oncogenic evidence requires row-derived ITT animal cohort accounting.",
+      "chromatin_multiomic_empirical.oncogenic_outcomes: Oncogenic evidence requires positive exposure and follow-up durations.",
+      "chromatin_multiomic_empirical.oncogenic_outcomes: Oncogenic completeness requires blinded site-specific multi-organ pathology with a required organ registry.",
+      "chromatin_multiomic_empirical.oncogenic_outcomes: Oncogenic evidence lacks scoped matched-comparator or hazard-control arms.",
+      "chromatin_multiomic_empirical.oncogenic_outcomes: Fewer than two non-excluded treated independent units have final necropsy coverage.",
+      "chromatin_multiomic_empirical.tissue_function: chromatin_multiomic_empirical.tissue_function has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+      "chromatin_multiomic_empirical.tissue_function: chromatin_multiomic_empirical.tissue_function is not_assessed; missing evidence is not complete.",
+      "chromatin_multiomic_empirical.tissue_function: chromatin_multiomic_empirical.tissue_function requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+      "chromatin_multiomic_empirical.tissue_function: chromatin_multiomic_empirical.tissue_function physiological endpoint is not prespecified.",
+      "chromatin_multiomic_empirical.tissue_function: Tissue function requires positive exposure and follow-up durations.",
+      "chromatin_multiomic_empirical.post_withdrawal_durability: chromatin_multiomic_empirical.post_withdrawal_durability has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+      "chromatin_multiomic_empirical.post_withdrawal_durability: chromatin_multiomic_empirical.post_withdrawal_durability is not_assessed; missing evidence is not complete.",
+      "chromatin_multiomic_empirical.post_withdrawal_durability: chromatin_multiomic_empirical.post_withdrawal_durability requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+      "chromatin_multiomic_empirical.post_withdrawal_durability: chromatin_multiomic_empirical.post_withdrawal_durability physiological endpoint is not prespecified.",
+      "chromatin_multiomic_empirical.post_withdrawal_durability: Durability requires declared washout and positive follow-up duration.",
+      "chromatin_multiomic_empirical.post_withdrawal_durability: Durability schedule, horizon, and rebound definition must be prespecified."
+    ],
+    "evidence_status": "not_assessed",
+    "gate_passed_for_research_evidence": false,
+    "human_review_status": "not_eligible"
+  },
+  "research_only": true,
+  "resource_usage": {
+    "arms": {
+      "limit": 128,
+      "used": 0
+    },
+    "assays": {
+      "limit": 256,
+      "used": 0
+    },
+    "batches": {
+      "limit": 256,
+      "used": 0
+    },
+    "features": {
+      "limit": 512,
+      "used": 1
+    },
+    "independent_units": {
+      "limit": 128,
+      "used": 0
+    },
+    "input_bytes": {
+      "checked_at_ingestion": true,
+      "limit": 32000000
+    },
+    "json_nesting": {
+      "checked_at_ingestion": true,
+      "limit": 128
+    },
+    "multiomic_links": {
+      "limit": 256,
+      "used": 0
+    },
+    "observations": {
+      "limit": 8192,
+      "used": 0
+    },
+    "observations_per_unit": {
+      "limit": 256
+    },
+    "perturbation_units": {
+      "limit": 2048,
+      "used": 0
+    },
+    "qc_records": {
+      "limit": 1024,
+      "used": 0
+    },
+    "serialized_output_bytes": {
+      "checked_at_encoding": true,
+      "limit": 64000000
+    }
+  },
+  "schema_id": "baseevidence-chromatin-multiomic-empirical/1",
+  "scope_authenticated": false,
+  "scope_id": "SYNTHETIC-chromatin-multiomic-unverified-scope",
+  "scope_provenance": "declared_unverified",
+  "time_unit": "day",
+  "tissue_id": "SYNTHETIC-tissue-not-a-biological-sample"
+}

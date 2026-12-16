@@ -19,6 +19,19 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from baseevidence.chromatin_multiomic_empirical import CHROMATIN_STATE_DOMAIN as EMPIRICAL_CHROMATIN_STATE_DOMAIN
+from baseevidence.chromatin_multiomic_empirical import DURABILITY_DOMAIN as EMPIRICAL_CHROMATIN_DURABILITY_DOMAIN
+from baseevidence.chromatin_multiomic_empirical import FUNCTION_DOMAIN as EMPIRICAL_CHROMATIN_FUNCTION_DOMAIN
+from baseevidence.chromatin_multiomic_empirical import LINEAGE_DOMAIN as EMPIRICAL_LINEAGE_DOMAIN
+from baseevidence.chromatin_multiomic_empirical import OFF_TARGET_DOMAIN as EMPIRICAL_OFF_TARGET_DOMAIN
+from baseevidence.chromatin_multiomic_empirical import ONCOGENIC_DOMAIN as EMPIRICAL_CHROMATIN_ONCOGENIC_DOMAIN
+from baseevidence.chromatin_multiomic_empirical import (
+    SCHEMA_ID as CHROMATIN_MULTIOMIC_EMPIRICAL_SCHEMA,
+)
+from baseevidence.chromatin_multiomic_empirical import TRANSCRIPTION_DOMAIN as EMPIRICAL_TRANSCRIPTION_DOMAIN
+from baseevidence.chromatin_multiomic_empirical import (
+    _validate_emitted_report as _validate_chromatin_multiomic_empirical_report,
+)
 from baseevidence.clonal_spatial_empirical import (
     CLONE_CELL_DOMAIN as EMPIRICAL_CLONE_CELL_DOMAIN,
 )
@@ -89,6 +102,7 @@ SUPPORTED_SCHEMAS = frozenset({
     CALIBRATION_SCHEMA,
     PIGMENTATION_SCHEMA,
     CLONAL_SPATIAL_EMPIRICAL_SCHEMA,
+    CHROMATIN_MULTIOMIC_EMPIRICAL_SCHEMA,
 })
 
 CLONAL_DOMAIN = "clonal_dynamics.model_output"  # SECRETS-GUARD-IGNORE: schema vocabulary, not a credential
@@ -113,6 +127,15 @@ CLONAL_SPATIAL_EMPIRICAL_DOMAINS = {
     "tissue_function": EMPIRICAL_FUNCTION_DOMAIN,
     "post_withdrawal_durability": EMPIRICAL_DURABILITY_DOMAIN,
 }
+CHROMATIN_MULTIOMIC_EMPIRICAL_DOMAINS = {
+    "chromatin_state": EMPIRICAL_CHROMATIN_STATE_DOMAIN,
+    "off_target_chromatin_changes": EMPIRICAL_OFF_TARGET_DOMAIN,
+    "transcriptional_translational_effects": EMPIRICAL_TRANSCRIPTION_DOMAIN,
+    "lineage_specificity": EMPIRICAL_LINEAGE_DOMAIN,
+    "oncogenic_outcomes": EMPIRICAL_CHROMATIN_ONCOGENIC_DOMAIN,
+    "tissue_function": EMPIRICAL_CHROMATIN_FUNCTION_DOMAIN,
+    "post_withdrawal_durability": EMPIRICAL_CHROMATIN_DURABILITY_DOMAIN,
+}
 NATIVE_DOMAINS = frozenset({
     CLONAL_DOMAIN,
     SPATIAL_DOMAIN,
@@ -120,6 +143,7 @@ NATIVE_DOMAINS = frozenset({
     *CALIBRATION_DOMAINS.values(),
     *PIGMENTATION_DOMAINS.values(),
     *CLONAL_SPATIAL_EMPIRICAL_DOMAINS.values(),
+    *CHROMATIN_MULTIOMIC_EMPIRICAL_DOMAINS.values(),
 })
 CALIBRATION_GATE_NAMES = {
     "chromatin_longitudinal": "measured_longitudinal_chromatin",
@@ -1217,6 +1241,131 @@ def _adapt_clonal_spatial_empirical(source_id: str, document: Mapping[str, Any],
     return result
 
 
+def _chromatin_pathology_status(record: Mapping[str, Any]) -> tuple[str, str]:
+    kind = record["provenance"]["record_kind"]
+    if record["status"] in ("not_assessed", "unevaluable"):
+        return record["status"], kind
+    if kind == "synthetic":
+        return "synthetic_declared", kind
+    if kind in ("derived", "model") or not record["direct_empirical"] or not record["direct_measurement"]:
+        return "inferred_only", kind
+    return "measured_declared", kind
+
+
+def _adapt_chromatin_multiomic_empirical(source_id: str, document: Mapping[str, Any], pin: Mapping[str, Any], scope_id: str) -> dict[str, Any]:
+    """Revalidate native chromatin accounting privately and retain compact native snapshots."""
+    if document.get("scope_id") != scope_id:
+        raise ValueError(f"source {source_id} scope_id does not match its declared request scope label")
+    kind = "offline_deterministic_chromatin_multiomic_independent_unit_evidence_accounting"
+    if (
+        document.get("analysis_kind") != kind
+        or document.get("research_only") is not True
+        or document.get("scope_provenance") != "declared_unverified"
+        or document.get("scope_authenticated") is not False
+        or document.get("biological_validation_status") != "not_established_by_this_tool"
+    ):
+        raise ValueError(f"source {source_id} has inconsistent chromatin/multi-omic empirical identity")
+    report = _validate_chromatin_multiomic_empirical_report(document, source_id=source_id)
+    provenance = _mapping(report["dataset_provenance"], f"source {source_id}.dataset_provenance")
+    features = report["feature_registry"]
+    observations = {item["observation_id"]: item for item in report["observations"]}
+    assessments = report["observation_assessments"]
+    units = {item["unit_id"]: item for item in report["independent_units"]}
+    perturbation_units = {item["perturbation_unit_id"]: item for item in report["perturbation_units"]}
+    arms = {item["arm_id"]: item for item in report["arms"]}
+    ledger_keys = CHROMATIN_MULTIOMIC_EMPIRICAL_DOMAINS
+    domains = []
+    all_unit_ids = set()
+    all_assay_ids = set()
+    for ledger_key, domain in ledger_keys.items():
+        entry = report["evidence_ledger"][ledger_key]
+        arm_ids = sorted(entry["treated_arm_ids"] + entry["comparator_arm_ids"])
+        domain_pu_ids = sorted({pu_id for arm_id in arm_ids for pu_id in arms[arm_id]["perturbation_unit_ids"]})
+        perturbation_ids = sorted({perturbation_units[pu_id]["perturbation_id"] for pu_id in domain_pu_ids})
+        domain_unit_ids = sorted({perturbation_units[pu_id]["unit_id"] for pu_id in domain_pu_ids})
+        all_unit_ids.update(domain_unit_ids)
+        domain_observations = [item for item in report["observations"] if item["domain"] == domain]
+        assay_ids = sorted({item["assay_id"] for item in domain_observations})
+        all_assay_ids.update(assay_ids)
+        feature_ids = sorted({
+            item["feature_id"] for item in features
+            if item["domain"] == domain or (item["role"] == "physiology_endpoint" and domain in (EMPIRICAL_CHROMATIN_FUNCTION_DOMAIN, EMPIRICAL_CHROMATIN_DURABILITY_DOMAIN))
+        })
+        cell_type_ids = sorted({units[unit_id]["cell_type_id"] for unit_id in domain_unit_ids} | {item["cell_type_id"] for item in domain_observations})
+        id_statuses = []
+        covered_status_ids = set()
+        for index, assessment in enumerate(assessments):
+            if assessment["domain"] != domain:
+                continue
+            observation = observations[assessment["observation_id"]]
+            pointer = f"/observation_assessments/{index}/empirical_status"
+            for id_kind, identifier in (
+                ("feature_id", observation["feature_id"]),
+                ("cell_type_id", observation["cell_type_id"]),
+                ("perturbation_id", perturbation_units[observation["perturbation_unit_id"]]["perturbation_id"]),
+                ("unit_id", observation["unit_id"]),
+                ("assay_id", observation["assay_id"]),
+            ):
+                id_statuses.append({
+                    "id_kind": id_kind, "id": identifier, "status": assessment["empirical_status"],
+                    "record_kind": assessment["record_kind"], "json_pointer": pointer,
+                })
+                covered_status_ids.add((id_kind, identifier))
+        if domain == EMPIRICAL_CHROMATIN_ONCOGENIC_DOMAIN:
+            for index, animal in enumerate(entry["animals"]):
+                status, record_kind = _chromatin_pathology_status(animal["final"])
+                cell_type_id = units[animal["unit_id"]]["cell_type_id"]
+                animal_pu_ids = [pu_id for pu_id in arms[animal["arm_id"]]["perturbation_unit_ids"] if perturbation_units[pu_id]["unit_id"] == animal["unit_id"]]
+                for id_kind, identifier in (
+                    ("cell_type_id", cell_type_id),
+                    ("perturbation_id", perturbation_units[animal_pu_ids[0]]["perturbation_id"]),
+                    ("unit_id", animal["unit_id"]),
+                ):
+                    id_statuses.append({
+                        "id_kind": id_kind, "id": identifier, "status": status, "record_kind": record_kind,
+                        "json_pointer": f"/evidence_ledger/oncogenic_outcomes/animals/{index}/final",
+                    })
+                    covered_status_ids.add((id_kind, identifier))
+        for id_kind, identifiers in (("feature_id", feature_ids), ("cell_type_id", cell_type_ids), ("perturbation_id", perturbation_ids)):
+            for identifier in identifiers:
+                if (id_kind, identifier) not in covered_status_ids:
+                    id_statuses.append({
+                        "id_kind": id_kind, "id": identifier, "status": "not_assessed",
+                        "record_kind": entry["provenance"]["record_kind"], "json_pointer": f"/evidence_ledger/{ledger_key}",
+                    })
+        id_statuses.sort(key=lambda item: (item["id_kind"], item["id"], item["json_pointer"]))
+        identifiers = {
+            "region_ids": [], "locus_ids": [], "axis_ids": [], "feature_ids": feature_ids,
+            "cell_type_ids": cell_type_ids, "perturbation_ids": perturbation_ids,
+            "unit_ids": domain_unit_ids, "assay_ids": assay_ids,
+        }
+        snapshot = {
+            "summary": report["domain_summaries"][domain],
+            "native_observation_assessments": [item for item in assessments if item["domain"] == domain],
+        }
+        domains.append(_empirical_domain(domain, report["evidence_gates"][domain], identifiers, id_statuses, snapshot))
+    domains.sort(key=lambda item: item["domain"])
+    result = _base_source(source_id, CHROMATIN_MULTIOMIC_EMPIRICAL_SCHEMA, "analysis_kind", kind, pin, scope_id)
+    result.update({
+        "dataset_id": report["dataset_id"], "tissue_id": report["tissue_id"], "dataset_provenance": copy.deepcopy(provenance),
+        "parameterization_status": report["research_completeness"]["evidence_status"],
+        "native_identifier_inventory": {
+            "scenario_ids": [], "clone_ids": [], "region_ids": [], "required_region_ids": [], "locus_ids": [], "axis_ids": [], "series_ids": [],
+            "feature_ids": sorted(item["feature_id"] for item in features),
+            "cell_type_ids": sorted({item["cell_type_id"] for item in report["independent_units"]}),
+            "perturbation_ids": sorted(item["perturbation_id"] for item in report["perturbations"]),
+            "unit_ids": sorted(all_unit_ids), "assay_ids": sorted(all_assay_ids),
+        },
+        "native_comparison_direction": "independent_unit_native_chromatin_multiomic_accounting_no_cross_assay_comparison",
+        "native_comparison_basis": "Per-domain, per-arm, per-independent-unit native occurrence accounting; no technical-replicate n, cross-assay normalization, pooled effects, or state coupling.",
+        "native_state_semantics": "Native chromatin, off-target, RNA, translation/protein, lineage, pathology, and physiology values remain separate and numerically incomparable.",
+        "native_domains": domains, "native_claim_gates": copy.deepcopy(report["biological_and_clinical_claim_gates"]),
+        "native_readiness": {**copy.deepcopy(report["readiness"]), **copy.deepcopy(report["inference_boundaries"])},
+        "native_limitations": _string_array([report["limitations"], *report["method_limitations"]], f"source {source_id}.limitations", maximum_items=64),
+    })
+    return result
+
+
 def _adapt_source(source_id: str, document: Any, pin: Mapping[str, Any], scope_id: str) -> dict[str, Any]:
     report = _mapping(document, f"source {source_id}")
     schema_id = report.get("schema_id")
@@ -1232,6 +1381,8 @@ def _adapt_source(source_id: str, document: Any, pin: Mapping[str, Any], scope_i
         return _adapt_calibration(source_id, report, pin, scope_id)
     if schema_id == CLONAL_SPATIAL_EMPIRICAL_SCHEMA:
         return _adapt_clonal_spatial_empirical(source_id, report, pin, scope_id)
+    if schema_id == CHROMATIN_MULTIOMIC_EMPIRICAL_SCHEMA:
+        return _adapt_chromatin_multiomic_empirical(source_id, report, pin, scope_id)
     return _adapt_pigmentation(source_id, report, pin, scope_id)
 
 
@@ -1343,12 +1494,16 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
             _keys(
                 requirement,
                 required={"domain"},
-                optional={"region_ids", "locus_ids", "axis_ids"},
+                optional={"region_ids", "locus_ids", "axis_ids", "feature_ids", "cell_type_ids", "perturbation_ids"},
                 name=f"claims[{claim_index}].requirements[{requirement_index}]",
             )
             domain = requirement["domain"]
             if domain not in NATIVE_DOMAINS:
                 raise ValueError(f"unsupported native domain: {domain!r}")
+            if domain not in CHROMATIN_MULTIOMIC_EMPIRICAL_DOMAINS.values() and any(
+                key in requirement for key in ("feature_ids", "cell_type_ids", "perturbation_ids")
+            ):
+                raise ValueError("feature/cell_type/perturbation IDs are supported only for chromatin/multi-omic empirical domains")
             canonical = {
                 "domain": domain,
                 "scope_id": scope_id,
@@ -1356,6 +1511,9 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
                 "locus_ids": _id_list(requirement.get("locus_ids", []), f"claims[{claim_index}].requirements[{requirement_index}].locus_ids"),
                 "axis_ids": _id_list(requirement.get("axis_ids", []), f"claims[{claim_index}].requirements[{requirement_index}].axis_ids"),
             }
+            if domain in CHROMATIN_MULTIOMIC_EMPIRICAL_DOMAINS.values():
+                for kind in ("feature_ids", "cell_type_ids", "perturbation_ids"):
+                    canonical[kind] = _id_list(requirement.get(kind, []), f"claims[{claim_index}].requirements[{requirement_index}].{kind}")
             fingerprint = json.dumps(canonical, sort_keys=True, separators=(",", ":"))
             if fingerprint in canonical_requirements:
                 raise ValueError(f"claims[{claim_index}] contains a duplicate requirement")
@@ -1405,6 +1563,9 @@ def _compatibility(left: Mapping[str, Any], right: Mapping[str, Any]) -> dict[st
     if CLONAL_SPATIAL_EMPIRICAL_SCHEMA in schemas and schemas & {CLONAL_SCHEMA, SPATIAL_SCHEMA, EPIGENETIC_SCHEMA, PIGMENTATION_SCHEMA}:
         codes.extend(("direct_empirical_counts_vs_simulator_surveillance", "sample_lod_bookkeeping_vs_population_prevalence_or_extent"))
         reasons.append("Declared direct empirical counts and sample-LOD bookkeeping remain distinct from simulator surveillance, prevalence, probability, absence, and true spatial extent.")
+    if CHROMATIN_MULTIOMIC_EMPIRICAL_SCHEMA in schemas and len(schemas) > 1:
+        codes.extend(("native_chromatin_assays_not_cross_assay_normalization", "empirical_multiomic_linkage_not_state_coupling"))
+        reasons.append("Native chromatin/multi-omic values and within-unit links remain distinct from every other schema; no cross-assay normalization, parameter transfer, pooled effect, or biological-state coupling is authorized.")
     withdrawal_schemas = schemas & {EPIGENETIC_SCHEMA, CALIBRATION_SCHEMA, PIGMENTATION_SCHEMA}
     if len(withdrawal_schemas) > 1 or (CALIBRATION_SCHEMA in schemas and schemas & {CLONAL_SCHEMA, SPATIAL_SCHEMA}):
         codes.append("distinct_withdrawal_semantics_not_comparable")
@@ -1437,11 +1598,14 @@ def _compatibility(left: Mapping[str, Any], right: Mapping[str, Any]) -> dict[st
     }
 
 
-def _id_gap_strings(requirement: Mapping[str, Any], missing: Mapping[str, list[str]]) -> list[str]:
-    labels = {"region_ids": "region_id", "locus_ids": "locus_id", "axis_ids": "axis_id"}
+def _id_gap_strings(requirement: Mapping[str, Any], missing: Mapping[str, list[str]], kinds: Sequence[str]) -> list[str]:
+    labels = {
+        "region_ids": "region_id", "locus_ids": "locus_id", "axis_ids": "axis_id",
+        "feature_ids": "feature_id", "cell_type_ids": "cell_type_id", "perturbation_ids": "perturbation_id",
+    }
     return sorted(
         f"{labels[kind]}:{identifier}"
-        for kind in labels
+        for kind in kinds
         for identifier in missing[kind]
         if identifier in requirement[kind]
     )
@@ -1489,11 +1653,12 @@ def _coverage_for_requirement(claim: Mapping[str, Any], requirement: Mapping[str
                 domain_matches.append((source, domain))
     candidates = [item for item in domain_matches if item[0]["scope_id"] == requirement["scope_id"]]
     mismatches = [item for item in domain_matches if item[0]["scope_id"] != requirement["scope_id"]]
+    id_kinds = tuple(kind for kind in ("region_ids", "locus_ids", "axis_ids", "feature_ids", "cell_type_ids", "perturbation_ids") if kind in requirement)
     missing = {}
-    for kind in ("region_ids", "locus_ids", "axis_ids"):
+    for kind in id_kinds:
         available = set().union(*(set(domain["identifier_inventory"][kind]) for _, domain in candidates)) if candidates else set()
         missing[kind] = sorted(set(requirement[kind]) - available)
-    gap_ids = _id_gap_strings(requirement, missing)
+    gap_ids = _id_gap_strings(requirement, missing, id_kinds)
     refs = [_domain_ref(source, domain) for source, domain in candidates]
     declarations = [_native_declaration(source, domain) for source, domain in candidates]
     refs.sort(key=lambda item: item["source_id"])
@@ -1501,7 +1666,7 @@ def _coverage_for_requirement(claim: Mapping[str, Any], requirement: Mapping[str
     native_statuses = sorted({domain["evidence_status"] for _, domain in candidates})
     relevant_id_statuses = []
     for source, domain in candidates:
-        for kind in ("region_ids", "locus_ids", "axis_ids"):
+        for kind in id_kinds:
             for item in domain["native_identifier_statuses"]:
                 if item["id_kind"] == kind[:-1] and item["id"] in requirement[kind]:
                     relevant_id_statuses.append({
@@ -1589,7 +1754,10 @@ def _coverage_for_requirement(claim: Mapping[str, Any], requirement: Mapping[str
         if gap_ids:
             status = "blocked_missing"
             blocking_codes.append("requested_identifier_gap")
-            blocking_reasons.append("One or more exact requested region/locus/axis IDs are missing or unknown; missing IDs are gaps, not zero.")
+            if requirement["domain"] in CHROMATIN_MULTIOMIC_EMPIRICAL_DOMAINS.values():
+                blocking_reasons.append("One or more exact requested native IDs are missing or unknown; missing IDs are gaps, not zero.")
+            else:
+                blocking_reasons.append("One or more exact requested region/locus/axis IDs are missing or unknown; missing IDs are gaps, not zero.")
         elif identifier_blocks:
             status = identifier_blocks[0][0]
         elif native_status == "present_model_only":
@@ -1629,9 +1797,7 @@ def _coverage_for_requirement(claim: Mapping[str, Any], requirement: Mapping[str
         "source_refs": refs,
         "native_declarations": declarations,
         "native_identifier_statuses": relevant_id_statuses,
-        "missing_region_ids": missing["region_ids"],
-        "missing_locus_ids": missing["locus_ids"],
-        "missing_axis_ids": missing["axis_ids"],
+        **{f"missing_{kind}": missing[kind] for kind in id_kinds},
         "gap_ids": gap_ids,
         "blocking_codes": sorted(set(blocking_codes)),
         "blocking_reasons": sorted(set(blocking_reasons)),

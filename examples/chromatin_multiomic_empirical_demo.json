@@ -1,0 +1,137 @@
+{
+  "schema_id": "baseevidence-chromatin-multiomic-empirical-input/1",
+  "dataset_id": "SYNTHETIC-chromatin-multiomic-empirical-demo-unverified",
+  "scope_id": "SYNTHETIC-chromatin-multiomic-unverified-scope",
+  "tissue_id": "SYNTHETIC-tissue-not-a-biological-sample",
+  "time_unit": "day",
+  "provenance": {
+    "record_kind": "synthetic",
+    "source_description": "SYNTHETIC TEST-ONLY empty evidence fixture; no donor, cell, assay, animal, pathology, physiology, or clinical record exists.",
+    "source_locator": "SYNTHETIC://examples/chromatin_multiomic_empirical_demo.json; unverified software fixture only"
+  },
+  "independent_units": [],
+  "perturbations": [],
+  "perturbation_units": [],
+  "arms": [],
+  "features": [
+    {
+      "feature_id": "SYNTHETIC-physiology-endpoint-not-measured",
+      "domain": "chromatin_multiomic_empirical.tissue_function",
+      "role": "physiology_endpoint",
+      "description": "SYNTHETIC placeholder endpoint identity only; no physiological measurement or restoration claim."
+    }
+  ],
+  "assays": [],
+  "batches": [],
+  "multiomic_links": [],
+  "qc_records": [],
+  "observations": [],
+  "evidence_ledger": {
+    "chromatin_state": {
+      "status": "sufficient_for_research_evidence",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC complete-looking label with deliberately absent required feature, QC, comparator, batch, and direct measured coverage.",
+        "source_locator": "SYNTHETIC://chromatin/no-measured-records"
+      },
+      "design": {"mode": "parallel_independent", "description": "SYNTHETIC declaration only; no allocated biological units."},
+      "treated_arm_ids": [],
+      "comparator_arm_ids": [],
+      "required_feature_ids": [],
+      "required_cell_type_ids": [],
+      "cell_composition_handling": {
+        "method": "not_assessed",
+        "status": "not_assessed",
+        "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC missing cell-composition handling.", "source_locator": "SYNTHETIC://cell-composition/not-assessed"},
+        "direct_empirical": false,
+        "direct_measurement": false,
+        "description": "Unknown cell-composition handling remains a chromatin-domain blocker."
+      },
+      "limitations": "Synthetic status text cannot create measured chromatin evidence."
+    },
+    "off_target_chromatin_changes": {
+      "status": "not_assessed",
+      "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC off-target evidence not assessed.", "source_locator": "SYNTHETIC://off-target/not-assessed"},
+      "design": {"mode": "parallel_independent", "description": "No off-target allocation or measurement."},
+      "treated_arm_ids": [],
+      "comparator_arm_ids": [],
+      "required_feature_ids": [],
+      "required_cell_type_ids": [],
+      "limitations": "No on-target, sequence-level, or off-target chromatin measurement is declared; off-target freedom is unknown."
+    },
+    "transcriptional_translational_effects": {
+      "status": "not_assessed",
+      "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC RNA and translation/protein evidence not assessed.", "source_locator": "SYNTHETIC://multiomic/not-assessed"},
+      "design": {"mode": "paired_within_unit", "description": "No RNA, translation, protein, or multi-omic linkage record."},
+      "treated_arm_ids": [],
+      "comparator_arm_ids": [],
+      "required_rna_feature_ids": [],
+      "required_translation_or_protein_feature_ids": [],
+      "required_cell_type_ids": [],
+      "limitations": "RNA-only and unrelated donor labels cannot satisfy this domain."
+    },
+    "lineage_specificity": {
+      "status": "not_assessed",
+      "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC lineage evidence not assessed.", "source_locator": "SYNTHETIC://lineage/not-assessed"},
+      "design": {"mode": "paired_within_unit", "description": "No lineage or clonal-selection record."},
+      "treated_arm_ids": [],
+      "comparator_arm_ids": [],
+      "required_feature_ids": [],
+      "required_cell_type_ids": [],
+      "cell_composition_handling": {
+        "method": "not_assessed",
+        "status": "not_assessed",
+        "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC missing lineage cell-composition handling.", "source_locator": "SYNTHETIC://lineage-composition/not-assessed"},
+        "direct_empirical": false,
+        "direct_measurement": false,
+        "description": "Unknown composition and lineage fractions remain unknown."
+      },
+      "limitations": "No lineage, dedifferentiation, karyotype/CNV/aneuploidy, or TP53/oncogene clonal-selection evidence exists."
+    },
+    "oncogenic_outcomes": {
+      "status": "not_assessed",
+      "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC oncogenic cohort not assessed.", "source_locator": "SYNTHETIC://oncogenic/not-assessed"},
+      "design": {"mode": "parallel_independent", "description": "No animals, dosing, follow-up, necropsy, or pathology."},
+      "treated_arm_ids": [],
+      "comparator_arm_ids": [],
+      "exposure_duration_time_units": null,
+      "follow_up_duration_time_units": null,
+      "pathology": {"site_specific": false, "blinded": false, "required_organ_ids": []},
+      "comparator_scope_description": "SYNTHETIC no comparator evidence; unknown is not matched.",
+      "hazard_control_description": "SYNTHETIC no hazard-control evidence; unknown is not safe.",
+      "animals": [],
+      "limitations": "No oncogenic safety or clinical claim is supported."
+    },
+    "tissue_function": {
+      "status": "not_assessed",
+      "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC physiological endpoint not assessed.", "source_locator": "SYNTHETIC://function/not-assessed"},
+      "design": {"mode": "paired_within_unit", "description": "No baseline or final native physiology observations."},
+      "treated_arm_ids": [],
+      "comparator_arm_ids": [],
+      "endpoint_id": "SYNTHETIC-physiology-endpoint-not-measured",
+      "endpoint_description": "SYNTHETIC endpoint placeholder; chromatin, clocks, RNA, and surrogates are not this endpoint.",
+      "endpoint_prespecified": false,
+      "exposure_duration_time_units": null,
+      "follow_up_duration_time_units": null,
+      "units": [],
+      "limitations": "No function restoration or clinical efficacy is established."
+    },
+    "post_withdrawal_durability": {
+      "status": "not_assessed",
+      "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC post-withdrawal durability not assessed.", "source_locator": "SYNTHETIC://durability/not-assessed"},
+      "design": {"mode": "paired_within_unit", "description": "No washout, schedule, horizon, or post-withdrawal physiology measurement."},
+      "treated_arm_ids": [],
+      "comparator_arm_ids": [],
+      "endpoint_id": "SYNTHETIC-physiology-endpoint-not-measured",
+      "endpoint_description": "SYNTHETIC endpoint placeholder; chromatin, clocks, RNA, and surrogates are not this endpoint.",
+      "endpoint_prespecified": false,
+      "washout_declared": false,
+      "follow_up_duration_time_units": null,
+      "schedule": {"prespecified": false, "required_times": [1], "final_required_horizon": 1, "description": "SYNTHETIC placeholder horizon only; no observations."},
+      "rebound_definition": {"prespecified": false, "description": "SYNTHETIC unknown rebound definition; no durable-function claim."},
+      "units": [],
+      "limitations": "Early points cannot imply durability; attrition, exclusion, nonresponse, rebound, and loss remain unknown here."
+    }
+  },
+  "limitations": "ENTIRE DATASET IS SYNTHETIC, TEST-ONLY, DECLARED, AND UNVERIFIED. Empty and null evidence remains unknown. No measured gate, biological validation, safety, efficacy, restoration, durability, rejuvenation, intervention, or clinical claim is supported."
+}
