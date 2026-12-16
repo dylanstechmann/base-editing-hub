@@ -278,6 +278,45 @@ def not_assessed_pathology():
     }
 
 
+def valid_exclusion_document():
+    """Complete-looking valid exclusion control with two covered controls left."""
+    document = measured_document()
+    comparator = next(arm for arm in document["arms"] if arm["arm_id"] == "TEST-arm-onc-hazard")
+    unit_id = "TEST-ONC-C-C"
+    document["independent_units"].append({"unit_id": unit_id, "cell_type_id": "TEST-animal", "provenance": provenance()})
+    perturbation_id = "TEST-ONC-C-C-perturbation"
+    pu_id = "TEST-ONC-C-C-PU"
+    document["perturbations"].append({"perturbation_id": perturbation_id, "description": "TEST-ONLY valid exclusion allocation."})
+    document["perturbation_units"].append({"perturbation_unit_id": pu_id, "unit_id": unit_id, "perturbation_id": perturbation_id, "kind": "longitudinal_series"})
+    comparator["perturbation_unit_ids"].append(pu_id)
+    excluded = copy.deepcopy(next(item for item in document["evidence_ledger"]["oncogenic_outcomes"]["animals"] if item["arm_id"] == comparator["arm_id"]))
+    excluded.update(unit_id=unit_id, surviving=False, early_death=False, necropsied=False, excluded=True, final=not_assessed_pathology())
+    document["evidence_ledger"]["oncogenic_outcomes"]["animals"].append(excluded)
+    return document
+
+
+def lexically_divergent_pu_document():
+    """PU IDs sort opposite to their distinct perturbation IDs."""
+    document = valid_exclusion_document()
+    ordered = sorted(document["perturbation_units"], key=lambda item: item["perturbation_unit_id"])
+    perturbations = []
+    count = len(ordered)
+    for index, perturbation_unit in enumerate(ordered):
+        perturbation_id = f"TEST-LEX-perturbation-{count - index:04d}"
+        perturbation_unit["perturbation_id"] = perturbation_id
+        perturbations.append({"perturbation_id": perturbation_id, "description": "TEST-ONLY lexically divergent identity."})
+    document["perturbations"] = perturbations
+    return document
+
+
+def permute_object_keys(value, *, reverse=False):
+    if isinstance(value, dict):
+        return {key: permute_object_keys(value[key], reverse=reverse) for key in sorted(value, reverse=reverse)}
+    if isinstance(value, list):
+        return [permute_object_keys(item, reverse=reverse) for item in value]
+    return value
+
+
 def reverse_arrays(value):
     if isinstance(value, dict):
         return {key: reverse_arrays(child) for key, child in value.items()}
@@ -330,6 +369,27 @@ class ChromatinMultiomicEmpiricalChecks(unittest.TestCase):
             encode_chromatin_multiomic_empirical(assess_chromatin_multiomic_empirical_input(paired)),
             encode_chromatin_multiomic_empirical(assess_chromatin_multiomic_empirical_input(reverse_arrays(paired))),
         )
+
+    def test_pu_identity_order_survives_key_permutation_and_json_roundtrip(self):
+        document = lexically_divergent_pu_document()
+        variants = (
+            document,
+            permute_object_keys(document),
+            reverse_arrays(document),
+            reverse_arrays(permute_object_keys(document, reverse=True)),
+        )
+        raw_reports = []
+        for variant in variants:
+            report = assess_chromatin_multiomic_empirical_input(variant)
+            self.assertTrue(report["research_completeness"]["gate_passed_for_research_evidence"])
+            self.assertEqual(report["research_completeness"]["human_review_status"], "eligible_for_scoped_human_review")
+            self.assertTrue(all(value is False for value in report["readiness"].values()))
+            self.assertTrue(all(gate["claim_supported"] is False for gate in report["biological_and_clinical_claim_gates"].values()))
+            empirical._validate_emitted_report(copy.deepcopy(report))
+            roundtripped = json.loads(json.dumps(report, sort_keys=True))
+            self.assertEqual(empirical._validate_emitted_report(roundtripped), report)
+            raw_reports.append(encode_chromatin_multiomic_empirical(report))
+        self.assertTrue(all(raw == raw_reports[0] for raw in raw_reports[1:]))
 
     def gate(self, document, domain):
         return assess_chromatin_multiomic_empirical_input(document)["evidence_gates"][domain]
@@ -613,19 +673,7 @@ class ChromatinMultiomicEmpiricalChecks(unittest.TestCase):
             assess_chromatin_multiomic_empirical_input(document)
 
     def test_valid_oncogenic_exclusion_is_inapplicable_and_denominator_bounded(self):
-        document = measured_document()
-        comparator = next(arm for arm in document["arms"] if arm["arm_id"] == "TEST-arm-onc-hazard")
-        unit_id = "TEST-ONC-C-C"
-        document["independent_units"].append({"unit_id": unit_id, "cell_type_id": "TEST-animal", "provenance": provenance()})
-        perturbation_id = "TEST-ONC-C-C-perturbation"
-        pu_id = "TEST-ONC-C-C-PU"
-        document["perturbations"].append({"perturbation_id": perturbation_id, "description": "TEST-ONLY valid exclusion allocation."})
-        document["perturbation_units"].append({"perturbation_unit_id": pu_id, "unit_id": unit_id, "perturbation_id": perturbation_id, "kind": "longitudinal_series"})
-        comparator["perturbation_unit_ids"].append(pu_id)
-        excluded = copy.deepcopy(next(item for item in document["evidence_ledger"]["oncogenic_outcomes"]["animals"] if item["arm_id"] == comparator["arm_id"]))
-        excluded.update(unit_id=unit_id, surviving=False, early_death=False, necropsied=False, excluded=True, final=not_assessed_pathology())
-        document["evidence_ledger"]["oncogenic_outcomes"]["animals"].append(excluded)
-        report = assess_chromatin_multiomic_empirical_input(document)
+        report = assess_chromatin_multiomic_empirical_input(valid_exclusion_document())
         gate = report["evidence_gates"][ONCOGENIC_DOMAIN]
         self.assertTrue(gate["gate_passed_for_research_evidence"], gate["blocking_reasons"])
         self.assertEqual(gate["evidence_status"], "measured_complete_for_research_evidence")

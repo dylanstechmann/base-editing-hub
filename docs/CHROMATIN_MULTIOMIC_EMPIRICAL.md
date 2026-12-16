@@ -71,7 +71,11 @@ unknown fields, duplicate registry IDs, invalid links, nested/list/null
 identifier containers, and collection-limit violations fail closed with
 validation errors rather than uncaught type failures. File input is read in
 bounded chunks. Both native and ledger CLIs return exit 2 without a traceback,
-stdout, or output file for these failures.
+stdout, or output file for these failures. Canonical registries are sorted by
+explicit stable primary identities—not by mapping key order. In particular,
+perturbation units always sort by `perturbation_unit_id`, so object-key
+permutation, recursive array reversal, and sorted JSON round trips preserve
+native bytes and ledger composition.
 
 ## Independent-unit and design accounting
 

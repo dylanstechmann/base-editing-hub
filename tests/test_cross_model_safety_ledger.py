@@ -1372,6 +1372,39 @@ class CrossModelSafetyLedgerChecks(unittest.TestCase):
                 self.assertNotIn("Traceback", stderr.getvalue())
                 self.assertFalse(target.exists())
 
+    def test_chromatin_pu_key_permutation_ledger_replays_exactly_with_valid_exclusion(self):
+        document = self.chromatin_helpers["lexically_divergent_pu_document"]()
+        document["scope_id"] = SCOPE
+        variants = (
+            document,
+            self.chromatin_helpers["permute_object_keys"](document),
+            self.chromatin_helpers["reverse_arrays"](self.chromatin_helpers["permute_object_keys"](document, reverse=True)),
+        )
+        native_raws = [
+            encode_chromatin_multiomic_empirical(assess_chromatin_multiomic_empirical_input(variant))
+            for variant in variants
+        ]
+        self.assertTrue(all(raw == native_raws[0] for raw in native_raws[1:]))
+        ledger_raws = []
+        for raw in native_raws:
+            with tempfile.TemporaryDirectory() as directory:
+                request = self.write_request(
+                    directory, [("chromatin-valid-exclusion", raw, SCOPE)],
+                    [
+                        research([{"domain": CHROMATIN_DOMAINS[4]}]),
+                        biological([{"domain": CHROMATIN_DOMAINS[4]}]),
+                    ],
+                )
+                ledger_raws.append(encode_safety_evidence_ledger(compose_safety_evidence_ledger(request)))
+        self.assertTrue(all(raw == ledger_raws[0] for raw in ledger_raws[1:]))
+        report = json.loads(ledger_raws[0])
+        claims = {claim["claim_kind"]: claim for claim in report["claims"]}
+        self.assertEqual(claims["research_evidence_completeness"]["status"], "eligible_for_scoped_human_review")
+        self.assertEqual(claims["biological_or_clinical"]["status"], "blocked_biological_or_clinical_nonclaim")
+        self.assertTrue(all(value is False for value in report["sources"][0]["native_readiness"].values()))
+        self.assertFalse(report["composition"]["simulation_models_rerun"])
+        self.assertFalse(report["composition"]["calibration_rerun"])
+
     def test_chromatin_duplicate_and_contradictory_sources_never_select_winner(self):
         with tempfile.TemporaryDirectory() as directory:
             request = self.write_request(

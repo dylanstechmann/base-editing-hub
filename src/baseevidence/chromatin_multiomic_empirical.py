@@ -428,10 +428,17 @@ def _validate_registries(document: Mapping[str, Any]) -> dict[str, Any]:
             "batch_id": batch["batch_id"], "role": batch["role"],
             "description": _text(batch["description"], f"{name}.description", maximum=4000),
         })
-    for collection in (units, perturbations, perturbation_units, arms, features, assays, batches):
-        identifier = next(key for key in collection[0] if key.endswith("_id")) if collection else None
-        if identifier:
-            collection.sort(key=lambda item, key=identifier: item[key])
+    registry_identities = (
+        (units, "unit_id"),
+        (perturbations, "perturbation_id"),
+        (perturbation_units, "perturbation_unit_id"),
+        (arms, "arm_id"),
+        (features, "feature_id"),
+        (assays, "assay_id"),
+        (batches, "batch_id"),
+    )
+    for collection, identifier in registry_identities:
+        collection.sort(key=lambda item, key=identifier: item[key])
     return {
         "independent_units": units, "perturbations": perturbations, "perturbation_units": perturbation_units,
         "arms": arms, "features": features, "assays": assays, "batches": batches, "pu_to_arm": pu_to_arm,
