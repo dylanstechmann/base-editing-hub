@@ -68,9 +68,12 @@ Each report declaration has exactly:
 The resolved target must remain below the request directory, including every
 symlink resolution. Absolute paths, `..` escapes, and symlinks that resolve
 outside are refused. Directories, FIFOs, devices, sockets, and other special
-files are not reports. The reader uses bounded chunks and verifies both exact
-raw byte count and SHA-256. Whitespace-only changes therefore change the pin
-and must be explicitly repinned; semantic JSON equality is not byte equality.
+files are not reports. The pre-open `st_dev`/`st_ino` pair must exactly match
+the opened file's `fstat`, so a symlink swapped between validation and open is
+rejected rather than allowed to escape containment. The reader uses bounded
+chunks and verifies both exact raw byte count and SHA-256. Whitespace-only
+changes therefore change the pin and must be explicitly repinned; semantic
+JSON equality is not byte equality.
 Output retains only the byte count/digest and caller IDs, never the source's
 absolute path.
 
@@ -117,10 +120,17 @@ Unknown versions do not degrade into approximate adapters. Consumed native
 IDs, scope inventories, evidence statuses, provenance kinds, gate booleans,
 claim gates, and readiness fields are validated. Calibration and pigmentation
 native ledgers are structurally revalidated and their native gate snapshots
-must agree with the native rules for those already-emitted ledgers. This is
-validation, not refitting or simulation. A forged gate boolean, inconsistent
-status, malformed native claim gate, or non-native readiness value fails the
-whole composition rather than becoming coverage.
+must agree with the native rules for those already-emitted ledgers. Comparisons
+are recursively JSON-type-exact: `1`, `1.0`, `0`, and `0.0` are never accepted
+as native booleans. Calibration also cross-checks provenance/status, fit and
+donor inventories, per-axis support, input-summary mirrors, evidence gates,
+biological-calibration blocking reasons and interpretation,
+`biologically_calibrated`, and readiness mirrors. A native exploratory fit can
+pass only when the same native support and evidence gates pass; no additional
+empirical criterion is invented. Validation never refits or simulates. A forged
+gate boolean, contradictory status/support/readiness mirror, malformed native
+claim gate, or non-native readiness value fails the whole composition rather
+than becoming coverage.
 
 All JSON inputs must be UTF-8 with unique object keys and finite numbers.
 NaN, Infinity, non-JSON values, invalid UTF-8, non-object reports, and excessive
@@ -157,6 +167,8 @@ conflict averaging/majority vote, and no safety/readiness score.
 `compatibilities[]` contains every unordered source pair in deterministic
 order. Each record retains both source refs, schemas, model/analysis kinds,
 scope IDs, native comparison directions, and explicit incompatibility codes.
+Each `compatibility_id` is the SHA-256 digest of the canonical JSON source-ID
+pair, not colon concatenation, and uniqueness is checked before emission.
 `numerical_pooling_authorized` and `parameter_transfer_authorized` are always
 false. Same labels, normalized unit strings, time-unit strings, IDs, or matching
 `scope_id` do not change this. Same-schema duplication also does not establish
@@ -184,6 +196,13 @@ pigmentation is first-baseline-minus-scenario; calibration has per-series
 effective fits rather than scenario deltas. Direction differences are
 reported, never sign-normalized.
 
+These pairwise records are audit boundaries, **not automatic research-evidence
+completeness failures**. A multi-source research claim can be eligible when
+every independently required native domain is measured-complete/gate-true
+under the same declared scope and no actual scope, coverage, ID-gap, duplicate,
+or conflict block exists. Numerical non-composability still forbids pooling
+and still blocks biological/clinical inference.
+
 ## Coverage rules
 
 `coverage[]` contains one record per canonically sorted claim requirement.
@@ -208,6 +227,16 @@ Model domains yield `blocked_synthetic` with `present_model_only`. Native
 `unevaluable` remains unevaluable, and `synthetic_only` remains synthetic.
 Measured-complete research vocabulary is never normalized to “safe.”
 
+Requested-ID coverage checks **every native occurrence**. Even when a domain
+and gate are measured-complete, a region/locus/axis occurrence that is
+`not_assessed` or missing yields `blocked_missing`; `synthetic_declared`,
+`synthetic_only`, or `present_model_only` yields `blocked_synthetic`;
+`unevaluable` yields `blocked_unevaluable`; and `insufficient` yields
+`blocked_insufficient`. A measured-complete domain never overrides those
+per-ID statuses. Mixed occurrences within one source or across duplicate
+sources therefore block rather than allowing one measured occurrence to stand
+in for another. Coverage retains the relevant native ID statuses and pointers.
+
 A single source can satisfy a requirement only when its native evidence status
 is exactly one of:
 
@@ -215,19 +244,22 @@ is exactly one of:
 - `measured_complete_for_research_evidence`;
 
 and its corresponding native gate boolean is true, all requested IDs are
-covered, and no native ID is unevaluable or missing. That requirement receives
-`satisfied_measured_complete`; it is a statement about declared research
-evidence completeness only.
+covered, and every relevant ID occurrence has its accepted native measured
+status. That requirement receives `satisfied_measured_complete`; it is a
+statement about declared research evidence completeness only.
 
 ### Duplicate sources and conflicts
 
 If multiple sources provide the same required domain and scope, the composer
 never chooses a winner:
 
-- differing native status/provenance signatures or gate booleans produce
-  `blocked_contradictory` and an `unresolved_evidence_status_conflict`;
+- differing native status/provenance signatures, gate booleans, or requested-ID
+  statuses produce an `unresolved_evidence_status_conflict`;
 - otherwise, even byte-identical or identically complete declarations produce
   `blocked_ambiguous` and `ambiguous_duplicate_source_coverage`.
+
+Any non-measured requested-ID occurrence in those duplicates also supplies its
+own precise missing/synthetic/unevaluable/insufficient block.
 
 `conflicts[]` retains all source refs and native declarations. No averaging,
 majority vote, newest/largest/most-favorable selection, or cross-model numeric
@@ -239,14 +271,17 @@ blocked requirement blocks the claim.
 For `research_evidence_completeness`, `claim_supported: true` and status
 `eligible_for_scoped_human_review` require every requirement to be
 `satisfied_measured_complete`, with no gaps, conflicts, duplicate ambiguity,
-scope mismatch, or relevant pairwise incompatibility. Provenance remains
+or scope mismatch. Independently measured-complete domains from multiple
+sources can satisfy this bar while their pairwise numerical incompatibilities
+remain visible as non-blocking audit records. Provenance remains
 `declared_unverified`; the outcome only makes the package eligible for scoped
 human review. It does not authorize intervention or human use.
 
 Anything else is blocked with stable statuses including
 `blocked_missing`, `blocked_unevaluable`, `blocked_insufficient`,
-`blocked_synthetic`, `blocked_scope_mismatch`, `blocked_contradictory`,
-`blocked_ambiguous`, and `blocked_incompatible_models`.
+`blocked_synthetic`, `blocked_scope_mismatch`, `blocked_contradictory`, and
+`blocked_ambiguous`. Pairwise numerical incompatibility alone never substitutes
+for one of these actual coverage failures.
 
 For `biological_or_clinical`, `claim_supported` is **always false** with
 `blocked_biological_or_clinical_nonclaim`, even when every native evidence gate
@@ -342,8 +377,14 @@ python3 -B scripts/verify_hub.py
 ```
 
 Tests cover every adapter, raw pin/whitespace failures, schema and native-gate
-validation, path containment, bounded/deep JSON, no simulator/calibrator calls,
-order-independent replay, no-clobber behavior, real CLI success/failure,
-duplicate conflicts, scope/ID gaps, measured-looking unverified upper bounds,
-all-model biological nonclaims, and the prohibition on parameter transfer or
-pooled metrics.
+validation, path containment and deterministic symlink-swap rejection,
+bounded/deep JSON, no simulator/calibrator calls, order-independent replay,
+no-clobber behavior, real CLI success/failure, duplicate conflicts, scope/ID
+gaps, measured-looking unverified upper bounds, all-model biological nonclaims,
+and the prohibition on parameter transfer or pooled metrics. Audit regressions
+also start from genuinely measured-complete pigmentation reports for every
+per-ID status and mixed duplicate occurrences; adversarially contradict
+calibration provenance, fit/support/readiness mirrors and blocking reasons;
+try numeric lookalikes for native booleans; collide colon-containing source-ID
+pairs; and prove that independently complete multi-source oncogenic research
+coverage is review-eligible while biological/clinical claims remain blocked.

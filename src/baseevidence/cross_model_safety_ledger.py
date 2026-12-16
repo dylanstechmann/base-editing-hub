@@ -220,6 +220,17 @@ def _count(value: Any, name: str, *, minimum: int, maximum: int) -> int:
     return value
 
 
+def _json_exact_equal(left: Any, right: Any) -> bool:
+    """Compare JSON values without Python's bool/int or int/float coercion."""
+    if type(left) is not type(right):
+        return False
+    if isinstance(left, dict):
+        return left.keys() == right.keys() and all(_json_exact_equal(left[key], right[key]) for key in left)
+    if isinstance(left, list):
+        return len(left) == len(right) and all(_json_exact_equal(a, b) for a, b in zip(left, right, strict=True))
+    return left == right
+
+
 def _string_array(value: Any, name: str, *, maximum_items: int = 256, maximum_text: int = 4000) -> list[str]:
     items = _sequence(value, name)
     if len(items) > maximum_items:
@@ -614,6 +625,122 @@ def _measured_domain(ledger_key: str, domain: str, gate_name: str, ledger: Mappi
     }
 
 
+def _validate_calibration_fit_inventory(document: Mapping[str, Any], raw_axes: Sequence[Any], source_id: str) -> tuple[int, list[bool]]:
+    """Validate native fit counts, donor support, and their report mirrors without fitting."""
+    total_series = 0
+    total_fitted = 0
+    total_observations = 0
+    all_donors: set[str] = set()
+    fitted_donors: set[str] = set()
+    all_series_ids: list[str] = []
+    axis_adequacy: list[bool] = []
+    for axis_index, raw_axis in enumerate(raw_axes):
+        axis = _mapping(raw_axis, f"source {source_id}.axes[{axis_index}]")
+        fits = _sequence(axis.get("series_fits"), f"source {source_id}.axes[{axis_index}].series_fits")
+        axis_name = f"source {source_id}.axes[{axis_index}]"
+        _count(axis.get("declared_series_count"), f"{axis_name}.declared_series_count", minimum=0, maximum=256)
+        if axis["declared_series_count"] != len(fits):
+            raise ValueError(f"{axis_name} declared_series_count disagrees with its fit inventory")
+        donor_ids = sorted({
+            _text(_mapping(fit, f"{axis_name} series fit").get("donor_id"), f"{axis_name} donor id")
+            for fit in fits
+        })
+        fitted_ids: list[str] = []
+        fitted_donor_ids: list[str] = []
+        inadequate_series: list[str] = []
+        fits_by_donor: dict[str, list[Mapping[str, Any]]] = {}
+        for fit_index, raw_fit in enumerate(fits):
+            fit = _mapping(raw_fit, f"{axis_name}.series_fits[{fit_index}]")
+            series_id = _text(fit.get("series_id"), f"{axis_name} series id")
+            donor_id = _text(fit.get("donor_id"), f"{axis_name} donor id")
+            parameter_fit = fit.get("parameter_fit")
+            if parameter_fit is not None:
+                _mapping(parameter_fit, f"{axis_name}.series_fits[{fit_index}].parameter_fit")
+                fitted_ids.append(series_id)
+                fitted_donor_ids.append(donor_id)
+                fits_by_donor.setdefault(donor_id, []).append(fit)
+                if fit.get("fit_status") != "exploratory_fit":
+                    raise ValueError(f"{axis_name} fitted series must retain exploratory_fit status")
+            elif fit.get("fit_status") not in ("insufficient_data", "not_identifiable"):
+                raise ValueError(f"{axis_name} null parameter fit has inconsistent fit_status")
+            adequate = _boolean(
+                fit.get("adequate_for_research_parameterization"),
+                f"{axis_name}.series_fits[{fit_index}].adequate_for_research_parameterization",
+            )
+            if adequate and parameter_fit is None:
+                raise ValueError(f"{axis_name} null parameter fit cannot be adequate")
+            if not adequate:
+                inadequate_series.append(series_id)
+            total_observations += _count(fit.get("observed_n"), f"{axis_name}.series_fits[{fit_index}].observed_n", minimum=0, maximum=512)
+            all_series_ids.append(series_id)
+            fits_by_donor.setdefault(donor_id, [])
+        if len(set(all_series_ids)) != len(all_series_ids):
+            raise ValueError(f"source {source_id} has duplicate series IDs")
+        unique_fitted_donors = sorted(set(fitted_donor_ids))
+        _count(axis.get("declared_independent_donor_count"), f"{axis_name}.declared_independent_donor_count", minimum=0, maximum=256)
+        _count(axis.get("fitted_series_count"), f"{axis_name}.fitted_series_count", minimum=0, maximum=256)
+        _count(axis.get("fitted_independent_donor_count"), f"{axis_name}.fitted_independent_donor_count", minimum=0, maximum=256)
+        if (
+            axis["declared_independent_donor_count"] != len(donor_ids)
+            or axis["fitted_series_count"] != len(fitted_ids)
+            or axis["fitted_independent_donor_count"] != len(unique_fitted_donors)
+        ):
+            raise ValueError(f"{axis_name} fit or donor counts disagree with its fit inventory")
+        support_reasons: list[str] = []
+        if len(unique_fitted_donors) < 2:
+            support_reasons.append("Fewer than 2 independent donors produced a longitudinal fit.")
+        if inadequate_series:
+            support_reasons.append(
+                "One or more series are sparse, non-identifiable, boundary-limited, or below descriptive fit-quality thresholds: "
+                + ", ".join(inadequate_series)
+            )
+        if _string_array(axis.get("support_blocking_reasons"), f"{axis_name}.support_blocking_reasons") != support_reasons:
+            raise ValueError(f"{axis_name}.support_blocking_reasons disagree with native fit support")
+        adequate_axis = _boolean(axis.get("adequate_multi_donor_support_and_quality"), f"{axis_name}.adequate_multi_donor_support_and_quality")
+        if adequate_axis is not (not support_reasons):
+            raise ValueError(f"{axis_name} adequate support flag disagrees with its blocking reasons")
+        axis_adequacy.append(adequate_axis)
+        raw_donor_summaries = _sequence(axis.get("donor_summaries"), f"{axis_name}.donor_summaries")
+        donor_summaries = [_mapping(item, f"{axis_name} donor summary") for item in raw_donor_summaries]
+        summary_donor_ids = sorted(_text(item.get("donor_id"), f"{axis_name} donor summary donor id") for item in donor_summaries)
+        if summary_donor_ids != unique_fitted_donors:
+            raise ValueError(f"{axis_name} donor summaries disagree with fitted donors")
+        for donor_id in unique_fitted_donors:
+            summary = next(item for item in donor_summaries if item.get("donor_id") == donor_id)
+            donor_fits = fits_by_donor[donor_id]
+            expected_series = [fit["series_id"] for fit in donor_fits]
+            if _string_array(summary.get("series_ids"), f"{axis_name} donor summary series_ids") != expected_series:
+                raise ValueError(f"{axis_name} donor summary series inventory disagrees")
+            _count(summary.get("fitted_series_count"), f"{axis_name} donor summary fitted_series_count", minimum=0, maximum=256)
+            _count(summary.get("adequate_series_count"), f"{axis_name} donor summary adequate_series_count", minimum=0, maximum=256)
+            if (
+                summary["fitted_series_count"] != len(donor_fits)
+                or summary["adequate_series_count"] != sum(fit["adequate_for_research_parameterization"] for fit in donor_fits)
+            ):
+                raise ValueError(f"{axis_name} donor summary fit counts disagree")
+        total_series += len(fits)
+        total_fitted += len(fitted_ids)
+        all_donors.update(donor_ids)
+        fitted_donors.update(unique_fitted_donors)
+    summary = _mapping(document.get("input_summary"), f"source {source_id}.input_summary")
+    count_mirrors = {
+        "axis_count": len(raw_axes),
+        "series_count": total_series,
+        "observed_timepoint_count": total_observations,
+        "declared_independent_donor_count": len(all_donors),
+        "independent_donors_with_any_fit_count": len(fitted_donors),
+        "fitted_series_count": total_fitted,
+    }
+    for field, expected in count_mirrors.items():
+        actual = _count(summary.get(field), f"source {source_id}.input_summary.{field}", minimum=0, maximum=max(expected, 4096))
+        if actual != expected:
+            raise ValueError(f"source {source_id}.input_summary.{field} disagrees with native fit inventory")
+    for field in ("timepoints_are_independent_donors", "pooled_population_rate_estimated"):
+        if _boolean(summary.get(field), f"source {source_id}.input_summary.{field}") is not False:
+            raise ValueError(f"source {source_id}.input_summary.{field} must remain false")
+    return total_fitted, axis_adequacy
+
+
 def _adapt_calibration(source_id: str, document: Mapping[str, Any], pin: Mapping[str, Any], scope_id: str) -> dict[str, Any]:
     kind = "offline_deterministic_donor_aware_research_parameterization"
     if document.get("analysis_kind") != kind or document.get("research_only") is not True:
@@ -631,14 +758,44 @@ def _adapt_calibration(source_id: str, document: Mapping[str, Any], pin: Mapping
         for fit in fits:
             series_ids.add(_text(_mapping(fit, f"source {source_id} series fit").get("series_id"), f"source {source_id} series id"))
     axes = _validate_calibration_axes(minimal_axes, dataset_provenance)
+    total_fitted, axis_adequacy = _validate_calibration_fit_inventory(document, raw_axes, source_id)
     ledger = _validate_calibration_ledger(document.get("evidence_ledger"), axes)
     synthetic = dataset_provenance["record_kind"] == "synthetic" or any(axis["provenance"]["record_kind"] == "synthetic" for axis in axes)
     expected_gates = _expected_calibration_evidence_gates(ledger, synthetic)
-    if document.get("evidence_gates") != expected_gates:
+    if not _json_exact_equal(document.get("evidence_gates"), expected_gates):
         raise ValueError(f"source {source_id} evidence_gates are inconsistent with its native evidence ledger")
     expected_claims = _expected_calibration_claim_gates()
-    if document.get("biological_claim_gates") != expected_claims:
+    if not _json_exact_equal(document.get("biological_claim_gates"), expected_claims):
         raise ValueError(f"source {source_id} biological_claim_gates are inconsistent with the native schema")
+    expected_status = "synthetic_only" if synthetic else "insufficient_data" if total_fitted == 0 else "exploratory_fit"
+    parameterization_status = document.get("parameterization_status")
+    if parameterization_status != expected_status:
+        raise ValueError(f"source {source_id}.parameterization_status disagrees with native provenance and fit inventory")
+    biological_reasons: list[str] = []
+    if synthetic:
+        biological_reasons.append("Dataset or axis provenance is synthetic; synthetic equations cannot establish measured biological calibration.")
+    for axis, adequate in zip(axes, axis_adequacy, strict=True):
+        if not adequate:
+            biological_reasons.append(f"Axis {axis['axis_id']} lacks adequate multi-donor support and fit quality.")
+    for gate_name, gate in expected_gates.items():
+        if not gate["gate_passed_for_research_parameterization"]:
+            biological_reasons.append(f"Evidence gate {gate_name} is blocked.")
+    expected_biologically_calibrated = not biological_reasons
+    if _string_array(
+        document.get("biological_calibration_blocking_reasons"),
+        f"source {source_id}.biological_calibration_blocking_reasons",
+    ) != biological_reasons:
+        raise ValueError(f"source {source_id} biological_calibration_blocking_reasons disagree with native gates")
+    biologically_calibrated = _boolean(document.get("biologically_calibrated"), f"source {source_id}.biologically_calibrated")
+    if biologically_calibrated is not expected_biologically_calibrated:
+        raise ValueError(f"source {source_id}.biologically_calibrated disagrees with native support and evidence gates")
+    expected_interpretation = (
+        "Measured research parameterization gates passed; this is not biological validation, clinical efficacy, clinical safety, or readiness for human use."
+        if expected_biologically_calibrated
+        else "Not biologically calibrated; see every blocking reason. A fit alone is not biological validation."
+    )
+    if document.get("biological_calibration_interpretation") != expected_interpretation:
+        raise ValueError(f"source {source_id} biological_calibration_interpretation disagrees with native gates")
     readiness_keys = {
         "biological_parameterization_gate_passed",
         "chromatin_fidelity_established",
@@ -649,15 +806,11 @@ def _adapt_calibration(source_id: str, document: Mapping[str, Any], pin: Mapping
         "clinical_efficacy_established",
         "clinical_ready",
     }
-    parameterization_status = document.get("parameterization_status")
-    if parameterization_status not in ("synthetic_only", "insufficient_data", "exploratory_fit"):
-        raise ValueError(f"source {source_id}.parameterization_status is unsupported")
     readiness = _validate_false_readiness(document.get("readiness"), f"source {source_id}.readiness", readiness_keys)
-    if readiness["biological_parameterization_gate_passed"] is not _boolean(document.get("biologically_calibrated"), f"source {source_id}.biologically_calibrated"):
+    if readiness["biological_parameterization_gate_passed"] is not biologically_calibrated:
         raise ValueError(f"source {source_id} biological calibration flags disagree")
     if any(readiness[key] for key in readiness_keys - {"biological_parameterization_gate_passed"}):
         raise ValueError(f"source {source_id} native biological or clinical readiness must remain false")
-    _boolean(document.get("biologically_calibrated"), f"source {source_id}.biologically_calibrated")
     domains = []
     axis_statuses: list[dict[str, Any]] = []
     for entry_index, entry in enumerate(ledger["chromatin_longitudinal"]):
@@ -715,7 +868,7 @@ def _adapt_pigmentation(source_id: str, document: Mapping[str, Any], pin: Mappin
         raise ValueError(f"source {source_id} has inconsistent pigmentation model identity")
     inputs = _mapping(document.get("inputs"), f"source {source_id}.inputs")
     horizon, step, step_count = _validate_pigmentation_time(inputs.get("horizon_time_units"), inputs.get("step_time_units"))
-    if inputs.get("step_count") != step_count:
+    if not _json_exact_equal(inputs.get("step_count"), step_count):
         raise ValueError(f"source {source_id} step_count is inconsistent")
     del horizon, step
     provenance = _validate_pigmentation_provenance(inputs.get("provenance"), f"source {source_id}.inputs.provenance")
@@ -753,10 +906,10 @@ def _adapt_pigmentation(source_id: str, document: Mapping[str, Any], pin: Mappin
     ledger = _validate_pigmentation_ledger(ledger_input, scenarios)
     synthetic = provenance["record_kind"] == "synthetic"
     expected_gates = _expected_pigmentation_evidence_gates(ledger, synthetic)
-    if document.get("evidence_gates") != expected_gates:
+    if not _json_exact_equal(document.get("evidence_gates"), expected_gates):
         raise ValueError(f"source {source_id} evidence_gates are inconsistent with its native evidence ledger")
     expected_claims = _expected_pigmentation_claim_gates()
-    if document.get("biological_and_clinical_claim_gates") != expected_claims:
+    if not _json_exact_equal(document.get("biological_and_clinical_claim_gates"), expected_claims):
         raise ValueError(f"source {source_id} biological_and_clinical_claim_gates are inconsistent with the native schema")
     readiness_keys = {
         "shade_or_fading_calibrated",
@@ -876,15 +1029,18 @@ def _resolve_report(root: Path, entry: Mapping[str, Any]) -> tuple[bytes, dict[s
     if root not in resolved.parents:
         raise ValueError(f"report {source_id} path resolves outside the request directory")
     try:
-        mode = resolved.stat().st_mode
+        pre_open_stat = resolved.stat()
     except OSError as error:
         raise ValueError(f"report {source_id} path cannot be inspected: {error}") from error
-    if stat.S_ISDIR(mode):
+    if stat.S_ISDIR(pre_open_stat.st_mode):
         raise ValueError(f"report {source_id} path is a directory, not a regular report file")
-    if not stat.S_ISREG(mode):
+    if not stat.S_ISREG(pre_open_stat.st_mode):
         raise ValueError(f"report {source_id} path must resolve to a regular file, not a special file")
     with resolved.open("rb") as handle:
-        if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
+        opened_stat = os.fstat(handle.fileno())
+        if (opened_stat.st_dev, opened_stat.st_ino) != (pre_open_stat.st_dev, pre_open_stat.st_ino):
+            raise ValueError(f"report {source_id} changed between validation and open")
+        if not stat.S_ISREG(opened_stat.st_mode):
             raise ValueError(f"report {source_id} did not remain a regular file")
         chunks: list[bytes] = []
         total = 0
@@ -1035,8 +1191,10 @@ def _compatibility(left: Mapping[str, Any], right: Mapping[str, Any]) -> dict[st
     if directions[0] != directions[1]:
         codes.append("native_comparison_direction_difference")
         reasons.append("Native comparison directions differ; signs and baselines must not be aligned or averaged by this composer.")
+    pair_json = json.dumps([left["source_id"], right["source_id"]], ensure_ascii=True, separators=(",", ":")).encode("utf-8")
+    compatibility_id = f"compatibility:{hashlib.sha256(pair_json).hexdigest()}"
     return {
-        "compatibility_id": f"compatibility:{left['source_id']}:{right['source_id']}",
+        "compatibility_id": compatibility_id,
         "source_ids": [left["source_id"], right["source_id"]],
         "source_refs": [_source_ref(left, "/schema_id"), _source_ref(right, "/schema_id")],
         "schema_ids": [left["schema_id"], right["schema_id"]],
@@ -1063,6 +1221,39 @@ def _id_gap_strings(requirement: Mapping[str, Any], missing: Mapping[str, list[s
     )
 
 
+_NATIVE_MEASURED_IDENTIFIER_STATUSES = frozenset({
+    "measured_declared",
+    "sufficient_for_research_parameterization",
+})
+_NATIVE_IDENTIFIER_BLOCKS = {
+    "not_assessed": ("blocked_missing", "native_identifier_not_assessed", "A requested native identifier is not_assessed or missing; it is not measured-complete evidence."),
+    "missing": ("blocked_missing", "native_identifier_not_assessed", "A requested native identifier is not_assessed or missing; it is not measured-complete evidence."),
+    "unevaluable": ("blocked_unevaluable", "native_identifier_unevaluable", "A requested native identifier is explicitly unevaluable; it is not measured-complete evidence."),
+    "insufficient": ("blocked_insufficient", "native_identifier_insufficient", "A requested native identifier is insufficient; present but weak evidence is not complete."),
+    "synthetic_declared": ("blocked_synthetic", "native_identifier_synthetic", "A requested native identifier is synthetic_declared; model or synthetic metadata cannot pass an empirical gate."),
+    "synthetic_only": ("blocked_synthetic", "native_identifier_synthetic", "A requested native identifier is synthetic_only; model or synthetic metadata cannot pass an empirical gate."),
+    "present_model_only": ("blocked_synthetic", "native_identifier_synthetic", "A requested native identifier is present_model_only; model or synthetic metadata cannot pass an empirical gate."),
+}
+
+
+def _native_identifier_blocks(items: Sequence[Mapping[str, Any]]) -> list[tuple[str, str, str]]:
+    """Return fail-closed blocks for every non-measured requested-ID occurrence."""
+    blocks: dict[str, tuple[str, str, str]] = {}
+    for item in items:
+        native_status = item["status"]
+        if native_status in _NATIVE_MEASURED_IDENTIFIER_STATUSES:
+            continue
+        block = _NATIVE_IDENTIFIER_BLOCKS.get(native_status)
+        if block is None:
+            block = (
+                "blocked_unevaluable",
+                "native_identifier_status_not_measured",
+                f"Requested native identifier status {native_status!r} is not an accepted measured status.",
+            )
+        blocks[block[1]] = block
+    return sorted(blocks.values(), key=lambda block: (STATUS_PRECEDENCE[block[0]], block[1]))
+
+
 def _coverage_for_requirement(claim: Mapping[str, Any], requirement: Mapping[str, Any], requirement_id: str, sources: list[dict[str, Any]]) -> tuple[dict[str, Any], dict[str, Any] | None]:
     domain_matches = []
     for source in sources:
@@ -1081,8 +1272,20 @@ def _coverage_for_requirement(claim: Mapping[str, Any], requirement: Mapping[str
     refs.sort(key=lambda item: item["source_id"])
     declarations.sort(key=lambda item: item["source_ref"]["source_id"])
     native_statuses = sorted({domain["evidence_status"] for _, domain in candidates})
-    blocking_codes: list[str] = []
-    blocking_reasons: list[str] = []
+    relevant_id_statuses = []
+    for source, domain in candidates:
+        for kind in ("region_ids", "locus_ids", "axis_ids"):
+            for item in domain["native_identifier_statuses"]:
+                if item["id_kind"] == kind[:-1] and item["id"] in requirement[kind]:
+                    relevant_id_statuses.append({
+                        **copy.deepcopy(item),
+                        "source_id": source["source_id"],
+                        "sha256": source["sha256"],
+                    })
+    relevant_id_statuses.sort(key=lambda item: (item["source_id"], item["id_kind"], item["id"], item["json_pointer"]))
+    identifier_blocks = _native_identifier_blocks(relevant_id_statuses)
+    blocking_codes: list[str] = [block[1] for block in identifier_blocks]
+    blocking_reasons: list[str] = [block[2] for block in identifier_blocks]
     conflict = None
     if not candidates:
         if mismatches:
@@ -1117,16 +1320,25 @@ def _coverage_for_requirement(claim: Mapping[str, Any], requirement: Mapping[str
                 domain["evidence_status"],
                 domain["native_gate"] is not None and domain["native_gate"]["gate_passed"],
                 tuple(domain["native_statuses"]),
+                tuple(
+                    (item["source_id"], item["id_kind"], item["id"], item["status"], item.get("record_kind"))
+                    for item in relevant_id_statuses
+                    if item["source_id"] == source["source_id"]
+                ),
             )
-            for _, domain in candidates
+            for source, domain in candidates
         }
         contradictory = len(signatures) > 1
-        status = "blocked_contradictory" if contradictory else "blocked_ambiguous"
-        native_status = "conflicting_native_statuses" if contradictory else "ambiguous_duplicate_native_status"
         kind = "unresolved_evidence_status_conflict" if contradictory else "ambiguous_duplicate_source_coverage"
+        if identifier_blocks:
+            status = identifier_blocks[0][0]
+            native_status = "non_measured_native_identifier_occurrence"
+        else:
+            status = "blocked_contradictory" if contradictory else "blocked_ambiguous"
+            native_status = "conflicting_native_statuses" if contradictory else "ambiguous_duplicate_native_status"
         blocking_codes.append(kind)
         blocking_reasons.append(
-            "Multiple same-scope sources declare different native evidence statuses or gate booleans; the conflict is unresolved and no winner is selected."
+            "Multiple same-scope sources declare different native evidence, gate, or requested-ID statuses; the conflict is unresolved and no winner is selected."
             if contradictory
             else "Multiple same-scope sources supply the required domain with indistinguishable native status; duplicate coverage is ambiguous and blocks."
         )
@@ -1139,27 +1351,20 @@ def _coverage_for_requirement(claim: Mapping[str, Any], requirement: Mapping[str
             "scope_id": requirement["scope_id"],
             "source_refs": refs,
             "native_declarations": declarations,
-            "blocking_reason": blocking_reasons[0],
+            "native_identifier_statuses": relevant_id_statuses,
+            "blocking_reason": "Requested-ID occurrences include non-measured native statuses; every occurrence blocks coverage." if identifier_blocks else blocking_reasons[-1],
         }
     else:
         source, domain = candidates[0]
         del source
         native_status = domain["evidence_status"]
         gate_passed = domain["native_gate"] is not None and domain["native_gate"]["gate_passed"]
-        relevant_id_statuses = [
-            item
-            for kind in ("region_ids", "locus_ids", "axis_ids")
-            for item in domain["native_identifier_statuses"]
-            if item["id_kind"] == kind[:-1] and item["id"] in requirement[kind]
-        ]
         if gap_ids:
             status = "blocked_missing"
             blocking_codes.append("requested_identifier_gap")
             blocking_reasons.append("One or more exact requested region/locus/axis IDs are missing or unknown; missing IDs are gaps, not zero.")
-        elif any(item["status"] == "unevaluable" for item in relevant_id_statuses):
-            status = "blocked_unevaluable"
-            blocking_codes.append("native_identifier_unevaluable")
-            blocking_reasons.append("A requested native identifier is explicitly unevaluable; it is not measured-complete evidence.")
+        elif identifier_blocks:
+            status = identifier_blocks[0][0]
         elif native_status == "present_model_only":
             status = "blocked_synthetic"
             blocking_codes.append("present_model_only")
@@ -1192,6 +1397,7 @@ def _coverage_for_requirement(claim: Mapping[str, Any], requirement: Mapping[str
         "native_statuses": native_statuses,
         "source_refs": refs,
         "native_declarations": declarations,
+        "native_identifier_statuses": relevant_id_statuses,
         "missing_region_ids": missing["region_ids"],
         "missing_locus_ids": missing["locus_ids"],
         "missing_axis_ids": missing["axis_ids"],
@@ -1222,6 +1428,9 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
         for left in range(len(sources))
         for right in range(left + 1, len(sources))
     ]
+    compatibility_ids = [item["compatibility_id"] for item in compatibilities]
+    if len(set(compatibility_ids)) != len(compatibility_ids):
+        raise ValueError("compatibility ID collision across canonical source pairs")
     compatibilities.sort(key=lambda item: item["compatibility_id"])
     coverage_records: list[dict[str, Any]] = []
     conflicts: list[dict[str, Any]] = []
@@ -1269,7 +1478,7 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
                 "None of the supported source schemas supplies positive empirical biological or clinical support for this claim kind.",
                 "Even complete measured oncogenic evidence is evidence completeness only and cannot establish oncogenic safety.",
             ))
-        elif all_complete and not claim_conflicts and not relevant_compatibilities:
+        elif all_complete and not claim_conflicts:
             status = "eligible_for_scoped_human_review"
             supported = True
             blocking_codes = []
@@ -1278,11 +1487,17 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
             supported = False
             statuses = {coverage["status"] for coverage in claim_coverage}
             if claim_conflicts:
-                status = "blocked_contradictory" if any(item["kind"] == "unresolved_evidence_status_conflict" for item in claim_conflicts) else "blocked_ambiguous"
+                identifier_statuses = {
+                    coverage["status"]
+                    for coverage in claim_coverage
+                    if any(code.startswith("native_identifier_") for code in coverage["blocking_codes"])
+                }
+                if identifier_statuses:
+                    status = min(identifier_statuses, key=lambda item: STATUS_PRECEDENCE[item])
+                else:
+                    status = "blocked_contradictory" if any(item["kind"] == "unresolved_evidence_status_conflict" for item in claim_conflicts) else "blocked_ambiguous"
                 if any(item["kind"] == "scope_mismatch" for item in claim_conflicts):
                     status = "blocked_scope_mismatch"
-            elif relevant_compatibilities:
-                status = "blocked_incompatible_models"
             else:
                 status = min(statuses, key=lambda item: STATUS_PRECEDENCE[item])
         claim_records.append({

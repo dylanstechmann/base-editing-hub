@@ -90,6 +90,15 @@ class CrossModelSafetyLedgerChecks(unittest.TestCase):
         cls.complete_calibration_document = calibrate_epigenetic_dynamics_input(calibration_document)
         cls.complete_calibration_raw = encode_epigenetic_calibration(cls.complete_calibration_document)
 
+        fully_calibrated = calibration_helpers["complete_measured_ledger_only"](
+            calibration_helpers["make_input"]()
+        )
+        fully_calibrated["provenance"]["record_kind"] = "measured"
+        for axis in fully_calibrated["axes"]:
+            axis["provenance"]["record_kind"] = "measured"
+        cls.biologically_calibrated_document = calibrate_epigenetic_dynamics_input(fully_calibrated)
+        cls.biologically_calibrated_raw = encode_epigenetic_calibration(cls.biologically_calibrated_document)
+
         synthetic_calibration = calibration_helpers["complete_measured_ledger_only"](
             calibration_helpers["one_series_document"]()
         )
@@ -108,6 +117,29 @@ class CrossModelSafetyLedgerChecks(unittest.TestCase):
             calibrate_epigenetic_dynamics_input(insufficient_calibration)
         )
 
+        no_fit_document = calibration_helpers["one_series_document"]()
+        no_fit_document = calibration_helpers["replace_observations"](
+            no_fit_document,
+            no_fit_document["series"][0]["observations"][:3],
+        )
+        no_fit_calibration = calibration_helpers["complete_measured_ledger_only"](no_fit_document)
+        no_fit_calibration["provenance"]["record_kind"] = "measured"
+        for axis in no_fit_calibration["axes"]:
+            axis["provenance"]["record_kind"] = "measured"
+        cls.no_fit_calibration_raw = encode_epigenetic_calibration(
+            calibrate_epigenetic_dynamics_input(no_fit_calibration)
+        )
+
+        single_donor_calibration = calibration_helpers["complete_measured_ledger_only"](
+            calibration_helpers["one_series_document"]()
+        )
+        single_donor_calibration["provenance"]["record_kind"] = "measured"
+        for axis in single_donor_calibration["axes"]:
+            axis["provenance"]["record_kind"] = "measured"
+        cls.single_donor_calibration_raw = encode_epigenetic_calibration(
+            calibrate_epigenetic_dynamics_input(single_donor_calibration)
+        )
+
         pigmentation_helpers = runpy.run_path(str(TEST_DIR / "test_pigmentation_dynamics.py"))
         pigmentation_document = pigmentation_helpers["complete_measured_ledger_only"](
             pigmentation_helpers["make_input"]()
@@ -121,6 +153,52 @@ class CrossModelSafetyLedgerChecks(unittest.TestCase):
             )
         cls.complete_pigmentation_document = simulate_pigmentation_dynamics_input(pigmentation_document)
         cls.complete_pigmentation_raw = encode_pigmentation_dynamics(cls.complete_pigmentation_document)
+        cls.pigmentation_helpers = pigmentation_helpers
+
+    def complete_pigmentation_with_static_status(self, status):
+        helpers = self.pigmentation_helpers
+        declared = status in ("synthetic_declared", "measured_declared")
+        coverage = {
+            "area": None,
+            "cell_fraction": 0.25 if declared else None,
+            "cell_fraction_status": status,
+            "notes": "TEST-ONLY declared per-ID status; unverified and not a biological measurement.",
+        }
+        locus = helpers["make_locus"](
+            status=status,
+            **({"intended_clean_cell_fraction": 0.1} if declared else {}),
+        )
+        region = helpers["make_region"](coverage=coverage, loci=[locus])
+        document = helpers["make_input"](scenarios=[helpers["make_scenario"](regions=[region])])
+        document = helpers["complete_measured_ledger_only"](document)
+        report = simulate_pigmentation_dynamics_input(document)
+        self.assertEqual(
+            report["evidence_gates"]["editing_spatial_coverage_evidence"]["evidence_status"],
+            "measured_complete_for_research_evidence",
+        )
+        self.assertTrue(report["evidence_gates"]["editing_spatial_coverage_evidence"]["gate_passed_for_research_evidence"])
+        return encode_pigmentation_dynamics(report)
+
+    def mixed_complete_pigmentation_occurrences(self):
+        helpers = self.pigmentation_helpers
+        regions = []
+        for status in ("measured_declared", "synthetic_declared"):
+            coverage = {
+                "area": None,
+                "cell_fraction": 0.25,
+                "cell_fraction_status": status,
+                "notes": "TEST-ONLY duplicate occurrence with declared status; no real measurement.",
+            }
+            locus = helpers["make_locus"](status=status, intended_clean_cell_fraction=0.1)
+            regions.append(helpers["make_region"](coverage=coverage, loci=[locus]))
+        document = helpers["make_input"](scenarios=[
+            helpers["make_scenario"]("test-measured-occurrence", regions=[regions[0]]),
+            helpers["make_scenario"]("test-synthetic-occurrence", regions=[regions[1]]),
+        ])
+        document = helpers["complete_measured_ledger_only"](document)
+        report = simulate_pigmentation_dynamics_input(document)
+        self.assertTrue(report["evidence_gates"]["editing_spatial_coverage_evidence"]["gate_passed_for_research_evidence"])
+        return encode_pigmentation_dynamics(report)
 
     def write_request(self, directory, report_specs, claims, *, ledger_id="test-ledger"):
         root = Path(directory)
@@ -323,6 +401,105 @@ class CrossModelSafetyLedgerChecks(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, message):
                     compose_safety_evidence_ledger(request)
 
+    def test_native_valid_biological_parameterization_is_not_overconstrained(self):
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("calibration-a", self.biologically_calibrated_raw, SCOPE)],
+                [research([{"domain": "epigenetic_calibration.oncogenic_safety"}])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            source = report["sources"][0]
+            self.assertEqual(source["parameterization_status"], "exploratory_fit")
+            self.assertTrue(source["native_readiness"]["biological_parameterization_gate_passed"])
+            self.assertEqual(report["coverage"][0]["status"], "satisfied_measured_complete")
+            self.assertEqual(report["claims"][0]["status"], "eligible_for_scoped_human_review")
+            self.assertFalse(report["readiness"]["clinical_ready"])
+
+    def test_calibration_cross_field_invariants_fail_closed(self):
+        measured_synthetic_status = copy.deepcopy(self.biologically_calibrated_document)
+        measured_synthetic_status["parameterization_status"] = "synthetic_only"
+
+        no_fit_true = json.loads(self.no_fit_calibration_raw)
+        no_fit_true["biologically_calibrated"] = True
+        no_fit_true["readiness"]["biological_parameterization_gate_passed"] = True
+
+        single_donor_true = json.loads(self.single_donor_calibration_raw)
+        single_donor_true["biologically_calibrated"] = True
+        single_donor_true["readiness"]["biological_parameterization_gate_passed"] = True
+
+        readiness_mirror = copy.deepcopy(self.biologically_calibrated_document)
+        readiness_mirror["readiness"]["biological_parameterization_gate_passed"] = False
+
+        reasons = copy.deepcopy(self.biologically_calibrated_document)
+        reasons["biological_calibration_blocking_reasons"] = ["forged reason"]
+
+        fit_inventory = copy.deepcopy(self.biologically_calibrated_document)
+        fit_inventory["axes"][0]["fitted_series_count"] = 0
+
+        summary_inventory = copy.deepcopy(self.biologically_calibrated_document)
+        summary_inventory["input_summary"]["fitted_series_count"] = 0
+
+        support_flag = copy.deepcopy(self.biologically_calibrated_document)
+        support_flag["axes"][0]["adequate_multi_donor_support_and_quality"] = False
+
+        interpretation = copy.deepcopy(self.biologically_calibrated_document)
+        interpretation["biological_calibration_interpretation"] = "contradictory interpretation"
+
+        cases = (
+            ("measured provenance with synthetic status", measured_synthetic_status, "parameterization_status"),
+            ("no fit with true calibration mirrors", no_fit_true, "biologically_calibrated"),
+            ("single donor exploratory fit with true mirrors", single_donor_true, "biologically_calibrated"),
+            ("readiness mirror", readiness_mirror, "flags disagree"),
+            ("blocking reasons", reasons, "blocking_reasons"),
+            ("fit inventory", fit_inventory, "counts disagree"),
+            ("summary inventory", summary_inventory, "input_summary.fitted_series_count"),
+            ("support flag", support_flag, "adequate support flag"),
+            ("interpretation", interpretation, "interpretation disagrees"),
+        )
+        for name, document, message in cases:
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as directory:
+                request = self.write_request(
+                    directory,
+                    [("calibration-a", encoded(document), SCOPE)],
+                    [research([{"domain": "epigenetic_calibration.oncogenic_safety"}])],
+                )
+                with self.assertRaisesRegex(ValueError, message):
+                    compose_safety_evidence_ledger(request)
+
+    def test_native_boolean_numbers_never_equal_json_booleans(self):
+        for value in (0, 1, 0.0, 1.0):
+            with self.subTest(field="calibration evidence gate", value=value), tempfile.TemporaryDirectory() as directory:
+                document = copy.deepcopy(self.complete_calibration_document)
+                document["evidence_gates"]["oncogenic_safety_evidence"]["gate_passed_for_research_parameterization"] = value
+                request = self.write_request(
+                    directory,
+                    [("calibration-a", encoded(document), SCOPE)],
+                    [research([{"domain": "epigenetic_calibration.oncogenic_safety"}])],
+                )
+                with self.assertRaisesRegex(ValueError, "evidence_gates"):
+                    compose_safety_evidence_ledger(request)
+            with self.subTest(field="pigmentation claim gate", value=value), tempfile.TemporaryDirectory() as directory:
+                document = copy.deepcopy(self.default_documents["pigmentation"])
+                document["biological_and_clinical_claim_gates"]["clinical_readiness"]["claim_supported"] = value
+                request = self.write_request(
+                    directory,
+                    [("pigmentation-a", encoded(document), SCOPE)],
+                    [research([{"domain": "pigmentation_dynamics.oncogenic_outcomes"}])],
+                )
+                with self.assertRaisesRegex(ValueError, "biological_and_clinical_claim_gates"):
+                    compose_safety_evidence_ledger(request)
+            with self.subTest(field="calibration readiness", value=value), tempfile.TemporaryDirectory() as directory:
+                document = copy.deepcopy(self.complete_calibration_document)
+                document["readiness"]["biological_parameterization_gate_passed"] = value
+                request = self.write_request(
+                    directory,
+                    [("calibration-a", encoded(document), SCOPE)],
+                    [research([{"domain": "epigenetic_calibration.oncogenic_safety"}])],
+                )
+                with self.assertRaisesRegex(ValueError, "boolean"):
+                    compose_safety_evidence_ledger(request)
+
     def test_path_escape_symlink_directory_and_special_file_policies(self):
         with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as outside:
             root = Path(directory)
@@ -347,6 +524,34 @@ class CrossModelSafetyLedgerChecks(unittest.TestCase):
                 request.write_bytes(encoded(document))
                 with self.assertRaisesRegex(ValueError, "special file"):
                     compose_safety_evidence_ledger(request)
+
+    def test_symlink_swap_between_validation_and_open_is_rejected(self):
+        if not hasattr(os, "symlink"):
+            self.skipTest("symlinks unavailable")
+        with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as outside:
+            root = Path(directory)
+            outside_report = Path(outside) / "outside.json"
+            outside_report.write_bytes(self.default_raw["clonal"])
+            request = self.write_request(
+                directory,
+                self.default_specs(("clonal",)),
+                [research([{"domain": "clonal_dynamics.model_output"}])],
+            )
+            original_open = Path.open
+            swapped = False
+
+            def swapping_open(path, mode="r", *args, **kwargs):
+                nonlocal swapped
+                if path == root / "clonal-a.json" and mode == "rb" and not swapped:
+                    swapped = True
+                    path.unlink()
+                    path.symlink_to(outside_report)
+                return original_open(path, mode, *args, **kwargs)
+
+            with mock.patch.object(Path, "open", swapping_open):
+                with self.assertRaisesRegex(ValueError, "changed between validation and open"):
+                    compose_safety_evidence_ledger(request)
+            self.assertTrue(swapped)
 
     def test_bounded_deep_duplicate_nonfinite_and_non_utf8_json(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -424,7 +629,29 @@ class CrossModelSafetyLedgerChecks(unittest.TestCase):
             self.assertIn("regional_vs_global_vaf", compatibility["incompatibility_codes"])
             self.assertFalse(compatibility["numerical_pooling_authorized"])
             self.assertFalse(compatibility["parameter_transfer_authorized"])
-            self.assertEqual(report["claims"][0]["status"], "blocked_incompatible_models")
+            self.assertEqual(report["claims"][0]["status"], "blocked_synthetic")
+
+    def test_compatibility_ids_are_unambiguous_and_unique_for_colon_ids(self):
+        with tempfile.TemporaryDirectory() as directory:
+            specs = [
+                ("a", self.default_raw["clonal"], SCOPE),
+                ("b:c", self.default_raw["spatial"], SCOPE),
+                ("a:b", self.default_raw["epigenetic"], SCOPE),
+                ("c", self.default_raw["pigmentation"], SCOPE),
+            ]
+            request = self.write_request(
+                directory,
+                specs,
+                [research([{"domain": "clonal_dynamics.model_output"}])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            by_pair = {tuple(item["source_ids"]): item["compatibility_id"] for item in report["compatibilities"]}
+            self.assertEqual(len(report["compatibilities"]), 6)
+            self.assertEqual(len(by_pair), 6)
+            self.assertEqual(len({item["compatibility_id"] for item in report["compatibilities"]}), 6)
+            self.assertNotEqual(by_pair[("a", "b:c")], by_pair[("a:b", "c")])
+            for compatibility_id in by_pair.values():
+                self.assertRegex(compatibility_id, r"^compatibility:[0-9a-f]{64}$")
 
     def test_scope_mismatch_and_completely_missing_domain_are_distinct(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -467,6 +694,91 @@ class CrossModelSafetyLedgerChecks(unittest.TestCase):
             self.assertEqual(coverage["status"], "blocked_unevaluable")
             self.assertIn("native_identifier_unevaluable", coverage["blocking_codes"])
 
+    def test_measured_complete_pigmentation_per_id_statuses_fail_closed(self):
+        cases = (
+            ("not_assessed", "blocked_missing", "native_identifier_not_assessed"),
+            ("synthetic_declared", "blocked_synthetic", "native_identifier_synthetic"),
+            ("unevaluable", "blocked_unevaluable", "native_identifier_unevaluable"),
+        )
+        for native_status, expected_status, expected_code in cases:
+            raw = self.complete_pigmentation_with_static_status(native_status)
+            for id_kind in ("region_ids", "locus_ids"):
+                with self.subTest(native_status=native_status, id_kind=id_kind), tempfile.TemporaryDirectory() as directory:
+                    requirement = {
+                        "domain": "pigmentation_dynamics.editing_spatial_coverage",
+                        id_kind: ["synthetic-region" if id_kind == "region_ids" else "synthetic-locus"],
+                    }
+                    request = self.write_request(
+                        directory,
+                        [("pigmentation-a", raw, SCOPE)],
+                        [research([requirement])],
+                    )
+                    report = compose_safety_evidence_ledger(request)
+                    coverage = report["coverage"][0]
+                    self.assertEqual(coverage["native_declarations"][0]["native_status"], "measured_complete_for_research_evidence")
+                    self.assertTrue(coverage["native_declarations"][0]["native_gate_passed"])
+                    self.assertEqual(coverage["status"], expected_status)
+                    self.assertEqual(report["claims"][0]["status"], expected_status)
+                    self.assertFalse(report["claims"][0]["claim_supported"])
+                    self.assertIn(expected_code, coverage["blocking_codes"])
+                    self.assertTrue(any(item["status"] == native_status for item in coverage["native_identifier_statuses"]))
+
+        measured_raw = self.complete_pigmentation_with_static_status("measured_declared")
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("pigmentation-a", measured_raw, SCOPE)],
+                [research([{
+                    "domain": "pigmentation_dynamics.editing_spatial_coverage",
+                    "region_ids": ["synthetic-region"],
+                    "locus_ids": ["synthetic-locus"],
+                }])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            self.assertEqual(report["coverage"][0]["status"], "satisfied_measured_complete")
+            self.assertEqual(report["claims"][0]["status"], "eligible_for_scoped_human_review")
+
+    def test_duplicate_mixed_pigmentation_id_occurrences_fail_closed(self):
+        mixed_raw = self.mixed_complete_pigmentation_occurrences()
+        requirement = {
+            "domain": "pigmentation_dynamics.editing_spatial_coverage",
+            "region_ids": ["synthetic-region"],
+            "locus_ids": ["synthetic-locus"],
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("pigmentation-mixed", mixed_raw, SCOPE)],
+                [research([requirement])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            coverage = report["coverage"][0]
+            self.assertEqual(coverage["status"], "blocked_synthetic")
+            self.assertEqual(report["claims"][0]["status"], "blocked_synthetic")
+            self.assertIn("native_identifier_synthetic", coverage["blocking_codes"])
+            self.assertEqual(len(coverage["native_identifier_statuses"]), 4)
+            self.assertEqual(report["conflicts"], [])
+
+        measured_raw = self.complete_pigmentation_with_static_status("measured_declared")
+        synthetic_raw = self.complete_pigmentation_with_static_status("synthetic_declared")
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [
+                    ("pigmentation-measured", measured_raw, SCOPE),
+                    ("pigmentation-synthetic", synthetic_raw, SCOPE),
+                ],
+                [research([{
+                    "domain": "pigmentation_dynamics.editing_spatial_coverage",
+                    "region_ids": ["synthetic-region"],
+                }])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            self.assertEqual(report["coverage"][0]["status"], "blocked_synthetic")
+            self.assertEqual(report["claims"][0]["status"], "blocked_synthetic")
+            self.assertIn("native_identifier_synthetic", report["coverage"][0]["blocking_codes"])
+            self.assertEqual(report["conflicts"][0]["kind"], "unresolved_evidence_status_conflict")
+
     def test_complete_measured_looking_oncogenic_is_review_only_never_safety(self):
         cases = (
             ("calibration-a", self.complete_calibration_raw, "epigenetic_calibration.oncogenic_safety"),
@@ -489,6 +801,39 @@ class CrossModelSafetyLedgerChecks(unittest.TestCase):
                 self.assertFalse(report["readiness"]["oncogenic_safety_established"])
                 self.assertFalse(report["readiness"]["clinical_ready"])
                 self.assertIn("complete_oncogenic_evidence_not_oncogenic_safety", report["readiness"]["nonclaim_codes"])
+
+    def test_positive_multisource_oncogenic_research_claim_is_review_only(self):
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [
+                    ("calibration-a", self.complete_calibration_raw, SCOPE),
+                    ("pigmentation-a", self.complete_pigmentation_raw, SCOPE),
+                ],
+                [
+                    research([
+                        {"domain": "epigenetic_calibration.oncogenic_safety"},
+                        {"domain": "pigmentation_dynamics.oncogenic_outcomes"},
+                    ]),
+                    biological([
+                        {"domain": "epigenetic_calibration.oncogenic_safety"},
+                        {"domain": "pigmentation_dynamics.oncogenic_outcomes"},
+                    ]),
+                ],
+            )
+            report = compose_safety_evidence_ledger(request)
+            self.assertTrue(all(item["status"] == "satisfied_measured_complete" for item in report["coverage"]))
+            claims = {claim["claim_kind"]: claim for claim in report["claims"]}
+            research_claim = claims["research_evidence_completeness"]
+            self.assertEqual(research_claim["status"], "eligible_for_scoped_human_review")
+            self.assertTrue(research_claim["claim_supported"])
+            self.assertTrue(research_claim["incompatibility_ids"])
+            self.assertEqual(len(report["compatibilities"]), 1)
+            self.assertFalse(report["compatibilities"][0]["numerical_pooling_authorized"])
+            self.assertEqual(claims["biological_or_clinical"]["status"], "blocked_biological_or_clinical_nonclaim")
+            self.assertFalse(claims["biological_or_clinical"]["claim_supported"])
+            self.assertFalse(report["readiness"]["oncogenic_safety_established"])
+            self.assertFalse(report["readiness"]["clinical_ready"])
 
     def test_all_models_success_still_blocks_every_biological_claim(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -656,6 +1001,7 @@ class CrossModelSafetyLedgerChecks(unittest.TestCase):
         report = compose_safety_evidence_ledger(EXAMPLE_DIR / "request.json")
         claims = {claim["claim_kind"]: claim for claim in report["claims"]}
         self.assertFalse(claims["research_evidence_completeness"]["claim_supported"])
+        self.assertEqual(claims["research_evidence_completeness"]["status"], "blocked_synthetic")
         self.assertFalse(claims["biological_or_clinical"]["claim_supported"])
         self.assertFalse(report["readiness"]["human_efficacy_established"])
         self.assertFalse(report["readiness"]["clinical_ready"])

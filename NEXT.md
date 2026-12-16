@@ -933,3 +933,51 @@ pages, so they no longer rest on indirect public-map cross-checks.
   readiness flags and intervention authorization remain false. No tag, push,
   checkpoint manifest, release, pinned-data change, or `origin/main` change was
   made.
+
+## 2026-12-16 wave-16 independent-audit remediation (agent-run)
+
+- Remediated all six independent findings on
+  `wave/cross-model-safety-ledger-2026-12-16` without changing simulator or
+  calibrator semantics. Requested pigmentation region/locus occurrences now
+  fail closed for every `not_assessed`, `synthetic_declared`, `unevaluable`,
+  insufficient, or other non-measured status even when the domain gate is
+  measured-complete. Mixed occurrences within one source and across duplicate
+  sources retain native statuses and precise blocking codes.
+- Calibration ingestion now cross-checks native provenance/status against fit
+  inventory, series/donor counts and summaries, per-axis support and blocking
+  reasons, input-summary mirrors, evidence gates, biological-calibration
+  reasons/interpretation, `biologically_calibrated`, and readiness mirrors.
+  Native valid exploratory reports with adequate support remain accepted;
+  contradictory synthetic/insufficient/exploratory combinations fail closed.
+  Native gate and claim comparisons recursively require exact JSON types, so
+  numeric `0`, `1`, `0.0`, and `1.0` never masquerade as booleans.
+- Pairwise numerical incompatibilities remain complete audit records but no
+  longer block research completeness by themselves. Actual scope, gap,
+  duplicate, per-ID, and conflict failures still block. Independently
+  measured-complete calibration-oncogenic plus pigmentation-oncogenic research
+  coverage now reaches only `eligible_for_scoped_human_review`; the matching
+  biological/clinical claim remains unsupported and all readiness flags false.
+- Hardened source opening with pre-open versus `fstat` device/inode equality,
+  including a deterministic symlink-swap regression. Replaced colon-concatenated
+  compatibility IDs with SHA-256 digests of canonical JSON source-ID pairs and
+  added explicit uniqueness checks plus collision regressions.
+- Expanded focused coverage to 32 tests, including genuinely measured-complete
+  pigmentation per-ID fixtures, mixed duplicates, adversarial calibration
+  combinations, native boolean numeric lookalikes, symlink swap, colon-ID
+  collision, and positive multi-source review eligibility. Verification: 32
+  focused tests and 709 full-suite tests pass; `uvx ruff check src tests` passes;
+  `python3 -B scripts/verify_hub.py` passes with 20 receipts, 13 modality
+  records, two vectors, and `web_bundle_status: ok`.
+- Regenerated two real CLI demos byte-identically at 124,671 bytes with SHA-256
+  `686785ac13b7a258532798fdd131ebd3242007e1510fd1c77c864108762d873d`.
+  Stdout matched the files, strict-finite JSON parsed, existing-output retry
+  exited 2 without clobbering, and source digests were unchanged. The synthetic
+  research demo now blocks specifically as `blocked_synthetic`; biological
+  claims and all readiness/nonclaim boundaries remain blocked. Explicit probes
+  confirmed region/locus `not_assessed` -> `blocked_missing` and
+  `synthetic_declared` -> `blocked_synthetic` despite measured-complete domain
+  gates. The positive multi-source probe returned two measured-complete
+  coverages per claim, research `eligible_for_scoped_human_review`, biological
+  `blocked_biological_or_clinical_nonclaim`, and no oncogenic-safety inference.
+  No push, tag, checkpoint manifest, sibling-repository change, or
+  `origin/main` change was made.
