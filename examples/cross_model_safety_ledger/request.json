@@ -1,0 +1,96 @@
+{
+  "claims": [
+    {
+      "claim_id": "SYNTHETIC-research-completeness-not-safety",
+      "claim_kind": "research_evidence_completeness",
+      "requirements": [
+        {
+          "domain": "clonal_dynamics.model_output"
+        },
+        {
+          "domain": "spatial_clonal_dynamics.model_output"
+        },
+        {
+          "domain": "epigenetic_dynamics.model_output"
+        },
+        {
+          "domain": "epigenetic_calibration.chromatin_longitudinal"
+        },
+        {
+          "domain": "epigenetic_calibration.lineage_identity"
+        },
+        {
+          "domain": "epigenetic_calibration.oncogenic_safety"
+        },
+        {
+          "domain": "epigenetic_calibration.tissue_function"
+        },
+        {
+          "domain": "epigenetic_calibration.post_withdrawal_durability"
+        },
+        {
+          "domain": "pigmentation_dynamics.editing_spatial_coverage"
+        },
+        {
+          "domain": "pigmentation_dynamics.exposure_phenotype_measurement"
+        },
+        {
+          "domain": "pigmentation_dynamics.oncogenic_outcomes"
+        }
+      ],
+      "scope_id": "SYNTHETIC-cross-model-unverified-scope"
+    },
+    {
+      "claim_id": "SYNTHETIC-biological-claim-always-blocked",
+      "claim_kind": "biological_or_clinical",
+      "requirements": [
+        {
+          "domain": "epigenetic_calibration.oncogenic_safety"
+        },
+        {
+          "domain": "pigmentation_dynamics.oncogenic_outcomes"
+        }
+      ],
+      "scope_id": "SYNTHETIC-cross-model-unverified-scope"
+    }
+  ],
+  "ledger_id": "SYNTHETIC-cross-model-safety-ledger-unverified-demo",
+  "reports": [
+    {
+      "bytes": 11871,
+      "path": "clonal.json",
+      "scope_id": "SYNTHETIC-cross-model-unverified-scope",
+      "sha256": "82b2c9a8d0c964e2362e370b4f4232cb1965a40bacbc982fb74fb81d71bca900",
+      "source_id": "SYNTHETIC-clonal-unverified"
+    },
+    {
+      "bytes": 23823,
+      "path": "spatial.json",
+      "scope_id": "SYNTHETIC-cross-model-unverified-scope",
+      "sha256": "e9b97a266f557396252ca3f1b0c0092c185d0ad13197cabeb9944984c1cd1608",
+      "source_id": "SYNTHETIC-spatial-unverified"
+    },
+    {
+      "bytes": 4635,
+      "path": "epigenetic.json",
+      "scope_id": "SYNTHETIC-cross-model-unverified-scope",
+      "sha256": "7737c956a50afce7331e3425ebe8099a1cc4ae764861c97c0cfef20547a613f5",
+      "source_id": "SYNTHETIC-epigenetic-unverified"
+    },
+    {
+      "bytes": 26776,
+      "path": "calibration.json",
+      "scope_id": "SYNTHETIC-cross-model-unverified-scope",
+      "sha256": "e9c2321db31c112eca9b499bf7824860d4f850096e0a3d78925137bf546828f8",
+      "source_id": "SYNTHETIC-calibration-unverified"
+    },
+    {
+      "bytes": 22350,
+      "path": "pigmentation.json",
+      "scope_id": "SYNTHETIC-cross-model-unverified-scope",
+      "sha256": "1917b36f776a3cd408e3776328f738724e587b3461d8f08a3a53c8a0d74adc9d",
+      "source_id": "SYNTHETIC-pigmentation-unverified"
+    }
+  ],
+  "schema_id": "baseevidence-cross-model-safety-ledger-input/1"
+}

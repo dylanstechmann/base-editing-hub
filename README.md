@@ -205,6 +205,11 @@ basehub calibrate-epigenetic-dynamics --dataset examples/epigenetic_calibration_
 # Synthetic/model states never pass empirical evidence gates or establish shade, SPF, mutation, cancer, cosmetic, or clinical claims.
 basehub simulate-pigmentation-dynamics --scenario examples/pigmentation_dynamics_demo.json
 
+# Read-only cross-model evidence juxtaposition (CLI-only, offline); no simulation/calibration, pooling, or safety score.
+# Exact raw-byte pins, native scope/gates, scope/ID gaps, duplicate conflicts, and biological/clinical nonclaims are retained.
+# Measured-looking declarations remain unverified; complete oncogenic evidence is review-only, never safety or readiness.
+basehub compose-safety-evidence-ledger --request examples/cross_model_safety_ledger/request.json
+
 # Multiplexed Graft Yield & Cas9 DSB Translocation Comparator (e.g., B2M + CIITA + TRAC hypoimmune KO)
 basehub simulate-multiplex --loci 3 --efficiency 0.8 0.75 0.7 --purity 0.9 --confidence 0.95
 

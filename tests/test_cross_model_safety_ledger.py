@@ -1,0 +1,666 @@
+import copy
+import hashlib
+import io
+import json
+import os
+import runpy
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from unittest import mock
+
+from baseevidence import cross_model_safety_ledger as ledger_module
+from baseevidence.cli import main
+from baseevidence.cross_model_safety_ledger import (
+    INPUT_SCHEMA_ID,
+    SCHEMA_ID,
+    compose_safety_evidence_ledger,
+    encode_safety_evidence_ledger,
+)
+from baseevidence.epigenetic_calibration import calibrate_epigenetic_dynamics_input, encode_epigenetic_calibration
+from baseevidence.pigmentation_dynamics import encode_pigmentation_dynamics, simulate_pigmentation_dynamics_input
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+EXAMPLE_DIR = REPO_ROOT / "examples" / "cross_model_safety_ledger"
+TEST_DIR = Path(__file__).resolve().parent
+SCOPE = "test-declared-unverified-scope"
+ALL_DOMAINS = (
+    "clonal_dynamics.model_output",
+    "spatial_clonal_dynamics.model_output",
+    "epigenetic_dynamics.model_output",
+    "epigenetic_calibration.chromatin_longitudinal",
+    "epigenetic_calibration.lineage_identity",
+    "epigenetic_calibration.oncogenic_safety",
+    "epigenetic_calibration.tissue_function",
+    "epigenetic_calibration.post_withdrawal_durability",
+    "pigmentation_dynamics.editing_spatial_coverage",
+    "pigmentation_dynamics.exposure_phenotype_measurement",
+    "pigmentation_dynamics.oncogenic_outcomes",
+)
+MEASURED_DOMAINS = ALL_DOMAINS[3:]
+
+
+def encoded(document):
+    return (json.dumps(document, indent=2, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
+
+
+def research(requirements, *, scope=SCOPE, claim_id="research-claim"):
+    return {
+        "claim_id": claim_id,
+        "claim_kind": "research_evidence_completeness",
+        "scope_id": scope,
+        "requirements": requirements,
+    }
+
+
+def biological(requirements, *, scope=SCOPE, claim_id="biological-claim"):
+    return {
+        "claim_id": claim_id,
+        "claim_kind": "biological_or_clinical",
+        "scope_id": scope,
+        "requirements": requirements,
+    }
+
+
+class CrossModelSafetyLedgerChecks(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.default_documents = {}
+        cls.default_raw = {}
+        for kind in ("clonal", "spatial", "epigenetic", "calibration", "pigmentation"):
+            raw = (EXAMPLE_DIR / f"{kind}.json").read_bytes()
+            cls.default_raw[kind] = raw
+            cls.default_documents[kind] = json.loads(raw)
+
+        calibration_helpers = runpy.run_path(str(TEST_DIR / "test_epigenetic_calibration.py"))
+        calibration_document = calibration_helpers["complete_measured_ledger_only"](
+            calibration_helpers["one_series_document"]()
+        )
+        calibration_document["dataset_id"] = "TEST-ONLY-DECLARED-MEASURED-LOOKING-UNVERIFIED"
+        calibration_document["provenance"]["record_kind"] = "measured"
+        calibration_document["provenance"]["source_description"] = (
+            "TEST-ONLY declared measured-looking fixture; unverified and wholly synthetic, not a real biological record."
+        )
+        for axis in calibration_document["axes"]:
+            axis["provenance"]["record_kind"] = "measured"
+            axis["provenance"]["source_description"] = (
+                "TEST-ONLY declared measured-looking axis metadata; no real measurements exist."
+            )
+        cls.complete_calibration_document = calibrate_epigenetic_dynamics_input(calibration_document)
+        cls.complete_calibration_raw = encode_epigenetic_calibration(cls.complete_calibration_document)
+
+        synthetic_calibration = calibration_helpers["complete_measured_ledger_only"](
+            calibration_helpers["one_series_document"]()
+        )
+        cls.synthetic_gate_calibration_raw = encode_epigenetic_calibration(
+            calibrate_epigenetic_dynamics_input(synthetic_calibration)
+        )
+
+        insufficient_calibration = calibration_helpers["complete_measured_ledger_only"](
+            calibration_helpers["one_series_document"]()
+        )
+        insufficient_calibration["provenance"]["record_kind"] = "measured"
+        for axis in insufficient_calibration["axes"]:
+            axis["provenance"]["record_kind"] = "measured"
+        insufficient_calibration["evidence_ledger"]["oncogenic_safety"]["status"] = "insufficient"
+        cls.insufficient_calibration_raw = encode_epigenetic_calibration(
+            calibrate_epigenetic_dynamics_input(insufficient_calibration)
+        )
+
+        pigmentation_helpers = runpy.run_path(str(TEST_DIR / "test_pigmentation_dynamics.py"))
+        pigmentation_document = pigmentation_helpers["complete_measured_ledger_only"](
+            pigmentation_helpers["make_input"]()
+        )
+        pigmentation_document["provenance"]["source_description"] = (
+            "TEST-ONLY declared measured-looking fixture; unverified and wholly synthetic, no biological observation."
+        )
+        for entry in pigmentation_document["evidence_ledger"].values():
+            entry["provenance"]["source_description"] = (
+                "TEST-ONLY declared measured-looking ledger metadata; unverified, no real experiment."
+            )
+        cls.complete_pigmentation_document = simulate_pigmentation_dynamics_input(pigmentation_document)
+        cls.complete_pigmentation_raw = encode_pigmentation_dynamics(cls.complete_pigmentation_document)
+
+    def write_request(self, directory, report_specs, claims, *, ledger_id="test-ledger"):
+        root = Path(directory)
+        reports = []
+        for source_id, raw, scope in report_specs:
+            filename = f"{source_id}.json"
+            (root / filename).write_bytes(raw)
+            reports.append({
+                "source_id": source_id,
+                "path": filename,
+                "bytes": len(raw),
+                "sha256": hashlib.sha256(raw).hexdigest(),
+                "scope_id": scope,
+            })
+        request = {
+            "schema_id": INPUT_SCHEMA_ID,
+            "ledger_id": ledger_id,
+            "reports": reports,
+            "claims": claims,
+        }
+        path = root / "request.json"
+        path.write_bytes(encoded(request))
+        return path
+
+    def default_specs(self, kinds=("clonal", "spatial", "epigenetic", "calibration", "pigmentation"), *, scope=SCOPE):
+        return [(f"{kind}-a", self.default_raw[kind], scope) for kind in kinds]
+
+    def test_all_five_adapters_inventory_native_domains_and_composition_flags(self):
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                self.default_specs(),
+                [research([{"domain": domain} for domain in ALL_DOMAINS])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            self.assertEqual(report["schema_id"], SCHEMA_ID)
+            self.assertEqual(len(report["sources"]), 5)
+            self.assertEqual(
+                {domain["domain"] for source in report["sources"] for domain in source["native_domains"]},
+                set(ALL_DOMAINS),
+            )
+            self.assertEqual({source["schema_id"] for source in report["sources"]}, {
+                "baseevidence-clonal-dynamics-simulation/1",
+                "baseevidence-spatial-clonal-simulation/1",
+                "baseevidence-epigenetic-dynamics-simulation/1",
+                "baseevidence-epigenetic-calibration/1",
+                "baseevidence-pigmentation-dynamics-simulation/1",
+            })
+            for source in report["sources"]:
+                self.assertEqual(source["scope_provenance"], "declared_unverified")
+                self.assertFalse(source["scope_authenticated"])
+                self.assertNotIn(str(Path(directory).resolve()), json.dumps(source))
+                for domain in source["native_domains"]:
+                    self.assertTrue(domain["native_evidence_snapshot"] is not None)
+                    self.assertTrue(domain["native_statuses"])
+            flags = report["composition"]
+            self.assertTrue(flags["read_only_evidence_juxtaposition"])
+            for key in (
+                "simulations_rerun",
+                "calibration_rerun",
+                "parameters_transferred",
+                "biological_states_coupled",
+                "numerical_metrics_pooled",
+                "scope_links_authenticated",
+                "safety_or_readiness_score_computed",
+            ):
+                self.assertFalse(flags[key])
+            self.assertEqual(len(report["coverage"]), len(ALL_DOMAINS))
+            self.assertEqual(len(report["compatibilities"]), 10)
+            self.assertTrue(report["limitations"])
+            self.assertGreater(report["resource_usage"]["aggregate_source_bytes"]["used"], 0)
+
+    def test_order_independent_deterministic_output_and_strict_finite_encoding(self):
+        claims = [
+            research([{"domain": domain} for domain in ALL_DOMAINS]),
+            biological([{"domain": "epigenetic_calibration.oncogenic_safety"}]),
+        ]
+        with tempfile.TemporaryDirectory() as first_dir, tempfile.TemporaryDirectory() as second_dir:
+            first_request = self.write_request(first_dir, self.default_specs(), claims)
+            reversed_claims = copy.deepcopy(claims)
+            for claim in reversed_claims:
+                claim["requirements"].reverse()
+            reversed_claims.reverse()
+            second_request = self.write_request(second_dir, list(reversed(self.default_specs())), reversed_claims)
+            first = encode_safety_evidence_ledger(compose_safety_evidence_ledger(first_request))
+            second = encode_safety_evidence_ledger(compose_safety_evidence_ledger(second_request))
+            self.assertEqual(first, second)
+            self.assertTrue(first.endswith(b"\n"))
+            self.assertNotIn(b"NaN", first)
+            self.assertNotIn(b"Infinity", first)
+            self.assertEqual(json.loads(first)["schema_id"], SCHEMA_ID)
+            self.assertNotIn(str(Path(first_dir).resolve()).encode(), first)
+
+    def test_real_cli_replay_no_clobber_and_source_preservation(self):
+        source_paths = sorted(EXAMPLE_DIR.glob("*.json"))
+        before = {path: hashlib.sha256(path.read_bytes()).hexdigest() for path in source_paths}
+        with tempfile.TemporaryDirectory() as directory:
+            first = Path(directory) / "first.json"
+            second = Path(directory) / "second.json"
+            stdouts = []
+            for output in (first, second):
+                with redirect_stdout(io.StringIO()) as stdout:
+                    result = main([
+                        "compose-safety-evidence-ledger",
+                        "--request", str(EXAMPLE_DIR / "request.json"),
+                        "--out", str(output),
+                    ])
+                self.assertEqual(result, 0)
+                stdouts.append(stdout.getvalue())
+            self.assertEqual(first.read_bytes(), second.read_bytes())
+            self.assertEqual(first.read_text(encoding="utf-8"), stdouts[0])
+            self.assertEqual(stdouts[0], stdouts[1])
+            original = first.read_bytes()
+            with redirect_stdout(io.StringIO()) as stdout, redirect_stderr(io.StringIO()) as stderr, self.assertRaises(SystemExit) as caught:
+                main([
+                    "compose-safety-evidence-ledger",
+                    "--request", str(EXAMPLE_DIR / "request.json"),
+                    "--out", str(first),
+                ])
+            self.assertEqual(caught.exception.code, 2)
+            self.assertIn("append-only", stderr.getvalue())
+            self.assertEqual(stdout.getvalue(), "")
+            self.assertEqual(first.read_bytes(), original)
+        after = {path: hashlib.sha256(path.read_bytes()).hexdigest() for path in source_paths}
+        self.assertEqual(before, after)
+
+    def test_cli_help_and_ingestion_failure_never_creates_out(self):
+        with redirect_stdout(io.StringIO()) as help_stdout, self.assertRaises(SystemExit) as help_exit:
+            main(["compose-safety-evidence-ledger", "--help"])
+        self.assertEqual(help_exit.exception.code, 0)
+        self.assertIn("--request", help_stdout.getvalue())
+        with tempfile.TemporaryDirectory() as directory:
+            document = copy.deepcopy(self.default_documents["clonal"])
+            document["schema_id"] = "unsupported/99"
+            raw = encoded(document)
+            request = self.write_request(directory, [("clonal-a", raw, SCOPE)], [research([{"domain": "clonal_dynamics.model_output"}])])
+            output = Path(directory) / "new" / "report.json"
+            with redirect_stdout(io.StringIO()) as stdout, redirect_stderr(io.StringIO()) as stderr, self.assertRaises(SystemExit) as caught:
+                main(["compose-safety-evidence-ledger", "--request", str(request), "--out", str(output)])
+            self.assertEqual(caught.exception.code, 2)
+            self.assertIn("unsupported report schema", stderr.getvalue())
+            self.assertNotIn("Traceback", stderr.getvalue())
+            self.assertEqual(stdout.getvalue(), "")
+            self.assertFalse(output.exists())
+
+    def test_exact_raw_pin_rejects_whitespace_and_accepts_only_repinning(self):
+        with tempfile.TemporaryDirectory() as directory:
+            raw = self.default_raw["clonal"] + b"\n"
+            request = self.write_request(directory, [("clonal-a", raw, SCOPE)], [research([{"domain": "clonal_dynamics.model_output"}])])
+            document = json.loads(request.read_text())
+            document["reports"][0]["bytes"] = len(self.default_raw["clonal"])
+            request.write_bytes(encoded(document))
+            with self.assertRaisesRegex(ValueError, "byte count mismatch"):
+                compose_safety_evidence_ledger(request)
+            document = json.loads(request.read_text())
+            document["reports"][0]["bytes"] = len(raw)
+            document["reports"][0]["sha256"] = hashlib.sha256(self.default_raw["clonal"]).hexdigest()
+            request.write_bytes(encoded(document))
+            with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+                compose_safety_evidence_ledger(request)
+
+            repinned = json.loads(request.read_text())
+            repinned["reports"][0]["bytes"] = len(raw)
+            repinned["reports"][0]["sha256"] = hashlib.sha256(raw).hexdigest()
+            request.write_bytes(encoded(repinned))
+            report = compose_safety_evidence_ledger(request)
+            self.assertEqual(report["sources"][0]["bytes"], len(raw))
+            self.assertEqual(report["sources"][0]["sha256"], hashlib.sha256(raw).hexdigest())
+
+    def test_digest_mismatch_and_unsupported_model_kind_fail_closed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(directory, self.default_specs(("clonal",)), [research([{"domain": "clonal_dynamics.model_output"}])])
+            document = json.loads(request.read_text())
+            document["reports"][0]["sha256"] = "0" * 64
+            request.write_bytes(encoded(document))
+            with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+                compose_safety_evidence_ledger(request)
+        with tempfile.TemporaryDirectory() as directory:
+            document = copy.deepcopy(self.default_documents["clonal"])
+            document["model_kind"] = "unknown-model"
+            request = self.write_request(directory, [("clonal-a", encoded(document), SCOPE)], [research([{"domain": "clonal_dynamics.model_output"}])])
+            with self.assertRaisesRegex(ValueError, "inconsistent clonal model identity"):
+                compose_safety_evidence_ledger(request)
+
+    def test_malformed_native_gate_boolean_status_and_claim_gates_are_rejected(self):
+        pigmentation = copy.deepcopy(self.default_documents["pigmentation"])
+        pigmentation["evidence_gates"]["oncogenic_outcome_evidence"]["gate_passed_for_research_evidence"] = "false"
+        calibration = copy.deepcopy(self.default_documents["calibration"])
+        calibration["evidence_gates"]["oncogenic_safety_evidence"]["evidence_status"] = "measured_complete_for_research_parameterization"
+        spatial = copy.deepcopy(self.default_documents["spatial"])
+        spatial["claim_assessment"]["clinical_readiness"]["claim_supported"] = "false"
+        cases = (
+            ("pigmentation-a", pigmentation, "pigmentation_dynamics.oncogenic_outcomes", "evidence_gates"),
+            ("calibration-a", calibration, "epigenetic_calibration.oncogenic_safety", "evidence_gates"),
+            ("spatial-a", spatial, "spatial_clonal_dynamics.model_output", "claim_supported"),
+        )
+        for source_id, document, domain, message in cases:
+            with self.subTest(source_id=source_id), tempfile.TemporaryDirectory() as directory:
+                request = self.write_request(directory, [(source_id, encoded(document), SCOPE)], [research([{"domain": domain}])])
+                with self.assertRaisesRegex(ValueError, message):
+                    compose_safety_evidence_ledger(request)
+
+    def test_path_escape_symlink_directory_and_special_file_policies(self):
+        with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as outside:
+            root = Path(directory)
+            outside_report = Path(outside) / "outside.json"
+            outside_report.write_bytes(self.default_raw["clonal"])
+            request = self.write_request(directory, self.default_specs(("clonal",)), [research([{"domain": "clonal_dynamics.model_output"}])])
+            document = json.loads(request.read_text())
+            for path in ("../outside.json", "."):
+                document["reports"][0]["path"] = path
+                request.write_bytes(encoded(document))
+                with self.subTest(path=path), self.assertRaises(ValueError):
+                    compose_safety_evidence_ledger(request)
+            if hasattr(os, "symlink"):
+                (root / "escape.json").symlink_to(outside_report)
+                document["reports"][0]["path"] = "escape.json"
+                request.write_bytes(encoded(document))
+                with self.assertRaisesRegex(ValueError, "outside the request directory"):
+                    compose_safety_evidence_ledger(request)
+            if hasattr(os, "mkfifo"):
+                os.mkfifo(root / "fifo.json")
+                document["reports"][0]["path"] = "fifo.json"
+                request.write_bytes(encoded(document))
+                with self.assertRaisesRegex(ValueError, "special file"):
+                    compose_safety_evidence_ledger(request)
+
+    def test_bounded_deep_duplicate_nonfinite_and_non_utf8_json(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            request = root / "request.json"
+            for raw in (
+                b'{"schema_id": 1, "schema_id": 2}',
+                b'{"value": NaN}',
+                b'{"value": Infinity}',
+                b"\xff{}",
+                b"[" * 10000 + b"]" * 10000,
+            ):
+                request.write_bytes(raw)
+                with self.subTest(raw=raw[:30]), self.assertRaises(ValueError):
+                    compose_safety_evidence_ledger(request)
+            request.write_bytes(b" " * 100)
+            with mock.patch.object(ledger_module, "MAX_REQUEST_BYTES", 10):
+                with self.assertRaisesRegex(ValueError, "exceeds 10 bytes"):
+                    compose_safety_evidence_ledger(request)
+
+    def test_output_byte_cap_is_enforced(self):
+        with mock.patch.object(ledger_module, "MAX_OUTPUT_BYTES", 24):
+            with self.assertRaisesRegex(ValueError, "serialized bytes"):
+                encode_safety_evidence_ledger({"payload": "abcdefghijklmnopqrstuvwxyz"})
+
+    def test_report_json_bounds_and_aggregate_budgets(self):
+        with tempfile.TemporaryDirectory() as directory:
+            for raw in (
+                b'{"schema_id": 1, "schema_id": 2}',
+                b'{"value": NaN}',
+                b"\xff{}",
+                b"[" * 10000 + b"]" * 10000,
+            ):
+                request = self.write_request(directory, [("bad-report", raw, SCOPE)], [research([{"domain": "clonal_dynamics.model_output"}])])
+                with self.subTest(raw=raw[:30]), self.assertRaises(ValueError):
+                    compose_safety_evidence_ledger(request)
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(directory, self.default_specs(("clonal",)), [research([{"domain": "clonal_dynamics.model_output"}])])
+            with mock.patch.object(ledger_module, "MAX_REPORT_BYTES", 10):
+                with self.assertRaisesRegex(ValueError, "1 to 10"):
+                    compose_safety_evidence_ledger(request)
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(directory, self.default_specs(("clonal", "spatial")), [research([{"domain": "clonal_dynamics.model_output"}])])
+            with mock.patch.object(ledger_module, "MAX_AGGREGATE_REPORT_BYTES", 100):
+                with self.assertRaisesRegex(ValueError, "aggregate report bytes exceed 100"):
+                    compose_safety_evidence_ledger(request)
+
+    def test_composer_never_invokes_simulators_or_calibrator(self):
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(directory, self.default_specs(), [research([{"domain": domain} for domain in ALL_DOMAINS])])
+            with (
+                mock.patch("baseevidence.clonal_dynamics.simulate_clonal_dynamics_input") as clonal,
+                mock.patch("baseevidence.spatial_clonal_dynamics.simulate_spatial_clonal_dynamics_input") as spatial,
+                mock.patch("baseevidence.epigenetic_dynamics.simulate_epigenetic_dynamics_input") as epigenetic,
+                mock.patch("baseevidence.epigenetic_calibration.calibrate_epigenetic_dynamics_input") as calibration,
+                mock.patch("baseevidence.pigmentation_dynamics.simulate_pigmentation_dynamics_input") as pigmentation,
+            ):
+                compose_safety_evidence_ledger(request)
+            for function in (clonal, spatial, epigenetic, calibration, pigmentation):
+                function.assert_not_called()
+
+    def test_same_ids_across_models_are_not_composable(self):
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                self.default_specs(("clonal", "spatial")),
+                [research([
+                    {"domain": "clonal_dynamics.model_output", "locus_ids": ["synthetic-locus"]},
+                    {"domain": "spatial_clonal_dynamics.model_output", "locus_ids": ["synthetic-locus"]},
+                ])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            compatibility = report["compatibilities"][0]
+            self.assertIn("clonal_fixed_population_vs_spatial_global_masses", compatibility["incompatibility_codes"])
+            self.assertIn("regional_vs_global_vaf", compatibility["incompatibility_codes"])
+            self.assertFalse(compatibility["numerical_pooling_authorized"])
+            self.assertFalse(compatibility["parameter_transfer_authorized"])
+            self.assertEqual(report["claims"][0]["status"], "blocked_incompatible_models")
+
+    def test_scope_mismatch_and_completely_missing_domain_are_distinct(self):
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("calibration-a", self.default_raw["calibration"], "other-scope")],
+                [research([{"domain": "epigenetic_calibration.oncogenic_safety"}])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            coverage = report["coverage"][0]
+            self.assertEqual(coverage["status"], "blocked_scope_mismatch")
+            self.assertEqual(report["conflicts"][0]["kind"], "scope_mismatch")
+            self.assertTrue(coverage["source_refs"])
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(directory, self.default_specs(("clonal",)), [research([{"domain": "epigenetic_calibration.oncogenic_safety"}])])
+            coverage = compose_safety_evidence_ledger(request)["coverage"][0]
+            self.assertEqual(coverage["status"], "blocked_missing")
+            self.assertEqual(coverage["native_status"], "missing")
+            self.assertEqual(coverage["source_refs"], [])
+
+    def test_missing_unevaluable_insufficient_and_synthetic_native_evidence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(directory, self.default_specs(("calibration",)), [research([{"domain": "epigenetic_calibration.oncogenic_safety"}])])
+            self.assertEqual(compose_safety_evidence_ledger(request)["coverage"][0]["status"], "blocked_missing")
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(directory, [("calibration-a", self.insufficient_calibration_raw, SCOPE)], [research([{"domain": "epigenetic_calibration.oncogenic_safety"}])])
+            self.assertEqual(compose_safety_evidence_ledger(request)["coverage"][0]["status"], "blocked_insufficient")
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(directory, [("calibration-a", self.synthetic_gate_calibration_raw, SCOPE)], [research([{"domain": "epigenetic_calibration.oncogenic_safety"}])])
+            self.assertEqual(compose_safety_evidence_ledger(request)["coverage"][0]["status"], "blocked_synthetic")
+        unevaluable = copy.deepcopy(self.default_documents["pigmentation"])
+        unevaluable["scenarios"][0]["regions"][0]["spatial_coverage"]["cell_fraction_status"] = "unevaluable"
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("pigmentation-a", encoded(unevaluable), SCOPE)],
+                [research([{"domain": "pigmentation_dynamics.editing_spatial_coverage", "region_ids": ["SYNTHETIC-region"]}])],
+            )
+            coverage = compose_safety_evidence_ledger(request)["coverage"][0]
+            self.assertEqual(coverage["status"], "blocked_unevaluable")
+            self.assertIn("native_identifier_unevaluable", coverage["blocking_codes"])
+
+    def test_complete_measured_looking_oncogenic_is_review_only_never_safety(self):
+        cases = (
+            ("calibration-a", self.complete_calibration_raw, "epigenetic_calibration.oncogenic_safety"),
+            ("pigmentation-a", self.complete_pigmentation_raw, "pigmentation_dynamics.oncogenic_outcomes"),
+        )
+        for source_id, raw, domain in cases:
+            with self.subTest(source_id=source_id), tempfile.TemporaryDirectory() as directory:
+                request = self.write_request(
+                    directory,
+                    [(source_id, raw, SCOPE)],
+                    [research([{"domain": domain}]), biological([{"domain": domain}])],
+                )
+                report = compose_safety_evidence_ledger(request)
+                claims = {claim["claim_kind"]: claim for claim in report["claims"]}
+                self.assertEqual(claims["research_evidence_completeness"]["status"], "eligible_for_scoped_human_review")
+                self.assertTrue(claims["research_evidence_completeness"]["claim_supported"])
+                self.assertEqual(claims["research_evidence_completeness"]["scope_provenance"], "declared_unverified")
+                self.assertFalse(claims["biological_or_clinical"]["claim_supported"])
+                self.assertEqual(claims["biological_or_clinical"]["status"], "blocked_biological_or_clinical_nonclaim")
+                self.assertFalse(report["readiness"]["oncogenic_safety_established"])
+                self.assertFalse(report["readiness"]["clinical_ready"])
+                self.assertIn("complete_oncogenic_evidence_not_oncogenic_safety", report["readiness"]["nonclaim_codes"])
+
+    def test_all_models_success_still_blocks_every_biological_claim(self):
+        with tempfile.TemporaryDirectory() as directory:
+            specs = [
+                ("calibration-a", self.complete_calibration_raw, SCOPE),
+                ("pigmentation-a", self.complete_pigmentation_raw, SCOPE),
+            ]
+            request = self.write_request(directory, specs, [biological([{"domain": domain} for domain in MEASURED_DOMAINS])])
+            report = compose_safety_evidence_ledger(request)
+            self.assertTrue(all(item["status"] == "satisfied_measured_complete" for item in report["coverage"]))
+            claim = report["claims"][0]
+            self.assertFalse(claim["claim_supported"])
+            self.assertEqual(claim["status"], "blocked_biological_or_clinical_nonclaim")
+            for key in (
+                "confirmatory_biological_or_clinical_claim_allowed",
+                "clinical_ready",
+                "oncogenic_safety_established",
+                "human_efficacy_established",
+            ):
+                self.assertFalse(report["readiness"][key])
+
+    def test_complete_single_calibration_claim_can_only_reach_scoped_review(self):
+        with tempfile.TemporaryDirectory() as directory:
+            requirements = [{"domain": domain} for domain in MEASURED_DOMAINS[:5]]
+            request = self.write_request(
+                directory,
+                [("calibration-a", self.complete_calibration_raw, SCOPE)],
+                [research(requirements)],
+            )
+            report = compose_safety_evidence_ledger(request)
+            self.assertTrue(all(item["status"] == "satisfied_measured_complete" for item in report["coverage"]))
+            claim = report["claims"][0]
+            self.assertEqual(claim["status"], "eligible_for_scoped_human_review")
+            self.assertEqual(claim["human_review_authorization"], "eligible_for_scoped_human_review_only")
+            self.assertFalse(claim["intervention_authorized"])
+
+    def test_contradictory_and_identical_duplicate_sources_never_select_a_winner(self):
+        with tempfile.TemporaryDirectory() as directory:
+            specs = [
+                ("calibration-complete", self.complete_calibration_raw, SCOPE),
+                ("calibration-missing", self.default_raw["calibration"], SCOPE),
+            ]
+            request = self.write_request(directory, specs, [research([{"domain": "epigenetic_calibration.oncogenic_safety"}])])
+            report = compose_safety_evidence_ledger(request)
+            self.assertEqual(report["coverage"][0]["status"], "blocked_contradictory")
+            conflict = report["conflicts"][0]
+            self.assertEqual(conflict["kind"], "unresolved_evidence_status_conflict")
+            self.assertEqual(len(conflict["source_refs"]), 2)
+            self.assertEqual(len(conflict["native_declarations"]), 2)
+            self.assertNotEqual(
+                conflict["native_declarations"][0]["native_status"],
+                conflict["native_declarations"][1]["native_status"],
+            )
+        with tempfile.TemporaryDirectory() as directory:
+            specs = [
+                ("calibration-one", self.complete_calibration_raw, SCOPE),
+                ("calibration-two", self.complete_calibration_raw, SCOPE),
+            ]
+            request = self.write_request(directory, specs, [research([{"domain": "epigenetic_calibration.oncogenic_safety"}])])
+            report = compose_safety_evidence_ledger(request)
+            self.assertEqual(report["coverage"][0]["status"], "blocked_ambiguous")
+            self.assertEqual(report["conflicts"][0]["kind"], "ambiguous_duplicate_source_coverage")
+            self.assertEqual(report["claims"][0]["status"], "blocked_ambiguous")
+
+    def test_requested_region_locus_and_axis_gaps_are_exact(self):
+        pigmentation_region = self.default_documents["pigmentation"]["scenarios"][0]["regions"][0]["id"]
+        pigmentation_locus = self.default_documents["pigmentation"]["scenarios"][0]["regions"][0]["static_edit_coverage"][0]["locus_id"]
+        with tempfile.TemporaryDirectory() as directory:
+            requirement = {
+                "domain": "pigmentation_dynamics.editing_spatial_coverage",
+                "region_ids": [pigmentation_region, "missing-region"],
+                "locus_ids": [pigmentation_locus, "missing-locus"],
+            }
+            request = self.write_request(directory, self.default_specs(("pigmentation",)), [research([requirement])])
+            coverage = compose_safety_evidence_ledger(request)["coverage"][0]
+            self.assertEqual(coverage["missing_region_ids"], ["missing-region"])
+            self.assertEqual(coverage["missing_locus_ids"], ["missing-locus"])
+            self.assertEqual(coverage["missing_axis_ids"], [])
+            self.assertEqual(coverage["gap_ids"], ["locus_id:missing-locus", "region_id:missing-region"])
+            self.assertEqual(coverage["status"], "blocked_missing")
+
+        complete_axis = self.complete_calibration_document["axes"][0]["axis_id"]
+        with tempfile.TemporaryDirectory() as directory:
+            requirements = [{
+                "domain": "epigenetic_calibration.chromatin_longitudinal",
+                "axis_ids": [complete_axis, "missing-axis"],
+            }]
+            request = self.write_request(directory, [("calibration-a", self.complete_calibration_raw, SCOPE)], [research(requirements)])
+            coverage = compose_safety_evidence_ledger(request)["coverage"][0]
+            self.assertEqual(coverage["missing_axis_ids"], ["missing-axis"])
+            self.assertEqual(coverage["status"], "blocked_missing")
+        with tempfile.TemporaryDirectory() as directory:
+            requirements = [{"domain": "epigenetic_calibration.chromatin_longitudinal", "axis_ids": [complete_axis]}]
+            request = self.write_request(directory, [("calibration-a", self.complete_calibration_raw, SCOPE)], [research(requirements)])
+            self.assertEqual(compose_safety_evidence_ledger(request)["coverage"][0]["status"], "satisfied_measured_complete")
+
+    def test_no_pooled_metrics_parameter_transfer_or_safety_score(self):
+        with tempfile.TemporaryDirectory() as directory:
+            specs = [
+                ("calibration-a", self.complete_calibration_raw, SCOPE),
+                ("epigenetic-a", self.default_raw["epigenetic"], SCOPE),
+                ("pigmentation-a", self.complete_pigmentation_raw, SCOPE),
+            ]
+            claims = [research([
+                {"domain": "epigenetic_calibration.post_withdrawal_durability"},
+                {"domain": "epigenetic_dynamics.model_output"},
+                {"domain": "pigmentation_dynamics.exposure_phenotype_measurement"},
+            ])]
+            request = self.write_request(directory, specs, claims)
+            report = compose_safety_evidence_ledger(request)
+            self.assertFalse(report["composition"]["numerical_metrics_pooled"])
+            self.assertFalse(report["composition"]["parameters_transferred"])
+            self.assertFalse(report["composition"]["biological_states_coupled"])
+            self.assertFalse(report["composition"]["safety_or_readiness_score_computed"])
+            codes = {code for item in report["compatibilities"] for code in item["incompatibility_codes"]}
+            self.assertIn("effective_fitted_parameters_vs_simulator_parameters", codes)
+            self.assertIn("distinct_withdrawal_semantics_not_comparable", codes)
+            self.assertIn("measured_functional_durability_vs_cosmetic_pool_withdrawal", codes)
+            self.assertNotIn("safety_score", report)
+            self.assertNotIn("pooled_metrics", report)
+
+    def test_required_cross_model_incompatibility_codes_are_retained(self):
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(directory, self.default_specs(), [research([{"domain": domain} for domain in ALL_DOMAINS])])
+            report = compose_safety_evidence_ledger(request)
+            codes = {code for item in report["compatibilities"] for code in item["incompatibility_codes"]}
+            expected = {
+                "clonal_fixed_population_vs_spatial_global_masses",
+                "regional_vs_global_vaf",
+                "bulk_af_vs_direct_cell_fractions",
+                "surveillance_vs_assay_sensitivity_or_pigment_coverage",
+                "effective_fitted_parameters_vs_simulator_parameters",
+                "distinct_withdrawal_semantics_not_comparable",
+                "pigment_pools_vs_appearance_or_function",
+                "uv_input_vs_damage_or_cancer",
+                "skin_vs_iris_transfer_not_authorized",
+                "native_comparison_direction_difference",
+            }
+            self.assertTrue(expected <= codes)
+            self.assertFalse(all(item["numerical_pooling_authorized"] for item in report["compatibilities"]))
+
+    def test_request_schema_unique_ids_bounded_counts_and_no_arbitrary_requirement_keys(self):
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(directory, self.default_specs(("clonal",)), [research([{"domain": "clonal_dynamics.model_output"}])])
+            document = json.loads(request.read_text())
+            mutations = (
+                lambda value: value.update(schema_id="wrong/1"),
+                lambda value: value["claims"][0]["requirements"][0].update(expression="x > 0"),
+                lambda value: value["claims"][0]["requirements"][0].update(domain="unknown.domain"),
+                lambda value: value["claims"][0]["requirements"][0].update(locus_ids=["same", "same"]),
+                lambda value: value["claims"][0].update(requirements=[]),
+                lambda value: value["reports"].append(copy.deepcopy(value["reports"][0])),
+            )
+            for mutate in mutations:
+                changed = copy.deepcopy(document)
+                mutate(changed)
+                request.write_bytes(encoded(changed))
+                with self.subTest(mutate=mutate), self.assertRaises(ValueError):
+                    compose_safety_evidence_ledger(request)
+
+    def test_committed_example_is_visibly_synthetic_and_biological_claims_remain_blocked(self):
+        request_document = json.loads((EXAMPLE_DIR / "request.json").read_text())
+        self.assertIn("SYNTHETIC", request_document["ledger_id"])
+        self.assertTrue(all("SYNTHETIC" in report["source_id"] for report in request_document["reports"]))
+        report = compose_safety_evidence_ledger(EXAMPLE_DIR / "request.json")
+        claims = {claim["claim_kind"]: claim for claim in report["claims"]}
+        self.assertFalse(claims["research_evidence_completeness"]["claim_supported"])
+        self.assertFalse(claims["biological_or_clinical"]["claim_supported"])
+        self.assertFalse(report["readiness"]["human_efficacy_established"])
+        self.assertFalse(report["readiness"]["clinical_ready"])
+        self.assertFalse(report["readiness"]["confirmatory_biological_or_clinical_claim_allowed"])
+
+
+if __name__ == "__main__":
+    unittest.main()

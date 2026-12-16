@@ -20,6 +20,11 @@ from baseevidence.clonal_dynamics import (
 )
 from baseevidence.correction import correction
 from baseevidence.coverage_audit import build_coverage_audit
+from baseevidence.cross_model_safety_ledger import (
+    compose_safety_evidence_ledger,
+    encode_safety_evidence_ledger,
+    write_safety_evidence_ledger_exclusive,
+)
 from baseevidence.datasets import (
     _require_https,
     _write_exclusive,
@@ -330,6 +335,13 @@ def main(argv=None):
     )
     pigmentation.add_argument("--scenario", required=True, help="baseevidence-pigmentation-dynamics-input/1 JSON path")
     pigmentation.add_argument("--out", default=None, help="Optional append-only destination JSON file path")
+
+    safety_ledger = actions.add_parser(
+        "compose-safety-evidence-ledger",
+        help="CLI-only read-only composition of byte-pinned native evidence reports; no pooling, safety score, or clinical claim",
+    )
+    safety_ledger.add_argument("--request", required=True, help="baseevidence-cross-model-safety-ledger-input/1 JSON path")
+    safety_ledger.add_argument("--out", default=None, help="Optional exclusive append-only destination JSON file path")
 
     mpx = actions.add_parser(
         "simulate-multiplex",
@@ -1090,6 +1102,13 @@ def main(argv=None):
                     raise ValueError(f"Output path already exists; pigmentation-dynamics reports are append-only: {target}")
                 target.parent.mkdir(parents=True, exist_ok=True)
                 _write_exclusive(target, encoded)
+            print(encoded.decode("utf-8"), end="")
+            return 0
+        if args.command == "compose-safety-evidence-ledger":
+            report = compose_safety_evidence_ledger(args.request)
+            encoded = encode_safety_evidence_ledger(report)
+            if args.out is not None:
+                write_safety_evidence_ledger_exclusive(args.out, encoded)
             print(encoded.decode("utf-8"), end="")
             return 0
         if args.command == "simulate-multiplex":

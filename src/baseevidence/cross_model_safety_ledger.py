@@ -1,0 +1,1405 @@
+"""Read-only composition of byte-pinned cross-model research evidence reports.
+
+The composer inventories native report semantics and juxtaposes their evidence
+claims. It never invokes a simulator or calibrator, transfers parameters,
+couples biological states, pools numerical metrics, or computes a safety score.
+"""
+
+from __future__ import annotations
+
+import copy
+import hashlib
+import json
+import math
+import os
+import re
+import stat
+import tempfile
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+from typing import Any
+
+from baseevidence.epigenetic_calibration import (
+    _biological_claim_gates as _expected_calibration_claim_gates,
+)
+from baseevidence.epigenetic_calibration import (
+    _evidence_gates as _expected_calibration_evidence_gates,
+)
+from baseevidence.epigenetic_calibration import (
+    _provenance as _validate_calibration_provenance,
+)
+from baseevidence.epigenetic_calibration import (
+    _validate_axes as _validate_calibration_axes,
+)
+from baseevidence.epigenetic_calibration import (
+    _validate_evidence_ledger as _validate_calibration_ledger,
+)
+from baseevidence.pigmentation_dynamics import (
+    _claim_gates as _expected_pigmentation_claim_gates,
+)
+from baseevidence.pigmentation_dynamics import (
+    _evidence_gates as _expected_pigmentation_evidence_gates,
+)
+from baseevidence.pigmentation_dynamics import (
+    _provenance as _validate_pigmentation_provenance,
+)
+from baseevidence.pigmentation_dynamics import (
+    _validate_evidence_ledger as _validate_pigmentation_ledger,
+)
+from baseevidence.pigmentation_dynamics import (
+    _validate_scenarios as _validate_pigmentation_scenarios,
+)
+from baseevidence.pigmentation_dynamics import (
+    _validate_time as _validate_pigmentation_time,
+)
+
+SCHEMA_ID = "baseevidence-cross-model-safety-ledger/1"
+INPUT_SCHEMA_ID = "baseevidence-cross-model-safety-ledger-input/1"
+
+CLONAL_SCHEMA = "baseevidence-clonal-dynamics-simulation/1"
+SPATIAL_SCHEMA = "baseevidence-spatial-clonal-simulation/1"
+EPIGENETIC_SCHEMA = "baseevidence-epigenetic-dynamics-simulation/1"
+CALIBRATION_SCHEMA = "baseevidence-epigenetic-calibration/1"
+PIGMENTATION_SCHEMA = "baseevidence-pigmentation-dynamics-simulation/1"
+SUPPORTED_SCHEMAS = frozenset({
+    CLONAL_SCHEMA,
+    SPATIAL_SCHEMA,
+    EPIGENETIC_SCHEMA,
+    CALIBRATION_SCHEMA,
+    PIGMENTATION_SCHEMA,
+})
+
+CLONAL_DOMAIN = "clonal_dynamics.model_output"
+SPATIAL_DOMAIN = "spatial_clonal_dynamics.model_output"
+EPIGENETIC_DOMAIN = "epigenetic_dynamics.model_output"
+CALIBRATION_DOMAINS = {
+    "chromatin_longitudinal": "epigenetic_calibration.chromatin_longitudinal",
+    "lineage_identity": "epigenetic_calibration.lineage_identity",
+    "oncogenic_safety": "epigenetic_calibration.oncogenic_safety",
+    "tissue_function": "epigenetic_calibration.tissue_function",
+    "post_withdrawal_durability": "epigenetic_calibration.post_withdrawal_durability",
+}
+PIGMENTATION_DOMAINS = {
+    "editing_spatial_coverage": "pigmentation_dynamics.editing_spatial_coverage",
+    "exposure_phenotype_measurement": "pigmentation_dynamics.exposure_phenotype_measurement",
+    "oncogenic_outcomes": "pigmentation_dynamics.oncogenic_outcomes",
+}
+NATIVE_DOMAINS = frozenset({
+    CLONAL_DOMAIN,
+    SPATIAL_DOMAIN,
+    EPIGENETIC_DOMAIN,
+    *CALIBRATION_DOMAINS.values(),
+    *PIGMENTATION_DOMAINS.values(),
+})
+CALIBRATION_GATE_NAMES = {
+    "chromatin_longitudinal": "measured_longitudinal_chromatin",
+    "lineage_identity": "lineage_identity_fidelity",
+    "oncogenic_safety": "oncogenic_safety_evidence",
+    "tissue_function": "tissue_function_evidence",
+    "post_withdrawal_durability": "post_withdrawal_functional_durability",
+}
+PIGMENTATION_GATE_NAMES = {
+    "editing_spatial_coverage": "editing_spatial_coverage_evidence",
+    "exposure_phenotype_measurement": "exposure_phenotype_measurement_evidence",
+    "oncogenic_outcomes": "oncogenic_outcome_evidence",
+}
+MEASURED_COMPLETE_STATUSES = frozenset({
+    "measured_complete_for_research_parameterization",
+    "measured_complete_for_research_evidence",
+})
+
+MAX_REQUEST_BYTES = 4_000_000
+MAX_REPORT_BYTES = 64_000_000
+MAX_AGGREGATE_REPORT_BYTES = 128_000_000
+MAX_OUTPUT_BYTES = 32_000_000
+MAX_JSON_NESTING = 128
+MAX_REPORTS = 16
+MAX_CLAIMS = 32
+MAX_REQUIREMENTS_PER_CLAIM = 64
+MAX_TOTAL_REQUIREMENTS = 256
+MAX_IDS_PER_KIND = 256
+MAX_SOURCE_PAIRS = MAX_REPORTS * (MAX_REPORTS - 1) // 2
+READ_CHUNK_BYTES = 1_048_576
+SHA256_RE = re.compile(r"[0-9a-f]{64}\Z")
+
+LIMITATIONS = (
+    "This is read-only evidence juxtaposition, not a coupled biological model, simulation, calibration, or new observation.",
+    "Raw report bytes are pinned and parsed, but scope_id links and measured-looking provenance are declarations, never authentication.",
+    "Model trajectories are present_model_only synthetic evidence and cannot satisfy empirical biological or clinical gates.",
+    "No numerical values are pooled, averaged, ranked, converted, or compared across report schemas as if they shared an estimand.",
+    "No donors, biological units, regions, observations, or denominators are summed across sources.",
+    "Matching labels, IDs, units, time strings, or scope_id values do not authorize parameter transfer or numerical composition.",
+    "Research evidence completeness is not safety, efficacy, oncogenic safety, functional rejuvenation, or clinical readiness.",
+    "A complete measured-looking oncogenic evidence gate is at most eligible for scoped human review; it never establishes oncogenic safety.",
+    "Missing, unknown, unevaluable, insufficient, synthetic, mismatched, contradictory, and ambiguous evidence remain blocking states, never zero.",
+    "Non-detection is not absence; surveillance is not assay sensitivity; detected or unresolved bounds are not true spatial extent or metastasis.",
+    "Effective fitted relaxation parameters are not simulator intervention/drift parameters, and raw model withdrawal is not measured functional durability.",
+    "Pigment pool indices are not shade or appearance; UV input is not DNA damage, mutation, or cancer; skin evidence does not transfer to iris.",
+    "Animal or monogenic rescue does not establish human efficacy or ordinary-aging efficacy.",
+    "No intervention, clinical use, human administration, or owner/adjudicator authorization is emitted.",
+)
+
+NONCLAIMS = {
+    "vaf_not_corrected_cells_or_clone_elimination": "Variant allele fraction is not a corrected-cell count, direct cell fraction, or clone-elimination demonstration.",
+    "clone_elimination_not_function_or_safety": "A modeled clone decrease or elimination is not tissue-function rescue, malignant-conversion suppression, or safety.",
+    "bulk_af_not_direct_cell_fraction": "Bulk allele fractions and direct cell fractions remain distinct and are not converted without validated native evidence.",
+    "regional_vaf_not_global_vaf": "Regional and global VAF have different denominators and are not pooled or treated as conflicts.",
+    "surveillance_not_assay_sensitivity_or_pigment_coverage": "Surveillance coverage, assay sensitivity, and pigment spatial coverage are different native quantities.",
+    "non_detection_not_absence_or_true_spatial_extent": "Non-detection is not absence and detection bounds do not establish true spatial extent.",
+    "spatial_movement_not_metastasis": "Directed movement and regional bounds are not metastasis or clinical spread.",
+    "epigenetic_markers_not_chromatin_fidelity": "Marker or scalar shifts do not establish locus-specific chromatin or heterochromatin fidelity.",
+    "surrogate_or_clock_not_functional_rejuvenation": "Surrogate markers and epigenetic clocks do not establish functional rejuvenation.",
+    "raw_withdrawal_not_physiological_durability": "Raw state-shift or pigment persistence is not post-withdrawal physiological or cosmetic durability.",
+    "effective_fit_not_simulator_parameters": "Effective single-segment fitted parameters are not simulator intervention, drift, or durability parameters.",
+    "synthetic_recovery_not_biological_validation": "Exact synthetic recovery and deterministic replay are software checks, not biological validation.",
+    "measured_completeness_not_safety_or_efficacy": "Measured-complete research evidence status is a completeness declaration, not safety or efficacy.",
+    "complete_oncogenic_evidence_not_oncogenic_safety": "Even a complete measured-looking oncogenic evidence gate cannot establish oncogenic safety.",
+    "animal_or_monogenic_rescue_not_human_or_ordinary_aging_efficacy": "Animal or monogenic rescue does not establish human or ordinary-aging efficacy.",
+    "pigment_pool_not_shade_or_appearance": "Normalized pigment pools and their sums are not shade, visible appearance, or tissue function.",
+    "no_spf_or_photoprotection": "No SPF, photoprotection, shade, tan-onset, or fading-time claim is computed.",
+    "uv_input_not_damage_mutation_or_cancer": "UV input arithmetic is not wavelength-resolved damage, CPDs, mutation, melanoma, or cancer risk.",
+    "pool_persistence_not_cosmetic_durability": "Post-withdrawal normalized pool persistence is not washout-validated cosmetic durability.",
+    "skin_not_iris_transfer": "Skin-region evidence and parameters do not establish iris-stromal appearance, function, washout, efficacy, or safety.",
+    "no_clinical_safety_efficacy_or_readiness": "No clinical safety, human efficacy, or clinical readiness is established by the supported schemas.",
+    "no_intervention_authorization": "This ledger does not authorize any intervention, human use, or clinical protocol.",
+}
+
+STATUS_PRECEDENCE = {
+    "blocked_contradictory": 0,
+    "blocked_ambiguous": 1,
+    "blocked_scope_mismatch": 2,
+    "blocked_incompatible_models": 3,
+    "blocked_unevaluable": 4,
+    "blocked_insufficient": 5,
+    "blocked_synthetic": 6,
+    "blocked_missing": 7,
+    "blocked_biological_or_clinical_nonclaim": 8,
+    "satisfied_measured_complete": 9,
+    "eligible_for_scoped_human_review": 10,
+}
+
+
+def _mapping(value: Any, name: str) -> Mapping[str, Any]:
+    if not isinstance(value, Mapping) or any(not isinstance(key, str) for key in value):
+        raise ValueError(f"{name} must be an object with string keys")
+    return value
+
+
+def _sequence(value: Any, name: str) -> Sequence[Any]:
+    if isinstance(value, (str, bytes, bytearray)) or not isinstance(value, Sequence):
+        raise ValueError(f"{name} must be an array")
+    return value
+
+
+def _keys(value: Mapping[str, Any], *, required: set[str], name: str, optional: set[str] = frozenset()) -> None:
+    missing = sorted(required - value.keys())
+    unknown = sorted(value.keys() - required - optional)
+    if missing:
+        raise ValueError(f"{name} is missing required field(s): {', '.join(missing)}")
+    if unknown:
+        raise ValueError(f"{name} has unknown field(s): {', '.join(unknown)}")
+
+
+def _text(value: Any, name: str, *, maximum: int = 200) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{name} must be a nonempty string")
+    if len(value) > maximum:
+        raise ValueError(f"{name} exceeds {maximum} characters")
+    return value
+
+
+def _boolean(value: Any, name: str) -> bool:
+    if type(value) is not bool:
+        raise ValueError(f"{name} must be a boolean")
+    return value
+
+
+def _count(value: Any, name: str, *, minimum: int, maximum: int) -> int:
+    if type(value) is not int or not minimum <= value <= maximum:
+        raise ValueError(f"{name} must be an integer from {minimum} to {maximum}")
+    return value
+
+
+def _string_array(value: Any, name: str, *, maximum_items: int = 256, maximum_text: int = 4000) -> list[str]:
+    items = _sequence(value, name)
+    if len(items) > maximum_items:
+        raise ValueError(f"{name} exceeds {maximum_items} entries")
+    return [_text(item, f"{name}[{index}]", maximum=maximum_text) for index, item in enumerate(items)]
+
+
+def _id_list(value: Any, name: str) -> list[str]:
+    items = _string_array(value, name, maximum_items=MAX_IDS_PER_KIND, maximum_text=200)
+    if len(set(items)) != len(items):
+        raise ValueError(f"{name} must contain exact unique IDs")
+    return sorted(items)
+
+
+def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON object key: {key}")
+        result[key] = value
+    return result
+
+
+def _reject_constant(value: str) -> None:
+    raise ValueError(f"non-finite JSON number is not allowed: {value}")
+
+
+def _finite_float(value: str) -> float:
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError(f"non-finite JSON number is not allowed: {value}")
+    return number
+
+
+def _parse_json(raw: bytes, name: str) -> Any:
+    try:
+        document = json.loads(
+            raw.decode("utf-8"),
+            object_pairs_hook=_unique_object,
+            parse_constant=_reject_constant,
+            parse_float=_finite_float,
+        )
+    except UnicodeDecodeError as error:
+        raise ValueError(f"{name} must be UTF-8 JSON") from error
+    except json.JSONDecodeError as error:
+        raise ValueError(f"{name} must be valid strict JSON: {error.msg}") from error
+    except RecursionError as error:
+        raise ValueError(f"{name} JSON nesting is too deep") from error
+    pending = [(document, 1)]
+    while pending:
+        value, depth = pending.pop()
+        if depth > MAX_JSON_NESTING:
+            raise ValueError(f"{name} JSON nesting exceeds {MAX_JSON_NESTING}")
+        if isinstance(value, dict):
+            pending.extend((child, depth + 1) for child in value.values())
+        elif isinstance(value, list):
+            pending.extend((child, depth + 1) for child in value)
+    return document
+
+
+def _read_regular_bounded(path: Path, limit: int, name: str) -> bytes:
+    try:
+        resolved = path.resolve(strict=True)
+        if not stat.S_ISREG(resolved.stat().st_mode):
+            raise ValueError(f"{name} must be a regular file")
+        with resolved.open("rb") as handle:
+            if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
+                raise ValueError(f"{name} must be a regular file")
+            chunks: list[bytes] = []
+            total = 0
+            while total <= limit:
+                chunk = handle.read(min(READ_CHUNK_BYTES, limit + 1 - total))
+                if not chunk:
+                    break
+                chunks.append(chunk)
+                total += len(chunk)
+    except (OSError, RuntimeError) as error:
+        raise ValueError(f"cannot read {name}: {error}") from error
+    raw = b"".join(chunks)
+    if len(raw) > limit:
+        raise ValueError(f"{name} exceeds {limit} bytes")
+    return raw
+
+
+def _pointer_token(value: str) -> str:
+    return value.replace("~", "~0").replace("/", "~1")
+
+
+def _source_ref(source: Mapping[str, Any], pointer: str) -> dict[str, str]:
+    return {
+        "source_id": source["source_id"],
+        "sha256": source["sha256"],
+        "json_pointer": pointer,
+    }
+
+
+def _domain_ref(source: Mapping[str, Any], domain: Mapping[str, Any]) -> dict[str, str]:
+    return _source_ref(source, domain["json_pointer"])
+
+
+def _native_declaration(source: Mapping[str, Any], domain: Mapping[str, Any]) -> dict[str, Any]:
+    gate = domain["native_gate"]
+    return {
+        "source_ref": _domain_ref(source, domain),
+        "native_status": domain["evidence_status"],
+        "native_statuses": copy.deepcopy(domain["native_statuses"]),
+        "native_gate_name": None if gate is None else gate["name"],
+        "native_gate_pointer": None if gate is None else gate["json_pointer"],
+        "native_gate_passed": None if gate is None else gate["gate_passed"],
+    }
+
+
+def _validate_claim_gate_map(value: Any, name: str, *, expected_status: str) -> dict[str, Any]:
+    gates = _mapping(value, name)
+    validated: dict[str, Any] = {}
+    for gate_name in sorted(gates):
+        gate = _mapping(gates[gate_name], f"{name}.{gate_name}")
+        _keys(gate, required={"status", "claim_supported", "blocking_reasons"}, name=f"{name}.{gate_name}")
+        if gate["status"] != expected_status:
+            raise ValueError(f"{name}.{gate_name}.status must be {expected_status}")
+        if _boolean(gate["claim_supported"], f"{name}.{gate_name}.claim_supported") is not False:
+            raise ValueError(f"{name}.{gate_name}.claim_supported must remain false")
+        reasons = _string_array(gate["blocking_reasons"], f"{name}.{gate_name}.blocking_reasons")
+        if not reasons:
+            raise ValueError(f"{name}.{gate_name}.blocking_reasons must be nonempty")
+        validated[gate_name] = {
+            "status": gate["status"],
+            "claim_supported": False,
+            "blocking_reasons": reasons,
+        }
+    return validated
+
+
+def _validate_false_readiness(value: Any, name: str, expected_keys: set[str]) -> dict[str, bool]:
+    readiness = _mapping(value, name)
+    _keys(readiness, required=expected_keys, name=name)
+    return {key: _boolean(readiness[key], f"{name}.{key}") for key in sorted(readiness)}
+
+
+def _model_domain(domain: str, pointer: str, identifiers: dict[str, list[str]], id_statuses: list[dict[str, str]]) -> dict[str, Any]:
+    return {
+        "domain": domain,
+        "json_pointer": pointer,
+        "evidence_status": "present_model_only",
+        "native_statuses": ["present_model_only"],
+        "identifier_inventory": identifiers,
+        "native_identifier_statuses": id_statuses,
+        "native_gate": None,
+        "native_evidence_snapshot": {"in_silico_only": True, "evidence_status": "present_model_only"},
+        "native_gate_snapshot": None,
+    }
+
+
+def _base_source(source_id: str, schema_id: str, kind_field: str, kind: str, pin: Mapping[str, Any], scope_id: str) -> dict[str, Any]:
+    return {
+        "source_id": source_id,
+        "schema_id": schema_id,
+        kind_field: kind,
+        "bytes": pin["bytes"],
+        "sha256": pin["sha256"],
+        "scope_id": scope_id,
+        "scope_provenance": "declared_unverified",
+        "scope_authenticated": False,
+    }
+
+
+def _adapt_clonal(source_id: str, document: Mapping[str, Any], pin: Mapping[str, Any], scope_id: str) -> dict[str, Any]:
+    kind = "deterministic_fixed_population_clonal_dynamics_scenario_arithmetic"
+    if document.get("model_kind") != kind or document.get("in_silico_only") is not True:
+        raise ValueError(f"source {source_id} has inconsistent clonal model identity")
+    scenarios = _sequence(document.get("scenarios"), f"source {source_id}.scenarios")
+    if not scenarios:
+        raise ValueError(f"source {source_id}.scenarios must be nonempty")
+    scenario_ids: list[str] = []
+    clone_ids: set[str] = set()
+    locus_ids: set[str] = set()
+    id_statuses: list[dict[str, str]] = []
+    for scenario_index, raw_scenario in enumerate(scenarios):
+        scenario = _mapping(raw_scenario, f"source {source_id}.scenarios[{scenario_index}]")
+        scenario_ids.append(_text(scenario.get("id"), f"source {source_id} scenario id"))
+        clones = _sequence(scenario.get("clones"), f"source {source_id}.scenarios[{scenario_index}].clones")
+        if not clones:
+            raise ValueError(f"source {source_id}.scenarios[{scenario_index}].clones must be nonempty")
+        for clone_index, raw_clone in enumerate(clones):
+            clone = _mapping(raw_clone, f"source {source_id} clone[{clone_index}]")
+            _text(clone.get("id"), f"source {source_id} clone id")
+            clone_ids.add(clone["id"])
+            locus = _text(clone.get("locus"), f"source {source_id} clone locus")
+            locus_ids.add(locus)
+            id_statuses.append({
+                "id_kind": "locus_id",
+                "id": locus,
+                "status": "present_model_only",
+                "json_pointer": f"/scenarios/{scenario_index}/clones/{clone_index}/locus",
+            })
+    if len(set(scenario_ids)) != len(scenario_ids):
+        raise ValueError(f"source {source_id} has duplicate scenario IDs")
+    result = _base_source(source_id, CLONAL_SCHEMA, "model_kind", kind, pin, scope_id)
+    result.update({
+        "native_identifier_inventory": {
+            "scenario_ids": sorted(scenario_ids),
+            "clone_ids": sorted(clone_ids),
+            "region_ids": [],
+            "locus_ids": sorted(locus_ids),
+            "axis_ids": [],
+            "series_ids": [],
+        },
+        "native_comparison_direction": "scenario_minus_first_baseline",
+        "native_comparison_basis": _text(document.get("comparison_basis"), f"source {source_id}.comparison_basis", maximum=4000),
+        "native_state_semantics": _text(document.get("state_representation"), f"source {source_id}.state_representation", maximum=4000),
+        "native_domains": [_model_domain(
+            CLONAL_DOMAIN,
+            "/scenarios",
+            {"region_ids": [], "locus_ids": sorted(locus_ids), "axis_ids": []},
+            id_statuses,
+        )],
+        "native_claim_gates": {},
+        "native_readiness": {},
+        "native_limitations": _string_array(document.get("limitations"), f"source {source_id}.limitations"),
+    })
+    return result
+
+
+def _adapt_spatial(source_id: str, document: Mapping[str, Any], pin: Mapping[str, Any], scope_id: str) -> dict[str, Any]:
+    kind = "normalized_global_mass_replicator_then_synchronous_directed_movement"
+    if document.get("model_kind") != kind or document.get("in_silico_only") is not True:
+        raise ValueError(f"source {source_id} has inconsistent spatial-clonal model identity")
+    expected_claims = {
+        "spatial_delivery_editing",
+        "clone_movement",
+        "tissue_function",
+        "oncogenic_outcomes",
+        "clinical_readiness",
+    }
+    raw_claims = _mapping(document.get("claim_assessment"), f"source {source_id}.claim_assessment")
+    if set(raw_claims) != expected_claims:
+        raise ValueError(f"source {source_id} claim_assessment has an unsupported inventory")
+    claims = _validate_claim_gate_map(raw_claims, f"source {source_id}.claim_assessment", expected_status="not_assessed")
+    scenarios = _sequence(document.get("scenarios"), f"source {source_id}.scenarios")
+    if not scenarios:
+        raise ValueError(f"source {source_id}.scenarios must be nonempty")
+    scenario_ids: list[str] = []
+    clone_ids: set[str] = set()
+    region_ids: set[str] = set()
+    locus_ids: set[str] = set()
+    id_statuses: list[dict[str, str]] = []
+    for scenario_index, raw_scenario in enumerate(scenarios):
+        scenario = _mapping(raw_scenario, f"source {source_id}.scenarios[{scenario_index}]")
+        scenario_ids.append(_text(scenario.get("id"), f"source {source_id} scenario id"))
+        regions = _sequence(scenario.get("regions"), f"source {source_id}.scenarios[{scenario_index}].regions")
+        if not regions:
+            raise ValueError(f"source {source_id}.scenarios[{scenario_index}].regions must be nonempty")
+        for region_index, raw_region in enumerate(regions):
+            region = _mapping(raw_region, f"source {source_id} region[{region_index}]")
+            region_id = _text(region.get("id"), f"source {source_id} region id")
+            region_ids.add(region_id)
+            id_statuses.append({
+                "id_kind": "region_id",
+                "id": region_id,
+                "status": "present_model_only",
+                "json_pointer": f"/scenarios/{scenario_index}/regions/{region_index}/id",
+            })
+            clones = _sequence(region.get("clones"), f"source {source_id} region clones")
+            if not clones:
+                raise ValueError(f"source {source_id} region clones must be nonempty")
+            for clone_index, raw_clone in enumerate(clones):
+                clone = _mapping(raw_clone, f"source {source_id} spatial clone[{clone_index}]")
+                clone_ids.add(_text(clone.get("id"), f"source {source_id} clone id"))
+                locus = _text(clone.get("locus"), f"source {source_id} clone locus")
+                locus_ids.add(locus)
+                id_statuses.append({
+                    "id_kind": "locus_id",
+                    "id": locus,
+                    "status": "present_model_only",
+                    "json_pointer": f"/scenarios/{scenario_index}/regions/{region_index}/clones/{clone_index}/locus",
+                })
+    if len(set(scenario_ids)) != len(scenario_ids):
+        raise ValueError(f"source {source_id} has duplicate scenario IDs")
+    result = _base_source(source_id, SPATIAL_SCHEMA, "model_kind", kind, pin, scope_id)
+    result.update({
+        "native_identifier_inventory": {
+            "scenario_ids": sorted(scenario_ids),
+            "clone_ids": sorted(clone_ids),
+            "region_ids": sorted(region_ids),
+            "locus_ids": sorted(locus_ids),
+            "axis_ids": [],
+            "series_ids": [],
+        },
+        "native_comparison_direction": "scenario_minus_first_baseline",
+        "native_comparison_basis": _text(document.get("comparison_basis"), f"source {source_id}.comparison_basis", maximum=4000),
+        "native_state_semantics": _text(document.get("state_representation"), f"source {source_id}.state_representation", maximum=4000),
+        "native_surveillance_semantics": _text(document.get("surveillance_semantics"), f"source {source_id}.surveillance_semantics", maximum=4000),
+        "native_domains": [_model_domain(
+            SPATIAL_DOMAIN,
+            "/scenarios",
+            {"region_ids": sorted(region_ids), "locus_ids": sorted(locus_ids), "axis_ids": []},
+            id_statuses,
+        )],
+        "native_claim_gates": claims,
+        "native_readiness": {},
+        "native_limitations": _string_array(document.get("limitations"), f"source {source_id}.limitations"),
+    })
+    return result
+
+
+def _adapt_epigenetic(source_id: str, document: Mapping[str, Any], pin: Mapping[str, Any], scope_id: str) -> dict[str, Any]:
+    kind = "deterministic_independent_normalized_epigenetic_state_scenario_arithmetic"
+    if document.get("model_kind") != kind or document.get("in_silico_only") is not True:
+        raise ValueError(f"source {source_id} has inconsistent epigenetic model identity")
+    scenarios = _sequence(document.get("scenarios"), f"source {source_id}.scenarios")
+    if not scenarios:
+        raise ValueError(f"source {source_id}.scenarios must be nonempty")
+    scenario_ids: list[str] = []
+    axis_ids: set[str] = set()
+    id_statuses: list[dict[str, str]] = []
+    for scenario_index, raw_scenario in enumerate(scenarios):
+        scenario = _mapping(raw_scenario, f"source {source_id}.scenarios[{scenario_index}]")
+        scenario_ids.append(_text(scenario.get("id"), f"source {source_id} scenario id"))
+        states = _sequence(scenario.get("states"), f"source {source_id}.scenarios[{scenario_index}].states")
+        if not states:
+            raise ValueError(f"source {source_id}.scenarios[{scenario_index}].states must be nonempty")
+        for state_index, raw_state in enumerate(states):
+            state = _mapping(raw_state, f"source {source_id} state[{state_index}]")
+            axis_id = _text(state.get("id"), f"source {source_id} state id")
+            axis_ids.add(axis_id)
+            id_statuses.append({
+                "id_kind": "axis_id",
+                "id": axis_id,
+                "status": "present_model_only",
+                "json_pointer": f"/scenarios/{scenario_index}/states/{state_index}/id",
+            })
+    if len(set(scenario_ids)) != len(scenario_ids):
+        raise ValueError(f"source {source_id} has duplicate scenario IDs")
+    result = _base_source(source_id, EPIGENETIC_SCHEMA, "model_kind", kind, pin, scope_id)
+    result.update({
+        "native_identifier_inventory": {
+            "scenario_ids": sorted(scenario_ids),
+            "clone_ids": [],
+            "region_ids": [],
+            "locus_ids": [],
+            "axis_ids": sorted(axis_ids),
+            "series_ids": [],
+        },
+        "native_comparison_direction": "scenario_minus_first_baseline",
+        "native_comparison_basis": _text(document.get("comparison_basis"), f"source {source_id}.comparison_basis", maximum=4000),
+        "native_state_semantics": _text(document.get("post_withdrawal_basis"), f"source {source_id}.post_withdrawal_basis", maximum=4000),
+        "native_surrogate_semantics": _text(document.get("surrogate_marker_interpretation"), f"source {source_id}.surrogate_marker_interpretation", maximum=4000),
+        "native_domains": [_model_domain(
+            EPIGENETIC_DOMAIN,
+            "/scenarios",
+            {"region_ids": [], "locus_ids": [], "axis_ids": sorted(axis_ids)},
+            id_statuses,
+        )],
+        "native_claim_gates": {},
+        "native_readiness": {},
+        "native_limitations": _string_array(document.get("limitations"), f"source {source_id}.limitations"),
+    })
+    return result
+
+
+def _entry_native_status(entry: Mapping[str, Any]) -> str:
+    status = entry["status"]
+    if status in ("not_assessed", "insufficient"):
+        return status
+    if entry["provenance"]["record_kind"] == "synthetic":
+        return "synthetic_only"
+    return status
+
+
+def _measured_domain(ledger_key: str, domain: str, gate_name: str, ledger: Mapping[str, Any], gates: Mapping[str, Any], identifiers: dict[str, list[str]], id_statuses: list[dict[str, Any]]) -> dict[str, Any]:
+    native_entry = ledger[ledger_key]
+    gate = gates[gate_name]
+    entries = native_entry if isinstance(native_entry, list) else [native_entry]
+    native_statuses = sorted({
+        f"{_entry_native_status(entry)}|record_kind={entry['provenance']['record_kind']}"
+        for entry in entries
+    })
+    return {
+        "domain": domain,
+        "json_pointer": f"/evidence_ledger/{ledger_key}",
+        "evidence_status": gate["evidence_status"],
+        "native_statuses": native_statuses,
+        "identifier_inventory": identifiers,
+        "native_identifier_statuses": id_statuses,
+        "native_gate": {
+            "name": gate_name,
+            "json_pointer": f"/evidence_gates/{gate_name}",
+            "gate_passed": gate["gate_passed_for_research_parameterization" if gate_name in CALIBRATION_GATE_NAMES.values() else "gate_passed_for_research_evidence"],
+        },
+        "native_evidence_snapshot": copy.deepcopy(native_entry),
+        "native_gate_snapshot": copy.deepcopy(gate),
+    }
+
+
+def _adapt_calibration(source_id: str, document: Mapping[str, Any], pin: Mapping[str, Any], scope_id: str) -> dict[str, Any]:
+    kind = "offline_deterministic_donor_aware_research_parameterization"
+    if document.get("analysis_kind") != kind or document.get("research_only") is not True:
+        raise ValueError(f"source {source_id} has inconsistent epigenetic-calibration identity")
+    if document.get("biological_validation_status") != "not_established_by_this_tool":
+        raise ValueError(f"source {source_id} biological_validation_status is unsupported")
+    dataset_provenance = _validate_calibration_provenance(document.get("dataset_provenance"), f"source {source_id}.dataset_provenance")
+    raw_axes = _sequence(document.get("axes"), f"source {source_id}.axes")
+    minimal_axes = []
+    series_ids: set[str] = set()
+    for axis_index, raw_axis in enumerate(raw_axes):
+        axis = _mapping(raw_axis, f"source {source_id}.axes[{axis_index}]")
+        minimal_axes.append({"axis_id": axis.get("axis_id"), "kind": axis.get("kind"), "provenance": axis.get("provenance")})
+        fits = _sequence(axis.get("series_fits"), f"source {source_id}.axes[{axis_index}].series_fits")
+        for fit in fits:
+            series_ids.add(_text(_mapping(fit, f"source {source_id} series fit").get("series_id"), f"source {source_id} series id"))
+    axes = _validate_calibration_axes(minimal_axes, dataset_provenance)
+    ledger = _validate_calibration_ledger(document.get("evidence_ledger"), axes)
+    synthetic = dataset_provenance["record_kind"] == "synthetic" or any(axis["provenance"]["record_kind"] == "synthetic" for axis in axes)
+    expected_gates = _expected_calibration_evidence_gates(ledger, synthetic)
+    if document.get("evidence_gates") != expected_gates:
+        raise ValueError(f"source {source_id} evidence_gates are inconsistent with its native evidence ledger")
+    expected_claims = _expected_calibration_claim_gates()
+    if document.get("biological_claim_gates") != expected_claims:
+        raise ValueError(f"source {source_id} biological_claim_gates are inconsistent with the native schema")
+    readiness_keys = {
+        "biological_parameterization_gate_passed",
+        "chromatin_fidelity_established",
+        "functional_rejuvenation_established",
+        "physiological_durability_established",
+        "oncogenic_safety_established",
+        "clinical_safety_established",
+        "clinical_efficacy_established",
+        "clinical_ready",
+    }
+    parameterization_status = document.get("parameterization_status")
+    if parameterization_status not in ("synthetic_only", "insufficient_data", "exploratory_fit"):
+        raise ValueError(f"source {source_id}.parameterization_status is unsupported")
+    readiness = _validate_false_readiness(document.get("readiness"), f"source {source_id}.readiness", readiness_keys)
+    if readiness["biological_parameterization_gate_passed"] is not _boolean(document.get("biologically_calibrated"), f"source {source_id}.biologically_calibrated"):
+        raise ValueError(f"source {source_id} biological calibration flags disagree")
+    if any(readiness[key] for key in readiness_keys - {"biological_parameterization_gate_passed"}):
+        raise ValueError(f"source {source_id} native biological or clinical readiness must remain false")
+    _boolean(document.get("biologically_calibrated"), f"source {source_id}.biologically_calibrated")
+    domains = []
+    axis_statuses: list[dict[str, Any]] = []
+    for entry_index, entry in enumerate(ledger["chromatin_longitudinal"]):
+        axis_statuses.append({
+            "id_kind": "axis_id",
+            "id": entry["axis_id"],
+            "status": _entry_native_status(entry),
+            "record_kind": entry["provenance"]["record_kind"],
+            "json_pointer": f"/evidence_ledger/chromatin_longitudinal/{entry_index}/status",
+        })
+    for ledger_key, domain in CALIBRATION_DOMAINS.items():
+        identifiers = {"region_ids": [], "locus_ids": [], "axis_ids": []}
+        statuses = []
+        if ledger_key == "chromatin_longitudinal":
+            identifiers["axis_ids"] = sorted({axis["axis_id"] for axis in axes})
+            statuses = axis_statuses
+        domains.append(_measured_domain(
+            ledger_key,
+            domain,
+            CALIBRATION_GATE_NAMES[ledger_key],
+            ledger,
+            expected_gates,
+            identifiers,
+            statuses,
+        ))
+    domains.sort(key=lambda item: item["domain"])
+    model = _mapping(document.get("model"), f"source {source_id}.model")
+    result = _base_source(source_id, CALIBRATION_SCHEMA, "analysis_kind", kind, pin, scope_id)
+    result.update({
+        "dataset_id": _text(document.get("dataset_id"), f"source {source_id}.dataset_id"),
+        "dataset_provenance": copy.deepcopy(dataset_provenance),
+        "parameterization_status": parameterization_status,
+        "native_identifier_inventory": {
+            "scenario_ids": [],
+            "clone_ids": [],
+            "region_ids": [],
+            "locus_ids": [],
+            "axis_ids": sorted({axis["axis_id"] for axis in axes}),
+            "series_ids": sorted(series_ids),
+        },
+        "native_comparison_direction": "per_series_effective_fit_no_scenario_delta",
+        "native_comparison_basis": _text(model.get("parameter_interpretation"), f"source {source_id} parameter interpretation", maximum=4000),
+        "native_state_semantics": _text(document.get("biological_calibration_interpretation"), f"source {source_id}.biological_calibration_interpretation", maximum=4000),
+        "native_domains": domains,
+        "native_claim_gates": copy.deepcopy(expected_claims),
+        "native_readiness": readiness,
+        "native_limitations": _string_array(document.get("limitations"), f"source {source_id}.limitations"),
+    })
+    return result
+
+
+def _adapt_pigmentation(source_id: str, document: Mapping[str, Any], pin: Mapping[str, Any], scope_id: str) -> dict[str, Any]:
+    kind = "regional_normalized_skin_pigmentation_state_dynamics_with_static_edit_metadata"
+    if document.get("model_kind") != kind or document.get("in_silico_only") is not True or document.get("research_only") is not True:
+        raise ValueError(f"source {source_id} has inconsistent pigmentation model identity")
+    inputs = _mapping(document.get("inputs"), f"source {source_id}.inputs")
+    horizon, step, step_count = _validate_pigmentation_time(inputs.get("horizon_time_units"), inputs.get("step_time_units"))
+    if inputs.get("step_count") != step_count:
+        raise ValueError(f"source {source_id} step_count is inconsistent")
+    del horizon, step
+    provenance = _validate_pigmentation_provenance(inputs.get("provenance"), f"source {source_id}.inputs.provenance")
+    raw_scenarios = _sequence(document.get("scenarios"), f"source {source_id}.scenarios")
+    scenario_inputs = []
+    for scenario_index, raw_scenario in enumerate(raw_scenarios):
+        scenario = _mapping(raw_scenario, f"source {source_id}.scenarios[{scenario_index}]")
+        regions = []
+        raw_regions = _sequence(scenario.get("regions"), f"source {source_id}.scenarios[{scenario_index}].regions")
+        for region_index, raw_region in enumerate(raw_regions):
+            region = _mapping(raw_region, f"source {source_id}.scenarios[{scenario_index}].regions[{region_index}]")
+            region_input = {key: value for key, value in region.items() if key != "static_genotype_to_signaling_coupling"}
+            region_input["static_edit_coverage"] = [
+                {
+                    key: value
+                    for key, value in locus.items()
+                    if key not in ("bulk_allele_fraction_semantics", "cell_fraction_semantics")
+                }
+                for locus in region_input["static_edit_coverage"]
+            ]
+            regions.append(region_input)
+        scenario_inputs.append({"id": scenario.get("id"), "description": scenario.get("description"), "regions": regions})
+    scenarios = _validate_pigmentation_scenarios(
+        scenario_inputs,
+        horizon=inputs["horizon_time_units"],
+        step=inputs["step_time_units"],
+        step_count=step_count,
+    )
+    raw_ledger = _mapping(document.get("evidence_ledger"), f"source {source_id}.evidence_ledger")
+    ledger_input = {
+        key: value
+        for key, value in raw_ledger.items()
+        if key not in ("required_locus_ids_for_coverage", "required_region_ids_for_coverage")
+    }
+    ledger = _validate_pigmentation_ledger(ledger_input, scenarios)
+    synthetic = provenance["record_kind"] == "synthetic"
+    expected_gates = _expected_pigmentation_evidence_gates(ledger, synthetic)
+    if document.get("evidence_gates") != expected_gates:
+        raise ValueError(f"source {source_id} evidence_gates are inconsistent with its native evidence ledger")
+    expected_claims = _expected_pigmentation_claim_gates()
+    if document.get("biological_and_clinical_claim_gates") != expected_claims:
+        raise ValueError(f"source {source_id} biological_and_clinical_claim_gates are inconsistent with the native schema")
+    readiness_keys = {
+        "shade_or_fading_calibrated",
+        "spf_or_photoprotection_established",
+        "uv_dna_damage_or_mutation_established",
+        "oncogenic_safety_established",
+        "human_cosmetic_efficacy_established",
+        "clinical_ready",
+        "genotype_to_signaling_coupling_established",
+        "spatial_uniformity_established",
+        "post_withdrawal_cosmetic_durability_established",
+    }
+    readiness = _validate_false_readiness(document.get("readiness"), f"source {source_id}.readiness", readiness_keys)
+    if any(readiness.values()):
+        raise ValueError(f"source {source_id} native readiness must remain false")
+    scenario_ids: list[str] = []
+    region_ids: set[str] = set()
+    locus_ids: set[str] = set()
+    editing_statuses: list[dict[str, Any]] = []
+    raw_scenarios = document["scenarios"]
+    for scenario_index, scenario in enumerate(raw_scenarios):
+        scenario_ids.append(_text(scenario.get("id"), f"source {source_id} scenario id"))
+        for region_index, region in enumerate(scenario.get("regions", [])):
+            region_id = _text(region.get("id"), f"source {source_id} region id")
+            region_ids.add(region_id)
+            coverage = region["spatial_coverage"]
+            editing_statuses.append({
+                "id_kind": "region_id",
+                "id": region_id,
+                "status": coverage["cell_fraction_status"],
+                "record_kind": provenance["record_kind"],
+                "json_pointer": f"/scenarios/{scenario_index}/regions/{region_index}/spatial_coverage/cell_fraction_status",
+            })
+            for locus_index, locus in enumerate(region["static_edit_coverage"]):
+                locus_id = _text(locus.get("locus_id"), f"source {source_id} locus id")
+                locus_ids.add(locus_id)
+                editing_statuses.append({
+                    "id_kind": "locus_id",
+                    "id": locus_id,
+                    "status": locus["evaluation_status"],
+                    "record_kind": provenance["record_kind"],
+                    "json_pointer": f"/scenarios/{scenario_index}/regions/{region_index}/static_edit_coverage/{locus_index}/evaluation_status",
+                })
+    domains = []
+    for ledger_key, domain in PIGMENTATION_DOMAINS.items():
+        identifiers = {"region_ids": [], "locus_ids": [], "axis_ids": []}
+        statuses: list[dict[str, Any]] = []
+        if ledger_key == "editing_spatial_coverage":
+            identifiers["region_ids"] = sorted(region_ids | set(ledger[ledger_key]["covered_region_ids"]))
+            identifiers["locus_ids"] = sorted(locus_ids | set(ledger[ledger_key]["covered_locus_ids"]))
+            statuses = editing_statuses
+        elif ledger_key == "exposure_phenotype_measurement":
+            identifiers["region_ids"] = sorted(region_ids | set(ledger[ledger_key]["covered_region_ids"]))
+        domains.append(_measured_domain(
+            ledger_key,
+            domain,
+            PIGMENTATION_GATE_NAMES[ledger_key],
+            ledger,
+            expected_gates,
+            identifiers,
+            statuses,
+        ))
+    domains.sort(key=lambda item: item["domain"])
+    result = _base_source(source_id, PIGMENTATION_SCHEMA, "model_kind", kind, pin, scope_id)
+    result.update({
+        "dataset_provenance": copy.deepcopy(provenance),
+        "parameterization_status": "present_model_only",
+        "native_identifier_inventory": {
+            "scenario_ids": sorted(scenario_ids),
+            "clone_ids": [],
+            "region_ids": sorted(region_ids),
+            "locus_ids": sorted(locus_ids),
+            "axis_ids": [],
+            "series_ids": [],
+        },
+        "native_comparison_direction": "first_baseline_minus_scenario",
+        "native_comparison_basis": _text(document.get("comparison_basis"), f"source {source_id}.comparison_basis", maximum=4000),
+        "native_state_semantics": _text(document.get("static_genotype_semantics"), f"source {source_id}.static_genotype_semantics", maximum=4000),
+        "native_domains": domains,
+        "native_claim_gates": copy.deepcopy(expected_claims),
+        "native_readiness": readiness,
+        "native_limitations": _string_array(document.get("limitations"), f"source {source_id}.limitations"),
+    })
+    return result
+
+
+def _adapt_source(source_id: str, document: Any, pin: Mapping[str, Any], scope_id: str) -> dict[str, Any]:
+    report = _mapping(document, f"source {source_id}")
+    schema_id = report.get("schema_id")
+    if schema_id not in SUPPORTED_SCHEMAS:
+        raise ValueError(f"source {source_id} has unsupported report schema_id: {schema_id!r}")
+    if schema_id == CLONAL_SCHEMA:
+        return _adapt_clonal(source_id, report, pin, scope_id)
+    if schema_id == SPATIAL_SCHEMA:
+        return _adapt_spatial(source_id, report, pin, scope_id)
+    if schema_id == EPIGENETIC_SCHEMA:
+        return _adapt_epigenetic(source_id, report, pin, scope_id)
+    if schema_id == CALIBRATION_SCHEMA:
+        return _adapt_calibration(source_id, report, pin, scope_id)
+    return _adapt_pigmentation(source_id, report, pin, scope_id)
+
+
+def _resolve_report(root: Path, entry: Mapping[str, Any]) -> tuple[bytes, dict[str, Any]]:
+    source_id = entry["source_id"]
+    declared_bytes = _count(entry["bytes"], f"report {source_id}.bytes", minimum=1, maximum=MAX_REPORT_BYTES)
+    digest = entry["sha256"]
+    if not isinstance(digest, str) or SHA256_RE.fullmatch(digest) is None:
+        raise ValueError(f"report {source_id}.sha256 must be 64 lowercase hexadecimal characters")
+    raw_path = _text(entry["path"], f"report {source_id}.path", maximum=4096)
+    try:
+        candidate = Path(raw_path)
+        resolved = (candidate if candidate.is_absolute() else root / candidate).resolve(strict=True)
+    except (OSError, RuntimeError) as error:
+        raise ValueError(f"report {source_id} path cannot be resolved: {error}") from error
+    if resolved == root:
+        raise ValueError(f"report {source_id} path is a directory, not a regular report file")
+    if root not in resolved.parents:
+        raise ValueError(f"report {source_id} path resolves outside the request directory")
+    try:
+        mode = resolved.stat().st_mode
+    except OSError as error:
+        raise ValueError(f"report {source_id} path cannot be inspected: {error}") from error
+    if stat.S_ISDIR(mode):
+        raise ValueError(f"report {source_id} path is a directory, not a regular report file")
+    if not stat.S_ISREG(mode):
+        raise ValueError(f"report {source_id} path must resolve to a regular file, not a special file")
+    with resolved.open("rb") as handle:
+        if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
+            raise ValueError(f"report {source_id} did not remain a regular file")
+        chunks: list[bytes] = []
+        total = 0
+        while total <= declared_bytes:
+            chunk = handle.read(min(READ_CHUNK_BYTES, declared_bytes + 1 - total))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            total += len(chunk)
+    raw = b"".join(chunks)
+    if len(raw) != declared_bytes:
+        raise ValueError(f"report {source_id} raw byte count mismatch: declared {declared_bytes}, read {len(raw)}")
+    actual_digest = hashlib.sha256(raw).hexdigest()
+    if actual_digest != digest:
+        raise ValueError(f"report {source_id} SHA-256 mismatch")
+    return raw, {"bytes": declared_bytes, "sha256": actual_digest}
+
+
+def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[dict[str, Any]], int]:
+    request = _mapping(document, "cross-model safety ledger request")
+    _keys(request, required={"schema_id", "ledger_id", "reports", "claims"}, name="cross-model safety ledger request")
+    if request["schema_id"] != INPUT_SCHEMA_ID:
+        raise ValueError(f"schema_id must be {INPUT_SCHEMA_ID}")
+    ledger_id = _text(request["ledger_id"], "ledger_id")
+    raw_reports = _sequence(request["reports"], "reports")
+    raw_claims = _sequence(request["claims"], "claims")
+    if not 1 <= len(raw_reports) <= MAX_REPORTS:
+        raise ValueError(f"reports must contain 1..{MAX_REPORTS} entries")
+    if not 1 <= len(raw_claims) <= MAX_CLAIMS:
+        raise ValueError(f"claims must contain 1..{MAX_CLAIMS} entries")
+    reports = []
+    source_ids: set[str] = set()
+    aggregate_bytes = 0
+    for index, raw_report in enumerate(raw_reports):
+        report = _mapping(raw_report, f"reports[{index}]")
+        _keys(report, required={"source_id", "path", "bytes", "sha256", "scope_id"}, name=f"reports[{index}]")
+        source_id = _text(report["source_id"], f"reports[{index}].source_id")
+        if source_id in source_ids:
+            raise ValueError(f"duplicate source_id: {source_id}")
+        source_ids.add(source_id)
+        scope_id = _text(report["scope_id"], f"reports[{index}].scope_id")
+        byte_count = _count(report["bytes"], f"reports[{index}].bytes", minimum=1, maximum=MAX_REPORT_BYTES)
+        aggregate_bytes += byte_count
+        if aggregate_bytes > MAX_AGGREGATE_REPORT_BYTES:
+            raise ValueError(f"aggregate report bytes exceed {MAX_AGGREGATE_REPORT_BYTES}")
+        reports.append({
+            "source_id": source_id,
+            "path": report["path"],
+            "bytes": byte_count,
+            "sha256": report["sha256"],
+            "scope_id": scope_id,
+        })
+    reports.sort(key=lambda item: item["source_id"])
+    claims = []
+    claim_ids: set[str] = set()
+    total_requirements = 0
+    for claim_index, raw_claim in enumerate(raw_claims):
+        claim = _mapping(raw_claim, f"claims[{claim_index}]")
+        _keys(claim, required={"claim_id", "claim_kind", "scope_id", "requirements"}, name=f"claims[{claim_index}]")
+        claim_id = _text(claim["claim_id"], f"claims[{claim_index}].claim_id")
+        if claim_id in claim_ids:
+            raise ValueError(f"duplicate claim_id: {claim_id}")
+        claim_ids.add(claim_id)
+        if claim["claim_kind"] not in ("research_evidence_completeness", "biological_or_clinical"):
+            raise ValueError(f"claims[{claim_index}].claim_kind is unsupported")
+        scope_id = _text(claim["scope_id"], f"claims[{claim_index}].scope_id")
+        raw_requirements = _sequence(claim["requirements"], f"claims[{claim_index}].requirements")
+        if not 1 <= len(raw_requirements) <= MAX_REQUIREMENTS_PER_CLAIM:
+            raise ValueError(f"claims[{claim_index}].requirements must contain 1..{MAX_REQUIREMENTS_PER_CLAIM} entries")
+        total_requirements += len(raw_requirements)
+        if total_requirements > MAX_TOTAL_REQUIREMENTS:
+            raise ValueError(f"total requirements exceed {MAX_TOTAL_REQUIREMENTS}")
+        requirements = []
+        canonical_requirements: set[str] = set()
+        for requirement_index, raw_requirement in enumerate(raw_requirements):
+            requirement = _mapping(raw_requirement, f"claims[{claim_index}].requirements[{requirement_index}]")
+            _keys(
+                requirement,
+                required={"domain"},
+                optional={"region_ids", "locus_ids", "axis_ids"},
+                name=f"claims[{claim_index}].requirements[{requirement_index}]",
+            )
+            domain = requirement["domain"]
+            if domain not in NATIVE_DOMAINS:
+                raise ValueError(f"unsupported native domain: {domain!r}")
+            canonical = {
+                "domain": domain,
+                "scope_id": scope_id,
+                "region_ids": _id_list(requirement.get("region_ids", []), f"claims[{claim_index}].requirements[{requirement_index}].region_ids"),
+                "locus_ids": _id_list(requirement.get("locus_ids", []), f"claims[{claim_index}].requirements[{requirement_index}].locus_ids"),
+                "axis_ids": _id_list(requirement.get("axis_ids", []), f"claims[{claim_index}].requirements[{requirement_index}].axis_ids"),
+            }
+            fingerprint = json.dumps(canonical, sort_keys=True, separators=(",", ":"))
+            if fingerprint in canonical_requirements:
+                raise ValueError(f"claims[{claim_index}] contains a duplicate requirement")
+            canonical_requirements.add(fingerprint)
+            requirements.append(canonical)
+        requirements.sort(key=lambda item: json.dumps(item, sort_keys=True, separators=(",", ":")))
+        claims.append({
+            "claim_id": claim_id,
+            "claim_kind": claim["claim_kind"],
+            "scope_id": scope_id,
+            "requirements": requirements,
+        })
+    claims.sort(key=lambda item: item["claim_id"])
+    return ledger_id, reports, claims, total_requirements
+
+
+def _compatibility(left: Mapping[str, Any], right: Mapping[str, Any]) -> dict[str, Any]:
+    left_kind = left.get("model_kind", left.get("analysis_kind"))
+    right_kind = right.get("model_kind", right.get("analysis_kind"))
+    schemas = {left["schema_id"], right["schema_id"]}
+    codes: list[str] = []
+    reasons: list[str] = []
+    if left["scope_id"] == right["scope_id"]:
+        codes.append("scope_id_match_declared_unverified_not_authorization")
+        reasons.append("Matching scope_id is only a declared label match; it does not authenticate a link or authorize pooling.")
+    else:
+        codes.append("scope_id_mismatch")
+        reasons.append("The declared scope IDs differ; neither source can satisfy the other scope's requirement.")
+    if left["schema_id"] == right["schema_id"]:
+        codes.append("same_schema_does_not_establish_identity_or_comparability")
+        reasons.append("Same-schema reports remain separate declarations; identical schema or IDs do not compose their states or evidence.")
+    else:
+        codes.extend(("cross_schema_numeric_values_are_distinct_semantics_not_conflicts", "no_parameter_transfer_or_numerical_pooling"))
+        reasons.append("Cross-schema numeric endpoints have distinct native semantics and are not biological conflicts or poolable measurements.")
+    if CLONAL_SCHEMA in schemas and SPATIAL_SCHEMA in schemas:
+        codes.extend(("clonal_fixed_population_vs_spatial_global_masses", "regional_vs_global_vaf", "surveillance_vs_clone_threshold_or_assay_sensitivity"))
+        reasons.append("Fixed-population clonal fractions, spatial normalized global masses, regional/global VAF, surveillance, and clone thresholds are distinct.")
+    if PIGMENTATION_SCHEMA in schemas and schemas & {CLONAL_SCHEMA, SPATIAL_SCHEMA}:
+        codes.extend(("bulk_af_vs_direct_cell_fractions", "regional_vs_global_vaf", "surveillance_vs_assay_sensitivity_or_pigment_coverage", "uv_input_vs_damage_or_cancer"))
+        reasons.append("Bulk AF, direct cell fractions, regional/global VAF, surveillance, pigment coverage, and UV input are not interchangeable.")
+    if PIGMENTATION_SCHEMA in schemas:
+        codes.extend(("pigment_pools_vs_appearance_or_function", "uv_input_vs_damage_or_cancer", "skin_vs_iris_transfer_not_authorized"))
+        reasons.append("Pigment pools are not appearance/function, UV input is not damage/cancer, and skin evidence does not transfer to iris.")
+    if CALIBRATION_SCHEMA in schemas and schemas & {CLONAL_SCHEMA, SPATIAL_SCHEMA, EPIGENETIC_SCHEMA}:
+        codes.append("effective_fitted_parameters_vs_simulator_parameters")
+        reasons.append("Effective fitted single-segment parameters cannot be inserted as simulator intervention, drift, movement, or durability parameters.")
+    withdrawal_schemas = schemas & {EPIGENETIC_SCHEMA, CALIBRATION_SCHEMA, PIGMENTATION_SCHEMA}
+    if len(withdrawal_schemas) > 1 or (CALIBRATION_SCHEMA in schemas and schemas & {CLONAL_SCHEMA, SPATIAL_SCHEMA}):
+        codes.append("distinct_withdrawal_semantics_not_comparable")
+        reasons.append("Raw epigenetic state-shift retention, measured post-withdrawal functional durability, and raw pigment-pool persistence are three different semantics.")
+    if CALIBRATION_SCHEMA in schemas and PIGMENTATION_SCHEMA in schemas:
+        codes.append("measured_functional_durability_vs_cosmetic_pool_withdrawal")
+    if EPIGENETIC_SCHEMA in schemas and PIGMENTATION_SCHEMA in schemas:
+        codes.append("raw_epigenetic_withdrawal_vs_cosmetic_pool_withdrawal")
+    directions = [left["native_comparison_direction"], right["native_comparison_direction"]]
+    if directions[0] != directions[1]:
+        codes.append("native_comparison_direction_difference")
+        reasons.append("Native comparison directions differ; signs and baselines must not be aligned or averaged by this composer.")
+    return {
+        "compatibility_id": f"compatibility:{left['source_id']}:{right['source_id']}",
+        "source_ids": [left["source_id"], right["source_id"]],
+        "source_refs": [_source_ref(left, "/schema_id"), _source_ref(right, "/schema_id")],
+        "schema_ids": [left["schema_id"], right["schema_id"]],
+        "model_or_analysis_kinds": [left_kind, right_kind],
+        "scope_ids": [left["scope_id"], right["scope_id"]],
+        "scope_ids_match": left["scope_id"] == right["scope_id"],
+        "native_comparison_directions": directions,
+        "status": "incompatible_for_numerical_composition",
+        "numerical_pooling_authorized": False,
+        "parameter_transfer_authorized": False,
+        "biological_state_coupling_performed": False,
+        "incompatibility_codes": sorted(set(codes)),
+        "reasons": sorted(set(reasons)),
+    }
+
+
+def _id_gap_strings(requirement: Mapping[str, Any], missing: Mapping[str, list[str]]) -> list[str]:
+    labels = {"region_ids": "region_id", "locus_ids": "locus_id", "axis_ids": "axis_id"}
+    return sorted(
+        f"{labels[kind]}:{identifier}"
+        for kind in labels
+        for identifier in missing[kind]
+        if identifier in requirement[kind]
+    )
+
+
+def _coverage_for_requirement(claim: Mapping[str, Any], requirement: Mapping[str, Any], requirement_id: str, sources: list[dict[str, Any]]) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    domain_matches = []
+    for source in sources:
+        for domain in source["native_domains"]:
+            if domain["domain"] == requirement["domain"]:
+                domain_matches.append((source, domain))
+    candidates = [item for item in domain_matches if item[0]["scope_id"] == requirement["scope_id"]]
+    mismatches = [item for item in domain_matches if item[0]["scope_id"] != requirement["scope_id"]]
+    missing = {}
+    for kind in ("region_ids", "locus_ids", "axis_ids"):
+        available = set().union(*(set(domain["identifier_inventory"][kind]) for _, domain in candidates)) if candidates else set()
+        missing[kind] = sorted(set(requirement[kind]) - available)
+    gap_ids = _id_gap_strings(requirement, missing)
+    refs = [_domain_ref(source, domain) for source, domain in candidates]
+    declarations = [_native_declaration(source, domain) for source, domain in candidates]
+    refs.sort(key=lambda item: item["source_id"])
+    declarations.sort(key=lambda item: item["source_ref"]["source_id"])
+    native_statuses = sorted({domain["evidence_status"] for _, domain in candidates})
+    blocking_codes: list[str] = []
+    blocking_reasons: list[str] = []
+    conflict = None
+    if not candidates:
+        if mismatches:
+            status = "blocked_scope_mismatch"
+            native_status = "scope_mismatch"
+            refs = [_domain_ref(source, domain) for source, domain in mismatches]
+            refs.sort(key=lambda item: item["source_id"])
+            declarations = [_native_declaration(source, domain) for source, domain in mismatches]
+            declarations.sort(key=lambda item: item["source_ref"]["source_id"])
+            native_statuses = sorted({domain["evidence_status"] for _, domain in mismatches})
+            blocking_codes.append("scope_mismatch")
+            blocking_reasons.append("The required native domain exists only under different declared scope IDs; scope labels are not interchangeable.")
+            conflict = {
+                "conflict_id": f"conflict:{claim['claim_id']}:{requirement_id}:scope_mismatch",
+                "claim_id": claim["claim_id"],
+                "requirement_id": requirement_id,
+                "kind": "scope_mismatch",
+                "domain": requirement["domain"],
+                "scope_id": requirement["scope_id"],
+                "source_refs": refs,
+                "native_declarations": declarations,
+                "blocking_reason": blocking_reasons[0],
+            }
+        else:
+            status = "blocked_missing"
+            native_status = "missing"
+            blocking_codes.append("required_domain_missing")
+            blocking_reasons.append("No byte-pinned source supplies this native domain under the exact required scope ID.")
+    elif len(candidates) > 1:
+        signatures = {
+            (
+                domain["evidence_status"],
+                domain["native_gate"] is not None and domain["native_gate"]["gate_passed"],
+                tuple(domain["native_statuses"]),
+            )
+            for _, domain in candidates
+        }
+        contradictory = len(signatures) > 1
+        status = "blocked_contradictory" if contradictory else "blocked_ambiguous"
+        native_status = "conflicting_native_statuses" if contradictory else "ambiguous_duplicate_native_status"
+        kind = "unresolved_evidence_status_conflict" if contradictory else "ambiguous_duplicate_source_coverage"
+        blocking_codes.append(kind)
+        blocking_reasons.append(
+            "Multiple same-scope sources declare different native evidence statuses or gate booleans; the conflict is unresolved and no winner is selected."
+            if contradictory
+            else "Multiple same-scope sources supply the required domain with indistinguishable native status; duplicate coverage is ambiguous and blocks."
+        )
+        conflict = {
+            "conflict_id": f"conflict:{claim['claim_id']}:{requirement_id}:{kind}",
+            "claim_id": claim["claim_id"],
+            "requirement_id": requirement_id,
+            "kind": kind,
+            "domain": requirement["domain"],
+            "scope_id": requirement["scope_id"],
+            "source_refs": refs,
+            "native_declarations": declarations,
+            "blocking_reason": blocking_reasons[0],
+        }
+    else:
+        source, domain = candidates[0]
+        del source
+        native_status = domain["evidence_status"]
+        gate_passed = domain["native_gate"] is not None and domain["native_gate"]["gate_passed"]
+        relevant_id_statuses = [
+            item
+            for kind in ("region_ids", "locus_ids", "axis_ids")
+            for item in domain["native_identifier_statuses"]
+            if item["id_kind"] == kind[:-1] and item["id"] in requirement[kind]
+        ]
+        if gap_ids:
+            status = "blocked_missing"
+            blocking_codes.append("requested_identifier_gap")
+            blocking_reasons.append("One or more exact requested region/locus/axis IDs are missing or unknown; missing IDs are gaps, not zero.")
+        elif any(item["status"] == "unevaluable" for item in relevant_id_statuses):
+            status = "blocked_unevaluable"
+            blocking_codes.append("native_identifier_unevaluable")
+            blocking_reasons.append("A requested native identifier is explicitly unevaluable; it is not measured-complete evidence.")
+        elif native_status == "present_model_only":
+            status = "blocked_synthetic"
+            blocking_codes.append("present_model_only")
+            blocking_reasons.append("The matching source is a model trajectory; present_model_only synthetic evidence cannot satisfy an empirical gate.")
+        elif native_status == "not_assessed":
+            status = "blocked_missing"
+            blocking_codes.append("native_not_assessed")
+            blocking_reasons.append("Native evidence is not_assessed; missing evidence is not a pass.")
+        elif native_status == "insufficient":
+            status = "blocked_insufficient"
+            blocking_codes.append("native_insufficient")
+            blocking_reasons.append("Native evidence is insufficient; present but weak evidence is not complete.")
+        elif native_status == "synthetic_only":
+            status = "blocked_synthetic"
+            blocking_codes.append("native_synthetic_only")
+            blocking_reasons.append("Native evidence is synthetic_only and cannot satisfy an empirical gate.")
+        elif native_status in MEASURED_COMPLETE_STATUSES and gate_passed:
+            status = "satisfied_measured_complete"
+        else:
+            status = "blocked_insufficient"
+            blocking_codes.append("native_gate_not_measured_complete")
+            blocking_reasons.append("The native measured-complete research status and native gate boolean are not both affirmative.")
+    coverage = {
+        "coverage_id": f"coverage:{claim['claim_id']}:{requirement_id}",
+        "claim_id": claim["claim_id"],
+        "requirement_id": requirement_id,
+        "requirement": copy.deepcopy(requirement),
+        "status": status,
+        "native_status": native_status,
+        "native_statuses": native_statuses,
+        "source_refs": refs,
+        "native_declarations": declarations,
+        "missing_region_ids": missing["region_ids"],
+        "missing_locus_ids": missing["locus_ids"],
+        "missing_axis_ids": missing["axis_ids"],
+        "gap_ids": gap_ids,
+        "blocking_codes": sorted(set(blocking_codes)),
+        "blocking_reasons": sorted(set(blocking_reasons)),
+        "conflict_ids": [] if conflict is None else [conflict["conflict_id"]],
+    }
+    return coverage, conflict
+
+
+def _nonclaim_records() -> list[dict[str, Any]]:
+    return [
+        {
+            "code": code,
+            "status": "not_established_by_supported_source_schemas",
+            "claim_supported": False,
+            "blocking_reasons": [NONCLAIMS[code]],
+        }
+        for code in sorted(NONCLAIMS)
+    ]
+
+
+def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[str, Any]], request_bytes: int, aggregate_report_bytes: int, total_requirements: int) -> dict[str, Any]:
+    sources = sorted(sources, key=lambda item: item["source_id"])
+    compatibilities = [
+        _compatibility(sources[left], sources[right])
+        for left in range(len(sources))
+        for right in range(left + 1, len(sources))
+    ]
+    compatibilities.sort(key=lambda item: item["compatibility_id"])
+    coverage_records: list[dict[str, Any]] = []
+    conflicts: list[dict[str, Any]] = []
+    claim_records: list[dict[str, Any]] = []
+    for claim in claims:
+        claim_coverage: list[dict[str, Any]] = []
+        claim_conflicts: list[dict[str, Any]] = []
+        involved_sources: set[str] = set()
+        for requirement_index, requirement in enumerate(claim["requirements"], start=1):
+            requirement_id = f"requirement_{requirement_index:04d}"
+            coverage, conflict = _coverage_for_requirement(claim, requirement, requirement_id, sources)
+            claim_coverage.append(coverage)
+            if conflict is not None:
+                claim_conflicts.append(conflict)
+            involved_sources.update(ref["source_id"] for ref in coverage["source_refs"])
+        relevant_compatibilities = [
+            item
+            for item in compatibilities
+            if len(set(item["source_ids"]) & involved_sources) == 2
+        ]
+        blocking_codes = sorted({
+            code
+            for coverage in claim_coverage
+            for code in coverage["blocking_codes"]
+        } | {
+            code
+            for compatibility in relevant_compatibilities
+            for code in compatibility["incompatibility_codes"]
+        })
+        blocking_reasons = sorted({
+            reason
+            for coverage in claim_coverage
+            for reason in coverage["blocking_reasons"]
+        } | {
+            reason
+            for compatibility in relevant_compatibilities
+            for reason in compatibility["reasons"]
+        })
+        all_complete = all(coverage["status"] == "satisfied_measured_complete" for coverage in claim_coverage)
+        if claim["claim_kind"] == "biological_or_clinical":
+            status = "blocked_biological_or_clinical_nonclaim"
+            supported = False
+            blocking_codes.extend(("biological_or_clinical_claim_not_supported_by_source_schemas", "complete_oncogenic_evidence_is_not_oncogenic_safety"))
+            blocking_reasons.extend((
+                "None of the supported source schemas supplies positive empirical biological or clinical support for this claim kind.",
+                "Even complete measured oncogenic evidence is evidence completeness only and cannot establish oncogenic safety.",
+            ))
+        elif all_complete and not claim_conflicts and not relevant_compatibilities:
+            status = "eligible_for_scoped_human_review"
+            supported = True
+            blocking_codes = []
+            blocking_reasons = []
+        else:
+            supported = False
+            statuses = {coverage["status"] for coverage in claim_coverage}
+            if claim_conflicts:
+                status = "blocked_contradictory" if any(item["kind"] == "unresolved_evidence_status_conflict" for item in claim_conflicts) else "blocked_ambiguous"
+                if any(item["kind"] == "scope_mismatch" for item in claim_conflicts):
+                    status = "blocked_scope_mismatch"
+            elif relevant_compatibilities:
+                status = "blocked_incompatible_models"
+            else:
+                status = min(statuses, key=lambda item: STATUS_PRECEDENCE[item])
+        claim_records.append({
+            "claim_id": claim["claim_id"],
+            "claim_kind": claim["claim_kind"],
+            "scope_id": claim["scope_id"],
+            "scope_provenance": "declared_unverified",
+            "status": status,
+            "claim_supported": supported,
+            "human_review_authorization": "eligible_for_scoped_human_review_only" if supported else "not_eligible",
+            "intervention_authorized": False,
+            "requirement_coverage_ids": [item["coverage_id"] for item in claim_coverage],
+            "conflict_ids": sorted(item["conflict_id"] for item in claim_conflicts),
+            "incompatibility_ids": sorted(item["compatibility_id"] for item in relevant_compatibilities),
+            "blocking_codes": sorted(set(blocking_codes)),
+            "blocking_reasons": sorted(set(blocking_reasons)),
+        })
+        coverage_records.extend(claim_coverage)
+        conflicts.extend(claim_conflicts)
+    coverage_records.sort(key=lambda item: item["coverage_id"])
+    conflicts.sort(key=lambda item: item["conflict_id"])
+    return {
+        "schema_id": SCHEMA_ID,
+        "ledger_id": ledger_id,
+        "composition": {
+            "read_only_evidence_juxtaposition": True,
+            "simulations_rerun": False,
+            "calibration_rerun": False,
+            "parameters_transferred": False,
+            "biological_states_coupled": False,
+            "numerical_metrics_pooled": False,
+            "conflicts_averaged_or_majority_voted": False,
+            "scope_links_authenticated": False,
+            "safety_or_readiness_score_computed": False,
+            "native_vocabularies_preserved": True,
+        },
+        "sources": sources,
+        "compatibilities": compatibilities,
+        "coverage": coverage_records,
+        "conflicts": conflicts,
+        "claims": claim_records,
+        "readiness": {
+            "confirmatory_biological_or_clinical_claim_allowed": False,
+            "clinical_ready": False,
+            "oncogenic_safety_established": False,
+            "human_efficacy_established": False,
+            "nonclaim_codes": sorted(NONCLAIMS),
+            "nonclaims": _nonclaim_records(),
+        },
+        "resource_usage": {
+            "request_bytes": {"used": request_bytes, "limit": MAX_REQUEST_BYTES},
+            "source_reports": {"used": len(sources), "limit": MAX_REPORTS},
+            "aggregate_source_bytes": {"used": aggregate_report_bytes, "limit": MAX_AGGREGATE_REPORT_BYTES},
+            "claims": {"used": len(claims), "limit": MAX_CLAIMS},
+            "requirements": {"used": total_requirements, "limit": MAX_TOTAL_REQUIREMENTS},
+            "coverage_records": {"used": len(coverage_records), "limit": MAX_TOTAL_REQUIREMENTS},
+            "source_pairs": {"used": len(compatibilities), "limit": MAX_SOURCE_PAIRS},
+            "serialized_output_bytes": {"limit": MAX_OUTPUT_BYTES, "checked_at_encoding": True},
+            "json_nesting": {"limit": MAX_JSON_NESTING, "checked_at_ingestion": True},
+        },
+        "limitations": list(LIMITATIONS),
+    }
+
+
+def compose_safety_evidence_ledger(request_path: str | Path) -> dict[str, Any]:
+    """Load one request and compose a deterministic report without side effects."""
+    resolved_request = Path(request_path).resolve(strict=True)
+    request_raw = _read_regular_bounded(resolved_request, MAX_REQUEST_BYTES, "cross-model safety ledger request")
+    request_document = _parse_json(request_raw, "cross-model safety ledger request")
+    ledger_id, report_entries, claims, total_requirements = _canonical_request(request_document)
+    request_root = resolved_request.parent
+    sources = []
+    aggregate_bytes = 0
+    for entry in report_entries:
+        raw, pin = _resolve_report(request_root, entry)
+        aggregate_bytes += len(raw)
+        report_document = _parse_json(raw, f"report {entry['source_id']}")
+        sources.append(_adapt_source(entry["source_id"], report_document, pin, entry["scope_id"]))
+    return _compose(
+        ledger_id,
+        sources,
+        claims,
+        len(request_raw),
+        aggregate_bytes,
+        total_requirements,
+    )
+
+
+def encode_safety_evidence_ledger(report: Mapping[str, Any]) -> bytes:
+    """Encode bounded deterministic sorted strict-finite JSON plus one newline."""
+    encoder = json.JSONEncoder(indent=2, sort_keys=True, allow_nan=False)
+    encoded = bytearray()
+    for chunk in encoder.iterencode(report):
+        chunk_bytes = chunk.encode("utf-8")
+        if len(encoded) + len(chunk_bytes) + 1 > MAX_OUTPUT_BYTES:
+            raise ValueError(f"cross-model safety ledger exceeds {MAX_OUTPUT_BYTES} serialized bytes")
+        encoded.extend(chunk_bytes)
+    encoded.extend(b"\n")
+    return bytes(encoded)
+
+
+def write_safety_evidence_ledger_exclusive(path: str | Path, encoded: bytes) -> None:
+    """Write through a same-directory temporary file and exclusive hard link."""
+    target = Path(path)
+    if target.exists():
+        raise ValueError(f"Output path already exists; cross-model safety ledgers are append-only: {target}")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    descriptor, temporary_name = tempfile.mkstemp(dir=target.parent, prefix=f".{target.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(descriptor, "wb") as handle:
+            handle.write(encoded)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.chmod(temporary_name, 0o644)
+        try:
+            os.link(temporary_name, target)
+        except FileExistsError as error:
+            raise ValueError(f"Output path already exists; cross-model safety ledgers are append-only: {target}") from error
+    finally:
+        Path(temporary_name).unlink(missing_ok=True)

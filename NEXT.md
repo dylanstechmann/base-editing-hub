@@ -884,3 +884,52 @@ pages, so they no longer rest on indirect public-map cross-checks.
   remains deterministic strict finite JSON below the serialized cap. No commit,
   push, tag, pinned-data change, legacy-module change, or `origin/main` change
   was made; the wave remains uncommitted.
+
+## 2026-12-16 wave 16: cross-model safety evidence ledger (agent-run)
+
+- Branch `wave/cross-model-safety-ledger-2026-12-16` started from clean commit
+  `2691686a14255034d393639b259a1d77e398de1a`. Added pure-standard-library
+  `src/baseevidence/cross_model_safety_ledger.py` and offline CLI-only
+  `basehub compose-safety-evidence-ledger --request <JSON> [--out <PATH>]`.
+  Input schema is `baseevidence-cross-model-safety-ledger-input/1`; output is
+  `baseevidence-cross-model-safety-ledger/1`. Existing simulator/calibrator
+  code, pinned evidence, replay behavior, sibling repositories, and `origin/main`
+  were not changed.
+- The read-only composer accepts exact versions of all five existing report
+  schemas, verifies per-report raw bytes/SHA-256 and request-directory/symlink
+  containment, rejects malformed native evidence/gates, inventories native
+  identifiers/scopes/claims, and emits bounded deterministic sorted strict JSON
+  with exclusive no-clobber output. It never invokes simulation/calibration,
+  couples states, transfers parameters, pools metrics or biological
+  denominators, averages conflicts, authenticates scope labels, or computes a
+  safety/readiness score.
+- Pairwise compatibilities retain clonal/spatial mass, regional/global VAF,
+  bulk-AF/direct-cell, surveillance/sensitivity/pigment-coverage,
+  effective-fit/simulator, three withdrawal, pigment/appearance/function,
+  UV/damage/cancer, and skin/iris boundaries. Conjunctive coverage records
+  retain exact region/locus/axis gaps and native statuses. Same-scope duplicate
+  evidence produces unresolved contradictory or ambiguous conflicts; no source
+  winner is selected. Research completeness can at most reach
+  `eligible_for_scoped_human_review`; biological/clinical claims always remain
+  unsupported, including complete measured-looking oncogenic evidence.
+- Added compact visibly synthetic byte-pinned artifacts and request under
+  `examples/cross_model_safety_ledger/`, schema/rules/nonclaims/resource bounds
+  in `docs/CROSS_MODEL_SAFETY_LEDGER.md`, CLI help and README command, additive
+  regenerative-medicine and iris application boundaries, and 24 focused tests
+  in `tests/test_cross_model_safety_ledger.py`. Declared measured-looking test
+  fixtures are explicitly TEST-ONLY, synthetic, and unverified.
+- Verification: 24 focused tests and 701 full-suite tests pass;
+  `uvx ruff check src tests` passes; `python3 -B scripts/verify_hub.py` passes
+  with 20 receipts, 13 modality records, two vectors, and
+  `web_bundle_status: ok`. Two real CLI demo outputs were byte-identical at
+  124,111 bytes with SHA-256
+  `f2516deae8adfe23257d8ad560ebc1fe4a30b5f6b38f900e814cace5b31c65eb`;
+  stdout matched the files, strict-finite JSON parsed, the existing-output
+  retry exited 2 without clobbering, and every source digest was unchanged.
+- The synthetic demo has five sources, ten pairwise incompatibilities, 13
+  coverage records, no conflicts, 22 machine-readable nonclaims, synthetic and
+  missing coverage, a research claim blocked by incompatible models, and a
+  biological/clinical claim blocked by the native nonclaim boundary. All
+  readiness flags and intervention authorization remain false. No tag, push,
+  checkpoint manifest, release, pinned-data change, or `origin/main` change was
+  made.

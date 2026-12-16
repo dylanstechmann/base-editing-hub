@@ -1,0 +1,494 @@
+{
+  "biological_and_clinical_claim_gates": {
+    "clinical_readiness": {
+      "blocking_reasons": [
+        "The research-only simulator provides no delivery, toxicity, clinical protocol, or human readiness assessment."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_simulator"
+    },
+    "genotype_to_signaling_coupling": {
+      "blocking_reasons": [
+        "Static edit/genotype fractions do not determine signaling; only independent explicit intervention windows change signaling."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_simulator"
+    },
+    "human_cosmetic_efficacy": {
+      "blocking_reasons": [
+        "No living-person cosmetic intervention, appearance endpoint, or efficacy denominator is modeled."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_simulator"
+    },
+    "malignant_conversion_melanoma_and_clinical_risk": {
+      "blocking_reasons": [
+        "No malignant conversion, melanoma, cancer incidence, cancer multiplier, or individual clinical risk is computed."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_simulator"
+    },
+    "oncogenic_safety": {
+      "blocking_reasons": [
+        "Neither low/high pigment, low signaling, absent detected off-targets, withdrawal, nor pool persistence can establish oncogenic safety without independent complete outcome evidence."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_simulator"
+    },
+    "post_withdrawal_cosmetic_durability": {
+      "blocking_reasons": [
+        "Raw post-withdrawal pool persistence is not washout-validated cosmetic durability or a durable appearance benefit."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_simulator"
+    },
+    "sequence_edit_expression_melanogenesis_appearance_coupling": {
+      "blocking_reasons": [
+        "The sequence edit -> expression -> melanogenesis -> appearance chain is unassessed without separate measured evidence."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_simulator"
+    },
+    "shade_tan_onset_and_fading_time_calibration": {
+      "blocking_reasons": [
+        "Normalized pool trajectories are not calibrated shade, tan onset, fading time, or visible-color trajectories."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_simulator"
+    },
+    "spatial_uniformity": {
+      "blocking_reasons": [
+        "Regional ranges and retained trajectories do not establish spatial uniformity or whole-skin coverage."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_simulator"
+    },
+    "spf_and_photoprotection": {
+      "blocking_reasons": [
+        "No SPF, photoprotection, DNA-photoproduct shielding, or photoprotective efficacy is computed."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_simulator"
+    },
+    "uv_to_cpd_and_mutation": {
+      "blocking_reasons": [
+        "The UV scalar drives only declared signaling arithmetic; it does not model CPDs, other DNA lesions, or mutation acquisition."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_simulator"
+    }
+  },
+  "comparison_basis": "Only equivalent validated static region definitions receive numeric baseline-minus-scenario deltas; altered initial states, regional parameters, static genotype/coverage, or region IDs yield incompatible_region_definitions and null deltas. UV and intervention windows may differ by design.",
+  "computed_cancer_risk_multiplier": null,
+  "evidence_gates": {
+    "editing_spatial_coverage_evidence": {
+      "blocking_reasons": [
+        "Scenario provenance is synthetic; model output cannot pass an empirical evidence gate.",
+        "editing and spatial coverage evidence provenance is synthetic, not an independent measured record.",
+        "editing and spatial coverage evidence is not_assessed; missing evidence is not a pass.",
+        "Editing/spatial evidence does not cover every declared region exactly.",
+        "Editing evidence does not cover every declared locus exactly.",
+        "Direct region/locus cell-fraction measurement is incomplete.",
+        "Spatial area/cell coverage measurement is incomplete.",
+        "Bulk allele fractions have no validated conversion to direct cell fractions.",
+        "Editing/spatial evidence lacks a declared matched comparator."
+      ],
+      "evidence_status": "not_assessed",
+      "gate_passed_for_research_evidence": false,
+      "source_provenance": {
+        "record_kind": "synthetic",
+        "source_description": "Synthetic missing evidence only."
+      }
+    },
+    "exposure_phenotype_measurement_evidence": {
+      "blocking_reasons": [
+        "Scenario provenance is synthetic; model output cannot pass an empirical evidence gate.",
+        "exposure and phenotype measurement evidence provenance is synthetic, not an independent measured record.",
+        "exposure and phenotype measurement evidence is not_assessed; missing evidence is not a pass.",
+        "Exposure/phenotype evidence does not cover every declared region exactly.",
+        "Wavelength-resolved UV dose, schedule, area, and duration are incomplete.",
+        "Direct signaling measurement is incomplete.",
+        "Separate old/new pigment measurement is incomplete.",
+        "Independent appearance measurement is incomplete.",
+        "Exposure/phenotype evidence lacks a declared matched comparator.",
+        "Exposure/phenotype evidence lacks positive follow-up.",
+        "Exposure/phenotype evidence lacks positive initial and final denominators."
+      ],
+      "evidence_status": "not_assessed",
+      "gate_passed_for_research_evidence": false,
+      "source_provenance": {
+        "record_kind": "synthetic",
+        "source_description": "Synthetic missing evidence only."
+      }
+    },
+    "oncogenic_outcome_evidence": {
+      "blocking_reasons": [
+        "Scenario provenance is synthetic; model output cannot pass an empirical evidence gate.",
+        "oncogenic outcome evidence provenance is synthetic, not an independent measured record.",
+        "oncogenic outcome evidence is not_assessed; missing evidence is not a pass.",
+        "Complete oncogenic outcome evidence requires animals with full cohort accounting, not cell-only or unassessed evidence.",
+        "Oncogenic evidence lacks at least two independent biological units.",
+        "Oncogenic evidence lacks a positive UV exposure duration.",
+        "Oncogenic evidence lacks positive outcome follow-up.",
+        "Oncogenic evidence lacks wavelength-resolved UV dose, schedule, exposed area, and duration accounting.",
+        "Oncogenic evidence lacks blinded site-specific pathology.",
+        "Oncogenic evidence lacks positive initial and final assessed denominators.",
+        "Oncogenic initial positive count is null or exceeds its denominator.",
+        "Oncogenic final positive count is null or exceeds its denominator.",
+        "Animal enrolled, dosed, surviving, early-death, necropsied, and excluded accounting is incomplete.",
+        "Oncogenic evidence lacks declared matched controls."
+      ],
+      "evidence_status": "not_assessed",
+      "gate_passed_for_research_evidence": false,
+      "source_provenance": {
+        "record_kind": "synthetic",
+        "source_description": "Synthetic missing evidence only."
+      }
+    }
+  },
+  "evidence_ledger": {
+    "editing_spatial_coverage": {
+      "bulk_to_cell_conversion_validated": false,
+      "covered_locus_ids": [],
+      "covered_region_ids": [],
+      "direct_cell_fraction_measurement_complete": false,
+      "limitations": "No measured evidence.",
+      "matched_comparator_status": "not_assessed",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "Synthetic missing evidence only."
+      },
+      "spatial_area_cell_coverage_complete": false,
+      "status": "not_assessed"
+    },
+    "exposure_phenotype_measurement": {
+      "appearance_measurement_complete": false,
+      "covered_region_ids": [],
+      "final_denominator": null,
+      "follow_up_duration_time_units": null,
+      "initial_denominator": null,
+      "limitations": "No measured evidence.",
+      "matched_comparator_status": "not_assessed",
+      "old_new_pigment_measurement_complete": false,
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "Synthetic missing evidence only."
+      },
+      "signaling_measurement_complete": false,
+      "status": "not_assessed",
+      "wavelength_resolved_uv_dose_schedule_area_duration_complete": false
+    },
+    "oncogenic_outcomes": {
+      "animal_accounting": {
+        "dosed": null,
+        "early_deaths": null,
+        "enrolled": null,
+        "excluded": null,
+        "necropsied": null,
+        "surviving": null
+      },
+      "blinded_site_specific_pathology": false,
+      "final_denominator": null,
+      "final_positive_count": null,
+      "follow_up_duration_time_units": null,
+      "independent_biological_unit_count": null,
+      "initial_denominator": null,
+      "initial_positive_count": null,
+      "limitations": "No measured evidence or animal accounting.",
+      "matched_control_status": "not_assessed",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "Synthetic missing evidence only."
+      },
+      "status": "not_assessed",
+      "unit_kind": "not_assessed",
+      "uv_exposure_duration_time_units": null,
+      "wavelength_resolved_uv_dose_schedule_area_duration_complete": false
+    },
+    "required_locus_ids_for_coverage": [
+      "SYNTHETIC-locus"
+    ],
+    "required_region_ids_for_coverage": [
+      "SYNTHETIC-region"
+    ]
+  },
+  "in_silico_only": true,
+  "inputs": {
+    "horizon_time_units": 1.0,
+    "provenance": {
+      "record_kind": "synthetic",
+      "source_description": "VISIBLY SYNTHETIC unverified pigmentation fixture; no measured record."
+    },
+    "step_count": 1,
+    "step_time_units": 1.0,
+    "time_unit": "synthetic_time_unit",
+    "uv_input_unit": "synthetic_uv_input_unit"
+  },
+  "limitations": [
+    "Regional normalized scenario arithmetic only: signaling and old/new pigment values are abstract indices, not shade, color, physical pigment concentration, or an appearance score.",
+    "pool_index_sum is an arithmetic sum of two normalized indices in [0,2], not a fraction, shade, visible-color estimate, or validated optical response.",
+    "Old pigment clears independently of signaling and new production; new production cannot instantly erase the old pool.",
+    "Within each integration interval, new production uses the exact mean signaling for that interval as a declared constant driver. This is a bounded constant-segment coupling, not a continuously coupled time-varying ODE solution.",
+    "UV input is a declared arbitrary/synthetic exposure scalar with exact input AUC only; it is not wavelength-resolved dosimetry, DNA damage, cyclobutane pyrimidine dimers, mutation, malignant conversion, melanoma, or cancer probability.",
+    "Static intended-clean, bystander, off-target, and pre-existing-clone direct cell fractions are independent marginal metadata and are not summed as mutually exclusive categories; bulk allele fractions remain separate and are never converted to cell fractions.",
+    "Static genotype/edit coverage has no automatic edge to signaling or pigment. Any signaling response is an independent explicit hypothetical intervention parameter.",
+    "Sequence edit -> expression -> melanogenesis -> appearance coupling is unassessed without separate measured evidence; the simulator supplies no such coupling.",
+    "Eumelanin and pheomelanin subtypes are not modeled or validated; the two pools are old and new normalized labels, not chemical subtypes.",
+    "Regional trajectories, ranges, and explicit missing/unevaluable coverage are retained without area-weighted or cell-weighted means; no spatial uniformity is inferred from a regional average or from mosaic arithmetic.",
+    "Post-withdrawal persistence of a normalized pool index is not measured compound washout, old-polymer fate, fading time, cosmetic durability, or a return-to-baseline demonstration.",
+    "No shade/tan-onset/fading-time calibration, SPF or photoprotection estimate, human cosmetic efficacy, clinical readiness, or computed cancer-risk multiplier is produced.",
+    "Synthetic/model output can never satisfy empirical editing/spatial, exposure/phenotype, or oncogenic-outcome evidence gates. Independent measured evidence is required and evidence completeness is not itself safety or efficacy.",
+    "Oncogenic safety requires independent full-cohort accounting, matched controls, wavelength-resolved UV exposure details, follow-up, blinded site-specific pathology, and positive initial/final denominators; low or high pool/signaling states and absent detected off-targets never establish safety."
+  ],
+  "model_kind": "regional_normalized_skin_pigmentation_state_dynamics_with_static_edit_metadata",
+  "new_production_coupling": "For each aligned interval, S_bar = exact_signaling_AUC / interval_duration; dN/dt = production*S_bar*(1-N) - clearance_new*N with S_bar held constant on that interval.",
+  "output_budget": {
+    "post_withdrawal_records": {
+      "limit": 20000,
+      "used": 0
+    },
+    "regional_samples": {
+      "limit": 50000,
+      "used": 2
+    },
+    "sampled_active_id_approximate_json_bytes": {
+      "delimiter_allowance_per_reference": 4,
+      "limit": 10000000,
+      "used": 0
+    },
+    "sampled_active_id_references": {
+      "limit": 100000,
+      "used": 0
+    },
+    "serialized_report_bytes": {
+      "checked_at_encoding": true,
+      "limit": 20000000
+    }
+  },
+  "readiness": {
+    "clinical_ready": false,
+    "genotype_to_signaling_coupling_established": false,
+    "human_cosmetic_efficacy_established": false,
+    "oncogenic_safety_established": false,
+    "post_withdrawal_cosmetic_durability_established": false,
+    "shade_or_fading_calibrated": false,
+    "spatial_uniformity_established": false,
+    "spf_or_photoprotection_established": false,
+    "uv_dna_damage_or_mutation_established": false
+  },
+  "research_only": true,
+  "scenario_comparisons": [],
+  "scenarios": [
+    {
+      "coverage_summary": {
+        "missing_area_region_ids": [
+          "SYNTHETIC-region"
+        ],
+        "missing_or_unevaluable_cell_coverage_region_ids": [
+          "SYNTHETIC-region"
+        ],
+        "regions": [
+          {
+            "area": null,
+            "cell_fraction": null,
+            "cell_fraction_status": "not_assessed",
+            "coverage_complete": false,
+            "notes": "Missing coverage remains null.",
+            "region_id": "SYNTHETIC-region"
+          }
+        ],
+        "spatial_uniformity_inferred": false,
+        "unknown_coverage_values_are_null_not_zero": true
+      },
+      "description": "VISIBLY SYNTHETIC unverified normalized skin-region fixture; not appearance or iris.",
+      "final_regional_states": {
+        "SYNTHETIC-region": {
+          "new_pigment_pool_index": 0.0,
+          "old_fraction": null,
+          "old_pigment_pool_index": 0.0,
+          "pool_index_sum": 0.0,
+          "signaling": 0.0
+        }
+      },
+      "id": "SYNTHETIC-pigmentation-region-only",
+      "post_withdrawal_records": [],
+      "regional_spread": {
+        "new_pigment_pool_index": {
+          "final_max": 0.0,
+          "final_min": 0.0,
+          "final_range": 0.0,
+          "first_sample_index_at_maximum_sample_range": 0,
+          "initial_max": 0.0,
+          "initial_min": 0.0,
+          "initial_range": 0.0,
+          "maximum_sample_range": 0.0,
+          "mean_or_area_weighted_average_computed": false
+        },
+        "old_pigment_pool_index": {
+          "final_max": 0.0,
+          "final_min": 0.0,
+          "final_range": 0.0,
+          "first_sample_index_at_maximum_sample_range": 0,
+          "initial_max": 0.0,
+          "initial_min": 0.0,
+          "initial_range": 0.0,
+          "maximum_sample_range": 0.0,
+          "mean_or_area_weighted_average_computed": false
+        },
+        "pool_index_sum": {
+          "final_max": 0.0,
+          "final_min": 0.0,
+          "final_range": 0.0,
+          "first_sample_index_at_maximum_sample_range": 0,
+          "initial_max": 0.0,
+          "initial_min": 0.0,
+          "initial_range": 0.0,
+          "maximum_sample_range": 0.0,
+          "mean_or_area_weighted_average_computed": false
+        },
+        "signaling": {
+          "final_max": 0.0,
+          "final_min": 0.0,
+          "final_range": 0.0,
+          "first_sample_index_at_maximum_sample_range": 0,
+          "initial_max": 0.0,
+          "initial_min": 0.0,
+          "initial_range": 0.0,
+          "maximum_sample_range": 0.0,
+          "mean_or_area_weighted_average_computed": false
+        }
+      },
+      "regional_summaries": {
+        "SYNTHETIC-region": {
+          "final_old_fraction": null,
+          "new_pigment_pool_index": {
+            "final_value": 0.0,
+            "initial_value": 0.0,
+            "integrated_auc": 0.0,
+            "max_value": 0.0,
+            "min_value": 0.0,
+            "raw_final_minus_initial": 0.0,
+            "time_averaged_value": 0.0
+          },
+          "old_pigment_pool_index": {
+            "final_value": 0.0,
+            "initial_value": 0.0,
+            "integrated_auc": 0.0,
+            "max_value": 0.0,
+            "min_value": 0.0,
+            "raw_final_minus_initial": 0.0,
+            "time_averaged_value": 0.0
+          },
+          "pool_index_sum": {
+            "final_value": 0.0,
+            "initial_value": 0.0,
+            "integrated_auc": 0.0,
+            "max_value": 0.0,
+            "min_value": 0.0,
+            "raw_final_minus_initial": 0.0,
+            "time_averaged_value": 0.0
+          },
+          "signaling": {
+            "final_value": 0.0,
+            "initial_value": 0.0,
+            "integrated_auc": 0.0,
+            "max_value": 0.0,
+            "min_value": 0.0,
+            "raw_final_minus_initial": 0.0,
+            "time_averaged_value": 0.0
+          },
+          "uv_input": {
+            "integrated_uv_input_auc": 0.0,
+            "time_averaged_uv_input_rate": 0.0
+          }
+        }
+      },
+      "regional_trajectories": {
+        "SYNTHETIC-region": [
+          {
+            "active_signaling_intervention_window_ids": [],
+            "active_uv_window_ids": [],
+            "cumulative_new_pigment_pool_index_auc": 0.0,
+            "cumulative_old_pigment_pool_index_auc": 0.0,
+            "cumulative_pool_index_sum_auc": 0.0,
+            "cumulative_signaling_auc": 0.0,
+            "cumulative_uv_input_auc": 0.0,
+            "new_pigment_pool_index": 0.0,
+            "old_fraction": null,
+            "old_pigment_pool_index": 0.0,
+            "pool_index_sum": 0.0,
+            "signaling": 0.0,
+            "time_time_units": 0.0
+          },
+          {
+            "active_signaling_intervention_window_ids": [],
+            "active_uv_window_ids": [],
+            "cumulative_new_pigment_pool_index_auc": 0.0,
+            "cumulative_old_pigment_pool_index_auc": 0.0,
+            "cumulative_pool_index_sum_auc": 0.0,
+            "cumulative_signaling_auc": 0.0,
+            "cumulative_uv_input_auc": 0.0,
+            "new_pigment_pool_index": 0.0,
+            "old_fraction": null,
+            "old_pigment_pool_index": 0.0,
+            "pool_index_sum": 0.0,
+            "signaling": 0.0,
+            "time_time_units": 1.0
+          }
+        ]
+      },
+      "regions": [
+        {
+          "baseline_return_rate_per_time_unit": 0.0,
+          "clearance_new_per_time_unit": 0.0,
+          "clearance_old_per_time_unit": 0.0,
+          "description": "Synthetic region label only.",
+          "id": "SYNTHETIC-region",
+          "initial_new_pigment_pool_index": 0.0,
+          "initial_old_pigment_pool_index": 0.0,
+          "initial_signaling": 0.0,
+          "new_production_rate_per_time_unit": 0.0,
+          "signaling_intervention_windows": [],
+          "spatial_coverage": {
+            "area": null,
+            "cell_fraction": null,
+            "cell_fraction_status": "not_assessed",
+            "notes": "Missing coverage remains null."
+          },
+          "static_edit_coverage": [
+            {
+              "bulk_allele_fraction_semantics": "separate_bulk_measurements_not_convertible_to_direct_cell_fractions",
+              "bulk_intended_allele_fraction": null,
+              "bulk_off_target_allele_fraction": null,
+              "bystander_cell_fraction": null,
+              "cell_fraction_semantics": "independent_marginal_direct_cell_fractions_not_mutually_exclusive_not_bulk_allele_fractions",
+              "evaluation_status": "not_assessed",
+              "intended_clean_cell_fraction": null,
+              "locus_id": "SYNTHETIC-locus",
+              "notes": "Synthetic missing coverage; null is not zero.",
+              "off_target_cell_fraction": null,
+              "pre_existing_clone_cell_fraction": null
+            }
+          ],
+          "static_genotype_to_signaling_coupling": "none_independent_hypothetical_interventions_only",
+          "uv_windows": []
+        }
+      ],
+      "sample_times_time_units": [
+        0.0,
+        1.0
+      ]
+    }
+  ],
+  "schema_id": "baseevidence-pigmentation-dynamics-simulation/1",
+  "sequence_edit_expression_melanogenesis_appearance_coupling": "unassessed_without_separate_measured_evidence",
+  "state_units": {
+    "new_pigment_pool_index": "normalized_new_pool_index_[0,1]_not_concentration_or_appearance",
+    "old_fraction": "old_pool_index_divided_by_old_plus_new_null_when_denominator_zero",
+    "old_pigment_pool_index": "normalized_old_pool_index_[0,1]_not_concentration_or_appearance",
+    "pigment_subtype_model": "not_modeled_eumelanin_and_pheomelanin_are_not_validated_pool_labels",
+    "pool_index_sum": "arithmetic_index_sum_[0,2]_not_fraction_or_shade",
+    "signaling": "normalized_index_[0,1]"
+  },
+  "static_genotype_semantics": "Static direct cell fractions and separate bulk allele fractions have no automatic signaling or pigment edge; independent hypothetical intervention parameters are required for any response."
+}

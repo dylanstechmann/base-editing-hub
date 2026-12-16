@@ -1,0 +1,349 @@
+# Cross-model safety evidence ledger
+
+## Scope and non-claims
+
+`compose-safety-evidence-ledger` is a **pure-standard-library, deterministic,
+offline, CLI-only, read-only composer** for reports that already exist. It
+pins exact report bytes, inventories native identifiers and evidence/gate
+vocabularies, and places those declarations next to one another for audit.
+It never runs a simulator or calibrator and never creates biological evidence.
+
+The composer does **not** couple biological states, transfer parameters, pool
+numerical metrics, average conflicts, convert units, select a preferred source,
+or compute a safety/readiness score. Scope labels and measured-looking
+provenance remain declared and unverified. Model trajectories remain
+`present_model_only` synthetic evidence and cannot satisfy empirical gates.
+
+Input schema: `baseevidence-cross-model-safety-ledger-input/1`.
+Output schema: `baseevidence-cross-model-safety-ledger/1`.
+
+## Offline command and committed synthetic example
+
+`examples/cross_model_safety_ledger/` contains five small, visibly synthetic
+report artifacts and a byte/hash-pinned `request.json`. Their IDs,
+descriptions, and provenance say `SYNTHETIC`; none is an observational or
+biological record. Tests that use **declared measured-looking** fixtures mark
+them `TEST-ONLY`, synthetic, and unverified. A `measured` string in any fixture
+or report is not authentication by this composer.
+
+```sh
+# Print deterministic strict-finite JSON without writing a file.
+basehub compose-safety-evidence-ledger \
+  --request examples/cross_model_safety_ledger/request.json
+
+# Also write a new report. An existing path is never overwritten.
+basehub compose-safety-evidence-ledger \
+  --request examples/cross_model_safety_ledger/request.json \
+  --out artifacts/cross-model-safety-ledger.json
+```
+
+The command prints the same JSON to stdout with or without `--out`. It performs
+no network access, credential access, browser action, simulation, or
+calibration. All request and source validation finishes before `--out` is
+created. Output is sorted-key, strict-finite, bounded UTF-8 JSON with a trailing
+newline. The writer uses a same-directory temporary file, flush/fsync, and an
+exclusive hard link, so an existing output—including a racing creation—is never
+clobbered. Ingestion or validation errors use the normal CLI exit-2 path and do
+not create the requested output.
+
+## Input schema
+
+The root object has exactly four fields:
+
+| Field | Rule |
+| --- | --- |
+| `schema_id` | Exactly `baseevidence-cross-model-safety-ledger-input/1`. Unknown versions fail closed. |
+| `ledger_id` | Unique caller label for this composition. |
+| `reports` | Nonempty bounded array of byte-pinned source declarations. |
+| `claims` | Nonempty bounded array of conjunctive claim requests. |
+
+Each report declaration has exactly:
+
+- a unique `source_id`;
+- `path`, resolved relative to the resolved request file's directory;
+- expected raw byte count `bytes`;
+- 64-character lowercase `sha256`; and
+- a declared, unverified `scope_id`.
+
+The resolved target must remain below the request directory, including every
+symlink resolution. Absolute paths, `..` escapes, and symlinks that resolve
+outside are refused. Directories, FIFOs, devices, sockets, and other special
+files are not reports. The reader uses bounded chunks and verifies both exact
+raw byte count and SHA-256. Whitespace-only changes therefore change the pin
+and must be explicitly repinned; semantic JSON equality is not byte equality.
+Output retains only the byte count/digest and caller IDs, never the source's
+absolute path.
+
+Each claim has exactly:
+
+- a unique `claim_id`;
+- `claim_kind`, either `research_evidence_completeness` or
+  `biological_or_clinical`;
+- a declared, unverified `scope_id`; and
+- a nonempty bounded `requirements` array.
+
+A requirement contains a native `domain` and may contain exact unique
+`region_ids`, `locus_ids`, and `axis_ids`. It has no scope field: every
+requirement inherits the enclosing claim's exact `scope_id`. Empty or omitted
+ID arrays impose no additional ID restriction. Expressions, unit conversions,
+arbitrary mapping keys, and caller-defined evidence mappings are not accepted.
+
+The accepted native domains are:
+
+- `clonal_dynamics.model_output`;
+- `spatial_clonal_dynamics.model_output`;
+- `epigenetic_dynamics.model_output`;
+- `epigenetic_calibration.chromatin_longitudinal`;
+- `epigenetic_calibration.lineage_identity`;
+- `epigenetic_calibration.oncogenic_safety`;
+- `epigenetic_calibration.tissue_function`;
+- `epigenetic_calibration.post_withdrawal_durability`;
+- `pigmentation_dynamics.editing_spatial_coverage`;
+- `pigmentation_dynamics.exposure_phenotype_measurement`; and
+- `pigmentation_dynamics.oncogenic_outcomes`.
+
+### Exact supported report versions
+
+Only these source schemas are accepted, with a secondary exact
+`model_kind`/`analysis_kind` check:
+
+- `baseevidence-clonal-dynamics-simulation/1`;
+- `baseevidence-spatial-clonal-simulation/1`;
+- `baseevidence-epigenetic-dynamics-simulation/1`;
+- `baseevidence-epigenetic-calibration/1`; and
+- `baseevidence-pigmentation-dynamics-simulation/1`.
+
+Unknown versions do not degrade into approximate adapters. Consumed native
+IDs, scope inventories, evidence statuses, provenance kinds, gate booleans,
+claim gates, and readiness fields are validated. Calibration and pigmentation
+native ledgers are structurally revalidated and their native gate snapshots
+must agree with the native rules for those already-emitted ledgers. This is
+validation, not refitting or simulation. A forged gate boolean, inconsistent
+status, malformed native claim gate, or non-native readiness value fails the
+whole composition rather than becoming coverage.
+
+All JSON inputs must be UTF-8 with unique object keys and finite numbers.
+NaN, Infinity, non-JSON values, invalid UTF-8, non-object reports, and excessive
+nesting fail closed. Missing or unknown evidence is never converted to zero.
+
+## Output inventory and byte pins
+
+`sources[]` is sorted by `source_id`. Each entry contains:
+
+- exact schema and native model/analysis kind;
+- raw `bytes` and `sha256`;
+- `scope_id`, `scope_provenance: declared_unverified`, and
+  `scope_authenticated: false`;
+- native scenario, clone, region, locus, axis, and series identifier inventories
+  as applicable;
+- native comparison direction and semantic snapshots;
+- native domain inventories with JSON Pointers, covered-ID inventories,
+  native evidence snapshots, native gate snapshots, and native gate booleans;
+- native claim gates/readiness where those schemas carry them; and
+- native limitations.
+
+Coverage and conflict references contain `source_id`, raw `sha256`, and a JSON
+Pointer into that exact report. These refs provide an audit trail without
+publishing a filesystem path or claiming that a pointer authenticates biology.
+
+`composition` explicitly records read-only juxtaposition,
+`simulations_rerun: false`, `calibration_rerun: false`,
+`parameters_transferred: false`, `biological_states_coupled: false`,
+`numerical_metrics_pooled: false`, `scope_links_authenticated: false`, no
+conflict averaging/majority vote, and no safety/readiness score.
+
+## Pairwise compatibility is not numerical comparison
+
+`compatibilities[]` contains every unordered source pair in deterministic
+order. Each record retains both source refs, schemas, model/analysis kinds,
+scope IDs, native comparison directions, and explicit incompatibility codes.
+`numerical_pooling_authorized` and `parameter_transfer_authorized` are always
+false. Same labels, normalized unit strings, time-unit strings, IDs, or matching
+`scope_id` do not change this. Same-schema duplication also does not establish
+identity or comparability.
+
+Cross-schema numeric values are **different semantics, not conflicts**. The
+composer does not subtract them, rank them, compare effect directions, average
+them, or select the newest/largest/most favorable report. It explicitly retains
+these boundaries where relevant:
+
+- fixed-population clonal fractions versus spatial normalized global masses;
+- regional versus global VAF;
+- bulk allele fractions versus direct cell fractions;
+- surveillance coverage versus clone thresholds, assay sensitivity, or pigment
+  coverage;
+- effective single-segment fitted parameters versus simulator parameters;
+- raw epigenetic state-shift withdrawal, measured post-withdrawal functional
+  durability, and raw pigment-pool withdrawal as three different semantics;
+- pigment pool indices versus appearance or tissue function;
+- UV input versus DNA damage, mutation, melanoma, or cancer; and
+- skin-region evidence versus iris-stromal transfer.
+
+Clonal and spatial comparisons are natively scenario-minus-first-baseline;
+pigmentation is first-baseline-minus-scenario; calibration has per-series
+effective fits rather than scenario deltas. Direction differences are
+reported, never sign-normalized.
+
+## Coverage rules
+
+`coverage[]` contains one record per canonically sorted claim requirement.
+Requirements and claims are sorted by caller IDs and exact content, so input
+array order does not affect output bytes. Every record includes:
+
+- the exact requirement and same-scope source refs;
+- native evidence statuses and native gate declarations;
+- exact missing `region_ids`, `locus_ids`, and `axis_ids` sets plus prefixed
+  `gap_ids`;
+- deterministic `blocking_codes` and human-readable blocking reasons; and
+- any associated conflict IDs.
+
+A requirement matches only a source with the same native domain and exact
+`scope_id`. A domain found only under another scope yields
+`blocked_scope_mismatch`, not coverage. No matching domain yields
+`blocked_missing`. Missing requested IDs remain explicit gaps even when the
+rest of the native gate is complete.
+
+Model domains yield `blocked_synthetic` with `present_model_only`. Native
+`not_assessed` maps to missing evidence, `insufficient` remains insufficient,
+`unevaluable` remains unevaluable, and `synthetic_only` remains synthetic.
+Measured-complete research vocabulary is never normalized to “safe.”
+
+A single source can satisfy a requirement only when its native evidence status
+is exactly one of:
+
+- `measured_complete_for_research_parameterization`; or
+- `measured_complete_for_research_evidence`;
+
+and its corresponding native gate boolean is true, all requested IDs are
+covered, and no native ID is unevaluable or missing. That requirement receives
+`satisfied_measured_complete`; it is a statement about declared research
+evidence completeness only.
+
+### Duplicate sources and conflicts
+
+If multiple sources provide the same required domain and scope, the composer
+never chooses a winner:
+
+- differing native status/provenance signatures or gate booleans produce
+  `blocked_contradictory` and an `unresolved_evidence_status_conflict`;
+- otherwise, even byte-identical or identically complete declarations produce
+  `blocked_ambiguous` and `ambiguous_duplicate_source_coverage`.
+
+`conflicts[]` retains all source refs and native declarations. No averaging,
+majority vote, newest/largest/most-favorable selection, or cross-model numeric
+“conflict” is performed. Claims and their requirements are conjunctive: one
+blocked requirement blocks the claim.
+
+## Claim outcomes
+
+For `research_evidence_completeness`, `claim_supported: true` and status
+`eligible_for_scoped_human_review` require every requirement to be
+`satisfied_measured_complete`, with no gaps, conflicts, duplicate ambiguity,
+scope mismatch, or relevant pairwise incompatibility. Provenance remains
+`declared_unverified`; the outcome only makes the package eligible for scoped
+human review. It does not authorize intervention or human use.
+
+Anything else is blocked with stable statuses including
+`blocked_missing`, `blocked_unevaluable`, `blocked_insufficient`,
+`blocked_synthetic`, `blocked_scope_mismatch`, `blocked_contradictory`,
+`blocked_ambiguous`, and `blocked_incompatible_models`.
+
+For `biological_or_clinical`, `claim_supported` is **always false** with
+`blocked_biological_or_clinical_nonclaim`, even when every native evidence gate
+is measured-complete. None of the supported schemas supplies positive
+empirical biological or clinical support for such a claim. In particular, a
+complete measured-looking oncogenic evidence gate cannot establish oncogenic
+safety.
+
+## Exact readiness and nonclaim contract
+
+Every output fixes:
+
+- `confirmatory_biological_or_clinical_claim_allowed: false`;
+- `clinical_ready: false`;
+- `oncogenic_safety_established: false`; and
+- `human_efficacy_established: false`.
+
+`readiness.nonclaim_codes` and the corresponding `nonclaims` records are stable
+machine-readable nonclaims, each with `claim_supported: false`:
+
+| Code | Boundary retained |
+| --- | --- |
+| `vaf_not_corrected_cells_or_clone_elimination` | VAF is not corrected cells or clone elimination. |
+| `clone_elimination_not_function_or_safety` | Clone decrease/elimination is not function or safety. |
+| `bulk_af_not_direct_cell_fraction` | Bulk AF is not direct cell fraction. |
+| `regional_vaf_not_global_vaf` | Regional/global VAF stay separate. |
+| `surveillance_not_assay_sensitivity_or_pigment_coverage` | Surveillance, sensitivity, and pigment coverage differ. |
+| `non_detection_not_absence_or_true_spatial_extent` | Non-detection/bounds are not absence or true extent. |
+| `spatial_movement_not_metastasis` | Directed movement is not metastasis. |
+| `epigenetic_markers_not_chromatin_fidelity` | Marker shifts are not chromatin fidelity. |
+| `surrogate_or_clock_not_functional_rejuvenation` | Surrogates/clocks are not functional rejuvenation. |
+| `raw_withdrawal_not_physiological_durability` | Raw withdrawal retention is not physiological durability. |
+| `effective_fit_not_simulator_parameters` | Effective fits are not simulator parameters. |
+| `synthetic_recovery_not_biological_validation` | Synthetic recovery/replay is not biological validation. |
+| `measured_completeness_not_safety_or_efficacy` | Completeness is not safety or efficacy. |
+| `complete_oncogenic_evidence_not_oncogenic_safety` | Complete oncogenic evidence is not oncogenic safety. |
+| `animal_or_monogenic_rescue_not_human_or_ordinary_aging_efficacy` | Animal/monogenic rescue is not human or ordinary-aging efficacy. |
+| `pigment_pool_not_shade_or_appearance` | Pigment indices are not shade/appearance. |
+| `no_spf_or_photoprotection` | No SPF or photoprotection is computed. |
+| `uv_input_not_damage_mutation_or_cancer` | UV input is not damage/mutation/cancer. |
+| `pool_persistence_not_cosmetic_durability` | Pool persistence is not cosmetic durability. |
+| `skin_not_iris_transfer` | Skin evidence does not transfer to iris. |
+| `no_clinical_safety_efficacy_or_readiness` | No clinical safety/efficacy/readiness. |
+| `no_intervention_authorization` | No intervention is authorized. |
+
+## Resource bounds
+
+Current caps are deliberately finite and checked before output creation:
+
+- request: 4,000,000 bytes;
+- each source: 64,000,000 bytes;
+- aggregate declared source bytes: 128,000,000 bytes;
+- reports: 16; claims: 32; requirements per claim: 64; total requirements: 256;
+- each requested ID array: 256 unique IDs; JSON nesting: 128;
+- pairwise compatibility records: at most 120 with the report cap; and
+- serialized output: 32,000,000 bytes including the trailing newline.
+
+`resource_usage` records used/limit values for these collections and marks the
+serialized cap as checked at encoding. Native snapshots are bounded by the
+source pins and the final output cap. No source is silently skipped to fit a
+budget; any excess is an ingestion error.
+
+## Biological limitations retained
+
+The regen-workbench
+[epigenetic/chromatin safety-denominator report](https://github.com/dylanstechmann/regen-workbench/blob/main/studies/epigenetic-chromatin-safety-denominators-2026-12-02/REPORT.md)
+still controls the evidentiary bar: independent chromatin/heterochromatin and
+lineage-fidelity evidence, complete animal-cohort necropsy and
+teratoma/dysplasia/tumor accounting, and post-withdrawal physiological
+function/durability remain separate. Virtual-cell or simulator output cannot
+satisfy those empirical pillars. Clock or surrogate shifts are not functional
+rejuvenation.
+
+The mutation-repair boundary also remains: DNA sequence, allele state, clone
+fitness, spatial extent, cell phenotype, tissue function, and oncogenic outcomes
+are not one scalar. Monogenic animal rescue is not evidence for editing the
+heterogeneous lesions of ordinary human aging, and clone removal is not
+automatically restorative.
+
+For pigmentation and iris work, total inventory or recovery does not identify
+synthesis recovery, free-compound washout, old-pigment turnover, shade, or
+visible appearance. Skin-region evidence does not calibrate anterior iris
+stroma. See [the iris application guide](../applications/iris-color-change.md)
+and [the pigmentation model boundary](PIGMENTATION_DYNAMICS.md).
+
+## Focused verification
+
+```sh
+PYTHONPATH=src python3 -B -m unittest tests.test_cross_model_safety_ledger -v
+ruff check src tests
+PYTHONPATH=src python3 -B -m unittest discover -s tests -v
+python3 -B scripts/verify_hub.py
+```
+
+Tests cover every adapter, raw pin/whitespace failures, schema and native-gate
+validation, path containment, bounded/deep JSON, no simulator/calibrator calls,
+order-independent replay, no-clobber behavior, real CLI success/failure,
+duplicate conflicts, scope/ID gaps, measured-looking unverified upper bounds,
+all-model biological nonclaims, and the prohibition on parameter transfer or
+pooled metrics.

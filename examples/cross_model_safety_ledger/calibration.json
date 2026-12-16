@@ -1,0 +1,504 @@
+{
+  "analysis_kind": "offline_deterministic_donor_aware_research_parameterization",
+  "axes": [
+    {
+      "adequate_multi_donor_support_and_quality": false,
+      "aggregation_basis": "Per-series fits are summarized within each donor, then across donor means with median/range spread. Timepoints are not independent donors; no pooled rate or target is a population estimate.",
+      "axis_id": "synthetic-chromatin-axis",
+      "declared_independent_donor_count": 1,
+      "declared_series_count": 1,
+      "donor_spread_summary": {
+        "effective_rate_unit": "1/day",
+        "effective_target_unit": "normalized_fraction",
+        "max_donor_mean_effective_rate": 0.3499999999999876,
+        "max_donor_mean_effective_target": 0.24999999999999406,
+        "median_of_donor_mean_effective_rates": 0.3499999999999876,
+        "median_of_donor_mean_effective_targets": 0.24999999999999406,
+        "min_donor_mean_effective_rate": 0.3499999999999876,
+        "min_donor_mean_effective_target": 0.24999999999999406,
+        "range_donor_mean_effective_rates": 0.0,
+        "range_donor_mean_effective_targets": 0.0
+      },
+      "donor_summaries": [
+        {
+          "adequate_series_count": 1,
+          "donor_id": "SYNTHETIC-donor-A",
+          "fitted_series_count": 1,
+          "interpretation": "Descriptive summary of independently fitted series for this donor only; not a population estimate.",
+          "max_series_effective_rates": 0.3499999999999876,
+          "max_series_effective_targets": 0.24999999999999406,
+          "mean_of_series_effective_rates": 0.3499999999999876,
+          "mean_of_series_effective_targets": 0.24999999999999406,
+          "median_of_series_effective_rates": 0.3499999999999876,
+          "median_of_series_effective_targets": 0.24999999999999406,
+          "min_series_effective_rates": 0.3499999999999876,
+          "min_series_effective_targets": 0.24999999999999406,
+          "range_series_effective_rates": 0.0,
+          "range_series_effective_targets": 0.0,
+          "series_effective_rates_unit": "1/day",
+          "series_effective_targets_unit": "normalized_fraction",
+          "series_ids": [
+            "SYNTHETIC-chromatin-series-A-known-T0.25-r0.35"
+          ]
+        }
+      ],
+      "fitted_independent_donor_count": 1,
+      "fitted_series_count": 1,
+      "kind": "chromatin_accessibility",
+      "provenance": {
+        "assay": "synthetic_scalar_generator_no_chromatin_assay",
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC normalized accessibility-like scalar only. It is not measured ATAC-seq, chromatin fidelity, heterochromatin integrity, or a beneficial direction.",
+        "time_unit": "day",
+        "value_unit": "normalized_fraction"
+      },
+      "series_fits": [
+        {
+          "adequate_for_research_parameterization": true,
+          "axis_id": "synthetic-chromatin-axis",
+          "distinct_observed_value_count": 6,
+          "donor_id": "SYNTHETIC-donor-A",
+          "fit_status": "exploratory_fit",
+          "identifiability_status": "adequate_for_exploratory_fit",
+          "independent_donor_count": 1,
+          "informative_nonreference_observation_count": 5,
+          "initial_conditions": {
+            "description": "Arbitrary synthetic x0=0.8; not a measured reference condition.",
+            "reference_value": 0.8
+          },
+          "limitations": [
+            "Deterministic exploratory fit only; adequate numerical recovery does not establish biological validity or evidence for any clinical claim."
+          ],
+          "observed_n": 6,
+          "observed_time_max": 10.0,
+          "observed_time_min": 0.0,
+          "observed_value_max": 0.8,
+          "observed_value_min": 0.2666085608822752,
+          "optimizer": {
+            "algorithm": "deterministic_bounded_log_rate_grid_and_golden_section_with_bounded_linear_target_solve",
+            "iteration_limit_per_interval": 72,
+            "log_rate_tolerance": 1e-11,
+            "maximum_refinement_iterations": 52,
+            "objective": "uniform_unweighted_sum_of_squared_residuals_for_observed_minus_exact_relaxation_prediction",
+            "objective_evaluations": 252,
+            "rate_grid_points": 40,
+            "refined_interval_count": 4,
+            "termination_status": "converged_log_rate_tolerance"
+          },
+          "parameter_fit": {
+            "bounds": {
+              "max_rate_per_time_unit": 2.0,
+              "min_rate_per_time_unit": 0.001,
+              "target_max": 1.0,
+              "target_min": 0.0
+            },
+            "effective_rate": 0.3499999999999876,
+            "effective_rate_unit": "1/day",
+            "effective_target": 0.24999999999999406,
+            "effective_target_unit": "normalized_fraction",
+            "parameter_scope": "effective_single_segment_relaxation_only_not_intervention_drift_decomposition_or_durability"
+          },
+          "residual_summary": {
+            "max_abs_residual": 3.7192471324942744e-15,
+            "observed_range": 0.5333914391177248,
+            "rate_times_final_elapsed_time": 3.499999999999876,
+            "rate_times_final_elapsed_time_status": "defined",
+            "relative_rmse_status": "defined",
+            "relative_rmse_to_observed_range": 4.77164104637983e-15,
+            "rmse": 2.545152484681744e-15,
+            "rmse_unit": "normalized_fraction",
+            "sum_squared_residuals": 3.886680702168993e-29,
+            "weighting": "uniform_unweighted"
+          },
+          "series_id": "SYNTHETIC-chromatin-series-A-known-T0.25-r0.35",
+          "window": {
+            "constant_single_axis_conditions": true,
+            "description": "Synthetic constant segment generated with effective T=0.25 and r=0.35/day solely for exact-recovery testing.",
+            "end_time": 10.0,
+            "kind": "intervention",
+            "start_time": 0.0,
+            "time_unit": "day",
+            "window_id": "SYNTHETIC-chromatin-constant-window-A"
+          }
+        }
+      ],
+      "support_blocking_reasons": [
+        "Fewer than 2 independent donors produced a longitudinal fit."
+      ]
+    }
+  ],
+  "biological_calibration_blocking_reasons": [
+    "Dataset or axis provenance is synthetic; synthetic equations cannot establish measured biological calibration.",
+    "Axis synthetic-chromatin-axis lacks adequate multi-donor support and fit quality.",
+    "Evidence gate measured_longitudinal_chromatin is blocked.",
+    "Evidence gate lineage_identity_fidelity is blocked.",
+    "Evidence gate oncogenic_safety_evidence is blocked.",
+    "Evidence gate tissue_function_evidence is blocked.",
+    "Evidence gate post_withdrawal_functional_durability is blocked."
+  ],
+  "biological_calibration_interpretation": "Not biologically calibrated; see every blocking reason. A fit alone is not biological validation.",
+  "biological_claim_gates": {
+    "chromatin_fidelity": {
+      "blocking_reasons": [
+        "Curve fitting and a chromatin ledger do not themselves demonstrate preserved locus-specific chromatin or heterochromatin fidelity."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_tool"
+    },
+    "clinical_efficacy": {
+      "blocking_reasons": [
+        "This research-only command has no clinical endpoint or therapeutic-efficacy basis."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_tool"
+    },
+    "clinical_safety": {
+      "blocking_reasons": [
+        "This research-only command has no clinical trial, delivery, toxicity, or long-term human safety basis."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_tool"
+    },
+    "functional_rejuvenation": {
+      "blocking_reasons": [
+        "Normalized axis fits and functional ledgers do not themselves demonstrate functional rejuvenation or clinical efficacy."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_tool"
+    },
+    "oncogenic_safety": {
+      "blocking_reasons": [
+        "No fit establishes absence of neoplasia, teratoma, dysplasia, tumor formation, clonal selection, or long-term oncogenic risk."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_tool"
+    },
+    "physiological_durability": {
+      "blocking_reasons": [
+        "Raw relaxation parameters do not demonstrate durable post-withdrawal physiological function."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_tool"
+    }
+  },
+  "biological_validation_status": "not_established_by_this_tool",
+  "biologically_calibrated": false,
+  "dataset_id": "SYNTHETIC-cross-model-ledger-unverified-calibration",
+  "dataset_provenance": {
+    "assay": "synthetic_exponential_equation_generator_not_a_laboratory_assay",
+    "record_kind": "synthetic",
+    "source_description": "VISIBLY SYNTHETIC software-generated observations from declared exponential equations with known effective targets and rates. No donor, experiment, laboratory assay, observational cohort, clinical record, or biological measurement exists for this demo.",
+    "time_unit": "day",
+    "value_unit": "normalized_fraction"
+  },
+  "evidence_gates": {
+    "lineage_identity_fidelity": {
+      "blocking_reasons": [
+        "Dataset root or at least one calibrated axis is synthetic; every empirical research-parameterization evidence gate must remain false.",
+        "lineage identity fidelity provenance is synthetic, not a direct measured biological record.",
+        "lineage identity fidelity is not_assessed; missing evidence is not a pass.",
+        "Lineage evidence lacks at least two independent donors.",
+        "Lineage evidence requires non-null initial and retained identity counts with positive denominators and counts not exceeding denominators.",
+        "Lineage evidence requires non-null initial and retained identity counts with positive denominators and counts not exceeding denominators.",
+        "Lineage evidence lacks a declared matched comparator."
+      ],
+      "evidence_status": "not_assessed",
+      "gate_passed_for_research_parameterization": false,
+      "source_provenance": {
+        "assay": "not_assayed",
+        "record_kind": "synthetic",
+        "source_description": "No initial or retained somatic-lineage identity measurement is supplied.",
+        "time_unit": "day",
+        "value_unit": "cells"
+      }
+    },
+    "measured_longitudinal_chromatin": {
+      "blocking_reasons": [
+        "Dataset root or at least one calibrated axis is synthetic; every empirical research-parameterization evidence gate must remain false.",
+        "measured longitudinal chromatin for every calibrated axis provenance is synthetic, not a direct measured biological record.",
+        "measured longitudinal chromatin for every calibrated axis is not_assessed; missing evidence is not a pass.",
+        "Axis synthetic-chromatin-axis lacks direct measured longitudinal chromatin provenance.",
+        "Axis synthetic-chromatin-axis lacks at least two independent measured donors.",
+        "Axis synthetic-chromatin-axis lacks at least two longitudinal measurements per donor.",
+        "Axis synthetic-chromatin-axis lacks declared initial and final measured denominators."
+      ],
+      "evidence_status": "not_assessed",
+      "gate_passed_for_research_parameterization": false,
+      "source_provenance": {
+        "record_kind": "synthetic"
+      }
+    },
+    "oncogenic_safety_evidence": {
+      "blocking_reasons": [
+        "Dataset root or at least one calibrated axis is synthetic; every empirical research-parameterization evidence gate must remain false.",
+        "oncogenic safety evidence provenance is synthetic, not a direct measured biological record.",
+        "oncogenic safety evidence is not_assessed; missing evidence is not a pass.",
+        "Oncogenic evidence lacks at least two independent biological units.",
+        "Oncogenic evidence lacks a positive declared exposure duration.",
+        "Oncogenic evidence lacks a positive declared follow-up duration.",
+        "Oncogenic evidence lacks positive initial and final assessed denominators.",
+        "Oncogenic initial neoplasia count is null, negative, or exceeds its denominator.",
+        "Oncogenic initial teratoma count is null, negative, or exceeds its denominator.",
+        "Oncogenic initial dysplasia count is null, negative, or exceeds its denominator.",
+        "Oncogenic initial tumor count is null, negative, or exceeds its denominator.",
+        "Oncogenic final neoplasia count is null, negative, or exceeds its denominator.",
+        "Oncogenic final teratoma count is null, negative, or exceeds its denominator.",
+        "Oncogenic final dysplasia count is null, negative, or exceeds its denominator.",
+        "Oncogenic final tumor count is null, negative, or exceeds its denominator.",
+        "Animal enrolled, dosed, surviving, early-death, necropsied, and excluded accounting is incomplete.",
+        "Research readiness requires full animal safety accounting; cell-only or unassessed oncogenic evidence is insufficient for this gate.",
+        "Oncogenic evidence lacks a declared matched comparator."
+      ],
+      "evidence_status": "not_assessed",
+      "gate_passed_for_research_parameterization": false,
+      "source_provenance": {
+        "assay": "not_assayed",
+        "record_kind": "synthetic",
+        "source_description": "No neoplasia, teratoma, dysplasia, tumor, animal survival, necropsy, or histopathology record is supplied.",
+        "time_unit": "day",
+        "value_unit": "animals_or_cells"
+      }
+    },
+    "post_withdrawal_functional_durability": {
+      "blocking_reasons": [
+        "Dataset root or at least one calibrated axis is synthetic; every empirical research-parameterization evidence gate must remain false.",
+        "post-withdrawal functional durability provenance is synthetic, not a direct measured biological record.",
+        "post-withdrawal functional durability is not_assessed; missing evidence is not a pass.",
+        "The durability endpoint was not declared prespecified.",
+        "Durability evidence lacks at least two independent biological units.",
+        "Durability requires at least two post-withdrawal measurements per independent unit.",
+        "Durability evidence lacks a positive exposure duration.",
+        "Durability evidence lacks a positive post-withdrawal washout/follow-up duration.",
+        "Durability initial_functional_unit_count and initial_denominator are incomplete or inconsistent.",
+        "Durability final_functional_unit_count and final_denominator are incomplete or inconsistent.",
+        "Durability attrition and rebound counts are not declared.",
+        "Durability evidence lacks a declared matched comparator."
+      ],
+      "evidence_status": "not_assessed",
+      "gate_passed_for_research_parameterization": false,
+      "source_provenance": {
+        "assay": "not_assayed",
+        "record_kind": "synthetic",
+        "source_description": "No post-withdrawal physiological function or durability measurement is supplied.",
+        "time_unit": "day",
+        "value_unit": "independent_functional_units"
+      }
+    },
+    "tissue_function_evidence": {
+      "blocking_reasons": [
+        "Dataset root or at least one calibrated axis is synthetic; every empirical research-parameterization evidence gate must remain false.",
+        "tissue function evidence provenance is synthetic, not a direct measured biological record.",
+        "tissue function evidence is not_assessed; missing evidence is not a pass.",
+        "The tissue-function endpoint was not declared prespecified.",
+        "Tissue-function evidence lacks at least two independent biological units.",
+        "Tissue-function evidence lacks a positive exposure duration.",
+        "Tissue-function initial_functional_unit_count and initial_denominator are incomplete or inconsistent.",
+        "Tissue-function final_functional_unit_count and final_denominator are incomplete or inconsistent.",
+        "Tissue-function evidence lacks a declared matched comparator."
+      ],
+      "evidence_status": "not_assessed",
+      "gate_passed_for_research_parameterization": false,
+      "source_provenance": {
+        "assay": "not_assayed",
+        "record_kind": "synthetic",
+        "source_description": "No tissue or organ physiological function measurement is supplied.",
+        "time_unit": "day",
+        "value_unit": "independent_functional_units"
+      }
+    }
+  },
+  "evidence_ledger": {
+    "chromatin_longitudinal": [
+      {
+        "axis_id": "synthetic-chromatin-axis",
+        "final_denominator": null,
+        "independent_donor_count": null,
+        "initial_denominator": null,
+        "limitations": "Missing measured locus/cell-specific chromatin, heterochromatin, repeat, QC, comparator, and persistence evidence; unknown denominators remain null.",
+        "minimum_longitudinal_timepoints_per_donor": null,
+        "provenance": {
+          "assay": "not_assayed",
+          "record_kind": "synthetic",
+          "source_description": "No direct chromatin evidence is supplied. The axis is a synthetic scalar, not a measured chromatin record.",
+          "time_unit": "day",
+          "value_unit": "normalized_fraction"
+        },
+        "status": "not_assessed"
+      }
+    ],
+    "lineage_identity": {
+      "comparator_description": "No donor-, experiment-, duration-, vector-, or mock-matched comparator is supplied.",
+      "comparator_status": "not_assessed",
+      "independent_donor_count": null,
+      "initial_identity_cells": null,
+      "initial_identity_denominator": null,
+      "limitations": "No single-cell lineage retention, off-lineage clustering, exogenous-versus-endogenous pluripotency separation, genomic-integrity, or clonal-selection denominator.",
+      "provenance": {
+        "assay": "not_assayed",
+        "record_kind": "synthetic",
+        "source_description": "No initial or retained somatic-lineage identity measurement is supplied.",
+        "time_unit": "day",
+        "value_unit": "cells"
+      },
+      "retained_identity_cells": null,
+      "retained_identity_denominator": null,
+      "status": "not_assessed"
+    },
+    "method_limitations": [
+      "All observations and donor labels are synthetic software fixtures generated from known equations. No measured biological dataset or independent donor exists.",
+      "Exact recovery tests software optimization only and never promotes the synthetic scalars to chromatin fidelity, retained lineage, functional rejuvenation, physiological durability, oncogenic safety, or clinical safety.",
+      "The demo has no direct biological evidence ledger entries; every biological evidence and readiness gate must remain blocked with unknown denominators represented by null."
+    ],
+    "oncogenic_safety": {
+      "animal_accounting": {
+        "dosed": null,
+        "early_deaths": null,
+        "enrolled": null,
+        "excluded": null,
+        "necropsied": null,
+        "surviving": null
+      },
+      "comparator_description": "No vehicle, doxycycline-only, delivery-only, positive-hazard, age/sex-matched, or blinded-pathology comparator is supplied.",
+      "comparator_status": "not_assessed",
+      "exposure_duration_time_units": null,
+      "final_denominator": null,
+      "final_dysplasia_count": null,
+      "final_neoplasia_count": null,
+      "final_teratoma_count": null,
+      "final_tumor_count": null,
+      "follow_up_duration_time_units": null,
+      "independent_biological_unit_count": null,
+      "initial_denominator": null,
+      "initial_dysplasia_count": null,
+      "initial_neoplasia_count": null,
+      "initial_teratoma_count": null,
+      "initial_tumor_count": null,
+      "limitations": "No complete intention-to-treat cohort accounting, exposure/follow-up window, multi-organ blinded necropsy, wild-type control, or oncogenic denominator; missing counts are null, never zero.",
+      "provenance": {
+        "assay": "not_assayed",
+        "record_kind": "synthetic",
+        "source_description": "No neoplasia, teratoma, dysplasia, tumor, animal survival, necropsy, or histopathology record is supplied.",
+        "time_unit": "day",
+        "value_unit": "animals_or_cells"
+      },
+      "status": "not_assessed",
+      "unit_kind": "not_assessed"
+    },
+    "post_withdrawal_durability": {
+      "attrition_count": null,
+      "comparator_description": "No matched mock-withdrawal, vehicle, untreated, young-reference, or doxycycline/delivery-only comparator is supplied.",
+      "comparator_status": "not_assessed",
+      "endpoint_description": "No post-withdrawal functional endpoint assessed.",
+      "endpoint_prespecified": false,
+      "exposure_duration_time_units": null,
+      "final_denominator": null,
+      "final_functional_unit_count": null,
+      "independent_biological_unit_count": null,
+      "initial_denominator": null,
+      "initial_functional_unit_count": null,
+      "limitations": "No washout, two-or-more post-withdrawal measurements per independent unit, matched controls, attrition/rebound accounting, or functional-durability denominator.",
+      "minimum_post_withdrawal_measurements_per_unit": null,
+      "post_withdrawal_duration_time_units": null,
+      "provenance": {
+        "assay": "not_assayed",
+        "record_kind": "synthetic",
+        "source_description": "No post-withdrawal physiological function or durability measurement is supplied.",
+        "time_unit": "day",
+        "value_unit": "independent_functional_units"
+      },
+      "rebound_count": null,
+      "status": "not_assessed"
+    },
+    "tissue_function": {
+      "comparator_description": "No untreated, age-matched, mock-vector, vehicle, young-reference, or delivery-only comparator is supplied.",
+      "comparator_status": "not_assessed",
+      "endpoint_description": "No functional endpoint assessed; the synthetic normalized axes are not function.",
+      "endpoint_prespecified": false,
+      "exposure_duration_time_units": null,
+      "final_denominator": null,
+      "final_functional_unit_count": null,
+      "independent_biological_unit_count": null,
+      "initial_denominator": null,
+      "initial_functional_unit_count": null,
+      "limitations": "No prespecified organ-specific physiological endpoint, initial/final denominator, independent-unit result, exposure window, or functional comparator.",
+      "provenance": {
+        "assay": "not_assayed",
+        "record_kind": "synthetic",
+        "source_description": "No tissue or organ physiological function measurement is supplied.",
+        "time_unit": "day",
+        "value_unit": "independent_functional_units"
+      },
+      "status": "not_assessed"
+    }
+  },
+  "input_summary": {
+    "axis_count": 1,
+    "declared_independent_donor_count": 1,
+    "fitted_series_count": 1,
+    "independent_donors_with_any_fit_count": 1,
+    "observed_timepoint_count": 6,
+    "pooled_population_rate_estimated": false,
+    "series_count": 1,
+    "timepoints_are_independent_donors": false
+  },
+  "limitations": [
+    "Research-only deterministic exploratory fitting of independent normalized scalar axes; no coupled multi-axis, population, clinical-efficacy, or clinical-safety inference.",
+    "The equation is x(t)=T+(x0-T)*exp(-r*t) on one declared constant-condition interval per series; observations outside that interval or from changing conditions are not modeled.",
+    "Uniform least squares and RMSE are descriptive fit diagnostics, not a noise model, p-value, confidence interval, posterior, significance test, or causal estimate.",
+    "The bounded log-rate grid and local golden-section refinement can retain a local rather than global optimum; iteration limits and boundary-limited parameters are reported explicitly.",
+    "Sparse, constant, two-level, weakly relaxing, or boundary-limited records can be non-identifiable or inadequate; no parameters are invented for records that are not fitted.",
+    "Each timepoint is an observation within one series, never an independent donor. Per-series fits and per-donor descriptive spreads are retained; no pooled donor rate is a population estimate.",
+    "Synthetic records demonstrate software recovery only. Exact synthetic recovery is not biological calibration, biological validation, or evidence of a measured intervention effect.",
+    "Parameter fitting supplies no chromatin-fidelity, retained-lineage, tissue-function, post-withdrawal physiological-durability, neoplasia, teratoma, dysplasia, tumor, or clinical-safety evidence.",
+    "Evidence-ledger completeness gates are independent from curve-fit quality and do not themselves establish safety, rejuvenation, efficacy, durability, or clinical readiness.",
+    "Permanent DNA sequence, clone fitness, chromatin state, lineage identity, oncogenic outcomes, and tissue function remain separate evidence domains and are never aggregated into a rejuvenation score."
+  ],
+  "model": {
+    "bounds": {
+      "max_rate_per_time_unit": 2.0,
+      "min_rate_per_time_unit": 0.001,
+      "target_max": 1.0,
+      "target_min": 0.0
+    },
+    "equation": "x(t)=T+(x0-T)*exp(-r*t)",
+    "iteration_limit_per_refinement": 72,
+    "log_rate_tolerance": 1e-11,
+    "maximum_refinements_per_series": 4,
+    "objective": "uniform_unweighted_sum_of_squared_residuals_for_observed_minus_exact_relaxation_prediction",
+    "optimizer": "deterministic_bounded_log_rate_grid_and_golden_section_with_bounded_linear_target_solve",
+    "parameter_interpretation": "Effective single-segment T and r only; never decomposed into intervention/drift parameters and never called durability.",
+    "rate_grid_points": 40,
+    "scope": "one independent normalized axis and one constant-condition interval per donor/series",
+    "time_origin": "each series window.start_time"
+  },
+  "output_budget": {
+    "axis_records": {
+      "limit": 16,
+      "used": 1
+    },
+    "maximum_rate_grid_points_per_series": 40,
+    "maximum_refinement_iterations_per_interval": 72,
+    "maximum_serialized_report_bytes": 20000000,
+    "observations_read": {
+      "limit": 4096,
+      "used": 6
+    },
+    "series_fit_records": {
+      "limit": 256,
+      "used": 1
+    }
+  },
+  "parameterization_status": "synthetic_only",
+  "readiness": {
+    "biological_parameterization_gate_passed": false,
+    "chromatin_fidelity_established": false,
+    "clinical_efficacy_established": false,
+    "clinical_ready": false,
+    "clinical_safety_established": false,
+    "functional_rejuvenation_established": false,
+    "oncogenic_safety_established": false,
+    "physiological_durability_established": false
+  },
+  "research_only": true,
+  "schema_id": "baseevidence-epigenetic-calibration/1"
+}

@@ -1,0 +1,101 @@
+{
+  "comparison_basis": "Every non-first scenario is compared arithmetically with the first scenario using identical state definitions. Final/min/max value and integrated/time-averaged deltas are baseline-adjusted AUC/value comparisons, distinct from raw post-withdrawal retention and not safe/effective rankings.",
+  "in_silico_only": true,
+  "inputs": {
+    "horizon_years": 1.0,
+    "step_count": 1,
+    "step_years": 1.0
+  },
+  "limitations": [
+    "Abstract independent normalized scalar axes only; states are not aggregated into a youth, rejuvenation, efficacy, or safety score.",
+    "A surrogate_marker axis is only the declared scalar surrogate and must never be relabeled as functional benefit.",
+    "No actual chromatin-state or lineage-state inference, methylation-clock calibration, epigenetic-age estimate, or cell-state simulation.",
+    "No delivery, cell heterogeneity, DNA mutation, clonal dynamics, immune response, oncogenic transformation, teratoma, or dysplasia model.",
+    "No spatial structure, tissue-function model, post-withdrawal physiological-function measurement, functional rejuvenation claim, or clinical claim.",
+    "Drift rates, intervention rates and targets, and environmental effects are hypothetical unless externally calibrated; no compound-specific numerical defaults are supplied.",
+    "Raw state-shift retention is not causal efficacy and may be negative or exceed one because of drift, exposures, and other intervention windows.",
+    "Baseline-adjusted integrated-area deltas are arithmetic scenario comparisons and are distinct from raw post-withdrawal retention; neither is a safe/effective ranking.",
+    "Model outputs cannot satisfy the regen desk's donor, necropsy, teratoma/dysplasia/tumor, or functional-durability denominators.",
+    "Permanent DNA clone dynamics and these reversible-looking scalar state dynamics are separate composable scenario models; neither supplies the other's empirical parameters or outcomes."
+  ],
+  "model_kind": "deterministic_independent_normalized_epigenetic_state_scenario_arithmetic",
+  "output_budget": {
+    "post_withdrawal_records": {
+      "limit": 100000,
+      "used": 0
+    },
+    "sampled_active_id_approximate_json_bytes": {
+      "delimiter_allowance_per_reference": 4,
+      "limit": 20000000,
+      "used": 0
+    },
+    "sampled_active_id_references": {
+      "limit": 250000,
+      "used": 0
+    },
+    "state_samples": {
+      "limit": 250000,
+      "used": 2
+    }
+  },
+  "post_withdrawal_basis": "RAW state-shift retention only, not causal efficacy or functional durability. It includes drift, environmental exposures, and all other intervention windows.",
+  "scenario_comparisons": [],
+  "scenarios": [
+    {
+      "description": "VISIBLY SYNTHETIC unverified scalar fixture; not chromatin biology.",
+      "environmental_exposure_windows": [],
+      "id": "SYNTHETIC-epigenetic-axis-only",
+      "intervention_windows": [],
+      "post_withdrawal_state_shift_records": [],
+      "samples": [
+        {
+          "active_environmental_exposure_window_ids": [],
+          "active_intervention_window_ids": [],
+          "states": {
+            "SYNTHETIC-axis": {
+              "cumulative_integrated_state_value_years": 0.0,
+              "value": 0.2
+            }
+          },
+          "time_years": 0.0
+        },
+        {
+          "active_environmental_exposure_window_ids": [],
+          "active_intervention_window_ids": [],
+          "states": {
+            "SYNTHETIC-axis": {
+              "cumulative_integrated_state_value_years": 0.2,
+              "value": 0.2
+            }
+          },
+          "time_years": 1.0
+        }
+      ],
+      "state_summary": {
+        "SYNTHETIC-axis": {
+          "final_value": 0.2,
+          "initial_value": 0.2,
+          "integrated_state_value_years": 0.2,
+          "max_value": 0.2,
+          "min_value": 0.2,
+          "raw_final_minus_initial_value": 0.0,
+          "raw_max_minus_initial_value": 0.0,
+          "raw_min_minus_initial_value": 0.0,
+          "time_averaged_state_value": 0.2
+        }
+      },
+      "states": [
+        {
+          "baseline_drift_rate_per_year": 0.0,
+          "drift_setpoint": 0.2,
+          "id": "SYNTHETIC-axis",
+          "initial_value": 0.2,
+          "kind": "other_epigenetic",
+          "notes": "Synthetic constant scalar only."
+        }
+      ]
+    }
+  ],
+  "schema_id": "baseevidence-epigenetic-dynamics-simulation/1",
+  "surrogate_marker_interpretation": "surrogate_marker remains an independent declared scalar and is never pooled or interpreted as functional benefit, physiological durability, or rejuvenation."
+}
