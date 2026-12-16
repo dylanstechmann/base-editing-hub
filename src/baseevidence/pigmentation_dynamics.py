@@ -755,9 +755,8 @@ def _compensated_add(total: float, compensation: float, value: float) -> tuple[f
     return updated, compensation
 
 
-def _decay_and_integrated_fraction(rate: float, duration: float) -> tuple[float, float]:
-    """Return exp(-rate*duration) and (1-exp(-rate*duration))/(rate*duration)."""
-    exponent = rate * duration
+def _decay_and_integrated_fraction(exponent: float) -> tuple[float, float]:
+    """Return exp(-exponent) and (1-exp(-exponent))/exponent without forming lambda."""
     if math.isinf(exponent):
         return 0.0, 0.0
     if exponent == 0.0:
@@ -794,9 +793,9 @@ def _advance_signaling(
         normalized_rate * target
         for normalized_rate, (_, target) in zip(normalized_rates, rates_and_targets, strict=True)
     ) / scaled_rate
-    exponent_rate = maximum * scaled_rate
-    _, integrated_fraction = _decay_and_integrated_fraction(exponent_rate, duration)
-    exponent = exponent_rate * duration
+    # Form lambda*duration without materializing a potentially infinite lambda.
+    exponent = (maximum * duration) * scaled_rate
+    _, integrated_fraction = _decay_and_integrated_fraction(exponent)
     relaxation = 1.0 if math.isinf(exponent) else -math.expm1(-exponent)
     next_value = value + (equilibrium - value) * relaxation
     area = duration * (equilibrium + (value - equilibrium) * integrated_fraction)
@@ -808,7 +807,7 @@ def _advance_signaling(
 
 
 def _advance_old(value: float, clearance: float, duration: float) -> tuple[float, float]:
-    decay, integrated_fraction = _decay_and_integrated_fraction(clearance, duration)
+    decay, integrated_fraction = _decay_and_integrated_fraction(clearance * duration)
     next_value = value * decay
     area = duration * value * integrated_fraction
     next_value = min(1.0, max(0.0, next_value))
@@ -825,9 +824,9 @@ def _advance_new(value: float, production: float, clearance: float, mean_signali
     scaled_clearance = clearance / maximum
     scaled_rate = scaled_driven_production + scaled_clearance
     equilibrium = scaled_driven_production / scaled_rate
-    exponent_rate = maximum * scaled_rate
-    _, integrated_fraction = _decay_and_integrated_fraction(exponent_rate, duration)
-    exponent = exponent_rate * duration
+    # Form lambda*duration without materializing a potentially infinite lambda.
+    exponent = (maximum * duration) * scaled_rate
+    _, integrated_fraction = _decay_and_integrated_fraction(exponent)
     relaxation = 1.0 if math.isinf(exponent) else -math.expm1(-exponent)
     next_value = value + (equilibrium - value) * relaxation
     area = duration * (equilibrium + (value - equilibrium) * integrated_fraction)

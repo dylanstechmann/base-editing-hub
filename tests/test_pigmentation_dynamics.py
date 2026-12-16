@@ -417,6 +417,57 @@ class PigmentationAnalyticChecks(unittest.TestCase):
         self.assertEqual(final["signaling"], 0.5)
         self.assertEqual(final["cumulative_signaling_auc"], 0.5)
 
+    def test_tiny_duration_combined_signaling_rate_preserves_transition_and_subnormal_auc(self):
+        duration = 1e-308
+        region = make_region(
+            initial_signaling=0.0,
+            interventions=[
+                make_intervention("huge-a", end=duration, rate=1e308, target=0.0),
+                make_intervention("huge-b", end=duration, rate=1e308, target=1.0),
+            ],
+        )
+        report = simulate_pigmentation_dynamics_input(
+            make_input([make_scenario(regions=[region])], horizon=duration, step=duration)
+        )
+        exponent = 2.0
+        relaxation = -math.expm1(-exponent)
+        expected_final = 0.5 * relaxation
+        expected_area = duration * (0.5 - 0.5 * relaxation / 2.0)
+        self.assertAlmostEqual(expected_final, 0.5 * (1.0 - math.exp(-2.0)))
+        self.assertGreater(expected_area, 0.0)
+        self.assertLess(expected_area, duration)
+        final = trajectory(report)[-1]
+        self.assertTrue(math.isclose(final["signaling"], expected_final, rel_tol=1e-14, abs_tol=0.0))
+        self.assertTrue(math.isclose(final["cumulative_signaling_auc"], expected_area, rel_tol=1e-14, abs_tol=0.0))
+        encoded = encode_pigmentation_dynamics(report)
+        self.assertNotIn(b"NaN", encoded)
+        self.assertNotIn(b"Infinity", encoded)
+
+    def test_tiny_duration_combined_new_pool_rate_preserves_transition_and_subnormal_auc(self):
+        duration = 1e-308
+        region = make_region(
+            initial_signaling=1.0,
+            initial_new=0.0,
+            production=1e308,
+            clearance_new=1e308,
+        )
+        report = simulate_pigmentation_dynamics_input(
+            make_input([make_scenario(regions=[region])], horizon=duration, step=duration)
+        )
+        exponent = 2.0
+        relaxation = -math.expm1(-exponent)
+        expected_final = 0.5 * relaxation
+        expected_area = duration * (0.5 - 0.5 * relaxation / 2.0)
+        self.assertAlmostEqual(expected_final, 0.5 * (1.0 - math.exp(-2.0)))
+        self.assertGreater(expected_area, 0.0)
+        self.assertLess(expected_area, duration)
+        final = trajectory(report)[-1]
+        self.assertTrue(math.isclose(final["new_pigment_pool_index"], expected_final, rel_tol=1e-14, abs_tol=0.0))
+        self.assertTrue(math.isclose(final["cumulative_new_pigment_pool_index_auc"], expected_area, rel_tol=1e-14, abs_tol=0.0))
+        encoded = encode_pigmentation_dynamics(report)
+        self.assertNotIn(b"NaN", encoded)
+        self.assertNotIn(b"Infinity", encoded)
+
     def test_nonfinite_uv_conversion_product_is_an_error_not_json_infinity(self):
         region = make_region(uv=[make_uv(input_rate=1e308, signaling_rate=1e308)])
         with self.assertRaisesRegex(ValueError, "non-finite UV signaling rate"):

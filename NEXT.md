@@ -777,3 +777,27 @@ pages, so they no longer rest on indirect public-map cross-checks.
   version/dependency/package, pinned evidence/receipt/vector/key/web bundle,
   sibling repository, or `origin/main` change was made; independent review and
   checkpointing remain with the orchestrator.
+
+## 2026-12-16 wave-14 review fix: tiny-duration combined rates
+
+- Independent review of `6b41bc3` identified premature signaling and new-pool
+  equilibration when `maximum * scaled_rate` overflowed before multiplication
+  by a tiny duration. Both paths now compute
+  `(maximum * interval_duration) * scaled_rate` directly, derive decay and the
+  integrated fraction from that exponent, and retain explicit zero/infinite
+  limits without materializing total rate or changing the declared model.
+- Added independent `lambda*duration = 2` regressions for two overlapping
+  signaling rates and for constant-signaling new-pool production/clearance at
+  duration `1e-308`. Both corrected paths emit transition
+  `0.43233235838169365` and positive finite subnormal AUC
+  `2.83833820809153e-309`; ordinary transitions/AUC, unit-duration
+  infinite-exponent behavior, zero rates, and long-grid accumulation remain
+  covered. Documentation records the exponent-order semantics.
+- Review-fix verification: 33 focused tests and 635 full-suite tests pass;
+  `uvx ruff check src tests` and `python3 -B scripts/verify_hub.py` pass with
+  20 receipts, 13 modality records, two vectors, and `web_bundle_status: ok`.
+- Fresh demo reports remained byte-identical strict finite JSON, 168,744 bytes
+  with unchanged SHA-256
+  `d35dce1305899b72f76843f355cd72a7223d08b43d2b96ab1e07744df9ab4a4e`.
+  No-clobber preserved that digest. No tag, push, checkpoint, sibling repository,
+  or `origin/main` change was made.

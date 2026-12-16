@@ -137,9 +137,13 @@ for interval duration \(\Delta t\):
 
 The implementation uses normalized rate weights to avoid overflow in total
 rate/equilibrium calculations, `expm1` for small-exponent accuracy, and bounded
-limiting forms when an extreme exponent overflows to numerical infinity. This
-is exact relaxation on every piecewise-constant interval, **not Euler
-integration**.
+limiting forms when an extreme exponent overflows to numerical infinity. The
+decay exponent is formed directly as
+`(maximum_rate * interval_duration) * scaled_rate`, so a potentially infinite
+total rate is never materialized before the duration product. Zero and infinite
+exponent limits are explicit; finite exponents retain their exact transition
+and exponent-based AUC, including positive finite subnormal AUCs. This is exact
+relaxation on every piecewise-constant interval, **not Euler integration**.
 
 Cumulative UV input is independent of the signaling AUC:
 
@@ -217,7 +221,10 @@ Then:
 
 When \(\lambda_N=0\), new pigment is unchanged and \(A_N=N_r\Delta t\).
 `E_N` lies in `[0,1]`; normalized rate calculations and `expm1` preserve bounded
-strict-finite results even for extreme finite rates.
+strict-finite results even for extreme finite rates. As for signaling, the
+implementation forms `(maximum_rate * interval_duration) * scaled_rate`
+directly and uses the exponent-based AUC form, avoiding a premature infinite
+`lambda` and preserving finite subnormal transitions and AUCs.
 
 **Coupling limitation:** this is the exact solution of the declared
 constant-interval equation driven by \(\bar S_r\), not a closed-form solution
