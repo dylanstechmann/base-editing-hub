@@ -1321,7 +1321,7 @@ def _coverage_for_requirement(claim: Mapping[str, Any], requirement: Mapping[str
                 domain["native_gate"] is not None and domain["native_gate"]["gate_passed"],
                 tuple(domain["native_statuses"]),
                 tuple(
-                    (item["source_id"], item["id_kind"], item["id"], item["status"], item.get("record_kind"))
+                    (item["id_kind"], item["id"], item["status"], item.get("record_kind"))
                     for item in relevant_id_statuses
                     if item["source_id"] == source["source_id"]
                 ),

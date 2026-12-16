@@ -981,3 +981,25 @@ pages, so they no longer rest on indirect public-map cross-checks.
   `blocked_biological_or_clinical_nonclaim`, and no oncogenic-safety inference.
   No push, tag, checkpoint manifest, sibling-repository change, or
   `origin/main` change was made.
+
+## 2026-12-16 wave-16 duplicate-classification regression fix (agent-run)
+
+- Removed caller `source_id` from the per-source native evidence signature while
+  retaining the outer per-source grouping. Byte-identical measured pigmentation
+  declarations with the same scope and exact requested measured region now
+  correctly produce `blocked_ambiguous` plus
+  `ambiguous_duplicate_source_coverage`, rather than a contradictory conflict.
+- The existing mixed measured/synthetic regression still produces an unresolved
+  contradictory conflict and retains the more specific
+  `native_identifier_synthetic` block. Added an exact-ID, byte-identical,
+  `measured_declared` duplicate regression alongside that mixed-occurrence
+  coverage. Documentation already stated this contract and required no rewrite.
+- Verification: 33 focused tests and 710 full-suite tests pass;
+  `uvx ruff check src tests` passes; `python3 -B scripts/verify_hub.py` passes
+  with 20 receipts, 13 modality records, two vectors, and
+  `web_bundle_status: ok`. Two real CLI demos remained byte-identical at
+  124,671 bytes with SHA-256
+  `686785ac13b7a258532798fdd131ebd3242007e1510fd1c77c864108762d873d`;
+  strict-finite JSON parsed and the existing-output retry exited 2 without
+  clobbering. No push, tag, checkpoint manifest, sibling-repository change, or
+  `origin/main` change was made.

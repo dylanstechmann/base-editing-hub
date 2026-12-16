@@ -738,6 +738,34 @@ class CrossModelSafetyLedgerChecks(unittest.TestCase):
             self.assertEqual(report["coverage"][0]["status"], "satisfied_measured_complete")
             self.assertEqual(report["claims"][0]["status"], "eligible_for_scoped_human_review")
 
+    def test_identical_measured_duplicate_exact_id_is_ambiguous(self):
+        measured_raw = self.complete_pigmentation_with_static_status("measured_declared")
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [
+                    ("pigmentation-measured-a", measured_raw, SCOPE),
+                    ("pigmentation-measured-b", measured_raw, SCOPE),
+                ],
+                [research([{
+                    "domain": "pigmentation_dynamics.editing_spatial_coverage",
+                    "region_ids": ["synthetic-region"],
+                }])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            coverage = report["coverage"][0]
+            self.assertEqual(coverage["status"], "blocked_ambiguous")
+            self.assertEqual(report["claims"][0]["status"], "blocked_ambiguous")
+            self.assertFalse(report["claims"][0]["claim_supported"])
+            self.assertEqual(report["conflicts"][0]["kind"], "ambiguous_duplicate_source_coverage")
+            self.assertEqual(len(coverage["source_refs"]), 2)
+            self.assertEqual(coverage["source_refs"][0]["sha256"], coverage["source_refs"][1]["sha256"])
+            self.assertNotIn("unresolved_evidence_status_conflict", coverage["blocking_codes"])
+            self.assertTrue(all(
+                declaration["native_status"] == "measured_complete_for_research_evidence"
+                for declaration in coverage["native_declarations"]
+            ))
+
     def test_duplicate_mixed_pigmentation_id_occurrences_fail_closed(self):
         mixed_raw = self.mixed_complete_pigmentation_occurrences()
         requirement = {
