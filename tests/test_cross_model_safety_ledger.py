@@ -12,6 +12,11 @@ from unittest import mock
 
 from baseevidence import cross_model_safety_ledger as ledger_module
 from baseevidence.cli import main
+from baseevidence.clonal_spatial_empirical import (
+    EMPIRICAL_DOMAINS,
+    assess_clonal_spatial_empirical_input,
+    encode_clonal_spatial_empirical,
+)
 from baseevidence.cross_model_safety_ledger import (
     INPUT_SCHEMA_ID,
     SCHEMA_ID,
@@ -61,6 +66,12 @@ def biological(requirements, *, scope=SCOPE, claim_id="biological-claim"):
         "scope_id": scope,
         "requirements": requirements,
     }
+
+
+def empirical_raw(document, *, scope=SCOPE):
+    document = copy.deepcopy(document)
+    document["scope_id"] = scope
+    return encode_clonal_spatial_empirical(assess_clonal_spatial_empirical_input(document))
 
 
 class CrossModelSafetyLedgerChecks(unittest.TestCase):
@@ -154,6 +165,17 @@ class CrossModelSafetyLedgerChecks(unittest.TestCase):
         cls.complete_pigmentation_document = simulate_pigmentation_dynamics_input(pigmentation_document)
         cls.complete_pigmentation_raw = encode_pigmentation_dynamics(cls.complete_pigmentation_document)
         cls.pigmentation_helpers = pigmentation_helpers
+
+        empirical_helpers = runpy.run_path(str(TEST_DIR / "test_clonal_spatial_empirical.py"))
+        cls.empirical_helpers = empirical_helpers
+        cls.complete_empirical_document = assess_clonal_spatial_empirical_input(
+            {**empirical_helpers["measured_document"](), "scope_id": SCOPE}
+        )
+        cls.complete_empirical_raw = encode_clonal_spatial_empirical(cls.complete_empirical_document)
+        cls.synthetic_empirical_raw = empirical_raw(empirical_helpers["synthetic_document"]())
+        cls.committed_empirical_raw = encode_clonal_spatial_empirical(
+            assess_clonal_spatial_empirical_input(empirical_helpers["synthetic_document"]())
+        )
 
     def complete_pigmentation_with_static_status(self, status):
         helpers = self.pigmentation_helpers
@@ -1034,6 +1056,170 @@ class CrossModelSafetyLedgerChecks(unittest.TestCase):
         self.assertFalse(report["readiness"]["human_efficacy_established"])
         self.assertFalse(report["readiness"]["clinical_ready"])
         self.assertFalse(report["readiness"]["confirmatory_biological_or_clinical_claim_allowed"])
+
+
+    def test_empirical_adapter_complete_measured_is_review_only_and_never_reruns(self):
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("empirical-a", self.complete_empirical_raw, SCOPE)],
+                [research([{"domain": domain} for domain in EMPIRICAL_DOMAINS]), biological([{"domain": domain} for domain in EMPIRICAL_DOMAINS])],
+            )
+            with (
+                mock.patch("baseevidence.clonal_spatial_empirical.assess_clonal_spatial_empirical_input") as assessor,
+                mock.patch("baseevidence.clonal_dynamics.simulate_clonal_dynamics_input") as clonal,
+                mock.patch("baseevidence.spatial_clonal_dynamics.simulate_spatial_clonal_dynamics_input") as spatial,
+                mock.patch("baseevidence.epigenetic_dynamics.simulate_epigenetic_dynamics_input") as epigenetic,
+                mock.patch("baseevidence.pigmentation_dynamics.simulate_pigmentation_dynamics_input") as pigmentation,
+            ):
+                report = compose_safety_evidence_ledger(request)
+            for function in (assessor, clonal, spatial, epigenetic, pigmentation):
+                function.assert_not_called()
+            source = report["sources"][0]
+            self.assertEqual(source["schema_id"], "baseevidence-clonal-spatial-empirical/1")
+            self.assertEqual({domain["domain"] for domain in source["native_domains"]}, set(EMPIRICAL_DOMAINS))
+            self.assertIn("SYNTHETIC-unit-A", source["native_identifier_inventory"]["unit_ids"])
+            self.assertIn("SYNTHETIC-clone-1", source["native_identifier_inventory"]["clone_ids"])
+            self.assertIn("SYNTHETIC-locus-1", source["native_identifier_inventory"]["locus_ids"])
+            self.assertEqual(source["native_identifier_inventory"]["required_region_ids"], ["SYNTHETIC-region-A", "SYNTHETIC-region-B"])
+            self.assertFalse(report["composition"]["empirical_assessments_rerun"])
+            self.assertTrue(all(item["status"] == "satisfied_measured_complete" for item in report["coverage"]))
+            claims = {claim["claim_kind"]: claim for claim in report["claims"]}
+            self.assertEqual(claims["research_evidence_completeness"]["status"], "eligible_for_scoped_human_review")
+            self.assertTrue(claims["research_evidence_completeness"]["claim_supported"])
+            self.assertEqual(claims["biological_or_clinical"]["status"], "blocked_biological_or_clinical_nonclaim")
+            self.assertFalse(claims["biological_or_clinical"]["claim_supported"])
+            self.assertFalse(report["readiness"]["clinical_ready"])
+            self.assertFalse(report["readiness"]["oncogenic_safety_established"])
+
+    def test_empirical_native_forged_gates_counts_bounds_directness_and_readiness_fail_closed(self):
+        domain = "clonal_spatial_empirical.clone_cell_counts"
+        cases = []
+        forged = copy.deepcopy(self.complete_empirical_document)
+        forged["evidence_gates"][domain]["evidence_status"] = "synthetic_only"
+        cases.append(("status", forged))
+        forged = copy.deepcopy(self.complete_empirical_document)
+        forged["evidence_gates"][domain]["gate_passed_for_research_evidence"] = False
+        cases.append(("gate", forged))
+        forged = copy.deepcopy(self.complete_empirical_document)
+        forged["evidence_gates"][domain]["gate_passed_for_research_evidence"] = 1
+        cases.append(("boolean lookalike", forged))
+        forged = copy.deepcopy(self.complete_empirical_document)
+        forged["clonal_spatial_empirical"]["unit_evidence"][0]["observations"][0]["sample_non_detection_upper_bound_cells"] = 114
+        cases.append(("LOD bound", forged))
+        forged = copy.deepcopy(self.complete_empirical_document)
+        forged["evidence_ledger"]["clonal_spatial"]["independent_units"][0]["observations"][0]["regions"][0]["clone_cell_counts"][0]["count"] = 1
+        cases.append(("clone count", forged))
+        forged = copy.deepcopy(self.complete_empirical_document)
+        forged["assay_registry"][0]["measurement_kind"] = "model_inference"
+        cases.append(("directness", forged))
+        forged = copy.deepcopy(self.complete_empirical_document)
+        forged["oncogenic_outcome_summary"]["animal_accounting"]["enrolled"] = 99
+        cases.append(("cohort summary", forged))
+        forged = copy.deepcopy(self.complete_empirical_document)
+        forged["readiness"]["clinical_ready"] = True
+        cases.append(("readiness", forged))
+        forged = copy.deepcopy(self.complete_empirical_document)
+        forged["inference_boundaries"]["timepoints_are_independent_units"] = True
+        cases.append(("timepoint independence", forged))
+        for name, document in cases:
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as directory:
+                request = self.write_request(directory, [("empirical-a", encode_clonal_spatial_empirical(document), SCOPE)], [research([{"domain": domain}])])
+                with self.assertRaisesRegex(ValueError, "native identities|inconsistent|partition does not conserve"):
+                    compose_safety_evidence_ledger(request)
+
+    def test_empirical_scope_label_is_required_but_remains_unverified(self):
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("empirical-a", self.complete_empirical_raw, "different-scope")],
+                [research([{"domain": "clonal_spatial_empirical.clone_cell_counts"}], scope="different-scope")],
+            )
+            with self.assertRaisesRegex(ValueError, "scope_id does not match"):
+                compose_safety_evidence_ledger(request)
+
+    def test_empirical_synthetic_insufficient_inferred_and_not_assessed_statuses(self):
+        document = self.empirical_helpers["measured_document"]()
+        for assay in document["assays"][:2]:
+            assay["measurement_kind"] = "derived_measurement"
+            assay["source_kind"] = "derived_empirical"
+        inferred_raw = empirical_raw(document)
+        document = self.empirical_helpers["measured_document"]()
+        document["evidence_ledger"]["clonal_spatial"]["status"] = "insufficient"
+        insufficient_raw = empirical_raw(document)
+        document = self.empirical_helpers["measured_document"]()
+        document["evidence_ledger"]["clonal_spatial"]["status"] = "not_assessed"
+        document["evidence_ledger"]["clonal_spatial"]["independent_units"] = []
+        missing_raw = empirical_raw(document)
+        cases = (
+            ("synthetic", self.synthetic_empirical_raw, "blocked_synthetic", "native_identifier_synthetic"),
+            ("inferred", inferred_raw, "blocked_unevaluable", "native_identifier_inferred_only"),
+            ("insufficient", insufficient_raw, "blocked_insufficient", "native_insufficient"),
+            ("not assessed", missing_raw, "blocked_missing", "requested_identifier_gap"),
+        )
+        for name, raw, expected, code in cases:
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as directory:
+                request = self.write_request(directory, [("empirical-a", raw, SCOPE)], [research([{"domain": "clonal_spatial_empirical.clone_cell_counts", "region_ids": ["SYNTHETIC-region-A"]}])])
+                coverage = compose_safety_evidence_ledger(request)["coverage"][0]
+                self.assertEqual(coverage["status"], expected)
+                self.assertIn(code, coverage["blocking_codes"])
+                if name == "not assessed":
+                    self.assertEqual(coverage["native_declarations"][0]["native_status"], "not_assessed")
+
+    def test_empirical_exact_region_gaps_survive_native_snapshot_and_coverage(self):
+        document = self.empirical_helpers["measured_document"]()
+        for unit in document["evidence_ledger"]["clonal_spatial"]["independent_units"]:
+            unit["observations"][0]["regions"] = [region for region in unit["observations"][0]["regions"] if region["region_id"] != "SYNTHETIC-region-B"]
+        raw = empirical_raw(document)
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(directory, [("empirical-a", raw, SCOPE)], [research([{"domain": "clonal_spatial_empirical.clone_cell_counts", "region_ids": ["SYNTHETIC-region-B"]}])])
+            report = compose_safety_evidence_ledger(request)
+            coverage = report["coverage"][0]
+            self.assertEqual(coverage["status"], "blocked_missing")
+            self.assertEqual(coverage["missing_region_ids"], ["SYNTHETIC-region-B"])
+            self.assertEqual(coverage["gap_ids"], ["region_id:SYNTHETIC-region-B"])
+            native_domain = next(item for item in report["sources"][0]["native_domains"] if item["domain"] == "clonal_spatial_empirical.clone_cell_counts")
+            gaps = native_domain["native_evidence_snapshot"]["gaps"]
+            self.assertEqual({item["region_id"] for item in gaps if item["status"] == "missing_region"}, {"SYNTHETIC-region-B"})
+            self.assertEqual({item["unit_id"] for item in gaps if item["status"] == "missing_region"}, {"SYNTHETIC-unit-A", "SYNTHETIC-unit-B"})
+
+    def test_empirical_duplicate_complete_is_ambiguous_and_conflicting_is_not_a_winner(self):
+        document = self.empirical_helpers["measured_document"]()
+        document["evidence_ledger"]["clonal_spatial"]["status"] = "insufficient"
+        insufficient_raw = empirical_raw(document)
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("empirical-a", self.complete_empirical_raw, SCOPE), ("empirical-b", self.complete_empirical_raw, SCOPE)],
+                [research([{"domain": "clonal_spatial_empirical.clone_cell_counts"}])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            self.assertEqual(report["coverage"][0]["status"], "blocked_ambiguous")
+            self.assertEqual(report["conflicts"][0]["kind"], "ambiguous_duplicate_source_coverage")
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("empirical-complete", self.complete_empirical_raw, SCOPE), ("empirical-insufficient", insufficient_raw, SCOPE)],
+                [research([{"domain": "clonal_spatial_empirical.clone_cell_counts"}])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            self.assertEqual(report["coverage"][0]["status"], "blocked_contradictory")
+            self.assertEqual(report["conflicts"][0]["kind"], "unresolved_evidence_status_conflict")
+            self.assertEqual(report["claims"][0]["status"], "blocked_contradictory")
+
+    def test_committed_empirical_report_is_compact_synthetic_and_exactly_pinned(self):
+        path = EXAMPLE_DIR / "clonal_spatial_empirical.json"
+        self.assertTrue(path.is_file())
+        raw = path.read_bytes()
+        self.assertEqual(raw, self.committed_empirical_raw)
+        request_document = json.loads((EXAMPLE_DIR / "request.json").read_text())
+        entry = next(item for item in request_document["reports"] if item["path"] == "clonal_spatial_empirical.json")
+        self.assertEqual(entry["bytes"], len(raw))
+        self.assertEqual(entry["sha256"], hashlib.sha256(raw).hexdigest())
+        self.assertTrue(any(requirement["domain"] in EMPIRICAL_DOMAINS for claim in request_document["claims"] for requirement in claim["requirements"]))
+        report = json.loads(raw)
+        self.assertEqual(report["dataset_provenance"]["record_kind"], "synthetic")
+        self.assertFalse(report["research_completeness"]["gate_passed_for_research_evidence"])
 
 
 if __name__ == "__main__":

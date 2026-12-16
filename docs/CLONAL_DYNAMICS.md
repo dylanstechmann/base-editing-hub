@@ -28,6 +28,17 @@ change to this simulator's fixed-population behavior. Coverage is not assay
 sensitivity, non-detection is not absence, and directed movement is not true
 spatial extent or metastasis.
 
+For declared measured records rather than scenario arithmetic,
+[`assess-clonal-evidence`](CLONAL_SPATIAL_EMPIRICAL.md) is a separate empirical
+intake schema. It never invokes this simulator or promotes its surveillance or
+threshold output to measured sensitivity. It requires independent-unit direct
+clone-cell measurements, exact regional/unit cell partitions, sample-specific
+integer LODs, and separate oncogenic, tissue-function, and durability cohort
+accounting. Its sample non-detection bounds are not population prevalence,
+probabilities, confidence intervals, absence, or spatial extent. Synthetic,
+derived, and model-inference records cannot pass measured direct gates, and
+research completeness never enables biological or clinical claims.
+
 Permanent DNA clone dynamics are not interchangeable with reversible
 epigenetic or transcriptional editing, epigenetic reprogramming, or cosmetic
 pigmentation models. Reprogramming requires a separate state model. The

@@ -18,6 +18,11 @@ from baseevidence.clonal_dynamics import (
     load_clonal_dynamics_input,
     simulate_clonal_dynamics_input,
 )
+from baseevidence.clonal_spatial_empirical import (
+    assess_clonal_spatial_empirical_input,
+    encode_clonal_spatial_empirical,
+    load_clonal_spatial_empirical_input,
+)
 from baseevidence.correction import correction
 from baseevidence.coverage_audit import build_coverage_audit
 from baseevidence.cross_model_safety_ledger import (
@@ -328,6 +333,13 @@ def main(argv=None):
     )
     calibration.add_argument("--dataset", required=True, help="baseevidence-epigenetic-calibration-input/1 JSON path")
     calibration.add_argument("--out", default=None, help="Optional append-only destination JSON file path")
+
+    clonal_empirical = actions.add_parser(
+        "assess-clonal-evidence",
+        help="CLI-only declared independent-unit clonal/spatial empirical accounting; no simulator, biological, or clinical claim",
+    )
+    clonal_empirical.add_argument("--dataset", required=True, help="baseevidence-clonal-spatial-empirical-input/1 JSON path")
+    clonal_empirical.add_argument("--out", default=None, help="Optional exclusive append-only destination JSON file path")
 
     pigmentation = actions.add_parser(
         "simulate-pigmentation-dynamics",
@@ -1088,6 +1100,18 @@ def main(argv=None):
                 target = Path(args.out)
                 if target.exists():
                     raise ValueError(f"Output path already exists; epigenetic-calibration reports are append-only: {target}")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                _write_exclusive(target, encoded)
+            print(encoded.decode("utf-8"), end="")
+            return 0
+        if args.command == "assess-clonal-evidence":
+            document = load_clonal_spatial_empirical_input(args.dataset)
+            report = assess_clonal_spatial_empirical_input(document)
+            encoded = encode_clonal_spatial_empirical(report)
+            if args.out is not None:
+                target = Path(args.out)
+                if target.exists():
+                    raise ValueError(f"Output path already exists; clonal/spatial empirical reports are append-only: {target}")
                 target.parent.mkdir(parents=True, exist_ok=True)
                 _write_exclusive(target, encoded)
             print(encoded.decode("utf-8"), end="")

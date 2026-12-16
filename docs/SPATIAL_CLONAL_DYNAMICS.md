@@ -16,6 +16,18 @@ migration observations, tissue function, malignant conversion, neoplasia,
 metastasis, clinical risk, or clinical readiness. Surveillance coverage is not
 assay sensitivity or a probability, and non-detection is not absence.
 
+The separate [`assess-clonal-evidence`](CLONAL_SPATIAL_EMPIRICAL.md) command
+accepts declared independent-unit direct empirical measurements rather than
+this model's normalized global masses. It does not invoke this simulator,
+reuse its bound functions, or treat simulator surveillance as measured
+sensitivity. Regional empirical bookkeeping uses `min(N,U+L-1)` only for direct
+measured zero counts with known positive N, known U, and integer L; a complete
+all-required regional zero set has a separate unit sample formula. These are
+not this simulator's surveillance bounds and are not population prevalence,
+confidence intervals, absence, or true spatial extent. Synthetic and model-
+inference records remain unable to satisfy measured empirical gates, and no
+biological or clinical readiness is emitted.
+
 ## Normalized state and exact operator split
 
 For region \(r\) and clone \(i\), \(m_{r,i}\) is **global cell mass**: the

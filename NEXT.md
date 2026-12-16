@@ -1003,3 +1003,62 @@ pages, so they no longer rest on indirect public-map cross-checks.
   strict-finite JSON parsed and the existing-output retry exited 2 without
   clobbering. No push, tag, checkpoint manifest, sibling-repository change, or
   `origin/main` change was made.
+
+## 2026-12-16 wave-17 clonal/spatial empirical evidence intake (agent-run)
+
+- Added `basehub assess-clonal-evidence --dataset <JSON> [--out <PATH>]` with
+  strict `baseevidence-clonal-spatial-empirical-input/1` validation and canonical
+  `baseevidence-clonal-spatial-empirical/1` output. The standard-library-only
+  intake retains declared independent-unit direct clone counts, regional and
+  unit cell partitions, assay/source directness, native LOD text and other
+  native measurements, row-derived oncogenic pathology and cohort accounting,
+  tissue-function outcomes, and post-withdrawal durability. Arrays are sorted,
+  unknown values remain null, and missing regions/clones/measurements remain
+  explicit gaps rather than zero.
+- Regional sample-only LOD bookkeeping is exactly `min(N,U+L-1)` for direct
+  measured zero counts with positive known N, known U, and integer L >= 1.
+  Complete all-required zero regional sets use
+  `min(unit_total,unit_unresolved+sum(region L-1))`; regressions assert 109 for
+  N=1000/U=100/L=10 and 113 after adding N=500/U=0/L=5. L=1 and even a zero
+  computed bound never establish absence. Detected, non-direct, missing LOD,
+  unresolved/total, required region/clone, unknown count, and zero-sample states
+  emit explicit null-bound statuses. These are not prevalence, probability,
+  confidence intervals, sensitivity, spatial extent, or simulator bounds.
+- The five native gates distinguish not-assessed, insufficient, synthetic-only,
+  inferred-only, and measured-complete research evidence. Timepoints never
+  increase independent-unit n; synthetic/model inference never becomes measured
+  sensitivity. Overall research completeness alone can pass for a TEST-ONLY
+  declared measured-looking fixture. True spatial extent, oncogenic safety,
+  tissue restoration, durable function, clinical safety/efficacy/readiness,
+  population prevalence, and simulator-promotion flags remain false with stable
+  machine-readable nonclaims.
+- Added fail-closed `_adapt_clonal_spatial_empirical` support for all five
+  empirical domains. Exact scope labels remain declared/unverified. The native
+  validator revalidates emitted identities, directness, partitions, cohort
+  conservation, LOD bounds, summaries, gates, claims, and readiness mirrors
+  without invoking the assessor or simulators. It rejects forged statuses,
+  counts, bounds, directness, gates, readiness, and boolean lookalikes.
+  `composition.empirical_assessments_rerun` is false; inferred evidence maps to
+  `blocked_unevaluable`, synthetic evidence to `blocked_synthetic`, exact region
+  gaps persist, and duplicate complete sources remain ambiguous/contradictory.
+  Complete measured-looking research coverage is review-eligible only; clinical
+  and intervention claims remain blocked.
+- Added the visibly synthetic `examples/clonal_spatial_empirical_demo.json`,
+  compact emitted `examples/cross_model_safety_ledger/clonal_spatial_empirical.json`,
+  and exact request byte/SHA pin plus five empirical requirements. Added
+  `docs/CLONAL_SPATIAL_EMPIRICAL.md` and updated the ledger, clonal/spatial,
+  regenerative-medicine, README, and command/nonclaim guidance. No real measured
+  data, owner wet-lab work, scientific validation, or clinical claim is implied.
+- Verification: 16 focused empirical tests and 40 focused ledger tests (56
+  total) pass; all 733 repository tests pass; the required five-file Ruff command
+  passes; `python3 -B scripts/verify_hub.py` passes with 20 receipts, 13 modality
+  records, two vectors, and `web_bundle_status: ok`. Two scratch empirical demos,
+  their stdout, and the checked-in compact report were byte-identical at 35,341
+  bytes with SHA-256
+  `6e9230748d3db0c28d1f4c43f1a63995d23b01fdf024779fdad16a0ae5d3eeb0`;
+  strict-finite parsing and exact request pins passed, and existing-output
+  retries exited 2 without clobbering. Two updated ledger demos were likewise
+  byte-identical at 211,403 bytes with SHA-256
+  `fcb7eaf8ba17c8a67a5f33f3dfdbe0e8b7f8f53c33b82d225e03db105e2b8564`.
+  No push, tag, checkpoint manifest, sibling-repository change, pinned external
+  catalog/receipt/vector/web change, or `origin/main` change was made.

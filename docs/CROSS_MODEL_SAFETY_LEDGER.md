@@ -6,7 +6,7 @@
 offline, CLI-only, read-only composer** for reports that already exist. It
 pins exact report bytes, inventories native identifiers and evidence/gate
 vocabularies, and places those declarations next to one another for audit.
-It never runs a simulator or calibrator and never creates biological evidence.
+It never runs a simulator, calibrator, or empirical assessor and never creates biological evidence.
 
 The composer does **not** couple biological states, transfer parameters, pool
 numerical metrics, average conflicts, convert units, select a preferred source,
@@ -19,8 +19,9 @@ Output schema: `baseevidence-cross-model-safety-ledger/1`.
 
 ## Offline command and committed synthetic example
 
-`examples/cross_model_safety_ledger/` contains five small, visibly synthetic
-report artifacts and a byte/hash-pinned `request.json`. Their IDs,
+`examples/cross_model_safety_ledger/` contains six small, visibly synthetic
+report artifacts and a byte/hash-pinned `request.json`, including the compact
+`clonal_spatial_empirical.json` emitted by `assess-clonal-evidence`. Their IDs,
 descriptions, and provenance say `SYNTHETIC`; none is an observational or
 biological record. Tests that use **declared measured-looking** fixtures mark
 them `TEST-ONLY`, synthetic, and unverified. A `measured` string in any fixture
@@ -102,8 +103,13 @@ The accepted native domains are:
 - `epigenetic_calibration.tissue_function`;
 - `epigenetic_calibration.post_withdrawal_durability`;
 - `pigmentation_dynamics.editing_spatial_coverage`;
-- `pigmentation_dynamics.exposure_phenotype_measurement`; and
-- `pigmentation_dynamics.oncogenic_outcomes`.
+- `pigmentation_dynamics.exposure_phenotype_measurement`;
+- `pigmentation_dynamics.oncogenic_outcomes`;
+- `clonal_spatial_empirical.clone_cell_counts`;
+- `clonal_spatial_empirical.regional_sampling`;
+- `clonal_spatial_empirical.oncogenic_outcomes`;
+- `clonal_spatial_empirical.tissue_function`; and
+- `clonal_spatial_empirical.post_withdrawal_durability`.
 
 ### Exact supported report versions
 
@@ -113,8 +119,9 @@ Only these source schemas are accepted, with a secondary exact
 - `baseevidence-clonal-dynamics-simulation/1`;
 - `baseevidence-spatial-clonal-simulation/1`;
 - `baseevidence-epigenetic-dynamics-simulation/1`;
-- `baseevidence-epigenetic-calibration/1`; and
-- `baseevidence-pigmentation-dynamics-simulation/1`.
+- `baseevidence-epigenetic-calibration/1`;
+- `baseevidence-pigmentation-dynamics-simulation/1`; and
+- `baseevidence-clonal-spatial-empirical/1`.
 
 Unknown versions do not degrade into approximate adapters. Consumed native
 IDs, scope inventories, evidence statuses, provenance kinds, gate booleans,
@@ -132,6 +139,19 @@ gate boolean, contradictory status/support/readiness mirror, malformed native
 claim gate, or non-native readiness value fails the whole composition rather
 than becoming coverage.
 
+The empirical adapter requires exact report/request scope-label equality while
+retaining `declared_unverified` and `scope_authenticated: false`. Its native
+validator reconstructs the strict declared-input view and exactly revalidates
+unit/region/clone/locus/assay identities, directness, regional and unit cell
+partitions, animal/function/durability cohort conservation, row-derived
+summaries, sample-LOD bounds, native gates, claim gates, readiness, and
+inference mirrors. It does not call the public empirical assessor or any
+simulator/calibrator. Forged statuses, counts, bounds, gates, directness,
+readiness, or numeric boolean lookalikes therefore fail closed. Native snapshots
+retain exact region gaps and every measured, synthetic, inferred, insufficient,
+unevaluable, or not-assessed occurrence. See
+[`CLONAL_SPATIAL_EMPIRICAL.md`](CLONAL_SPATIAL_EMPIRICAL.md).
+
 All JSON inputs must be UTF-8 with unique object keys and finite numbers.
 NaN, Infinity, non-JSON values, invalid UTF-8, non-object reports, and excessive
 nesting fail closed. Missing or unknown evidence is never converted to zero.
@@ -144,8 +164,7 @@ nesting fail closed. Missing or unknown evidence is never converted to zero.
 - raw `bytes` and `sha256`;
 - `scope_id`, `scope_provenance: declared_unverified`, and
   `scope_authenticated: false`;
-- native scenario, clone, region, locus, axis, and series identifier inventories
-  as applicable;
+- native scenario, clone, region, locus, axis, series, independent-unit, and assay identifier inventories as applicable, plus exact required-region inventories;
 - native comparison direction and semantic snapshots;
 - native domain inventories with JSON Pointers, covered-ID inventories,
   native evidence snapshots, native gate snapshots, and native gate booleans;
@@ -158,7 +177,7 @@ publishing a filesystem path or claiming that a pointer authenticates biology.
 
 `composition` explicitly records read-only juxtaposition,
 `simulations_rerun: false`, `calibration_rerun: false`,
-`parameters_transferred: false`, `biological_states_coupled: false`,
+`empirical_assessments_rerun: false`, `parameters_transferred: false`, `biological_states_coupled: false`,
 `numerical_metrics_pooled: false`, `scope_links_authenticated: false`, no
 conflict averaging/majority vote, and no safety/readiness score.
 
@@ -224,15 +243,16 @@ rest of the native gate is complete.
 
 Model domains yield `blocked_synthetic` with `present_model_only`. Native
 `not_assessed` maps to missing evidence, `insufficient` remains insufficient,
-`unevaluable` remains unevaluable, and `synthetic_only` remains synthetic.
+`unevaluable` remains unevaluable, empirical `inferred_only` maps explicitly to
+`blocked_unevaluable`, and `synthetic_only` remains synthetic.
 Measured-complete research vocabulary is never normalized to “safe.”
 
 Requested-ID coverage checks **every native occurrence**. Even when a domain
 and gate are measured-complete, a region/locus/axis occurrence that is
 `not_assessed` or missing yields `blocked_missing`; `synthetic_declared`,
 `synthetic_only`, or `present_model_only` yields `blocked_synthetic`;
-`unevaluable` yields `blocked_unevaluable`; and `insufficient` yields
-`blocked_insufficient`. A measured-complete domain never overrides those
+`unevaluable` or empirical `inferred_only` yields `blocked_unevaluable`; and
+`insufficient` yields `blocked_insufficient`. A measured-complete domain never overrides those
 per-ID statuses. Mixed occurrences within one source or across duplicate
 sources therefore block rather than allowing one measured occurrence to stand
 in for another. Coverage retains the relevant native ID statuses and pointers.
@@ -275,7 +295,11 @@ or scope mismatch. Independently measured-complete domains from multiple
 sources can satisfy this bar while their pairwise numerical incompatibilities
 remain visible as non-blocking audit records. Provenance remains
 `declared_unverified`; the outcome only makes the package eligible for scoped
-human review. It does not authorize intervention or human use.
+human review. It does not authorize intervention or human use. A complete
+measured-looking empirical source follows exactly this same upper bound: its
+five native domains can satisfy measured research coverage only, never a
+biological/clinical claim, true spatial extent, oncogenic safety, tissue
+restoration, durable function, or clinical readiness.
 
 Anything else is blocked with stable statuses including
 `blocked_missing`, `blocked_unevaluable`, `blocked_insufficient`,
@@ -325,6 +349,9 @@ machine-readable nonclaims, each with `claim_supported: false`:
 | `pool_persistence_not_cosmetic_durability` | Pool persistence is not cosmetic durability. |
 | `skin_not_iris_transfer` | Skin evidence does not transfer to iris. |
 | `no_clinical_safety_efficacy_or_readiness` | No clinical safety/efficacy/readiness. |
+| `sample_lod_bound_not_prevalence_absence_or_extent` | Sample LOD bookkeeping is not prevalence, probability, a confidence interval, absence, or extent. |
+| `timepoints_not_independent_units_or_population_estimates` | Timepoints do not increase independent-unit n or authorize population estimates. |
+| `empirical_research_completeness_not_biological_or_clinical_claim` | Complete declared empirical research evidence is still unverified and nonclinical. |
 | `no_intervention_authorization` | No intervention is authorized. |
 
 ## Resource bounds
@@ -353,7 +380,11 @@ lineage-fidelity evidence, complete animal-cohort necropsy and
 teratoma/dysplasia/tumor accounting, and post-withdrawal physiological
 function/durability remain separate. Virtual-cell or simulator output cannot
 satisfy those empirical pillars. Clock or surrogate shifts are not functional
-rejuvenation.
+rejuvenation. The empirical intake adds direct regional clone counts and
+row-derived cohort evidence without weakening that bar: zero direct samples,
+null partitions, unresolved cells, attrition, non-necropsied outcomes, and
+single late durability measurements remain blocking states. Sample-only LOD
+formulas are never prevalence, absence, or spatial extent.
 
 The mutation-repair boundary also remains: DNA sequence, allele state, clone
 fitness, spatial extent, cell phenotype, tissue function, and oncogenic outcomes
@@ -388,3 +419,10 @@ calibration provenance, fit/support/readiness mirrors and blocking reasons;
 try numeric lookalikes for native booleans; collide colon-containing source-ID
 pairs; and prove that independently complete multi-source oncogenic research
 coverage is review-eligible while biological/clinical claims remain blocked.
+Wave 17 adds the pinned synthetic empirical artifact, all five empirical
+domains, exact 109/113 sample-LOD regressions, direct/derived/inferred and
+synthetic contrasts, cohort/durability adversaries, native count/bound/gate/
+readiness forgeries, exact empirical region gaps, no-assessor/no-simulator
+mocks, identical-complete duplicate ambiguity, and contradictory-source
+fail-closed behavior. Complete measured-looking empirical research coverage
+reaches scoped human review only; clinical and intervention flags stay false.

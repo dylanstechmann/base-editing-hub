@@ -19,6 +19,27 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from baseevidence.clonal_spatial_empirical import (
+    CLONE_CELL_DOMAIN as EMPIRICAL_CLONE_CELL_DOMAIN,
+)
+from baseevidence.clonal_spatial_empirical import (
+    DURABILITY_DOMAIN as EMPIRICAL_DURABILITY_DOMAIN,
+)
+from baseevidence.clonal_spatial_empirical import (
+    FUNCTION_DOMAIN as EMPIRICAL_FUNCTION_DOMAIN,
+)
+from baseevidence.clonal_spatial_empirical import (
+    ONCOGENIC_DOMAIN as EMPIRICAL_ONCOGENIC_DOMAIN,
+)
+from baseevidence.clonal_spatial_empirical import (
+    REGIONAL_SAMPLING_DOMAIN as EMPIRICAL_REGIONAL_SAMPLING_DOMAIN,
+)
+from baseevidence.clonal_spatial_empirical import (
+    SCHEMA_ID as CLONAL_SPATIAL_EMPIRICAL_SCHEMA,
+)
+from baseevidence.clonal_spatial_empirical import (
+    _validate_emitted_report as _validate_clonal_spatial_empirical_report,
+)
 from baseevidence.epigenetic_calibration import (
     _biological_claim_gates as _expected_calibration_claim_gates,
 )
@@ -67,11 +88,12 @@ SUPPORTED_SCHEMAS = frozenset({
     EPIGENETIC_SCHEMA,
     CALIBRATION_SCHEMA,
     PIGMENTATION_SCHEMA,
+    CLONAL_SPATIAL_EMPIRICAL_SCHEMA,
 })
 
-CLONAL_DOMAIN = "clonal_dynamics.model_output"
-SPATIAL_DOMAIN = "spatial_clonal_dynamics.model_output"
-EPIGENETIC_DOMAIN = "epigenetic_dynamics.model_output"
+CLONAL_DOMAIN = "clonal_dynamics.model_output"  # SECRETS-GUARD-IGNORE: schema vocabulary, not a credential
+SPATIAL_DOMAIN = "spatial_clonal_dynamics.model_output"  # SECRETS-GUARD-IGNORE: schema vocabulary
+EPIGENETIC_DOMAIN = "epigenetic_dynamics.model_output"  # SECRETS-GUARD-IGNORE: schema vocabulary
 CALIBRATION_DOMAINS = {
     "chromatin_longitudinal": "epigenetic_calibration.chromatin_longitudinal",
     "lineage_identity": "epigenetic_calibration.lineage_identity",
@@ -84,12 +106,20 @@ PIGMENTATION_DOMAINS = {
     "exposure_phenotype_measurement": "pigmentation_dynamics.exposure_phenotype_measurement",
     "oncogenic_outcomes": "pigmentation_dynamics.oncogenic_outcomes",
 }
+CLONAL_SPATIAL_EMPIRICAL_DOMAINS = {
+    "clone_cell_counts": EMPIRICAL_CLONE_CELL_DOMAIN,
+    "regional_sampling": EMPIRICAL_REGIONAL_SAMPLING_DOMAIN,
+    "oncogenic_outcomes": EMPIRICAL_ONCOGENIC_DOMAIN,
+    "tissue_function": EMPIRICAL_FUNCTION_DOMAIN,
+    "post_withdrawal_durability": EMPIRICAL_DURABILITY_DOMAIN,
+}
 NATIVE_DOMAINS = frozenset({
     CLONAL_DOMAIN,
     SPATIAL_DOMAIN,
     EPIGENETIC_DOMAIN,
     *CALIBRATION_DOMAINS.values(),
     *PIGMENTATION_DOMAINS.values(),
+    *CLONAL_SPATIAL_EMPIRICAL_DOMAINS.values(),
 })
 CALIBRATION_GATE_NAMES = {
     "chromatin_longitudinal": "measured_longitudinal_chromatin",
@@ -136,6 +166,8 @@ LIMITATIONS = (
     "Effective fitted relaxation parameters are not simulator intervention/drift parameters, and raw model withdrawal is not measured functional durability.",
     "Pigment pool indices are not shade or appearance; UV input is not DNA damage, mutation, or cancer; skin evidence does not transfer to iris.",
     "Animal or monogenic rescue does not establish human efficacy or ordinary-aging efficacy.",
+    "Empirical intake reports retain declared independent-unit directness, regional sampling, cohort, function, and durability accounting without rerunning the assessor or authenticating those declarations.",
+    "Sample non-detection bounds are not prevalence, probability, confidence intervals, absence, or spatial extent; repeated timepoints are not independent units.",
     "No intervention, clinical use, human administration, or owner/adjudicator authorization is emitted.",
 )
 
@@ -162,6 +194,9 @@ NONCLAIMS = {
     "skin_not_iris_transfer": "Skin-region evidence and parameters do not establish iris-stromal appearance, function, washout, efficacy, or safety.",
     "no_clinical_safety_efficacy_or_readiness": "No clinical safety, human efficacy, or clinical readiness is established by the supported schemas.",
     "no_intervention_authorization": "This ledger does not authorize any intervention, human use, or clinical protocol.",
+    "sample_lod_bound_not_prevalence_absence_or_extent": "Empirical sample non-detection bounds are cell bookkeeping only, never population prevalence, probability, confidence intervals, absence, or true spatial extent.",
+    "timepoints_not_independent_units_or_population_estimates": "Repeated timepoints do not increase independent-unit n and no pooled population prevalence is estimated or established.",
+    "empirical_research_completeness_not_biological_or_clinical_claim": "Complete declared measured-looking empirical research evidence is unverified completeness only and establishes no biological or clinical claim or readiness.",
 }
 
 STATUS_PRECEDENCE = {
@@ -996,6 +1031,192 @@ def _adapt_pigmentation(source_id: str, document: Mapping[str, Any], pin: Mappin
     return result
 
 
+def _empirical_domain(
+    domain: str,
+    gate: Mapping[str, Any],
+    identifiers: dict[str, list[str]],
+    id_statuses: list[dict[str, Any]],
+    evidence_snapshot: Mapping[str, Any],
+) -> dict[str, Any]:
+    pointer = f"/evidence_gates/{_pointer_token(domain)}"
+    occurrence_statuses = sorted({
+        f"{item['status']}|record_kind={item['record_kind']}"
+        for item in id_statuses
+    })
+    if not occurrence_statuses:
+        occurrence_statuses = [f"{gate['evidence_status']}|record_kind=unavailable"]
+    return {
+        "domain": domain,
+        "json_pointer": pointer,
+        "evidence_status": gate["evidence_status"],
+        "native_statuses": occurrence_statuses,
+        "identifier_inventory": identifiers,
+        "native_identifier_statuses": id_statuses,
+        "native_gate": {
+            "name": domain,
+            "json_pointer": pointer,
+            "gate_passed": gate["gate_passed_for_research_evidence"],
+        },
+        "native_evidence_snapshot": copy.deepcopy(evidence_snapshot),
+        "native_gate_snapshot": copy.deepcopy(gate),
+    }
+
+
+def _empirical_unit_statuses(entry: Mapping[str, Any], key: str, pointer: str) -> list[dict[str, Any]]:
+    record_kind = entry["provenance"]["record_kind"]
+    if entry["status"] in ("not_assessed", "insufficient"):
+        status = entry["status"]
+    else:
+        status = "measured_declared" if record_kind == "measured" else "synthetic_declared"
+    return [
+        {
+            "id_kind": "unit_id",
+            "id": row["unit_id"],
+            "status": status,
+            "record_kind": record_kind,
+            "json_pointer": f"/evidence_ledger/{pointer}/{key}/{index}/unit_id",
+        }
+        for index, row in enumerate(entry[key])
+    ]
+
+
+def _adapt_clonal_spatial_empirical(source_id: str, document: Mapping[str, Any], pin: Mapping[str, Any], scope_id: str) -> dict[str, Any]:
+    """Validate an emitted empirical report without invoking its assessor or any simulator."""
+    if document.get("scope_id") != scope_id:
+        raise ValueError(f"source {source_id} scope_id does not match its declared request scope label")
+    kind = "offline_deterministic_independent_unit_empirical_evidence_accounting"
+    if (
+        document.get("analysis_kind") != kind
+        or document.get("research_only") is not True
+        or document.get("scope_provenance") != "declared_unverified"
+        or document.get("scope_authenticated") is not False
+        or document.get("biological_validation_status") != "not_established_by_this_tool"
+    ):
+        raise ValueError(f"source {source_id} has inconsistent clonal/spatial empirical identity")
+    report = _validate_clonal_spatial_empirical_report(document, source_id=source_id)
+    provenance = _mapping(report["dataset_provenance"], f"source {source_id}.dataset_provenance")
+    ledger = report["evidence_ledger"]
+    clonal = ledger["clonal_spatial"]
+    detail = report["clonal_spatial_empirical"]
+    clone_loci = {clone["clone_id"]: clone["locus_id"] for clone in report["clone_definitions"]}
+    assay_kinds = {assay["assay_id"]: assay["provenance"]["record_kind"] for assay in report["assay_registry"]}
+    clonal_statuses: list[dict[str, Any]] = []
+    for unit_index, unit in enumerate(detail["unit_evidence"]):
+        for observation_index, observation in enumerate(unit["observations"]):
+            for region_index, region in enumerate(observation["regions"]):
+                for count_index, occurrence in enumerate(region["clone_cell_counts"]):
+                    pointer = (
+                        f"/clonal_spatial_empirical/unit_evidence/{unit_index}/observations/{observation_index}"
+                        f"/regions/{region_index}/clone_cell_counts/{count_index}/empirical_status"
+                    )
+                    record_kind = assay_kinds[occurrence["assay_id"]]
+                    for id_kind, identifier in (
+                        ("region_id", occurrence["region_id"]),
+                        ("clone_id", occurrence["clone_id"]),
+                        ("locus_id", clone_loci[occurrence["clone_id"]]),
+                        ("unit_id", occurrence["unit_id"]),
+                    ):
+                        clonal_statuses.append({
+                            "id_kind": id_kind,
+                            "id": identifier,
+                            "status": occurrence["empirical_status"],
+                            "record_kind": record_kind,
+                            "json_pointer": pointer,
+                        })
+    oncogenic_statuses = _empirical_unit_statuses(ledger["oncogenic_outcomes"], "animals", "oncogenic_outcomes")
+    function_statuses = _empirical_unit_statuses(ledger["tissue_function"], "units", "tissue_function")
+    durability_statuses = _empirical_unit_statuses(ledger["post_withdrawal_durability"], "units", "post_withdrawal_durability")
+    clonal_units = [unit["unit_id"] for unit in clonal["independent_units"]]
+    oncogenic_units = [row["unit_id"] for row in ledger["oncogenic_outcomes"]["animals"]]
+    function_units = [row["unit_id"] for row in ledger["tissue_function"]["units"]]
+    durability_units = [row["unit_id"] for row in ledger["post_withdrawal_durability"]["units"]]
+    all_units = sorted(set(clonal_units + oncogenic_units + function_units + durability_units))
+    clone_ids = sorted(clone_loci)
+    locus_ids = sorted(set(clone_loci.values()))
+    required_region_ids = sorted(report["required_region_ids"])
+    region_ids = sorted({item["id"] for item in clonal_statuses if item["id_kind"] == "region_id"})
+    assay_ids = sorted(assay_kinds)
+    common_identifiers = {
+        "region_ids": region_ids,
+        "locus_ids": locus_ids,
+        "axis_ids": [],
+        "clone_ids": clone_ids,
+        "unit_ids": clonal_units,
+        "assay_ids": assay_ids,
+    }
+    domains = [
+        _empirical_domain(
+            EMPIRICAL_CLONE_CELL_DOMAIN,
+            report["evidence_gates"][EMPIRICAL_CLONE_CELL_DOMAIN],
+            common_identifiers,
+            clonal_statuses,
+            {"unit_evidence": detail["unit_evidence"], "gaps": detail["gaps"], "bound_semantics": detail["bound_semantics"]},
+        ),
+        _empirical_domain(
+            EMPIRICAL_REGIONAL_SAMPLING_DOMAIN,
+            report["evidence_gates"][EMPIRICAL_REGIONAL_SAMPLING_DOMAIN],
+            common_identifiers,
+            [item for item in clonal_statuses if item["id_kind"] in ("region_id", "unit_id")],
+            {"unit_evidence": detail["unit_evidence"], "gaps": detail["gaps"], "regional_sampling": clonal},
+        ),
+        _empirical_domain(
+            EMPIRICAL_ONCOGENIC_DOMAIN,
+            report["evidence_gates"][EMPIRICAL_ONCOGENIC_DOMAIN],
+            {"region_ids": [], "locus_ids": [], "axis_ids": [], "clone_ids": [], "unit_ids": oncogenic_units, "assay_ids": []},
+            oncogenic_statuses,
+            {"evidence": ledger["oncogenic_outcomes"], "summary": report["oncogenic_outcome_summary"]},
+        ),
+        _empirical_domain(
+            EMPIRICAL_FUNCTION_DOMAIN,
+            report["evidence_gates"][EMPIRICAL_FUNCTION_DOMAIN],
+            {"region_ids": [], "locus_ids": [], "axis_ids": [], "clone_ids": [], "unit_ids": function_units, "assay_ids": []},
+            function_statuses,
+            {"evidence": ledger["tissue_function"], "summary": report["tissue_function_summary"]},
+        ),
+        _empirical_domain(
+            EMPIRICAL_DURABILITY_DOMAIN,
+            report["evidence_gates"][EMPIRICAL_DURABILITY_DOMAIN],
+            {"region_ids": [], "locus_ids": [], "axis_ids": [], "clone_ids": [], "unit_ids": durability_units, "assay_ids": []},
+            durability_statuses,
+            {"evidence": ledger["post_withdrawal_durability"], "summary": report["post_withdrawal_durability_summary"]},
+        ),
+    ]
+    domains.sort(key=lambda item: item["domain"])
+    result = _base_source(source_id, CLONAL_SPATIAL_EMPIRICAL_SCHEMA, "analysis_kind", kind, pin, scope_id)
+    result.update({
+        "dataset_id": report["dataset_id"],
+        "tissue_id": report["tissue_id"],
+        "dataset_provenance": copy.deepcopy(provenance),
+        "parameterization_status": report["research_completeness"]["evidence_status"],
+        "native_identifier_inventory": {
+            "scenario_ids": [],
+            "clone_ids": clone_ids,
+            "region_ids": region_ids,
+            "required_region_ids": required_region_ids,
+            "locus_ids": locus_ids,
+            "axis_ids": [],
+            "series_ids": [],
+            "unit_ids": all_units,
+            "assay_ids": assay_ids,
+        },
+        "native_comparison_direction": "independent_unit_native_accounting_no_cross_source_pooling",
+        "native_comparison_basis": "Per-unit, per-timepoint, per-region declared records; no timepoint promotion, denominator pooling, prevalence estimation, or population-absence inference.",
+        "native_state_semantics": report["clonal_spatial_empirical"]["bound_semantics"],
+        "native_domains": domains,
+        "native_claim_gates": copy.deepcopy(report["biological_and_clinical_claim_gates"]),
+        "native_readiness": {
+            **copy.deepcopy(report["readiness"]),
+            **copy.deepcopy(report["inference_boundaries"]),
+        },
+        "native_limitations": _string_array(
+            [report["limitations"], *report["method_limitations"]],
+            f"source {source_id}.limitations",
+            maximum_items=64,
+        ),
+    })
+    return result
+
+
 def _adapt_source(source_id: str, document: Any, pin: Mapping[str, Any], scope_id: str) -> dict[str, Any]:
     report = _mapping(document, f"source {source_id}")
     schema_id = report.get("schema_id")
@@ -1009,6 +1230,8 @@ def _adapt_source(source_id: str, document: Any, pin: Mapping[str, Any], scope_i
         return _adapt_epigenetic(source_id, report, pin, scope_id)
     if schema_id == CALIBRATION_SCHEMA:
         return _adapt_calibration(source_id, report, pin, scope_id)
+    if schema_id == CLONAL_SPATIAL_EMPIRICAL_SCHEMA:
+        return _adapt_clonal_spatial_empirical(source_id, report, pin, scope_id)
     return _adapt_pigmentation(source_id, report, pin, scope_id)
 
 
@@ -1179,6 +1402,9 @@ def _compatibility(left: Mapping[str, Any], right: Mapping[str, Any]) -> dict[st
     if CALIBRATION_SCHEMA in schemas and schemas & {CLONAL_SCHEMA, SPATIAL_SCHEMA, EPIGENETIC_SCHEMA}:
         codes.append("effective_fitted_parameters_vs_simulator_parameters")
         reasons.append("Effective fitted single-segment parameters cannot be inserted as simulator intervention, drift, movement, or durability parameters.")
+    if CLONAL_SPATIAL_EMPIRICAL_SCHEMA in schemas and schemas & {CLONAL_SCHEMA, SPATIAL_SCHEMA, EPIGENETIC_SCHEMA, PIGMENTATION_SCHEMA}:
+        codes.extend(("direct_empirical_counts_vs_simulator_surveillance", "sample_lod_bookkeeping_vs_population_prevalence_or_extent"))
+        reasons.append("Declared direct empirical counts and sample-LOD bookkeeping remain distinct from simulator surveillance, prevalence, probability, absence, and true spatial extent.")
     withdrawal_schemas = schemas & {EPIGENETIC_SCHEMA, CALIBRATION_SCHEMA, PIGMENTATION_SCHEMA}
     if len(withdrawal_schemas) > 1 or (CALIBRATION_SCHEMA in schemas and schemas & {CLONAL_SCHEMA, SPATIAL_SCHEMA}):
         codes.append("distinct_withdrawal_semantics_not_comparable")
@@ -1230,6 +1456,7 @@ _NATIVE_IDENTIFIER_BLOCKS = {
     "missing": ("blocked_missing", "native_identifier_not_assessed", "A requested native identifier is not_assessed or missing; it is not measured-complete evidence."),
     "unevaluable": ("blocked_unevaluable", "native_identifier_unevaluable", "A requested native identifier is explicitly unevaluable; it is not measured-complete evidence."),
     "insufficient": ("blocked_insufficient", "native_identifier_insufficient", "A requested native identifier is insufficient; present but weak evidence is not complete."),
+    "inferred_only": ("blocked_unevaluable", "native_identifier_inferred_only", "A requested native identifier is inferred_only; derived or model inference is not direct measured evidence."),
     "synthetic_declared": ("blocked_synthetic", "native_identifier_synthetic", "A requested native identifier is synthetic_declared; model or synthetic metadata cannot pass an empirical gate."),
     "synthetic_only": ("blocked_synthetic", "native_identifier_synthetic", "A requested native identifier is synthetic_only; model or synthetic metadata cannot pass an empirical gate."),
     "present_model_only": ("blocked_synthetic", "native_identifier_synthetic", "A requested native identifier is present_model_only; model or synthetic metadata cannot pass an empirical gate."),
@@ -1377,6 +1604,10 @@ def _coverage_for_requirement(claim: Mapping[str, Any], requirement: Mapping[str
             status = "blocked_insufficient"
             blocking_codes.append("native_insufficient")
             blocking_reasons.append("Native evidence is insufficient; present but weak evidence is not complete.")
+        elif native_status == "inferred_only":
+            status = "blocked_unevaluable"
+            blocking_codes.append("native_inferred_only")
+            blocking_reasons.append("Native evidence is inferred_only; derived or model inference cannot satisfy a direct measured empirical gate.")
         elif native_status == "synthetic_only":
             status = "blocked_synthetic"
             blocking_codes.append("native_synthetic_only")
@@ -1526,6 +1757,7 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
             "read_only_evidence_juxtaposition": True,
             "simulations_rerun": False,
             "calibration_rerun": False,
+            "empirical_assessments_rerun": False,
             "parameters_transferred": False,
             "biological_states_coupled": False,
             "numerical_metrics_pooled": False,
