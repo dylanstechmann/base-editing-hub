@@ -6,7 +6,7 @@
 offline, CLI-only, read-only composer** for reports that already exist. It
 pins exact report bytes, inventories native identifiers and evidence/gate
 vocabularies, and places those declarations next to one another for audit.
-It never runs a simulator, calibrator, or empirical assessor and never creates biological evidence.
+It never runs a simulator or calibrator and never invokes public empirical assessment entrypoints. Native empirical validation is transparently recomputed through the private builder; no biological evidence is created.
 
 The composer does **not** couple biological states, transfer parameters, pool
 numerical metrics, average conflicts, convert units, select a preferred source,
@@ -145,7 +145,8 @@ validator reconstructs the strict declared-input view and exactly revalidates
 unit/region/clone/locus/assay identities, directness, regional and unit cell
 partitions, animal/function/durability cohort conservation, row-derived
 summaries, sample-LOD bounds, native gates, claim gates, readiness, and
-inference mirrors. It does not call the public empirical assessor or any
+inference mirrors. This validation explicitly recomputes the private empirical
+builder; it does not call the public empirical assessment entrypoint or any
 simulator/calibrator. Forged statuses, counts, bounds, gates, directness,
 readiness, or numeric boolean lookalikes therefore fail closed. Native snapshots
 retain exact region gaps and every measured, synthetic, inferred, insufficient,
@@ -176,8 +177,10 @@ Pointer into that exact report. These refs provide an audit trail without
 publishing a filesystem path or claiming that a pointer authenticates biology.
 
 `composition` explicitly records read-only juxtaposition,
-`simulations_rerun: false`, `calibration_rerun: false`,
-`empirical_assessments_rerun: false`, `parameters_transferred: false`, `biological_states_coupled: false`,
+`simulations_rerun: false`, `simulation_models_rerun: false`,
+`calibration_rerun: false`, `public_assessment_entrypoints_invoked: false`,
+`empirical_assessments_recomputed_for_native_validation: true`,
+`parameters_transferred: false`, `biological_states_coupled: false`,
 `numerical_metrics_pooled: false`, `scope_links_authenticated: false`, no
 conflict averaging/majority vote, and no safety/readiness score.
 
@@ -382,9 +385,11 @@ function/durability remain separate. Virtual-cell or simulator output cannot
 satisfy those empirical pillars. Clock or surrogate shifts are not functional
 rejuvenation. The empirical intake adds direct regional clone counts and
 row-derived cohort evidence without weakening that bar: zero direct samples,
-null partitions, unresolved cells, attrition, non-necropsied outcomes, and
-single late durability measurements remain blocking states. Sample-only LOD
-formulas are never prevalence, absence, or spatial extent.
+null partitions, unresolved cells, overlapping/unclassified dispositions,
+missing treated final pathology, and null or single late durability measurements
+remain blocking states. Properly declared attrition/exclusion remains accounted
+rather than converted to a measured outcome. Sample-only LOD formulas are never
+prevalence, absence, or spatial extent.
 
 The mutation-repair boundary also remains: DNA sequence, allele state, clone
 fitness, spatial extent, cell phenotype, tissue function, and oncogenic outcomes

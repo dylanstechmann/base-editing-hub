@@ -599,11 +599,11 @@
     }
   },
   "inference_boundaries": {
-    "empirical_assessments_rerun": false,
     "non_detection_is_absence": false,
     "pooled_population_prevalence_established": false,
     "pooled_population_prevalence_estimated": false,
     "population_absence_established": false,
+    "simulation_models_rerun": false,
     "simulator_output_promoted_to_empirical": false,
     "timepoints_are_independent_units": false
   },
@@ -725,14 +725,19 @@
   "oncogenic_outcome_summary": {
     "animal_accounting": {
       "dosed": 2,
+      "dosed_and_necropsied": 2,
       "early_deaths": 0,
       "enrolled": 2,
       "excluded": 0,
       "necropsied": 2,
+      "non_excluded_dosed": 2,
+      "non_excluded_dosed_and_necropsied": 2,
       "surviving": 2,
+      "unclassified_terminal_disposition_unit_count": 0,
       "unknown_disposition_unit_count": 0
     },
     "final_denominator": 2,
+    "final_dosed_denominator": 2,
     "final_dysplasia_count": 0,
     "final_dysplasia_unknown_count": 0,
     "final_neoplasia_count": 0,
@@ -752,6 +757,7 @@
     "initial_tumor_unknown_count": 0
   },
   "post_withdrawal_durability_summary": {
+    "assessed_units_with_unknown_rebound": [],
     "attrition_count": 0,
     "excluded_count": 0,
     "final_denominator": 2,
@@ -761,8 +767,39 @@
     "initial_functional_unit_count": 2,
     "minimum_post_withdrawal_measurements_per_unit": 2,
     "rebound_count": 0,
+    "rebound_not_applicable_unit_count": 0,
+    "terminal_category_overlap_unit_count": 0,
+    "unclassified_unit_count": 0,
+    "unit_measurement_accounting": [
+      {
+        "assessed_measurement_count": 2,
+        "final_assessed": true,
+        "rebound_not_applicable": false,
+        "terminal_category_overlap": false,
+        "timestamp_count": 2,
+        "unclassified": false,
+        "unit_id": "SYNTHETIC-function-unit-A",
+        "unknown_disposition": false,
+        "unknown_measurement_count": 0,
+        "unknown_rebound": false
+      },
+      {
+        "assessed_measurement_count": 2,
+        "final_assessed": true,
+        "rebound_not_applicable": false,
+        "terminal_category_overlap": false,
+        "timestamp_count": 2,
+        "unclassified": false,
+        "unit_id": "SYNTHETIC-function-unit-B",
+        "unknown_disposition": false,
+        "unknown_measurement_count": 0,
+        "unknown_rebound": false
+      }
+    ],
     "units_with_fewer_than_two_measurements": [],
-    "unknown_disposition_unit_count": 0
+    "units_with_unknown_measurements": [],
+    "unknown_disposition_unit_count": 0,
+    "unknown_measurement_count": 0
   },
   "readiness": {
     "clinical_efficacy_established": false,
@@ -839,6 +876,8 @@
     "initial_assessed_unit_count": 2,
     "initial_denominator": 2,
     "initial_functional_unit_count": 2,
+    "terminal_category_overlap_unit_count": 0,
+    "unclassified_unit_count": 0,
     "unknown_disposition_unit_count": 0
   },
   "tissue_id": "SYNTHETIC-tissue-not-a-biological-sample"

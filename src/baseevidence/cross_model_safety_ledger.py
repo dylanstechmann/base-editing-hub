@@ -166,7 +166,7 @@ LIMITATIONS = (
     "Effective fitted relaxation parameters are not simulator intervention/drift parameters, and raw model withdrawal is not measured functional durability.",
     "Pigment pool indices are not shade or appearance; UV input is not DNA damage, mutation, or cancer; skin evidence does not transfer to iris.",
     "Animal or monogenic rescue does not establish human efficacy or ordinary-aging efficacy.",
-    "Empirical intake reports retain declared independent-unit directness, regional sampling, cohort, function, and durability accounting without rerunning the assessor or authenticating those declarations.",
+    "Empirical intake reports retain declared independent-unit directness, regional sampling, cohort, function, and durability accounting; the private builder recomputes native validation without invoking public assessment entrypoints or authenticating declarations.",
     "Sample non-detection bounds are not prevalence, probability, confidence intervals, absence, or spatial extent; repeated timepoints are not independent units.",
     "No intervention, clinical use, human administration, or owner/adjudicator authorization is emitted.",
 )
@@ -1081,7 +1081,7 @@ def _empirical_unit_statuses(entry: Mapping[str, Any], key: str, pointer: str) -
 
 
 def _adapt_clonal_spatial_empirical(source_id: str, document: Mapping[str, Any], pin: Mapping[str, Any], scope_id: str) -> dict[str, Any]:
-    """Validate an emitted empirical report without invoking its assessor or any simulator."""
+    """Recompute empirical validation via the private builder; invoke no public assessor or simulator."""
     if document.get("scope_id") != scope_id:
         raise ValueError(f"source {source_id} scope_id does not match its declared request scope label")
     kind = "offline_deterministic_independent_unit_empirical_evidence_accounting"
@@ -1756,8 +1756,10 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
         "composition": {
             "read_only_evidence_juxtaposition": True,
             "simulations_rerun": False,
+            "simulation_models_rerun": False,
             "calibration_rerun": False,
-            "empirical_assessments_rerun": False,
+            "public_assessment_entrypoints_invoked": False,
+            "empirical_assessments_recomputed_for_native_validation": True,
             "parameters_transferred": False,
             "biological_states_coupled": False,
             "numerical_metrics_pooled": False,

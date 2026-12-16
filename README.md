@@ -212,7 +212,8 @@ basehub assess-clonal-evidence --dataset examples/clonal_spatial_empirical_demo.
 # Synthetic/model states never pass empirical evidence gates or establish shade, SPF, mutation, cancer, cosmetic, or clinical claims.
 basehub simulate-pigmentation-dynamics --scenario examples/pigmentation_dynamics_demo.json
 
-# Read-only cross-model evidence juxtaposition (CLI-only, offline); no simulation/calibration/empirical assessment, pooling, or safety score.
+# Read-only cross-model evidence juxtaposition (CLI-only, offline); no simulator/calibrator or public assessment entrypoint runs, pooling, or safety score.
+# Private empirical validation is recomputed for native mirrors; execution flags state this explicitly.
 # Exact raw-byte pins, native scope/gates, empirical directness/LOD/cohort mirrors, scope/ID gaps, duplicate conflicts, and nonclaims are retained.
 # Measured-looking declarations remain unverified; complete empirical/oncogenic evidence is review-only, never safety or readiness.
 basehub compose-safety-evidence-ledger --request examples/cross_model_safety_ledger/request.json

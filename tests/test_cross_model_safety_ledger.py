@@ -10,6 +10,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
+from baseevidence import clonal_spatial_empirical as empirical_module
 from baseevidence import cross_model_safety_ledger as ledger_module
 from baseevidence.cli import main
 from baseevidence.clonal_spatial_empirical import (
@@ -1058,7 +1059,7 @@ class CrossModelSafetyLedgerChecks(unittest.TestCase):
         self.assertFalse(report["readiness"]["confirmatory_biological_or_clinical_claim_allowed"])
 
 
-    def test_empirical_adapter_complete_measured_is_review_only_and_never_reruns(self):
+    def test_empirical_adapter_recomputes_privately_without_public_entrypoints(self):
         with tempfile.TemporaryDirectory() as directory:
             request = self.write_request(
                 directory,
@@ -1067,12 +1068,14 @@ class CrossModelSafetyLedgerChecks(unittest.TestCase):
             )
             with (
                 mock.patch("baseevidence.clonal_spatial_empirical.assess_clonal_spatial_empirical_input") as assessor,
+                mock.patch("baseevidence.clonal_spatial_empirical._build_report", wraps=empirical_module._build_report) as private_builder,
                 mock.patch("baseevidence.clonal_dynamics.simulate_clonal_dynamics_input") as clonal,
                 mock.patch("baseevidence.spatial_clonal_dynamics.simulate_spatial_clonal_dynamics_input") as spatial,
                 mock.patch("baseevidence.epigenetic_dynamics.simulate_epigenetic_dynamics_input") as epigenetic,
                 mock.patch("baseevidence.pigmentation_dynamics.simulate_pigmentation_dynamics_input") as pigmentation,
             ):
                 report = compose_safety_evidence_ledger(request)
+            private_builder.assert_called_once()
             for function in (assessor, clonal, spatial, epigenetic, pigmentation):
                 function.assert_not_called()
             source = report["sources"][0]
@@ -1082,7 +1085,10 @@ class CrossModelSafetyLedgerChecks(unittest.TestCase):
             self.assertIn("SYNTHETIC-clone-1", source["native_identifier_inventory"]["clone_ids"])
             self.assertIn("SYNTHETIC-locus-1", source["native_identifier_inventory"]["locus_ids"])
             self.assertEqual(source["native_identifier_inventory"]["required_region_ids"], ["SYNTHETIC-region-A", "SYNTHETIC-region-B"])
-            self.assertFalse(report["composition"]["empirical_assessments_rerun"])
+            self.assertFalse(report["composition"]["simulation_models_rerun"])
+            self.assertFalse(report["composition"]["public_assessment_entrypoints_invoked"])
+            self.assertTrue(report["composition"]["empirical_assessments_recomputed_for_native_validation"])
+            self.assertNotIn("empirical_assessments_rerun", report["composition"])
             self.assertTrue(all(item["status"] == "satisfied_measured_complete" for item in report["coverage"]))
             claims = {claim["claim_kind"]: claim for claim in report["claims"]}
             self.assertEqual(claims["research_evidence_completeness"]["status"], "eligible_for_scoped_human_review")

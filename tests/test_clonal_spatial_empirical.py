@@ -74,6 +74,8 @@ class ClonalSpatialEmpiricalChecks(unittest.TestCase):
         for key in ("timepoints_are_independent_units", "simulator_output_promoted_to_empirical", "pooled_population_prevalence_established", "pooled_population_prevalence_estimated"):
             self.assertIs(report["inference_boundaries"][key], False)
             self.assertIs(report["input_summary"][key], False)
+        self.assertFalse(report["inference_boundaries"]["simulation_models_rerun"])
+        self.assertNotIn("empirical_assessments_rerun", report["inference_boundaries"])
         self.assertEqual(report["biological_validation_status"], "not_established_by_this_tool")
         self.assertEqual(report["scope_provenance"], "declared_unverified")
         self.assertFalse(report["scope_authenticated"])
@@ -254,7 +256,9 @@ class ClonalSpatialEmpiricalChecks(unittest.TestCase):
 
     def test_oncogenic_cohort_conservation_and_pathology_denominators(self):
         document = measured_document()
-        document["evidence_ledger"]["oncogenic_outcomes"]["animals"][0]["surviving"] = False
+        animal = document["evidence_ledger"]["oncogenic_outcomes"]["animals"][0]
+        animal.update(surviving=None, necropsied=False)
+        animal["final"] = {key: None for key in animal["final"]}
         report = assess_clonal_spatial_empirical_input(document)
         self.assertEqual(report["evidence_gates"][ONCOGENIC_DOMAIN]["evidence_status"], "insufficient")
         self.assertIn("Enrolled units do not equal", json.dumps(report["evidence_gates"][ONCOGENIC_DOMAIN]["blocking_reasons"]))
@@ -310,6 +314,61 @@ class ClonalSpatialEmpiricalChecks(unittest.TestCase):
         self.assertEqual(report["oncogenic_outcome_summary"]["final_tumor_unknown_count"], 1)
         self.assertFalse(report["evidence_gates"][ONCOGENIC_DOMAIN]["gate_passed_for_research_evidence"])
 
+    def test_oncogenic_disjoint_dispositions_and_dosed_final_coverage(self):
+        document = measured_document()
+        document["evidence_ledger"]["oncogenic_outcomes"]["animals"][0]["early_death"] = True
+        with self.assertRaisesRegex(ValueError, "exactly one terminal disposition"):
+            assess_clonal_spatial_empirical_input(document)
+
+        document = measured_document()
+        animal = document["evidence_ledger"]["oncogenic_outcomes"]["animals"][0]
+        animal.update(surviving=False, early_death=False, excluded=False)
+        with self.assertRaisesRegex(ValueError, "unclassified"):
+            assess_clonal_spatial_empirical_input(document)
+
+        document = measured_document()
+        animals = document["evidence_ledger"]["oncogenic_outcomes"]["animals"]
+        for index in range(2):
+            extra = copy.deepcopy(animals[0])
+            extra["unit_id"] = f"TEST-ONLY-dosed-not-necropsied-{index}"
+            extra["necropsied"] = False
+            extra["final"] = {key: None for key in extra["final"]}
+            animals.append(extra)
+        report = assess_clonal_spatial_empirical_input(document)
+        accounting = report["oncogenic_outcome_summary"]["animal_accounting"]
+        self.assertEqual(accounting["dosed"], 4)
+        self.assertEqual(accounting["dosed_and_necropsied"], 2)
+        self.assertEqual(report["oncogenic_outcome_summary"]["final_denominator"], 2)
+        self.assertFalse(report["evidence_gates"][ONCOGENIC_DOMAIN]["gate_passed_for_research_evidence"])
+        self.assertIn("Every non-excluded dosed animal", json.dumps(report["evidence_gates"][ONCOGENIC_DOMAIN]["blocking_reasons"]))
+
+        document = measured_document()
+        animals = document["evidence_ledger"]["oncogenic_outcomes"]["animals"]
+        for animal in animals:
+            animal["dosed"] = False
+            animal["initial"] = {key: None for key in animal["initial"]}
+        for index in range(2):
+            extra = copy.deepcopy(animals[0])
+            extra["unit_id"] = f"TEST-ONLY-dosed-treated-arm-{index}"
+            extra.update(dosed=True, necropsied=False)
+            extra["initial"] = {key: False for key in extra["initial"]}
+            extra["final"] = {key: None for key in extra["final"]}
+            animals.append(extra)
+        report = assess_clonal_spatial_empirical_input(document)
+        accounting = report["oncogenic_outcome_summary"]["animal_accounting"]
+        self.assertEqual(accounting["dosed"], 2)
+        self.assertEqual(accounting["necropsied"], 2)
+        self.assertEqual(accounting["dosed_and_necropsied"], 0)
+        self.assertFalse(report["evidence_gates"][ONCOGENIC_DOMAIN]["gate_passed_for_research_evidence"])
+
+        document = measured_document()
+        animal = document["evidence_ledger"]["oncogenic_outcomes"]["animals"][0]
+        animal.update(surviving=None, necropsied=False)
+        animal["final"] = {key: None for key in animal["final"]}
+        report = assess_clonal_spatial_empirical_input(document)
+        self.assertEqual(report["evidence_gates"][ONCOGENIC_DOMAIN]["evidence_status"], "insufficient")
+        self.assertFalse(report["evidence_gates"][ONCOGENIC_DOMAIN]["gate_passed_for_research_evidence"])
+
     def test_function_endpoint_cohort_attrition_and_nulls(self):
         document = measured_document()
         document["evidence_ledger"]["tissue_function"]["units"][0]["final_functional"] = None
@@ -326,6 +385,36 @@ class ClonalSpatialEmpiricalChecks(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "must be null for attrited"):
             assess_clonal_spatial_empirical_input(document)
 
+    def test_function_terminal_categories_cannot_cancel_overlap_and_unclassified(self):
+        document = measured_document()
+        units = document["evidence_ledger"]["tissue_function"]["units"]
+        units.extend([
+            {
+                "unit_id": "TEST-ONLY-overlapping-terminal-C",
+                "initial_functional": True,
+                "final_functional": None,
+                "attrited": True,
+                "excluded": True,
+            },
+            {
+                "unit_id": "TEST-ONLY-unclassified-terminal-D",
+                "initial_functional": True,
+                "final_functional": None,
+                "attrited": False,
+                "excluded": False,
+            },
+        ])
+        report = assess_clonal_spatial_empirical_input(document)
+        summary = report["tissue_function_summary"]
+        self.assertEqual(summary["final_denominator"], 2)
+        self.assertEqual(summary["attrition_count"], 1)
+        self.assertEqual(summary["excluded_count"], 1)
+        self.assertEqual(summary["final_denominator"] + summary["attrition_count"] + summary["excluded_count"], 4)
+        self.assertEqual(summary["terminal_category_overlap_unit_count"], 1)
+        self.assertEqual(summary["unclassified_unit_count"], 1)
+        self.assertEqual(report["evidence_gates"][FUNCTION_DOMAIN]["evidence_status"], "insufficient")
+        self.assertFalse(report["evidence_gates"][FUNCTION_DOMAIN]["gate_passed_for_research_evidence"])
+
     def test_durability_requires_same_endpoint_two_ordered_in_window_measurements(self):
         document = measured_document()
         document["evidence_ledger"]["post_withdrawal_durability"]["endpoint_id"] = "different-endpoint"
@@ -336,7 +425,7 @@ class ClonalSpatialEmpiricalChecks(unittest.TestCase):
             unit["measurements"] = unit["measurements"][-1:]
         report = assess_clonal_spatial_empirical_input(document)
         self.assertFalse(report["evidence_gates"][DURABILITY_DOMAIN]["gate_passed_for_research_evidence"])
-        self.assertIn("one late measurement cannot pass", json.dumps(report["evidence_gates"][DURABILITY_DOMAIN]["blocking_reasons"]))
+        self.assertIn("timestamps alone cannot pass", json.dumps(report["evidence_gates"][DURABILITY_DOMAIN]["blocking_reasons"]))
         document = measured_document()
         document["evidence_ledger"]["post_withdrawal_durability"]["units"][0]["measurements"].append(copy.deepcopy(document["evidence_ledger"]["post_withdrawal_durability"]["units"][0]["measurements"][0]))
         with self.assertRaisesRegex(ValueError, "distinct"):
@@ -349,6 +438,48 @@ class ClonalSpatialEmpiricalChecks(unittest.TestCase):
         document["evidence_ledger"]["post_withdrawal_durability"]["units"][0]["rebound"] = True
         report = assess_clonal_spatial_empirical_input(document)
         self.assertEqual(report["post_withdrawal_durability_summary"]["rebound_count"], 1)
+        self.assertFalse(report["readiness"]["durable_tissue_function_established"])
+
+    def test_durability_null_outcomes_and_unknown_rebound_never_pass(self):
+        document = measured_document()
+        for unit in document["evidence_ledger"]["post_withdrawal_durability"]["units"]:
+            for measurement in unit["measurements"]:
+                measurement["functional"] = None
+        report = assess_clonal_spatial_empirical_input(document)
+        summary = report["post_withdrawal_durability_summary"]
+        self.assertEqual(summary["final_denominator"], 0)
+        self.assertEqual(summary["unknown_measurement_count"], 4)
+        self.assertEqual(summary["minimum_post_withdrawal_measurements_per_unit"], 0)
+        self.assertEqual(summary["unclassified_unit_count"], 2)
+        self.assertEqual([row["assessed_measurement_count"] for row in summary["unit_measurement_accounting"]], [0, 0])
+        self.assertFalse(report["evidence_gates"][DURABILITY_DOMAIN]["gate_passed_for_research_evidence"])
+
+        document = measured_document()
+        document["evidence_ledger"]["post_withdrawal_durability"]["units"][0]["rebound"] = None
+        report = assess_clonal_spatial_empirical_input(document)
+        self.assertEqual(report["post_withdrawal_durability_summary"]["assessed_units_with_unknown_rebound"], ["SYNTHETIC-function-unit-A"])
+        self.assertFalse(report["evidence_gates"][DURABILITY_DOMAIN]["gate_passed_for_research_evidence"])
+
+    def test_durability_declared_attrition_allows_two_complete_units(self):
+        document = measured_document()
+        document["evidence_ledger"]["post_withdrawal_durability"]["units"].append({
+            "unit_id": "TEST-ONLY-fully-accounted-attrited-C",
+            "initial_functional": True,
+            "attrited": True,
+            "excluded": False,
+            "rebound": None,
+            "measurements": [],
+        })
+        report = assess_clonal_spatial_empirical_input(document)
+        summary = report["post_withdrawal_durability_summary"]
+        self.assertEqual(summary["initial_denominator"], 3)
+        self.assertEqual(summary["final_denominator"], 2)
+        self.assertEqual(summary["attrition_count"], 1)
+        self.assertEqual(summary["rebound_not_applicable_unit_count"], 1)
+        self.assertEqual(summary["unknown_disposition_unit_count"], 0)
+        self.assertEqual(summary["unclassified_unit_count"], 0)
+        self.assertEqual(report["evidence_gates"][DURABILITY_DOMAIN]["evidence_status"], "measured_complete_for_research_evidence")
+        self.assertTrue(report["evidence_gates"][DURABILITY_DOMAIN]["gate_passed_for_research_evidence"])
         self.assertFalse(report["readiness"]["durable_tissue_function_established"])
 
     def test_deterministic_input_reorder_strict_finite_encoding_and_report_validator(self):
@@ -443,6 +574,34 @@ class ClonalSpatialEmpiricalChecks(unittest.TestCase):
                 main(["assess-clonal-evidence", "--dataset", str(malformed), "--out", str(absent)])
             self.assertEqual(stdout.getvalue(), "")
             self.assertFalse(absent.exists())
+
+    def test_cli_huge_duration_and_null_other_measurements_fail_cleanly(self):
+        huge = measured_document()
+        huge["evidence_ledger"]["oncogenic_outcomes"]["exposure_duration_time_units"] = 10**400
+        null_other = measured_document()
+        region = null_other["evidence_ledger"]["clonal_spatial"]["independent_units"][0]["observations"][0]["regions"][0]
+        region["other_measurements"] = None
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name, document, message in (
+                ("huge-duration", huge, "finite nonnegative number"),
+                ("null-other-measurements", null_other, "must be an array"),
+            ):
+                dataset = root / f"{name}.json"
+                output = root / f"{name}-report.json"
+                dataset.write_bytes(encoded(document))
+                with (
+                    self.subTest(name=name),
+                    redirect_stdout(io.StringIO()) as stdout,
+                    redirect_stderr(io.StringIO()) as stderr,
+                    self.assertRaises(SystemExit) as caught,
+                ):
+                    main(["assess-clonal-evidence", "--dataset", str(dataset), "--out", str(output)])
+                self.assertEqual(caught.exception.code, 2)
+                self.assertEqual(stdout.getvalue(), "")
+                self.assertNotIn("Traceback", stderr.getvalue())
+                self.assertIn(message, stderr.getvalue())
+                self.assertFalse(output.exists())
 
     def test_committed_demo_is_visibly_synthetic_and_deterministic(self):
         document = load_clonal_spatial_empirical_input(DEMO_PATH)

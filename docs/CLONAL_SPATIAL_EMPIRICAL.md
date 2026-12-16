@@ -142,18 +142,28 @@ initial/final neoplasia, teratoma, dysplasia, and tumor values. Non-dosed rows
 have null initial outcomes. Excluded and non-necropsied rows have null final
 outcomes, never false substitutes.
 
+Every animal must have exactly one terminal disposition among surviving,
+early death, and excluded. Overlapping states and fully known unclassified rows
+are validation errors; partial/null states remain insufficient. Necropsy is
+never consistent with exclusion and, when terminal states are known, must agree
+with surviving or early death.
+
 Summaries derive only from rows: initial denominator is dosed; final denominator
-is necropsied; outcome counts sum explicit `true` values and retain separate
-unknown counts. The gate checks positive exposure/follow-up, animals, at least
-two dosed and two necropsied units, blinded site-specific pathology, a declared
-matched comparator, and all of:
+is necropsied; `dosed_and_necropsied` and the non-excluded dosed final denominator
+are separate row-derived counts. Outcome counts sum explicit `true` values and
+retain separate unknown counts. The gate checks positive exposure/follow-up,
+animals, at least two dosed-and-necropsied units, blinded site-specific
+pathology, a declared matched comparator, and all of:
 
 ```text
 dosed <= enrolled
 enrolled = surviving + early_deaths + excluded
 necropsied <= surviving + early_deaths
+non_excluded_dosed_and_necropsied = non_excluded_dosed
 ```
 
+Every non-excluded dosed animal requires final necropsy/pathology coverage;
+non-dosed comparator necropsies cannot substitute for treated final coverage.
 Null dispositions or assessed-outcome values block research completeness.
 Complete accounting still does not establish oncogenic safety.
 
@@ -162,8 +172,12 @@ Complete accounting still does not establish oncogenic safety.
 A prespecified endpoint, positive exposure and follow-up, and declared matched
 comparator are required. Each independent row retains nullable initial/final
 functional, attrition, and exclusion values. Attrited/excluded rows have null
-final function. Research completeness requires at least two independent units
-assessed initially and finally, complete initial values and dispositions, and:
+final function. Each row must occupy exactly one disjoint terminal category:
+final assessed, attrited, or excluded. Attrited+excluded overlap and a null
+final with neither terminal disposition are explicit blocking states, so
+independent aggregate counts cannot cancel each other. Research completeness
+requires at least two independent units assessed initially and finally,
+complete initial values and dispositions, and:
 
 ```text
 final_assessed + attrited + excluded = initial_cohort
@@ -174,10 +188,16 @@ final_assessed + attrited + excluded = initial_cohort
 Durability uses the exact same endpoint ID and description as tissue function,
 a prespecified rebound definition, positive exposure and post-withdrawal
 duration, and a declared matched comparator. Times are finite, positive,
-distinct, ordered in output, and within the declared window. Every assessed
-unit needs at least two post-withdrawal measurements; one late measurement
-cannot pass. Initial/final function, attrition, exclusion, rebound, unknowns,
-and initial/final cohort reconciliation are retained separately.
+distinct, ordered in output, and within the declared window. Only nonnull
+functional outcomes count as assessed measurements or final assessments;
+timestamps alone never satisfy these denominators. Every assessed unit needs at
+least two nonnull post-withdrawal measurements, a known rebound outcome, and a
+nonnull final outcome. Per-unit and aggregate unknown-measurement counts block
+completeness, as do overlapping or unclassified terminal categories. Properly
+declared attrited/excluded rows have no measurements and their null rebound is
+`not_applicable`, not unknown; thus two complete units plus one fully accounted
+attrited unit can pass. Initial/final function, attrition, exclusion, rebound,
+unknowns, and initial/final cohort reconciliation remain separate.
 
 ## Output gates and permanent boundaries
 
@@ -215,17 +235,23 @@ five native domains. Its `_adapt_clonal_spatial_empirical` path requires the
 report's `scope_id` to equal the byte-pinned request declaration while retaining
 `declared_unverified` and `scope_authenticated: false`.
 
-The adapter calls a native report validator, **not**
-`assess_clonal_spatial_empirical_input` and not any simulator. It reconstructs
-the strict input view from emitted registries/ledgers and exactly rechecks
-identities, directness, partitions, cohort conservation, summaries, regional
-and unit LOD bounds, native gates, claims, readiness, and inference mirrors.
+The adapter's native report validator deliberately recomputes the private
+`_build_report` validation path. It does **not** invoke the public
+`assess_clonal_spatial_empirical_input` entrypoint or any simulator. It
+reconstructs the strict input view from emitted registries/ledgers and exactly
+rechecks identities, directness, partitions, cohort conservation, summaries,
+regional and unit LOD bounds, native gates, claims, readiness, and inference
+mirrors.
 Any forged field, boolean lookalike, count, status, or mirror fails the whole
 composition. Clone, region, locus, unit, and assay inventories and per-
 occurrence statuses remain attached to native snapshots and exact region gaps
 remain visible.
 
-`composition.empirical_assessments_rerun` is false. Simulator domains remain
+`composition.simulation_models_rerun` and
+`composition.public_assessment_entrypoints_invoked` are false, while
+`composition.empirical_assessments_recomputed_for_native_validation` is true.
+These flags explicitly describe the private recomputation rather than claiming
+that no empirical validation ran. Simulator domains remain
 `present_model_only`/`blocked_synthetic`; empirical `inferred_only` maps to
 `blocked_unevaluable`, and synthetic records map to `blocked_synthetic`.
 Identical same-scope complete sources are ambiguous; differing declarations
@@ -244,7 +270,9 @@ unit, 4,096 total clonal observations, 4,096 other measurements, 4,096 animal
 or functional units per domain, 128 durability measurements per unit, and 8,192
 total durability measurements. Cell counts are integers from 0 through
 1,000,000,000,000,000. IDs, descriptions, limitations, native text, and all
-collections are bounded and unknown fields are errors.
+collections are bounded and unknown fields are errors. Oversized integer
+durations and non-array `other_measurements` are normal validation failures:
+the CLI exits 2 with empty stdout, no traceback, and no output file.
 
 ## Focused verification
 

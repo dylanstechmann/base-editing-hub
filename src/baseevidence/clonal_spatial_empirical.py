@@ -140,7 +140,10 @@ def _duration(value: Any, name: str) -> float | None:
         return None
     if type(value) not in (int, float):
         raise ValueError(f"{name} must be null or a finite nonnegative number")
-    number = float(value)
+    try:
+        number = float(value)
+    except (OverflowError, ValueError) as error:
+        raise ValueError(f"{name} must be null or a finite nonnegative number") from error
     if not math.isfinite(number) or number < 0.0:
         raise ValueError(f"{name} must be null or a finite nonnegative number")
     return number
@@ -399,7 +402,8 @@ def _validate_clonal(value: Any, assays_by_id: Mapping[str, Mapping[str, Any]], 
                     counts.append({"clone_id": clone_id, "assay_id": assay_id, "status": count_record["status"], "count": count})
                 counts.sort(key=lambda item: item["clone_id"])
                 other = []
-                for measurement_index, raw_measurement in enumerate(region.get("other_measurements", [])):
+                raw_other_measurements = _sequence(region.get("other_measurements", []), f"{region_name}.other_measurements")
+                for measurement_index, raw_measurement in enumerate(raw_other_measurements):
                     measurement_name = f"{region_name}.other_measurements[{measurement_index}]"
                     measurement = _mapping(raw_measurement, measurement_name)
                     _keys(
@@ -605,6 +609,20 @@ def _validate_oncogenic(value: Any) -> tuple[dict[str, Any], dict[str, Any]]:
             raise ValueError(f"{row_name}.initial outcomes must be null for non-dosed or unknown-dosed rows")
         if (row["excluded"] is True or row["necropsied"] is not True) and any(value is not None for value in row["final"].values()):
             raise ValueError(f"{row_name}.final outcomes must be null for excluded or non-necropsied rows")
+        terminal_dispositions = (row["surviving"], row["early_death"], row["excluded"])
+        terminal_count = sum(value is True for value in terminal_dispositions)
+        if terminal_count > 1:
+            raise ValueError(f"{row_name} must have exactly one terminal disposition among surviving, early_death, and excluded")
+        if all(value is not None for value in terminal_dispositions) and terminal_count != 1:
+            raise ValueError(f"{row_name} is unclassified: exactly one terminal disposition is required")
+        if row["necropsied"] is True and row["excluded"] is True:
+            raise ValueError(f"{row_name}.necropsied is never consistent with an excluded animal")
+        if (
+            row["necropsied"] is True
+            and all(value is not None for value in terminal_dispositions)
+            and not (row["surviving"] is True or row["early_death"] is True)
+        ):
+            raise ValueError(f"{row_name}.necropsied is consistent only with surviving or early_death")
         animals.append(row)
     animals.sort(key=lambda item: item["unit_id"])
     normalized = {
@@ -622,8 +640,20 @@ def _validate_oncogenic(value: Any) -> tuple[dict[str, Any], dict[str, Any]]:
     accounting = {field: sum(row[field] is True for row in animals) for field in ("dosed", "surviving", "necropsied", "excluded")}
     accounting["early_deaths"] = sum(row["early_death"] is True for row in animals)
     accounting["enrolled"] = len(animals)
+    accounting["dosed_and_necropsied"] = sum(row["dosed"] is True and row["necropsied"] is True for row in animals)
+    accounting["non_excluded_dosed"] = sum(row["dosed"] is True and row["excluded"] is False for row in animals)
+    accounting["non_excluded_dosed_and_necropsied"] = sum(row["dosed"] is True and row["excluded"] is False and row["necropsied"] is True for row in animals)
+    accounting["unclassified_terminal_disposition_unit_count"] = sum(
+        not any(row[field] is True for field in ("surviving", "early_death", "excluded"))
+        for row in animals
+    )
     accounting["unknown_disposition_unit_count"] = sum(any(row[field] is None for field in ("dosed", "surviving", "early_death", "necropsied", "excluded")) for row in animals)
-    summary = {"animal_accounting": accounting, "initial_denominator": accounting["dosed"], "final_denominator": accounting["necropsied"]}
+    summary = {
+        "animal_accounting": accounting,
+        "initial_denominator": accounting["dosed"],
+        "final_denominator": accounting["necropsied"],
+        "final_dosed_denominator": accounting["non_excluded_dosed_and_necropsied"],
+    }
     for period, eligible in (("initial", "dosed"), ("final", "necropsied")):
         for outcome in outcome_names:
             summary[f"{period}_{outcome}_count"] = sum(row[period][outcome] is True for row in animals if row[eligible] is True)
@@ -678,6 +708,14 @@ def _validate_function(value: Any) -> tuple[dict[str, Any], dict[str, Any]]:
         "final_functional_unit_count": sum(row["final_functional"] is True for row in units),
         "attrition_count": sum(row["attrited"] is True for row in units),
         "excluded_count": sum(row["excluded"] is True for row in units),
+        "terminal_category_overlap_unit_count": sum(
+            (row["final_functional"] is not None) + (row["attrited"] is True) + (row["excluded"] is True) > 1
+            for row in units
+        ),
+        "unclassified_unit_count": sum(
+            (row["final_functional"] is not None) + (row["attrited"] is True) + (row["excluded"] is True) == 0
+            for row in units
+        ),
         "unknown_disposition_unit_count": sum(row["attrited"] is None or row["excluded"] is None for row in units),
     }
     return normalized, summary
@@ -752,7 +790,35 @@ def _validate_durability(value: Any) -> tuple[dict[str, Any], dict[str, Any]]:
         "units": units,
         "limitations": _text(entry["limitations"], f"{name}.limitations", maximum=4000),
     }
-    final_rows = [row for row in units if row["measurements"]]
+    measurement_accounting = []
+    final_rows = []
+    for row in units:
+        timestamp_count = len(row["measurements"])
+        assessed_count = sum(measurement["functional"] is not None for measurement in row["measurements"])
+        unknown_count = timestamp_count - assessed_count
+        final_assessed = bool(row["measurements"]) and row["measurements"][-1]["functional"] is not None
+        if final_assessed:
+            final_rows.append(row)
+        attrited_or_excluded = row["attrited"] is True or row["excluded"] is True
+        rebound_not_applicable = attrited_or_excluded and not row["measurements"] and row["rebound"] is None
+        category_count = final_assessed + (row["attrited"] is True) + (row["excluded"] is True)
+        unknown_disposition = (
+            row["attrited"] is None
+            or row["excluded"] is None
+            or (not attrited_or_excluded and row["rebound"] is None)
+        )
+        measurement_accounting.append({
+            "unit_id": row["unit_id"],
+            "timestamp_count": timestamp_count,
+            "assessed_measurement_count": assessed_count,
+            "unknown_measurement_count": unknown_count,
+            "final_assessed": final_assessed,
+            "rebound_not_applicable": rebound_not_applicable,
+            "unknown_rebound": final_assessed and row["rebound"] is None,
+            "terminal_category_overlap": category_count > 1,
+            "unclassified": category_count == 0,
+            "unknown_disposition": unknown_disposition,
+        })
     summary = {
         "initial_denominator": len(units),
         "initial_assessed_unit_count": sum(row["initial_functional"] is not None for row in units),
@@ -762,9 +828,16 @@ def _validate_durability(value: Any) -> tuple[dict[str, Any], dict[str, Any]]:
         "attrition_count": sum(row["attrited"] is True for row in units),
         "excluded_count": sum(row["excluded"] is True for row in units),
         "rebound_count": sum(row["rebound"] is True for row in units),
-        "minimum_post_withdrawal_measurements_per_unit": min((len(row["measurements"]) for row in final_rows), default=0),
-        "units_with_fewer_than_two_measurements": [row["unit_id"] for row in final_rows if len(row["measurements"]) < 2],
-        "unknown_disposition_unit_count": sum(row["attrited"] is None or row["excluded"] is None or row["rebound"] is None for row in units),
+        "rebound_not_applicable_unit_count": sum(row["rebound_not_applicable"] for row in measurement_accounting),
+        "minimum_post_withdrawal_measurements_per_unit": min((row["assessed_measurement_count"] for row in measurement_accounting if row["final_assessed"]), default=0),
+        "units_with_fewer_than_two_measurements": [row["unit_id"] for row in measurement_accounting if row["final_assessed"] and row["assessed_measurement_count"] < 2],
+        "unknown_measurement_count": sum(row["unknown_measurement_count"] for row in measurement_accounting),
+        "units_with_unknown_measurements": [row["unit_id"] for row in measurement_accounting if row["unknown_measurement_count"]],
+        "assessed_units_with_unknown_rebound": [row["unit_id"] for row in measurement_accounting if row["unknown_rebound"]],
+        "terminal_category_overlap_unit_count": sum(row["terminal_category_overlap"] for row in measurement_accounting),
+        "unclassified_unit_count": sum(row["unclassified"] for row in measurement_accounting),
+        "unknown_disposition_unit_count": sum(row["unknown_disposition"] for row in measurement_accounting),
+        "unit_measurement_accounting": measurement_accounting,
     }
     return normalized, summary
 
@@ -911,8 +984,12 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
         oncogenic_reasons.append("Oncogenic evidence lacks positive exposure duration.")
     if not oncogenic["follow_up_duration_time_units"] or oncogenic["follow_up_duration_time_units"] <= 0:
         oncogenic_reasons.append("Oncogenic evidence lacks positive follow-up duration.")
-    if accounting["dosed"] < 2 or accounting["necropsied"] < 2:
-        oncogenic_reasons.append("Oncogenic evidence requires at least two dosed and at least two necropsied independent units.")
+    if accounting["dosed"] < 2 or accounting["dosed_and_necropsied"] < 2:
+        oncogenic_reasons.append("Oncogenic evidence requires at least two dosed independent units with final necropsy coverage; comparator necropsies cannot substitute.")
+    if accounting["non_excluded_dosed_and_necropsied"] != accounting["non_excluded_dosed"]:
+        oncogenic_reasons.append("Every non-excluded dosed animal requires final necropsy and pathology coverage.")
+    if accounting["unclassified_terminal_disposition_unit_count"]:
+        oncogenic_reasons.append("Animal terminal dispositions contain unclassified rows without exactly one surviving, early-death, or excluded state.")
     if accounting["dosed"] > accounting["enrolled"]:
         oncogenic_reasons.append("Dosed units exceed enrolled units.")
     if accounting["enrolled"] != accounting["surviving"] + accounting["early_deaths"] + accounting["excluded"]:
@@ -940,6 +1017,10 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
         function_reasons.append("Initial functional outcomes are incomplete or null.")
     if function_summary["final_denominator"] + function_summary["attrition_count"] + function_summary["excluded_count"] != function_summary["initial_denominator"]:
         function_reasons.append("Final assessed plus attrited plus excluded units do not reconcile the initial cohort.")
+    if function_summary["terminal_category_overlap_unit_count"]:
+        function_reasons.append("Tissue-function rows must have disjoint final-assessed, attrited, and excluded terminal categories.")
+    if function_summary["unclassified_unit_count"]:
+        function_reasons.append("Tissue-function rows with null final function and neither attrition nor exclusion are unclassified missing assessments.")
     if function_summary["unknown_disposition_unit_count"]:
         function_reasons.append("Tissue-function attrition/exclusion fields contain unknown null values.")
     if function["comparator_status"] != "declared_matched":
@@ -958,9 +1039,17 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
     if durability_summary["initial_assessed_unit_count"] != durability_summary["initial_denominator"]:
         durability_reasons.append("Durability initial functional outcomes are incomplete or null.")
     if durability_summary["minimum_post_withdrawal_measurements_per_unit"] < 2 or durability_summary["units_with_fewer_than_two_measurements"]:
-        durability_reasons.append("Every post-withdrawal assessed independent unit requires at least two distinct ordered measurements; one late measurement cannot pass.")
+        durability_reasons.append("Every post-withdrawal assessed independent unit requires at least two distinct ordered nonnull functional measurements; timestamps alone cannot pass.")
+    if durability_summary["unknown_measurement_count"] or durability_summary["units_with_unknown_measurements"]:
+        durability_reasons.append("Post-withdrawal functional measurements contain unknown or unevaluable null values.")
+    if durability_summary["assessed_units_with_unknown_rebound"]:
+        durability_reasons.append("Every post-withdrawal assessed row requires a known rebound outcome.")
     if durability_summary["final_denominator"] + durability_summary["attrition_count"] + durability_summary["excluded_count"] != durability_summary["initial_denominator"]:
         durability_reasons.append("Durability final assessed plus attrited plus excluded units do not reconcile the initial cohort.")
+    if durability_summary["terminal_category_overlap_unit_count"]:
+        durability_reasons.append("Durability rows must have disjoint final-assessed, attrited, and excluded terminal categories.")
+    if durability_summary["unclassified_unit_count"]:
+        durability_reasons.append("Durability rows without a final assessment, attrition, or exclusion are unclassified.")
     if durability_summary["unknown_disposition_unit_count"]:
         durability_reasons.append("Durability attrition, exclusion, or rebound fields contain unknown null values.")
     if durability["comparator_status"] != "declared_matched":
@@ -1021,7 +1110,7 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
             "pooled_population_prevalence_estimated": False,
             "population_absence_established": False,
             "non_detection_is_absence": False,
-            "empirical_assessments_rerun": False,
+            "simulation_models_rerun": False,
         },
         "input_summary": {
             "independent_clonal_unit_count": len(clonal["independent_units"]),
@@ -1062,7 +1151,7 @@ def assess_clonal_spatial_empirical_input(document: Mapping[str, Any]) -> dict[s
 
 
 def _validate_emitted_report(document: Mapping[str, Any], *, source_id: str = "native report") -> dict[str, Any]:
-    """Recompute native mirrors from the emitted ledger without invoking the assessor."""
+    """Recompute native mirrors via the private builder, never the public assessment entrypoint."""
     report = _mapping(document, f"source {source_id}")
     if report.get("schema_id") != SCHEMA_ID:
         raise ValueError(f"source {source_id} has unsupported clonal/spatial empirical schema")

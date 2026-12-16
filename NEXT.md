@@ -1062,3 +1062,51 @@ pages, so they no longer rest on indirect public-map cross-checks.
   `fcb7eaf8ba17c8a67a5f33f3dfdbe0e8b7f8f53c33b82d225e03db105e2b8564`.
   No push, tag, checkpoint manifest, sibling-repository change, pinned external
   catalog/receipt/vector/web change, or `origin/main` change was made.
+
+## 2026-12-16 wave-17 independent-audit remediation (agent-run)
+
+- Oncogenic rows now require exactly one terminal disposition among surviving,
+  early death, and excluded; overlaps and fully known unclassified rows are
+  rejected, while partial/null states remain insufficient. Necropsy cannot agree
+  with exclusion. New row-derived `dosed_and_necropsied`,
+  non-excluded-dosed, and treated final denominators prevent comparator
+  necropsies from replacing treated pathology. Every non-excluded dosed animal
+  needs final necropsy/pathology. Regressions cover surviving+early-death
+  overlap, all-false unclassified rows, four dosed with only two necropsied,
+  disjoint treated/comparator coverage, and incomplete null states.
+- Durability timestamps no longer count as assessments by themselves. Per-unit
+  and aggregate accounting separates timestamp, nonnull assessed, and unknown
+  functional measurements; final denominators require nonnull final function,
+  two assessed measurements per completer, and known rebound. Null outcomes,
+  unknown rebound, overlap, and unclassified rows block. Properly declared
+  attrition/exclusion makes rebound null `not_applicable`; two completers plus
+  one fully accounted attrited unit passes without enabling durability or any
+  clinical claim.
+- Tissue-function terminal categories are explicitly disjoint final-assessed,
+  attrited, or excluded. Attrited+excluded overlap and null-final unclassified
+  rows block even when independent aggregate counts cancel arithmetically.
+- Execution flags now tell the truth: simulator models and public assessment
+  entrypoints are not invoked, while
+  `empirical_assessments_recomputed_for_native_validation` is true because the
+  native validator calls the private `_build_report`. Mocks assert one private
+  recomputation, no public wrapper call, and no simulator invocation. The old
+  misleading `empirical_assessments_rerun: false` flag was removed.
+- Oversized integer durations are normalized to `ValueError`, and
+  `other_measurements` is validated as an array before iteration. Real CLI
+  regressions require exit 2, empty stdout, no traceback, and no output for
+  `10**400` and `other_measurements: null`.
+- Verification: 21 focused empirical tests and 40 focused ledger tests (61
+  total) pass; all 738 repository tests pass; the required Ruff command passes;
+  `python3 -B scripts/verify_hub.py` passes with 20 receipts, 13 modality
+  records, two vectors, and `web_bundle_status: ok`. Exact 109/113 sample-only
+  formulas, direct-vs-model separation, simulator replay, and clinical
+  nonclaims are preserved. Two empirical demos, their stdout, and the compact
+  checked-in report were byte-identical at 36,703 bytes with SHA-256
+  `f82108b4c621b5702226181640dae464236b5a219598bcc72e7125a0ba51dc08`;
+  the request pin was updated accordingly. Two ledger demos were byte-identical
+  at 213,331 bytes with SHA-256
+  `ee91631f935e47c2722877b3bdfe7467bc09ecea72c13449d78aa2d02de358ac`.
+  Both output kinds passed strict-finite parse, byte comparison, SHA-256, and
+  no-clobber checks. No push, tag, checkpoint manifest, sibling-repository
+  change, pinned external catalog/receipt/vector/web change, or `origin/main`
+  change was made.

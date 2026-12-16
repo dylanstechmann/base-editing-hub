@@ -118,10 +118,10 @@
       "source_id": "SYNTHETIC-pigmentation-unverified"
     },
     {
-      "bytes": 35341,
+      "bytes": 36703,
       "path": "clonal_spatial_empirical.json",
       "scope_id": "SYNTHETIC-cross-model-unverified-scope",
-      "sha256": "6e9230748d3db0c28d1f4c43f1a63995d23b01fdf024779fdad16a0ae5d3eeb0",
+      "sha256": "f82108b4c621b5702226181640dae464236b5a219598bcc72e7125a0ba51dc08",
       "source_id": "SYNTHETIC-clonal-spatial-empirical-unverified"
     }
   ],
