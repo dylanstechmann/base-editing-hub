@@ -212,6 +212,14 @@ basehub assess-clonal-evidence --dataset examples/clonal_spatial_empirical_demo.
 # Complete-looking declarations enable scoped human review only; all biological/clinical flags stay false. Schema: docs/CHROMATIN_MULTIOMIC_EMPIRICAL.md
 basehub assess-chromatin-evidence --dataset examples/chromatin_multiomic_empirical_demo.json
 
+# Declared independent-unit organismal-function empirical evidence accounting (CLI-only, offline).
+# Seven physiological/adverse/durability domains with direct functional endpoint roles, matched (sex,strain,model,age) strata,
+# per-stratum final/post-withdrawal completers, full ITT and 8-organ/lesion pathology, comparator/control scope, and induction/regimen timing.
+# Proxies/molecular/resting markers never substitute; missing/null/false stay distinct and synthetic/derived/model records cannot pass measured gates.
+# Complete-looking declarations enable scoped human review only; no efficacy, rejuvenation, safety, durability, clinical readiness, or authorization.
+# Schema and nonclaims: docs/ORGANISMAL_FUNCTION_EMPIRICAL.md
+basehub assess-organismal-function-evidence --dataset examples/organismal_function_empirical_demo.json
+
 # Regional normalized skin-pigmentation state arithmetic (CLI-only, offline).
 # Separate old/new pool indices, exact relaxation/AUC, UV input and withdrawal, and independent signaling interventions.
 # Static direct-cell/bulk edit fractions have no genotype-signaling edge; ranges retain regional mosaicism without a mean.
@@ -226,6 +234,9 @@ basehub compose-safety-evidence-ledger --request examples/cross_model_safety_led
 
 # Separate byte-pinned chromatin/multi-omic adapter: seven native domains, exact feature/cell-type/perturbation IDs, compact native snapshots, private report revalidation.
 basehub compose-safety-evidence-ledger --request examples/cross_model_safety_ledger/request_chromatin_multiomic.json
+
+# Separate byte-pinned organismal-function adapter: seven domains, exact endpoint/outcome/organ/unit/assay IDs, matched cohorts, pathology grid, and outcome reconciliation.
+basehub compose-safety-evidence-ledger --request examples/cross_model_safety_ledger/request_organismal_function.json
 
 # Multiplexed Graft Yield & Cas9 DSB Translocation Comparator (e.g., B2M + CIITA + TRAC hypoimmune KO)
 basehub simulate-multiplex --loci 3 --efficiency 0.8 0.75 0.7 --purity 0.9 --confidence 0.95

@@ -78,6 +78,11 @@ from baseevidence.oligo_design import (
     load_vector_profiles,
     verify_vector_sequence,
 )
+from baseevidence.organismal_function_empirical import (
+    assess_organismal_function_empirical_input,
+    encode_organismal_function_empirical,
+    load_organismal_function_empirical_input,
+)
 from baseevidence.outcomes import DESIGNS, DOMAINS, HIERARCHIES, SIGNAL_ROLES, STATUSES, domain_rollup, outcome_report
 from baseevidence.perturbation_request_pack import check_perturbation_pack, emit_perturbation_pack
 from baseevidence.pigmentation_dynamics import (
@@ -352,6 +357,13 @@ def main(argv=None):
     )
     chromatin_empirical.add_argument("--dataset", required=True, help="baseevidence-chromatin-multiomic-empirical-input/1 JSON path")
     chromatin_empirical.add_argument("--out", default=None, help="Optional exclusive append-only destination JSON file path")
+
+    organismal_empirical = actions.add_parser(
+        "assess-organismal-function-evidence",
+        help="CLI-only declared independent-unit organismal-function empirical accounting; no proxy substitution, model fitting, biological, or clinical claim",
+    )
+    organismal_empirical.add_argument("--dataset", required=True, help="baseevidence-organismal-function-empirical-input/1 JSON path")
+    organismal_empirical.add_argument("--out", default=None, help="Optional exclusive append-only destination JSON file path")
 
     pigmentation = actions.add_parser(
         "simulate-pigmentation-dynamics",
@@ -1136,6 +1148,18 @@ def main(argv=None):
                 target = Path(args.out)
                 if target.exists():
                     raise ValueError(f"Output path already exists; chromatin/multi-omic empirical reports are append-only: {target}")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                _write_exclusive(target, encoded)
+            print(encoded.decode("utf-8"), end="")
+            return 0
+        if args.command == "assess-organismal-function-evidence":
+            document = load_organismal_function_empirical_input(args.dataset)
+            report = assess_organismal_function_empirical_input(document)
+            encoded = encode_organismal_function_empirical(report)
+            if args.out is not None:
+                target = Path(args.out)
+                if target.exists():
+                    raise ValueError(f"Output path already exists; organismal-function empirical reports are append-only: {target}")
                 target.parent.mkdir(parents=True, exist_ok=True)
                 _write_exclusive(target, encoded)
             print(encoded.decode("utf-8"), end="")

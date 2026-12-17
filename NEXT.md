@@ -1232,3 +1232,131 @@ pages, so they no longer rest on indirect public-map cross-checks.
   pinned external catalog/receipt/vector/web bundle, PR, release, main merge, or
   `origin/main` change is included; `origin/main` remains
   `4e74ef6ac5e09f4a900bd1d0cf8004ae190bebf8`.
+
+## 2026-12-16 wave 19: organismal-function empirical evidence intake, audit closure, and local verification (agent-run)
+
+- Branch `wave/organismal-function-empirical-2026-12-16` started from reviewed
+  baseline `e22e9e3077acec9281f3f9464942b6d3e54f29e5`. Added deterministic,
+  offline, standard-library-only `basehub assess-organismal-function-evidence
+  --dataset <JSON> [--out <PATH>]` with exact input schema
+  `baseevidence-organismal-function-empirical-input/1` and canonical output
+  schema `baseevidence-organismal-function-empirical/1`. The strict finite
+  bounded JSON reader, canonical sorted output, exclusive no-clobber writer,
+  resource ceilings, native unit/value provenance, null-as-unknown semantics,
+  seven independent gates, and machine-readable blockers/nonclaims are
+  documented in `docs/ORGANISMAL_FUNCTION_EMPIRICAL.md`.
+- Seven separate native domains are inventoried without a proxy substitution,
+  cross-domain offset, or composite function score:
+  `organismal_function_empirical.neuromuscular_function`,
+  `cardiopulmonary_reserve`, `metabolic_homeostasis`, `immune_competence`,
+  `neurocognitive_function`, `adverse_outcomes`, and
+  `post_withdrawal_durability`. Direct functional endpoint roles and
+  domain-specific assays/QC reject muscle mass, resting biomarkers, gene
+  expression, epigenetic age, molecular/pathway, cell counts, cytokines,
+  histology, perfusion, patency, editing efficiency, clock shifts, ex vivo
+  cytolysis, delivery markers, exploratory behavior, and other surrogates.
+  Functional outcomes require declared effect direction and declared-or-null
+  research threshold; baseline/intervention/withdrawal/final schedules must
+  reconcile exactly, and `final_required_horizon == follow_up_duration_time_units`.
+- Only independent biological units contribute n. Units carry structured
+  `sex`, `strain_id`, `model_class`, and `age_cohort_class`; unknown/mixed or
+  logically inconsistent metadata fails closed while separate matched model/age
+  strata remain permitted (including progeroid plus chronological aged-adult).
+  Functional and durability cohorts require exact matched four-field strata
+  across treated and age-matched negative comparator arms, at least two
+  measured units per arm/stratum, and at least two eligible final or
+  post-withdrawal completers per treated and matched negative arm in every
+  required stratum. Baseline-only attrited/excluded/terminal units remain in
+  initial denominators but never count as completers; per-stratum initial/
+  final/completer/arm denominators are emitted and global totals are explicitly
+  descriptive only. Comparator classes distinguish negative, positive hazard/
+  reference, and young-reference arms; positive hazard arms never substitute
+  for negative comparators, and unmatched hazard strata block.
+- Adverse ITT accounting requires parallel-disjoint globally unique independent-
+  unit rows, exact allocation for all allocated units, enrolled/dosed/
+  surviving/early-death/necropsied/excluded/terminal-disposition conservation,
+  retained early deaths, mortality reconciliation, and a separate required
+  hazard/reference arm. Pathology maps one study-local ID per canonical organ
+  kind across liver, kidney, pancreas, gut, lung, skin, brain, and hematopoietic
+  tissue, with required mortality, organ toxicity, teratoma, dysplasia,
+  metaplasia, hyperplasia, and malignancy outcomes plus optional declared tumor;
+  all rows require blinded site-specific multi-organ findings and adjudicated
+  cause. Excluded and unknown outcomes stay explicit null/unknown blockers.
+- Durability requires positive washout after the maximum declared functional
+  follow-up boundary, repeated prespecified post-withdrawal measurements,
+  exact horizon coverage, explicit rebound/nonresponse/loss disposition, and
+  explicit applicability/rationale for mock-withdrawal, vehicle, delivery-vector,
+  and young-reference controls; valid untreated negative controls are accepted.
+  Intervention class rules reconcile delivery-vector/reprogramming flags,
+  induction windows, regimen, post-induction safety margins, and required
+  controls; induction outside exposure or before withdrawal, insufficient
+  margins, and durability before valid washout fail closed.
+- The cross-model safety ledger adapter accepts
+  `baseevidence-organismal-function-empirical/1`, byte-pins exact source
+  reports, privately rebuilds native validation through the private builder
+  (never the public assessor or any simulator/calibrator), and inventories all
+  seven domains plus exact `endpoint_ids`, `outcome_ids`, `organ_ids`,
+  `unit_ids`, and `assay_ids`. Adverse outcome inventory is the union of
+  required IDs, declared definitions, and actual row records; every inventoried
+  outcome reconciles every applicable nonexcluded ITT row and stratum, keeping
+  missing, unknown, and measured absence distinct. Optional five-of-six omission
+  blocks as missing rather than satisfying a ledger request. Composition retains
+  `simulation_models_rerun=false`, `calibration_rerun=false`,
+  `public_assessment_entrypoints_invoked=false`,
+  `empirical_assessments_recomputed_for_native_validation=true`, and no
+  parameter transfer, metric pooling, state coupling, averaging, conflict
+  winner, or composite score.
+- Independent audit history: ten initial findings (direct functional/proxy
+  role, independent-unit provenance and schedule/QC/batch/paired accounting,
+  adverse ITT/multi-organ/mortality, durability controls/horizon, cohort
+  metadata/intervention timing, and malformed/resource behavior), three closure
+  findings (matched full-tuple strata and per-stratum accounting, intervention/
+  control class consistency and induction reconciliation, optional-outcome
+  inventory), and two final findings (per-stratum final/post-withdrawal
+  completers excluding baseline-only terminal units, and per-row optional
+  adverse outcome omission statuses), all remediated, with final independent
+  review reporting clean closure and no remaining material findings.
+- Documentation: added `docs/ORGANISMAL_FUNCTION_EMPIRICAL.md`; updated
+  `docs/CROSS_MODEL_SAFETY_LEDGER.md`, `README.md`,
+  `applications/regenerative-medicine-and-aging.md`, and this `NEXT.md`.
+- Final verification: `uvx ruff check src tests` passes; 88 focused tests pass
+  (28 organismal intake + 60 ledger); all 816 repository tests pass under
+  `PYTHONPATH=src python3 -B -m unittest discover -s tests -v`; and
+  `python3 -B scripts/verify_hub.py` passes with 816 tests, 20 receipts, 13
+  modality records, two vectors, and `web_bundle_status: ok`. Touched-file
+  secrets scans and `git diff --check` are clean.
+- Final deterministic replay: native synthetic demo replays byte-identically at
+  90,246 bytes, SHA-256
+  `619adaec0c36aa7063137aabc29d814be0073af075c13ea3420dd1770e572184`;
+  composed organismal ledger replays byte-identically at 114,534 bytes, SHA-256
+  `418cc80b58e6a38a8cc6b5feec22b995b8eaae2d9e83e7d7c76f21c23c00c71c`.
+  Native input `examples/organismal_function_empirical_demo.json` is 13,485
+  bytes, SHA-256
+  `345b14528e47478bd245eeb92d927579c0250914629595e58b3cb60d570c604c`;
+  separate request `examples/cross_model_safety_ledger/request_organismal_function.json`
+  is 1,832 bytes, SHA-256
+  `538f84287c4cbe1bf4310aed0cb9c57b749ad4f11e557106c1727a644c0670f9`.
+  Recursive key/array reordered native input and composed request are
+  byte-identical; stdout/file equality, malformed-input exit-2/no-output, and
+  exclusive no-clobber preservation pass. The TEST-ONLY complete positive
+  fixture replays at 449,560 bytes, SHA-256
+  `7885b97e8d45e0a0d306d459bd1f452704ef26d70cc95945f137138f10e4c2ad`
+  with all seven gates complete and `maximum_positive_claim:
+  eligible_for_scoped_human_review`; it is not added to the repository.
+  Pre-Wave-19 artifacts remain unchanged: original composed ledger 213,331
+  bytes, SHA-256
+  `ee91631f935e47c2722877b3bdfe7467bc09ecea72c13449d78aa2d02de358ac`;
+  composed chromatin ledger 86,367 bytes, SHA-256
+  `69ed6d5f8eb50e6d0641c3f4f6d567fcb983a98d7eace7597c4796166f26b162`;
+  existing request/source pins verify unchanged.
+- Scientific boundary: committed organismal examples are visibly SYNTHETIC,
+  TEST-ONLY, declared, and unverified; declared provenance is never
+  authenticated. Complete-looking declarations reach at most
+  `eligible_for_scoped_human_review` and never establish organismal functional
+  benefit, durable function, adverse-outcome freedom or safety, functional
+  rejuvenation, population effects, clinical safety/efficacy/readiness, or
+  intervention authorization. All biological/clinical readiness flags remain
+  false. No real measured dataset or clinical result is claimed.
+- No push, tag, PR, main merge, checkpoint manifest, sibling-repository change,
+  or pinned external catalog/receipt/vector/web change is included; committed
+  locally on the wave branch only.

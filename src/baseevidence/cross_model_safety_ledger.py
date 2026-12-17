@@ -68,6 +68,29 @@ from baseevidence.epigenetic_calibration import (
 from baseevidence.epigenetic_calibration import (
     _validate_evidence_ledger as _validate_calibration_ledger,
 )
+from baseevidence.organismal_function_empirical import ADVERSE_DOMAIN as EMPIRICAL_ORGANISMAL_ADVERSE_DOMAIN
+from baseevidence.organismal_function_empirical import (
+    CARDIOPULMONARY_DOMAIN as EMPIRICAL_ORGANISMAL_CARDIOPULMONARY_DOMAIN,
+)
+from baseevidence.organismal_function_empirical import (
+    DURABILITY_DOMAIN as EMPIRICAL_ORGANISMAL_DURABILITY_DOMAIN,
+)
+from baseevidence.organismal_function_empirical import IMMUNE_DOMAIN as EMPIRICAL_ORGANISMAL_IMMUNE_DOMAIN
+from baseevidence.organismal_function_empirical import (
+    METABOLIC_DOMAIN as EMPIRICAL_ORGANISMAL_METABOLIC_DOMAIN,
+)
+from baseevidence.organismal_function_empirical import (
+    NEUROCOGNITIVE_DOMAIN as EMPIRICAL_ORGANISMAL_NEUROCOGNITIVE_DOMAIN,
+)
+from baseevidence.organismal_function_empirical import (
+    NEUROMUSCULAR_DOMAIN as EMPIRICAL_ORGANISMAL_NEUROMUSCULAR_DOMAIN,
+)
+from baseevidence.organismal_function_empirical import (
+    SCHEMA_ID as ORGANISMAL_FUNCTION_EMPIRICAL_SCHEMA,
+)
+from baseevidence.organismal_function_empirical import (
+    _validate_emitted_report as _validate_organismal_function_empirical_report,
+)
 from baseevidence.pigmentation_dynamics import (
     _claim_gates as _expected_pigmentation_claim_gates,
 )
@@ -103,6 +126,7 @@ SUPPORTED_SCHEMAS = frozenset({
     PIGMENTATION_SCHEMA,
     CLONAL_SPATIAL_EMPIRICAL_SCHEMA,
     CHROMATIN_MULTIOMIC_EMPIRICAL_SCHEMA,
+    ORGANISMAL_FUNCTION_EMPIRICAL_SCHEMA,
 })
 
 CLONAL_DOMAIN = "clonal_dynamics.model_output"  # SECRETS-GUARD-IGNORE: schema vocabulary, not a credential
@@ -136,6 +160,15 @@ CHROMATIN_MULTIOMIC_EMPIRICAL_DOMAINS = {
     "tissue_function": EMPIRICAL_CHROMATIN_FUNCTION_DOMAIN,
     "post_withdrawal_durability": EMPIRICAL_CHROMATIN_DURABILITY_DOMAIN,
 }
+ORGANISMAL_FUNCTION_EMPIRICAL_DOMAINS = {
+    "neuromuscular_function": EMPIRICAL_ORGANISMAL_NEUROMUSCULAR_DOMAIN,
+    "cardiopulmonary_reserve": EMPIRICAL_ORGANISMAL_CARDIOPULMONARY_DOMAIN,
+    "metabolic_homeostasis": EMPIRICAL_ORGANISMAL_METABOLIC_DOMAIN,
+    "immune_competence": EMPIRICAL_ORGANISMAL_IMMUNE_DOMAIN,
+    "neurocognitive_function": EMPIRICAL_ORGANISMAL_NEUROCOGNITIVE_DOMAIN,
+    "adverse_outcomes": EMPIRICAL_ORGANISMAL_ADVERSE_DOMAIN,
+    "post_withdrawal_durability": EMPIRICAL_ORGANISMAL_DURABILITY_DOMAIN,
+}
 NATIVE_DOMAINS = frozenset({
     CLONAL_DOMAIN,
     SPATIAL_DOMAIN,
@@ -144,6 +177,7 @@ NATIVE_DOMAINS = frozenset({
     *PIGMENTATION_DOMAINS.values(),
     *CLONAL_SPATIAL_EMPIRICAL_DOMAINS.values(),
     *CHROMATIN_MULTIOMIC_EMPIRICAL_DOMAINS.values(),
+    *ORGANISMAL_FUNCTION_EMPIRICAL_DOMAINS.values(),
 })
 CALIBRATION_GATE_NAMES = {
     "chromatin_longitudinal": "measured_longitudinal_chromatin",
@@ -222,6 +256,15 @@ NONCLAIMS = {
     "timepoints_not_independent_units_or_population_estimates": "Repeated timepoints do not increase independent-unit n and no pooled population prevalence is estimated or established.",
     "empirical_research_completeness_not_biological_or_clinical_claim": "Complete declared measured-looking empirical research evidence is unverified completeness only and establishes no biological or clinical claim or readiness.",
 }
+ORGANISMAL_NONCLAIMS = {
+    "organismal_functional_endpoint_not_proxy_or_molecular_marker": "Organismal functional endpoints are not interchangeable with muscle mass, resting biomarkers, gene expression, epigenetic age, molecular/pathway measurements, cell counts, cytokines, or histology.",
+    "functional_effect_direction_threshold_declared_not_clinical": "Declared effect direction and any research relevance threshold are inputs; a measured change or threshold crossing is not clinical efficacy or readiness.",
+    "durability_requires_horizon_not_molecular_persistence_or_early_peak": "Post-withdrawal functional durability requires direct measurements at every declared time and the final horizon; molecular persistence, continued exposure, or an earlier peak cannot substitute.",
+    "adverse_outcome_accounting_not_safety": "Complete allocated-unit mortality, tumor, organ-toxicity, and pathology/cause accounting is not adverse-outcome freedom or safety.",
+}
+ORGANISMAL_LIMITATIONS = (
+    "Organismal-function empirical intake retains declared independent-unit functional endpoints, prespecified schedule and cohort accounting, pathology/cause status, and post-withdrawal horizon coverage; proxies or molecular surrogates cannot satisfy functional domains, and private native validation does not authenticate declarations.",
+)
 
 STATUS_PRECEDENCE = {
     "blocked_contradictory": 0,
@@ -1383,6 +1426,309 @@ def _adapt_chromatin_multiomic_empirical(source_id: str, document: Mapping[str, 
     return result
 
 
+def _adapt_organismal_function_empirical(source_id: str, document: Mapping[str, Any], pin: Mapping[str, Any], scope_id: str) -> dict[str, Any]:
+    """Revalidate native organismal-function accounting privately and retain compact native snapshots."""
+    if document.get("scope_id") != scope_id:
+        raise ValueError(f"source {source_id} scope_id does not match its declared request scope label")
+    kind = "offline_deterministic_organismal_function_independent_unit_evidence_accounting"
+    if (
+        document.get("analysis_kind") != kind
+        or document.get("research_only") is not True
+        or document.get("scope_provenance") != "declared_unverified"
+        or document.get("scope_authenticated") is not False
+        or document.get("biological_validation_status") != "not_established_by_this_tool"
+    ):
+        raise ValueError(f"source {source_id} has inconsistent organismal-function empirical identity")
+    report = _validate_organismal_function_empirical_report(document, source_id=source_id)
+    provenance = _mapping(report["dataset_provenance"], f"source {source_id}.dataset_provenance")
+    observations = {item["observation_id"]: item for item in report["observations"]}
+    observation_assessments = report["observation_assessments"]
+    unit_assessments = report["independent_unit_assessments"]
+    qc_assessments = report["qc_assessments"]
+    adverse_assessments = report["adverse_outcome_assessments"]
+    arms = {item["arm_id"]: item for item in report["arms"]}
+    units_by_id = {item["unit_id"]: item for item in report["independent_units"]}
+    assay_domains = {item["assay_id"]: item["domain"] for item in report["assays"]}
+    organ_ids = sorted(item["organ_id"] for item in report["pathology_organs"])
+    outcome_definitions = {item["outcome_id"]: item for item in report["adverse_outcome_definitions"]}
+    if len(outcome_definitions) != len(report["adverse_outcome_definitions"]):
+        raise ValueError(f"source {source_id} has duplicate organismal adverse outcome definition IDs")
+    adverse_domain = EMPIRICAL_ORGANISMAL_ADVERSE_DOMAIN
+    domains = []
+    all_unit_ids: set[str] = set()
+    all_assay_ids: set[str] = set()
+    all_endpoint_ids: set[str] = set()
+    all_outcome_ids: set[str] = set()
+    all_organ_ids: set[str] = set(organ_ids)
+    for ledger_key, domain in ORGANISMAL_FUNCTION_EMPIRICAL_DOMAINS.items():
+        entry = report["evidence_ledger"][ledger_key]
+        arm_ids = sorted(entry["treated_arm_ids"] + entry["comparator_arm_ids"])
+        domain_units = sorted({unit_id for arm_id in arm_ids for unit_id in arms[arm_id]["unit_ids"]})
+        all_unit_ids.update(domain_units)
+        domain_observations = [item for item in report["observations"] if item["domain"] == domain]
+        domain_observation_ids = {item["observation_id"] for item in domain_observations}
+        assay_ids = sorted({item["assay_id"] for item in domain_observations})
+        all_assay_ids.update(assay_ids)
+        endpoint_ids = sorted(set(entry.get("required_endpoint_ids", [])) | {item["endpoint_id"] for item in domain_observations})
+        all_endpoint_ids.update(endpoint_ids)
+        if domain == adverse_domain:
+            for outcome_id in entry["required_outcome_ids"]:
+                if outcome_id not in outcome_definitions:
+                    raise ValueError(f"source {source_id} requires undeclared adverse outcome {outcome_id}")
+            observed_outcome_ids: set[str] = set()
+            for row in entry["units"]:
+                row_outcome_ids = [outcome["outcome_id"] for outcome in row["outcomes"]]
+                if len(row_outcome_ids) != len(set(row_outcome_ids)):
+                    raise ValueError(f"source {source_id} has duplicate outcome records in one adverse ITT row")
+                for outcome_id in row_outcome_ids:
+                    if outcome_id not in outcome_definitions:
+                        raise ValueError(f"source {source_id} row references undeclared adverse outcome {outcome_id}")
+                observed_outcome_ids.update(row_outcome_ids)
+            outcome_ids = sorted(set(entry["required_outcome_ids"]) | set(outcome_definitions) | observed_outcome_ids)
+        else:
+            outcome_ids = []
+        all_outcome_ids.update(outcome_ids)
+        domain_organ_ids = organ_ids if domain == adverse_domain else []
+        id_statuses: list[dict[str, Any]] = []
+        covered: set[tuple[str, str]] = set()
+        for index, assessment in enumerate(unit_assessments):
+            if assessment["domain"] != domain:
+                continue
+            id_statuses.append({
+                "id_kind": "unit_id",
+                "id": assessment["unit_id"],
+                "status": assessment["empirical_status"],
+                "record_kind": assessment["record_kind"],
+                "json_pointer": f"/independent_unit_assessments/{index}/empirical_status",
+            })
+            covered.add(("unit_id", assessment["unit_id"]))
+        for index, assessment in enumerate(observation_assessments):
+            if assessment["domain"] != domain:
+                continue
+            observation = observations[assessment["observation_id"]]
+            pointer = f"/observation_assessments/{index}/empirical_status"
+            for id_kind, identifier in (
+                ("endpoint_id", observation["endpoint_id"]),
+                ("assay_id", observation["assay_id"]),
+                ("unit_id", observation["unit_id"]),
+            ):
+                id_statuses.append({
+                    "id_kind": id_kind,
+                    "id": identifier,
+                    "status": assessment["empirical_status"],
+                    "record_kind": assessment["record_kind"],
+                    "json_pointer": pointer,
+                })
+                covered.add((id_kind, identifier))
+        for index, assessment in enumerate(qc_assessments):
+            if assessment["assay_id"] not in assay_ids and assay_domains.get(assessment["assay_id"]) != domain:
+                continue
+            id_statuses.append({
+                "id_kind": "assay_id",
+                "id": assessment["assay_id"],
+                "status": assessment["empirical_status"],
+                "record_kind": assessment["record_kind"],
+                "json_pointer": f"/qc_assessments/{index}/empirical_status",
+            })
+            covered.add(("assay_id", assessment["assay_id"]))
+        outcome_reconciliation: list[dict[str, Any]] = []
+        if domain == adverse_domain:
+            if len(adverse_assessments) != len(entry["units"]):
+                raise ValueError(f"source {source_id} adverse outcome assessments do not match ITT rows")
+            recon_by_outcome = {
+                outcome_id: {
+                    "outcome_id": outcome_id,
+                    "declared": outcome_id in outcome_definitions,
+                    "required": outcome_id in entry["required_outcome_ids"],
+                    "applicable_nonexcluded_rows": 0,
+                    "measured_present": 0,
+                    "measured_absent": 0,
+                    "unknown": 0,
+                    "missing": 0,
+                    "strata": {},
+                }
+                for outcome_id in outcome_ids
+            }
+            for index, assessment in enumerate(adverse_assessments):
+                row = entry["units"][index]
+                if row["unit_id"] != assessment["unit_id"] or row["arm_id"] != assessment["arm_id"]:
+                    raise ValueError(f"source {source_id} adverse assessment row/unit order does not match ITT row {index}")
+                pointer = f"/adverse_outcome_assessments/{index}/empirical_status"
+                id_statuses.append({
+                    "id_kind": "unit_id",
+                    "id": assessment["unit_id"],
+                    "status": assessment["empirical_status"],
+                    "record_kind": assessment["record_kind"],
+                    "json_pointer": pointer,
+                })
+                covered.add(("unit_id", assessment["unit_id"]))
+                outcomes_map: dict[str, bool | None] = {}
+                for outcome in assessment["outcomes"]:
+                    outcome_id = outcome["outcome_id"]
+                    if outcome_id in outcomes_map:
+                        raise ValueError(f"source {source_id} has duplicate adverse outcome assessment {outcome_id}")
+                    if outcome_id not in outcome_ids:
+                        raise ValueError(f"source {source_id} has undeclared adverse outcome assessment {outcome_id}")
+                    outcomes_map[outcome_id] = outcome["present"]
+                if row["excluded"] is True:
+                    pass
+                else:
+                    unit = units_by_id[row["unit_id"]]
+                    stratum_key = (
+                        unit["sex"], unit["strain_id"], unit["model_class"], unit["age_cohort_class"],
+                    )
+                    for outcome_id in outcome_ids:
+                        if outcome_id in outcomes_map:
+                            present = outcomes_map[outcome_id]
+                            if present is None:
+                                outcome_status = "insufficient"
+                                presence_state = "unknown"
+                                record_pointer = pointer
+                            else:
+                                presence_state = "measured_present" if present is True else "measured_absent"
+                                if assessment["empirical_status"] == "measured_declared":
+                                    outcome_status = "measured_declared"
+                                elif assessment["empirical_status"] in (
+                                    "synthetic_declared", "inferred_only", "not_assessed", "unevaluable",
+                                ):
+                                    outcome_status = assessment["empirical_status"]
+                                elif (
+                                    assessment["record_kind"] == "measured"
+                                    and assessment["pathology_status"] == "measured"
+                                    and assessment["cause_assessment_status"] == "adjudicated"
+                                ):
+                                    outcome_status = "measured_declared"
+                                else:
+                                    outcome_status = "insufficient"
+                                record_pointer = pointer
+                        else:
+                            outcome_status = "missing"
+                            presence_state = "missing"
+                            record_pointer = f"/evidence_ledger/adverse_outcomes/units/{index}/outcomes"
+                        id_statuses.append({
+                            "id_kind": "outcome_id",
+                            "id": outcome_id,
+                            "status": outcome_status,
+                            "record_kind": assessment["record_kind"],
+                            "json_pointer": record_pointer,
+                        })
+                        covered.add(("outcome_id", outcome_id))
+                        reconciliation = recon_by_outcome[outcome_id]
+                        reconciliation["applicable_nonexcluded_rows"] += 1
+                        reconciliation[presence_state] += 1
+                        stratum = reconciliation["strata"].setdefault(
+                            stratum_key,
+                            {
+                                "sex": stratum_key[0],
+                                "strain_id": stratum_key[1],
+                                "model_class": stratum_key[2],
+                                "age_cohort_class": stratum_key[3],
+                                "applicable_nonexcluded_rows": 0,
+                                "measured_present": 0,
+                                "measured_absent": 0,
+                                "unknown": 0,
+                                "missing": 0,
+                            },
+                        )
+                        stratum["applicable_nonexcluded_rows"] += 1
+                        stratum[presence_state] += 1
+                for organ in assessment.get("organ_assessments", []):
+                    if organ["organ_id"] not in domain_organ_ids:
+                        continue
+                    organ_status = assessment["empirical_status"] if organ["status"] == "measured" else organ["status"]
+                    id_statuses.append({
+                        "id_kind": "organ_id",
+                        "id": organ["organ_id"],
+                        "status": organ_status,
+                        "record_kind": assessment["record_kind"],
+                        "json_pointer": pointer,
+                    })
+                    covered.add(("organ_id", organ["organ_id"]))
+            for outcome_id in outcome_ids:
+                reconciliation = recon_by_outcome[outcome_id]
+                reconciliation["strata"] = [
+                    reconciliation["strata"][key] for key in sorted(reconciliation["strata"])
+                ]
+                outcome_reconciliation.append(reconciliation)
+        for id_kind, identifiers in (
+            ("endpoint_id", endpoint_ids),
+            ("outcome_id", outcome_ids),
+            ("organ_id", domain_organ_ids),
+            ("unit_id", domain_units),
+            ("assay_id", assay_ids),
+        ):
+            for identifier in identifiers:
+                if (id_kind, identifier) not in covered:
+                    id_statuses.append({
+                        "id_kind": id_kind,
+                        "id": identifier,
+                        "status": "not_assessed",
+                        "record_kind": entry["provenance"]["record_kind"],
+                        "json_pointer": f"/evidence_ledger/{ledger_key}",
+                    })
+        id_statuses.sort(key=lambda item: (item["id_kind"], item["id"], item["json_pointer"]))
+        identifiers = {
+            "region_ids": [],
+            "locus_ids": [],
+            "axis_ids": [],
+            "feature_ids": [],
+            "cell_type_ids": [],
+            "perturbation_ids": [],
+            "endpoint_ids": endpoint_ids,
+            "outcome_ids": outcome_ids,
+            "organ_ids": domain_organ_ids,
+            "unit_ids": domain_units,
+            "assay_ids": assay_ids,
+        }
+        snapshot = {
+            "summary": report["domain_summaries"][domain],
+            "native_observation_assessments": [
+                item for item in observation_assessments if item["observation_id"] in domain_observation_ids
+            ],
+            "native_independent_unit_assessments": [
+                item for item in unit_assessments if item["domain"] == domain
+            ],
+        }
+        if domain == adverse_domain:
+            snapshot["native_adverse_outcome_assessments"] = copy.deepcopy(adverse_assessments)
+            snapshot["native_outcome_reconciliation"] = copy.deepcopy(outcome_reconciliation)
+        domains.append(_empirical_domain(domain, report["evidence_gates"][domain], identifiers, id_statuses, snapshot))
+    domains.sort(key=lambda item: item["domain"])
+    result = _base_source(source_id, ORGANISMAL_FUNCTION_EMPIRICAL_SCHEMA, "analysis_kind", kind, pin, scope_id)
+    result.update({
+        "dataset_id": report["dataset_id"],
+        "species_id": report["species_id"],
+        "dataset_provenance": copy.deepcopy(provenance),
+        "native_intervention_metadata": copy.deepcopy(report["intervention_metadata"]),
+        "parameterization_status": report["research_completeness"]["evidence_status"],
+        "native_identifier_inventory": {
+            "scenario_ids": [],
+            "clone_ids": [],
+            "region_ids": [],
+            "required_region_ids": [],
+            "locus_ids": [],
+            "axis_ids": [],
+            "series_ids": [],
+            "feature_ids": [],
+            "cell_type_ids": [],
+            "perturbation_ids": [],
+            "endpoint_ids": sorted(all_endpoint_ids),
+            "outcome_ids": sorted(all_outcome_ids),
+            "organ_ids": sorted(all_organ_ids),
+            "unit_ids": sorted(all_unit_ids),
+            "assay_ids": sorted(all_assay_ids),
+        },
+        "native_comparison_direction": "independent_unit_native_organismal_function_accounting_no_proxy_or_cross_model_substitution",
+        "native_comparison_basis": "Per-domain, per-arm, per-independent-unit declared functional endpoint, schedule, cohort, adverse-outcome, and post-withdrawal horizon accounting; no proxy substitution, technical-replicate n, cross-assay normalization, or pooled effects.",
+        "native_state_semantics": "Declared organism-level functional endpoints, native units, adverse-outcome pathology/cause status, and post-withdrawal functional values remain separate from molecular markers, surrogates, and model outputs.",
+        "native_domains": domains,
+        "native_claim_gates": copy.deepcopy(report["biological_and_clinical_claim_gates"]),
+        "native_readiness": {**copy.deepcopy(report["readiness"]), **copy.deepcopy(report["inference_boundaries"])},
+        "native_limitations": _string_array([report["limitations"], *report["method_limitations"]], f"source {source_id}.limitations", maximum_items=64),
+    })
+    return result
+
+
 def _adapt_source(source_id: str, document: Any, pin: Mapping[str, Any], scope_id: str) -> dict[str, Any]:
     report = _mapping(document, f"source {source_id}")
     schema_id = report.get("schema_id")
@@ -1400,6 +1746,8 @@ def _adapt_source(source_id: str, document: Any, pin: Mapping[str, Any], scope_i
         return _adapt_clonal_spatial_empirical(source_id, report, pin, scope_id)
     if schema_id == CHROMATIN_MULTIOMIC_EMPIRICAL_SCHEMA:
         return _adapt_chromatin_multiomic_empirical(source_id, report, pin, scope_id)
+    if schema_id == ORGANISMAL_FUNCTION_EMPIRICAL_SCHEMA:
+        return _adapt_organismal_function_empirical(source_id, report, pin, scope_id)
     return _adapt_pigmentation(source_id, report, pin, scope_id)
 
 
@@ -1511,7 +1859,10 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
             _keys(
                 requirement,
                 required={"domain"},
-                optional={"region_ids", "locus_ids", "axis_ids", "feature_ids", "cell_type_ids", "perturbation_ids"},
+                optional={
+                    "region_ids", "locus_ids", "axis_ids", "feature_ids", "cell_type_ids", "perturbation_ids",
+                    "endpoint_ids", "outcome_ids", "unit_ids", "assay_ids", "organ_ids",
+                },
                 name=f"claims[{claim_index}].requirements[{requirement_index}]",
             )
             domain = requirement["domain"]
@@ -1521,6 +1872,10 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
                 key in requirement for key in ("feature_ids", "cell_type_ids", "perturbation_ids")
             ):
                 raise ValueError("feature/cell_type/perturbation IDs are supported only for chromatin/multi-omic empirical domains")
+            if domain not in ORGANISMAL_FUNCTION_EMPIRICAL_DOMAINS.values() and any(
+                key in requirement for key in ("endpoint_ids", "outcome_ids", "unit_ids", "assay_ids", "organ_ids")
+            ):
+                raise ValueError("endpoint/outcome/unit/assay/organ IDs are supported only for organismal-function empirical domains")
             canonical = {
                 "domain": domain,
                 "scope_id": scope_id,
@@ -1530,6 +1885,9 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
             }
             if domain in CHROMATIN_MULTIOMIC_EMPIRICAL_DOMAINS.values():
                 for kind in ("feature_ids", "cell_type_ids", "perturbation_ids"):
+                    canonical[kind] = _id_list(requirement.get(kind, []), f"claims[{claim_index}].requirements[{requirement_index}].{kind}")
+            if domain in ORGANISMAL_FUNCTION_EMPIRICAL_DOMAINS.values():
+                for kind in ("endpoint_ids", "outcome_ids", "unit_ids", "assay_ids", "organ_ids"):
                     canonical[kind] = _id_list(requirement.get(kind, []), f"claims[{claim_index}].requirements[{requirement_index}].{kind}")
             fingerprint = json.dumps(canonical, sort_keys=True, separators=(",", ":"))
             if fingerprint in canonical_requirements:
@@ -1583,6 +1941,9 @@ def _compatibility(left: Mapping[str, Any], right: Mapping[str, Any]) -> dict[st
     if CHROMATIN_MULTIOMIC_EMPIRICAL_SCHEMA in schemas and len(schemas) > 1:
         codes.extend(("native_chromatin_assays_not_cross_assay_normalization", "empirical_multiomic_linkage_not_state_coupling"))
         reasons.append("Native chromatin/multi-omic values and within-unit links remain distinct from every other schema; no cross-assay normalization, parameter transfer, pooled effect, or biological-state coupling is authorized.")
+    if ORGANISMAL_FUNCTION_EMPIRICAL_SCHEMA in schemas and len(schemas) > 1:
+        codes.extend(("organismal_functional_endpoints_not_surrogates_or_cross_model_outputs", "declared_effect_threshold_not_clinical_efficacy"))
+        reasons.append("Declared organism-level functional endpoints remain distinct from every other schema; proxy or molecular surrogates, cross-model outputs, parameter transfer, pooled effect, clinical efficacy, and biological-state coupling are not authorized.")
     withdrawal_schemas = schemas & {EPIGENETIC_SCHEMA, CALIBRATION_SCHEMA, PIGMENTATION_SCHEMA}
     if len(withdrawal_schemas) > 1 or (CALIBRATION_SCHEMA in schemas and schemas & {CLONAL_SCHEMA, SPATIAL_SCHEMA}):
         codes.append("distinct_withdrawal_semantics_not_comparable")
@@ -1619,6 +1980,8 @@ def _id_gap_strings(requirement: Mapping[str, Any], missing: Mapping[str, list[s
     labels = {
         "region_ids": "region_id", "locus_ids": "locus_id", "axis_ids": "axis_id",
         "feature_ids": "feature_id", "cell_type_ids": "cell_type_id", "perturbation_ids": "perturbation_id",
+        "endpoint_ids": "endpoint_id", "outcome_ids": "outcome_id", "unit_ids": "unit_id", "assay_ids": "assay_id",
+        "organ_ids": "organ_id",
     }
     return sorted(
         f"{labels[kind]}:{identifier}"
@@ -1670,7 +2033,14 @@ def _coverage_for_requirement(claim: Mapping[str, Any], requirement: Mapping[str
                 domain_matches.append((source, domain))
     candidates = [item for item in domain_matches if item[0]["scope_id"] == requirement["scope_id"]]
     mismatches = [item for item in domain_matches if item[0]["scope_id"] != requirement["scope_id"]]
-    id_kinds = tuple(kind for kind in ("region_ids", "locus_ids", "axis_ids", "feature_ids", "cell_type_ids", "perturbation_ids") if kind in requirement)
+    id_kinds = tuple(
+        kind
+        for kind in (
+            "region_ids", "locus_ids", "axis_ids", "feature_ids", "cell_type_ids", "perturbation_ids",
+            "endpoint_ids", "outcome_ids", "unit_ids", "assay_ids", "organ_ids",
+        )
+        if kind in requirement
+    )
     missing = {}
     for kind in id_kinds:
         available = set().union(*(set(domain["identifier_inventory"][kind]) for _, domain in candidates)) if candidates else set()
@@ -1823,20 +2193,24 @@ def _coverage_for_requirement(claim: Mapping[str, Any], requirement: Mapping[str
     return coverage, conflict
 
 
-def _nonclaim_records() -> list[dict[str, Any]]:
+def _nonclaim_records(nonclaims: Mapping[str, str] | None = None) -> list[dict[str, Any]]:
+    source = NONCLAIMS if nonclaims is None else nonclaims
     return [
         {
             "code": code,
             "status": "not_established_by_supported_source_schemas",
             "claim_supported": False,
-            "blocking_reasons": [NONCLAIMS[code]],
+            "blocking_reasons": [source[code]],
         }
-        for code in sorted(NONCLAIMS)
+        for code in sorted(source)
     ]
 
 
 def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[str, Any]], request_bytes: int, aggregate_report_bytes: int, total_requirements: int) -> dict[str, Any]:
     sources = sorted(sources, key=lambda item: item["source_id"])
+    has_organismal = any(source["schema_id"] == ORGANISMAL_FUNCTION_EMPIRICAL_SCHEMA for source in sources)
+    active_nonclaims = {**NONCLAIMS, **ORGANISMAL_NONCLAIMS} if has_organismal else dict(NONCLAIMS)
+    limitations = list(LIMITATIONS) + (list(ORGANISMAL_LIMITATIONS) if has_organismal else [])
     compatibilities = [
         _compatibility(sources[left], sources[right])
         for left in range(len(sources))
@@ -1961,8 +2335,8 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
             "clinical_ready": False,
             "oncogenic_safety_established": False,
             "human_efficacy_established": False,
-            "nonclaim_codes": sorted(NONCLAIMS),
-            "nonclaims": _nonclaim_records(),
+            "nonclaim_codes": sorted(active_nonclaims),
+            "nonclaims": _nonclaim_records(active_nonclaims),
         },
         "resource_usage": {
             "request_bytes": {"used": request_bytes, "limit": MAX_REQUEST_BYTES},
@@ -1975,7 +2349,7 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
             "serialized_output_bytes": {"limit": MAX_OUTPUT_BYTES, "checked_at_encoding": True},
             "json_nesting": {"limit": MAX_JSON_NESTING, "checked_at_ingestion": True},
         },
-        "limitations": list(LIMITATIONS),
+        "limitations": limitations,
     }
 
 

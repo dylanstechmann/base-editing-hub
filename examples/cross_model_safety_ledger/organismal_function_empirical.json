@@ -1,0 +1,1696 @@
+{
+  "adverse_outcome_assessments": [],
+  "adverse_outcome_definitions": [
+    {
+      "description": "SYNTHETIC prespecified dysplasia placeholder; no organism or outcome exists.",
+      "kind": "dysplasia",
+      "outcome_id": "SYNTHETIC-outcome-dysplasia"
+    },
+    {
+      "description": "SYNTHETIC prespecified hyperplasia placeholder; no organism or outcome exists.",
+      "kind": "hyperplasia",
+      "outcome_id": "SYNTHETIC-outcome-hyperplasia"
+    },
+    {
+      "description": "SYNTHETIC prespecified malignancy placeholder; no organism or outcome exists.",
+      "kind": "malignancy",
+      "outcome_id": "SYNTHETIC-outcome-malignancy"
+    },
+    {
+      "description": "SYNTHETIC prespecified metaplasia placeholder; no organism or outcome exists.",
+      "kind": "metaplasia",
+      "outcome_id": "SYNTHETIC-outcome-metaplasia"
+    },
+    {
+      "description": "SYNTHETIC prespecified mortality placeholder; no organism or outcome exists.",
+      "kind": "mortality",
+      "outcome_id": "SYNTHETIC-outcome-mortality"
+    },
+    {
+      "description": "SYNTHETIC prespecified organ_toxicity placeholder; no organism or outcome exists.",
+      "kind": "organ_toxicity",
+      "outcome_id": "SYNTHETIC-outcome-organ_toxicity"
+    },
+    {
+      "description": "SYNTHETIC prespecified teratoma placeholder; no organism or outcome exists.",
+      "kind": "teratoma",
+      "outcome_id": "SYNTHETIC-outcome-teratoma"
+    },
+    {
+      "description": "SYNTHETIC prespecified tumor placeholder; no organism or outcome exists.",
+      "kind": "tumor",
+      "outcome_id": "SYNTHETIC-outcome-tumor"
+    }
+  ],
+  "analysis_kind": "offline_deterministic_organismal_function_independent_unit_evidence_accounting",
+  "arms": [],
+  "assays": [],
+  "batches": [],
+  "biological_and_clinical_claim_gates": {
+    "adverse_outcome_safety_established": {
+      "blocking_reasons": [
+        "Measured, direct-empirical, direct-measurement, source, comparator, schedule, pathology, blinding, and scope declarations are inventoried, not authenticated.",
+        "No clinical safety, clinical efficacy, functional restoration, rejuvenation, clinical readiness, intervention, or human use is established or authorized."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_tool"
+    },
+    "clinical_efficacy_established": {
+      "blocking_reasons": [
+        "Measured, direct-empirical, direct-measurement, source, comparator, schedule, pathology, blinding, and scope declarations are inventoried, not authenticated.",
+        "No clinical safety, clinical efficacy, functional restoration, rejuvenation, clinical readiness, intervention, or human use is established or authorized."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_tool"
+    },
+    "clinical_ready": {
+      "blocking_reasons": [
+        "Measured, direct-empirical, direct-measurement, source, comparator, schedule, pathology, blinding, and scope declarations are inventoried, not authenticated.",
+        "No clinical safety, clinical efficacy, functional restoration, rejuvenation, clinical readiness, intervention, or human use is established or authorized."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_tool"
+    },
+    "clinical_safety_established": {
+      "blocking_reasons": [
+        "Measured, direct-empirical, direct-measurement, source, comparator, schedule, pathology, blinding, and scope declarations are inventoried, not authenticated.",
+        "No clinical safety, clinical efficacy, functional restoration, rejuvenation, clinical readiness, intervention, or human use is established or authorized."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_tool"
+    },
+    "durable_function_established": {
+      "blocking_reasons": [
+        "Measured, direct-empirical, direct-measurement, source, comparator, schedule, pathology, blinding, and scope declarations are inventoried, not authenticated.",
+        "No clinical safety, clinical efficacy, functional restoration, rejuvenation, clinical readiness, intervention, or human use is established or authorized."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_tool"
+    },
+    "intervention_authorized": {
+      "blocking_reasons": [
+        "Measured, direct-empirical, direct-measurement, source, comparator, schedule, pathology, blinding, and scope declarations are inventoried, not authenticated.",
+        "No clinical safety, clinical efficacy, functional restoration, rejuvenation, clinical readiness, intervention, or human use is established or authorized."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_tool"
+    },
+    "organismal_function_established": {
+      "blocking_reasons": [
+        "Measured, direct-empirical, direct-measurement, source, comparator, schedule, pathology, blinding, and scope declarations are inventoried, not authenticated.",
+        "No clinical safety, clinical efficacy, functional restoration, rejuvenation, clinical readiness, intervention, or human use is established or authorized."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_tool"
+    },
+    "rejuvenation_established": {
+      "blocking_reasons": [
+        "Measured, direct-empirical, direct-measurement, source, comparator, schedule, pathology, blinding, and scope declarations are inventoried, not authenticated.",
+        "No clinical safety, clinical efficacy, functional restoration, rejuvenation, clinical readiness, intervention, or human use is established or authorized."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_tool"
+    }
+  },
+  "biological_validation_status": "not_established_by_this_tool",
+  "biology_metadata": {
+    "intervention": {
+      "delivery_vector_used": false,
+      "induction_window": {
+        "applicable": false,
+        "end_time_units": null,
+        "rationale": "SYNTHETIC no induction window declared.",
+        "start_time_units": null
+      },
+      "intervention_class": "non_delivery_non_reprogramming",
+      "post_induction_follow_up": {
+        "applicable": false,
+        "minimum_time_units": null,
+        "rationale": "SYNTHETIC post-induction follow-up not applicable."
+      },
+      "regimen": {
+        "applicable": false,
+        "description": null,
+        "rationale": "SYNTHETIC no regimen declared."
+      },
+      "reprogramming_intervention": false
+    },
+    "unit_metadata_fields": [
+      "sex",
+      "strain_id",
+      "model_class",
+      "age_cohort_class"
+    ]
+  },
+  "dataset_id": "SYNTHETIC-organismal-function-empirical-demo-unverified",
+  "dataset_provenance": {
+    "record_kind": "synthetic",
+    "source_description": "SYNTHETIC TEST-ONLY empty evidence fixture; no organism, functional assay, schedule, pathology, or clinical record exists.",
+    "source_locator": "SYNTHETIC://examples/organismal_function_empirical_demo.json; unverified software fixture only"
+  },
+  "domain_summaries": {
+    "organismal_function_empirical.adverse_outcomes": {
+      "adverse_row_assessments": [],
+      "arm_accounting": [],
+      "cause_assessment_status_counts": {
+        "adjudicated": 0,
+        "not_assessed": 0,
+        "unevaluable": 0
+      },
+      "cohort_stratification": {
+        "gate_basis": "per_stratum_matched_itt_and_outcome_denominators",
+        "global_totals_are_descriptive_only": true,
+        "matched_fields": [
+          "sex",
+          "strain_id",
+          "model_class",
+          "age_cohort_class"
+        ],
+        "strata": [],
+        "stratum_count": 0,
+        "unit_metadata_complete": true
+      },
+      "complete_combination_count": 0,
+      "domain": "organismal_function_empirical.adverse_outcomes",
+      "duplicate_pathology_organ_kinds": [],
+      "gap_count": 0,
+      "gaps": [],
+      "gaps_truncated": false,
+      "global_totals_descriptive_only": true,
+      "independent_unit_count": 0,
+      "itt_accounting": {
+        "by_arm": [],
+        "comparator_dosed_count": 0,
+        "dosed_count": 0,
+        "dosed_subset_of_enrolled": true,
+        "duplicate_independent_unit_ids": [],
+        "duplicate_unit_row_count": 0,
+        "early_death_count": 0,
+        "enrolled_count": 0,
+        "excluded_count": 0,
+        "extra_itt_unit_arm_row_count": 0,
+        "itt_disposition_conserved": true,
+        "missing_itt_unit_arm_rows": [],
+        "necropsied_count": 0,
+        "non_dosed_comparator_count": 0,
+        "row_count": 0,
+        "structured_arm_allocation_count": 0,
+        "surviving_count": 0,
+        "treated_dosed_count": 0,
+        "unique_independent_unit_row_count": 0,
+        "unknown_status_counts": {
+          "dosed": 0,
+          "early_death": 0,
+          "enrolled": 0,
+          "excluded": 0,
+          "necropsied": 0,
+          "surviving": 0
+        },
+        "valid_terminal_dispositions": [
+          "early_death",
+          "excluded",
+          "surviving"
+        ]
+      },
+      "missing_core_adverse_outcome_kinds": [
+        "dysplasia",
+        "hyperplasia",
+        "malignancy",
+        "metaplasia",
+        "mortality",
+        "organ_toxicity",
+        "teratoma"
+      ],
+      "missing_pathology_organ_kinds": [],
+      "organ_status_counts": {
+        "measured": 0,
+        "not_assessed": 0,
+        "unevaluable": 0
+      },
+      "outcome_counts": {},
+      "outcome_definitions": {},
+      "outcome_kind_by_id": {},
+      "pathology_organ_ids": [
+        "SYNTHETIC-organ-brain",
+        "SYNTHETIC-organ-gut",
+        "SYNTHETIC-organ-hematopoietic",
+        "SYNTHETIC-organ-kidney",
+        "SYNTHETIC-organ-liver",
+        "SYNTHETIC-organ-lung",
+        "SYNTHETIC-organ-pancreas",
+        "SYNTHETIC-organ-skin"
+      ],
+      "pathology_organ_kinds": {
+        "SYNTHETIC-organ-brain": "brain",
+        "SYNTHETIC-organ-gut": "gut",
+        "SYNTHETIC-organ-hematopoietic": "hematopoietic",
+        "SYNTHETIC-organ-kidney": "kidney",
+        "SYNTHETIC-organ-liver": "liver",
+        "SYNTHETIC-organ-lung": "lung",
+        "SYNTHETIC-organ-pancreas": "pancreas",
+        "SYNTHETIC-organ-skin": "skin"
+      },
+      "pathology_organs": [
+        {
+          "description": "SYNTHETIC prespecified pathology brain placeholder; no real organ assessment exists.",
+          "organ_id": "SYNTHETIC-organ-brain",
+          "organ_kind": "brain"
+        },
+        {
+          "description": "SYNTHETIC prespecified pathology gut placeholder; no real organ assessment exists.",
+          "organ_id": "SYNTHETIC-organ-gut",
+          "organ_kind": "gut"
+        },
+        {
+          "description": "SYNTHETIC prespecified pathology hematopoietic placeholder; no real organ assessment exists.",
+          "organ_id": "SYNTHETIC-organ-hematopoietic",
+          "organ_kind": "hematopoietic"
+        },
+        {
+          "description": "SYNTHETIC prespecified pathology kidney placeholder; no real organ assessment exists.",
+          "organ_id": "SYNTHETIC-organ-kidney",
+          "organ_kind": "kidney"
+        },
+        {
+          "description": "SYNTHETIC prespecified pathology liver placeholder; no real organ assessment exists.",
+          "organ_id": "SYNTHETIC-organ-liver",
+          "organ_kind": "liver"
+        },
+        {
+          "description": "SYNTHETIC prespecified pathology lung placeholder; no real organ assessment exists.",
+          "organ_id": "SYNTHETIC-organ-lung",
+          "organ_kind": "lung"
+        },
+        {
+          "description": "SYNTHETIC prespecified pathology pancreas placeholder; no real organ assessment exists.",
+          "organ_id": "SYNTHETIC-organ-pancreas",
+          "organ_kind": "pancreas"
+        },
+        {
+          "description": "SYNTHETIC prespecified pathology skin placeholder; no real organ assessment exists.",
+          "organ_id": "SYNTHETIC-organ-skin",
+          "organ_kind": "skin"
+        }
+      ],
+      "pathology_status_counts": {
+        "measured": 0,
+        "not_assessed": 0,
+        "unevaluable": 0
+      },
+      "required_adverse_outcome_kinds": [
+        "mortality",
+        "organ_toxicity",
+        "teratoma",
+        "dysplasia",
+        "metaplasia",
+        "hyperplasia",
+        "malignancy"
+      ],
+      "required_combination_count": 0,
+      "required_outcome_ids": [],
+      "required_pathology_organ_kinds": [
+        "liver",
+        "kidney",
+        "pancreas",
+        "gut",
+        "lung",
+        "skin",
+        "brain",
+        "hematopoietic"
+      ],
+      "row_assessment_statuses": {
+        "inferred_only": 0,
+        "insufficient": 0,
+        "measured_declared": 0,
+        "not_assessed": 0,
+        "synthetic_declared": 0,
+        "unevaluable": 0
+      },
+      "row_count": 0,
+      "terminal_disposition_counts": {
+        "early_death": 0,
+        "excluded": 0,
+        "surviving": 0
+      },
+      "unit_outcome_rows": []
+    },
+    "organismal_function_empirical.cardiopulmonary_reserve": {
+      "arm_accounting": [],
+      "attrition_count": 0,
+      "baseline_denominator": 0,
+      "cohort_stratification": {
+        "gate_basis": "per_stratum_matched_final_completer_denominators",
+        "global_totals_are_descriptive_only": true,
+        "matched_fields": [
+          "sex",
+          "strain_id",
+          "model_class",
+          "age_cohort_class"
+        ],
+        "strata": [],
+        "stratum_count": 0,
+        "unit_metadata_complete": true
+      },
+      "complete_combination_count": 0,
+      "domain": "organismal_function_empirical.cardiopulmonary_reserve",
+      "effect_direction": "higher_is_better",
+      "eligible_final_completer_row_count": 0,
+      "endpoint_prespecified": false,
+      "endpoint_roles": {},
+      "excluded_count": 0,
+      "exposure_duration_time_units": null,
+      "final_assessed_row_count": 0,
+      "final_denominator": 0,
+      "follow_up_duration_time_units": null,
+      "gap_count": 0,
+      "gaps": [],
+      "gaps_truncated": false,
+      "global_totals_descriptive_only": true,
+      "independent_unit_count": 0,
+      "initial_denominator": 0,
+      "observation_count": 0,
+      "observed_direction_counts": {
+        "improved": 0,
+        "unchanged": 0,
+        "unknown": 0,
+        "worsened": 0
+      },
+      "observed_outcomes": [],
+      "occurrence_status_counts": {
+        "inferred_only": 0,
+        "insufficient": 0,
+        "measured_declared": 0,
+        "not_assessed": 0,
+        "synthetic_declared": 0,
+        "unevaluable": 0
+      },
+      "required_combination_count": 0,
+      "required_endpoint_ids": [],
+      "research_relevance_threshold": null,
+      "schedule": {
+        "description": "SYNTHETIC placeholder schedule/horizon only; no organismal assessment exists.",
+        "final_required_horizon": 1.0,
+        "prespecified": false,
+        "required_assessments": []
+      },
+      "terminal_category_overlap_unit_count": 0,
+      "terminal_event_count": 0,
+      "terminal_unit_nonbaseline_measurement_count": 0,
+      "threshold_counts": {
+        "declared": 0,
+        "met": 0,
+        "not_declared": 0,
+        "not_met": 0
+      },
+      "unclassified_unit_count": 0,
+      "unit_accounting": [],
+      "unknown_disposition_unit_count": 0
+    },
+    "organismal_function_empirical.immune_competence": {
+      "arm_accounting": [],
+      "attrition_count": 0,
+      "baseline_denominator": 0,
+      "cohort_stratification": {
+        "gate_basis": "per_stratum_matched_final_completer_denominators",
+        "global_totals_are_descriptive_only": true,
+        "matched_fields": [
+          "sex",
+          "strain_id",
+          "model_class",
+          "age_cohort_class"
+        ],
+        "strata": [],
+        "stratum_count": 0,
+        "unit_metadata_complete": true
+      },
+      "complete_combination_count": 0,
+      "domain": "organismal_function_empirical.immune_competence",
+      "effect_direction": "higher_is_better",
+      "eligible_final_completer_row_count": 0,
+      "endpoint_prespecified": false,
+      "endpoint_roles": {},
+      "excluded_count": 0,
+      "exposure_duration_time_units": null,
+      "final_assessed_row_count": 0,
+      "final_denominator": 0,
+      "follow_up_duration_time_units": null,
+      "gap_count": 0,
+      "gaps": [],
+      "gaps_truncated": false,
+      "global_totals_descriptive_only": true,
+      "independent_unit_count": 0,
+      "initial_denominator": 0,
+      "observation_count": 0,
+      "observed_direction_counts": {
+        "improved": 0,
+        "unchanged": 0,
+        "unknown": 0,
+        "worsened": 0
+      },
+      "observed_outcomes": [],
+      "occurrence_status_counts": {
+        "inferred_only": 0,
+        "insufficient": 0,
+        "measured_declared": 0,
+        "not_assessed": 0,
+        "synthetic_declared": 0,
+        "unevaluable": 0
+      },
+      "required_combination_count": 0,
+      "required_endpoint_ids": [],
+      "research_relevance_threshold": null,
+      "schedule": {
+        "description": "SYNTHETIC placeholder schedule/horizon only; no organismal assessment exists.",
+        "final_required_horizon": 1.0,
+        "prespecified": false,
+        "required_assessments": []
+      },
+      "terminal_category_overlap_unit_count": 0,
+      "terminal_event_count": 0,
+      "terminal_unit_nonbaseline_measurement_count": 0,
+      "threshold_counts": {
+        "declared": 0,
+        "met": 0,
+        "not_declared": 0,
+        "not_met": 0
+      },
+      "unclassified_unit_count": 0,
+      "unit_accounting": [],
+      "unknown_disposition_unit_count": 0
+    },
+    "organismal_function_empirical.metabolic_homeostasis": {
+      "arm_accounting": [],
+      "attrition_count": 0,
+      "baseline_denominator": 0,
+      "cohort_stratification": {
+        "gate_basis": "per_stratum_matched_final_completer_denominators",
+        "global_totals_are_descriptive_only": true,
+        "matched_fields": [
+          "sex",
+          "strain_id",
+          "model_class",
+          "age_cohort_class"
+        ],
+        "strata": [],
+        "stratum_count": 0,
+        "unit_metadata_complete": true
+      },
+      "complete_combination_count": 0,
+      "domain": "organismal_function_empirical.metabolic_homeostasis",
+      "effect_direction": "higher_is_better",
+      "eligible_final_completer_row_count": 0,
+      "endpoint_prespecified": false,
+      "endpoint_roles": {},
+      "excluded_count": 0,
+      "exposure_duration_time_units": null,
+      "final_assessed_row_count": 0,
+      "final_denominator": 0,
+      "follow_up_duration_time_units": null,
+      "gap_count": 0,
+      "gaps": [],
+      "gaps_truncated": false,
+      "global_totals_descriptive_only": true,
+      "independent_unit_count": 0,
+      "initial_denominator": 0,
+      "observation_count": 0,
+      "observed_direction_counts": {
+        "improved": 0,
+        "unchanged": 0,
+        "unknown": 0,
+        "worsened": 0
+      },
+      "observed_outcomes": [],
+      "occurrence_status_counts": {
+        "inferred_only": 0,
+        "insufficient": 0,
+        "measured_declared": 0,
+        "not_assessed": 0,
+        "synthetic_declared": 0,
+        "unevaluable": 0
+      },
+      "required_combination_count": 0,
+      "required_endpoint_ids": [],
+      "research_relevance_threshold": null,
+      "schedule": {
+        "description": "SYNTHETIC placeholder schedule/horizon only; no organismal assessment exists.",
+        "final_required_horizon": 1.0,
+        "prespecified": false,
+        "required_assessments": []
+      },
+      "terminal_category_overlap_unit_count": 0,
+      "terminal_event_count": 0,
+      "terminal_unit_nonbaseline_measurement_count": 0,
+      "threshold_counts": {
+        "declared": 0,
+        "met": 0,
+        "not_declared": 0,
+        "not_met": 0
+      },
+      "unclassified_unit_count": 0,
+      "unit_accounting": [],
+      "unknown_disposition_unit_count": 0
+    },
+    "organismal_function_empirical.neurocognitive_function": {
+      "arm_accounting": [],
+      "attrition_count": 0,
+      "baseline_denominator": 0,
+      "cohort_stratification": {
+        "gate_basis": "per_stratum_matched_final_completer_denominators",
+        "global_totals_are_descriptive_only": true,
+        "matched_fields": [
+          "sex",
+          "strain_id",
+          "model_class",
+          "age_cohort_class"
+        ],
+        "strata": [],
+        "stratum_count": 0,
+        "unit_metadata_complete": true
+      },
+      "complete_combination_count": 0,
+      "domain": "organismal_function_empirical.neurocognitive_function",
+      "effect_direction": "higher_is_better",
+      "eligible_final_completer_row_count": 0,
+      "endpoint_prespecified": false,
+      "endpoint_roles": {},
+      "excluded_count": 0,
+      "exposure_duration_time_units": null,
+      "final_assessed_row_count": 0,
+      "final_denominator": 0,
+      "follow_up_duration_time_units": null,
+      "gap_count": 0,
+      "gaps": [],
+      "gaps_truncated": false,
+      "global_totals_descriptive_only": true,
+      "independent_unit_count": 0,
+      "initial_denominator": 0,
+      "observation_count": 0,
+      "observed_direction_counts": {
+        "improved": 0,
+        "unchanged": 0,
+        "unknown": 0,
+        "worsened": 0
+      },
+      "observed_outcomes": [],
+      "occurrence_status_counts": {
+        "inferred_only": 0,
+        "insufficient": 0,
+        "measured_declared": 0,
+        "not_assessed": 0,
+        "synthetic_declared": 0,
+        "unevaluable": 0
+      },
+      "required_combination_count": 0,
+      "required_endpoint_ids": [],
+      "research_relevance_threshold": null,
+      "schedule": {
+        "description": "SYNTHETIC placeholder schedule/horizon only; no organismal assessment exists.",
+        "final_required_horizon": 1.0,
+        "prespecified": false,
+        "required_assessments": []
+      },
+      "terminal_category_overlap_unit_count": 0,
+      "terminal_event_count": 0,
+      "terminal_unit_nonbaseline_measurement_count": 0,
+      "threshold_counts": {
+        "declared": 0,
+        "met": 0,
+        "not_declared": 0,
+        "not_met": 0
+      },
+      "unclassified_unit_count": 0,
+      "unit_accounting": [],
+      "unknown_disposition_unit_count": 0
+    },
+    "organismal_function_empirical.neuromuscular_function": {
+      "arm_accounting": [],
+      "attrition_count": 0,
+      "baseline_denominator": 0,
+      "cohort_stratification": {
+        "gate_basis": "per_stratum_matched_final_completer_denominators",
+        "global_totals_are_descriptive_only": true,
+        "matched_fields": [
+          "sex",
+          "strain_id",
+          "model_class",
+          "age_cohort_class"
+        ],
+        "strata": [],
+        "stratum_count": 0,
+        "unit_metadata_complete": true
+      },
+      "complete_combination_count": 0,
+      "domain": "organismal_function_empirical.neuromuscular_function",
+      "effect_direction": "higher_is_better",
+      "eligible_final_completer_row_count": 0,
+      "endpoint_prespecified": false,
+      "endpoint_roles": {},
+      "excluded_count": 0,
+      "exposure_duration_time_units": null,
+      "final_assessed_row_count": 0,
+      "final_denominator": 0,
+      "follow_up_duration_time_units": null,
+      "gap_count": 0,
+      "gaps": [],
+      "gaps_truncated": false,
+      "global_totals_descriptive_only": true,
+      "independent_unit_count": 0,
+      "initial_denominator": 0,
+      "observation_count": 0,
+      "observed_direction_counts": {
+        "improved": 0,
+        "unchanged": 0,
+        "unknown": 0,
+        "worsened": 0
+      },
+      "observed_outcomes": [],
+      "occurrence_status_counts": {
+        "inferred_only": 0,
+        "insufficient": 0,
+        "measured_declared": 0,
+        "not_assessed": 0,
+        "synthetic_declared": 0,
+        "unevaluable": 0
+      },
+      "required_combination_count": 0,
+      "required_endpoint_ids": [],
+      "research_relevance_threshold": null,
+      "schedule": {
+        "description": "SYNTHETIC placeholder schedule/horizon only; no organismal assessment exists.",
+        "final_required_horizon": 1.0,
+        "prespecified": false,
+        "required_assessments": []
+      },
+      "terminal_category_overlap_unit_count": 0,
+      "terminal_event_count": 0,
+      "terminal_unit_nonbaseline_measurement_count": 0,
+      "threshold_counts": {
+        "declared": 0,
+        "met": 0,
+        "not_declared": 0,
+        "not_met": 0
+      },
+      "unclassified_unit_count": 0,
+      "unit_accounting": [],
+      "unknown_disposition_unit_count": 0
+    },
+    "organismal_function_empirical.post_withdrawal_durability": {
+      "arm_accounting": [],
+      "attrition_count": 0,
+      "cohort_stratification": {
+        "gate_basis": "per_stratum_matched_post_withdrawal_completer_denominators",
+        "global_totals_are_descriptive_only": true,
+        "matched_fields": [
+          "sex",
+          "strain_id",
+          "model_class",
+          "age_cohort_class"
+        ],
+        "strata": [],
+        "stratum_count": 0,
+        "unit_metadata_complete": true
+      },
+      "complete_combination_count": 0,
+      "completer_row_count": 0,
+      "control_applicability": {
+        "delivery_vector": {
+          "applicable": false,
+          "rationale": "SYNTHETIC delivery_vector control not assessed; no arm exists."
+        },
+        "mock_withdrawal": {
+          "applicable": false,
+          "rationale": "SYNTHETIC mock_withdrawal control not assessed; no arm exists."
+        },
+        "vehicle": {
+          "applicable": false,
+          "rationale": "SYNTHETIC vehicle control not assessed; no arm exists."
+        },
+        "young_reference": {
+          "applicable": false,
+          "rationale": "SYNTHETIC young_reference control not assessed; no arm exists."
+        }
+      },
+      "domain": "organismal_function_empirical.post_withdrawal_durability",
+      "eligible_post_withdrawal_completer_row_count": 0,
+      "endpoint_prespecified": false,
+      "endpoint_roles": {},
+      "excluded_count": 0,
+      "final_covered_unit_ids": [],
+      "final_denominator": 0,
+      "follow_up_duration_time_units": null,
+      "gap_count": 0,
+      "gaps": [],
+      "gaps_truncated": false,
+      "global_totals_descriptive_only": true,
+      "horizon_covered_row_count": 0,
+      "independent_unit_count": 0,
+      "initial_denominator": 0,
+      "loss_of_function_count": 0,
+      "nonresponse_count": 0,
+      "observation_count": 0,
+      "observed_horizon_values": [],
+      "occurrence_status_counts": {
+        "inferred_only": 0,
+        "insufficient": 0,
+        "measured_declared": 0,
+        "not_assessed": 0,
+        "synthetic_declared": 0,
+        "unevaluable": 0
+      },
+      "rebound_count": 0,
+      "rebound_definition": {
+        "description": "SYNTHETIC unknown rebound definition; no durable-function claim.",
+        "prespecified": false
+      },
+      "rebound_not_applicable_unit_count": 0,
+      "required_combination_count": 0,
+      "required_endpoint_ids": [],
+      "schedule": {
+        "description": "SYNTHETIC placeholder schedule/horizon only; no organismal assessment exists.",
+        "final_required_horizon": 1.0,
+        "prespecified": false,
+        "required_assessments": []
+      },
+      "terminal_category_overlap_unit_count": 0,
+      "terminal_event_count": 0,
+      "unit_measurement_accounting": [],
+      "unknown_disposition_unit_count": 0,
+      "washout_boundary_time_units": null,
+      "washout_declared": false,
+      "washout_duration_time_units": null
+    }
+  },
+  "endpoints": [],
+  "evidence_gates": {
+    "organismal_function_empirical.adverse_outcomes": {
+      "blocking_codes": [
+        "missing_age_matched_negative_comparator",
+        "missing_core_adverse_outcome_kind",
+        "missing_hazard_reference_control",
+        "missing_required_adverse_outcomes",
+        "missing_structured_arms",
+        "non_measured_domain_provenance",
+        "not_assessed"
+      ],
+      "blocking_reasons": [
+        "organismal_function_empirical.adverse_outcomes has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+        "organismal_function_empirical.adverse_outcomes is not_assessed; missing evidence is not complete.",
+        "organismal_function_empirical.adverse_outcomes requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+        "organismal_function_empirical.adverse_outcomes requires an age-matched negative comparator arm; a positive hazard/reference or young-reference arm is supplemental and cannot substitute.",
+        "organismal_function_empirical.adverse_outcomes must separately represent the required positive hazard/reference control arm.",
+        "organismal_function_empirical.adverse_outcomes has no required prespecified adverse outcomes.",
+        "organismal_function_empirical.adverse_outcomes required outcomes must include the canonical mortality outcome; mortality, organ toxicity, and every required lesion class cannot be omitted.",
+        "organismal_function_empirical.adverse_outcomes required outcomes must include the canonical organ_toxicity outcome; mortality, organ toxicity, and every required lesion class cannot be omitted.",
+        "organismal_function_empirical.adverse_outcomes required outcomes must include the canonical teratoma outcome; mortality, organ toxicity, and every required lesion class cannot be omitted.",
+        "organismal_function_empirical.adverse_outcomes required outcomes must include the canonical dysplasia outcome; mortality, organ toxicity, and every required lesion class cannot be omitted.",
+        "organismal_function_empirical.adverse_outcomes required outcomes must include the canonical metaplasia outcome; mortality, organ toxicity, and every required lesion class cannot be omitted.",
+        "organismal_function_empirical.adverse_outcomes required outcomes must include the canonical hyperplasia outcome; mortality, organ toxicity, and every required lesion class cannot be omitted.",
+        "organismal_function_empirical.adverse_outcomes required outcomes must include the canonical malignancy outcome; mortality, organ toxicity, and every required lesion class cannot be omitted."
+      ],
+      "domain": "organismal_function_empirical.adverse_outcomes",
+      "evidence_status": "not_assessed",
+      "gate_id": "organismal_function_empirical.adverse_outcomes",
+      "gate_passed_for_research_evidence": false
+    },
+    "organismal_function_empirical.cardiopulmonary_reserve": {
+      "blocking_codes": [
+        "empty_required_schedule",
+        "endpoint_not_prespecified",
+        "missing_age_matched_negative_comparator",
+        "missing_baseline_required_assessment",
+        "missing_exposure_duration",
+        "missing_final_required_assessment_at_horizon",
+        "missing_follow_up_duration",
+        "missing_intervention_required_assessment",
+        "missing_required_endpoints",
+        "missing_structured_arms",
+        "missing_withdrawal_required_assessment",
+        "no_required_assay_linked_observations",
+        "non_measured_domain_provenance",
+        "not_assessed",
+        "schedule_not_prespecified"
+      ],
+      "blocking_reasons": [
+        "organismal_function_empirical.cardiopulmonary_reserve has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+        "organismal_function_empirical.cardiopulmonary_reserve is not_assessed; missing evidence is not complete.",
+        "organismal_function_empirical.cardiopulmonary_reserve requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+        "organismal_function_empirical.cardiopulmonary_reserve requires an age-matched negative comparator arm; a positive hazard/reference or young-reference arm is supplemental and cannot substitute.",
+        "organismal_function_empirical.cardiopulmonary_reserve has no required native functional endpoint identities.",
+        "organismal_function_empirical.cardiopulmonary_reserve endpoint identity is not prespecified.",
+        "organismal_function_empirical.cardiopulmonary_reserve requires a positive declared exposure duration.",
+        "organismal_function_empirical.cardiopulmonary_reserve requires a positive declared final follow-up duration.",
+        "organismal_function_empirical.cardiopulmonary_reserve assessment schedule is not prespecified.",
+        "organismal_function_empirical.cardiopulmonary_reserve has no prespecified required assessments.",
+        "organismal_function_empirical.cardiopulmonary_reserve schedule lacks a baseline_functional assessment at time zero.",
+        "organismal_function_empirical.cardiopulmonary_reserve schedule lacks an intervention_functional assessment during the declared intervention period.",
+        "organismal_function_empirical.cardiopulmonary_reserve schedule lacks a withdrawal_functional assessment before the final horizon.",
+        "organismal_function_empirical.cardiopulmonary_reserve schedule lacks a final_functional assessment at the declared final required horizon.",
+        "organismal_function_empirical.cardiopulmonary_reserve has no observations linked to its required endpoints and assays."
+      ],
+      "domain": "organismal_function_empirical.cardiopulmonary_reserve",
+      "evidence_status": "not_assessed",
+      "gate_id": "organismal_function_empirical.cardiopulmonary_reserve",
+      "gate_passed_for_research_evidence": false
+    },
+    "organismal_function_empirical.immune_competence": {
+      "blocking_codes": [
+        "empty_required_schedule",
+        "endpoint_not_prespecified",
+        "missing_age_matched_negative_comparator",
+        "missing_baseline_required_assessment",
+        "missing_exposure_duration",
+        "missing_final_required_assessment_at_horizon",
+        "missing_follow_up_duration",
+        "missing_intervention_required_assessment",
+        "missing_required_endpoints",
+        "missing_structured_arms",
+        "missing_withdrawal_required_assessment",
+        "no_required_assay_linked_observations",
+        "non_measured_domain_provenance",
+        "not_assessed",
+        "schedule_not_prespecified"
+      ],
+      "blocking_reasons": [
+        "organismal_function_empirical.immune_competence has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+        "organismal_function_empirical.immune_competence is not_assessed; missing evidence is not complete.",
+        "organismal_function_empirical.immune_competence requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+        "organismal_function_empirical.immune_competence requires an age-matched negative comparator arm; a positive hazard/reference or young-reference arm is supplemental and cannot substitute.",
+        "organismal_function_empirical.immune_competence has no required native functional endpoint identities.",
+        "organismal_function_empirical.immune_competence endpoint identity is not prespecified.",
+        "organismal_function_empirical.immune_competence requires a positive declared exposure duration.",
+        "organismal_function_empirical.immune_competence requires a positive declared final follow-up duration.",
+        "organismal_function_empirical.immune_competence assessment schedule is not prespecified.",
+        "organismal_function_empirical.immune_competence has no prespecified required assessments.",
+        "organismal_function_empirical.immune_competence schedule lacks a baseline_functional assessment at time zero.",
+        "organismal_function_empirical.immune_competence schedule lacks an intervention_functional assessment during the declared intervention period.",
+        "organismal_function_empirical.immune_competence schedule lacks a withdrawal_functional assessment before the final horizon.",
+        "organismal_function_empirical.immune_competence schedule lacks a final_functional assessment at the declared final required horizon.",
+        "organismal_function_empirical.immune_competence has no observations linked to its required endpoints and assays."
+      ],
+      "domain": "organismal_function_empirical.immune_competence",
+      "evidence_status": "not_assessed",
+      "gate_id": "organismal_function_empirical.immune_competence",
+      "gate_passed_for_research_evidence": false
+    },
+    "organismal_function_empirical.metabolic_homeostasis": {
+      "blocking_codes": [
+        "empty_required_schedule",
+        "endpoint_not_prespecified",
+        "missing_age_matched_negative_comparator",
+        "missing_baseline_required_assessment",
+        "missing_exposure_duration",
+        "missing_final_required_assessment_at_horizon",
+        "missing_follow_up_duration",
+        "missing_intervention_required_assessment",
+        "missing_required_endpoints",
+        "missing_structured_arms",
+        "missing_withdrawal_required_assessment",
+        "no_required_assay_linked_observations",
+        "non_measured_domain_provenance",
+        "not_assessed",
+        "schedule_not_prespecified"
+      ],
+      "blocking_reasons": [
+        "organismal_function_empirical.metabolic_homeostasis has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+        "organismal_function_empirical.metabolic_homeostasis is not_assessed; missing evidence is not complete.",
+        "organismal_function_empirical.metabolic_homeostasis requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+        "organismal_function_empirical.metabolic_homeostasis requires an age-matched negative comparator arm; a positive hazard/reference or young-reference arm is supplemental and cannot substitute.",
+        "organismal_function_empirical.metabolic_homeostasis has no required native functional endpoint identities.",
+        "organismal_function_empirical.metabolic_homeostasis endpoint identity is not prespecified.",
+        "organismal_function_empirical.metabolic_homeostasis requires a positive declared exposure duration.",
+        "organismal_function_empirical.metabolic_homeostasis requires a positive declared final follow-up duration.",
+        "organismal_function_empirical.metabolic_homeostasis assessment schedule is not prespecified.",
+        "organismal_function_empirical.metabolic_homeostasis has no prespecified required assessments.",
+        "organismal_function_empirical.metabolic_homeostasis schedule lacks a baseline_functional assessment at time zero.",
+        "organismal_function_empirical.metabolic_homeostasis schedule lacks an intervention_functional assessment during the declared intervention period.",
+        "organismal_function_empirical.metabolic_homeostasis schedule lacks a withdrawal_functional assessment before the final horizon.",
+        "organismal_function_empirical.metabolic_homeostasis schedule lacks a final_functional assessment at the declared final required horizon.",
+        "organismal_function_empirical.metabolic_homeostasis has no observations linked to its required endpoints and assays."
+      ],
+      "domain": "organismal_function_empirical.metabolic_homeostasis",
+      "evidence_status": "not_assessed",
+      "gate_id": "organismal_function_empirical.metabolic_homeostasis",
+      "gate_passed_for_research_evidence": false
+    },
+    "organismal_function_empirical.neurocognitive_function": {
+      "blocking_codes": [
+        "empty_required_schedule",
+        "endpoint_not_prespecified",
+        "missing_age_matched_negative_comparator",
+        "missing_baseline_required_assessment",
+        "missing_exposure_duration",
+        "missing_final_required_assessment_at_horizon",
+        "missing_follow_up_duration",
+        "missing_intervention_required_assessment",
+        "missing_required_endpoints",
+        "missing_structured_arms",
+        "missing_withdrawal_required_assessment",
+        "no_required_assay_linked_observations",
+        "non_measured_domain_provenance",
+        "not_assessed",
+        "schedule_not_prespecified"
+      ],
+      "blocking_reasons": [
+        "organismal_function_empirical.neurocognitive_function has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+        "organismal_function_empirical.neurocognitive_function is not_assessed; missing evidence is not complete.",
+        "organismal_function_empirical.neurocognitive_function requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+        "organismal_function_empirical.neurocognitive_function requires an age-matched negative comparator arm; a positive hazard/reference or young-reference arm is supplemental and cannot substitute.",
+        "organismal_function_empirical.neurocognitive_function has no required native functional endpoint identities.",
+        "organismal_function_empirical.neurocognitive_function endpoint identity is not prespecified.",
+        "organismal_function_empirical.neurocognitive_function requires a positive declared exposure duration.",
+        "organismal_function_empirical.neurocognitive_function requires a positive declared final follow-up duration.",
+        "organismal_function_empirical.neurocognitive_function assessment schedule is not prespecified.",
+        "organismal_function_empirical.neurocognitive_function has no prespecified required assessments.",
+        "organismal_function_empirical.neurocognitive_function schedule lacks a baseline_functional assessment at time zero.",
+        "organismal_function_empirical.neurocognitive_function schedule lacks an intervention_functional assessment during the declared intervention period.",
+        "organismal_function_empirical.neurocognitive_function schedule lacks a withdrawal_functional assessment before the final horizon.",
+        "organismal_function_empirical.neurocognitive_function schedule lacks a final_functional assessment at the declared final required horizon.",
+        "organismal_function_empirical.neurocognitive_function has no observations linked to its required endpoints and assays."
+      ],
+      "domain": "organismal_function_empirical.neurocognitive_function",
+      "evidence_status": "not_assessed",
+      "gate_id": "organismal_function_empirical.neurocognitive_function",
+      "gate_passed_for_research_evidence": false
+    },
+    "organismal_function_empirical.neuromuscular_function": {
+      "blocking_codes": [
+        "empty_required_schedule",
+        "endpoint_not_prespecified",
+        "missing_age_matched_negative_comparator",
+        "missing_baseline_required_assessment",
+        "missing_exposure_duration",
+        "missing_final_required_assessment_at_horizon",
+        "missing_follow_up_duration",
+        "missing_intervention_required_assessment",
+        "missing_required_endpoints",
+        "missing_structured_arms",
+        "missing_withdrawal_required_assessment",
+        "no_required_assay_linked_observations",
+        "non_measured_domain_provenance",
+        "schedule_not_prespecified"
+      ],
+      "blocking_reasons": [
+        "organismal_function_empirical.neuromuscular_function has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+        "organismal_function_empirical.neuromuscular_function requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+        "organismal_function_empirical.neuromuscular_function requires an age-matched negative comparator arm; a positive hazard/reference or young-reference arm is supplemental and cannot substitute.",
+        "organismal_function_empirical.neuromuscular_function has no required native functional endpoint identities.",
+        "organismal_function_empirical.neuromuscular_function endpoint identity is not prespecified.",
+        "organismal_function_empirical.neuromuscular_function requires a positive declared exposure duration.",
+        "organismal_function_empirical.neuromuscular_function requires a positive declared final follow-up duration.",
+        "organismal_function_empirical.neuromuscular_function assessment schedule is not prespecified.",
+        "organismal_function_empirical.neuromuscular_function has no prespecified required assessments.",
+        "organismal_function_empirical.neuromuscular_function schedule lacks a baseline_functional assessment at time zero.",
+        "organismal_function_empirical.neuromuscular_function schedule lacks an intervention_functional assessment during the declared intervention period.",
+        "organismal_function_empirical.neuromuscular_function schedule lacks a withdrawal_functional assessment before the final horizon.",
+        "organismal_function_empirical.neuromuscular_function schedule lacks a final_functional assessment at the declared final required horizon.",
+        "organismal_function_empirical.neuromuscular_function has no observations linked to its required endpoints and assays."
+      ],
+      "domain": "organismal_function_empirical.neuromuscular_function",
+      "evidence_status": "synthetic_only",
+      "gate_id": "organismal_function_empirical.neuromuscular_function",
+      "gate_passed_for_research_evidence": false
+    },
+    "organismal_function_empirical.post_withdrawal_durability": {
+      "blocking_codes": [
+        "empty_required_schedule",
+        "endpoint_not_prespecified",
+        "fewer_than_two_required_durability_times",
+        "functional_followup_missing",
+        "missing_age_matched_negative_comparator",
+        "missing_final_required_assessment_at_horizon",
+        "missing_follow_up_duration",
+        "missing_positive_washout",
+        "missing_required_endpoints",
+        "missing_structured_arms",
+        "no_required_assay_linked_observations",
+        "non_measured_domain_provenance",
+        "not_assessed",
+        "rebound_definition_not_prespecified",
+        "schedule_not_prespecified",
+        "washout_not_declared"
+      ],
+      "blocking_reasons": [
+        "organismal_function_empirical.post_withdrawal_durability has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+        "organismal_function_empirical.post_withdrawal_durability is not_assessed; missing evidence is not complete.",
+        "organismal_function_empirical.post_withdrawal_durability requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+        "organismal_function_empirical.post_withdrawal_durability requires an age-matched negative comparator arm; a positive hazard/reference or young-reference arm is supplemental and cannot substitute.",
+        "organismal_function_empirical.post_withdrawal_durability has no required functional endpoints.",
+        "organismal_function_empirical.post_withdrawal_durability endpoint identity is not prespecified.",
+        "organismal_function_empirical.post_withdrawal_durability requires a declared washout interval.",
+        "organismal_function_empirical.post_withdrawal_durability requires a positive washout duration.",
+        "organismal_function_empirical.post_withdrawal_durability requires a positive durability follow-up duration.",
+        "organismal_function_empirical.post_withdrawal_durability requires positive functional follow-up boundaries for every functional domain to establish the washout boundary.",
+        "organismal_function_empirical.post_withdrawal_durability assessment schedule is not prespecified.",
+        "organismal_function_empirical.post_withdrawal_durability has no prespecified post-withdrawal assessments.",
+        "organismal_function_empirical.post_withdrawal_durability schedule requires at least two distinct post-withdrawal assessment times; a single favorable timepoint is insufficient.",
+        "organismal_function_empirical.post_withdrawal_durability schedule lacks a post_withdrawal_functional assessment at the declared final required horizon.",
+        "organismal_function_empirical.post_withdrawal_durability rebound definition is not prespecified.",
+        "organismal_function_empirical.post_withdrawal_durability has no observations linked to its required endpoints and assays."
+      ],
+      "domain": "organismal_function_empirical.post_withdrawal_durability",
+      "evidence_status": "not_assessed",
+      "gate_id": "organismal_function_empirical.post_withdrawal_durability",
+      "gate_passed_for_research_evidence": false
+    }
+  },
+  "evidence_ledger": {
+    "adverse_outcomes": {
+      "comparator_arm_ids": [],
+      "design": {
+        "description": "SYNTHETIC declaration only; no allocated organisms or pathology.",
+        "mode": "parallel_independent"
+      },
+      "hazard_reference_arm_ids": [],
+      "limitations": "No mortality, tumor, organ-toxicity, pathology, or cause-assessment evidence exists; unknown is not safe.",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC adverse-outcome metadata not assessed.",
+        "source_locator": "SYNTHETIC://organismal-function/adverse-not-assessed"
+      },
+      "required_outcome_ids": [],
+      "status": "not_assessed",
+      "treated_arm_ids": [],
+      "units": []
+    },
+    "cardiopulmonary_reserve": {
+      "comparator_arm_ids": [],
+      "design": {
+        "description": "SYNTHETIC declaration only; no allocated independent organisms.",
+        "mode": "parallel_independent"
+      },
+      "effect_direction": "higher_is_better",
+      "endpoint_prespecified": false,
+      "exposure_duration_time_units": null,
+      "follow_up_duration_time_units": null,
+      "limitations": "SYNTHETIC status text cannot create measured functional evidence.",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC declared function-domain metadata; no organism, treatment, assay, or functional record exists.",
+        "source_locator": "SYNTHETIC://organismal-function/not-measured"
+      },
+      "required_endpoint_ids": [],
+      "research_relevance_threshold": null,
+      "schedule": {
+        "description": "SYNTHETIC placeholder schedule/horizon only; no organismal assessment exists.",
+        "final_required_horizon": 1.0,
+        "prespecified": false,
+        "required_assessments": []
+      },
+      "status": "not_assessed",
+      "treated_arm_ids": [],
+      "units": []
+    },
+    "immune_competence": {
+      "comparator_arm_ids": [],
+      "design": {
+        "description": "SYNTHETIC declaration only; no allocated independent organisms.",
+        "mode": "parallel_independent"
+      },
+      "effect_direction": "higher_is_better",
+      "endpoint_prespecified": false,
+      "exposure_duration_time_units": null,
+      "follow_up_duration_time_units": null,
+      "limitations": "SYNTHETIC status text cannot create measured functional evidence.",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC declared function-domain metadata; no organism, treatment, assay, or functional record exists.",
+        "source_locator": "SYNTHETIC://organismal-function/not-measured"
+      },
+      "required_endpoint_ids": [],
+      "research_relevance_threshold": null,
+      "schedule": {
+        "description": "SYNTHETIC placeholder schedule/horizon only; no organismal assessment exists.",
+        "final_required_horizon": 1.0,
+        "prespecified": false,
+        "required_assessments": []
+      },
+      "status": "not_assessed",
+      "treated_arm_ids": [],
+      "units": []
+    },
+    "metabolic_homeostasis": {
+      "comparator_arm_ids": [],
+      "design": {
+        "description": "SYNTHETIC declaration only; no allocated independent organisms.",
+        "mode": "parallel_independent"
+      },
+      "effect_direction": "higher_is_better",
+      "endpoint_prespecified": false,
+      "exposure_duration_time_units": null,
+      "follow_up_duration_time_units": null,
+      "limitations": "SYNTHETIC status text cannot create measured functional evidence.",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC declared function-domain metadata; no organism, treatment, assay, or functional record exists.",
+        "source_locator": "SYNTHETIC://organismal-function/not-measured"
+      },
+      "required_endpoint_ids": [],
+      "research_relevance_threshold": null,
+      "schedule": {
+        "description": "SYNTHETIC placeholder schedule/horizon only; no organismal assessment exists.",
+        "final_required_horizon": 1.0,
+        "prespecified": false,
+        "required_assessments": []
+      },
+      "status": "not_assessed",
+      "treated_arm_ids": [],
+      "units": []
+    },
+    "neurocognitive_function": {
+      "comparator_arm_ids": [],
+      "design": {
+        "description": "SYNTHETIC declaration only; no allocated independent organisms.",
+        "mode": "parallel_independent"
+      },
+      "effect_direction": "higher_is_better",
+      "endpoint_prespecified": false,
+      "exposure_duration_time_units": null,
+      "follow_up_duration_time_units": null,
+      "limitations": "SYNTHETIC status text cannot create measured functional evidence.",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC declared function-domain metadata; no organism, treatment, assay, or functional record exists.",
+        "source_locator": "SYNTHETIC://organismal-function/not-measured"
+      },
+      "required_endpoint_ids": [],
+      "research_relevance_threshold": null,
+      "schedule": {
+        "description": "SYNTHETIC placeholder schedule/horizon only; no organismal assessment exists.",
+        "final_required_horizon": 1.0,
+        "prespecified": false,
+        "required_assessments": []
+      },
+      "status": "not_assessed",
+      "treated_arm_ids": [],
+      "units": []
+    },
+    "neuromuscular_function": {
+      "comparator_arm_ids": [],
+      "design": {
+        "description": "SYNTHETIC declaration only; no allocated independent organisms.",
+        "mode": "parallel_independent"
+      },
+      "effect_direction": "higher_is_better",
+      "endpoint_prespecified": false,
+      "exposure_duration_time_units": null,
+      "follow_up_duration_time_units": null,
+      "limitations": "SYNTHETIC status text cannot create measured functional evidence.",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC declared function-domain metadata; no organism, treatment, assay, or functional record exists.",
+        "source_locator": "SYNTHETIC://organismal-function/not-measured"
+      },
+      "required_endpoint_ids": [],
+      "research_relevance_threshold": null,
+      "schedule": {
+        "description": "SYNTHETIC placeholder schedule/horizon only; no organismal assessment exists.",
+        "final_required_horizon": 1.0,
+        "prespecified": false,
+        "required_assessments": []
+      },
+      "status": "sufficient_for_research_evidence",
+      "treated_arm_ids": [],
+      "units": []
+    },
+    "post_withdrawal_durability": {
+      "comparator_arm_ids": [],
+      "control_applicability": {
+        "delivery_vector": {
+          "applicable": false,
+          "rationale": "SYNTHETIC delivery_vector control not assessed; no arm exists."
+        },
+        "mock_withdrawal": {
+          "applicable": false,
+          "rationale": "SYNTHETIC mock_withdrawal control not assessed; no arm exists."
+        },
+        "vehicle": {
+          "applicable": false,
+          "rationale": "SYNTHETIC vehicle control not assessed; no arm exists."
+        },
+        "young_reference": {
+          "applicable": false,
+          "rationale": "SYNTHETIC young_reference control not assessed; no arm exists."
+        }
+      },
+      "design": {
+        "description": "SYNTHETIC declaration only; no washout or post-withdrawal measurement.",
+        "mode": "parallel_independent"
+      },
+      "endpoint_prespecified": false,
+      "follow_up_duration_time_units": null,
+      "limitations": "Early or peak measurements cannot imply durability; no molecular persistence substitute exists.",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC post-withdrawal durability metadata not assessed.",
+        "source_locator": "SYNTHETIC://organismal-function/durability-not-assessed"
+      },
+      "rebound_definition": {
+        "description": "SYNTHETIC unknown rebound definition; no durable-function claim.",
+        "prespecified": false
+      },
+      "required_endpoint_ids": [],
+      "schedule": {
+        "description": "SYNTHETIC placeholder schedule/horizon only; no organismal assessment exists.",
+        "final_required_horizon": 1.0,
+        "prespecified": false,
+        "required_assessments": []
+      },
+      "status": "not_assessed",
+      "treated_arm_ids": [],
+      "units": [],
+      "washout_declared": false,
+      "washout_duration_time_units": null
+    }
+  },
+  "independent_unit_assessments": [],
+  "independent_units": [],
+  "inference_boundaries": {
+    "calibration_rerun": false,
+    "clinical_effect_or_efficacy_inferred": false,
+    "composite_safety_or_readiness_score_computed": false,
+    "cross_assay_values_normalized_or_compared": false,
+    "cross_domain_offset_or_composite_function_score_computed": false,
+    "declared_source_provenance_authenticated": false,
+    "models_fit": false,
+    "molecular_persistence_or_early_peak_used_for_durability": false,
+    "population_effects_inferred": false,
+    "proxy_or_molecular_endpoint_roles_accepted_for_gate": false,
+    "simulation_models_rerun": false,
+    "simulators_or_calibrators_invoked": false,
+    "threshold_crossing_is_clinical_efficacy": false,
+    "timepoints_replicates_or_assessments_are_independent_units": false
+  },
+  "input_summary": {
+    "adverse_outcome_definition_count": 8,
+    "adverse_outcome_row_count": 0,
+    "arm_count": 0,
+    "assay_count": 0,
+    "batch_count": 0,
+    "cohort_stratum_count": 0,
+    "durability_row_count": 0,
+    "endpoint_count": 0,
+    "independent_unit_count": 0,
+    "intervention_class": "non_delivery_non_reprogramming",
+    "observation_count": 0,
+    "pathology_organ_count": 8,
+    "population_effects_estimated": false,
+    "qc_record_count": 0,
+    "technical_observations_are_independent_units": false
+  },
+  "intervention_metadata": {
+    "delivery_vector_used": false,
+    "induction_window": {
+      "applicable": false,
+      "end_time_units": null,
+      "rationale": "SYNTHETIC no induction window declared.",
+      "start_time_units": null
+    },
+    "intervention_class": "non_delivery_non_reprogramming",
+    "post_induction_follow_up": {
+      "applicable": false,
+      "minimum_time_units": null,
+      "rationale": "SYNTHETIC post-induction follow-up not applicable."
+    },
+    "regimen": {
+      "applicable": false,
+      "description": null,
+      "rationale": "SYNTHETIC no regimen declared."
+    },
+    "reprogramming_intervention": false
+  },
+  "limitations": "ENTIRE DATASET IS SYNTHETIC, TEST-ONLY, DECLARED, AND UNVERIFIED. Empty and null evidence remains unknown; cohort metadata, intervention metadata, ITT adverse accounting, and multi-organ pathology grid are placeholders only. No measured gate, functional benefit, durability, adverse-outcome safety, rejuvenation, intervention, or clinical claim is supported.",
+  "method_limitations": [
+    "Deterministic standard-library evidence intake and accounting only; no statistical estimator, biological model, simulator, or calibrator is run.",
+    "Independent-unit identities, direct measured provenance, source locators, comparators, schedules, pathology, blinding, cause adjudication, and scope declarations remain unverified.",
+    "Only declared organism-level functional endpoints are evaluated; muscle mass, perfusion, patency, editing efficiency, clock shifts, resting biomarkers, molecular/pathway/signaling/analyte markers, histology, cell counts, cytokines, ex vivo cytolysis, delivery markers, exploratory behavior, and epigenetic markers cannot satisfy a functional domain.",
+    "Native values and units are preserved per endpoint; only within-endpoint baseline-to-final arithmetic appears, with no cross-assay normalization, unit conversion, pooled arm effect, or parameter transfer.",
+    "Missing, null, unknown, unevaluable, synthetic, derived, and model records fail closed and are never converted to zero or measured evidence.",
+    "Complete research-accounting gates require direct measured occurrences and at least two measured-provenance independent units per required treated/comparator arm; repeated assessments never increase n.",
+    "Research completeness enables at most scoped human review and establishes no functional benefit, durability, adverse-outcome freedom or safety, rejuvenation, clinical claim, or intervention authorization."
+  ],
+  "nonclaims": [
+    {
+      "blocking_reasons": [
+        "Complete ITT enrolled/dosed/surviving/early-death/necropsied/excluded, multi-organ pathology/cause, mortality, tumor, organ-toxicity, and other prespecified adverse-outcome accounting does not establish adverse-outcome freedom or safety."
+      ],
+      "claim_supported": false,
+      "code": "adverse_outcome_accrual_is_not_safety",
+      "status": "not_established_by_this_tool"
+    },
+    {
+      "blocking_reasons": [
+        "Functional effect direction is a required declared input and any research relevance threshold is declared or explicitly null; no hidden assay effect size or clinical cutoff is built in."
+      ],
+      "claim_supported": false,
+      "code": "declared_direction_and_threshold_are_inputs_not_defaults",
+      "status": "not_established_by_this_tool"
+    },
+    {
+      "blocking_reasons": [
+        "Measured, direct-empirical, direct-measurement, source, comparator, schedule, pathology, blinding, and scope declarations are inventoried, not authenticated."
+      ],
+      "claim_supported": false,
+      "code": "direct_measured_provenance_is_unverified",
+      "status": "not_established_by_this_tool"
+    },
+    {
+      "blocking_reasons": [
+        "Only independent biological units contribute n; repeat assessments, timepoints, technical replicates, and longitudinal series never increase independent-unit n."
+      ],
+      "claim_supported": false,
+      "code": "independent_units_are_only_n",
+      "status": "not_established_by_this_tool"
+    },
+    {
+      "blocking_reasons": [
+        "A measured native change or declared research-threshold crossing is not clinical efficacy, organismal rejuvenation, safety, functional restoration, or readiness."
+      ],
+      "claim_supported": false,
+      "code": "measured_effect_or_threshold_crossing_not_efficacy_or_readiness",
+      "status": "not_established_by_this_tool"
+    },
+    {
+      "blocking_reasons": [
+        "No clinical safety, clinical efficacy, functional restoration, rejuvenation, clinical readiness, intervention, or human use is established or authorized."
+      ],
+      "claim_supported": false,
+      "code": "no_clinical_safety_efficacy_or_readiness",
+      "status": "not_established_by_this_tool"
+    },
+    {
+      "blocking_reasons": [
+        "No cross-domain offset, surrogate substitution, pooled arm effect, composite organismal-function score, or aggregate readiness estimate is computed."
+      ],
+      "claim_supported": false,
+      "code": "no_cross_domain_offset_or_composite_score",
+      "status": "not_established_by_this_tool"
+    },
+    {
+      "blocking_reasons": [
+        "No population effect, cross-assay composite score, pooled arm metric, or aggregate readiness estimate is fitted or inferred."
+      ],
+      "claim_supported": false,
+      "code": "no_population_effect_or_composite_score",
+      "status": "not_established_by_this_tool"
+    },
+    {
+      "blocking_reasons": [
+        "Muscle mass, resting biomarkers, gene expression, epigenetic age, molecular/pathway, cell-count, cytokine, histology, and surrogate measurements cannot substitute for a declared organism-level functional endpoint."
+      ],
+      "claim_supported": false,
+      "code": "organismal_functional_endpoint_not_proxy_or_molecular_substitute",
+      "status": "not_established_by_this_tool"
+    },
+    {
+      "blocking_reasons": [
+        "Post-withdrawal functional durability requires direct functional measurements at every declared post-withdrawal time and the final horizon; molecular persistence, continued exposure, or an earlier peak response cannot substitute."
+      ],
+      "claim_supported": false,
+      "code": "post_withdrawal_durability_not_molecular_persistence_or_early_peak",
+      "status": "not_established_by_this_tool"
+    },
+    {
+      "blocking_reasons": [
+        "Exact prespecified schedule reconciliation, baseline/final completeness, and favorable single measurements are accounting only and never establish benefit, safety, or durability."
+      ],
+      "claim_supported": false,
+      "code": "schedule_reconciliation_is_not_benefit",
+      "status": "not_established_by_this_tool"
+    }
+  ],
+  "observation_assessments": [],
+  "observations": [],
+  "pathology_organs": [
+    {
+      "description": "SYNTHETIC prespecified pathology brain placeholder; no real organ assessment exists.",
+      "organ_id": "SYNTHETIC-organ-brain",
+      "organ_kind": "brain"
+    },
+    {
+      "description": "SYNTHETIC prespecified pathology gut placeholder; no real organ assessment exists.",
+      "organ_id": "SYNTHETIC-organ-gut",
+      "organ_kind": "gut"
+    },
+    {
+      "description": "SYNTHETIC prespecified pathology hematopoietic placeholder; no real organ assessment exists.",
+      "organ_id": "SYNTHETIC-organ-hematopoietic",
+      "organ_kind": "hematopoietic"
+    },
+    {
+      "description": "SYNTHETIC prespecified pathology kidney placeholder; no real organ assessment exists.",
+      "organ_id": "SYNTHETIC-organ-kidney",
+      "organ_kind": "kidney"
+    },
+    {
+      "description": "SYNTHETIC prespecified pathology liver placeholder; no real organ assessment exists.",
+      "organ_id": "SYNTHETIC-organ-liver",
+      "organ_kind": "liver"
+    },
+    {
+      "description": "SYNTHETIC prespecified pathology lung placeholder; no real organ assessment exists.",
+      "organ_id": "SYNTHETIC-organ-lung",
+      "organ_kind": "lung"
+    },
+    {
+      "description": "SYNTHETIC prespecified pathology pancreas placeholder; no real organ assessment exists.",
+      "organ_id": "SYNTHETIC-organ-pancreas",
+      "organ_kind": "pancreas"
+    },
+    {
+      "description": "SYNTHETIC prespecified pathology skin placeholder; no real organ assessment exists.",
+      "organ_id": "SYNTHETIC-organ-skin",
+      "organ_kind": "skin"
+    }
+  ],
+  "qc_assessments": [],
+  "qc_records": [],
+  "readiness": {
+    "adverse_outcome_safety_established": false,
+    "clinical_efficacy_established": false,
+    "clinical_ready": false,
+    "clinical_safety_established": false,
+    "durable_function_established": false,
+    "intervention_authorized": false,
+    "organismal_function_established": false,
+    "rejuvenation_established": false
+  },
+  "research_completeness": {
+    "all_seven_native_domains_measured_complete": false,
+    "blocking_domains": [
+      "organismal_function_empirical.neuromuscular_function",
+      "organismal_function_empirical.cardiopulmonary_reserve",
+      "organismal_function_empirical.metabolic_homeostasis",
+      "organismal_function_empirical.immune_competence",
+      "organismal_function_empirical.neurocognitive_function",
+      "organismal_function_empirical.adverse_outcomes",
+      "organismal_function_empirical.post_withdrawal_durability"
+    ],
+    "blocking_gate_ids": [
+      "organismal_function_empirical.neuromuscular_function",
+      "organismal_function_empirical.cardiopulmonary_reserve",
+      "organismal_function_empirical.metabolic_homeostasis",
+      "organismal_function_empirical.immune_competence",
+      "organismal_function_empirical.neurocognitive_function",
+      "organismal_function_empirical.adverse_outcomes",
+      "organismal_function_empirical.post_withdrawal_durability"
+    ],
+    "blocking_reasons": [
+      "organismal_function_empirical.neuromuscular_function: organismal_function_empirical.neuromuscular_function has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+      "organismal_function_empirical.neuromuscular_function: organismal_function_empirical.neuromuscular_function requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+      "organismal_function_empirical.neuromuscular_function: organismal_function_empirical.neuromuscular_function requires an age-matched negative comparator arm; a positive hazard/reference or young-reference arm is supplemental and cannot substitute.",
+      "organismal_function_empirical.neuromuscular_function: organismal_function_empirical.neuromuscular_function has no required native functional endpoint identities.",
+      "organismal_function_empirical.neuromuscular_function: organismal_function_empirical.neuromuscular_function endpoint identity is not prespecified.",
+      "organismal_function_empirical.neuromuscular_function: organismal_function_empirical.neuromuscular_function requires a positive declared exposure duration.",
+      "organismal_function_empirical.neuromuscular_function: organismal_function_empirical.neuromuscular_function requires a positive declared final follow-up duration.",
+      "organismal_function_empirical.neuromuscular_function: organismal_function_empirical.neuromuscular_function assessment schedule is not prespecified.",
+      "organismal_function_empirical.neuromuscular_function: organismal_function_empirical.neuromuscular_function has no prespecified required assessments.",
+      "organismal_function_empirical.neuromuscular_function: organismal_function_empirical.neuromuscular_function schedule lacks a baseline_functional assessment at time zero.",
+      "organismal_function_empirical.neuromuscular_function: organismal_function_empirical.neuromuscular_function schedule lacks an intervention_functional assessment during the declared intervention period.",
+      "organismal_function_empirical.neuromuscular_function: organismal_function_empirical.neuromuscular_function schedule lacks a withdrawal_functional assessment before the final horizon.",
+      "organismal_function_empirical.neuromuscular_function: organismal_function_empirical.neuromuscular_function schedule lacks a final_functional assessment at the declared final required horizon.",
+      "organismal_function_empirical.neuromuscular_function: organismal_function_empirical.neuromuscular_function has no observations linked to its required endpoints and assays.",
+      "organismal_function_empirical.cardiopulmonary_reserve: organismal_function_empirical.cardiopulmonary_reserve has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+      "organismal_function_empirical.cardiopulmonary_reserve: organismal_function_empirical.cardiopulmonary_reserve is not_assessed; missing evidence is not complete.",
+      "organismal_function_empirical.cardiopulmonary_reserve: organismal_function_empirical.cardiopulmonary_reserve requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+      "organismal_function_empirical.cardiopulmonary_reserve: organismal_function_empirical.cardiopulmonary_reserve requires an age-matched negative comparator arm; a positive hazard/reference or young-reference arm is supplemental and cannot substitute.",
+      "organismal_function_empirical.cardiopulmonary_reserve: organismal_function_empirical.cardiopulmonary_reserve has no required native functional endpoint identities.",
+      "organismal_function_empirical.cardiopulmonary_reserve: organismal_function_empirical.cardiopulmonary_reserve endpoint identity is not prespecified.",
+      "organismal_function_empirical.cardiopulmonary_reserve: organismal_function_empirical.cardiopulmonary_reserve requires a positive declared exposure duration.",
+      "organismal_function_empirical.cardiopulmonary_reserve: organismal_function_empirical.cardiopulmonary_reserve requires a positive declared final follow-up duration.",
+      "organismal_function_empirical.cardiopulmonary_reserve: organismal_function_empirical.cardiopulmonary_reserve assessment schedule is not prespecified.",
+      "organismal_function_empirical.cardiopulmonary_reserve: organismal_function_empirical.cardiopulmonary_reserve has no prespecified required assessments.",
+      "organismal_function_empirical.cardiopulmonary_reserve: organismal_function_empirical.cardiopulmonary_reserve schedule lacks a baseline_functional assessment at time zero.",
+      "organismal_function_empirical.cardiopulmonary_reserve: organismal_function_empirical.cardiopulmonary_reserve schedule lacks an intervention_functional assessment during the declared intervention period.",
+      "organismal_function_empirical.cardiopulmonary_reserve: organismal_function_empirical.cardiopulmonary_reserve schedule lacks a withdrawal_functional assessment before the final horizon.",
+      "organismal_function_empirical.cardiopulmonary_reserve: organismal_function_empirical.cardiopulmonary_reserve schedule lacks a final_functional assessment at the declared final required horizon.",
+      "organismal_function_empirical.cardiopulmonary_reserve: organismal_function_empirical.cardiopulmonary_reserve has no observations linked to its required endpoints and assays.",
+      "organismal_function_empirical.metabolic_homeostasis: organismal_function_empirical.metabolic_homeostasis has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+      "organismal_function_empirical.metabolic_homeostasis: organismal_function_empirical.metabolic_homeostasis is not_assessed; missing evidence is not complete.",
+      "organismal_function_empirical.metabolic_homeostasis: organismal_function_empirical.metabolic_homeostasis requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+      "organismal_function_empirical.metabolic_homeostasis: organismal_function_empirical.metabolic_homeostasis requires an age-matched negative comparator arm; a positive hazard/reference or young-reference arm is supplemental and cannot substitute.",
+      "organismal_function_empirical.metabolic_homeostasis: organismal_function_empirical.metabolic_homeostasis has no required native functional endpoint identities.",
+      "organismal_function_empirical.metabolic_homeostasis: organismal_function_empirical.metabolic_homeostasis endpoint identity is not prespecified.",
+      "organismal_function_empirical.metabolic_homeostasis: organismal_function_empirical.metabolic_homeostasis requires a positive declared exposure duration.",
+      "organismal_function_empirical.metabolic_homeostasis: organismal_function_empirical.metabolic_homeostasis requires a positive declared final follow-up duration.",
+      "organismal_function_empirical.metabolic_homeostasis: organismal_function_empirical.metabolic_homeostasis assessment schedule is not prespecified.",
+      "organismal_function_empirical.metabolic_homeostasis: organismal_function_empirical.metabolic_homeostasis has no prespecified required assessments.",
+      "organismal_function_empirical.metabolic_homeostasis: organismal_function_empirical.metabolic_homeostasis schedule lacks a baseline_functional assessment at time zero.",
+      "organismal_function_empirical.metabolic_homeostasis: organismal_function_empirical.metabolic_homeostasis schedule lacks an intervention_functional assessment during the declared intervention period.",
+      "organismal_function_empirical.metabolic_homeostasis: organismal_function_empirical.metabolic_homeostasis schedule lacks a withdrawal_functional assessment before the final horizon.",
+      "organismal_function_empirical.metabolic_homeostasis: organismal_function_empirical.metabolic_homeostasis schedule lacks a final_functional assessment at the declared final required horizon.",
+      "organismal_function_empirical.metabolic_homeostasis: organismal_function_empirical.metabolic_homeostasis has no observations linked to its required endpoints and assays.",
+      "organismal_function_empirical.immune_competence: organismal_function_empirical.immune_competence has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+      "organismal_function_empirical.immune_competence: organismal_function_empirical.immune_competence is not_assessed; missing evidence is not complete.",
+      "organismal_function_empirical.immune_competence: organismal_function_empirical.immune_competence requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+      "organismal_function_empirical.immune_competence: organismal_function_empirical.immune_competence requires an age-matched negative comparator arm; a positive hazard/reference or young-reference arm is supplemental and cannot substitute.",
+      "organismal_function_empirical.immune_competence: organismal_function_empirical.immune_competence has no required native functional endpoint identities.",
+      "organismal_function_empirical.immune_competence: organismal_function_empirical.immune_competence endpoint identity is not prespecified.",
+      "organismal_function_empirical.immune_competence: organismal_function_empirical.immune_competence requires a positive declared exposure duration.",
+      "organismal_function_empirical.immune_competence: organismal_function_empirical.immune_competence requires a positive declared final follow-up duration.",
+      "organismal_function_empirical.immune_competence: organismal_function_empirical.immune_competence assessment schedule is not prespecified.",
+      "organismal_function_empirical.immune_competence: organismal_function_empirical.immune_competence has no prespecified required assessments.",
+      "organismal_function_empirical.immune_competence: organismal_function_empirical.immune_competence schedule lacks a baseline_functional assessment at time zero.",
+      "organismal_function_empirical.immune_competence: organismal_function_empirical.immune_competence schedule lacks an intervention_functional assessment during the declared intervention period.",
+      "organismal_function_empirical.immune_competence: organismal_function_empirical.immune_competence schedule lacks a withdrawal_functional assessment before the final horizon.",
+      "organismal_function_empirical.immune_competence: organismal_function_empirical.immune_competence schedule lacks a final_functional assessment at the declared final required horizon.",
+      "organismal_function_empirical.immune_competence: organismal_function_empirical.immune_competence has no observations linked to its required endpoints and assays.",
+      "organismal_function_empirical.neurocognitive_function: organismal_function_empirical.neurocognitive_function has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+      "organismal_function_empirical.neurocognitive_function: organismal_function_empirical.neurocognitive_function is not_assessed; missing evidence is not complete.",
+      "organismal_function_empirical.neurocognitive_function: organismal_function_empirical.neurocognitive_function requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+      "organismal_function_empirical.neurocognitive_function: organismal_function_empirical.neurocognitive_function requires an age-matched negative comparator arm; a positive hazard/reference or young-reference arm is supplemental and cannot substitute.",
+      "organismal_function_empirical.neurocognitive_function: organismal_function_empirical.neurocognitive_function has no required native functional endpoint identities.",
+      "organismal_function_empirical.neurocognitive_function: organismal_function_empirical.neurocognitive_function endpoint identity is not prespecified.",
+      "organismal_function_empirical.neurocognitive_function: organismal_function_empirical.neurocognitive_function requires a positive declared exposure duration.",
+      "organismal_function_empirical.neurocognitive_function: organismal_function_empirical.neurocognitive_function requires a positive declared final follow-up duration.",
+      "organismal_function_empirical.neurocognitive_function: organismal_function_empirical.neurocognitive_function assessment schedule is not prespecified.",
+      "organismal_function_empirical.neurocognitive_function: organismal_function_empirical.neurocognitive_function has no prespecified required assessments.",
+      "organismal_function_empirical.neurocognitive_function: organismal_function_empirical.neurocognitive_function schedule lacks a baseline_functional assessment at time zero.",
+      "organismal_function_empirical.neurocognitive_function: organismal_function_empirical.neurocognitive_function schedule lacks an intervention_functional assessment during the declared intervention period.",
+      "organismal_function_empirical.neurocognitive_function: organismal_function_empirical.neurocognitive_function schedule lacks a withdrawal_functional assessment before the final horizon.",
+      "organismal_function_empirical.neurocognitive_function: organismal_function_empirical.neurocognitive_function schedule lacks a final_functional assessment at the declared final required horizon.",
+      "organismal_function_empirical.neurocognitive_function: organismal_function_empirical.neurocognitive_function has no observations linked to its required endpoints and assays.",
+      "organismal_function_empirical.adverse_outcomes: organismal_function_empirical.adverse_outcomes has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+      "organismal_function_empirical.adverse_outcomes: organismal_function_empirical.adverse_outcomes is not_assessed; missing evidence is not complete.",
+      "organismal_function_empirical.adverse_outcomes: organismal_function_empirical.adverse_outcomes requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+      "organismal_function_empirical.adverse_outcomes: organismal_function_empirical.adverse_outcomes requires an age-matched negative comparator arm; a positive hazard/reference or young-reference arm is supplemental and cannot substitute.",
+      "organismal_function_empirical.adverse_outcomes: organismal_function_empirical.adverse_outcomes must separately represent the required positive hazard/reference control arm.",
+      "organismal_function_empirical.adverse_outcomes: organismal_function_empirical.adverse_outcomes has no required prespecified adverse outcomes.",
+      "organismal_function_empirical.adverse_outcomes: organismal_function_empirical.adverse_outcomes required outcomes must include the canonical mortality outcome; mortality, organ toxicity, and every required lesion class cannot be omitted.",
+      "organismal_function_empirical.adverse_outcomes: organismal_function_empirical.adverse_outcomes required outcomes must include the canonical organ_toxicity outcome; mortality, organ toxicity, and every required lesion class cannot be omitted.",
+      "organismal_function_empirical.adverse_outcomes: organismal_function_empirical.adverse_outcomes required outcomes must include the canonical teratoma outcome; mortality, organ toxicity, and every required lesion class cannot be omitted.",
+      "organismal_function_empirical.adverse_outcomes: organismal_function_empirical.adverse_outcomes required outcomes must include the canonical dysplasia outcome; mortality, organ toxicity, and every required lesion class cannot be omitted.",
+      "organismal_function_empirical.adverse_outcomes: organismal_function_empirical.adverse_outcomes required outcomes must include the canonical metaplasia outcome; mortality, organ toxicity, and every required lesion class cannot be omitted.",
+      "organismal_function_empirical.adverse_outcomes: organismal_function_empirical.adverse_outcomes required outcomes must include the canonical hyperplasia outcome; mortality, organ toxicity, and every required lesion class cannot be omitted.",
+      "organismal_function_empirical.adverse_outcomes: organismal_function_empirical.adverse_outcomes required outcomes must include the canonical malignancy outcome; mortality, organ toxicity, and every required lesion class cannot be omitted.",
+      "organismal_function_empirical.post_withdrawal_durability: organismal_function_empirical.post_withdrawal_durability has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+      "organismal_function_empirical.post_withdrawal_durability: organismal_function_empirical.post_withdrawal_durability is not_assessed; missing evidence is not complete.",
+      "organismal_function_empirical.post_withdrawal_durability: organismal_function_empirical.post_withdrawal_durability requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+      "organismal_function_empirical.post_withdrawal_durability: organismal_function_empirical.post_withdrawal_durability requires an age-matched negative comparator arm; a positive hazard/reference or young-reference arm is supplemental and cannot substitute.",
+      "organismal_function_empirical.post_withdrawal_durability: organismal_function_empirical.post_withdrawal_durability has no required functional endpoints.",
+      "organismal_function_empirical.post_withdrawal_durability: organismal_function_empirical.post_withdrawal_durability endpoint identity is not prespecified.",
+      "organismal_function_empirical.post_withdrawal_durability: organismal_function_empirical.post_withdrawal_durability requires a declared washout interval.",
+      "organismal_function_empirical.post_withdrawal_durability: organismal_function_empirical.post_withdrawal_durability requires a positive washout duration.",
+      "organismal_function_empirical.post_withdrawal_durability: organismal_function_empirical.post_withdrawal_durability requires a positive durability follow-up duration.",
+      "organismal_function_empirical.post_withdrawal_durability: organismal_function_empirical.post_withdrawal_durability requires positive functional follow-up boundaries for every functional domain to establish the washout boundary.",
+      "organismal_function_empirical.post_withdrawal_durability: organismal_function_empirical.post_withdrawal_durability assessment schedule is not prespecified.",
+      "organismal_function_empirical.post_withdrawal_durability: organismal_function_empirical.post_withdrawal_durability has no prespecified post-withdrawal assessments.",
+      "organismal_function_empirical.post_withdrawal_durability: organismal_function_empirical.post_withdrawal_durability schedule requires at least two distinct post-withdrawal assessment times; a single favorable timepoint is insufficient.",
+      "organismal_function_empirical.post_withdrawal_durability: organismal_function_empirical.post_withdrawal_durability schedule lacks a post_withdrawal_functional assessment at the declared final required horizon.",
+      "organismal_function_empirical.post_withdrawal_durability: organismal_function_empirical.post_withdrawal_durability rebound definition is not prespecified.",
+      "organismal_function_empirical.post_withdrawal_durability: organismal_function_empirical.post_withdrawal_durability has no observations linked to its required endpoints and assays."
+    ],
+    "evidence_status": "not_assessed",
+    "gate_passed_for_research_evidence": false,
+    "human_review_status": "not_eligible",
+    "maximum_positive_claim": "none"
+  },
+  "research_only": true,
+  "resource_usage": {
+    "adverse_outcome_definitions": {
+      "limit": 128,
+      "used": 8
+    },
+    "arms": {
+      "limit": 128,
+      "used": 0
+    },
+    "assays": {
+      "limit": 128,
+      "used": 0
+    },
+    "batches": {
+      "limit": 128,
+      "used": 0
+    },
+    "blocking_reasons": {
+      "checked_during_and_after_gate_materialization": true,
+      "limit": 20000,
+      "used": 103
+    },
+    "endpoints": {
+      "limit": 128,
+      "used": 0
+    },
+    "gaps_retained": {
+      "limit": 512,
+      "per_domain_truncation": true
+    },
+    "independent_units": {
+      "limit": 128,
+      "used": 0
+    },
+    "input_bytes": {
+      "checked_at_ingestion": true,
+      "limit": 32000000
+    },
+    "json_nesting": {
+      "checked_at_ingestion": true,
+      "limit": 128
+    },
+    "ledger_unit_rows": {
+      "limit": 4096
+    },
+    "observations": {
+      "limit": 8192,
+      "used": 0
+    },
+    "observations_per_unit": {
+      "limit": 256
+    },
+    "pathology_organs": {
+      "limit": 64,
+      "used": 8
+    },
+    "qc_records": {
+      "limit": 1024,
+      "used": 0
+    },
+    "required_combinations": {
+      "by_domain": {
+        "organismal_function_empirical.adverse_outcomes": 0,
+        "organismal_function_empirical.cardiopulmonary_reserve": 0,
+        "organismal_function_empirical.immune_competence": 0,
+        "organismal_function_empirical.metabolic_homeostasis": 0,
+        "organismal_function_empirical.neurocognitive_function": 0,
+        "organismal_function_empirical.neuromuscular_function": 0,
+        "organismal_function_empirical.post_withdrawal_durability": 0
+      },
+      "limit": 200000,
+      "per_domain_limit": 100000,
+      "used": 0
+    },
+    "schedule_assessments": {
+      "limit": 128
+    },
+    "serialized_output_bytes": {
+      "checked_at_encoding": true,
+      "limit": 64000000
+    }
+  },
+  "schema_id": "baseevidence-organismal-function-empirical/1",
+  "scope_authenticated": false,
+  "scope_id": "SYNTHETIC-organismal-function-unverified-scope",
+  "scope_provenance": "declared_unverified",
+  "species_id": "SYNTHETIC-species-not-a-biological-organism",
+  "time_unit": "day"
+}

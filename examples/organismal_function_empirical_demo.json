@@ -1,0 +1,334 @@
+{
+  "schema_id": "baseevidence-organismal-function-empirical-input/1",
+  "dataset_id": "SYNTHETIC-organismal-function-empirical-demo-unverified",
+  "scope_id": "SYNTHETIC-organismal-function-unverified-scope",
+  "species_id": "SYNTHETIC-species-not-a-biological-organism",
+  "time_unit": "day",
+  "provenance": {
+    "record_kind": "synthetic",
+    "source_description": "SYNTHETIC TEST-ONLY empty evidence fixture; no organism, functional assay, schedule, pathology, or clinical record exists.",
+    "source_locator": "SYNTHETIC://examples/organismal_function_empirical_demo.json; unverified software fixture only"
+  },
+  "intervention_metadata": {
+    "intervention_class": "non_delivery_non_reprogramming",
+    "delivery_vector_used": false,
+    "reprogramming_intervention": false,
+    "induction_window": {
+      "applicable": false,
+      "start_time_units": null,
+      "end_time_units": null,
+      "rationale": "SYNTHETIC no induction window declared."
+    },
+    "regimen": {
+      "applicable": false,
+      "description": null,
+      "rationale": "SYNTHETIC no regimen declared."
+    },
+    "post_induction_follow_up": {
+      "applicable": false,
+      "minimum_time_units": null,
+      "rationale": "SYNTHETIC post-induction follow-up not applicable."
+    }
+  },
+  "independent_units": [],
+  "arms": [],
+  "endpoints": [],
+  "assays": [],
+  "batches": [],
+  "qc_records": [],
+  "adverse_outcome_definitions": [
+    {
+      "outcome_id": "SYNTHETIC-outcome-mortality",
+      "kind": "mortality",
+      "description": "SYNTHETIC prespecified mortality placeholder; no organism or outcome exists."
+    },
+    {
+      "outcome_id": "SYNTHETIC-outcome-tumor",
+      "kind": "tumor",
+      "description": "SYNTHETIC prespecified tumor placeholder; no organism or outcome exists."
+    },
+    {
+      "outcome_id": "SYNTHETIC-outcome-organ_toxicity",
+      "kind": "organ_toxicity",
+      "description": "SYNTHETIC prespecified organ_toxicity placeholder; no organism or outcome exists."
+    },
+    {
+      "outcome_id": "SYNTHETIC-outcome-teratoma",
+      "kind": "teratoma",
+      "description": "SYNTHETIC prespecified teratoma placeholder; no organism or outcome exists."
+    },
+    {
+      "outcome_id": "SYNTHETIC-outcome-dysplasia",
+      "kind": "dysplasia",
+      "description": "SYNTHETIC prespecified dysplasia placeholder; no organism or outcome exists."
+    },
+    {
+      "outcome_id": "SYNTHETIC-outcome-metaplasia",
+      "kind": "metaplasia",
+      "description": "SYNTHETIC prespecified metaplasia placeholder; no organism or outcome exists."
+    },
+    {
+      "outcome_id": "SYNTHETIC-outcome-hyperplasia",
+      "kind": "hyperplasia",
+      "description": "SYNTHETIC prespecified hyperplasia placeholder; no organism or outcome exists."
+    },
+    {
+      "outcome_id": "SYNTHETIC-outcome-malignancy",
+      "kind": "malignancy",
+      "description": "SYNTHETIC prespecified malignancy placeholder; no organism or outcome exists."
+    }
+  ],
+  "pathology_organs": [
+    {
+      "organ_id": "SYNTHETIC-organ-liver",
+      "organ_kind": "liver",
+      "description": "SYNTHETIC prespecified pathology liver placeholder; no real organ assessment exists."
+    },
+    {
+      "organ_id": "SYNTHETIC-organ-kidney",
+      "organ_kind": "kidney",
+      "description": "SYNTHETIC prespecified pathology kidney placeholder; no real organ assessment exists."
+    },
+    {
+      "organ_id": "SYNTHETIC-organ-pancreas",
+      "organ_kind": "pancreas",
+      "description": "SYNTHETIC prespecified pathology pancreas placeholder; no real organ assessment exists."
+    },
+    {
+      "organ_id": "SYNTHETIC-organ-gut",
+      "organ_kind": "gut",
+      "description": "SYNTHETIC prespecified pathology gut placeholder; no real organ assessment exists."
+    },
+    {
+      "organ_id": "SYNTHETIC-organ-lung",
+      "organ_kind": "lung",
+      "description": "SYNTHETIC prespecified pathology lung placeholder; no real organ assessment exists."
+    },
+    {
+      "organ_id": "SYNTHETIC-organ-skin",
+      "organ_kind": "skin",
+      "description": "SYNTHETIC prespecified pathology skin placeholder; no real organ assessment exists."
+    },
+    {
+      "organ_id": "SYNTHETIC-organ-brain",
+      "organ_kind": "brain",
+      "description": "SYNTHETIC prespecified pathology brain placeholder; no real organ assessment exists."
+    },
+    {
+      "organ_id": "SYNTHETIC-organ-hematopoietic",
+      "organ_kind": "hematopoietic",
+      "description": "SYNTHETIC prespecified pathology hematopoietic placeholder; no real organ assessment exists."
+    }
+  ],
+  "observations": [],
+  "evidence_ledger": {
+    "neuromuscular_function": {
+      "status": "sufficient_for_research_evidence",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC declared function-domain metadata; no organism, treatment, assay, or functional record exists.",
+        "source_locator": "SYNTHETIC://organismal-function/not-measured"
+      },
+      "design": {
+        "mode": "parallel_independent",
+        "description": "SYNTHETIC declaration only; no allocated independent organisms."
+      },
+      "treated_arm_ids": [],
+      "comparator_arm_ids": [],
+      "required_endpoint_ids": [],
+      "endpoint_prespecified": false,
+      "effect_direction": "higher_is_better",
+      "research_relevance_threshold": null,
+      "exposure_duration_time_units": null,
+      "follow_up_duration_time_units": null,
+      "schedule": {
+        "prespecified": false,
+        "required_assessments": [],
+        "final_required_horizon": 1,
+        "description": "SYNTHETIC placeholder schedule/horizon only; no organismal assessment exists."
+      },
+      "units": [],
+      "limitations": "SYNTHETIC status text cannot create measured functional evidence."
+    },
+    "cardiopulmonary_reserve": {
+      "status": "not_assessed",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC declared function-domain metadata; no organism, treatment, assay, or functional record exists.",
+        "source_locator": "SYNTHETIC://organismal-function/not-measured"
+      },
+      "design": {
+        "mode": "parallel_independent",
+        "description": "SYNTHETIC declaration only; no allocated independent organisms."
+      },
+      "treated_arm_ids": [],
+      "comparator_arm_ids": [],
+      "required_endpoint_ids": [],
+      "endpoint_prespecified": false,
+      "effect_direction": "higher_is_better",
+      "research_relevance_threshold": null,
+      "exposure_duration_time_units": null,
+      "follow_up_duration_time_units": null,
+      "schedule": {
+        "prespecified": false,
+        "required_assessments": [],
+        "final_required_horizon": 1,
+        "description": "SYNTHETIC placeholder schedule/horizon only; no organismal assessment exists."
+      },
+      "units": [],
+      "limitations": "SYNTHETIC status text cannot create measured functional evidence."
+    },
+    "metabolic_homeostasis": {
+      "status": "not_assessed",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC declared function-domain metadata; no organism, treatment, assay, or functional record exists.",
+        "source_locator": "SYNTHETIC://organismal-function/not-measured"
+      },
+      "design": {
+        "mode": "parallel_independent",
+        "description": "SYNTHETIC declaration only; no allocated independent organisms."
+      },
+      "treated_arm_ids": [],
+      "comparator_arm_ids": [],
+      "required_endpoint_ids": [],
+      "endpoint_prespecified": false,
+      "effect_direction": "higher_is_better",
+      "research_relevance_threshold": null,
+      "exposure_duration_time_units": null,
+      "follow_up_duration_time_units": null,
+      "schedule": {
+        "prespecified": false,
+        "required_assessments": [],
+        "final_required_horizon": 1,
+        "description": "SYNTHETIC placeholder schedule/horizon only; no organismal assessment exists."
+      },
+      "units": [],
+      "limitations": "SYNTHETIC status text cannot create measured functional evidence."
+    },
+    "immune_competence": {
+      "status": "not_assessed",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC declared function-domain metadata; no organism, treatment, assay, or functional record exists.",
+        "source_locator": "SYNTHETIC://organismal-function/not-measured"
+      },
+      "design": {
+        "mode": "parallel_independent",
+        "description": "SYNTHETIC declaration only; no allocated independent organisms."
+      },
+      "treated_arm_ids": [],
+      "comparator_arm_ids": [],
+      "required_endpoint_ids": [],
+      "endpoint_prespecified": false,
+      "effect_direction": "higher_is_better",
+      "research_relevance_threshold": null,
+      "exposure_duration_time_units": null,
+      "follow_up_duration_time_units": null,
+      "schedule": {
+        "prespecified": false,
+        "required_assessments": [],
+        "final_required_horizon": 1,
+        "description": "SYNTHETIC placeholder schedule/horizon only; no organismal assessment exists."
+      },
+      "units": [],
+      "limitations": "SYNTHETIC status text cannot create measured functional evidence."
+    },
+    "neurocognitive_function": {
+      "status": "not_assessed",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC declared function-domain metadata; no organism, treatment, assay, or functional record exists.",
+        "source_locator": "SYNTHETIC://organismal-function/not-measured"
+      },
+      "design": {
+        "mode": "parallel_independent",
+        "description": "SYNTHETIC declaration only; no allocated independent organisms."
+      },
+      "treated_arm_ids": [],
+      "comparator_arm_ids": [],
+      "required_endpoint_ids": [],
+      "endpoint_prespecified": false,
+      "effect_direction": "higher_is_better",
+      "research_relevance_threshold": null,
+      "exposure_duration_time_units": null,
+      "follow_up_duration_time_units": null,
+      "schedule": {
+        "prespecified": false,
+        "required_assessments": [],
+        "final_required_horizon": 1,
+        "description": "SYNTHETIC placeholder schedule/horizon only; no organismal assessment exists."
+      },
+      "units": [],
+      "limitations": "SYNTHETIC status text cannot create measured functional evidence."
+    },
+    "adverse_outcomes": {
+      "status": "not_assessed",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC adverse-outcome metadata not assessed.",
+        "source_locator": "SYNTHETIC://organismal-function/adverse-not-assessed"
+      },
+      "design": {
+        "mode": "parallel_independent",
+        "description": "SYNTHETIC declaration only; no allocated organisms or pathology."
+      },
+      "treated_arm_ids": [],
+      "comparator_arm_ids": [],
+      "required_outcome_ids": [],
+      "units": [],
+      "limitations": "No mortality, tumor, organ-toxicity, pathology, or cause-assessment evidence exists; unknown is not safe.",
+      "hazard_reference_arm_ids": []
+    },
+    "post_withdrawal_durability": {
+      "status": "not_assessed",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC post-withdrawal durability metadata not assessed.",
+        "source_locator": "SYNTHETIC://organismal-function/durability-not-assessed"
+      },
+      "design": {
+        "mode": "parallel_independent",
+        "description": "SYNTHETIC declaration only; no washout or post-withdrawal measurement."
+      },
+      "treated_arm_ids": [],
+      "comparator_arm_ids": [],
+      "required_endpoint_ids": [],
+      "endpoint_prespecified": false,
+      "washout_declared": false,
+      "washout_duration_time_units": null,
+      "follow_up_duration_time_units": null,
+      "schedule": {
+        "prespecified": false,
+        "required_assessments": [],
+        "final_required_horizon": 1,
+        "description": "SYNTHETIC placeholder schedule/horizon only; no organismal assessment exists."
+      },
+      "rebound_definition": {
+        "prespecified": false,
+        "description": "SYNTHETIC unknown rebound definition; no durable-function claim."
+      },
+      "units": [],
+      "limitations": "Early or peak measurements cannot imply durability; no molecular persistence substitute exists.",
+      "control_applicability": {
+        "mock_withdrawal": {
+          "applicable": false,
+          "rationale": "SYNTHETIC mock_withdrawal control not assessed; no arm exists."
+        },
+        "vehicle": {
+          "applicable": false,
+          "rationale": "SYNTHETIC vehicle control not assessed; no arm exists."
+        },
+        "delivery_vector": {
+          "applicable": false,
+          "rationale": "SYNTHETIC delivery_vector control not assessed; no arm exists."
+        },
+        "young_reference": {
+          "applicable": false,
+          "rationale": "SYNTHETIC young_reference control not assessed; no arm exists."
+        }
+      }
+    }
+  },
+  "limitations": "ENTIRE DATASET IS SYNTHETIC, TEST-ONLY, DECLARED, AND UNVERIFIED. Empty and null evidence remains unknown; cohort metadata, intervention metadata, ITT adverse accounting, and multi-organ pathology grid are placeholders only. No measured gate, functional benefit, durability, adverse-outcome safety, rejuvenation, intervention, or clinical claim is supported."
+}

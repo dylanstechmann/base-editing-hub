@@ -25,8 +25,11 @@ compact `clonal_spatial_empirical.json` emitted by `assess-clonal-evidence`.
 A separate `chromatin_multiomic_empirical.json` and
 `request_chromatin_multiomic.json` add the seven-domain chromatin/multi-omic
 adapter without editing the original request or any original source artifact.
-All IDs, descriptions, and provenance say `SYNTHETIC`; none is an observational
-or biological record. Tests that use **declared measured-looking** fixtures mark
+A further separate `organismal_function_empirical.json` and
+`request_organismal_function.json` add the seven-domain organismal-function
+adapter without editing those earlier requests or artifacts. All IDs,
+descriptions, and provenance say `SYNTHETIC`; none is an observational or
+biological record. Tests that use **declared measured-looking** fixtures mark
 them `TEST-ONLY`, synthetic, and unverified. A `measured` string in any fixture
 or report is not authentication by this composer.
 
@@ -43,6 +46,10 @@ basehub compose-safety-evidence-ledger \
 # Separate seven-domain chromatin/multi-omic composition; original pins are untouched.
 basehub compose-safety-evidence-ledger \
   --request examples/cross_model_safety_ledger/request_chromatin_multiomic.json
+
+# Separate seven-domain organismal-function composition; earlier pins are untouched.
+basehub compose-safety-evidence-ledger \
+  --request examples/cross_model_safety_ledger/request_organismal_function.json
 ```
 
 The command prints the same JSON to stdout with or without `--out`. It performs
@@ -97,7 +104,9 @@ A requirement contains a native `domain` and may contain exact unique
 `region_ids`, `locus_ids`, and `axis_ids`. Chromatin/multi-omic empirical
 requirements additionally accept exact unique `feature_ids`, `cell_type_ids`,
 and `perturbation_ids`; genes, proteins, and other native features are never
-overloaded into `axis_ids`. These three newer ID kinds are rejected for older
+overloaded into `axis_ids`. Organismal-function empirical requirements
+additionally accept exact unique `endpoint_ids`, `outcome_ids`, `organ_ids`,
+`unit_ids`, and `assay_ids`; these newer ID kinds are rejected for older
 schemas rather than silently reinterpreted. A requirement has no scope field:
 it inherits the enclosing claim's exact `scope_id`. Empty or omitted ID arrays
 impose no additional ID restriction. Expressions, unit conversions, arbitrary
@@ -126,8 +135,15 @@ The accepted native domains are:
 - `chromatin_multiomic_empirical.transcriptional_translational_effects`;
 - `chromatin_multiomic_empirical.lineage_specificity`;
 - `chromatin_multiomic_empirical.oncogenic_outcomes`;
-- `chromatin_multiomic_empirical.tissue_function`; and
-- `chromatin_multiomic_empirical.post_withdrawal_durability`.
+- `chromatin_multiomic_empirical.tissue_function`;
+- `chromatin_multiomic_empirical.post_withdrawal_durability`;
+- `organismal_function_empirical.neuromuscular_function`;
+- `organismal_function_empirical.cardiopulmonary_reserve`;
+- `organismal_function_empirical.metabolic_homeostasis`;
+- `organismal_function_empirical.immune_competence`;
+- `organismal_function_empirical.neurocognitive_function`;
+- `organismal_function_empirical.adverse_outcomes`; and
+- `organismal_function_empirical.post_withdrawal_durability`.
 
 ### Exact supported report versions
 
@@ -139,8 +155,9 @@ Only these source schemas are accepted, with a secondary exact
 - `baseevidence-epigenetic-dynamics-simulation/1`;
 - `baseevidence-epigenetic-calibration/1`;
 - `baseevidence-pigmentation-dynamics-simulation/1`;
-- `baseevidence-clonal-spatial-empirical/1`; and
-- `baseevidence-chromatin-multiomic-empirical/1`.
+- `baseevidence-clonal-spatial-empirical/1`;
+- `baseevidence-chromatin-multiomic-empirical/1`; and
+- `baseevidence-organismal-function-empirical/1`.
 
 Unknown versions do not degrade into approximate adapters. Consumed native
 IDs, scope inventories, evidence statuses, provenance kinds, gate booleans,
@@ -188,6 +205,21 @@ cross-schema comparisons authorize no normalization, parameter transfer,
 metric pooling, state coupling, averaging, or composite score. See
 [`CHROMATIN_MULTIOMIC_EMPIRICAL.md`](CHROMATIN_MULTIOMIC_EMPIRICAL.md).
 
+The organismal-function adapter likewise requires exact scope-label equality and
+byte pins, then privately rebuilds all seven native domains, matched
+`(sex, strain_id, model_class, age_cohort_class)` strata, per-stratum final and
+post-withdrawal completer denominators, full ITT/adverse documents, eight-organ/
+lesion pathology, intervention/control metadata, schedules, gates, nonclaims,
+and readiness mirrors. It supports exact `endpoint_ids`, `outcome_ids`,
+`organ_ids`, `unit_ids`, and `assay_ids`. Adverse outcome inventory is the
+canonical union of required IDs, declared definitions, and actual row records;
+every inventoried outcome is reconciled against every applicable nonexcluded ITT
+row and stratum, with missing, unknown, and measured absence kept distinct.
+Native functional values remain native and separate; no proxy/molecular
+substitution, cross-model normalization, parameter transfer, metric pooling,
+state coupling, or composite score is authorized. See
+[`ORGANISMAL_FUNCTION_EMPIRICAL.md`](ORGANISMAL_FUNCTION_EMPIRICAL.md).
+
 All JSON inputs must be UTF-8 with unique object keys and finite numbers.
 NaN, Infinity, non-JSON values, invalid UTF-8, non-object reports, and excessive
 nesting fail closed. Missing or unknown evidence is never converted to zero.
@@ -200,7 +232,7 @@ nesting fail closed. Missing or unknown evidence is never converted to zero.
 - raw `bytes` and `sha256`;
 - `scope_id`, `scope_provenance: declared_unverified`, and
   `scope_authenticated: false`;
-- native scenario, clone, region, locus, axis, series, feature, cell-type, perturbation, independent-unit, and assay identifier inventories as applicable, plus exact required-region inventories;
+- native scenario, clone, region, locus, axis, series, feature, cell-type, perturbation, endpoint, outcome, organ, independent-unit, and assay identifier inventories as applicable, plus exact required-region inventories;
 - native comparison direction and semantic snapshots;
 - native domain inventories with JSON Pointers, covered-ID inventories,
   native evidence snapshots, native gate snapshots, and native gate booleans;
@@ -269,8 +301,9 @@ array order does not affect output bytes. Every record includes:
 - the exact requirement and same-scope source refs;
 - native evidence statuses and native gate declarations;
 - exact missing `region_ids`, `locus_ids`, `axis_ids`, and, for the chromatin
-  adapter, `feature_ids`, `cell_type_ids`, and `perturbation_ids` sets plus
-  prefixed `gap_ids`;
+  adapter, `feature_ids`, `cell_type_ids`, and `perturbation_ids`, and, for the
+  organismal adapter, `endpoint_ids`, `outcome_ids`, `organ_ids`, `unit_ids`,
+  and `assay_ids` sets plus prefixed `gap_ids`;
 - deterministic `blocking_codes` and human-readable blocking reasons; and
 - any associated conflict IDs.
 
@@ -287,7 +320,7 @@ Model domains yield `blocked_synthetic` with `present_model_only`. Native
 Measured-complete research vocabulary is never normalized to “safe.”
 
 Requested-ID coverage checks **every native occurrence**. Even when a domain
-and gate are measured-complete, a region/locus/axis/feature/cell-type/perturbation occurrence that is
+and gate are measured-complete, a region/locus/axis/feature/cell-type/perturbation/endpoint/outcome/organ/unit/assay occurrence that is
 `not_assessed` or missing yields `blocked_missing`; `synthetic_declared`,
 `synthetic_only`, or `present_model_only` yields `blocked_synthetic`;
 `unevaluable` or empirical `inferred_only` yields `blocked_unevaluable`; and
@@ -341,7 +374,10 @@ five native domains can satisfy measured research coverage only, never a
   restoration, durable function, or clinical readiness. The seven chromatin/
   multi-omic domains have the same upper bound and additionally never establish
   chromatin fidelity, off-target safety, lineage specificity, durable function,
-  rejuvenation, or intervention authorization.
+  rejuvenation, or intervention authorization. The seven organismal-function
+  domains have the same upper bound and never establish organismal functional
+  benefit, durable function, adverse-outcome safety, rejuvenation, clinical
+  safety/efficacy/readiness, or intervention authorization.
 
 Anything else is blocked with stable statuses including
 `blocked_missing`, `blocked_unevaluable`, `blocked_insufficient`,
@@ -395,6 +431,10 @@ machine-readable nonclaims, each with `claim_supported: false`:
 | `timepoints_not_independent_units_or_population_estimates` | Timepoints do not increase independent-unit n or authorize population estimates. |
 | `empirical_research_completeness_not_biological_or_clinical_claim` | Complete declared empirical research evidence is still unverified and nonclinical. |
 | `no_intervention_authorization` | No intervention is authorized. |
+| `organismal_functional_endpoint_not_proxy_or_molecular_marker` | Organismal functional endpoints are not interchangeable with proxies or molecular/resting markers (added when an organismal source is present). |
+| `functional_effect_direction_threshold_declared_not_clinical` | Declared effect direction and research threshold are inputs, not clinical efficacy or readiness (organismal sources). |
+| `durability_requires_horizon_not_molecular_persistence_or_early_peak` | Post-withdrawal durability requires declared functional times and the final horizon, not persistence or early peaks (organismal sources). |
+| `adverse_outcome_accounting_not_safety` | Complete ITT and multi-organ pathology/cause accounting is not adverse-outcome safety (organismal sources). |
 
 ## Resource bounds
 
@@ -446,6 +486,7 @@ and [the pigmentation model boundary](PIGMENTATION_DYNAMICS.md).
 
 ```sh
 PYTHONPATH=src python3 -B -m unittest tests.test_chromatin_multiomic_empirical -v
+PYTHONPATH=src python3 -B -m unittest tests.test_organismal_function_empirical -v
 PYTHONPATH=src python3 -B -m unittest tests.test_cross_model_safety_ledger -v
 ruff check src tests
 PYTHONPATH=src python3 -B -m unittest discover -s tests -v
@@ -480,3 +521,11 @@ graph-wide materialization budgets, nested identifier fuzz, identical and
 contradictory sources, cross-schema non-composition, RNA-only/unlinked layers,
 and valid paired-cohort deterministic replay. The Wave 17 mixed-provenance regional-sampling
 regression is also covered without changing either legacy pinned replay hash.
+The Wave 19 organismal-function tranche adds all seven native domains, exact
+endpoint/outcome/organ/unit/assay coverage and gaps, private report revalidation,
+duplicate/contradictory sources, matched four-field cohort strata and per-stratum
+final/post-withdrawal completer denominators, eight-organ/lesion pathology, full
+ITT conservation/mortality reconciliation, intervention/control consistency,
+optional-outcome five-of-six omission and recursive reorder/no-clobber replay.
+The independent audit history records ten initial findings, three closure
+findings, and two final findings, all remediated, ending in clean closure.

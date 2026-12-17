@@ -1,0 +1,56 @@
+{
+  "claims": [
+    {
+      "claim_id": "SYNTHETIC-research-completeness-not-function-efficacy-safety-or-readiness",
+      "claim_kind": "research_evidence_completeness",
+      "requirements": [
+        {
+          "domain": "organismal_function_empirical.neuromuscular_function"
+        },
+        {
+          "domain": "organismal_function_empirical.cardiopulmonary_reserve"
+        },
+        {
+          "domain": "organismal_function_empirical.metabolic_homeostasis"
+        },
+        {
+          "domain": "organismal_function_empirical.immune_competence"
+        },
+        {
+          "domain": "organismal_function_empirical.neurocognitive_function"
+        },
+        {
+          "domain": "organismal_function_empirical.adverse_outcomes"
+        },
+        {
+          "domain": "organismal_function_empirical.post_withdrawal_durability"
+        }
+      ],
+      "scope_id": "SYNTHETIC-organismal-function-unverified-scope"
+    },
+    {
+      "claim_id": "SYNTHETIC-biological-claim-always-blocked",
+      "claim_kind": "biological_or_clinical",
+      "requirements": [
+        {
+          "domain": "organismal_function_empirical.adverse_outcomes"
+        },
+        {
+          "domain": "organismal_function_empirical.post_withdrawal_durability"
+        }
+      ],
+      "scope_id": "SYNTHETIC-organismal-function-unverified-scope"
+    }
+  ],
+  "ledger_id": "SYNTHETIC-organismal-function-cross-model-ledger-unverified",
+  "reports": [
+    {
+      "bytes": 90246,
+      "path": "organismal_function_empirical.json",
+      "scope_id": "SYNTHETIC-organismal-function-unverified-scope",
+      "sha256": "619adaec0c36aa7063137aabc29d814be0073af075c13ea3420dd1770e572184",
+      "source_id": "SYNTHETIC-organismal-function-empirical-unverified"
+    }
+  ],
+  "schema_id": "baseevidence-cross-model-safety-ledger-input/1"
+}

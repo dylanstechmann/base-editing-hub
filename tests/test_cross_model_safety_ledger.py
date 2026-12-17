@@ -13,6 +13,7 @@ from unittest import mock
 from baseevidence import chromatin_multiomic_empirical as chromatin_module
 from baseevidence import clonal_spatial_empirical as empirical_module
 from baseevidence import cross_model_safety_ledger as ledger_module
+from baseevidence import organismal_function_empirical as organismal_module
 from baseevidence.chromatin_multiomic_empirical import EMPIRICAL_DOMAINS as CHROMATIN_DOMAINS
 from baseevidence.chromatin_multiomic_empirical import (
     assess_chromatin_multiomic_empirical_input,
@@ -31,6 +32,11 @@ from baseevidence.cross_model_safety_ledger import (
     encode_safety_evidence_ledger,
 )
 from baseevidence.epigenetic_calibration import calibrate_epigenetic_dynamics_input, encode_epigenetic_calibration
+from baseevidence.organismal_function_empirical import EMPIRICAL_DOMAINS as ORGANISMAL_DOMAINS
+from baseevidence.organismal_function_empirical import (
+    assess_organismal_function_empirical_input,
+    encode_organismal_function_empirical,
+)
 from baseevidence.pigmentation_dynamics import encode_pigmentation_dynamics, simulate_pigmentation_dynamics_input
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -1510,6 +1516,756 @@ class CrossModelSafetyLedgerChecks(unittest.TestCase):
         self.assertEqual(report["dataset_provenance"]["record_kind"], "synthetic")
         self.assertFalse(report["research_completeness"]["gate_passed_for_research_evidence"])
         self.assertTrue(all(value is False for value in report["readiness"].values()))
+
+
+class OrganismalFunctionLedgerChecks(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        helpers = runpy.run_path(str(TEST_DIR / "test_organismal_function_empirical.py"))
+        cls.organismal_helpers = helpers
+        cls.complete_document = assess_organismal_function_empirical_input(
+            {**helpers["measured_document"](), "scope_id": SCOPE}
+        )
+        cls.complete_raw = encode_organismal_function_empirical(cls.complete_document)
+        cls.synthetic_document = json.loads((TEST_DIR.parent / "examples" / "organismal_function_empirical_demo.json").read_text())
+        cls.synthetic_raw = encode_organismal_function_empirical(
+            assess_organismal_function_empirical_input(cls.synthetic_document)
+        )
+
+    def write_request(self, directory, report_specs, claims, *, ledger_id="test-organismal-ledger"):
+        root = Path(directory)
+        reports = []
+        for source_id, raw, scope in report_specs:
+            filename = f"{source_id}.json"
+            (root / filename).write_bytes(raw)
+            reports.append({
+                "source_id": source_id,
+                "path": filename,
+                "bytes": len(raw),
+                "sha256": hashlib.sha256(raw).hexdigest(),
+                "scope_id": scope,
+            })
+        request = {
+            "schema_id": INPUT_SCHEMA_ID,
+            "ledger_id": ledger_id,
+            "reports": reports,
+            "claims": claims,
+        }
+        path = root / "request.json"
+        path.write_bytes(encoded(request))
+        return path
+
+    def test_organismal_adapter_all_seven_domains_private_revalidation_and_exact_ids(self):
+        neuro_requirement = {
+            "domain": ORGANISMAL_DOMAINS[0],
+            "endpoint_ids": ["TEST-ep-neuromuscular"],
+            "unit_ids": ["TEST-U-T-A"],
+            "assay_ids": ["TEST-assay-neuromuscular_function"],
+        }
+        requirements = [neuro_requirement] + [{"domain": domain} for domain in ORGANISMAL_DOMAINS[1:]]
+        adverse_requirement = next(item for item in requirements if item["domain"] == ORGANISMAL_DOMAINS[5])
+        adverse_requirement.update({
+            "outcome_ids": [
+                "TEST-outcome-mortality", "TEST-outcome-tumor", "TEST-outcome-organ-toxicity",
+                "TEST-outcome-teratoma", "TEST-outcome-dysplasia", "TEST-outcome-metaplasia",
+                "TEST-outcome-hyperplasia", "TEST-outcome-malignancy",
+            ],
+            "organ_ids": ["TEST-organ-liver", "TEST-organ-kidney"],
+        })
+        durability_requirement = next(item for item in requirements if item["domain"] == ORGANISMAL_DOMAINS[6])
+        durability_requirement.update({"unit_ids": ["TEST-U-C-A"], "endpoint_ids": ["TEST-ep-neuromuscular"]})
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("organismal-a", self.complete_raw, SCOPE)],
+                [research(requirements), biological([{"domain": domain} for domain in ORGANISMAL_DOMAINS])],
+            )
+            with (
+                mock.patch("baseevidence.organismal_function_empirical.assess_organismal_function_empirical_input") as assessor,
+                mock.patch("baseevidence.organismal_function_empirical._build_report", wraps=organismal_module._build_report) as private_builder,
+                mock.patch("baseevidence.clonal_spatial_empirical.assess_clonal_spatial_empirical_input") as empirical_assessor,
+                mock.patch("baseevidence.clonal_dynamics.simulate_clonal_dynamics_input") as clonal,
+                mock.patch("baseevidence.chromatin_multiomic_empirical.assess_chromatin_multiomic_empirical_input") as chromatin,
+            ):
+                report = compose_safety_evidence_ledger(request)
+            private_builder.assert_called_once()
+            for function in (assessor, empirical_assessor, clonal, chromatin):
+                function.assert_not_called()
+            source = report["sources"][0]
+            self.assertEqual(source["schema_id"], "baseevidence-organismal-function-empirical/1")
+            self.assertEqual({item["domain"] for item in source["native_domains"]}, set(ORGANISMAL_DOMAINS))
+            self.assertEqual(source["scope_provenance"], "declared_unverified")
+            self.assertFalse(source["scope_authenticated"])
+            inventory = source["native_identifier_inventory"]
+            self.assertIn("TEST-ep-neuromuscular", inventory["endpoint_ids"])
+            self.assertIn("TEST-outcome-mortality", inventory["outcome_ids"])
+            self.assertIn("TEST-outcome-malignancy", inventory["outcome_ids"])
+            self.assertIn("TEST-organ-liver", inventory["organ_ids"])
+            self.assertIn("TEST-organ-hematopoietic", inventory["organ_ids"])
+            self.assertIn("TEST-U-T-A", inventory["unit_ids"])
+            self.assertIn("TEST-assay-neuromuscular_function", inventory["assay_ids"])
+            self.assertEqual(source["native_intervention_metadata"]["intervention_class"], "non_delivery_non_reprogramming")
+            self.assertTrue(all(item["status"] == "satisfied_measured_complete" for item in report["coverage"]))
+            adverse_domain = next(item for item in source["native_domains"] if item["domain"] == ORGANISMAL_DOMAINS[5])
+            adverse_summary = adverse_domain["native_evidence_snapshot"]["summary"]
+            self.assertEqual(set(adverse_summary["pathology_organ_kinds"].values()), set(organismal_module.REQUIRED_PATHOLOGY_ORGAN_KINDS))
+            self.assertEqual(adverse_summary["itt_accounting"]["enrolled_count"], 6)
+            self.assertEqual(adverse_summary["itt_accounting"]["non_dosed_comparator_count"], 4)
+            self.assertTrue(adverse_summary["global_totals_descriptive_only"])
+            self.assertEqual(adverse_summary["cohort_stratification"]["stratum_count"], 1)
+            self.assertTrue(adverse_summary["cohort_stratification"]["global_totals_are_descriptive_only"])
+            self.assertEqual(
+                adverse_summary["cohort_stratification"]["strata"][0]["itt_denominator"],
+                {"allocated_rows": 6, "enrolled": 6, "known_terminal_dispositions": 6},
+            )
+            self.assertEqual(
+                adverse_summary["cohort_stratification"]["strata"][0]["outcome_denominators"]["TEST-outcome-malignancy"],
+                {"enrolled_denominator": 6, "known_denominator": 6, "unknown": 0, "missing": 0},
+            )
+            durability_domain = next(item for item in source["native_domains"] if item["domain"] == ORGANISMAL_DOMAINS[6])
+            durability_summary = durability_domain["native_evidence_snapshot"]["summary"]
+            self.assertEqual(durability_summary["schedule"]["required_assessments"][0]["time"], 20)
+            self.assertEqual(set(durability_summary["control_applicability"]), {"mock_withdrawal", "vehicle", "delivery_vector", "young_reference"})
+            claims = {claim["claim_kind"]: claim for claim in report["claims"]}
+            self.assertEqual(claims["research_evidence_completeness"]["status"], "eligible_for_scoped_human_review")
+            self.assertTrue(claims["research_evidence_completeness"]["claim_supported"])
+            self.assertEqual(claims["biological_or_clinical"]["status"], "blocked_biological_or_clinical_nonclaim")
+            self.assertFalse(claims["biological_or_clinical"]["claim_supported"])
+            self.assertTrue(all(value is False for value in report["sources"][0]["native_readiness"].values()))
+            self.assertFalse(report["composition"]["simulation_models_rerun"])
+            self.assertFalse(report["composition"]["calibration_rerun"])
+            self.assertFalse(report["composition"]["public_assessment_entrypoints_invoked"])
+            self.assertTrue(report["composition"]["empirical_assessments_recomputed_for_native_validation"])
+            self.assertFalse(report["composition"]["parameters_transferred"])
+            self.assertFalse(report["composition"]["numerical_metrics_pooled"])
+            self.assertIn("organismal_functional_endpoint_not_proxy_or_molecular_marker", report["readiness"]["nonclaim_codes"])
+            self.assertIn("durability_requires_horizon_not_molecular_persistence_or_early_peak", report["readiness"]["nonclaim_codes"])
+            self.assertTrue(any("Organismal-function empirical intake" in item for item in report["limitations"]))
+            self.assertNotIn(str(Path(directory).resolve()), json.dumps(source))
+
+    def test_organismal_exact_ids_gaps_and_requirement_kind_restrictions(self):
+        with tempfile.TemporaryDirectory() as directory:
+            requirements = [{
+                "domain": ORGANISMAL_DOMAINS[0],
+                "endpoint_ids": ["TEST-ep-neuromuscular", "missing-endpoint"],
+                "unit_ids": ["TEST-U-T-A", "missing-unit"],
+                "assay_ids": ["TEST-assay-neuromuscular_function", "missing-assay"],
+            }]
+            request = self.write_request(directory, [("organismal-a", self.complete_raw, SCOPE)], [research(requirements)])
+            coverage = compose_safety_evidence_ledger(request)["coverage"][0]
+            self.assertEqual(coverage["status"], "blocked_missing")
+            self.assertEqual(coverage["missing_endpoint_ids"], ["missing-endpoint"])
+            self.assertEqual(coverage["missing_unit_ids"], ["missing-unit"])
+            self.assertEqual(coverage["missing_assay_ids"], ["missing-assay"])
+            self.assertEqual(
+                coverage["gap_ids"],
+                ["assay_id:missing-assay", "endpoint_id:missing-endpoint", "unit_id:missing-unit"],
+            )
+            self.assertIn("requested_identifier_gap", coverage["blocking_codes"])
+        with tempfile.TemporaryDirectory() as directory:
+            requirements = [{
+                "domain": ORGANISMAL_DOMAINS[5],
+                "outcome_ids": ["TEST-outcome-mortality", "missing-outcome"],
+                "organ_ids": ["TEST-organ-liver", "missing-organ"],
+            }]
+            request = self.write_request(directory, [("organismal-a", self.complete_raw, SCOPE)], [research(requirements)])
+            coverage = compose_safety_evidence_ledger(request)["coverage"][0]
+            self.assertEqual(coverage["status"], "blocked_missing")
+            self.assertEqual(coverage["missing_outcome_ids"], ["missing-outcome"])
+            self.assertEqual(coverage["missing_organ_ids"], ["missing-organ"])
+            self.assertEqual(coverage["gap_ids"], ["organ_id:missing-organ", "outcome_id:missing-outcome"])
+        with tempfile.TemporaryDirectory() as directory:
+            requirements = [{
+                "domain": ORGANISMAL_DOMAINS[6],
+                "endpoint_ids": ["TEST-ep-neuromuscular"],
+                "unit_ids": ["TEST-U-C-A"],
+                "assay_ids": ["TEST-assay-neuromuscular_function"],
+            }]
+            request = self.write_request(directory, [("organismal-a", self.complete_raw, SCOPE)], [research(requirements)])
+            self.assertEqual(compose_safety_evidence_ledger(request)["coverage"][0]["status"], "satisfied_measured_complete")
+        for requirement in (
+            {"domain": "clonal_dynamics.model_output", "endpoint_ids": ["TEST-ep-neuromuscular"]},
+            {"domain": ORGANISMAL_DOMAINS[0], "feature_ids": ["TEST-feature"]},
+            {"domain": "clonal_dynamics.model_output", "organ_ids": ["TEST-organ-liver"]},
+        ):
+            with tempfile.TemporaryDirectory() as directory:
+                request = self.write_request(directory, [("organismal-a", self.complete_raw, SCOPE)], [research([requirement])])
+                with self.subTest(requirement=requirement), self.assertRaises(ValueError):
+                    compose_safety_evidence_ledger(request)
+        with tempfile.TemporaryDirectory() as directory:
+            requirement = {"domain": ORGANISMAL_DOMAINS[0], "endpoint_ids": ["TEST-ep-neuromuscular", "TEST-ep-neuromuscular"]}
+            request = self.write_request(directory, [("organismal-a", self.complete_raw, SCOPE)], [research([requirement])])
+            with self.assertRaises(ValueError):
+                compose_safety_evidence_ledger(request)
+
+    def test_organismal_native_forgery_scope_status_and_pin_handling(self):
+        for mutation in (
+            lambda doc: doc["evidence_gates"][ORGANISMAL_DOMAINS[0]].update(gate_passed_for_research_evidence=False),
+            lambda doc: doc["evidence_gates"][ORGANISMAL_DOMAINS[0]].update(evidence_status="synthetic_only"),
+            lambda doc: doc["domain_summaries"][ORGANISMAL_DOMAINS[0]].update(independent_unit_count=999),
+            lambda doc: doc["readiness"].update(clinical_ready=True),
+            lambda doc: doc["observations"][0].update(direct_empirical=False),
+            lambda doc: doc["evidence_ledger"]["adverse_outcomes"]["units"][0].update(terminal_disposition="excluded"),
+        ):
+            document = copy.deepcopy(self.complete_document)
+            mutation(document)
+            raw = encode_organismal_function_empirical(document)
+            with tempfile.TemporaryDirectory() as directory:
+                request = self.write_request(directory, [("organismal-forged", raw, SCOPE)], [research([{"domain": ORGANISMAL_DOMAINS[0]}])])
+                with self.subTest(mutation=mutation), self.assertRaisesRegex(ValueError, "native identities|inconsistent"):
+                    compose_safety_evidence_ledger(request)
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("organismal-a", self.complete_raw, "different-scope")],
+                [research([{"domain": ORGANISMAL_DOMAINS[0]}], scope="different-scope")],
+            )
+            with self.assertRaisesRegex(ValueError, "scope_id does not match"):
+                compose_safety_evidence_ledger(request)
+        with tempfile.TemporaryDirectory() as directory:
+            raw = self.complete_raw + b"\n"
+            request = self.write_request(directory, [("organismal-pin", raw, SCOPE)], [research([{"domain": ORGANISMAL_DOMAINS[0]}])])
+            request_document = json.loads(request.read_text())
+            request_document["reports"][0]["bytes"] = len(self.complete_raw)
+            request_document["reports"][0]["sha256"] = hashlib.sha256(self.complete_raw).hexdigest()
+            request.write_bytes(encoded(request_document))
+            with self.assertRaises(ValueError):
+                compose_safety_evidence_ledger(request)
+        document = {**self.organismal_helpers["measured_document"](), "scope_id": SCOPE}
+        target = next(item for item in document["observations"] if item["domain"] == ORGANISMAL_DOMAINS[0])
+        target["provenance"] = self.organismal_helpers["provenance"]("synthetic")
+        synthetic_raw = encode_organismal_function_empirical(assess_organismal_function_empirical_input(document))
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("organismal-mixed", synthetic_raw, SCOPE)],
+                [research([{"domain": ORGANISMAL_DOMAINS[0], "endpoint_ids": ["TEST-ep-neuromuscular"]}])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            coverage = report["coverage"][0]
+            self.assertEqual(coverage["status"], "blocked_synthetic")
+            self.assertIn("native_identifier_synthetic", coverage["blocking_codes"])
+            self.assertNotEqual(report["claims"][0]["status"], "eligible_for_scoped_human_review")
+        document = {**self.organismal_helpers["measured_document"](), "scope_id": SCOPE}
+        document["evidence_ledger"]["neuromuscular_function"]["status"] = "insufficient"
+        insufficient_raw = encode_organismal_function_empirical(assess_organismal_function_empirical_input(document))
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("organismal-complete", self.complete_raw, SCOPE), ("organismal-insufficient", insufficient_raw, SCOPE)],
+                [research([{"domain": ORGANISMAL_DOMAINS[0]}])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            self.assertEqual(report["conflicts"][0]["kind"], "unresolved_evidence_status_conflict")
+            self.assertEqual(report["coverage"][0]["status"], "blocked_contradictory")
+            self.assertEqual(report["claims"][0]["status"], "blocked_contradictory")
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("organismal-a", self.complete_raw, SCOPE), ("organismal-b", self.complete_raw, SCOPE)],
+                [research([{"domain": ORGANISMAL_DOMAINS[0]}])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            self.assertEqual(report["coverage"][0]["status"], "blocked_ambiguous")
+            self.assertEqual(report["conflicts"][0]["kind"], "ambiguous_duplicate_source_coverage")
+
+    def test_organismal_request_resource_cap_cross_schema_and_cli_fuzz(self):
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("organismal-a", self.complete_raw, SCOPE)],
+                [research([{"domain": ORGANISMAL_DOMAINS[0], "endpoint_ids": ["one", "two"]}])],
+            )
+            with mock.patch.object(ledger_module, "MAX_IDS_PER_KIND", 1), self.assertRaisesRegex(ValueError, "exceeds 1 entries"):
+                compose_safety_evidence_ledger(request)
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("organismal-a", self.complete_raw, SCOPE), ("clonal-a", (EXAMPLE_DIR / "clonal.json").read_bytes(), SCOPE)],
+                [research([{"domain": ORGANISMAL_DOMAINS[0]}, {"domain": "clonal_dynamics.model_output"}])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            codes = set(report["compatibilities"][0]["incompatibility_codes"])
+            self.assertIn("organismal_functional_endpoints_not_surrogates_or_cross_model_outputs", codes)
+            self.assertIn("declared_effect_threshold_not_clinical_efficacy", codes)
+            self.assertFalse(report["compatibilities"][0]["numerical_pooling_authorized"])
+            self.assertFalse(report["compatibilities"][0]["parameter_transfer_authorized"])
+            self.assertEqual(len({item["compatibility_id"] for item in report["compatibilities"]}), len(report["compatibilities"]))
+        forged = copy.deepcopy(self.complete_document)
+        forged["observations"][0]["endpoint_id"] = []
+        raw = encode_organismal_function_empirical(forged)
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(directory, [("organismal-fuzz", raw, SCOPE)], [research([{"domain": ORGANISMAL_DOMAINS[0]}])])
+            with self.assertRaises(ValueError):
+                compose_safety_evidence_ledger(request)
+            target = Path(directory) / "absent" / "ledger.json"
+            with redirect_stdout(io.StringIO()) as stdout, redirect_stderr(io.StringIO()) as stderr, self.assertRaises(SystemExit) as caught:
+                main(["compose-safety-evidence-ledger", "--request", str(request), "--out", str(target)])
+            self.assertEqual(caught.exception.code, 2)
+            self.assertEqual(stdout.getvalue(), "")
+            self.assertNotIn("Traceback", stderr.getvalue())
+            self.assertFalse(target.exists())
+
+    def test_organismal_review_findings_fail_closed_through_ledger(self):
+        helpers = self.organismal_helpers
+
+        def raw_for(document):
+            document = copy.deepcopy(document)
+            document["scope_id"] = SCOPE
+            return encode_organismal_function_empirical(assess_organismal_function_empirical_input(document))
+
+        proxy_document = helpers["measured_document"]()
+        proxy_endpoint = next(item for item in proxy_document["endpoints"] if item["domain"] == ORGANISMAL_DOMAINS[0])
+        proxy_endpoint["role"] = "muscle_mass"
+        paired_report = helpers["paired_document"]("terminal")
+        terminal_document = helpers["measured_document"]()
+        terminal_row = next(
+            item for item in terminal_document["evidence_ledger"]["neuromuscular_function"]["units"]
+            if item["unit_id"] == "TEST-U-T-A" and item["arm_id"] == "TEST-arm-treated"
+        )
+        terminal_row["attrited"] = True
+        mortality_document = helpers["measured_document"]()
+        mortality_row = mortality_document["evidence_ledger"]["adverse_outcomes"]["units"][0]
+        mortality_row.update(surviving=False, early_death=True, excluded=False, terminal_disposition="early_death")
+        cases = (
+            ("proxy-durability", proxy_document, {"domain": ORGANISMAL_DOMAINS[6], "endpoint_ids": ["TEST-ep-neuromuscular"]}),
+            ("paired-adverse", paired_report, {"domain": ORGANISMAL_DOMAINS[5]}),
+            ("terminal-nonbaseline", terminal_document, {"domain": ORGANISMAL_DOMAINS[0]}),
+            ("mortality-contradiction", mortality_document, {"domain": ORGANISMAL_DOMAINS[5]}),
+        )
+        for name, document, requirement in cases:
+            with self.subTest(case=name), tempfile.TemporaryDirectory() as directory:
+                raw = raw_for(document)
+                request = self.write_request(directory, [(f"organismal-{name}", raw, SCOPE)], [research([requirement])])
+                report = compose_safety_evidence_ledger(request)
+                coverage = report["coverage"][0]
+                self.assertEqual(coverage["status"], "blocked_insufficient")
+                self.assertIn("native_insufficient", coverage["blocking_codes"])
+                self.assertEqual(report["claims"][0]["status"], "blocked_insufficient")
+                self.assertFalse(report["claims"][0]["claim_supported"])
+
+    def test_organismal_review_findings_6_to_9_fail_closed_through_ledger(self):
+        helpers = self.organismal_helpers
+
+        def raw_for(document):
+            document = copy.deepcopy(document)
+            document["scope_id"] = SCOPE
+            return encode_organismal_function_empirical(assess_organismal_function_empirical_input(document))
+
+        hazard_only = helpers["measured_document"]()
+        comparator = next(item for item in hazard_only["arms"] if item["arm_id"] == "TEST-arm-comparator")
+        comparator.update(comparator_kind="hazard_control", control_class="positive_hazard_reference")
+        missing_organ = helpers["measured_document"]()
+        organ = next(item for item in missing_organ["pathology_organs"] if item["organ_kind"] == "kidney")
+        missing_organ["pathology_organs"] = [
+            item for item in missing_organ["pathology_organs"] if item["organ_kind"] != "kidney"
+        ]
+        for row in missing_organ["evidence_ledger"]["adverse_outcomes"]["units"]:
+            row["pathology"]["organ_assessments"] = [
+                item for item in row["pathology"]["organ_assessments"] if item["organ_id"] != organ["organ_id"]
+            ]
+        horizon_mismatch = helpers["measured_document"]()
+        horizon_mismatch["evidence_ledger"]["neuromuscular_function"]["follow_up_duration_time_units"] = 16
+        unknown_metadata = helpers["measured_document"]()
+        next(item for item in unknown_metadata["independent_units"] if item["unit_id"] == "TEST-U-T-A")["sex"] = "unknown"
+        margin_insufficient = helpers["measured_document"]()
+        margin_insufficient["intervention_metadata"]["post_induction_follow_up"]["minimum_time_units"] = 11
+        missing_control_arm = helpers["measured_document"]()
+        missing_control_arm["evidence_ledger"]["post_withdrawal_durability"]["control_applicability"]["vehicle"]["applicable"] = True
+        cases = (
+            ("hazard-only-comparator", hazard_only, {"domain": ORGANISMAL_DOMAINS[6]}, "blocked_insufficient"),
+            ("missing-pathology-organ-kind", missing_organ, {"domain": ORGANISMAL_DOMAINS[5], "organ_ids": ["TEST-organ-liver"]}, "blocked_insufficient"),
+            ("horizon-followup-mismatch", horizon_mismatch, {"domain": ORGANISMAL_DOMAINS[0]}, "blocked_insufficient"),
+            ("unknown-cohort-metadata", unknown_metadata, {"domain": ORGANISMAL_DOMAINS[0]}, "blocked_insufficient"),
+            ("intervention-margin-insufficient", margin_insufficient, {"domain": ORGANISMAL_DOMAINS[0]}, "blocked_insufficient"),
+            ("durability-control-missing-arm", missing_control_arm, {"domain": ORGANISMAL_DOMAINS[6]}, "blocked_insufficient"),
+        )
+        for name, document, requirement, expected_status in cases:
+            with self.subTest(case=name), tempfile.TemporaryDirectory() as directory:
+                raw = raw_for(document)
+                request = self.write_request(directory, [(f"organismal-{name}", raw, SCOPE)], [research([requirement])])
+                report = compose_safety_evidence_ledger(request)
+                coverage = report["coverage"][0]
+                self.assertEqual(coverage["status"], expected_status)
+                self.assertIn("native_insufficient", coverage["blocking_codes"])
+                self.assertEqual(report["claims"][0]["status"], expected_status)
+                self.assertFalse(report["claims"][0]["claim_supported"])
+
+    def test_organismal_closure_review_matched_strata_class_controls_and_optional_outcomes(self):
+        helpers = self.organismal_helpers
+
+        def raw_for(document):
+            document = copy.deepcopy(document)
+            document["scope_id"] = SCOPE
+            return encode_organismal_function_empirical(assess_organismal_function_empirical_input(document))
+
+        strata_cases = (
+            (
+                "sex-mismatch",
+                ORGANISMAL_DOMAINS[0],
+                lambda doc: next(u for u in doc["independent_units"] if u["unit_id"] == "TEST-U-C-A").update(sex="male"),
+            ),
+            (
+                "strain-mismatch",
+                ORGANISMAL_DOMAINS[6],
+                lambda doc: next(u for u in doc["independent_units"] if u["unit_id"] == "TEST-U-C-A").update(strain_id="TEST-strain-2"),
+            ),
+            (
+                "model-mismatch",
+                ORGANISMAL_DOMAINS[5],
+                lambda doc: next(u for u in doc["independent_units"] if u["unit_id"] == "TEST-U-C-A").update(model_class="progeroid"),
+            ),
+            (
+                "age-mismatch",
+                ORGANISMAL_DOMAINS[6],
+                lambda doc: next(u for u in doc["independent_units"] if u["unit_id"] == "TEST-U-C-A").update(
+                    model_class="progeroid", age_cohort_class="progeroid_aged"
+                ),
+            ),
+            (
+                "missing-comparator-stratum",
+                ORGANISMAL_DOMAINS[5],
+                lambda doc: next(u for u in doc["independent_units"] if u["unit_id"] == "TEST-U-T-A").update(sex="male"),
+            ),
+        )
+        for name, domain, mutate in strata_cases:
+            document = helpers["measured_document"]()
+            mutate(document)
+            with self.subTest(case=name), tempfile.TemporaryDirectory() as directory:
+                request = self.write_request(
+                    directory,
+                    [(f"organismal-{name}", raw_for(document), SCOPE)],
+                    [research([{"domain": domain}])],
+                )
+                report = compose_safety_evidence_ledger(request)
+                coverage = report["coverage"][0]
+                self.assertEqual(coverage["status"], "blocked_insufficient")
+                self.assertIn("native_insufficient", coverage["blocking_codes"])
+                self.assertEqual(report["claims"][0]["status"], "blocked_insufficient")
+                self.assertFalse(report["claims"][0]["claim_supported"])
+
+        with tempfile.TemporaryDirectory() as directory:
+            raw = raw_for(helpers["matched_two_stratum_document"]())
+            request = self.write_request(
+                directory,
+                [("organismal-matched-strata", raw, SCOPE)],
+                [research([{"domain": ORGANISMAL_DOMAINS[5], "outcome_ids": ["TEST-outcome-malignancy"]}])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            self.assertEqual(report["coverage"][0]["status"], "satisfied_measured_complete")
+            self.assertEqual(report["claims"][0]["status"], "eligible_for_scoped_human_review")
+
+        intervention_cases = (
+            (
+                "genetic-false-flags",
+                ORGANISMAL_DOMAINS[6],
+                lambda doc: doc["intervention_metadata"].update(intervention_class="genetic_reprogramming"),
+            ),
+            (
+                "pharmacological-all-controls-false",
+                ORGANISMAL_DOMAINS[0],
+                lambda doc: doc["intervention_metadata"].update(intervention_class="pharmacological"),
+            ),
+            (
+                "cell-delivery-vector-contradiction",
+                ORGANISMAL_DOMAINS[6],
+                lambda doc: doc["intervention_metadata"].update(
+                    intervention_class="cell_delivery", delivery_vector_used=True
+                ),
+            ),
+            (
+                "induction-outside-exposure",
+                ORGANISMAL_DOMAINS[0],
+                lambda doc: doc["intervention_metadata"]["induction_window"].update(start_time_units=9, end_time_units=14),
+            ),
+        )
+        for name, domain, mutate in intervention_cases:
+            document = helpers["measured_document"]()
+            mutate(document)
+            with self.subTest(case=name), tempfile.TemporaryDirectory() as directory:
+                request = self.write_request(
+                    directory,
+                    [(f"organismal-{name}", raw_for(document), SCOPE)],
+                    [research([{"domain": domain}])],
+                )
+                report = compose_safety_evidence_ledger(request)
+                coverage = report["coverage"][0]
+                self.assertEqual(coverage["status"], "blocked_insufficient")
+                self.assertIn("native_insufficient", coverage["blocking_codes"])
+                self.assertFalse(report["claims"][0]["claim_supported"])
+
+        optional_tumor = helpers["measured_document"]()
+        optional_tumor["evidence_ledger"]["adverse_outcomes"]["required_outcome_ids"] = [
+            outcome_id for outcome_id in optional_tumor["evidence_ledger"]["adverse_outcomes"]["required_outcome_ids"]
+            if outcome_id != "TEST-outcome-tumor"
+        ]
+        optional_raw = raw_for(optional_tumor)
+        reordered_raw = raw_for(helpers["recursive_reorder"](optional_tumor))
+        self.assertEqual(optional_raw, reordered_raw)
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("organismal-optional-tumor", optional_raw, SCOPE)],
+                [research([{"domain": ORGANISMAL_DOMAINS[5], "outcome_ids": ["TEST-outcome-tumor"]}])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            coverage = report["coverage"][0]
+            self.assertEqual(coverage["status"], "satisfied_measured_complete")
+            self.assertEqual(coverage["missing_outcome_ids"], [])
+            self.assertEqual(report["claims"][0]["status"], "eligible_for_scoped_human_review")
+            source = report["sources"][0]
+            self.assertIn("TEST-outcome-tumor", source["native_identifier_inventory"]["outcome_ids"])
+            adverse_domain = next(
+                item for item in source["native_domains"] if item["domain"] == ORGANISMAL_DOMAINS[5]
+            )
+            tumor_statuses = [
+                item for item in adverse_domain["native_identifier_statuses"]
+                if item["id_kind"] == "outcome_id" and item["id"] == "TEST-outcome-tumor"
+            ]
+            self.assertEqual({item["status"] for item in tumor_statuses}, {"measured_declared"})
+            reconciliation = adverse_domain["native_evidence_snapshot"]["native_outcome_reconciliation"]
+            tumor_reconciliation = next(item for item in reconciliation if item["outcome_id"] == "TEST-outcome-tumor")
+            self.assertEqual(tumor_reconciliation["applicable_nonexcluded_rows"], 6)
+            self.assertEqual(tumor_reconciliation["measured_absent"], 6)
+            self.assertEqual(tumor_reconciliation["measured_present"], 0)
+            self.assertEqual(tumor_reconciliation["unknown"], 0)
+            self.assertEqual(tumor_reconciliation["missing"], 0)
+            self.assertEqual(len(tumor_reconciliation["strata"]), 1)
+            self.assertEqual(tumor_reconciliation["strata"][0]["applicable_nonexcluded_rows"], 6)
+            original_report = encode_safety_evidence_ledger(report)
+            reordered_request = helpers["recursive_reorder"](json.loads(request.read_text()))
+            reordered_request_path = Path(directory) / "reordered-request.json"
+            reordered_request_path.write_bytes(encoded(reordered_request))
+            self.assertEqual(
+                encode_safety_evidence_ledger(compose_safety_evidence_ledger(reordered_request_path)),
+                original_report,
+            )
+            optional_output = Path(directory) / "optional-ledger.json"
+            with redirect_stdout(io.StringIO()) as stdout:
+                self.assertEqual(
+                    main(["compose-safety-evidence-ledger", "--request", str(request), "--out", str(optional_output)]),
+                    0,
+                )
+            self.assertEqual(optional_output.read_bytes(), original_report)
+            self.assertEqual(stdout.getvalue().encode("utf-8"), original_report)
+            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                main(["compose-safety-evidence-ledger", "--request", str(request), "--out", str(optional_output)])
+            self.assertEqual(optional_output.read_bytes(), original_report)
+
+        omitted_tumor = copy.deepcopy(optional_tumor)
+        omitted_row = omitted_tumor["evidence_ledger"]["adverse_outcomes"]["units"][0]
+        omitted_row["outcomes"] = [
+            item for item in omitted_row["outcomes"] if item["outcome_id"] != "TEST-outcome-tumor"
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("organismal-omitted-tumor", raw_for(omitted_tumor), SCOPE)],
+                [research([{"domain": ORGANISMAL_DOMAINS[5], "outcome_ids": ["TEST-outcome-tumor"]}])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            coverage = report["coverage"][0]
+            self.assertEqual(coverage["status"], "blocked_missing")
+            self.assertIn("native_identifier_not_assessed", coverage["blocking_codes"])
+            self.assertFalse(report["claims"][0]["claim_supported"])
+            source = report["sources"][0]
+            adverse_domain = next(item for item in source["native_domains"] if item["domain"] == ORGANISMAL_DOMAINS[5])
+            tumor_reconciliation = next(
+                item for item in adverse_domain["native_evidence_snapshot"]["native_outcome_reconciliation"]
+                if item["outcome_id"] == "TEST-outcome-tumor"
+            )
+            self.assertEqual(tumor_reconciliation["applicable_nonexcluded_rows"], 6)
+            self.assertEqual(tumor_reconciliation["measured_absent"], 5)
+            self.assertEqual(tumor_reconciliation["missing"], 1)
+            self.assertEqual(tumor_reconciliation["unknown"], 0)
+            self.assertEqual(tumor_reconciliation["measured_present"], 0)
+            omitted_statuses = {
+                item["status"] for item in adverse_domain["native_identifier_statuses"]
+                if item["id_kind"] == "outcome_id" and item["id"] == "TEST-outcome-tumor"
+            }
+            self.assertEqual(omitted_statuses, {"measured_declared", "missing"})
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("organismal-absent-outcome", optional_raw, SCOPE)],
+                [research([{"domain": ORGANISMAL_DOMAINS[5], "outcome_ids": ["TEST-outcome-absent"]}])],
+            )
+            coverage = compose_safety_evidence_ledger(request)["coverage"][0]
+            self.assertEqual(coverage["status"], "blocked_missing")
+            self.assertEqual(coverage["missing_outcome_ids"], ["TEST-outcome-absent"])
+
+        unknown_tumor = helpers["measured_document"]()
+        unknown_tumor["evidence_ledger"]["adverse_outcomes"]["required_outcome_ids"] = [
+            outcome_id for outcome_id in unknown_tumor["evidence_ledger"]["adverse_outcomes"]["required_outcome_ids"]
+            if outcome_id != "TEST-outcome-tumor"
+        ]
+        row = unknown_tumor["evidence_ledger"]["adverse_outcomes"]["units"][0]
+        next(item for item in row["outcomes"] if item["outcome_id"] == "TEST-outcome-tumor")["present"] = None
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("organismal-unknown-tumor", raw_for(unknown_tumor), SCOPE)],
+                [research([{"domain": ORGANISMAL_DOMAINS[5], "outcome_ids": ["TEST-outcome-tumor"]}])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            coverage = report["coverage"][0]
+            self.assertEqual(coverage["status"], "blocked_insufficient")
+            self.assertIn("native_identifier_insufficient", coverage["blocking_codes"])
+            self.assertFalse(report["claims"][0]["claim_supported"])
+
+        unmeasured_tumor = helpers["measured_document"]()
+        unmeasured_tumor["evidence_ledger"]["adverse_outcomes"]["required_outcome_ids"] = [
+            outcome_id for outcome_id in unmeasured_tumor["evidence_ledger"]["adverse_outcomes"]["required_outcome_ids"]
+            if outcome_id != "TEST-outcome-tumor"
+        ]
+        for adverse_row in unmeasured_tumor["evidence_ledger"]["adverse_outcomes"]["units"]:
+            adverse_row["outcomes"] = [
+                item for item in adverse_row["outcomes"] if item["outcome_id"] != "TEST-outcome-tumor"
+            ]
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("organismal-unmeasured-tumor", raw_for(unmeasured_tumor), SCOPE)],
+                [research([{"domain": ORGANISMAL_DOMAINS[5], "outcome_ids": ["TEST-outcome-tumor"]}])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            coverage = report["coverage"][0]
+            self.assertEqual(coverage["status"], "blocked_missing")
+            self.assertEqual(coverage["missing_outcome_ids"], [])
+            source = report["sources"][0]
+            adverse_domain = next(item for item in source["native_domains"] if item["domain"] == ORGANISMAL_DOMAINS[5])
+            tumor_reconciliation = next(
+                item for item in adverse_domain["native_evidence_snapshot"]["native_outcome_reconciliation"]
+                if item["outcome_id"] == "TEST-outcome-tumor"
+            )
+            self.assertEqual(tumor_reconciliation["applicable_nonexcluded_rows"], 6)
+            self.assertEqual(tumor_reconciliation["missing"], 6)
+            self.assertEqual(tumor_reconciliation["measured_absent"], 0)
+
+    def test_organismal_closure_per_stratum_completers_fail_closed_through_ledger(self):
+        helpers = self.organismal_helpers
+
+        def raw_for(document):
+            document = copy.deepcopy(document)
+            document["scope_id"] = SCOPE
+            return encode_organismal_function_empirical(assess_organismal_function_empirical_input(document))
+
+        with tempfile.TemporaryDirectory() as directory:
+            raw = raw_for(helpers["matched_two_stratum_document"]())
+            request = self.write_request(
+                directory,
+                [("organismal-matched-completers", raw, SCOPE)],
+                [research([{"domain": domain} for domain in (ORGANISMAL_DOMAINS[0], ORGANISMAL_DOMAINS[6], ORGANISMAL_DOMAINS[5])])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            self.assertTrue(all(item["status"] == "satisfied_measured_complete" for item in report["coverage"]))
+            self.assertEqual(report["claims"][0]["status"], "eligible_for_scoped_human_review")
+        for name, attrited_units in (
+            ("zero-male-completers", ["TEST-U-T-C", "TEST-U-T-D", "TEST-U-C-C", "TEST-U-C-D"]),
+            ("one-male-completer", ["TEST-U-T-D", "TEST-U-C-D"]),
+        ):
+            document = helpers["attrite_units"](helpers["matched_two_stratum_document"](), attrited_units)
+            with self.subTest(case=name), tempfile.TemporaryDirectory() as directory:
+                request = self.write_request(
+                    directory,
+                    [(f"organismal-{name}", raw_for(document), SCOPE)],
+                    [research([{"domain": domain} for domain in (ORGANISMAL_DOMAINS[0], ORGANISMAL_DOMAINS[6], ORGANISMAL_DOMAINS[5])])],
+                )
+                report = compose_safety_evidence_ledger(request)
+                coverages = {item["requirement"]["domain"]: item for item in report["coverage"]}
+                self.assertEqual(coverages[ORGANISMAL_DOMAINS[0]]["status"], "blocked_insufficient")
+                self.assertEqual(coverages[ORGANISMAL_DOMAINS[6]]["status"], "blocked_insufficient")
+                self.assertEqual(coverages[ORGANISMAL_DOMAINS[5]]["status"], "satisfied_measured_complete")
+                self.assertEqual(report["claims"][0]["status"], "blocked_insufficient")
+                self.assertFalse(report["claims"][0]["claim_supported"])
+                source = report["sources"][0]
+                neuro_domain = next(item for item in source["native_domains"] if item["domain"] == ORGANISMAL_DOMAINS[0])
+                durability_domain = next(item for item in source["native_domains"] if item["domain"] == ORGANISMAL_DOMAINS[6])
+                male_neuro = next(
+                    item for item in neuro_domain["native_evidence_snapshot"]["summary"]["cohort_stratification"]["strata"]
+                    if item["sex"] == "male"
+                )
+                male_durability = next(
+                    item for item in durability_domain["native_evidence_snapshot"]["summary"]["cohort_stratification"]["strata"]
+                    if item["sex"] == "male"
+                )
+                expected = 0 if name == "zero-male-completers" else 1
+                for arm in male_neuro["arm_denominators"]:
+                    if arm["arm_id"] in ("TEST-arm-treated", "TEST-arm-comparator"):
+                        self.assertEqual(arm["final_completer_denominator"], expected)
+                for arm in male_durability["arm_denominators"]:
+                    if arm["arm_id"] in ("TEST-arm-treated", "TEST-arm-comparator"):
+                        self.assertEqual(arm["final_completer_denominator"], expected)
+
+    def test_committed_organismal_ledger_example_replay_no_clobber_and_prior_preservation(self):
+        request_path = EXAMPLE_DIR / "request_organismal_function.json"
+        native_path = EXAMPLE_DIR / "organismal_function_empirical.json"
+        request_document = json.loads(request_path.read_text())
+        self.assertIn("SYNTHETIC", request_document["ledger_id"])
+        self.assertEqual(request_document["reports"][0]["path"], "organismal_function_empirical.json")
+        native_raw = native_path.read_bytes()
+        self.assertEqual(request_document["reports"][0]["bytes"], len(native_raw))
+        self.assertEqual(request_document["reports"][0]["sha256"], hashlib.sha256(native_raw).hexdigest())
+        self.assertEqual(hashlib.sha256(native_raw).hexdigest(), "619adaec0c36aa7063137aabc29d814be0073af075c13ea3420dd1770e572184")
+        self.assertEqual(hashlib.sha256(request_path.read_bytes()).hexdigest(), "538f84287c4cbe1bf4310aed0cb9c57b749ad4f11e557106c1727a644c0670f9")
+        self.assertEqual(native_raw, self.synthetic_raw)
+        self.assertEqual(
+            {item["domain"] for claim in request_document["claims"] for item in claim["requirements"]},
+            set(ORGANISMAL_DOMAINS),
+        )
+        original_request = (EXAMPLE_DIR / "request.json").read_bytes()
+        original_chromatin_request = (EXAMPLE_DIR / "request_chromatin_multiomic.json").read_bytes()
+        prior_sources = sorted(EXAMPLE_DIR.glob("*.json"))
+        prior_hashes = {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in prior_sources}
+        with tempfile.TemporaryDirectory() as directory:
+            outputs = []
+            for name in ("first.json", "second.json"):
+                target = Path(directory) / name
+                with redirect_stdout(io.StringIO()) as stdout:
+                    result = main(["compose-safety-evidence-ledger", "--request", str(request_path), "--out", str(target)])
+                self.assertEqual(result, 0)
+                self.assertEqual(target.read_bytes(), stdout.getvalue().encode("utf-8"))
+                outputs.append(target.read_bytes())
+            self.assertEqual(outputs[0], outputs[1])
+            self.assertEqual(hashlib.sha256(outputs[0]).hexdigest(), "418cc80b58e6a38a8cc6b5feec22b995b8eaae2d9e83e7d7c76f21c23c00c71c")
+            report = json.loads(outputs[0])
+            claims = {claim["claim_kind"]: claim for claim in report["claims"]}
+            self.assertEqual(claims["research_evidence_completeness"]["status"], "blocked_synthetic")
+            self.assertFalse(claims["research_evidence_completeness"]["claim_supported"])
+            self.assertEqual(claims["biological_or_clinical"]["status"], "blocked_biological_or_clinical_nonclaim")
+            self.assertFalse(report["readiness"]["clinical_ready"])
+            self.assertTrue(report["composition"]["empirical_assessments_recomputed_for_native_validation"])
+            self.assertFalse(report["composition"]["public_assessment_entrypoints_invoked"])
+            self.assertEqual(report["sources"][0]["dataset_provenance"]["record_kind"], "synthetic")
+            original = (Path(directory) / "first.json").read_bytes()
+            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                main(["compose-safety-evidence-ledger", "--request", str(request_path), "--out", str(Path(directory) / "first.json")])
+            self.assertEqual((Path(directory) / "first.json").read_bytes(), original)
+        self.assertEqual((EXAMPLE_DIR / "request.json").read_bytes(), original_request)
+        self.assertEqual((EXAMPLE_DIR / "request_chromatin_multiomic.json").read_bytes(), original_chromatin_request)
+        for request_name in ("request.json", "request_chromatin_multiomic.json", "request_organismal_function.json"):
+            existing = json.loads((EXAMPLE_DIR / request_name).read_text())
+            for entry in existing["reports"]:
+                raw = (EXAMPLE_DIR / entry["path"]).read_bytes()
+                self.assertEqual(entry["bytes"], len(raw))
+                self.assertEqual(entry["sha256"], hashlib.sha256(raw).hexdigest())
+        prior_jsons = sorted(EXAMPLE_DIR.glob("*.json"))
+        self.assertEqual(prior_hashes["request.json"], hashlib.sha256(original_request).hexdigest())
+        for path in prior_jsons:
+            if path.name in ("request_organismal_function.json", "organismal_function_empirical.json"):
+                self.assertTrue(path.is_file())
+            else:
+                self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), prior_hashes[path.name])
+        existing_request = compose_safety_evidence_ledger(EXAMPLE_DIR / "request.json")
+        self.assertEqual(
+            hashlib.sha256(encode_safety_evidence_ledger(existing_request)).hexdigest(),
+            "ee91631f935e47c2722877b3bdfe7467bc09ecea72c13449d78aa2d02de358ac",
+        )
+        existing_chromatin = compose_safety_evidence_ledger(EXAMPLE_DIR / "request_chromatin_multiomic.json")
+        self.assertEqual(
+            hashlib.sha256(encode_safety_evidence_ledger(existing_chromatin)).hexdigest(),
+            "69ed6d5f8eb50e6d0641c3f4f6d567fcb983a98d7eace7597c4796166f26b162",
+        )
 
 
 if __name__ == "__main__":
