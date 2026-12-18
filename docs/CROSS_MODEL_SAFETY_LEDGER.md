@@ -273,6 +273,14 @@ non-selected requested IDs are inventoried with per-occurrence native status,
 `coverage_eligible`, `coverage_status`, and ineligibility codes, but do not
 satisfy measured coverage; QC-only coverage is reported as `not_assessed`/
 `insufficient`, and eligibility blocks are not fabricated missing-ID gaps.
+Endpoint coverage eligibility is observation-derived: an endpoint occurrence
+requires an eligible endpoint role and required endpoint, selected arm, selected
+unit, eligible assay/QC, and measured native status; unselected-only or
+otherwise ineligible endpoint occurrences remain inventoried with
+`native_empirical_status` but emit `endpoint_arm_not_gate_selected`,
+`endpoint_unit_not_gate_selected`, `endpoint_assay_not_gate_eligible`, and/or
+`endpoint_observation_not_measured` as applicable and cannot satisfy measured
+coverage.
 Region eligibility is occurrence-derived from a direct D3 spatial/clone role,
 required endpoint, selected arm, measured status, eligible assay/QC, and
 gate-required measurement kind; proxy/`other_measurement`, non-spatial, and
@@ -697,10 +705,14 @@ Decimal washout comparisons with exact integer preservation and the
 nonintegral completions. The delayed 45-test audit triage identified four
 open/current coverage findings (clone already closed), all independently
 closure-verified with no regression: matched D4 compartment coverage, D7
-D2/D3 bounds, ledger region eligibility, and ledger unit eligibility. Focused
+D2/D3 bounds, ledger region eligibility, and ledger unit eligibility. The
+follow-up endpoint-coverage audit confirmed the region item already closed,
+reproduced the endpoint coverage issue, and independently focused-closure
+verified endpoint coverage closed with no regression (selected arm/unit,
+eligible assay/QC, and measured observation now required). Focused
 verification in the current workspace reports **51 native pigmentation tests**
-and **73 ledger tests** passing, full repository discovery passing **880
-tests**, and `python3 -B scripts/verify_hub.py` passing **880 tests** while
+and **74 ledger tests** passing, full repository discovery passing **881
+tests**, and `python3 -B scripts/verify_hub.py` passing **881 tests** while
 verifying **20 receipts**, **13 modalities**, **2 vectors**, and
 `web_bundle_status: ok`. Focused Ruff and
 `py_compile` are clean,
@@ -720,6 +732,6 @@ pinned replay bytes/hashes (`ee91631f935e47c2722877b3bdfe7467bc09ecea72c13449d78
 `69ed6d5f8eb50e6d0641c3f4f6d567fcb983a98d7eace7597c4796166f26b162`,
 `418cc80b58e6a38a8cc6b5feec22b995b8eaae2d9e83e7d7c76f21c23c00c71c`).
 This documentation/final-verification pass remains uncommitted. Independent
-focused closure is complete (**all four findings closed, no material
-regression**); publication/checkpoint manifest/tag/push is the only remaining
-step and is not yet completed.
+focused closure is complete (**all current findings closed, including endpoint
+coverage, with no material regression**); publication/checkpoint manifest/tag/
+push is the only remaining step and is not yet completed.

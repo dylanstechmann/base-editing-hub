@@ -2956,7 +2956,12 @@ class PigmentationEmpiricalLedgerChecks(unittest.TestCase):
         self.assertEqual(coverage["missing_unit_ids"], [])
         self.assertEqual(
             coverage["blocking_codes"],
-            ["assay_required_qc_not_passed", "assay_role_not_gate_required", "endpoint_role_not_gate_required"],
+            [
+                "assay_required_qc_not_passed",
+                "assay_role_not_gate_required",
+                "endpoint_assay_not_gate_eligible",
+                "endpoint_role_not_gate_required",
+            ],
         )
         self.assertFalse(report["claims"][0]["claim_supported"])
         proxy_statuses = [
@@ -3077,6 +3082,163 @@ class PigmentationEmpiricalLedgerChecks(unittest.TestCase):
                 self.assertNotIn("Traceback", stderr.getvalue())
                 self.assertIn("unsupported native domain", stderr.getvalue())
                 self.assertFalse(target.exists())
+
+    def test_pigmentation_endpoint_coverage_eligibility_occurrences_and_controls(self):
+        helpers = self.pigmentation_helpers
+        d2 = PIGMENTATION_EMPIRICAL_DOMAINS[1]
+        d6 = PIGMENTATION_EMPIRICAL_DOMAINS[5]
+
+        def coverage_for(document, requirement):
+            raw = encode_pigmentation_evidence(
+                assess_pigmentation_evidence_input({**document, "scope_id": SCOPE})
+            )
+            with tempfile.TemporaryDirectory() as directory:
+                request = self.write_request(
+                    directory,
+                    [("pigmentation-endpoint", raw, SCOPE)],
+                    [research([requirement])],
+                )
+                report = compose_safety_evidence_ledger(request)
+            return report["coverage"][0], report
+
+        document = helpers["measured_document"]()
+        unit = copy.deepcopy(document["independent_units"][0])
+        unit["unit_id"] = "u5"
+        document["independent_units"].append(unit)
+        document["arms"].append({
+            "arm_id": "arm-extra",
+            "role": "comparator",
+            "comparator_kind": "vehicle",
+            "control_class": "negative_control",
+            "matched_to_treated": True,
+            "unit_ids": ["u5"],
+            "description": "TEST-ONLY unselected extra arm",
+        })
+        assay = copy.deepcopy(next(item for item in document["assays"] if item["assay_id"] == "assay-d6-surveillance"))
+        assay["assay_id"] = "assay-d6-extra"
+        document["assays"].append(assay)
+        for qc_record in list(document["qc_records"]):
+            if qc_record["assay_id"] == "assay-d6-surveillance":
+                cloned_record = copy.deepcopy(qc_record)
+                cloned_record["qc_id"] += "-extra"
+                cloned_record["assay_id"] = "assay-d6-extra"
+                document["qc_records"].append(cloned_record)
+        document["endpoints"].append({
+            "endpoint_id": "ep-d6-extra",
+            "domain": d6,
+            "role": "direct_standardized_target_organ_surveillance",
+            "site_id": "site-skin",
+            "compartment_id": "comp-skin",
+            "description": "TEST-ONLY extra D6 endpoint observed only on unselected arm/unit",
+        })
+        document["evidence_ledger"]["oncogenic_outcomes"]["required_endpoint_ids"].append("ep-d6-extra")
+        for measurement_kind, time in (("baseline_measurement", 0), ("final_measurement", 56)):
+            source = next(
+                item for item in document["observations"]
+                if item["domain"] == d6 and item["unit_id"] == "u1"
+                and item["measurement_kind"] == measurement_kind
+            )
+            observation = copy.deepcopy(source)
+            observation.update({
+                "observation_id": f"obs-d6-extra-u5-{measurement_kind}",
+                "endpoint_id": "ep-d6-extra",
+                "assay_id": "assay-d6-extra",
+                "unit_id": "u5",
+                "arm_id": "arm-extra",
+                "time": time,
+            })
+            document["observations"].append(observation)
+        self.assertTrue(
+            assess_pigmentation_evidence_input({**document, "scope_id": SCOPE})["evidence_gates"][d6][
+                "gate_passed_for_research_evidence"
+            ]
+        )
+        coverage, report = coverage_for(document, {"domain": d6, "endpoint_ids": ["ep-d6-extra"]})
+        expected_codes = [
+            "endpoint_arm_not_gate_selected",
+            "endpoint_assay_not_gate_eligible",
+            "endpoint_unit_not_gate_selected",
+        ]
+        self.assertNotEqual(coverage["status"], "satisfied_measured_complete")
+        self.assertEqual(coverage["status"], "blocked_insufficient")
+        self.assertEqual(coverage["coverage_status"], "insufficient")
+        self.assertEqual(coverage["missing_endpoint_ids"], [])
+        self.assertEqual(coverage["missing_unit_ids"], [])
+        self.assertEqual(coverage["missing_assay_ids"], [])
+        self.assertEqual(coverage["blocking_codes"], expected_codes)
+        self.assertFalse(report["claims"][0]["claim_supported"])
+        endpoint_statuses = [
+            item for item in coverage["native_identifier_statuses"]
+            if item["id_kind"] == "endpoint_id" and item["id"] == "ep-d6-extra"
+        ]
+        self.assertTrue(endpoint_statuses)
+        self.assertTrue(
+            all(item["native_empirical_status"] == "measured_declared" for item in endpoint_statuses)
+        )
+        self.assertTrue(all(item["coverage_eligible"] is False for item in endpoint_statuses))
+        self.assertTrue(all(item["coverage_status"] == "insufficient" for item in endpoint_statuses))
+        self.assertTrue(
+            all(item["coverage_ineligibility_codes"] == expected_codes for item in endpoint_statuses)
+        )
+
+        document = copy.deepcopy(helpers["animal_skin_document"]())
+        target_endpoint_id = "ep-d2-2"
+        displaced_observations = [
+            item for item in document["observations"]
+            if item["domain"] == d2 and item["endpoint_id"] == target_endpoint_id
+        ]
+        document["observations"] = [
+            item for item in document["observations"]
+            if not (item["domain"] == d2 and item["endpoint_id"] == target_endpoint_id)
+        ]
+        for index, source in enumerate(displaced_observations[:2]):
+            observation = copy.deepcopy(source)
+            observation.update({
+                "observation_id": f"obs-d2-hazard-u5-{index}",
+                "unit_id": "u5",
+                "arm_id": "arm-hazard",
+            })
+            document["observations"].append(observation)
+        coverage, report = coverage_for(document, {"domain": d2, "endpoint_ids": [target_endpoint_id]})
+        self.assertNotEqual(coverage["status"], "satisfied_measured_complete")
+        self.assertEqual(coverage["status"], "blocked_insufficient")
+        self.assertEqual(coverage["coverage_status"], "insufficient")
+        self.assertEqual(coverage["missing_endpoint_ids"], [])
+        self.assertEqual(coverage["blocking_codes"], expected_codes)
+        self.assertFalse(report["claims"][0]["claim_supported"])
+        endpoint_statuses = [
+            item for item in coverage["native_identifier_statuses"]
+            if item["id_kind"] == "endpoint_id" and item["id"] == target_endpoint_id
+        ]
+        self.assertTrue(endpoint_statuses)
+        self.assertTrue(
+            all(item["native_empirical_status"] == "measured_declared" for item in endpoint_statuses)
+        )
+        self.assertTrue(all(item["coverage_eligible"] is False for item in endpoint_statuses))
+        self.assertTrue(all(item["coverage_status"] == "insufficient" for item in endpoint_statuses))
+        self.assertTrue(
+            all(item["coverage_ineligibility_codes"] == expected_codes for item in endpoint_statuses)
+        )
+
+        for domain, endpoint_id in ((d2, "ep-d2-density"), (d6, "ep-d6-surveillance")):
+            with self.subTest(valid_endpoint_control=endpoint_id):
+                coverage, report = coverage_for(
+                    helpers["measured_document"](), {"domain": domain, "endpoint_ids": [endpoint_id]}
+                )
+                self.assertEqual(coverage["status"], "satisfied_measured_complete")
+                self.assertEqual(coverage["coverage_status"], "measured_complete")
+                self.assertEqual(coverage["blocking_codes"], [])
+                self.assertTrue(report["claims"][0]["claim_supported"])
+                endpoint_statuses = [
+                    item for item in coverage["native_identifier_statuses"]
+                    if item["id_kind"] == "endpoint_id" and item["id"] == endpoint_id
+                ]
+                self.assertTrue(endpoint_statuses)
+                self.assertTrue(
+                    all(item["native_empirical_status"] == "measured_declared" for item in endpoint_statuses)
+                )
+                self.assertTrue(all(item["coverage_eligible"] is True for item in endpoint_statuses))
+                self.assertTrue(all(item["coverage_status"] == "measured_complete" for item in endpoint_statuses))
 
     def test_pigmentation_region_coverage_eligibility_occurrences_and_unobserved_backfill(self):
         helpers = self.pigmentation_helpers

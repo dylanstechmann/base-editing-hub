@@ -1984,6 +1984,7 @@ def _adapt_pigmentation_empirical(source_id: str, document: Mapping[str, Any], p
             return (
                 observation["endpoint_id"] in eligible_endpoint_ids
                 and observation["arm_id"] in arm_ids
+                and observation["unit_id"] in selected_unit_ids
                 and assay_info["eligible"]
                 and native_status in _NATIVE_MEASURED_IDENTIFIER_STATUSES
             )
@@ -1998,6 +1999,28 @@ def _adapt_pigmentation_empirical(source_id: str, document: Mapping[str, Any], p
                 and observation_gate_eligible(observation, assessment["empirical_status"])
             ):
                 eligible_measured_unit_ids.add(observation["unit_id"])
+
+        def endpoint_coverage_fields(observation: Mapping[str, Any], native_status: str) -> dict[str, Any]:
+            endpoint_eligible = observation["endpoint_id"] in eligible_endpoint_ids
+            codes: list[str] = []
+            if not endpoint_eligible:
+                codes.append("endpoint_role_not_gate_required")
+            if observation["arm_id"] not in arm_ids:
+                codes.append("endpoint_arm_not_gate_selected")
+            if observation["unit_id"] not in selected_unit_ids:
+                codes.append("endpoint_unit_not_gate_selected")
+            if not assay_eligibility[observation["assay_id"]]["eligible"]:
+                codes.append("endpoint_assay_not_gate_eligible")
+            if native_status not in _NATIVE_MEASURED_IDENTIFIER_STATUSES:
+                codes.append("endpoint_observation_not_measured")
+            eligible = observation_gate_eligible(observation, native_status)
+            ineligible_status = "not_assessed" if native_status == "not_assessed" and not eligible else "insufficient"
+            return identifier_fields(
+                native_status,
+                eligible,
+                codes,
+                ineligible_status=ineligible_status,
+            )
 
         def unit_coverage_fields(unit_id: str, native_status: str) -> dict[str, Any]:
             if unit_id not in selected_unit_ids:
@@ -2071,14 +2094,12 @@ def _adapt_pigmentation_empirical(source_id: str, document: Mapping[str, Any], p
             observation = observations[assessment["observation_id"]]
             pointer = f"/observation_assessments/{index}/empirical_status"
             native_status = assessment["empirical_status"]
-            endpoint_eligible = observation["endpoint_id"] in eligible_endpoint_ids
-            endpoint_codes = [] if endpoint_eligible else ["endpoint_role_not_gate_required"]
             assay_info = assay_eligibility[observation["assay_id"]]
             for id_kind, identifier, eligibility_fields in (
                 (
                     "endpoint_id",
                     observation["endpoint_id"],
-                    identifier_fields(native_status, endpoint_eligible, endpoint_codes),
+                    endpoint_coverage_fields(observation, native_status),
                 ),
                 (
                     "assay_id",
@@ -2581,6 +2602,10 @@ _NATIVE_IDENTIFIER_BLOCKS = {
 
 _NATIVE_COVERAGE_ELIGIBILITY_REASONS = {
     "endpoint_role_not_gate_required": "A requested endpoint has a proxy role, wrong-target/unselected D5 subgate role, or is not a role required by this native gate; its native measured status is preserved but cannot satisfy selected-domain measured coverage.",
+    "endpoint_arm_not_gate_selected": "An endpoint occurrence is on an arm not selected by this domain evidence ledger; hazard or other unselected-arm observations cannot satisfy endpoint coverage.",
+    "endpoint_unit_not_gate_selected": "An endpoint occurrence is on an independent unit not selected by this domain evidence ledger; unselected-unit observations cannot satisfy endpoint coverage.",
+    "endpoint_assay_not_gate_eligible": "An endpoint occurrence uses an assay/QC not gate-eligible for this domain; it cannot satisfy measured endpoint coverage.",
+    "endpoint_observation_not_measured": "An endpoint occurrence is not measured_declared; its native status is preserved but it cannot satisfy measured endpoint coverage.",
     "unit_or_arm_not_gate_selected": "A requested independent unit is observed only on arms not selected by this domain evidence ledger; its native measured status is preserved but cannot satisfy selected-domain measured coverage.",
     "assay_role_not_gate_required": "A requested assay has no direct native observation on a gate-required endpoint and selected arm; proxy, unselected-role, or unselected-arm measurements cannot satisfy measured coverage.",
     "assay_required_qc_not_passed": "A requested assay lacks a complete set of direct passing required native QC components.",

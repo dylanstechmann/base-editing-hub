@@ -1424,20 +1424,21 @@ pages, so they no longer rest on indirect public-map cross-checks.
   The ledger finalization pass then refreshed its native/request/ledger pins,
   retained `native_resource_usage`, and added valid-outcome/animal-hazard
   snapshots. Focused verification now passes **51 native focused tests**,
-  **73 ledger tests**, and **880 full-suite tests**, with `verify_hub.py`
-  passing **880 tests / 20 receipts / 13 modalities / 2 vectors / web bundle
-  ok**. Independent focused closure is complete (**all four findings closed, no
-  material regression**). Checkpoint publication configuration: branch
+  **74 ledger tests**, and **881 full-suite tests**, with `verify_hub.py`
+  passing **881 tests / 20 receipts / 13 modalities / 2 vectors / web bundle
+  ok**. Independent focused closure is complete (**all current findings closed,
+  including endpoint coverage, with no material regression**). Latest
+  checkpoint publication configuration: branch
   `wave/pigmentation-empirical-2026-12-17`, annotated tag
-  `checkpoint/wave20-pigmentation-empirical-review-fixes-2026-12-18`, external
-  manifest
-  `/workspace/checkpoint-manifest-base-editing-hub-wave20-pigmentation-empirical-review-fixes-2026-12-18.json`.
+  `checkpoint/wave20-pigmentation-empirical-endpoint-coverage-remediation-2026-12-18`,
+  external manifest
+  `/workspace/checkpoint-manifest-base-editing-hub-wave20-pigmentation-empirical-endpoint-coverage-remediation-2026-12-18.json`.
   Publication execution and remote verification follow this commit; no commit
   hash or remote state is claimed here, and all Wave20 work is included in this
   checkpoint commit.
 - Verification in the current workspace: **51 native focused pigmentation
-  tests**, **73 cross-model ledger tests**, and **880 full-suite tests** pass;
-  `python3 -B scripts/verify_hub.py` passes **880 tests** with **20 receipts**,
+  tests**, **74 cross-model ledger tests**, and **881 full-suite tests** pass;
+  `python3 -B scripts/verify_hub.py` passes **881 tests** with **20 receipts**,
   **13 modalities**, **2 vectors**, and `web_bundle_status: ok`; focused Ruff
   and `py_compile` pass; `git diff --check` is clean; deterministic native and
   ledger stdout/file replays and exclusive no-clobber checks pass. The explicit
@@ -1556,17 +1557,18 @@ pages, so they no longer rest on indirect public-map cross-checks.
   2,265/`a7bcbcba...`, and composed ledger 212,608/`e1c97974...`.
   Independent focused closure: **both findings closed, no material regression**.
 - **Final verification and release-gate state:** **51 native focused tests**,
-  **73 ledger tests**, and **880 full-suite tests** pass; `verify_hub.py`
-  passes **880 tests** and verifies **20 receipts / 13 modalities / 2 vectors /
+  **74 ledger tests**, and **881 full-suite tests** pass; `verify_hub.py`
+  passes **881 tests** and verifies **20 receipts / 13 modalities / 2 vectors /
   web bundle ok**; focused Ruff and `git diff --check` are clean; explicit
   8-file Wave20 secrets scan is clean; deterministic native/ledger replay and
   no-clobber checks pass; all 11 prior artifact pins and 3 prior composed
   hashes remain preserved; current native/request/ledger pins remain
   131,033/`fc4fa2d0...`, 2,265/`a7bcbcba...`, and 212,608/`e1c97974...`.
   Full-worktree scanner retains 24 unrelated pre-existing baseline hits (not
-  claimed clean globally). Independent focused closure is complete (**all four
-  findings closed, no material regression**). Latest coverage-remediation
-  checkpoint configuration is recorded in the dated entry below.
+  claimed clean globally). Independent focused closure is complete (**all
+  current findings closed, including endpoint coverage, with no material
+  regression**). Latest endpoint-coverage checkpoint configuration is recorded
+  in the dated entry below.
 
 ### 2026-12-18 Wave 20 exactness remediation follow-up (agent-run)
 
@@ -1646,5 +1648,38 @@ pages, so they no longer rest on indirect public-map cross-checks.
   `checkpoint/wave20-pigmentation-empirical-coverage-remediation-2026-12-18`,
   external manifest
   `/workspace/checkpoint-manifest-base-editing-hub-wave20-pigmentation-empirical-coverage-remediation-2026-12-18.json`;
+  publication execution and remote verification follow this commit (no commit
+  hash or remote state is claimed here).
+
+### 2026-12-18 Wave 20 endpoint-coverage remediation (agent-run)
+
+- **Delayed audit triage:** the delayed audit's region item was already closed;
+  the endpoint-coverage item was reproduced/open and then fixed. Endpoint
+  coverage now requires an eligible endpoint role/required endpoint, selected
+  arm, selected unit, eligible assay/QC, and a measured native observation.
+  Unselected-only or otherwise ineligible endpoint occurrences remain
+  inventoried with preserved `native_empirical_status` and emit applicable
+  `endpoint_arm_not_gate_selected`, `endpoint_unit_not_gate_selected`,
+  `endpoint_assay_not_gate_eligible`, and/or
+  `endpoint_observation_not_measured` codes, and cannot satisfy measured
+  coverage.
+- **Regressions:** exact tests cover D6 `ep-d6-extra` observed only on
+  `arm-extra`/`u5`, a required D2 endpoint observed only on hazard/unselected
+  `arm-hazard`/`u5`, and valid selected/direct/QC-passed endpoint controls for
+  D2 and D6. Region and zero-observation unit eligibility fixes remain intact.
+- **Independent closure/verification:** endpoint finding independently
+  focused-closure verified closed with no regression. Native focused suite:
+  **51 tests OK**; ledger suite: **74 tests OK**; full suite: **881 tests OK**;
+  `verify_hub.py`: **881 tests / 20 receipts / 13 modalities / 2 vectors / web
+  bundle ok**. Focused Ruff and `git diff --check` are clean; explicit 8-file
+  Wave20 secrets scan is clean; deterministic native/ledger replay and
+  no-clobber checks are clean. Native/request/ledger pins remain unchanged at
+  131,033/`fc4fa2d0...`, 2,265/`a7bcbcba...`, and 212,608/`e1c97974...`; all
+  11 prior artifact pins and all 3 prior composed hashes remain preserved.
+- **Endpoint-coverage checkpoint configuration:** branch
+  `wave/pigmentation-empirical-2026-12-17`, annotated tag
+  `checkpoint/wave20-pigmentation-empirical-endpoint-coverage-remediation-2026-12-18`,
+  external manifest
+  `/workspace/checkpoint-manifest-base-editing-hub-wave20-pigmentation-empirical-endpoint-coverage-remediation-2026-12-18.json`;
   publication execution and remote verification follow this commit (no commit
   hash or remote state is claimed here).

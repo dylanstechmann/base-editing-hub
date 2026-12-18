@@ -412,8 +412,8 @@ See [`CROSS_MODEL_SAFETY_LEDGER.md`](CROSS_MODEL_SAFETY_LEDGER.md) for read-only
 byte-pinned composition and [`PIGMENTATION_EMPIRICAL.md`](PIGMENTATION_EMPIRICAL.md)
 for the separate direct-entry gate contract; neither turns pool persistence
 into durability. The current integration is verified by **51 native
-pigmentation tests** and **73 cross-model ledger tests**, full repository
-discovery passing **880 tests**, and `verify_hub.py` passing **880 tests / 20
+pigmentation tests** and **74 cross-model ledger tests**, full repository
+discovery passing **881 tests**, and `verify_hub.py` passing **881 tests / 20
 receipts / 13 modalities / 2 vectors / web_bundle_status: ok**, with current
 byte pins and prior replay hashes recorded in those two documents. D4 requires
 matched treated/comparator compartment coverage per required role/time/matched
@@ -423,9 +423,12 @@ D7-only ledger requirement cannot reach `satisfied_measured_complete` while
 native D7 is incomplete. Ledger region/unit eligibility requires gate-eligible
 measured observations (proxy/nonspatial/unselected regions and zero-observation
 excluded/noncompleter units remain inventoried but cannot satisfy measured
-coverage). Washout comparisons use exact `Decimal` values end-to-end,
+coverage; endpoint coverage requires eligible role, selected arm/unit,
+eligible assay/QC, and measured native status). Washout comparisons use exact
+`Decimal` values end-to-end,
 preserving exact integral completions as JSON integers and failing closed with
 `washout_time_not_exactly_representable` for unrepresentable nonintegral
-completions. Independent focused closure is complete (**all four findings
-closed, no material regression**); publication/checkpoint manifest/tag/push is
-the only remaining step.
+completions. Independent focused closure is complete (**all current findings
+closed, including endpoint coverage, with no material regression**);
+publication/checkpoint manifest/tag/push is the only remaining step (latest tag
+`checkpoint/wave20-pigmentation-empirical-endpoint-coverage-remediation-2026-12-18`).

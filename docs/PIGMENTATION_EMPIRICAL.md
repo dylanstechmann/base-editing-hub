@@ -543,6 +543,14 @@ status, `coverage_eligible`, `coverage_status`, and ineligibility codes, but
 they do not satisfy measured coverage; they are disclosed as eligibility
 blocks rather than fabricated missing-ID gaps, while QC-only coverage is
 reported as `not_assessed`/`insufficient` rather than measured completion.
+Endpoint coverage eligibility is observation-derived: an endpoint occurrence
+requires an eligible endpoint role and required endpoint, selected arm, selected
+unit, eligible assay/QC, and measured native status; unselected-only or
+otherwise ineligible endpoint occurrences remain inventoried with
+`native_empirical_status` but are ineligible
+(`endpoint_arm_not_gate_selected`, `endpoint_unit_not_gate_selected`,
+`endpoint_assay_not_gate_eligible`, `endpoint_observation_not_measured`) and
+cannot satisfy measured coverage.
 Region eligibility is derived per occurrence from a gate-eligible direct D3
 spatial/clone role, required endpoint, selected arm, eligible measured
 observation/QC, and gate-required measurement kind: proxy/`other_measurement`,
@@ -574,9 +582,9 @@ uvx ruff check src/baseevidence/pigmentation_empirical.py \
   tests/test_pigmentation_empirical.py tests/test_cross_model_safety_ledger.py
 ```
 
-- Native suite: **51 focused tests, OK**; ledger suite: **73 tests, OK**;
-  full repository discovery: **880 tests, OK**.
-- `python3 -B scripts/verify_hub.py`: **880 tests, OK**, with **20 receipts**,
+- Native suite: **51 focused tests, OK**; ledger suite: **74 tests, OK**;
+  full repository discovery: **881 tests, OK**.
+- `python3 -B scripts/verify_hub.py`: **881 tests, OK**, with **20 receipts**,
   **13 modalities**, **2 vectors**, and `web_bundle_status: ok`.
 - Focused Ruff and `py_compile` passed; `git diff --check` clean.
 - Explicit-file Wave20 secrets scan (**8 code/test/example paths**): **clean**.
@@ -588,9 +596,10 @@ uvx ruff check src/baseevidence/pigmentation_empirical.py \
 - Deterministic ledger replay: stdout/file byte-identical; no-clobber exits 2
   without modifying existing bytes.
 - All **11 prior ledger artifact pins** and the **3 prior composed hashes**
-  below are preserved. Independent focused closure is complete (**all four
-  findings closed, no material regression**); publication/checkpoint
-  manifest/tag/push is the only remaining step and is not yet completed.
+  below are preserved. Independent focused closure is complete (**all current
+  findings closed, including endpoint coverage, with no material regression**);
+  publication/checkpoint manifest/tag/push is the only remaining step and is
+  not yet completed.
 
 Current pins (all uncommitted; repin intentionally only after a real change):
 
