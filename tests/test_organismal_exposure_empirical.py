@@ -72,7 +72,10 @@ def measured_document(model_class="animal"):
         "scope_id": f"TEST-ONLY-{model_class}-single-scope",
         "species_id": f"TEST-ONLY-invented-{model_class}-species",
         "model_class": model_class,
-        "intervention": {"intervention_id": "TEST-intervention", "description": "TEST-ONLY invented intervention declaration."},
+        "intervention": {
+            "intervention_id": "TEST-intervention", "formulation_id": "TEST-formulation",
+            "description": "TEST-ONLY invented intervention declaration.",
+        },
         "administration_route": {
             "route_id": "TEST-route",
             "release_triggers": {
@@ -93,11 +96,13 @@ def measured_document(model_class="animal"):
         "arms": [
             {
                 "arm_id": "TEST-arm-treated", "role": "treated", "control_kind": None,
+                "formulation_id": "TEST-formulation",
                 "route_id": "TEST-route", "site_id": "TEST-target-site", "unit_ids": ["TEST-T1", "TEST-T2"],
                 "description": "TEST-ONLY treated arm with two independent units.",
             },
             {
                 "arm_id": "TEST-arm-control", "role": "comparator", "control_kind": "matched_vehicle_route",
+                "formulation_id": "TEST-vehicle-formulation",
                 "route_id": "TEST-route", "site_id": "TEST-target-site", "unit_ids": ["TEST-C1", "TEST-C2"],
                 "description": "TEST-ONLY matched vehicle/route comparator with disjoint units.",
             },
@@ -147,6 +152,7 @@ def measured_document(model_class="animal"):
         requirements.append(_requirement(f"TEST-req-d4-{suffix}", D4, "off_target_matrix_burden", "TEST-parent", matrix, [2, 5], critical=suffix == "off1"))
     requirements.extend([
         _requirement("TEST-req-d5-systemic", D5, "persistence_concentration_or_burden", "TEST-parent", systemic_matrix, [4, 6, 10]),
+        _requirement("TEST-req-d5-systemic-vector", D5, "persistence_concentration_or_burden", "TEST-vector", systemic_matrix, [4, 6, 10]),
         _requirement("TEST-req-d5-target", D5, "persistence_concentration_or_burden", "TEST-payload", "TEST-matrix-target", [4, 6, 10]),
     ])
     for analyte, role, matrix in d6:
@@ -161,12 +167,18 @@ def measured_document(model_class="animal"):
             "provenance": provenance(), "direct_empirical": True, "direct_measurement": True,
             "description": "TEST-ONLY declared direct quantitative native assay; no assay exists.",
         })
-        for component in sorted(empirical.QC_COMPONENTS):
-            doc["qc_records"].append({
-                "qc_id": f"TEST-qc-{domain.rsplit('.', 1)[-1]}-{component}", "assay_id": assay_id, "component": component,
-                "status": "passed", "provenance": provenance(), "direct_empirical": True, "direct_measurement": True,
-                "description": "TEST-ONLY declared passing native assay QC component.",
-            })
+        qc_matrices = [None] if domain == D1 else sorted({
+            item["matrix_id"] for item in requirements if item["domain"] == domain
+        })
+        for matrix_id in qc_matrices:
+            matrix_slug = "dose" if matrix_id is None else matrix_id
+            for component in sorted(empirical.QC_COMPONENTS):
+                doc["qc_records"].append({
+                    "qc_id": f"TEST-qc-{domain.rsplit('.', 1)[-1]}-{matrix_slug}-{component}",
+                    "assay_id": assay_id, "matrix_id": matrix_id, "component": component,
+                    "status": "passed", "provenance": provenance(), "direct_empirical": True, "direct_measurement": True,
+                    "description": "TEST-ONLY declared passing matrix-bound native assay QC component.",
+                })
     arm_units = {"TEST-arm-treated": ("TEST-T1", "TEST-T2"), "TEST-arm-control": ("TEST-C1", "TEST-C2")}
     assay_by_domain = {item["domain"]: item["assay_id"] for item in doc["assays"]}
     for arm_id, unit_ids in arm_units.items():
@@ -176,7 +188,8 @@ def measured_document(model_class="animal"):
                 concentration = 2 if treated else 0
                 doc["administration_records"].append({
                     "administration_id": f"TEST-dose-{arm_id}-{unit_id}-{time}", "unit_id": unit_id, "arm_id": arm_id,
-                    "assay_id": assay_by_domain[D1], "formulation_id": "TEST-formulation", "lot_id": "TEST-lot",
+                    "assay_id": assay_by_domain[D1],
+                    "formulation_id": "TEST-formulation" if treated else "TEST-vehicle-formulation", "lot_id": "TEST-lot",
                     "formulation_role": "intervention" if treated else "matched_vehicle", "formulation_identity_verified": True,
                     "scheduled_time": time, "actual_time": time, "route_id": "TEST-route", "site_id": "TEST-target-site",
                     "status": "measured", "status_reason": None, "provenance": provenance(),
@@ -201,7 +214,7 @@ def measured_document(model_class="animal"):
             "requirements_prespecified": True,
         }
     doc["evidence_ledger"]["persistence_and_clearance"] = {
-        **copy.deepcopy(common), "required_requirement_ids": ["TEST-req-d5-systemic", "TEST-req-d5-target"],
+        **copy.deepcopy(common), "required_requirement_ids": ["TEST-req-d5-systemic", "TEST-req-d5-systemic-vector", "TEST-req-d5-target"],
         "requirements_prespecified": True, "withdrawal_start_time": 5, "last_administration_time": 5, "final_horizon": 10,
         "declared_common_completer_unit_ids": ["TEST-C1", "TEST-C2", "TEST-T1", "TEST-T2"],
     }
@@ -264,7 +277,10 @@ def synthetic_document():
     return {
         "schema_id": INPUT_SCHEMA_ID, "dataset_id": "SYNTHETIC-organismal-exposure-demo-not-biological-evidence",
         "scope_id": "SYNTHETIC-exposure-empty-scope", "species_id": "SYNTHETIC-not-a-species", "model_class": "animal",
-        "intervention": {"intervention_id": "SYNTHETIC-no-intervention", "description": "SYNTHETIC placeholder only."},
+        "intervention": {
+            "intervention_id": "SYNTHETIC-no-intervention", "formulation_id": "SYNTHETIC-no-formulation",
+            "description": "SYNTHETIC placeholder only.",
+        },
         "administration_route": {
             "route_id": "SYNTHETIC-no-route", "release_triggers": {"excreta": True, "shedding": True, "environmental_release": False},
             "description": "SYNTHETIC route placeholder; applicable shedding/excretion is deliberately unmeasured.",
@@ -630,6 +646,188 @@ class OrganismalExposureEmpiricalTests(unittest.TestCase):
         doc = measured_document()
         next(item for item in doc["qc_records"] if item["assay_id"] == "TEST-assay-whole_organism_exposure" and item["component"] == "matrix_effect")["status"] = "not_assessed"
         self.assert_blocked(doc, D2, "qc_not_passed")
+
+    def test_h1_unselected_treated_arm_controls_dose_scope_and_withdrawal(self):
+        doc = measured_document()
+        treated_arm = next(item for item in doc["arms"] if item["role"] == "treated")
+        late_units = []
+        for source_id, unit_id in (("TEST-T1", "TEST-late-T1"), ("TEST-T2", "TEST-late-T2")):
+            unit = copy.deepcopy(next(item for item in doc["independent_units"] if item["unit_id"] == source_id))
+            unit["unit_id"] = unit_id
+            late_units.append(unit)
+            dose = copy.deepcopy(next(
+                item for item in doc["administration_records"]
+                if item["unit_id"] == source_id and item["scheduled_time"] == 5
+            ))
+            dose.update(
+                administration_id=f"TEST-late-dose-{unit_id}", unit_id=unit_id,
+                arm_id="TEST-arm-treated-late", scheduled_time=20, actual_time=20,
+            )
+            doc["administration_records"].append(dose)
+        doc["independent_units"].extend(late_units)
+        late_arm = copy.deepcopy(treated_arm)
+        late_arm.update(arm_id="TEST-arm-treated-late", unit_ids=[item["unit_id"] for item in late_units])
+        doc["arms"].append(late_arm)
+        report = assess_organismal_exposure_empirical_input(doc)
+        for domain in EMPIRICAL_DOMAINS:
+            with self.subTest(domain=domain):
+                self.assertIn("unselected_treated_arm", report["evidence_gates"][domain]["blocking_codes"])
+                self.assertFalse(report["evidence_gates"][domain]["gate_passed_for_research_evidence"])
+        self.assertIn("unscheduled_administration_record", report["evidence_gates"][D1]["blocking_codes"])
+        self.assertIn("withdrawal_not_exact_last_administration", report["evidence_gates"][D5]["blocking_codes"])
+
+    def test_h2_reporter_cannot_satisfy_direct_plant_exposure_branches(self):
+        for domain in (D2, D3, D4, D5, D6):
+            with self.subTest(model="plant", domain=domain):
+                doc = measured_document("plant")
+                requirement = next(item for item in doc["requirements"] if item["domain"] == domain)
+                requirement["analyte_id"] = "TEST-reporter"
+                if domain == D3:
+                    requirement["role"] = "target_tissue_concentration"
+                    next(item for item in doc["matrices"] if item["matrix_id"] == requirement["matrix_id"])["kind"] = "target_tissue"
+                self.assert_blocked(doc, domain, "incompatible_exposure_analyte")
+        doc = measured_document("animal")
+        next(item for item in doc["requirements"] if item["requirement_id"] == "TEST-req-d2-vector")["analyte_id"] = "TEST-parent"
+        self.assert_blocked(doc, D2, "systemic_matrix_or_analyte_mismatch")
+        doc = measured_document("animal")
+        next(item for item in doc["requirements"] if item["domain"] == D3)["analyte_id"] = "TEST-vector"
+        self.assert_blocked(doc, D3, "target_matrix_or_analyte_mismatch")
+
+    def test_h3_treated_active_dose_positive_and_matched_vehicle_zero(self):
+        doc = measured_document()
+        dose = next(item for item in doc["administration_records"] if item["arm_id"] == "TEST-arm-treated")
+        dose.update(measured_concentration=0, actual_delivered_dose=0, dose_reconciled=True)
+        self.assert_blocked(doc, D1, "nonpositive_intervention_dose")
+        doc = measured_document()
+        dose = next(item for item in doc["administration_records"] if item["arm_id"] == "TEST-arm-control")
+        dose.update(
+            measured_concentration=1, actual_delivered_dose=3,
+            nominal_concentration=1, dose_reconciled=True,
+        )
+        self.assert_blocked(doc, D1, "vehicle_contains_active_intervention")
+        doc = measured_document()
+        comparator = next(item for item in doc["arms"] if item["arm_id"] == "TEST-arm-control")
+        comparator.update(control_kind="active_comparator", formulation_id="TEST-active-comparator-formulation")
+        for dose in doc["administration_records"]:
+            if dose["arm_id"] == "TEST-arm-control":
+                dose.update(
+                    formulation_id="TEST-active-comparator-formulation", formulation_role="active_comparator",
+                    measured_concentration=1, actual_delivered_dose=3,
+                    nominal_concentration=1, dose_reconciled=True,
+                )
+        self.assert_complete(doc, "declared-active-comparator")
+
+    def test_h4_formulation_binds_to_intervention_and_each_scoped_arm(self):
+        doc = measured_document()
+        next(item for item in doc["arms"] if item["arm_id"] == "TEST-arm-treated")["formulation_id"] = "TEST-unrelated-formulation"
+        for dose in doc["administration_records"]:
+            if dose["arm_id"] == "TEST-arm-treated":
+                dose["formulation_id"] = "TEST-unrelated-formulation"
+        self.assert_blocked(doc, D1, "formulation_scope_mismatch")
+        doc = measured_document()
+        next(item for item in doc["administration_records"] if item["arm_id"] == "TEST-arm-treated")["formulation_id"] = "TEST-inconsistent-formulation"
+        self.assert_blocked(doc, D1, "formulation_scope_mismatch")
+
+    def test_h5_declared_critical_off_target_cannot_be_deselected(self):
+        doc = measured_document()
+        requirement = next(item for item in doc["requirements"] if item["requirement_id"] == "TEST-req-d4-off1")
+        requirement["prespecified"] = False
+        selected = doc["evidence_ledger"]["off_target_biodistribution"]["required_requirement_ids"]
+        selected.remove(requirement["requirement_id"])
+        self.assert_blocked(doc, D4, "critical_off_target_not_selected", "critical_off_target_not_prespecified")
+
+    def test_h6_persistence_mirrors_every_primary_exposure_scope(self):
+        for requirement_id in ("TEST-req-d5-target", "TEST-req-d5-systemic-vector"):
+            with self.subTest(removed=requirement_id):
+                doc = measured_document()
+                doc["evidence_ledger"]["persistence_and_clearance"]["required_requirement_ids"].remove(requirement_id)
+                self.assert_blocked(doc, D5, "missing_persistence_scope")
+
+    def test_h7_release_roles_and_matrices_are_model_specific(self):
+        doc = measured_document("plant")
+        requirement = next(item for item in doc["requirements"] if item["domain"] == D6)
+        requirement["role"] = "urine_excretion"
+        next(item for item in doc["matrices"] if item["matrix_id"] == requirement["matrix_id"])["kind"] = "urine"
+        self.assert_blocked(doc, D6, "model_specific_release_matrix")
+        for model in ("human", "animal"):
+            with self.subTest(model=model, matrix="pollen"):
+                doc = measured_document(model)
+                requirement = next(item for item in doc["requirements"] if item["domain"] == D6)
+                requirement["role"] = "pollen_release"
+                next(item for item in doc["matrices"] if item["matrix_id"] == requirement["matrix_id"])["kind"] = "pollen"
+                self.assert_blocked(doc, D6, "model_specific_release_matrix")
+
+    def test_h8_recovery_flag_cannot_waive_numeric_recovery(self):
+        for mass_balance_status in ("complete", "incomplete"):
+            with self.subTest(mass_balance_status=mass_balance_status):
+                doc = measured_document()
+                for requirement in doc["requirements"]:
+                    if requirement["domain"] == D6:
+                        requirement["recovery_required"] = False
+                observation = next(item for item in doc["observations"] if item["domain"] == D6)
+                observation.update(recovery_fraction=None, mass_balance_status=mass_balance_status)
+                codes = ["recovery_unknown"]
+                if mass_balance_status == "complete":
+                    codes.append("complete_mass_balance_without_recovery")
+                self.assert_blocked(doc, D6, *codes)
+
+    def test_h9_exact_lod_loq_value_status_contradictions_block(self):
+        doc = measured_document()
+        observation = next(item for item in doc["observations"] if item["domain"] == D5 and item["scheduled_time"] == 10)
+        observation.update(native_value=Decimal(0), detection_status="observed_zero")
+        self.assert_blocked(doc, D5, "observed_zero_with_detection_bound")
+        doc = measured_document()
+        observation = next(item for item in doc["observations"] if item["domain"] == D5)
+        observation.update(native_value=Decimal("0.001"), detection_status="positive")
+        self.assert_blocked(doc, D5, "positive_below_lod", "positive_below_loq")
+
+    def test_m1_callable_amount_cannot_exceed_same_unit_sampled_amount(self):
+        doc = measured_document()
+        observation = next(item for item in doc["observations"] if item["domain"] == D2)
+        observation.update(
+            sampled_amount=Decimal("1.0000000000000000000"),
+            callable_amount=Decimal("1.0000000000000000001"),
+        )
+        with self.assertRaisesRegex(ValueError, "callable_amount cannot exceed sampled_amount in the same amount_unit"):
+            assess_organismal_exposure_empirical_input(doc)
+
+    def test_m2_exact_withdrawal_administration_time_is_not_declining(self):
+        doc = measured_document()
+        for requirement in doc["requirements"]:
+            if requirement["domain"] == D5:
+                requirement["schedule"] = [5, 6, 10]
+        for observation in doc["observations"]:
+            if observation["domain"] == D5 and observation["scheduled_time"] == 4:
+                observation.update(scheduled_time=5, actual_time=5)
+        self.assert_blocked(doc, D5, "missing_declining_phase")
+
+    def test_m3_unscheduled_and_post_final_observations_block_every_domain(self):
+        for domain in (D2, D3, D4, D5, D6):
+            with self.subTest(domain=domain, actual_time=20):
+                doc = measured_document()
+                observation = next(item for item in doc["observations"] if item["domain"] == domain)
+                observation.update(scheduled_time=20, actual_time=20)
+                codes = ["unscheduled_observation"]
+                if domain == D5:
+                    codes.append("post_final_observation")
+                self.assert_blocked(doc, domain, *codes)
+
+    def test_m4_qc_is_bound_to_exact_assay_matrix_component(self):
+        doc = measured_document()
+        assay_id = "TEST-assay-persistence_and_clearance"
+        doc["qc_records"] = [
+            item for item in doc["qc_records"]
+            if not (
+                item["assay_id"] == assay_id and item["matrix_id"] == "TEST-matrix-target"
+                and item["component"] == "matrix_effect"
+            )
+        ]
+        report = self.assert_blocked(doc, D5, "missing_assay_qc")
+        self.assertTrue(any(
+            item["assay_id"] == assay_id and item["matrix_id"] == "TEST-matrix-plasma"
+            and item["component"] == "matrix_effect" and item["status"] == "passed"
+            for item in report["qc_records"]
+        ))
 
     def test_private_builder_and_forged_reports_fail_closed(self):
         doc = measured_document()

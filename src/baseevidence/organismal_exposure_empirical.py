@@ -66,6 +66,18 @@ DIRECT_ROLES_BY_DOMAIN = {
 }
 ALL_REQUIREMENT_ROLES = frozenset().union(*DIRECT_ROLES_BY_DOMAIN.values()) | PROXY_ROLES
 ANALYTE_ROLES = frozenset({"parent", "metabolite", "vector", "payload", "expression_product", "reporter", "other"})
+EXPOSURE_ANALYTE_ROLES = frozenset({"parent", "metabolite", "vector", "payload"})
+MODEL_D6_ROLES = {
+    "human": frozenset({
+        "urine_excretion", "fecal_excretion", "other_excreta", "vector_shedding",
+        "soil_release", "water_release", "other_environmental_release",
+    }),
+    "animal": frozenset({
+        "urine_excretion", "fecal_excretion", "other_excreta", "vector_shedding",
+        "soil_release", "water_release", "other_environmental_release",
+    }),
+    "plant": frozenset({"soil_release", "water_release", "pollen_release", "other_environmental_release"}),
+}
 MATRIX_KINDS = frozenset({
     "blood", "plasma", "serum", "whole_organism", "target_tissue", "target_compartment",
     "off_target_tissue", "accessible_matrix", "non_target_tissue", "urine", "feces",
@@ -473,21 +485,22 @@ def _validate_registries(document: Mapping[str, Any]) -> dict[str, Any]:
     allocated = set()
     for index, arm in enumerate(_registry(document["arms"], "arms", "arm_id", MAX_ARMS)):
         name = f"arms[{index}]"
-        _keys(arm, required={"arm_id", "role", "control_kind", "route_id", "site_id", "unit_ids", "description"}, name=name)
+        _keys(arm, required={"arm_id", "role", "control_kind", "formulation_id", "route_id", "site_id", "unit_ids", "description"}, name=name)
         if arm["role"] not in ("treated", "comparator"):
             raise ValueError(f"{name}.role must be treated or comparator")
         if arm["route_id"] != route_id or arm["site_id"] != site_id:
             raise ValueError(f"{name} route/site must exactly match the report scope")
         if arm["role"] == "treated" and arm["control_kind"] is not None:
             raise ValueError(f"{name}.control_kind must be null for a treated arm")
-        if arm["role"] == "comparator" and arm["control_kind"] != "matched_vehicle_route":
-            raise ValueError(f"{name}.control_kind must be matched_vehicle_route")
+        if arm["role"] == "comparator" and arm["control_kind"] not in ("matched_vehicle_route", "active_comparator"):
+            raise ValueError(f"{name}.control_kind must be matched_vehicle_route or active_comparator")
         members = _ids(arm["unit_ids"], f"{name}.unit_ids", maximum=MAX_UNITS)
         if not members or any(unit_id not in unit_ids for unit_id in members):
             raise ValueError(f"{name} must reference declared independent units")
         allocated.update(members)
         arms.append({
             "arm_id": arm["arm_id"], "role": arm["role"], "control_kind": arm["control_kind"],
+            "formulation_id": _text(arm["formulation_id"], f"{name}.formulation_id"),
             "route_id": arm["route_id"], "site_id": arm["site_id"], "unit_ids": members,
             "description": _text(arm["description"], f"{name}.description", maximum=4000),
         })
@@ -567,28 +580,38 @@ def _validate_registries(document: Mapping[str, Any]) -> dict[str, Any]:
     return {
         "independent_units": units, "arms": arms, "analytes": analytes, "matrices": matrices,
         "requirements": requirements, "assays": assays, "unit_ids": unit_ids, "target_site_id": site_id,
+        "intervention_formulation_id": document["intervention"]["formulation_id"],
     }
 
 
 def _validate_qc(value: Any, registries: Mapping[str, Any]) -> list[dict[str, Any]]:
     assays = {item["assay_id"]: item for item in registries["assays"]}
+    matrices = {item["matrix_id"] for item in registries["matrices"]}
     records = []
     seen = set()
     for index, qc in enumerate(_registry(value, "qc_records", "qc_id", MAX_QC_RECORDS)):
         name = f"qc_records[{index}]"
         _keys(qc, required={
-            "qc_id", "assay_id", "component", "status", "provenance", "direct_empirical", "direct_measurement", "description",
+            "qc_id", "assay_id", "matrix_id", "component", "status", "provenance",
+            "direct_empirical", "direct_measurement", "description",
         }, name=name)
         if qc["assay_id"] not in assays or qc["component"] not in QC_COMPONENTS:
             raise ValueError(f"{name} references an undeclared assay or unsupported component")
-        pair = (qc["assay_id"], qc["component"])
-        if pair in seen:
-            raise ValueError(f"{name} duplicates an assay QC component")
-        seen.add(pair)
+        assay = assays[qc["assay_id"]]
+        matrix_id = _nullable_text(qc["matrix_id"], f"{name}.matrix_id")
+        if (assay["domain"] == D1) != (matrix_id is None):
+            raise ValueError(f"{name}.matrix_id is null exactly for administered-dose QC")
+        if matrix_id is not None and matrix_id not in matrices:
+            raise ValueError(f"{name} references an undeclared QC matrix")
+        identity = (qc["assay_id"], matrix_id, qc["component"])
+        if identity in seen:
+            raise ValueError(f"{name} duplicates an assay/matrix/component QC identity")
+        seen.add(identity)
         if qc["status"] not in ("passed", "failed", "not_assessed", "unevaluable"):
             raise ValueError(f"{name}.status is unsupported")
         records.append({
-            "qc_id": qc["qc_id"], "assay_id": qc["assay_id"], "component": qc["component"], "status": qc["status"],
+            "qc_id": qc["qc_id"], "assay_id": qc["assay_id"], "matrix_id": matrix_id,
+            "component": qc["component"], "status": qc["status"],
             "provenance": _provenance(qc["provenance"], f"{name}.provenance"), **_direct_flags(qc, name),
             "description": _text(qc["description"], f"{name}.description", maximum=4000),
         })
@@ -651,7 +674,7 @@ def _validate_observations(value: Any, registries: Mapping[str, Any]) -> list[di
         elif native_value is not None or detection != "not_applicable":
             raise ValueError(f"{name} nonmeasured status requires null value and not_applicable detection")
         sampled = _decimal(observation["sampled_amount"], f"{name}.sampled_amount", nullable=True, positive=True)
-        callable_amount = _decimal(observation["callable_amount"], f"{name}.callable_amount", nullable=True, positive=True)
+        callable_amount = _decimal(observation["callable_amount"], f"{name}.callable_amount", nullable=True, nonnegative=True)
         recovery = _decimal(observation["recovery_fraction"], f"{name}.recovery_fraction", nullable=True, nonnegative=True)
         if recovery is not None and recovery > 1:
             raise ValueError(f"{name}.recovery_fraction must be between zero and one")
@@ -663,6 +686,8 @@ def _validate_observations(value: Any, registries: Mapping[str, Any]) -> list[di
         amount_unit = _nullable_text(observation["amount_unit"], f"{name}.amount_unit", maximum=100)
         if (sampled is not None or callable_amount is not None) and amount_unit is None:
             raise ValueError(f"{name}.amount_unit is required with sampled/callable amounts")
+        if sampled is not None and callable_amount is not None and callable_amount > sampled:
+            raise ValueError(f"{name}.callable_amount cannot exceed sampled_amount in the same amount_unit")
         record = {
             "observation_id": observation["observation_id"], "domain": requirement["domain"],
             "requirement_id": observation["requirement_id"], "assay_id": observation["assay_id"],
@@ -708,7 +733,9 @@ def _validate_dose_records(value: Any, registries: Mapping[str, Any], route_id: 
             raise ValueError(f"{name} references an invalid unit, arm, or D1 assay")
         if dose["unit_id"] not in arm["unit_ids"] or dose["route_id"] != route_id or dose["site_id"] != site_id:
             raise ValueError(f"{name} unit allocation or route/site identity is inconsistent")
-        expected_role = "intervention" if arm["role"] == "treated" else "matched_vehicle"
+        expected_role = "intervention" if arm["role"] == "treated" else {
+            "matched_vehicle_route": "matched_vehicle", "active_comparator": "active_comparator",
+        }[arm["control_kind"]]
         if dose["formulation_role"] != expected_role or dose["lot_id"] != assay["lot_id"]:
             raise ValueError(f"{name} formulation role or lot identity is inconsistent")
         if dose["status"] not in ("measured", "not_assessed", "unevaluable", "conflicting", "unknown"):
@@ -899,19 +926,21 @@ def _required_qc_components(assay: Mapping[str, Any], matrix: Mapping[str, Any] 
 def _qc_issues(
     assay: Mapping[str, Any],
     matrix: Mapping[str, Any] | None,
-    qc_by_assay: Mapping[str, list[Mapping[str, Any]]],
+    qc_by_assay: Mapping[tuple[str, str | None], list[Mapping[str, Any]]],
 ) -> list[tuple[str, str]]:
     issues = []
-    records = {item["component"]: item for item in qc_by_assay.get(assay["assay_id"], [])}
+    matrix_id = matrix["matrix_id"] if matrix is not None else None
+    scope = f"assay {assay['assay_id']} / matrix {matrix_id}"
+    records = {item["component"]: item for item in qc_by_assay.get((assay["assay_id"], matrix_id), [])}
     for component in _required_qc_components(assay, matrix):
         record = records.get(component)
         if record is None:
-            issues.append(("missing_assay_qc", f"Assay {assay['assay_id']} lacks required {component} QC."))
+            issues.append(("missing_assay_qc", f"{scope} lacks required {component} QC."))
             continue
         if record["status"] != "passed":
-            issues.append(("qc_not_passed", f"Assay {assay['assay_id']} has {record['status']} {component} QC."))
+            issues.append(("qc_not_passed", f"{scope} has {record['status']} {component} QC."))
         if record["provenance"]["record_kind"] != "measured" or not record["direct_empirical"] or not record["direct_measurement"]:
-            issues.append(("nonmeasured_qc", f"Assay {assay['assay_id']} {component} QC is not direct measured-provenance evidence."))
+            issues.append(("nonmeasured_qc", f"{scope} {component} QC is not direct measured-provenance evidence."))
     return issues
 
 
@@ -930,14 +959,23 @@ def _record_provenance_issues(record: Mapping[str, Any], unit: Mapping[str, Any]
 def _evaluate_dose(
     dose: Mapping[str, Any],
     registries: Mapping[str, Any],
-    qc_by_assay: Mapping[str, list[Mapping[str, Any]]],
+    qc_by_assay: Mapping[tuple[str, str | None], list[Mapping[str, Any]]],
     unit_row: Mapping[str, Any],
 ) -> tuple[str, list[tuple[str, str]]]:
     label = f"Administration {dose['administration_id']}"
     units = {item["unit_id"]: item for item in registries["independent_units"]}
     assays = {item["assay_id"]: item for item in registries["assays"]}
+    arms = {item["arm_id"]: item for item in registries["arms"]}
     assay = assays[dose["assay_id"]]
+    arm = arms[dose["arm_id"]]
     issues = _record_provenance_issues(dose, units[dose["unit_id"]], assay, label)
+    scoped_formulation = registries["intervention_formulation_id"]
+    if (
+        dose["formulation_id"] != arm["formulation_id"]
+        or (arm["role"] == "treated" and arm["formulation_id"] != scoped_formulation)
+        or (arm["role"] == "comparator" and arm["formulation_id"] == scoped_formulation)
+    ):
+        issues.append(("formulation_scope_mismatch", f"{label} formulation identity is not bound consistently to its scoped arm and intervention."))
     issues.extend(_qc_issues(assay, None, qc_by_assay))
     if dose["status"] != "measured":
         issues.append(("dose_not_measured", f"{label} status is {dose['status']}."))
@@ -949,6 +987,14 @@ def _evaluate_dose(
         issues.append(("actual_dosing_time_mismatch", f"{label} actual dosing time differs from its prescribed time."))
     if not unit_row["dosed"] or not unit_row["completed"] or unit_row["excluded"]:
         issues.append(("treated_unit_accounting", f"{label} unit is not a dosed, nonexcluded completer."))
+    delivered = dose["actual_delivered_dose"]
+    if arm["role"] == "treated" and delivered is not None and delivered <= 0:
+        issues.append(("nonpositive_intervention_dose", f"{label} treated intervention administration lacks a positive actual delivered active dose."))
+    if arm["control_kind"] == "matched_vehicle_route" and (
+        (delivered is not None and delivered != 0)
+        or (dose["measured_concentration"] is not None and dose["measured_concentration"] != 0)
+    ):
+        issues.append(("vehicle_contains_active_intervention", f"{label} matched vehicle/route control contains a nonzero active intervention dose."))
     values = (dose["measured_concentration"], dose["administered_volume"], dose["actual_delivered_dose"])
     if any(value is None for value in values):
         issues.append(("actual_dose_unavailable", f"{label} lacks measured concentration, volume, or actual delivered dose."))
@@ -977,7 +1023,7 @@ def _evaluate_dose(
 def _evaluate_observation(
     observation: Mapping[str, Any],
     registries: Mapping[str, Any],
-    qc_by_assay: Mapping[str, list[Mapping[str, Any]]],
+    qc_by_assay: Mapping[tuple[str, str | None], list[Mapping[str, Any]]],
     unit_row: Mapping[str, Any],
     model_class: str,
 ) -> tuple[str, list[tuple[str, str]]]:
@@ -999,6 +1045,17 @@ def _evaluate_observation(
         issues.append(("proxy_assay_cannot_substitute", f"{label} uses {assay['kind']}, which cannot satisfy direct exposure."))
     if role not in DIRECT_ROLES_BY_DOMAIN[domain]:
         issues.append(("proxy_role_cannot_substitute", f"{label} role {role} cannot substitute for the native direct domain role."))
+    elif analyte["role"] not in EXPOSURE_ANALYTE_ROLES:
+        issues.append(("incompatible_exposure_analyte", f"{label} uses {analyte['role']}; a protocol-declared parent, metabolite, vector, or payload analyte is required."))
+    detection = observation["detection_status"]
+    value = observation["native_value"]
+    if detection == "observed_zero" and (observation["lod"] is not None or observation["loq"] is not None):
+        issues.append(("observed_zero_with_detection_bound", f"{label} cannot be an unbounded observed zero while LOD/LOQ bounds are declared."))
+    if detection == "positive" and value is not None:
+        if observation["lod"] is not None and value < observation["lod"]:
+            issues.append(("positive_below_lod", f"{label} positive value is below its exact LOD and cannot satisfy direct quantitative exposure."))
+        if observation["loq"] is not None and value < observation["loq"]:
+            issues.append(("positive_below_loq", f"{label} positive value is below its exact LOQ and cannot satisfy direct quantitative exposure."))
     if observation["scheduled_time"] != observation["actual_time"]:
         issues.append(("actual_sampling_time_mismatch", f"{label} actual sampling time differs from the exact prespecified time."))
     if not unit_row["dosed"] or not unit_row["completed"] or unit_row["excluded"]:
@@ -1043,8 +1100,12 @@ def _evaluate_observation(
         }.get(role)
         if matrix["kind"] != expected_matrix:
             issues.append(("release_matrix_mismatch", f"{label} excreta/shedding/environmental matrix does not match its role."))
-        if requirement["recovery_required"] and observation["recovery_fraction"] is None:
-            issues.append(("recovery_unknown", f"{label} recovery/mass balance is unknown."))
+        if role not in MODEL_D6_ROLES[model_class]:
+            issues.append(("model_specific_release_matrix", f"{label} role/matrix is not compatible with the {model_class} release model."))
+        if observation["recovery_fraction"] is None:
+            issues.append(("recovery_unknown", f"{label} recovery/mass balance is unknown; recovery_required cannot waive native recovery."))
+            if observation["mass_balance_status"] == "complete":
+                issues.append(("complete_mass_balance_without_recovery", f"{label} declares complete mass balance with null recovery."))
         if observation["mass_balance_status"] not in ("complete", "incomplete"):
             issues.append(("mass_balance_not_measured", f"{label} lacks measured native recovery/mass-balance accounting."))
     if not issues:
@@ -1144,6 +1205,9 @@ def _domain_gate(
     _base_issues(entry, label, root_kind, issues)
     groups = _selected_groups(entry, registries)
     _design_issues(entry, groups, label, issues)
+    declared_treated = {item["arm_id"] for item in registries["arms"] if item["role"] == "treated"}
+    if set(entry["treated_arm_ids"]) != declared_treated:
+        issues.add("unselected_treated_arm", f"{label} must include every declared treated arm in its validated scope.")
     observations_by_key: dict[tuple[str, str, str, Decimal], list[Mapping[str, Any]]] = {}
     for observation in document["observations"]:
         if observation["domain"] == domain:
@@ -1156,21 +1220,66 @@ def _domain_gate(
     requirements = {item["requirement_id"]: item for item in registries["requirements"]}
     required_ids = entry.get("required_requirement_ids", [])
     required = [requirements[item] for item in required_ids]
+    if domain in MEASUREMENT_DOMAINS:
+        analytes = {item["analyte_id"]: item for item in registries["analytes"]}
+        for item in registries["requirements"]:
+            if item["domain"] == domain and item["role"] in DIRECT_ROLES_BY_DOMAIN[domain]:
+                analyte = analytes[item["analyte_id"]]
+                if analyte["role"] not in EXPOSURE_ANALYTE_ROLES:
+                    issues.add("incompatible_exposure_analyte", f"{label} requirement {item['requirement_id']} uses incompatible {analyte['role']} analyte {analyte['analyte_id']}.")
     cohort_rows = []
     common_map = []
     required_combinations = 0
     if domain == D1:
         if not entry["required_administration_times"]:
             issues.add("missing_administration_schedule", f"{label} has no actual-dosing schedule to reconcile.")
+        for arm in registries["arms"]:
+            if (
+                (arm["role"] == "treated" and arm["formulation_id"] != registries["intervention_formulation_id"])
+                or (arm["role"] == "comparator" and arm["formulation_id"] == registries["intervention_formulation_id"])
+            ):
+                issues.add("formulation_scope_mismatch", f"{label} arm {arm['arm_id']} formulation is not structurally bound to the scoped intervention/comparator role.")
         selected_arms = set(entry["treated_arm_ids"] + entry["comparator_arm_ids"])
         required_times = set(entry["required_administration_times"])
+        dose_arms = {item["arm_id"]: item for item in registries["arms"]}
         for dose in document["administration_records"]:
-            if dose["arm_id"] in selected_arms and (
+            arm = dose_arms[dose["arm_id"]]
+            if dose["formulation_id"] != arm["formulation_id"]:
+                issues.add("formulation_scope_mismatch", f"{label} administration {dose['administration_id']} formulation differs from its scoped arm.")
+            delivered = dose["actual_delivered_dose"]
+            if arm["role"] == "treated" and delivered is not None and delivered <= 0:
+                issues.add("nonpositive_intervention_dose", f"{label} administration {dose['administration_id']} has no positive delivered active dose.")
+            if arm["control_kind"] == "matched_vehicle_route" and (
+                (delivered is not None and delivered != 0)
+                or (dose["measured_concentration"] is not None and dose["measured_concentration"] != 0)
+            ):
+                issues.add("vehicle_contains_active_intervention", f"{label} matched vehicle administration {dose['administration_id']} has an active intervention dose.")
+            if (dose["arm_id"] in declared_treated or dose["arm_id"] in selected_arms) and (
                 dose["scheduled_time"] not in required_times or dose["actual_time"] not in required_times
             ):
                 issues.add("unscheduled_administration_record", f"{label} administration {dose['administration_id']} is outside the exact prespecified dosing schedule.")
     elif not required and not (domain == D6 and not any(entry["applicability"][key] for key in ("excreta", "shedding", "environmental_release"))):
         issues.add("missing_required_measurements", f"{label} declares no required direct measurements.")
+    if domain != D1:
+        for observation in document["observations"]:
+            if observation["domain"] != domain:
+                continue
+            requirement = requirements[observation["requirement_id"]]
+            detection = observation["detection_status"]
+            value = observation["native_value"]
+            if detection == "observed_zero" and (observation["lod"] is not None or observation["loq"] is not None):
+                issues.add("observed_zero_with_detection_bound", f"{label} observation {observation['observation_id']} combines observed zero with LOD/LOQ bounds.")
+            if detection == "positive" and value is not None:
+                if observation["lod"] is not None and value < observation["lod"]:
+                    issues.add("positive_below_lod", f"{label} observation {observation['observation_id']} is positive below its exact LOD.")
+                if observation["loq"] is not None and value < observation["loq"]:
+                    issues.add("positive_below_loq", f"{label} observation {observation['observation_id']} is positive below its exact LOQ.")
+            observed_times = (observation["scheduled_time"], observation["actual_time"])
+            if any(time not in requirement["schedule"] for time in observed_times):
+                issues.add("unscheduled_observation", f"{label} observation {observation['observation_id']} is outside its requirement's exact prespecified schedule.")
+            final_horizon = entry.get("final_horizon")
+            if domain == D5 and final_horizon is not None and any(time > final_horizon for time in observed_times):
+                issues.add("post_final_observation", f"{label} observation {observation['observation_id']} occurs after the exact final horizon.")
     for item in required:
         if not item["schedule"]:
             issues.add("empty_requirement_schedule", f"{label} requirement {item['requirement_id']} has an empty schedule and cannot create evidence.")
@@ -1191,13 +1300,32 @@ def _domain_gate(
                     issues.add("missing_required_systemic_analyte", f"{label} lacks required serial systemic measurement for {analyte_id} ({role}).")
     if domain == D3 and not any(item["role"] in D3_DIRECT_ROLES for item in required):
         issues.add("missing_direct_target_exposure", f"{label} has no direct target-tissue/compartment exposure requirement.")
-    if domain == D4 and not any(item["critical"] for item in required):
-        issues.add("missing_critical_off_target_matrix", f"{label} omits every critical non-target compartment/matrix.")
+    if domain == D4:
+        declared_critical = [item for item in registries["requirements"] if item["domain"] == D4 and item["critical"]]
+        if not declared_critical:
+            issues.add("missing_critical_off_target_matrix", f"{label} omits every critical non-target compartment/matrix.")
+        for item in declared_critical:
+            if item["requirement_id"] not in required_ids:
+                issues.add("critical_off_target_not_selected", f"{label} declared critical requirement {item['requirement_id']} is not selected.")
+            if not item["prespecified"]:
+                issues.add("critical_off_target_not_prespecified", f"{label} declared critical requirement {item['requirement_id']} is not prespecified.")
     if domain == D5:
+        primary_pairs = {
+            (item["analyte_id"], item["matrix_id"])
+            for primary_domain in (D2, D3) for item in registries["requirements"]
+            if item["domain"] == primary_domain and item["role"] in DIRECT_ROLES_BY_DOMAIN[primary_domain]
+        }
+        persistence_pairs = {
+            (item["analyte_id"], item["matrix_id"]) for item in required
+            if item["role"] in D5_DIRECT_ROLES
+        }
+        for analyte_id, matrix_id in sorted(primary_pairs - persistence_pairs):
+            issues.add("missing_persistence_scope", f"{label} lacks persistence for primary exposure analyte {analyte_id} and matrix {matrix_id}.")
         treated_actual_times = [
             dose["actual_time"] for dose in document["administration_records"]
-            if dose["arm_id"] in entry["treated_arm_ids"]
+            if dose["arm_id"] in declared_treated
         ]
+        actual_first = min(treated_actual_times) if treated_actual_times else None
         actual_last = max(treated_actual_times) if treated_actual_times else None
         withdrawal = entry["withdrawal_start_time"]
         if withdrawal is None or actual_last is None or withdrawal != actual_last or entry["last_administration_time"] != actual_last:
@@ -1208,12 +1336,34 @@ def _domain_gate(
         for item in required:
             schedule = item["schedule"]
             post = [time for time in schedule if withdrawal is not None and time > withdrawal]
-            declining = [time for time in schedule if withdrawal is not None and Decimal(0) < time <= withdrawal]
+            declining = [
+                time for time in schedule
+                if actual_first is not None and withdrawal is not None
+                and actual_first < time < withdrawal and time not in treated_actual_times
+            ]
             if not declining:
                 issues.add("missing_declining_phase", f"{label} requirement {item['requirement_id']} lacks a prespecified declining-phase measurement.")
             if len(post) < 2 or final is None or final not in post or max(schedule, default=None) != final:
                 issues.add("post_cessation_schedule", f"{label} requirement {item['requirement_id']} needs at least two post-cessation measurements including the exact final horizon.")
     if domain == D6:
+        matrices = {item["matrix_id"]: item for item in registries["matrices"]}
+        for item in registries["requirements"]:
+            if item["domain"] != D6:
+                continue
+            expected_matrix = {
+                "urine_excretion": "urine", "fecal_excretion": "feces", "other_excreta": "other_excreta",
+                "vector_shedding": "shedding", "soil_release": "soil", "water_release": "water",
+                "pollen_release": "pollen", "other_environmental_release": "other_environmental",
+            }.get(item["role"])
+            if matrices[item["matrix_id"]]["kind"] != expected_matrix:
+                issues.add("release_matrix_mismatch", f"{label} requirement {item['requirement_id']} role and matrix are incompatible.")
+            if item["role"] not in MODEL_D6_ROLES[document["model_class"]]:
+                issues.add("model_specific_release_matrix", f"{label} requirement {item['requirement_id']} is incompatible with the {document['model_class']} model.")
+        for observation in document["observations"]:
+            if observation["domain"] == D6 and observation["recovery_fraction"] is None:
+                issues.add("recovery_unknown", f"{label} observation {observation['observation_id']} lacks numeric recovery.")
+                if observation["mass_balance_status"] == "complete":
+                    issues.add("complete_mass_balance_without_recovery", f"{label} observation {observation['observation_id']} declares complete mass balance with null recovery.")
         triggers = document["administration_route"]["release_triggers"]
         applicability = entry["applicability"]
         for trigger in ("excreta", "shedding", "environmental_release"):
@@ -1388,7 +1538,7 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
     if model_class not in MODEL_CLASSES:
         raise ValueError("model_class must be human, animal, or plant")
     intervention = _mapping(document["intervention"], "intervention")
-    _keys(intervention, required={"intervention_id", "description"}, name="intervention")
+    _keys(intervention, required={"intervention_id", "formulation_id", "description"}, name="intervention")
     route = _mapping(document["administration_route"], "administration_route")
     _keys(route, required={"route_id", "release_triggers", "description"}, name="administration_route")
     triggers = _mapping(route["release_triggers"], "administration_route.release_triggers")
@@ -1406,11 +1556,13 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
     }
     normalized_intervention = {
         "intervention_id": _text(intervention["intervention_id"], "intervention.intervention_id"),
+        "formulation_id": _text(intervention["formulation_id"], "intervention.formulation_id"),
         "description": _text(intervention["description"], "intervention.description", maximum=4000),
     }
     scoped = dict(document)
     scoped["administration_route"] = normalized_route
     scoped["target_site"] = normalized_target
+    scoped["intervention"] = normalized_intervention
     registries = _validate_registries(scoped)
     qc_records = _validate_qc(document["qc_records"], registries)
     observations = _validate_observations(document["observations"], registries)
@@ -1431,9 +1583,9 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
             # Registry allocation is already disjoint; repeated domains share the same allocation declaration.
             if any(arm_id not in arms for arm_id in entry["treated_arm_ids"] + entry["comparator_arm_ids"]):
                 raise ValueError(f"{domain} references an undeclared arm")
-    qc_by_assay: dict[str, list[Mapping[str, Any]]] = {}
+    qc_by_assay: dict[tuple[str, str | None], list[Mapping[str, Any]]] = {}
     for record in qc_records:
-        qc_by_assay.setdefault(record["assay_id"], []).append(record)
+        qc_by_assay.setdefault((record["assay_id"], record["matrix_id"]), []).append(record)
     observation_eligibility = {}
     dose_eligibility = {}
     for domain in EMPIRICAL_DOMAINS:
@@ -1507,7 +1659,8 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
             "blocking_codes": sorted({code for code, _ in issues}), "blocking_reasons": [message for _, message in issues],
         })
     qc_assessments = [{
-        "qc_id": record["qc_id"], "assay_id": record["assay_id"], "component": record["component"],
+        "qc_id": record["qc_id"], "assay_id": record["assay_id"], "matrix_id": record["matrix_id"],
+        "component": record["component"],
         "declared_status": record["status"], "record_kind": record["provenance"]["record_kind"],
         "direct_empirical": record["direct_empirical"], "direct_measurement": record["direct_measurement"],
     } for record in qc_records]

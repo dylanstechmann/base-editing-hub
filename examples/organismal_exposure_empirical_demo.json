@@ -6,6 +6,7 @@
   "model_class": "animal",
   "intervention": {
     "intervention_id": "SYNTHETIC-no-intervention",
+    "formulation_id": "SYNTHETIC-no-formulation",
     "description": "SYNTHETIC placeholder only; no intervention or organism exists."
   },
   "administration_route": {
