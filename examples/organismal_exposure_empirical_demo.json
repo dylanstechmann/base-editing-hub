@@ -1,0 +1,123 @@
+{
+  "schema_id": "baseevidence-organismal-exposure-empirical-input/1",
+  "dataset_id": "SYNTHETIC-organismal-exposure-demo-not-biological-evidence",
+  "scope_id": "SYNTHETIC-exposure-empty-scope",
+  "species_id": "SYNTHETIC-not-a-species",
+  "model_class": "animal",
+  "intervention": {
+    "intervention_id": "SYNTHETIC-no-intervention",
+    "description": "SYNTHETIC placeholder only; no intervention or organism exists."
+  },
+  "administration_route": {
+    "route_id": "SYNTHETIC-no-route",
+    "release_triggers": {
+      "excreta": true,
+      "shedding": true,
+      "environmental_release": false
+    },
+    "description": "SYNTHETIC route placeholder; applicable shedding and excretion are deliberately unmeasured."
+  },
+  "target_site": {
+    "site_id": "SYNTHETIC-no-site",
+    "description": "SYNTHETIC target placeholder only."
+  },
+  "time_unit": "SYNTHETIC-time-unit",
+  "provenance": {
+    "record_kind": "synthetic",
+    "source_description": "SYNTHETIC TEST-ONLY software fixture; no organism, dose, tissue, assay, observation, QC, or biological record exists.",
+    "source_locator": "SYNTHETIC://examples/organismal_exposure_empirical_demo.json; not biological evidence"
+  },
+  "independent_units": [],
+  "arms": [],
+  "analytes": [],
+  "matrices": [],
+  "requirements": [],
+  "assays": [],
+  "qc_records": [],
+  "administration_records": [],
+  "observations": [],
+  "source_pk_summaries": [],
+  "evidence_ledger": {
+    "administered_dose_accounting": {
+      "status": "not_assessed",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC no formulation, lot, volume, actual dose, or dosing-time record.",
+        "source_locator": "SYNTHETIC://dose/not-assessed"
+      },
+      "design": {"mode": "parallel_independent", "description": "SYNTHETIC no allocated units."},
+      "treated_arm_ids": [],
+      "comparator_arm_ids": [],
+      "units": [],
+      "required_administration_times": [],
+      "nominal_regimen_text": "SYNTHETIC nominal text only; it cannot substitute for measured dose records.",
+      "limitations": "SYNTHETIC D1 is not assessed and is not biological evidence."
+    },
+    "whole_organism_exposure": {
+      "status": "not_assessed",
+      "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC no serial systemic observation.", "source_locator": "SYNTHETIC://systemic/not-assessed"},
+      "design": {"mode": "parallel_independent", "description": "SYNTHETIC no allocated units."},
+      "treated_arm_ids": [],
+      "comparator_arm_ids": [],
+      "units": [],
+      "required_requirement_ids": [],
+      "requirements_prespecified": false,
+      "limitations": "SYNTHETIC D2 is not assessed and is not biological evidence."
+    },
+    "target_site_exposure": {
+      "status": "not_assessed",
+      "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC no target-tissue or compartment observation.", "source_locator": "SYNTHETIC://target/not-assessed"},
+      "design": {"mode": "parallel_independent", "description": "SYNTHETIC no allocated units."},
+      "treated_arm_ids": [],
+      "comparator_arm_ids": [],
+      "units": [],
+      "required_requirement_ids": [],
+      "requirements_prespecified": false,
+      "limitations": "SYNTHETIC D3 is not assessed and is not biological evidence."
+    },
+    "off_target_biodistribution": {
+      "status": "not_assessed",
+      "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC no off-target matrix observation.", "source_locator": "SYNTHETIC://off-target/not-assessed"},
+      "design": {"mode": "parallel_independent", "description": "SYNTHETIC no allocated units."},
+      "treated_arm_ids": [],
+      "comparator_arm_ids": [],
+      "units": [],
+      "required_requirement_ids": [],
+      "requirements_prespecified": false,
+      "limitations": "SYNTHETIC D4 is not assessed and is not biological evidence."
+    },
+    "persistence_and_clearance": {
+      "status": "not_assessed",
+      "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC no declining-phase or post-cessation observation.", "source_locator": "SYNTHETIC://persistence/not-assessed"},
+      "design": {"mode": "parallel_independent", "description": "SYNTHETIC no allocated units."},
+      "treated_arm_ids": [],
+      "comparator_arm_ids": [],
+      "units": [],
+      "required_requirement_ids": [],
+      "requirements_prespecified": false,
+      "withdrawal_start_time": null,
+      "last_administration_time": null,
+      "final_horizon": null,
+      "declared_common_completer_unit_ids": [],
+      "limitations": "SYNTHETIC D5 is not assessed and is not biological evidence."
+    },
+    "excretion_shedding_and_environmental_release": {
+      "status": "not_assessed",
+      "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC no excreta or shedding observation.", "source_locator": "SYNTHETIC://release/not-assessed"},
+      "design": {"mode": "parallel_independent", "description": "SYNTHETIC no allocated units."},
+      "treated_arm_ids": [],
+      "comparator_arm_ids": [],
+      "units": [],
+      "required_requirement_ids": [],
+      "requirements_prespecified": false,
+      "applicability": {
+        "excreta": true,
+        "shedding": true,
+        "environmental_release": false,
+        "rationale": "SYNTHETIC applicable domains remain unmeasured; rationale cannot substitute for observations."
+      },
+      "limitations": "SYNTHETIC D6 is not assessed and is not biological evidence."
+    }
+  },
+  "limitations": "ENTIRELY SYNTHETIC FAILING SOFTWARE DEMO. No organism, administration, matrix, assay, observation, QC, or biological evidence exists."
+}

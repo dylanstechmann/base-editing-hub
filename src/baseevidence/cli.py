@@ -78,6 +78,11 @@ from baseevidence.oligo_design import (
     load_vector_profiles,
     verify_vector_sequence,
 )
+from baseevidence.organismal_exposure_empirical import (
+    assess_organismal_exposure_empirical_input,
+    encode_organismal_exposure_empirical,
+    load_organismal_exposure_empirical_input,
+)
 from baseevidence.organismal_function_empirical import (
     assess_organismal_function_empirical_input,
     encode_organismal_function_empirical,
@@ -369,6 +374,13 @@ def main(argv=None):
     )
     organismal_empirical.add_argument("--dataset", required=True, help="baseevidence-organismal-function-empirical-input/1 JSON path")
     organismal_empirical.add_argument("--out", default=None, help="Optional exclusive append-only destination JSON file path")
+
+    exposure_empirical = actions.add_parser(
+        "assess-organismal-exposure-evidence",
+        help="CLI-only declared independent-unit organismal-exposure empirical accounting; no PK fitting, biological, clinical, or environmental claim",
+    )
+    exposure_empirical.add_argument("--dataset", required=True, help="baseevidence-organismal-exposure-empirical-input/1 JSON path")
+    exposure_empirical.add_argument("--out", default=None, help="Optional exclusive append-only destination JSON file path")
 
     pigmentation_empirical = actions.add_parser(
         "assess-pigmentation-evidence",
@@ -1174,6 +1186,25 @@ def main(argv=None):
                     raise ValueError(f"Output path already exists; organismal-function empirical reports are append-only: {target}")
                 target.parent.mkdir(parents=True, exist_ok=True)
                 _write_exclusive(target, encoded)
+            print(encoded.decode("utf-8"), end="")
+            return 0
+        if args.command == "assess-organismal-exposure-evidence":
+            document = load_organismal_exposure_empirical_input(args.dataset)
+            report = assess_organismal_exposure_empirical_input(document)
+            encoded = encode_organismal_exposure_empirical(report)
+            if args.out is not None:
+                target = Path(args.out)
+                if target.exists() or target.is_symlink():
+                    raise ValueError(f"Output path already exists; organismal-exposure empirical reports are append-only: {target}")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                try:
+                    _write_exclusive(target, encoded)
+                except FileExistsError as error:
+                    raise ValueError(f"Output path already exists; organismal-exposure empirical reports are append-only: {target}") from error
+                except ValueError as error:
+                    if "exists already" in str(error) or "append-only" in str(error):
+                        raise ValueError(f"Output path already exists; organismal-exposure empirical reports are append-only: {target}") from error
+                    raise
             print(encoded.decode("utf-8"), end="")
             return 0
         if args.command == "assess-pigmentation-evidence":
