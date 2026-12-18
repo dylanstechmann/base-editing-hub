@@ -27,11 +27,14 @@ A separate `chromatin_multiomic_empirical.json` and
 adapter without editing the original request or any original source artifact.
 A further separate `organismal_function_empirical.json` and
 `request_organismal_function.json` add the seven-domain organismal-function
-adapter without editing those earlier requests or artifacts. All IDs,
-descriptions, and provenance say `SYNTHETIC`; none is an observational or
-biological record. Tests that use **declared measured-looking** fixtures mark
-them `TEST-ONLY`, synthetic, and unverified. A `measured` string in any fixture
-or report is not authentication by this composer.
+adapter without editing those earlier requests or artifacts. A further separate
+`pigmentation_empirical.json` and `request_pigmentation_empirical.json` add the
+seven-domain pigmentation empirical adapter without editing earlier requests or
+artifacts; all original pins remain untouched. All IDs, descriptions, and
+provenance say `SYNTHETIC`; none is an observational or biological record. Tests
+that use **declared measured-looking** fixtures mark them `TEST-ONLY`, synthetic,
+and unverified. A `measured` string in any fixture or report is not
+authentication by this composer.
 
 ```sh
 # Print deterministic strict-finite JSON without writing a file.
@@ -50,6 +53,10 @@ basehub compose-safety-evidence-ledger \
 # Separate seven-domain organismal-function composition; earlier pins are untouched.
 basehub compose-safety-evidence-ledger \
   --request examples/cross_model_safety_ledger/request_organismal_function.json
+
+# Separate byte-pinned pigmentation empirical composition; earlier pins are untouched.
+basehub compose-safety-evidence-ledger \
+  --request examples/cross_model_safety_ledger/request_pigmentation_empirical.json
 ```
 
 The command prints the same JSON to stdout with or without `--out`. It performs
@@ -107,7 +114,12 @@ and `perturbation_ids`; genes, proteins, and other native features are never
 overloaded into `axis_ids`. Organismal-function empirical requirements
 additionally accept exact unique `endpoint_ids`, `outcome_ids`, `organ_ids`,
 `unit_ids`, and `assay_ids`; these newer ID kinds are rejected for older
-schemas rather than silently reinterpreted. A requirement has no scope field:
+schemas rather than silently reinterpreted. Pigmentation-empirical requirements
+accept exact unique `endpoint_ids`, `unit_ids`, and `assay_ids` alongside
+`region_ids`, `locus_ids`, and `axis_ids`; `outcome_ids`, `organ_ids`,
+`feature_ids`, `cell_type_ids`, and `perturbation_ids` are rejected for
+pigmentation-empirical domains. Native snapshots also inventory
+`compartment_ids` and `clone_ids`. A requirement has no scope field:
 it inherits the enclosing claim's exact `scope_id`. Empty or omitted ID arrays
 impose no additional ID restriction. Expressions, unit conversions, arbitrary
 mapping keys, and caller-defined evidence mappings are not accepted.
@@ -142,8 +154,15 @@ The accepted native domains are:
 - `organismal_function_empirical.metabolic_homeostasis`;
 - `organismal_function_empirical.immune_competence`;
 - `organismal_function_empirical.neurocognitive_function`;
-- `organismal_function_empirical.adverse_outcomes`; and
-- `organismal_function_empirical.post_withdrawal_durability`.
+- `organismal_function_empirical.adverse_outcomes`;
+- `organismal_function_empirical.post_withdrawal_durability`;
+- `pigmentation_evidence.visible_color_phenotype`;
+- `pigmentation_evidence.melanocyte_and_melanin_state`;
+- `pigmentation_evidence.clonal_spatial_distribution`;
+- `pigmentation_evidence.genomic_chromatin_safety`;
+- `pigmentation_evidence.tissue_specific_function`;
+- `pigmentation_evidence.oncogenic_outcomes`; and
+- `pigmentation_evidence.post_withdrawal_durability`.
 
 ### Exact supported report versions
 
@@ -156,8 +175,9 @@ Only these source schemas are accepted, with a secondary exact
 - `baseevidence-epigenetic-calibration/1`;
 - `baseevidence-pigmentation-dynamics-simulation/1`;
 - `baseevidence-clonal-spatial-empirical/1`;
-- `baseevidence-chromatin-multiomic-empirical/1`; and
-- `baseevidence-organismal-function-empirical/1`.
+- `baseevidence-chromatin-multiomic-empirical/1`;
+- `baseevidence-organismal-function-empirical/1`; and
+- `baseevidence-pigmentation-evidence/1`.
 
 Unknown versions do not degrade into approximate adapters. Consumed native
 IDs, scope inventories, evidence statuses, provenance kinds, gate booleans,
@@ -220,6 +240,41 @@ substitution, cross-model normalization, parameter transfer, metric pooling,
 state coupling, or composite score is authorized. See
 [`ORGANISMAL_FUNCTION_EMPIRICAL.md`](ORGANISMAL_FUNCTION_EMPIRICAL.md).
 
+The pigmentation-empirical adapter likewise requires exact scope-label equality
+and byte pins, then privately rebuilds all seven native domains,
+per-observation/per-unit/per-assay statuses, D1 specimen/compartment rules,
+D2 [0,1] fraction bounds, D3 clone LOD-only bounds and direct measured clone
+registry provenance, D4 distinct-cell batch balance/conflicting batch
+duplicates and all off-target callable/LOD bounds, D5 selected subgates/named
+iris components, D6 human/animal ITT/surveillance/per-stratum non-dosed
+negative controls/direct-pathology-only hazard confirmation/blinding with
+dosed `hazard_control` versus declared `positive_reference`, and D7 exact
+per-endpoint two-time post-withdrawal repetition/common completers with washout
+completion strictly after both primary horizon and withdrawal start. It
+supports exact `endpoint_ids`, `unit_ids`, and `assay_ids` plus `region_ids`,
+and inventories native `compartment_ids` and `clone_ids`. It retains final
+native resource usage exactly (including the 500,000 observation-lookup
+budget charged before every bucket match with `limit`/`used`/`by_domain`/
+charge scope and the separate 200,000 required-combination budget/scope), root `cross_domain_consistency` as
+`native_cross_domain_consistency` (identical treated arms across D1-D7,
+matching D1-D5/D7 core comparators, and D6 retaining all core comparators plus
+only declared D6 `positive_hazard_reference` extras), D6 hazard/control
+outcomes, D7 visible outcomes/per-endpoint survivor maps/common-completer
+details, exact off-target bounds, and canonical observation tissue contexts.
+Coverage eligibility is explicit: proxy, unselected, QC-only, and other
+non-selected requested IDs are inventoried with per-occurrence native status,
+`coverage_eligible`, `coverage_status`, and ineligibility codes, but do not
+satisfy measured coverage; QC-only coverage is reported as `not_assessed`/
+`insufficient`, and eligibility blocks are not fabricated missing-ID gaps.
+Every native visible-color, melanin, clonal/spatial, genomic/chromatin,
+tissue-function, oncogenic, and post-withdrawal value remains separate and
+non-transferable; no proxy/simulator substitution, cross-scope pooling,
+parameter transfer, state coupling, composite score, or safety/readiness claim
+is authorized. Valid measured nonresponse/rebound/loss and informative hazard
+lesions remain visible research accounting and do not establish
+safety/efficacy; contradictory outcomes and missing definitions still block.
+See [`PIGMENTATION_EMPIRICAL.md`](PIGMENTATION_EMPIRICAL.md).
+
 All JSON inputs must be UTF-8 with unique object keys and finite numbers.
 NaN, Infinity, non-JSON values, invalid UTF-8, non-object reports, and excessive
 nesting fail closed. Missing or unknown evidence is never converted to zero.
@@ -232,10 +287,16 @@ nesting fail closed. Missing or unknown evidence is never converted to zero.
 - raw `bytes` and `sha256`;
 - `scope_id`, `scope_provenance: declared_unverified`, and
   `scope_authenticated: false`;
-- native scenario, clone, region, locus, axis, series, feature, cell-type, perturbation, endpoint, outcome, organ, independent-unit, and assay identifier inventories as applicable, plus exact required-region inventories;
+- native scenario, clone, region, compartment, locus, axis, series, feature,
+  cell-type, perturbation, endpoint, outcome, organ, independent-unit, and
+  assay identifier inventories as applicable, plus exact required-region
+  inventories;
 - native comparison direction and semantic snapshots;
 - native domain inventories with JSON Pointers, covered-ID inventories,
   native evidence snapshots, native gate snapshots, and native gate booleans;
+- native resource-usage accounting and the D5 tissue-specific function subgate,
+  D6 hazard-control, and D7 visible-outcome/per-endpoint snapshots where
+  present;
 - native claim gates/readiness where those schemas carry them; and
 - native limitations.
 
@@ -280,6 +341,13 @@ these boundaries where relevant:
 - UV input versus DNA damage, mutation, melanoma, or cancer; and
 - skin-region evidence versus iris-stromal transfer.
 
+Pigmentation-empirical sources add pairwise incompatibility codes:
+`empirical_pigmentation_not_simulator_or_proxy_substitute`,
+`visible_color_vs_melanin_non_substitution`,
+`skin_hair_iris_and_human_animal_non_transfer`,
+`genomic_chromatin_vs_oncogenic_outcome_non_substitution`, and
+`post_withdrawal_measurement_vs_normalized_pigment_pool_persistence`.
+
 Clonal and spatial comparisons are natively scenario-minus-first-baseline;
 pigmentation is first-baseline-minus-scenario; calibration has per-series
 effective fits rather than scenario deltas. Direction differences are
@@ -299,11 +367,15 @@ Requirements and claims are sorted by caller IDs and exact content, so input
 array order does not affect output bytes. Every record includes:
 
 - the exact requirement and same-scope source refs;
-- native evidence statuses and native gate declarations;
+- native evidence statuses and native gate declarations, plus for the
+  pigmentation-empirical adapter per-occurrence `native_empirical_status`,
+  `coverage_eligible`, `coverage_status`, and `coverage_ineligibility_codes`
+  and the coverage-level `coverage_status`;
 - exact missing `region_ids`, `locus_ids`, `axis_ids`, and, for the chromatin
-  adapter, `feature_ids`, `cell_type_ids`, and `perturbation_ids`, and, for the
+  adapter, `feature_ids`, `cell_type_ids`, and `perturbation_ids`, for the
   organismal adapter, `endpoint_ids`, `outcome_ids`, `organ_ids`, `unit_ids`,
-  and `assay_ids` sets plus prefixed `gap_ids`;
+  and `assay_ids`, and for the pigmentation-empirical adapter, `endpoint_ids`,
+  `unit_ids`, and `assay_ids` sets plus prefixed `gap_ids`;
 - deterministic `blocking_codes` and human-readable blocking reasons; and
 - any associated conflict IDs.
 
@@ -311,7 +383,14 @@ A requirement matches only a source with the same native domain and exact
 `scope_id`. A domain found only under another scope yields
 `blocked_scope_mismatch`, not coverage. No matching domain yields
 `blocked_missing`. Missing requested IDs remain explicit gaps even when the
-rest of the native gate is complete.
+rest of the native gate is complete. Pigmentation-empirical exact gaps
+distinguish `endpoint_id`, `unit_id`, and `assay_id` from
+`region_id`/`locus_id`/`axis_id`; D7 preserves the common-completer set and
+per-endpoint survivor subsets. For pigmentation-empirical sources an
+inventoried proxy, unselected, wrong-role, QC-only, or otherwise non-selected
+requested ID is an eligibility failure rather than a missing-ID gap: it is
+retained with its native status and eligibility metadata but does not satisfy
+measured coverage (QC-only coverage reports `not_assessed`/`insufficient`).
 
 Model domains yield `blocked_synthetic` with `present_model_only`. Native
 `not_assessed` maps to missing evidence, `insufficient` remains insufficient,
@@ -377,7 +456,13 @@ five native domains can satisfy measured research coverage only, never a
   rejuvenation, or intervention authorization. The seven organismal-function
   domains have the same upper bound and never establish organismal functional
   benefit, durable function, adverse-outcome safety, rejuvenation, clinical
-  safety/efficacy/readiness, or intervention authorization.
+  safety/efficacy/readiness, or intervention authorization. The seven
+  pigmentation-empirical domains have the same upper bound:
+  `confirmatory_biological_or_clinical_claim_allowed`, `clinical_ready`,
+  `oncogenic_safety_established`, `human_efficacy_established`, and all native
+  readiness flags remain false. Valid measured nonresponse/rebound/loss and
+  informative hazard lesions are visible accounting, never safety/efficacy
+  evidence; contradictory outcomes and missing definitions block.
 
 Anything else is blocked with stable statuses including
 `blocked_missing`, `blocked_unevaluable`, `blocked_insufficient`,
@@ -431,6 +516,15 @@ machine-readable nonclaims, each with `claim_supported: false`:
 | `timepoints_not_independent_units_or_population_estimates` | Timepoints do not increase independent-unit n or authorize population estimates. |
 | `empirical_research_completeness_not_biological_or_clinical_claim` | Complete declared empirical research evidence is still unverified and nonclinical. |
 | `no_intervention_authorization` | No intervention is authorized. |
+| `empirical_pigmentation_not_simulator_or_proxy_substitute` | Declared empirical pigmentation intake/direct measurements are not simulator outputs, proxies, or predictions; neither substitutes for the other (pigmentation-empirical sources). |
+| `visible_color_not_melanin_content` | Calibrated multi-channel visible color and direct melanocyte/eumelanin/pheomelanin measurements are distinct and non-interchangeable (pigmentation-empirical sources). |
+| `skin_hair_iris_and_human_animal_not_transferable` | Skin, hair-follicle, and iris/eye evidence and human versus animal evidence remain separate scopes and never transfer (pigmentation-empirical sources). |
+| `genomic_chromatin_not_oncogenic_outcome` | Direct genomic/chromatin safety measurements are not oncogenic lesion outcomes; negative surveillance is not oncogenic safety (pigmentation-empirical sources). |
+| `post_withdrawal_measurement_not_normalized_pigment_pool_persistence` | Direct repeated post-withdrawal measurements are not normalized pigment-pool persistence or simulator withdrawal behavior (pigmentation-empirical sources). |
+| `independent_units_only_no_cross_scope_pooling` | Only declared independent units contribute n; timepoints, repeats, sections, images, clones, and lesions never increase n and no cross-scope pooling occurs (pigmentation-empirical sources). |
+| `no_composite_or_cross_domain_offset` | No composite score, cross-domain offset, pooled effect, or cross-scope impact averaging is computed (pigmentation-empirical sources). |
+| `unverified_provenance_declared_only` | Measured-looking provenance, scope IDs, pins, and directness flags are declared records, not authenticated evidence (pigmentation-empirical sources). |
+| `pigmentation_completeness_not_cosmetic_efficacy_safety_clinical_readiness_or_rejuvenation` | Complete measured-looking pigmentation evidence is at most eligible for scoped human review; it is not cosmetic efficacy, safety, clinical readiness, or rejuvenation (pigmentation-empirical sources). |
 | `organismal_functional_endpoint_not_proxy_or_molecular_marker` | Organismal functional endpoints are not interchangeable with proxies or molecular/resting markers (added when an organismal source is present). |
 | `functional_effect_direction_threshold_declared_not_clinical` | Declared effect direction and research threshold are inputs, not clinical efficacy or readiness (organismal sources). |
 | `durability_requires_horizon_not_molecular_persistence_or_early_peak` | Post-withdrawal durability requires declared functional times and the final horizon, not persistence or early peaks (organismal sources). |
@@ -450,8 +544,12 @@ Current caps are deliberately finite and checked before output creation:
 
 `resource_usage` records used/limit values for these collections and marks the
 serialized cap as checked at encoding. Native snapshots are bounded by the
-source pins and the final output cap. No source is silently skipped to fit a
-budget; any excess is an ingestion error.
+source pins and the final output cap. For pigmentation-empirical sources the
+native `resource_usage` is retained exactly, including the 500,000
+observation-lookup `limit`/`used`/`by_domain` and charge scope charged before
+every bucket match (`used == match_calls == sum(by_domain)`) beside the
+separate 200,000 required-combination budget and scope. No source is silently
+skipped to fit a budget; any excess is an ingestion error.
 
 ## Biological limitations retained
 
@@ -482,9 +580,31 @@ visible appearance. Skin-region evidence does not calibrate anterior iris
 stroma. See [the iris application guide](../applications/iris-color-change.md)
 and [the pigmentation model boundary](PIGMENTATION_DYNAMICS.md).
 
+The pigmentation-empirical intake preserves tissue- and species-scoped D1-D7
+direct evidence without weakening that bar: D1 specimen/compartment rules, D2
+fraction bounds, D3 LOD-only clone bounds and direct measured clone registry
+provenance, D4 distinct-cell batch balance/conflicting required-cell batches
+and all off-target bounds, D5 selected subgates/named iris components, D6
+human/animal ITT/surveillance/per-stratum negative controls/direct-pathology-
+only hazard confirmation with dosed `hazard_control` versus declared
+`positive_reference`, and blinding, and D7 per-endpoint two-time
+post-withdrawal repetition with common completers and washout completion
+strictly after both primary horizon and withdrawal start. Cross-domain
+consistency requires identical treated arms across D1-D7, matching D1-D5/D7
+core comparators, and D6 retaining every core comparator plus only declared D6
+hazard extras. Valid measured nonresponse/rebound/loss and informative hazard
+lesions stay visible as research accounting and do not block completeness or
+imply safety/efficacy; contradictory outcomes and missing definitions still
+block. Skin/hair/iris and human/animal evidence remain non-transferable, and
+visible color is not melanin content. See
+[`PIGMENTATION_EMPIRICAL.md`](PIGMENTATION_EMPIRICAL.md),
+[`../applications/iris-color-change.md`](../applications/iris-color-change.md),
+and [`PIGMENTATION_DYNAMICS.md`](PIGMENTATION_DYNAMICS.md).
+
 ## Focused verification
 
 ```sh
+PYTHONPATH=src python3 -B -m unittest tests.test_pigmentation_empirical -v
 PYTHONPATH=src python3 -B -m unittest tests.test_chromatin_multiomic_empirical -v
 PYTHONPATH=src python3 -B -m unittest tests.test_organismal_function_empirical -v
 PYTHONPATH=src python3 -B -m unittest tests.test_cross_model_safety_ledger -v
@@ -529,3 +649,50 @@ ITT conservation/mortality reconciliation, intervention/control consistency,
 optional-outcome five-of-six omission and recursive reorder/no-clobber replay.
 The independent audit history records ten initial findings, three closure
 findings, and two final findings, all remediated, ending in clean closure.
+
+The Wave 20 pigmentation-empirical tranche adds the separate byte-pinned
+`pigmentation_empirical.json` and `request_pigmentation_empirical.json`
+artifacts, all seven native domains, private report revalidation with no public
+assessor/simulator/calibrator invocation, exact `endpoint_ids`/`unit_ids`/
+`assay_ids` gaps, native compartment/clone/region inventories, D5
+selected/not-applicable subgates, D6 direct-pathology-only hazard and
+per-stratum negative-control snapshots, D7 visible-outcome/per-endpoint/
+common-completer snapshots, exact native resource-usage retention (including
+the 500,000 observation-lookup budget charged before every bucket match and
+separate 200,000 required-combination budget), conditional nonclaims, and
+duplicate/contradictory/cross-schema replay coverage. The closure/remediation
+waves add distinct-cell D4 batch balance with conflicting-duplicate blocking,
+dosed `hazard_control` versus declared `positive_reference`, clone direct
+measured provenance, cross-domain cohort consistency, coverage-eligibility
+metadata, exact Decimal mixed arithmetic, interpreter-independent 4000-digit
+integer parsing, and forged-counter/flag rejection for the expanded resource
+accounting. The final release-candidate findings add independent D7 D1/D2 role
+mirroring (so a D7-only requirement is `blocked_insufficient`, never
+`satisfied_measured_complete`, when D7 is incomplete), plus exact end-to-end
+Decimal washout comparisons with exact integer preservation and the
+`washout_time_not_exactly_representable` fail-closed code for unrepresentable
+nonintegral completions. Focused verification in the current workspace reports
+**49 native pigmentation tests** and **71 ledger tests** passing, full
+repository discovery passing **876 tests**, and `python3 -B
+scripts/verify_hub.py` passing **876 tests** while verifying **20 receipts**,
+**13 modalities**, **2 vectors**, and `web_bundle_status: ok`. Focused Ruff and
+`py_compile` are clean,
+`git diff --check` is clean, deterministic native/ledger stdout-file replay and
+no-clobber preservation pass, and all **11 prior artifact pins** plus all
+**3 prior composed hashes** remain preserved. The explicit-file Wave20 secrets
+scan is clean for all **8 code/test/example paths**; the full-worktree scanner
+retains **24 unrelated pre-existing baseline hits** and is not claimed clean
+globally. Current artifact pins are: native report 131,033 bytes SHA-256
+`fc4fa2d0dcf4e984195234b177dfbd78a9b34d81402c333adec96d7e0e44c881`;
+request 2,265 bytes SHA-256
+`a7bcbcbaba5d86e4a885a9baa37e9110ed46f9866f28775908d37708e59a6aaf`;
+composed ledger report 212,608 bytes SHA-256
+`e1c97974a2f0bcb19fa61215cd9dd84c83dd87cb85f0d0747f7eae655e677c07`.
+Original request.json and chromatin/organismal artifacts retain their prior
+pinned replay bytes/hashes (`ee91631f935e47c2722877b3bdfe7467bc09ecea72c13449d78aa2d02de358ac`,
+`69ed6d5f8eb50e6d0641c3f4f6d567fcb983a98d7eace7597c4796166f26b162`,
+`418cc80b58e6a38a8cc6b5feec22b995b8eaae2d9e83e7d7c76f21c23c00c71c`).
+This documentation/final-verification pass remains uncommitted. Independent
+focused closure is complete (**both findings closed, no material regression**);
+publication/checkpoint manifest/tag/push is the only remaining step and is not
+yet completed.

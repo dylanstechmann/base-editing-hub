@@ -109,6 +109,33 @@ from baseevidence.pigmentation_dynamics import (
 from baseevidence.pigmentation_dynamics import (
     _validate_time as _validate_pigmentation_time,
 )
+from baseevidence.pigmentation_empirical import (
+    CLONAL_DOMAIN as EMPIRICAL_PIGMENTATION_CLONAL_DOMAIN,
+)
+from baseevidence.pigmentation_empirical import (
+    DURABILITY_DOMAIN as EMPIRICAL_PIGMENTATION_DURABILITY_DOMAIN,
+)
+from baseevidence.pigmentation_empirical import (
+    GENOMIC_DOMAIN as EMPIRICAL_PIGMENTATION_GENOMIC_DOMAIN,
+)
+from baseevidence.pigmentation_empirical import (
+    MELANOCYTE_DOMAIN as EMPIRICAL_PIGMENTATION_MELANOCYTE_DOMAIN,
+)
+from baseevidence.pigmentation_empirical import (
+    ONCOGENIC_DOMAIN as EMPIRICAL_PIGMENTATION_ONCOGENIC_DOMAIN,
+)
+from baseevidence.pigmentation_empirical import (
+    SCHEMA_ID as PIGMENTATION_EMPIRICAL_SCHEMA,
+)
+from baseevidence.pigmentation_empirical import (
+    TISSUE_FUNCTION_DOMAIN as EMPIRICAL_PIGMENTATION_TISSUE_FUNCTION_DOMAIN,
+)
+from baseevidence.pigmentation_empirical import (
+    VISIBLE_COLOR_DOMAIN as EMPIRICAL_PIGMENTATION_VISIBLE_COLOR_DOMAIN,
+)
+from baseevidence.pigmentation_empirical import (
+    _validate_emitted_report as _validate_pigmentation_empirical_report,
+)
 
 SCHEMA_ID = "baseevidence-cross-model-safety-ledger/1"
 INPUT_SCHEMA_ID = "baseevidence-cross-model-safety-ledger-input/1"
@@ -127,6 +154,7 @@ SUPPORTED_SCHEMAS = frozenset({
     CLONAL_SPATIAL_EMPIRICAL_SCHEMA,
     CHROMATIN_MULTIOMIC_EMPIRICAL_SCHEMA,
     ORGANISMAL_FUNCTION_EMPIRICAL_SCHEMA,
+    PIGMENTATION_EMPIRICAL_SCHEMA,
 })
 
 CLONAL_DOMAIN = "clonal_dynamics.model_output"  # SECRETS-GUARD-IGNORE: schema vocabulary, not a credential
@@ -169,6 +197,15 @@ ORGANISMAL_FUNCTION_EMPIRICAL_DOMAINS = {
     "adverse_outcomes": EMPIRICAL_ORGANISMAL_ADVERSE_DOMAIN,
     "post_withdrawal_durability": EMPIRICAL_ORGANISMAL_DURABILITY_DOMAIN,
 }
+PIGMENTATION_EMPIRICAL_DOMAINS = {
+    "visible_color_phenotype": EMPIRICAL_PIGMENTATION_VISIBLE_COLOR_DOMAIN,
+    "melanocyte_and_melanin_state": EMPIRICAL_PIGMENTATION_MELANOCYTE_DOMAIN,
+    "clonal_spatial_distribution": EMPIRICAL_PIGMENTATION_CLONAL_DOMAIN,
+    "genomic_chromatin_safety": EMPIRICAL_PIGMENTATION_GENOMIC_DOMAIN,
+    "tissue_specific_function": EMPIRICAL_PIGMENTATION_TISSUE_FUNCTION_DOMAIN,
+    "oncogenic_outcomes": EMPIRICAL_PIGMENTATION_ONCOGENIC_DOMAIN,
+    "post_withdrawal_durability": EMPIRICAL_PIGMENTATION_DURABILITY_DOMAIN,
+}
 NATIVE_DOMAINS = frozenset({
     CLONAL_DOMAIN,
     SPATIAL_DOMAIN,
@@ -178,6 +215,7 @@ NATIVE_DOMAINS = frozenset({
     *CLONAL_SPATIAL_EMPIRICAL_DOMAINS.values(),
     *CHROMATIN_MULTIOMIC_EMPIRICAL_DOMAINS.values(),
     *ORGANISMAL_FUNCTION_EMPIRICAL_DOMAINS.values(),
+    *PIGMENTATION_EMPIRICAL_DOMAINS.values(),
 })
 CALIBRATION_GATE_NAMES = {
     "chromatin_longitudinal": "measured_longitudinal_chromatin",
@@ -264,6 +302,21 @@ ORGANISMAL_NONCLAIMS = {
 }
 ORGANISMAL_LIMITATIONS = (
     "Organismal-function empirical intake retains declared independent-unit functional endpoints, prespecified schedule and cohort accounting, pathology/cause status, and post-withdrawal horizon coverage; proxies or molecular surrogates cannot satisfy functional domains, and private native validation does not authenticate declarations.",
+)
+PIGMENTATION_EMPIRICAL_NONCLAIMS = {
+    "empirical_pigmentation_not_simulator_or_proxy_substitute": "Declared empirical pigmentation intake and direct measurements are not simulator outputs, proxy endpoints, or model predictions; neither can substitute for the other.",
+    "visible_color_not_melanin_content": "Calibrated multi-channel visible color and direct melanocyte/eumelanin/pheomelanin measurements have distinct native semantics and are not interchangeable.",
+    "skin_hair_iris_and_human_animal_not_transferable": "Skin, hair-follicle, and iris/eye evidence and human versus animal evidence remain separate scopes and do not transfer across tissue or species/model class.",
+    "genomic_chromatin_not_oncogenic_outcome": "Direct genomic/chromatin safety measurements are not oncogenic lesion outcomes, and negative surveillance is not oncogenic safety.",
+    "post_withdrawal_measurement_not_normalized_pigment_pool_persistence": "Direct repeated post-withdrawal measurements are not normalized pigment-pool persistence or simulator withdrawal behavior.",
+    "independent_units_only_no_cross_scope_pooling": "Only declared independent units contribute n; timepoints, technical repeats, sections, images, clones, and lesions do not increase n, and no cross-scope pooling occurs.",
+    "no_composite_or_cross_domain_offset": "No composite score, cross-domain offset, pooled effect, or cross-scope impact averaging is computed.",
+    "unverified_provenance_declared_only": "Measured-looking provenance, scope IDs, pins, and directness flags are declared records, not authenticated evidence.",
+    "pigmentation_completeness_not_cosmetic_efficacy_safety_clinical_readiness_or_rejuvenation": "Complete measured-looking pigmentation evidence is at most eligible for scoped human review; it is not cosmetic efficacy, safety, clinical readiness, or rejuvenation.",
+}
+PIGMENTATION_EMPIRICAL_LIMITATIONS = (
+    "Pigmentation empirical intake preserves declared direct visible-color, melanocyte/melanin, clonal/spatial, genomic/chromatin, target-tissue function, oncogenic-outcome, and post-withdrawal durability evidence per independent unit; private native validation does not authenticate declarations, and completeness is not cosmetic efficacy, safety, clinical readiness, or rejuvenation.",
+    "Pigmentation empirical evidence from skin, hair-follicle, or iris/eye targets and from human or animal model scopes remains non-transferable; direct post-withdrawal measurements are not normalized pigment-pool persistence or simulator outputs.",
 )
 
 STATUS_PRECEDENCE = {
@@ -1729,10 +1782,425 @@ def _adapt_organismal_function_empirical(source_id: str, document: Mapping[str, 
     return result
 
 
+def _adapt_pigmentation_empirical(source_id: str, document: Mapping[str, Any], pin: Mapping[str, Any], scope_id: str) -> dict[str, Any]:
+    """Revalidate native pigmentation empirical accounting privately and retain compact native snapshots."""
+    if document.get("scope_id") != scope_id:
+        raise ValueError(f"source {source_id} scope_id does not match its declared request scope label")
+    kind = "offline_deterministic_pigmentation_independent_unit_evidence_accounting"
+    if (
+        document.get("analysis_kind") != kind
+        or document.get("research_only") is not True
+        or document.get("scope_provenance") != "declared_unverified"
+        or document.get("scope_authenticated") is not False
+        or document.get("biological_validation_status") != "not_established_by_this_tool"
+    ):
+        raise ValueError(f"source {source_id} has inconsistent pigmentation empirical identity")
+    report = _validate_pigmentation_empirical_report(document, source_id=source_id)
+    provenance = _mapping(report["dataset_provenance"], f"source {source_id}.dataset_provenance")
+    observations = {item["observation_id"]: item for item in report["observations"]}
+    observation_assessments = report["observation_assessments"]
+    unit_assessments = report["independent_unit_assessments"]
+    qc_assessments = report["qc_assessments"]
+    arms = {item["arm_id"]: item for item in report["arms"]}
+    assay_domains = {item["assay_id"]: item["domain"] for item in report["assays"]}
+    native_clone_ids = sorted(item["clone_id"] for item in report["clones"])
+    domains = []
+    all_unit_ids: set[str] = set()
+    all_endpoint_ids: set[str] = set()
+    all_assay_ids: set[str] = set()
+    all_region_ids: set[str] = set()
+    all_compartment_ids: set[str] = set()
+    endpoints_by_id = {item["endpoint_id"]: item for item in report["endpoints"]}
+    assays_by_id = {item["assay_id"]: item for item in report["assays"]}
+    qc_by_assay: dict[str, list[Mapping[str, Any]]] = {}
+    for assessment in qc_assessments:
+        qc_by_assay.setdefault(assessment["assay_id"], []).append(assessment)
+
+    def identifier_fields(
+        native_status: str,
+        eligible: bool,
+        codes: Sequence[str],
+        *,
+        ineligible_status: str = "insufficient",
+    ) -> dict[str, Any]:
+        if not eligible:
+            coverage_status = ineligible_status if ineligible_status in ("not_assessed", "insufficient") else "insufficient"
+        elif native_status in _NATIVE_MEASURED_IDENTIFIER_STATUSES:
+            coverage_status = "measured_complete"
+        elif native_status in ("synthetic_declared", "synthetic_only", "present_model_only"):
+            coverage_status = "synthetic"
+        elif native_status == "inferred_only":
+            coverage_status = "inferred"
+        elif native_status == "not_assessed":
+            coverage_status = "not_assessed"
+        else:
+            coverage_status = "insufficient"
+        return _coverage_eligibility_fields(native_status, eligible, codes, coverage_status)
+
+    for ledger_key, domain in PIGMENTATION_EMPIRICAL_DOMAINS.items():
+        entry = report["evidence_ledger"][ledger_key]
+        summary = report["domain_summaries"][domain]
+        arm_ids = sorted(entry["treated_arm_ids"] + entry["comparator_arm_ids"])
+        selected_unit_ids = {unit_id for arm_id in arm_ids for unit_id in arms[arm_id]["unit_ids"]}
+        domain_observations = [item for item in report["observations"] if item["domain"] == domain]
+        domain_unit_assessments = [item for item in unit_assessments if item["domain"] == domain]
+        observed_unit_ids = {item["unit_id"] for item in domain_observations}
+        observed_unit_ids.update(item["unit_id"] for item in domain_unit_assessments)
+        domain_units = sorted(selected_unit_ids | observed_unit_ids)
+        all_unit_ids.update(domain_units)
+        observation_assay_ids = {item["assay_id"] for item in domain_observations}
+        registered_domain_assay_ids = {
+            assay_id for assay_id, assay in assays_by_id.items() if assay["domain"] == domain
+        }
+        initial_assay_ids = observation_assay_ids | registered_domain_assay_ids
+        linked_assay_ids = {
+            assay_id
+            for assay_id in qc_by_assay
+            if assay_id in initial_assay_ids or assay_domains.get(assay_id) == domain
+        }
+        assay_ids = sorted(initial_assay_ids | linked_assay_ids)
+        all_assay_ids.update(assay_ids)
+        endpoint_ids = sorted(set(entry.get("required_endpoint_ids", [])) | {item["endpoint_id"] for item in domain_observations})
+        all_endpoint_ids.update(endpoint_ids)
+        compartment_ids = sorted(
+            {item["compartment_id"] for item in domain_observations if item["compartment_id"] is not None}
+            | {
+                item["compartment_id"] for item in report["endpoints"]
+                if item["domain"] == domain and item["compartment_id"] is not None
+            }
+            | set(summary.get("required_compartment_ids", []))
+        )
+        region_ids = sorted(
+            {item["region_id"] for item in domain_observations if item["region_id"] is not None}
+            | {
+                item["region_id"] for item in summary.get("spatial_region_observations", [])
+                if item.get("region_id") is not None
+            }
+        )
+        domain_clone_ids = sorted(
+            set(summary.get("declared_clone_ids", []))
+            | {
+                clone_id
+                for item in domain_observations
+                for clone_id in ((item.get("clone_partition") or {}).get("clone_counts", {}) or {}).keys()
+            }
+        )
+        all_region_ids.update(region_ids)
+        all_compartment_ids.update(compartment_ids)
+        required_endpoint_ids = set(entry.get("required_endpoint_ids", []))
+        if domain == EMPIRICAL_PIGMENTATION_VISIBLE_COLOR_DOMAIN:
+            required_roles = {summary.get("expected_direct_visible_color_role")}
+            required_roles.discard(None)
+        elif domain == EMPIRICAL_PIGMENTATION_TISSUE_FUNCTION_DOMAIN:
+            required_roles = set(summary.get("selected_role_ids", summary.get("required_role_ids", [])))
+        else:
+            required_roles = set(summary.get("required_role_ids", []))
+        eligible_endpoint_ids = {
+            endpoint_id for endpoint_id in required_endpoint_ids
+            if endpoint_id in endpoints_by_id and endpoints_by_id[endpoint_id]["role"] in required_roles
+        }
+
+        def assay_qc_ok(assay_id: str) -> bool:
+            records = qc_by_assay.get(assay_id, [])
+            if domain == EMPIRICAL_PIGMENTATION_VISIBLE_COLOR_DOMAIN:
+                required_components = ["color_calibration"]
+            elif domain == EMPIRICAL_PIGMENTATION_DURABILITY_DOMAIN:
+                required_components = list(
+                    summary.get("required_qc_components_by_primary_domain", {}).get(
+                        assay_domains.get(assay_id), []
+                    )
+                )
+            else:
+                required_components = list(summary.get("required_qc_components", []))
+            if not required_components:
+                return False
+            for component in required_components:
+                component_records = [item for item in records if item.get("component") == component]
+                if not component_records:
+                    return False
+                if any(
+                    item["declared_status"] != "passed" or item["empirical_status"] != "measured_declared"
+                    for item in component_records
+                ):
+                    return False
+            return True
+
+        assay_eligibility: dict[str, dict[str, Any]] = {}
+        for assay_id in assay_ids:
+            assay_observations = [item for item in domain_observations if item["assay_id"] == assay_id]
+            has_measurement = bool(assay_observations)
+            has_eligible_measurement = any(
+                item["endpoint_id"] in eligible_endpoint_ids and item["arm_id"] in arm_ids
+                for item in assay_observations
+            )
+            qc_records_for_assay = qc_by_assay.get(assay_id, [])
+            qc_ok = assay_qc_ok(assay_id)
+            codes: list[str] = []
+            if not has_measurement:
+                if qc_records_for_assay:
+                    codes.append("assay_qc_only_not_measurement")
+                    if not qc_ok:
+                        codes.append("assay_required_qc_not_passed")
+                else:
+                    codes.append("assay_no_measurement_observation")
+                eligible = False
+                coverage_status = "not_assessed"
+            elif not has_eligible_measurement:
+                codes.append("assay_role_not_gate_required")
+                if not qc_ok:
+                    codes.append("assay_required_qc_not_passed")
+                eligible = False
+                coverage_status = "insufficient"
+            elif not qc_ok:
+                codes.append("assay_required_qc_not_passed")
+                eligible = False
+                coverage_status = "insufficient"
+            else:
+                eligible = True
+                coverage_status = "measured_complete"
+            assay_eligibility[assay_id] = {
+                "eligible": eligible,
+                "codes": sorted(set(codes)),
+                "coverage_status": coverage_status,
+            }
+
+        id_statuses: list[dict[str, Any]] = []
+        covered: set[tuple[str, str]] = set()
+        for index, assessment in enumerate(unit_assessments):
+            if assessment["domain"] != domain:
+                continue
+            native_status = assessment["empirical_status"]
+            unit_eligible = assessment["unit_id"] in selected_unit_ids and assessment["arm_id"] in arm_ids
+            unit_codes = [] if unit_eligible else ["unit_or_arm_not_gate_selected"]
+            id_statuses.append({
+                "id_kind": "unit_id",
+                "id": assessment["unit_id"],
+                "status": native_status,
+                "record_kind": assessment["record_kind"],
+                "json_pointer": f"/independent_unit_assessments/{index}/empirical_status",
+                **identifier_fields(native_status, unit_eligible, unit_codes),
+            })
+            covered.add(("unit_id", assessment["unit_id"]))
+        for index, assessment in enumerate(observation_assessments):
+            if assessment["domain"] != domain:
+                continue
+            observation = observations[assessment["observation_id"]]
+            pointer = f"/observation_assessments/{index}/empirical_status"
+            native_status = assessment["empirical_status"]
+            endpoint_eligible = observation["endpoint_id"] in eligible_endpoint_ids
+            endpoint_codes = [] if endpoint_eligible else ["endpoint_role_not_gate_required"]
+            unit_eligible = observation["unit_id"] in selected_unit_ids and observation["arm_id"] in arm_ids
+            unit_codes = [] if unit_eligible else ["unit_or_arm_not_gate_selected"]
+            assay_info = assay_eligibility[observation["assay_id"]]
+            for id_kind, identifier, eligibility_fields in (
+                (
+                    "endpoint_id",
+                    observation["endpoint_id"],
+                    identifier_fields(native_status, endpoint_eligible, endpoint_codes),
+                ),
+                (
+                    "assay_id",
+                    observation["assay_id"],
+                    identifier_fields(
+                        native_status,
+                        assay_info["eligible"],
+                        assay_info["codes"],
+                        ineligible_status=assay_info["coverage_status"],
+                    ),
+                ),
+                (
+                    "unit_id",
+                    observation["unit_id"],
+                    identifier_fields(native_status, unit_eligible, unit_codes),
+                ),
+            ):
+                id_statuses.append({
+                    "id_kind": id_kind,
+                    "id": identifier,
+                    "status": native_status,
+                    "record_kind": assessment["record_kind"],
+                    "json_pointer": pointer,
+                    **eligibility_fields,
+                })
+                covered.add((id_kind, identifier))
+            if observation["compartment_id"] is not None:
+                id_statuses.append({
+                    "id_kind": "compartment_id",
+                    "id": observation["compartment_id"],
+                    "status": native_status,
+                    "record_kind": assessment["record_kind"],
+                    "json_pointer": pointer,
+                    **identifier_fields(native_status, True, []),
+                })
+                covered.add(("compartment_id", observation["compartment_id"]))
+            if observation["region_id"] is not None:
+                id_statuses.append({
+                    "id_kind": "region_id",
+                    "id": observation["region_id"],
+                    "status": native_status,
+                    "record_kind": assessment["record_kind"],
+                    "json_pointer": pointer,
+                    **identifier_fields(native_status, True, []),
+                })
+                covered.add(("region_id", observation["region_id"]))
+            partition = observation.get("clone_partition")
+            if isinstance(partition, Mapping):
+                for clone_id in sorted(partition.get("clone_counts", {})):
+                    id_statuses.append({
+                        "id_kind": "clone_id",
+                        "id": clone_id,
+                        "status": native_status,
+                        "record_kind": assessment["record_kind"],
+                        "json_pointer": pointer,
+                        **identifier_fields(native_status, True, []),
+                    })
+                    covered.add(("clone_id", clone_id))
+        for index, assessment in enumerate(qc_assessments):
+            if assessment["assay_id"] not in assay_ids and assay_domains.get(assessment["assay_id"]) != domain:
+                continue
+            native_status = assessment["empirical_status"]
+            assay_info = assay_eligibility[assessment["assay_id"]]
+            id_statuses.append({
+                "id_kind": "assay_id",
+                "id": assessment["assay_id"],
+                "status": native_status,
+                "record_kind": assessment["record_kind"],
+                "json_pointer": f"/qc_assessments/{index}/empirical_status",
+                **identifier_fields(
+                    native_status,
+                    assay_info["eligible"],
+                    assay_info["codes"],
+                    ineligible_status=assay_info["coverage_status"],
+                ),
+            })
+            covered.add(("assay_id", assessment["assay_id"]))
+        for id_kind, identifiers in (
+            ("endpoint_id", endpoint_ids),
+            ("unit_id", domain_units),
+            ("assay_id", assay_ids),
+            ("compartment_id", compartment_ids),
+            ("region_id", region_ids),
+            ("clone_id", domain_clone_ids),
+        ):
+            for identifier in identifiers:
+                if (id_kind, identifier) in covered:
+                    continue
+                if id_kind == "endpoint_id":
+                    eligible = identifier in eligible_endpoint_ids
+                    codes = [] if eligible else ["endpoint_role_not_gate_required"]
+                    fields = identifier_fields("not_assessed", eligible, codes)
+                elif id_kind == "unit_id":
+                    eligible = identifier in selected_unit_ids
+                    codes = [] if eligible else ["unit_or_arm_not_gate_selected"]
+                    fields = identifier_fields("not_assessed", eligible, codes)
+                elif id_kind == "assay_id":
+                    info = assay_eligibility[identifier]
+                    fields = identifier_fields(
+                        "not_assessed",
+                        info["eligible"],
+                        info["codes"],
+                        ineligible_status=info["coverage_status"] if info["coverage_status"] != "measured_complete" else "not_assessed",
+                    )
+                else:
+                    fields = identifier_fields("not_assessed", True, [])
+                id_statuses.append({
+                    "id_kind": id_kind,
+                    "id": identifier,
+                    "status": "not_assessed",
+                    "record_kind": entry["provenance"]["record_kind"],
+                    "json_pointer": f"/evidence_ledger/{ledger_key}",
+                    **fields,
+                })
+        id_statuses.sort(key=lambda item: (item["id_kind"], item["id"], item["json_pointer"]))
+        identifiers = {
+            "region_ids": region_ids,
+            "locus_ids": [],
+            "axis_ids": [],
+            "feature_ids": [],
+            "cell_type_ids": [],
+            "perturbation_ids": [],
+            "endpoint_ids": endpoint_ids,
+            "outcome_ids": [],
+            "organ_ids": [],
+            "unit_ids": domain_units,
+            "assay_ids": assay_ids,
+            "compartment_ids": compartment_ids,
+            "clone_ids": domain_clone_ids,
+        }
+        snapshot = {
+            "summary": copy.deepcopy(summary),
+            "native_observation_assessments": [
+                copy.deepcopy(item) for item in observation_assessments if item["domain"] == domain
+            ],
+            "native_independent_unit_assessments": [
+                copy.deepcopy(item) for item in unit_assessments if item["domain"] == domain
+            ],
+            "native_qc_assessments": [
+                copy.deepcopy(item) for item in qc_assessments
+                if item["assay_id"] in assay_ids or assay_domains.get(item["assay_id"]) == domain
+            ],
+            "native_observations": copy.deepcopy(domain_observations),
+            "native_evidence_ledger": copy.deepcopy(entry),
+        }
+        if domain == EMPIRICAL_PIGMENTATION_TISSUE_FUNCTION_DOMAIN:
+            snapshot["native_tissue_specific_function_subgates"] = copy.deepcopy(
+                report["tissue_specific_function_subgates"]
+            )
+        domains.append(_empirical_domain(domain, report["evidence_gates"][domain], identifiers, id_statuses, snapshot))
+    domains.sort(key=lambda item: item["domain"])
+    result = _base_source(source_id, PIGMENTATION_EMPIRICAL_SCHEMA, "analysis_kind", kind, pin, scope_id)
+    result.update({
+        "dataset_id": report["dataset_id"],
+        "species_id": report["species_id"],
+        "model_class": report["model_class"],
+        "time_unit": report["time_unit"],
+        "target_tissue": copy.deepcopy(report["target_tissue"]),
+        "target_site": copy.deepcopy(report["target_site"]),
+        "native_scope": copy.deepcopy(report["scope"]),
+        "dataset_provenance": copy.deepcopy(provenance),
+        "native_intervention_metadata": copy.deepcopy(report["intervention_metadata"]),
+        "parameterization_status": report["research_completeness"]["evidence_status"],
+        "native_research_completeness": copy.deepcopy(report["research_completeness"]),
+        "native_resource_usage": copy.deepcopy(report["resource_usage"]),
+        "native_cross_domain_consistency": copy.deepcopy(report["cross_domain_consistency"]),
+        "native_identifier_inventory": {
+            "scenario_ids": [],
+            "clone_ids": copy.deepcopy(native_clone_ids),
+            "region_ids": sorted(all_region_ids),
+            "required_region_ids": [],
+            "locus_ids": [],
+            "axis_ids": [],
+            "series_ids": [],
+            "feature_ids": [],
+            "cell_type_ids": [],
+            "perturbation_ids": [],
+            "endpoint_ids": sorted(all_endpoint_ids),
+            "outcome_ids": [],
+            "organ_ids": [],
+            "unit_ids": sorted(all_unit_ids),
+            "assay_ids": sorted(all_assay_ids),
+            "compartment_ids": sorted(all_compartment_ids),
+        },
+        "native_comparison_direction": "independent_unit_native_pigmentation_evidence_accounting_no_simulator_proxy_or_cross_scope_substitution",
+        "native_comparison_basis": "Per-domain, per-arm, per-independent-unit native endpoint, compartment, clone, region, assay, QC, schedule, and follow-up accounting; no technical-replicate n, proxy substitution, cross-assay normalization, or pooled effects.",
+        "native_state_semantics": "Calibrated visible color, melanocyte/melanin chemistry, clonal/spatial distribution, genomic/chromatin safety, target-tissue function, oncogenic outcomes, and post-withdrawal measurements remain separate native states and are not numerically interchangeable.",
+        "native_domains": domains,
+        "native_claim_gates": copy.deepcopy(report["biological_and_clinical_claim_gates"]),
+        "native_readiness": {**copy.deepcopy(report["readiness"]), **copy.deepcopy(report["inference_boundaries"])},
+        "native_inference_boundaries": copy.deepcopy(report["inference_boundaries"]),
+        "native_nonclaims": copy.deepcopy(report["nonclaims"]),
+        "native_tissue_specific_function_subgates": copy.deepcopy(report["tissue_specific_function_subgates"]),
+        "native_limitations": _string_array(
+            [report["limitations"], *report["method_limitations"]], f"source {source_id}.limitations", maximum_items=64
+        ),
+    })
+    return result
+
+
 def _adapt_source(source_id: str, document: Any, pin: Mapping[str, Any], scope_id: str) -> dict[str, Any]:
     report = _mapping(document, f"source {source_id}")
     schema_id = report.get("schema_id")
-    if schema_id not in SUPPORTED_SCHEMAS:
+    if not isinstance(schema_id, str) or schema_id not in SUPPORTED_SCHEMAS:
         raise ValueError(f"source {source_id} has unsupported report schema_id: {schema_id!r}")
     if schema_id == CLONAL_SCHEMA:
         return _adapt_clonal(source_id, report, pin, scope_id)
@@ -1748,6 +2216,8 @@ def _adapt_source(source_id: str, document: Any, pin: Mapping[str, Any], scope_i
         return _adapt_chromatin_multiomic_empirical(source_id, report, pin, scope_id)
     if schema_id == ORGANISMAL_FUNCTION_EMPIRICAL_SCHEMA:
         return _adapt_organismal_function_empirical(source_id, report, pin, scope_id)
+    if schema_id == PIGMENTATION_EMPIRICAL_SCHEMA:
+        return _adapt_pigmentation_empirical(source_id, report, pin, scope_id)
     return _adapt_pigmentation(source_id, report, pin, scope_id)
 
 
@@ -1866,16 +2336,19 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
                 name=f"claims[{claim_index}].requirements[{requirement_index}]",
             )
             domain = requirement["domain"]
-            if domain not in NATIVE_DOMAINS:
+            if not isinstance(domain, str) or domain not in NATIVE_DOMAINS:
                 raise ValueError(f"unsupported native domain: {domain!r}")
             if domain not in CHROMATIN_MULTIOMIC_EMPIRICAL_DOMAINS.values() and any(
                 key in requirement for key in ("feature_ids", "cell_type_ids", "perturbation_ids")
             ):
                 raise ValueError("feature/cell_type/perturbation IDs are supported only for chromatin/multi-omic empirical domains")
-            if domain not in ORGANISMAL_FUNCTION_EMPIRICAL_DOMAINS.values() and any(
+            if domain in PIGMENTATION_EMPIRICAL_DOMAINS.values():
+                if any(key in requirement for key in ("outcome_ids", "organ_ids")):
+                    raise ValueError("outcome/organ IDs are supported only for organismal-function empirical domains")
+            elif domain not in ORGANISMAL_FUNCTION_EMPIRICAL_DOMAINS.values() and any(
                 key in requirement for key in ("endpoint_ids", "outcome_ids", "unit_ids", "assay_ids", "organ_ids")
             ):
-                raise ValueError("endpoint/outcome/unit/assay/organ IDs are supported only for organismal-function empirical domains")
+                raise ValueError("endpoint/outcome/unit/assay/organ IDs are supported only for organismal-function and pigmentation empirical domains")
             canonical = {
                 "domain": domain,
                 "scope_id": scope_id,
@@ -1888,6 +2361,9 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
                     canonical[kind] = _id_list(requirement.get(kind, []), f"claims[{claim_index}].requirements[{requirement_index}].{kind}")
             if domain in ORGANISMAL_FUNCTION_EMPIRICAL_DOMAINS.values():
                 for kind in ("endpoint_ids", "outcome_ids", "unit_ids", "assay_ids", "organ_ids"):
+                    canonical[kind] = _id_list(requirement.get(kind, []), f"claims[{claim_index}].requirements[{requirement_index}].{kind}")
+            if domain in PIGMENTATION_EMPIRICAL_DOMAINS.values():
+                for kind in ("endpoint_ids", "unit_ids", "assay_ids"):
                     canonical[kind] = _id_list(requirement.get(kind, []), f"claims[{claim_index}].requirements[{requirement_index}].{kind}")
             fingerprint = json.dumps(canonical, sort_keys=True, separators=(",", ":"))
             if fingerprint in canonical_requirements:
@@ -1944,6 +2420,15 @@ def _compatibility(left: Mapping[str, Any], right: Mapping[str, Any]) -> dict[st
     if ORGANISMAL_FUNCTION_EMPIRICAL_SCHEMA in schemas and len(schemas) > 1:
         codes.extend(("organismal_functional_endpoints_not_surrogates_or_cross_model_outputs", "declared_effect_threshold_not_clinical_efficacy"))
         reasons.append("Declared organism-level functional endpoints remain distinct from every other schema; proxy or molecular surrogates, cross-model outputs, parameter transfer, pooled effect, clinical efficacy, and biological-state coupling are not authorized.")
+    if PIGMENTATION_EMPIRICAL_SCHEMA in schemas and len(schemas) > 1:
+        codes.extend((
+            "empirical_pigmentation_not_simulator_or_proxy_substitute",
+            "visible_color_vs_melanin_non_substitution",
+            "skin_hair_iris_and_human_animal_non_transfer",
+            "genomic_chromatin_vs_oncogenic_outcome_non_substitution",
+            "post_withdrawal_measurement_vs_normalized_pigment_pool_persistence",
+        ))
+        reasons.append("Declared empirical pigmentation measurements remain distinct from simulator/proxy outputs and every other schema; visible color, melanin chemistry, tissue/scope, genomic/chromatin, oncogenic-outcome, and post-withdrawal measurement semantics are not interchangeable or poolable.")
     withdrawal_schemas = schemas & {EPIGENETIC_SCHEMA, CALIBRATION_SCHEMA, PIGMENTATION_SCHEMA}
     if len(withdrawal_schemas) > 1 or (CALIBRATION_SCHEMA in schemas and schemas & {CLONAL_SCHEMA, SPATIAL_SCHEMA}):
         codes.append("distinct_withdrawal_semantics_not_comparable")
@@ -2007,6 +2492,56 @@ _NATIVE_IDENTIFIER_BLOCKS = {
 }
 
 
+_NATIVE_COVERAGE_ELIGIBILITY_REASONS = {
+    "endpoint_role_not_gate_required": "A requested endpoint has a proxy role, wrong-target/unselected D5 subgate role, or is not a role required by this native gate; its native measured status is preserved but cannot satisfy selected-domain measured coverage.",
+    "unit_or_arm_not_gate_selected": "A requested independent unit is observed only on arms not selected by this domain evidence ledger; its native measured status is preserved but cannot satisfy selected-domain measured coverage.",
+    "assay_role_not_gate_required": "A requested assay has no direct native observation on a gate-required endpoint and selected arm; proxy, unselected-role, or unselected-arm measurements cannot satisfy measured coverage.",
+    "assay_required_qc_not_passed": "A requested assay lacks a complete set of direct passing required native QC components.",
+    "assay_qc_only_not_measurement": "A requested assay is QC-only/registered without a native measurement observation; its native QC status is preserved but coverage is not_assessed for measurement.",
+    "assay_no_measurement_observation": "A requested assay has no native measurement observation; coverage is not_assessed for measurement.",
+}
+
+
+def _coverage_eligibility_fields(
+    native_status: str,
+    eligible: bool,
+    codes: Sequence[str],
+    coverage_status: str,
+) -> dict[str, Any]:
+    return {
+        "native_empirical_status": native_status,
+        "coverage_eligible": bool(eligible),
+        "coverage_status": coverage_status,
+        "coverage_ineligibility_codes": sorted(set(codes)),
+    }
+
+
+def _native_coverage_eligibility_blocks(items: Sequence[Mapping[str, Any]]) -> list[tuple[str, str, str]]:
+    """Return fail-closed blocks for requested IDs that are ineligible for gate coverage."""
+    groups: dict[tuple[str, str], list[Mapping[str, Any]]] = {}
+    for item in items:
+        groups.setdefault((item["id_kind"], item["id"]), []).append(item)
+    blocks: dict[str, tuple[str, str, str]] = {}
+    for (_id_kind, _identifier), entries in groups.items():
+        if any(
+            item.get("coverage_eligible") is True
+            and item["status"] in _NATIVE_MEASURED_IDENTIFIER_STATUSES
+            for item in entries
+        ):
+            continue
+        codes = sorted({
+            code
+            for item in entries
+            for code in item.get("coverage_ineligibility_codes", ())
+        })
+        for code in codes:
+            reason = _NATIVE_COVERAGE_ELIGIBILITY_REASONS.get(
+                code, f"Requested native identifier is coverage-ineligible: {code}."
+            )
+            blocks[code] = ("blocked_insufficient", code, reason)
+    return sorted(blocks.values(), key=lambda block: (STATUS_PRECEDENCE[block[0]], block[1]))
+
+
 def _native_identifier_blocks(items: Sequence[Mapping[str, Any]]) -> list[tuple[str, str, str]]:
     """Return fail-closed blocks for every non-measured requested-ID occurrence."""
     blocks: dict[str, tuple[str, str, str]] = {}
@@ -2063,8 +2598,9 @@ def _coverage_for_requirement(claim: Mapping[str, Any], requirement: Mapping[str
                     })
     relevant_id_statuses.sort(key=lambda item: (item["source_id"], item["id_kind"], item["id"], item["json_pointer"]))
     identifier_blocks = _native_identifier_blocks(relevant_id_statuses)
-    blocking_codes: list[str] = [block[1] for block in identifier_blocks]
-    blocking_reasons: list[str] = [block[2] for block in identifier_blocks]
+    coverage_eligibility_blocks = _native_coverage_eligibility_blocks(relevant_id_statuses)
+    blocking_codes: list[str] = [block[1] for block in identifier_blocks + coverage_eligibility_blocks]
+    blocking_reasons: list[str] = [block[2] for block in identifier_blocks + coverage_eligibility_blocks]
     conflict = None
     if not candidates:
         if mismatches:
@@ -2112,6 +2648,9 @@ def _coverage_for_requirement(claim: Mapping[str, Any], requirement: Mapping[str
         if identifier_blocks:
             status = identifier_blocks[0][0]
             native_status = "non_measured_native_identifier_occurrence"
+        elif coverage_eligibility_blocks:
+            status = coverage_eligibility_blocks[0][0]
+            native_status = "ineligible_native_identifier_occurrence"
         else:
             status = "blocked_contradictory" if contradictory else "blocked_ambiguous"
             native_status = "conflicting_native_statuses" if contradictory else "ambiguous_duplicate_native_status"
@@ -2143,10 +2682,14 @@ def _coverage_for_requirement(claim: Mapping[str, Any], requirement: Mapping[str
             blocking_codes.append("requested_identifier_gap")
             if requirement["domain"] in CHROMATIN_MULTIOMIC_EMPIRICAL_DOMAINS.values():
                 blocking_reasons.append("One or more exact requested native IDs are missing or unknown; missing IDs are gaps, not zero.")
+            elif requirement["domain"] in PIGMENTATION_EMPIRICAL_DOMAINS.values():
+                blocking_reasons.append("One or more exact requested endpoint/unit/assay or native IDs are missing or unknown; missing IDs are gaps, not zero.")
             else:
                 blocking_reasons.append("One or more exact requested region/locus/axis IDs are missing or unknown; missing IDs are gaps, not zero.")
         elif identifier_blocks:
             status = identifier_blocks[0][0]
+        elif coverage_eligibility_blocks:
+            status = coverage_eligibility_blocks[0][0]
         elif native_status == "present_model_only":
             status = "blocked_synthetic"
             blocking_codes.append("present_model_only")
@@ -2173,6 +2716,29 @@ def _coverage_for_requirement(claim: Mapping[str, Any], requirement: Mapping[str
             status = "blocked_insufficient"
             blocking_codes.append("native_gate_not_measured_complete")
             blocking_reasons.append("The native measured-complete research status and native gate boolean are not both affirmative.")
+    eligibility_codes = {block[1] for block in coverage_eligibility_blocks}
+    if status == "satisfied_measured_complete":
+        coverage_status = "measured_complete"
+    elif gap_ids:
+        coverage_status = "missing"
+    elif coverage_eligibility_blocks and not identifier_blocks and eligibility_codes <= {
+        "assay_qc_only_not_measurement", "assay_no_measurement_observation"
+    }:
+        coverage_status = "not_assessed"
+    elif coverage_eligibility_blocks:
+        coverage_status = "insufficient"
+    elif native_status == "not_assessed":
+        coverage_status = "not_assessed"
+    elif status == "blocked_synthetic":
+        coverage_status = "synthetic"
+    elif status in ("blocked_ambiguous", "blocked_contradictory"):
+        coverage_status = "conflicting"
+    elif status == "blocked_scope_mismatch":
+        coverage_status = "scope_mismatch"
+    elif status == "blocked_missing":
+        coverage_status = "missing"
+    else:
+        coverage_status = "insufficient"
     coverage = {
         "coverage_id": f"coverage:{claim['claim_id']}:{requirement_id}",
         "claim_id": claim["claim_id"],
@@ -2190,6 +2756,8 @@ def _coverage_for_requirement(claim: Mapping[str, Any], requirement: Mapping[str
         "blocking_reasons": sorted(set(blocking_reasons)),
         "conflict_ids": [] if conflict is None else [conflict["conflict_id"]],
     }
+    if requirement["domain"] in PIGMENTATION_EMPIRICAL_DOMAINS.values():
+        coverage["coverage_status"] = coverage_status
     return coverage, conflict
 
 
@@ -2209,8 +2777,17 @@ def _nonclaim_records(nonclaims: Mapping[str, str] | None = None) -> list[dict[s
 def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[str, Any]], request_bytes: int, aggregate_report_bytes: int, total_requirements: int) -> dict[str, Any]:
     sources = sorted(sources, key=lambda item: item["source_id"])
     has_organismal = any(source["schema_id"] == ORGANISMAL_FUNCTION_EMPIRICAL_SCHEMA for source in sources)
-    active_nonclaims = {**NONCLAIMS, **ORGANISMAL_NONCLAIMS} if has_organismal else dict(NONCLAIMS)
-    limitations = list(LIMITATIONS) + (list(ORGANISMAL_LIMITATIONS) if has_organismal else [])
+    has_pigmentation_empirical = any(source["schema_id"] == PIGMENTATION_EMPIRICAL_SCHEMA for source in sources)
+    active_nonclaims = dict(NONCLAIMS)
+    if has_organismal:
+        active_nonclaims.update(ORGANISMAL_NONCLAIMS)
+    if has_pigmentation_empirical:
+        active_nonclaims.update(PIGMENTATION_EMPIRICAL_NONCLAIMS)
+    limitations = list(LIMITATIONS)
+    if has_organismal:
+        limitations.extend(ORGANISMAL_LIMITATIONS)
+    if has_pigmentation_empirical:
+        limitations.extend(PIGMENTATION_EMPIRICAL_LIMITATIONS)
     compatibilities = [
         _compatibility(sources[left], sources[right])
         for left in range(len(sources))

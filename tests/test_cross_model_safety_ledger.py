@@ -14,6 +14,7 @@ from baseevidence import chromatin_multiomic_empirical as chromatin_module
 from baseevidence import clonal_spatial_empirical as empirical_module
 from baseevidence import cross_model_safety_ledger as ledger_module
 from baseevidence import organismal_function_empirical as organismal_module
+from baseevidence import pigmentation_empirical as pigmentation_empirical_module
 from baseevidence.chromatin_multiomic_empirical import EMPIRICAL_DOMAINS as CHROMATIN_DOMAINS
 from baseevidence.chromatin_multiomic_empirical import (
     assess_chromatin_multiomic_empirical_input,
@@ -38,6 +39,11 @@ from baseevidence.organismal_function_empirical import (
     encode_organismal_function_empirical,
 )
 from baseevidence.pigmentation_dynamics import encode_pigmentation_dynamics, simulate_pigmentation_dynamics_input
+from baseevidence.pigmentation_empirical import EMPIRICAL_DOMAINS as PIGMENTATION_EMPIRICAL_DOMAINS
+from baseevidence.pigmentation_empirical import (
+    assess_pigmentation_evidence_input,
+    encode_pigmentation_evidence,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE_DIR = REPO_ROOT / "examples" / "cross_model_safety_ledger"
@@ -2266,6 +2272,1010 @@ class OrganismalFunctionLedgerChecks(unittest.TestCase):
             hashlib.sha256(encode_safety_evidence_ledger(existing_chromatin)).hexdigest(),
             "69ed6d5f8eb50e6d0641c3f4f6d567fcb983a98d7eace7597c4796166f26b162",
         )
+
+
+class PigmentationEmpiricalLedgerChecks(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        helpers = runpy.run_path(str(TEST_DIR / "test_pigmentation_empirical.py"))
+        cls.pigmentation_helpers = helpers
+        cls.complete_document = assess_pigmentation_evidence_input(
+            {**helpers["measured_document"](), "scope_id": SCOPE}
+        )
+        cls.complete_raw = encode_pigmentation_evidence(cls.complete_document)
+        cls.synthetic_document = json.loads(
+            (TEST_DIR.parent / "examples" / "pigmentation_empirical_demo.json").read_text(encoding="utf-8")
+        )
+        cls.synthetic_raw = encode_pigmentation_evidence(
+            assess_pigmentation_evidence_input(cls.synthetic_document)
+        )
+
+    def write_request(self, directory, report_specs, claims, *, ledger_id="test-pigmentation-ledger"):
+        root = Path(directory)
+        reports = []
+        for source_id, raw, scope in report_specs:
+            filename = f"{source_id}.json"
+            (root / filename).write_bytes(raw)
+            reports.append({
+                "source_id": source_id,
+                "path": filename,
+                "bytes": len(raw),
+                "sha256": hashlib.sha256(raw).hexdigest(),
+                "scope_id": scope,
+            })
+        request = {
+            "schema_id": INPUT_SCHEMA_ID,
+            "ledger_id": ledger_id,
+            "reports": reports,
+            "claims": claims,
+        }
+        path = root / "request.json"
+        path.write_bytes(encoded(request))
+        return path
+
+    def measured_domain_ids(self):
+        ids = {}
+        for domain in PIGMENTATION_EMPIRICAL_DOMAINS:
+            observations = [item for item in self.complete_document["observations"] if item["domain"] == domain]
+            ids[domain] = (
+                sorted({item["endpoint_id"] for item in observations})[0],
+                sorted({item["unit_id"] for item in observations})[0],
+                sorted({item["assay_id"] for item in observations})[0],
+            )
+        return ids
+
+    def test_pigmentation_adapter_all_seven_domains_private_revalidation_and_exact_ids(self):
+        ids = self.measured_domain_ids()
+        requirements = []
+        for domain in PIGMENTATION_EMPIRICAL_DOMAINS:
+            endpoint_id, unit_id, assay_id = ids[domain]
+            requirements.append({
+                "domain": domain,
+                "endpoint_ids": [endpoint_id],
+                "unit_ids": [unit_id],
+                "assay_ids": [assay_id],
+            })
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("pigmentation-empirical-a", self.complete_raw, SCOPE)],
+                [research(requirements), biological([{"domain": domain} for domain in PIGMENTATION_EMPIRICAL_DOMAINS])],
+            )
+            with (
+                mock.patch.object(
+                    ledger_module, "_validate_pigmentation_empirical_report",
+                    wraps=ledger_module._validate_pigmentation_empirical_report,
+                ) as private_validator,
+                mock.patch(
+                    "baseevidence.pigmentation_empirical._build_report",
+                    wraps=pigmentation_empirical_module._build_report,
+                ) as private_builder,
+                mock.patch("baseevidence.pigmentation_empirical.assess_pigmentation_evidence_input") as assessor,
+                mock.patch("baseevidence.pigmentation_dynamics.simulate_pigmentation_dynamics_input") as simulator,
+                mock.patch("baseevidence.clonal_dynamics.simulate_clonal_dynamics_input") as clonal_simulator,
+                mock.patch("baseevidence.epigenetic_calibration.calibrate_epigenetic_dynamics_input") as calibrator,
+            ):
+                report = compose_safety_evidence_ledger(request)
+            private_validator.assert_called_once()
+            private_builder.assert_called_once()
+            for function in (assessor, simulator, clonal_simulator, calibrator):
+                function.assert_not_called()
+            source = report["sources"][0]
+            self.assertEqual(source["schema_id"], "baseevidence-pigmentation-evidence/1")
+            self.assertEqual({item["domain"] for item in source["native_domains"]}, set(PIGMENTATION_EMPIRICAL_DOMAINS))
+            self.assertEqual(source["scope_provenance"], "declared_unverified")
+            self.assertFalse(source["scope_authenticated"])
+            self.assertEqual(source["model_class"], "human")
+            self.assertEqual(source["target_tissue"]["tissue_kind"], "skin")
+            self.assertEqual(source["target_site"]["site_id"], "site-skin")
+            self.assertEqual(source["dataset_provenance"]["record_kind"], "measured")
+            self.assertEqual(source["native_intervention_metadata"]["cell_delivery"], True)
+            self.assertEqual(source["parameterization_status"], "measured_complete_for_research_evidence")
+            self.assertEqual(source["native_research_completeness"]["maximum_positive_claim"], "eligible_for_scoped_human_review")
+            inventory = source["native_identifier_inventory"]
+            for domain in PIGMENTATION_EMPIRICAL_DOMAINS:
+                endpoint_id, unit_id, assay_id = ids[domain]
+                self.assertIn(endpoint_id, inventory["endpoint_ids"])
+                self.assertIn(unit_id, inventory["unit_ids"])
+                self.assertIn(assay_id, inventory["assay_ids"])
+            self.assertIn("CLONE-1", inventory["clone_ids"])
+            self.assertIn("region-1", inventory["region_ids"])
+            self.assertIn("comp-skin", inventory["compartment_ids"])
+            self.assertEqual(inventory["outcome_ids"], [])
+            self.assertEqual(inventory["organ_ids"], [])
+            self.assertTrue(all(item["status"] == "satisfied_measured_complete" for item in report["coverage"]))
+            claims = {claim["claim_kind"]: claim for claim in report["claims"]}
+            self.assertEqual(claims["research_evidence_completeness"]["status"], "eligible_for_scoped_human_review")
+            self.assertTrue(claims["research_evidence_completeness"]["claim_supported"])
+            self.assertEqual(claims["biological_or_clinical"]["status"], "blocked_biological_or_clinical_nonclaim")
+            self.assertFalse(claims["biological_or_clinical"]["claim_supported"])
+            self.assertFalse(report["composition"]["simulation_models_rerun"])
+            self.assertFalse(report["composition"]["public_assessment_entrypoints_invoked"])
+            self.assertTrue(report["composition"]["empirical_assessments_recomputed_for_native_validation"])
+            self.assertFalse(report["composition"]["parameters_transferred"])
+            self.assertFalse(report["composition"]["numerical_metrics_pooled"])
+            self.assertTrue(all(value is False for value in source["native_readiness"].values()))
+            self.assertEqual(source["native_claim_gates"], self.complete_document["biological_and_clinical_claim_gates"])
+            self.assertEqual(source["native_inference_boundaries"], self.complete_document["inference_boundaries"])
+            self.assertEqual(source["native_nonclaims"], self.complete_document["nonclaims"])
+            self.assertEqual(source["native_resource_usage"], self.complete_document["resource_usage"])
+            self.assertEqual(source["native_cross_domain_consistency"], self.complete_document["cross_domain_consistency"])
+            self.assertIn("required_combinations", source["native_resource_usage"])
+            self.assertIn("observation_lookups", source["native_resource_usage"])
+            lookups = source["native_resource_usage"]["observation_lookups"]
+            required_combinations = source["native_resource_usage"]["required_combinations"]
+            self.assertEqual(lookups["limit"], pigmentation_empirical_module.MAX_OBSERVATION_LOOKUPS)
+            self.assertEqual(lookups["used"], lookups["match_calls"])
+            self.assertEqual(lookups["used"], sum(lookups["by_domain"].values()))
+            self.assertEqual(set(lookups["by_domain"]), set(PIGMENTATION_EMPIRICAL_DOMAINS))
+            self.assertEqual(lookups["used"], 480)
+            self.assertEqual(lookups["match_calls"], 480)
+            self.assertEqual(required_combinations["used"], 296)
+            self.assertTrue(lookups["charged_before_bucket_materialization"])
+            self.assertEqual(lookups["charge_scope"], "all _ObservationIndex.match calls before bucket access")
+            self.assertNotIn("charged_before_match_materialization", lookups)
+            self.assertTrue(required_combinations["charged_before_required_combination_match"])
+            self.assertEqual(
+                required_combinations["charge_scope"],
+                "required-combination loops only; observation lookups are budgeted separately",
+            )
+            self.assertNotIn("charged_before_match_materialization", required_combinations)
+            self.assertGreater(lookups["used"], required_combinations["used"])
+            self.assertGreater(
+                lookups["by_domain"][PIGMENTATION_EMPIRICAL_DOMAINS[6]],
+                required_combinations["by_domain"][PIGMENTATION_EMPIRICAL_DOMAINS[6]],
+            )
+            self.assertEqual(lookups["bucket_limit"], 256)
+            self.assertLessEqual(lookups["max_bucket_size"], 256)
+            self.assertGreater(len(source["native_limitations"]), 1)
+            domains = {item["domain"]: item for item in source["native_domains"]}
+            for domain in PIGMENTATION_EMPIRICAL_DOMAINS:
+                snapshot = domains[domain]["native_evidence_snapshot"]
+                self.assertEqual(snapshot["summary"], self.complete_document["domain_summaries"][domain])
+                self.assertEqual(
+                    snapshot["native_observations"],
+                    [item for item in self.complete_document["observations"] if item["domain"] == domain],
+                )
+            d2_summary = domains[PIGMENTATION_EMPIRICAL_DOMAINS[1]]["native_evidence_snapshot"]["summary"]
+            self.assertIn("old_new_fraction_required", d2_summary)
+            self.assertIn("old_new_claim_made", d2_summary)
+            self.assertIn("required_compartments", d2_summary)
+            self.assertEqual(domains[PIGMENTATION_EMPIRICAL_DOMAINS[1]]["identifier_inventory"]["compartment_ids"], ["comp-skin"])
+            d3 = domains[PIGMENTATION_EMPIRICAL_DOMAINS[2]]
+            self.assertEqual(d3["identifier_inventory"]["clone_ids"], ["CLONE-1", "CLONE-2"])
+            self.assertEqual(d3["identifier_inventory"]["region_ids"], ["region-1", "region-2"])
+            self.assertEqual(d3["identifier_inventory"]["compartment_ids"], ["comp-skin"])
+            self.assertTrue(d3["native_evidence_snapshot"]["summary"]["clone_partition_observations"])
+            self.assertIn("clone_registry_provenance", d3["native_evidence_snapshot"]["summary"])
+            self.assertTrue(all(item["lod_bound_only"] for item in d3["native_evidence_snapshot"]["summary"]["clone_partition_observations"]))
+            self.assertTrue(d3["native_evidence_snapshot"]["summary"]["spatial_region_observations"])
+            self.assertTrue(d3["native_evidence_snapshot"]["native_observations"][0].get("clone_partition") is not None or any("clone_partition" in item for item in d3["native_evidence_snapshot"]["native_observations"]))
+            d4 = domains[PIGMENTATION_EMPIRICAL_DOMAINS[3]]
+            self.assertIn("direct_dna_damage", d4["native_evidence_snapshot"]["summary"]["required_role_ids"])
+            self.assertIn("direct_tp53_or_oncogene_clonal_selection", d4["native_evidence_snapshot"]["summary"]["required_role_ids"])
+            d5 = domains[PIGMENTATION_EMPIRICAL_DOMAINS[4]]
+            self.assertEqual(d5["native_evidence_snapshot"]["summary"]["selected_subgate_id"], "pigmentation_evidence.tissue_specific_function.skin_barrier_photoprotection")
+            self.assertIn("native_tissue_specific_function_subgates", d5["native_evidence_snapshot"])
+            self.assertEqual(source["native_tissue_specific_function_subgates"]["active_subgate_id"], "pigmentation_evidence.tissue_specific_function.skin_barrier_photoprotection")
+            self.assertTrue(source["native_tissue_specific_function_subgates"]["subgates"]["pigmentation_evidence.tissue_specific_function.skin_barrier_photoprotection"]["gate_passed_for_research_evidence"])
+            for key, item in source["native_tissue_specific_function_subgates"]["subgates"].items():
+                if key != source["native_tissue_specific_function_subgates"]["active_subgate_id"]:
+                    self.assertEqual(item["evidence_status"], "not_applicable_target_tissue")
+                    self.assertEqual(item["implementation_status"], "not_applicable_target_tissue")
+            d6 = domains[PIGMENTATION_EMPIRICAL_DOMAINS[5]]
+            self.assertEqual(d6["native_evidence_snapshot"]["summary"]["design_branch"], "human_cohort_or_paired")
+            self.assertEqual(d6["native_evidence_snapshot"]["summary"]["surveillance_details"]["modality"], "human_clinical_surveillance")
+            self.assertEqual(len(d6["native_evidence_snapshot"]["native_evidence_ledger"]["units"]), 4)
+            d7 = domains[PIGMENTATION_EMPIRICAL_DOMAINS[6]]
+            d7_summary = d7["native_evidence_snapshot"]["summary"]
+            self.assertEqual(d7_summary["scheduled_post_withdrawal_times"], [84.0, 112.0])
+            self.assertEqual(d7_summary["washout_completion_time_units"], 84)
+            self.assertEqual(d7_summary["primary_persistence_horizon_time_units"], 56)
+            self.assertTrue(d7_summary["withdrawal_metadata"]["applicable"])
+            self.assertEqual(d7_summary["attrition_accounting"]["arms"][0]["completers"], 2)
+            self.assertEqual(d7_summary["common_completer_rule"], "identical_measured_completer_subsets_required_across_all_endpoints")
+            self.assertTrue(d7_summary["survivor_subsets_by_arm_role"])
+            self.assertIn("survivor_subsets_by_arm_endpoint", d7_summary)
+            self.assertIn("required_mapped_endpoint_pairs", d7_summary)
+            self.assertIn("visible_outcome_summary", d7_summary)
+            self.assertEqual(d7_summary["visible_outcome_summary"]["valid_outcomes_are_visible_not_blocking"], True)
+            self.assertTrue(d7_summary["primary_endpoint_map"])
+            self.assertTrue(d7_summary["clone_registry_provenance"])
+            self.assertTrue(all(item["lod_bound_only"] for item in d7_summary["clone_partition_observations"]))
+            self.assertEqual(d7["native_evidence_snapshot"]["native_evidence_ledger"]["status"], "sufficient_for_research_evidence")
+            self.assertEqual(source["native_comparison_direction"], "independent_unit_native_pigmentation_evidence_accounting_no_simulator_proxy_or_cross_scope_substitution")
+            self.assertIn("Per-domain, per-arm, per-independent-unit", source["native_comparison_basis"])
+            self.assertIn("separate native states", source["native_state_semantics"])
+            self.assertNotIn(str(Path(directory).resolve()), json.dumps(source))
+
+    def test_pigmentation_exact_ids_gaps_kind_restrictions_and_wording(self):
+        d1 = PIGMENTATION_EMPIRICAL_DOMAINS[0]
+        with tempfile.TemporaryDirectory() as directory:
+            requirement = {
+                "domain": d1,
+                "endpoint_ids": ["ep-color", "missing-endpoint"],
+                "unit_ids": ["u1", "missing-unit"],
+                "assay_ids": ["assay-color", "missing-assay"],
+            }
+            request = self.write_request(
+                directory, [("pigmentation-a", self.complete_raw, SCOPE)], [research([requirement])]
+            )
+            coverage = compose_safety_evidence_ledger(request)["coverage"][0]
+            self.assertEqual(coverage["status"], "blocked_missing")
+            self.assertEqual(coverage["missing_endpoint_ids"], ["missing-endpoint"])
+            self.assertEqual(coverage["missing_unit_ids"], ["missing-unit"])
+            self.assertEqual(coverage["missing_assay_ids"], ["missing-assay"])
+            self.assertEqual(
+                coverage["gap_ids"],
+                ["assay_id:missing-assay", "endpoint_id:missing-endpoint", "unit_id:missing-unit"],
+            )
+            self.assertIn("requested_identifier_gap", coverage["blocking_codes"])
+            reason_text = " ".join(coverage["blocking_reasons"])
+            self.assertNotIn("region/locus/axis", reason_text)
+            self.assertIn("endpoint/unit/assay", reason_text)
+        ids = self.measured_domain_ids()
+        d7 = PIGMENTATION_EMPIRICAL_DOMAINS[6]
+        with tempfile.TemporaryDirectory() as directory:
+            endpoint_id, unit_id, assay_id = ids[d7]
+            request = self.write_request(
+                directory,
+                [("pigmentation-a", self.complete_raw, SCOPE)],
+                [research([{"domain": d7, "endpoint_ids": [endpoint_id], "unit_ids": [unit_id], "assay_ids": [assay_id]}])],
+            )
+            self.assertEqual(compose_safety_evidence_ledger(request)["coverage"][0]["status"], "satisfied_measured_complete")
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("pigmentation-a", self.complete_raw, SCOPE)],
+                [research([{"domain": PIGMENTATION_EMPIRICAL_DOMAINS[2], "region_ids": ["region-1"]}])],
+            )
+            self.assertEqual(compose_safety_evidence_ledger(request)["coverage"][0]["status"], "satisfied_measured_complete")
+        for requirement in (
+            {"domain": d1, "outcome_ids": ["TEST-outcome"]},
+            {"domain": d1, "organ_ids": ["TEST-organ"]},
+            {"domain": d1, "feature_ids": ["TEST-feature"]},
+            {"domain": d1, "cell_type_ids": ["TEST-cell"]},
+            {"domain": d1, "perturbation_ids": ["TEST-perturbation"]},
+            {"domain": "clonal_dynamics.model_output", "endpoint_ids": ["ep-color"]},
+        ):
+            with tempfile.TemporaryDirectory() as directory:
+                request = self.write_request(
+                    directory, [("pigmentation-a", self.complete_raw, SCOPE)], [research([requirement])]
+                )
+                with self.subTest(requirement=requirement), self.assertRaises(ValueError):
+                    compose_safety_evidence_ledger(request)
+        with tempfile.TemporaryDirectory() as directory:
+            requirement = {"domain": d1, "endpoint_ids": ["ep-color", "ep-color"]}
+            request = self.write_request(
+                directory, [("pigmentation-a", self.complete_raw, SCOPE)], [research([requirement])]
+            )
+            with self.assertRaises(ValueError):
+                compose_safety_evidence_ledger(request)
+
+    def test_pigmentation_native_report_forgery_scope_status_and_pin_handling(self):
+        domain = PIGMENTATION_EMPIRICAL_DOMAINS[0]
+        cases = []
+        forged = copy.deepcopy(self.complete_document)
+        forged["evidence_gates"][domain]["gate_passed_for_research_evidence"] = False
+        cases.append(("gate", forged))
+        forged = copy.deepcopy(self.complete_document)
+        forged["evidence_gates"][domain]["evidence_status"] = "synthetic_only"
+        cases.append(("gate status", forged))
+        forged = copy.deepcopy(self.complete_document)
+        forged["domain_summaries"][domain]["independent_unit_count"] = 999
+        cases.append(("summary count", forged))
+        forged = copy.deepcopy(self.complete_document)
+        forged["readiness"]["clinical_ready"] = True
+        cases.append(("readiness", forged))
+        forged = copy.deepcopy(self.complete_document)
+        forged["observations"][0]["direct_empirical"] = False
+        cases.append(("directness", forged))
+        forged = copy.deepcopy(self.complete_document)
+        forged["evidence_ledger"]["visible_color_phenotype"]["status"] = "insufficient"
+        cases.append(("ledger status", forged))
+        forged = copy.deepcopy(self.complete_document)
+        forged["domain_summaries"][PIGMENTATION_EMPIRICAL_DOMAINS[6]]["survivor_subsets_by_arm_role"]["arm-treated|direct_tewl"] = ["u1"]
+        cases.append(("d7 survivor map", forged))
+        forged = copy.deepcopy(self.complete_document)
+        forged["domain_summaries"][PIGMENTATION_EMPIRICAL_DOMAINS[6]]["visible_outcome_summary"]["arm_counts"][0]["nonresponse"] = 1
+        cases.append(("d7 visible outcome summary", forged))
+        forged = copy.deepcopy(self.complete_document)
+        forged["resource_usage"]["required_combinations"]["used"] += 1
+        cases.append(("resource usage", forged))
+        forged = copy.deepcopy(self.complete_document)
+        forged["resource_usage"]["observation_lookups"]["used"] += 1
+        cases.append(("observation lookup used", forged))
+        forged = copy.deepcopy(self.complete_document)
+        forged["resource_usage"]["observation_lookups"]["match_calls"] += 1
+        cases.append(("observation lookup match calls", forged))
+        forged = copy.deepcopy(self.complete_document)
+        forged["resource_usage"]["observation_lookups"]["by_domain"][PIGMENTATION_EMPIRICAL_DOMAINS[0]] += 1
+        cases.append(("observation lookup by_domain", forged))
+        forged = copy.deepcopy(self.complete_document)
+        forged["resource_usage"]["observation_lookups"]["limit"] += 1
+        cases.append(("observation lookup limit", forged))
+        forged = copy.deepcopy(self.complete_document)
+        forged["resource_usage"]["observation_lookups"]["charged_before_bucket_materialization"] = False
+        cases.append(("observation lookup charge flag", forged))
+        forged = copy.deepcopy(self.complete_document)
+        forged["resource_usage"]["observation_lookups"]["charge_scope"] = "required matches only"
+        cases.append(("observation lookup charge scope", forged))
+        forged = copy.deepcopy(self.complete_document)
+        forged["resource_usage"]["observation_lookups"]["charged_before_match_materialization"] = True
+        cases.append(("ambiguous legacy lookup flag", forged))
+        forged = copy.deepcopy(self.complete_document)
+        forged["resource_usage"]["required_combinations"]["charged_before_required_combination_match"] = False
+        cases.append(("required combination charge flag", forged))
+        forged = copy.deepcopy(self.complete_document)
+        forged["resource_usage"]["required_combinations"]["charge_scope"] = "all observation match calls"
+        cases.append(("required combination charge scope", forged))
+        for name, document in cases:
+            raw = encode_pigmentation_evidence(document)
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as directory:
+                request = self.write_request(
+                    directory, [("pigmentation-forged", raw, SCOPE)], [research([{"domain": domain}])]
+                )
+                with self.assertRaises(ValueError):
+                    compose_safety_evidence_ledger(request)
+        for field, value in (
+            ("analysis_kind", "wrong_kind"),
+            ("research_only", False),
+            ("scope_provenance", "authenticated"),
+            ("scope_authenticated", True),
+            ("biological_validation_status", "validated"),
+        ):
+            document = copy.deepcopy(self.complete_document)
+            document[field] = value
+            raw = encode_pigmentation_evidence(document)
+            with self.subTest(identity_field=field), tempfile.TemporaryDirectory() as directory:
+                request = self.write_request(
+                    directory, [("pigmentation-identity", raw, SCOPE)], [research([{"domain": domain}])]
+                )
+                with self.assertRaisesRegex(ValueError, "inconsistent pigmentation empirical identity"):
+                    compose_safety_evidence_ledger(request)
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("pigmentation-scope", self.complete_raw, "different-scope")],
+                [research([{"domain": domain}], scope="different-scope")],
+            )
+            with self.assertRaisesRegex(ValueError, "scope_id does not match"):
+                compose_safety_evidence_ledger(request)
+        with tempfile.TemporaryDirectory() as directory:
+            raw = self.complete_raw + b"\n"
+            root = Path(directory)
+            (root / "pigmentation-pin.json").write_bytes(raw)
+            request_document = {
+                "schema_id": INPUT_SCHEMA_ID,
+                "ledger_id": "test-pin",
+                "reports": [{
+                    "source_id": "pigmentation-pin",
+                    "path": "pigmentation-pin.json",
+                    "bytes": len(self.complete_raw),
+                    "sha256": hashlib.sha256(self.complete_raw).hexdigest(),
+                    "scope_id": SCOPE,
+                }],
+                "claims": [research([{"domain": domain}])],
+            }
+            request = root / "request.json"
+            request.write_bytes(encoded(request_document))
+            with self.assertRaises(ValueError):
+                compose_safety_evidence_ledger(request)
+
+    def test_pigmentation_mixed_provenance_and_duplicate_contradictory_sources(self):
+        helpers = self.pigmentation_helpers
+        domain = PIGMENTATION_EMPIRICAL_DOMAINS[0]
+
+        def raw_for(document):
+            document = copy.deepcopy(document)
+            document["scope_id"] = SCOPE
+            return encode_pigmentation_evidence(assess_pigmentation_evidence_input(document))
+
+        document = helpers["measured_document"]()
+        target = next(item for item in document["observations"] if item["domain"] == domain and item["endpoint_id"] == "ep-color")
+        target["provenance"] = helpers["provenance"]("synthetic")
+        mixed_raw = raw_for(document)
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("pigmentation-mixed", mixed_raw, SCOPE)],
+                [research([{"domain": domain, "endpoint_ids": ["ep-color"]}])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            coverage = report["coverage"][0]
+            self.assertEqual(coverage["status"], "blocked_synthetic")
+            self.assertIn("native_identifier_synthetic", coverage["blocking_codes"])
+            self.assertTrue(any(item["status"] == "synthetic_declared" for item in coverage["native_identifier_statuses"]))
+            native_domain = next(item for item in report["sources"][0]["native_domains"] if item["domain"] == domain)
+            self.assertTrue(any(item["empirical_status"] == "synthetic_declared" for item in native_domain["native_evidence_snapshot"]["native_observation_assessments"]))
+            self.assertNotEqual(report["claims"][0]["status"], "eligible_for_scoped_human_review")
+        document = helpers["measured_document"]()
+        unit = next(item for item in document["independent_units"] if item["unit_id"] == "u1")
+        unit["provenance"] = helpers["provenance"]("synthetic")
+        unit_raw = raw_for(document)
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("pigmentation-unit-synthetic", unit_raw, SCOPE)],
+                [research([{"domain": domain, "unit_ids": ["u1"]}])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            coverage = report["coverage"][0]
+            self.assertEqual(coverage["status"], "blocked_synthetic")
+            self.assertIn("native_identifier_synthetic", coverage["blocking_codes"])
+            self.assertTrue(any(item["id_kind"] == "unit_id" and item["id"] == "u1" and item["status"] == "synthetic_declared" for item in coverage["native_identifier_statuses"]))
+            native_domain = next(item for item in report["sources"][0]["native_domains"] if item["domain"] == domain)
+            self.assertTrue(any(item["empirical_status"] == "synthetic_declared" for item in native_domain["native_evidence_snapshot"]["native_independent_unit_assessments"]))
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("pigmentation-a", self.complete_raw, SCOPE), ("pigmentation-b", self.complete_raw, SCOPE)],
+                [research([{"domain": domain}])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            self.assertEqual(report["coverage"][0]["status"], "blocked_ambiguous")
+            self.assertEqual(report["conflicts"][0]["kind"], "ambiguous_duplicate_source_coverage")
+            self.assertNotEqual(report["claims"][0]["status"], "eligible_for_scoped_human_review")
+        document = helpers["measured_document"]()
+        document["scope_id"] = SCOPE
+        document["evidence_ledger"]["visible_color_phenotype"]["status"] = "insufficient"
+        insufficient_raw = encode_pigmentation_evidence(assess_pigmentation_evidence_input(document))
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("pigmentation-complete", self.complete_raw, SCOPE), ("pigmentation-insufficient", insufficient_raw, SCOPE)],
+                [research([{"domain": domain}])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            self.assertEqual(report["conflicts"][0]["kind"], "unresolved_evidence_status_conflict")
+            self.assertEqual(report["coverage"][0]["status"], "blocked_contradictory")
+            self.assertEqual(report["claims"][0]["status"], "blocked_contradictory")
+
+    def test_pigmentation_recursive_order_replay_determinism(self):
+        helpers = self.pigmentation_helpers
+        document = helpers["measured_document"]()
+        document["scope_id"] = SCOPE
+        variants = (
+            document,
+            helpers["permute_object_keys"](document),
+            helpers["reverse_arrays"](helpers["permute_object_keys"](document, reverse=True)),
+        )
+        native_raws = [
+            encode_pigmentation_evidence(assess_pigmentation_evidence_input(variant)) for variant in variants
+        ]
+        self.assertTrue(all(raw == native_raws[0] for raw in native_raws[1:]))
+        requirements = [{"domain": domain} for domain in PIGMENTATION_EMPIRICAL_DOMAINS]
+        ledger_raws = []
+        for raw in native_raws:
+            with tempfile.TemporaryDirectory() as directory:
+                request = self.write_request(
+                    directory,
+                    [("pigmentation-order", raw, SCOPE)],
+                    [research(requirements), biological([{"domain": PIGMENTATION_EMPIRICAL_DOMAINS[0]}])],
+                )
+                ledger_raws.append(encode_safety_evidence_ledger(compose_safety_evidence_ledger(request)))
+        self.assertTrue(all(raw == ledger_raws[0] for raw in ledger_raws[1:]))
+        report = json.loads(ledger_raws[0])
+        claims = {claim["claim_kind"]: claim for claim in report["claims"]}
+        self.assertEqual(claims["research_evidence_completeness"]["status"], "eligible_for_scoped_human_review")
+        self.assertEqual(claims["biological_or_clinical"]["status"], "blocked_biological_or_clinical_nonclaim")
+
+    def test_pigmentation_request_resource_cap_nested_fuzz_cross_schema_noncomposition(self):
+        d1 = PIGMENTATION_EMPIRICAL_DOMAINS[0]
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("pigmentation-a", self.complete_raw, SCOPE)],
+                [research([{"domain": d1, "endpoint_ids": ["one", "two"]}])],
+            )
+            with mock.patch.object(ledger_module, "MAX_IDS_PER_KIND", 1), self.assertRaisesRegex(ValueError, "exceeds 1 entries"):
+                compose_safety_evidence_ledger(request)
+        for index, (field, value) in enumerate((("endpoint_id", []), ("assay_id", None), ("unit_id", []), ("domain", []))):
+            document = copy.deepcopy(self.complete_document)
+            document["observations"][0][field] = value
+            raw = encode_pigmentation_evidence(document)
+            with self.subTest(field=field, value=value), tempfile.TemporaryDirectory() as directory:
+                request = self.write_request(
+                    directory, [("pigmentation-fuzz", raw, SCOPE)], [research([{"domain": d1}])]
+                )
+                with self.assertRaises(ValueError):
+                    compose_safety_evidence_ledger(request)
+                target = Path(directory) / "absent" / "ledger.json"
+                with redirect_stdout(io.StringIO()) as stdout, redirect_stderr(io.StringIO()) as stderr, self.assertRaises(SystemExit) as caught:
+                    main(["compose-safety-evidence-ledger", "--request", str(request), "--out", str(target)])
+                self.assertEqual(caught.exception.code, 2)
+                self.assertEqual(stdout.getvalue(), "")
+                self.assertNotIn("Traceback", stderr.getvalue())
+                self.assertFalse(target.exists())
+        with tempfile.TemporaryDirectory() as directory:
+            legacy_raw = (EXAMPLE_DIR / "pigmentation.json").read_bytes()
+            request = self.write_request(
+                directory,
+                [("pigmentation-empirical", self.complete_raw, SCOPE), ("pigmentation-legacy", legacy_raw, SCOPE)],
+                [research([
+                    {"domain": d1},
+                    {"domain": "pigmentation_dynamics.oncogenic_outcomes"},
+                ])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            self.assertEqual(len(report["compatibilities"]), 1)
+            codes = set(report["compatibilities"][0]["incompatibility_codes"])
+            self.assertTrue({
+                "empirical_pigmentation_not_simulator_or_proxy_substitute",
+                "visible_color_vs_melanin_non_substitution",
+                "skin_hair_iris_and_human_animal_non_transfer",
+                "genomic_chromatin_vs_oncogenic_outcome_non_substitution",
+                "post_withdrawal_measurement_vs_normalized_pigment_pool_persistence",
+            } <= codes)
+            self.assertFalse(report["compatibilities"][0]["numerical_pooling_authorized"])
+            self.assertFalse(report["compatibilities"][0]["parameter_transfer_authorized"])
+            self.assertEqual(len({item["compatibility_id"] for item in report["compatibilities"]}), len(report["compatibilities"]))
+
+    def test_pigmentation_valid_outcome_and_animal_hazard_snapshots(self):
+        helpers = self.pigmentation_helpers
+        all_requirements = [{"domain": domain} for domain in PIGMENTATION_EMPIRICAL_DOMAINS]
+        for flag in ("nonresponse", "rebound", "loss_of_effect"):
+            with self.subTest(outcome=flag), tempfile.TemporaryDirectory() as directory:
+                document = helpers["measured_document"]()
+                document["scope_id"] = SCOPE
+                helpers["d7_unit_row"](document, "u1", "arm-treated")[flag] = True
+                helpers["d7_arm_row"](document, "arm-treated")[flag] = 1
+                native_report = assess_pigmentation_evidence_input(document)
+                self.assertTrue(all(gate["gate_passed_for_research_evidence"] for gate in native_report["evidence_gates"].values()))
+                self.assertTrue(all(value is False for value in native_report["readiness"].values()))
+                raw = encode_pigmentation_evidence(native_report)
+                request = self.write_request(
+                    directory,
+                    [(f"pigmentation-outcome-{flag}", raw, SCOPE)],
+                    [research(all_requirements), biological([{"domain": PIGMENTATION_EMPIRICAL_DOMAINS[6]}])],
+                )
+                report = compose_safety_evidence_ledger(request)
+                self.assertTrue(all(item["status"] == "satisfied_measured_complete" for item in report["coverage"]))
+                claims = {claim["claim_kind"]: claim for claim in report["claims"]}
+                self.assertEqual(claims["research_evidence_completeness"]["status"], "eligible_for_scoped_human_review")
+                self.assertEqual(claims["biological_or_clinical"]["status"], "blocked_biological_or_clinical_nonclaim")
+                source = report["sources"][0]
+                self.assertTrue(all(value is False for value in source["native_readiness"].values()))
+                self.assertFalse(report["readiness"]["clinical_ready"])
+                self.assertEqual(source["native_resource_usage"], native_report["resource_usage"])
+                d7 = next(
+                    item for item in source["native_domains"]
+                    if item["domain"] == PIGMENTATION_EMPIRICAL_DOMAINS[6]
+                )["native_evidence_snapshot"]["summary"]
+                arm_counts = {item["arm_id"]: item for item in d7["visible_outcome_summary"]["arm_counts"]}
+                self.assertEqual(arm_counts["arm-treated"][flag], 1)
+                self.assertTrue(any(
+                    item["arm_id"] == "arm-treated" and item["unit_id"] == "u1" and item[flag] is True
+                    for item in d7["visible_outcome_summary"]["unit_outcomes"]
+                ))
+        with tempfile.TemporaryDirectory() as directory:
+            animal_document = {**helpers["animal_skin_document"](), "scope_id": SCOPE}
+            native_report = assess_pigmentation_evidence_input(animal_document)
+            raw = encode_pigmentation_evidence(native_report)
+            request = self.write_request(
+                directory, [("pigmentation-animal-hazard", raw, SCOPE)], [research(all_requirements)]
+            )
+            report = compose_safety_evidence_ledger(request)
+            self.assertTrue(all(item["status"] == "satisfied_measured_complete" for item in report["coverage"]))
+            source = report["sources"][0]
+            domains = {item["domain"]: item for item in source["native_domains"]}
+            d6 = domains[PIGMENTATION_EMPIRICAL_DOMAINS[5]]["native_evidence_snapshot"]
+            self.assertEqual(d6["summary"]["hazard_control_arm_ids"], ["arm-hazard"])
+            self.assertTrue(d6["summary"]["hazard_control_assessments"])
+            self.assertEqual(d6["summary"]["hazard_control_assessments"][0]["reference_status"], "informative_positive")
+            self.assertTrue(d6["summary"]["hazard_control_assessments"][0]["expected_lesion_confirmed"])
+            outcome = d6["summary"]["hazard_control_outcomes"][0]
+            self.assertEqual(outcome["reference_status"], "informative_positive")
+            self.assertTrue(outcome["expected_lesion_confirmed_in_pathology"])
+            self.assertTrue(any(
+                finding["present"] is True and finding["histopathologic_confirmation"] == "confirmed"
+                for finding in outcome["hazard_final_findings"]
+            ))
+            self.assertEqual(len(d6["summary"]["arm_accounting"]), 3)
+            self.assertIn("hazard_control_assessments", d6["native_evidence_ledger"])
+            self.assertTrue(d6["native_evidence_ledger"]["hazard_control_assessments"][0]["expected_lesion_confirmed"])
+            self.assertEqual(d6["summary"], native_report["domain_summaries"][PIGMENTATION_EMPIRICAL_DOMAINS[5]])
+            self.assertTrue(any(
+                row.get("dosed") is False
+                for row in d6["native_evidence_ledger"]["units"] if row.get("arm_id") == "arm-vehicle"
+            ))
+            d4 = domains[PIGMENTATION_EMPIRICAL_DOMAINS[3]]["native_evidence_snapshot"]["summary"]
+            self.assertEqual(
+                {item["role"] for item in d4["off_target_bounds"]},
+                {
+                    "direct_off_target_sequence_outcome",
+                    "direct_locus_specific_chromatin_off_target",
+                    "direct_repeat_heterochromatin_off_target",
+                },
+            )
+            for item in d4["off_target_bounds"]:
+                self.assertEqual(item["callable_fraction"], 0.90)
+                self.assertEqual(item["lod"], 0.001)
+                self.assertEqual(item["lod_unit"], "fraction")
+                self.assertFalse(item["off_target_free_claim_supported"])
+            self.assertEqual(source["native_resource_usage"], native_report["resource_usage"])
+            forged = copy.deepcopy(native_report)
+            forged["domain_summaries"][PIGMENTATION_EMPIRICAL_DOMAINS[5]]["hazard_control_outcomes"][0]["reference_status"] = "hollow"
+            forged_raw = encode_pigmentation_evidence(forged)
+        with tempfile.TemporaryDirectory() as forged_directory:
+            forged_request = self.write_request(
+                forged_directory,
+                [("pigmentation-animal-forged", forged_raw, SCOPE)],
+                [research(all_requirements)],
+            )
+            with self.assertRaises(ValueError):
+                compose_safety_evidence_ledger(forged_request)
+
+    def test_pigmentation_coverage_eligibility_proxy_units_qc_only_and_schema_guards(self):
+        helpers = self.pigmentation_helpers
+        d1 = PIGMENTATION_EMPIRICAL_DOMAINS[0]
+        d5 = PIGMENTATION_EMPIRICAL_DOMAINS[4]
+
+        def coverage_for(document, requirement):
+            raw = encode_pigmentation_evidence(assess_pigmentation_evidence_input({**document, "scope_id": SCOPE}))
+            with tempfile.TemporaryDirectory() as directory:
+                request = self.write_request(
+                    directory,
+                    [("pigmentation-coverage", raw, SCOPE)],
+                    [research([requirement])],
+                )
+                report = compose_safety_evidence_ledger(request)
+            return report["coverage"][0], report
+
+        # D1 melanin_index proxy endpoint plus an assay with no required QC.
+        document = helpers["measured_document"]()
+        base_assay = next(item for item in document["assays"] if item["assay_id"] == "assay-color")
+        proxy_assay = copy.deepcopy(base_assay)
+        proxy_assay["assay_id"] = "assay-d1-proxy"
+        proxy_assay["description"] = "TEST-ONLY proxy assay without required QC"
+        document["assays"].append(proxy_assay)
+        document["endpoints"].append({
+            "endpoint_id": "ep-d1-proxy", "domain": d1, "role": "melanin_index",
+            "site_id": "site-skin", "compartment_id": "comp-skin",
+            "description": "TEST-ONLY melanin index proxy endpoint",
+        })
+        document["observations"].append({
+            "observation_id": "obs-d1-proxy-u1-baseline",
+            "domain": d1, "endpoint_id": "ep-d1-proxy", "assay_id": "assay-d1-proxy",
+            "unit_id": "u1", "arm_id": "arm-treated", "site_id": "site-skin", "compartment_id": "comp-skin",
+            "phase": "baseline", "measurement_kind": "baseline_visible_color", "time": 0.0,
+            "status": "measured", "provenance": helpers["provenance"](),
+            "direct_empirical": True, "direct_measurement": True,
+            "native_unit": "CIELAB_D65_10deg", "specimen_context": "in_vivo_target_site",
+            "color_values": {"L": 60, "a": 10, "b": 18},
+        })
+        coverage, report = coverage_for(
+            document,
+            {"domain": d1, "endpoint_ids": ["ep-d1-proxy"], "unit_ids": ["u1"], "assay_ids": ["assay-d1-proxy"]},
+        )
+        self.assertNotEqual(coverage["status"], "satisfied_measured_complete")
+        self.assertEqual(coverage["status"], "blocked_insufficient")
+        self.assertEqual(coverage["coverage_status"], "insufficient")
+        self.assertEqual(coverage["missing_endpoint_ids"], [])
+        self.assertEqual(coverage["missing_assay_ids"], [])
+        self.assertEqual(coverage["missing_unit_ids"], [])
+        self.assertEqual(
+            coverage["blocking_codes"],
+            ["assay_required_qc_not_passed", "assay_role_not_gate_required", "endpoint_role_not_gate_required"],
+        )
+        self.assertFalse(report["claims"][0]["claim_supported"])
+        proxy_statuses = [
+            item for item in coverage["native_identifier_statuses"] if item["id"] in ("ep-d1-proxy", "assay-d1-proxy")
+        ]
+        self.assertTrue(proxy_statuses)
+        self.assertTrue(all(item["status"] == "measured_declared" for item in proxy_statuses))
+        self.assertTrue(all(item["native_empirical_status"] == "measured_declared" for item in proxy_statuses))
+        self.assertTrue(all(item["coverage_eligible"] is False for item in proxy_statuses))
+
+        # Skin report with an extra hair-function D5 endpoint: native D5 gate still passes,
+        # but the hair-subgate role is not selected for skin.
+        document = helpers["measured_document"]()
+        document["endpoints"].append({
+            "endpoint_id": "ep-d5-hair-extra", "domain": d5, "role": "direct_hair_fiber_growth_rate",
+            "site_id": "site-skin", "compartment_id": "comp-skin",
+            "description": "TEST-ONLY hair-function endpoint on a skin report",
+        })
+        document["observations"].append({
+            "observation_id": "obs-d5-hair-extra-u1-baseline", "domain": d5,
+            "endpoint_id": "ep-d5-hair-extra", "assay_id": "assay-d5-tewl",
+            "unit_id": "u1", "arm_id": "arm-treated", "site_id": "site-skin", "compartment_id": "comp-skin",
+            "phase": "baseline", "measurement_kind": "baseline_measurement", "time": 0.0,
+            "status": "measured", "provenance": helpers["provenance"](),
+            "direct_empirical": True, "direct_measurement": True,
+            "native_unit": "mm/day", "specimen_context": "in_vivo_target_site", "native_value": 0.4,
+        })
+        coverage, report = coverage_for(document, {"domain": d5, "endpoint_ids": ["ep-d5-hair-extra"]})
+        self.assertEqual(coverage["status"], "blocked_insufficient")
+        self.assertEqual(coverage["coverage_status"], "insufficient")
+        self.assertEqual(coverage["missing_endpoint_ids"], [])
+        self.assertEqual(coverage["blocking_codes"], ["endpoint_role_not_gate_required"])
+        self.assertFalse(report["claims"][0]["claim_supported"])
+
+        # Observed hazard-arm unit on D1 is inventoried (no false missing gap) but cannot
+        # satisfy selected-domain D1 coverage.
+        document = helpers["animal_skin_document"]()
+        coverage, report = coverage_for(document, {"domain": d1, "unit_ids": ["u5"]})
+        self.assertEqual(coverage["status"], "blocked_insufficient")
+        self.assertEqual(coverage["coverage_status"], "insufficient")
+        self.assertEqual(coverage["missing_unit_ids"], [])
+        self.assertEqual(coverage["blocking_codes"], ["unit_or_arm_not_gate_selected"])
+        self.assertFalse(report["claims"][0]["claim_supported"])
+        unit_statuses = [item for item in coverage["native_identifier_statuses"] if item["id"] == "u5"]
+        self.assertTrue(unit_statuses)
+        self.assertTrue(all(item["native_empirical_status"] == "measured_declared" for item in unit_statuses))
+        self.assertTrue(all(item["coverage_eligible"] is False for item in unit_statuses))
+
+        # QC-only registered D1 assay: inventoried with native QC status, not missing,
+        # but coverage is not_assessed for measurement and not satisfied by QC alone.
+        document = helpers["measured_document"]()
+        qc_only_assay = copy.deepcopy(base_assay)
+        qc_only_assay["assay_id"] = "assay-d1-qc-only"
+        qc_only_assay["description"] = "TEST-ONLY registered D1 assay with QC only"
+        document["assays"].append(qc_only_assay)
+        base_qc = next(item for item in document["qc_records"] if item["assay_id"] == "assay-color")
+        qc_only_record = copy.deepcopy(base_qc)
+        qc_only_record["qc_id"] = "qc-d1-qc-only"
+        qc_only_record["assay_id"] = "assay-d1-qc-only"
+        document["qc_records"].append(qc_only_record)
+        coverage, report = coverage_for(document, {"domain": d1, "assay_ids": ["assay-d1-qc-only"]})
+        self.assertEqual(coverage["status"], "blocked_insufficient")
+        self.assertEqual(coverage["coverage_status"], "not_assessed")
+        self.assertEqual(coverage["missing_assay_ids"], [])
+        self.assertEqual(coverage["blocking_codes"], ["assay_qc_only_not_measurement"])
+        self.assertFalse(report["claims"][0]["claim_supported"])
+        assay_statuses = [item for item in coverage["native_identifier_statuses"] if item["id"] == "assay-d1-qc-only"]
+        self.assertTrue(assay_statuses)
+        self.assertTrue(all(item["native_empirical_status"] == "measured_declared" for item in assay_statuses))
+        self.assertTrue(all(item["coverage_eligible"] is False for item in assay_statuses))
+        self.assertTrue(all(item["coverage_status"] == "not_assessed" for item in assay_statuses))
+
+        # Valid selected direct endpoint/unit/assay with required passing QC still satisfy.
+        coverage, report = coverage_for(
+            helpers["measured_document"](),
+            {"domain": d1, "endpoint_ids": ["ep-color"], "unit_ids": ["u1"], "assay_ids": ["assay-color"]},
+        )
+        self.assertEqual(coverage["status"], "satisfied_measured_complete")
+        self.assertEqual(coverage["coverage_status"], "measured_complete")
+        self.assertEqual(coverage["missing_endpoint_ids"], [])
+        self.assertEqual(coverage["missing_unit_ids"], [])
+        self.assertEqual(coverage["missing_assay_ids"], [])
+        self.assertTrue(report["claims"][0]["claim_supported"])
+
+        # schema_id and requirement domain must be strings before set membership.
+        for bad_schema in ([], {}):
+            document = copy.deepcopy(self.complete_document)
+            document["schema_id"] = bad_schema
+            raw = encode_pigmentation_evidence(document)
+            with self.subTest(bad_schema=bad_schema), tempfile.TemporaryDirectory() as directory:
+                request = self.write_request(
+                    directory, [("bad-schema", raw, SCOPE)], [research([{"domain": d1}])]
+                )
+                with self.assertRaisesRegex(ValueError, "unsupported report schema_id"):
+                    compose_safety_evidence_ledger(request)
+                target = Path(directory) / "out.json"
+                with redirect_stdout(io.StringIO()) as stdout, redirect_stderr(io.StringIO()) as stderr, self.assertRaises(SystemExit) as caught:
+                    main(["compose-safety-evidence-ledger", "--request", str(request), "--out", str(target)])
+                self.assertEqual(caught.exception.code, 2)
+                self.assertEqual(stdout.getvalue(), "")
+                self.assertNotIn("Traceback", stderr.getvalue())
+                self.assertIn("unsupported report schema_id", stderr.getvalue())
+                self.assertFalse(target.exists())
+        for bad_domain in ([], {}):
+            with self.subTest(bad_domain=bad_domain), tempfile.TemporaryDirectory() as directory:
+                request = self.write_request(
+                    directory,
+                    [("pigmentation-a", self.complete_raw, SCOPE)],
+                    [research([{"domain": bad_domain}])],
+                )
+                with self.assertRaisesRegex(ValueError, "unsupported native domain"):
+                    compose_safety_evidence_ledger(request)
+                target = Path(directory) / "out.json"
+                with redirect_stdout(io.StringIO()) as stdout, redirect_stderr(io.StringIO()) as stderr, self.assertRaises(SystemExit) as caught:
+                    main(["compose-safety-evidence-ledger", "--request", str(request), "--out", str(target)])
+                self.assertEqual(caught.exception.code, 2)
+                self.assertEqual(stdout.getvalue(), "")
+                self.assertNotIn("Traceback", stderr.getvalue())
+                self.assertIn("unsupported native domain", stderr.getvalue())
+                self.assertFalse(target.exists())
+
+    def test_pigmentation_d7_only_requirement_blocks_when_d7_missing_d1_durability_role(self):
+        helpers = self.pigmentation_helpers
+        d1 = PIGMENTATION_EMPIRICAL_DOMAINS[0]
+        d7 = PIGMENTATION_EMPIRICAL_DOMAINS[6]
+        document = helpers["measured_document"]()
+        primary_endpoint = next(
+            endpoint for endpoint in document["endpoints"]
+            if endpoint["domain"] == d1 and endpoint["role"] == "direct_visible_color_skin"
+        )
+        document["evidence_ledger"]["visible_color_phenotype"]["required_endpoint_ids"].remove(
+            primary_endpoint["endpoint_id"]
+        )
+        d7_endpoint = next(
+            endpoint for endpoint in document["endpoints"]
+            if endpoint["domain"] == d7 and endpoint["role"] == "direct_visible_color_skin"
+        )
+        document["evidence_ledger"]["post_withdrawal_durability"]["required_endpoint_ids"].remove(
+            d7_endpoint["endpoint_id"]
+        )
+        raw = encode_pigmentation_evidence(
+            assess_pigmentation_evidence_input({**document, "scope_id": SCOPE})
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("pigmentation-d7-only", raw, SCOPE)],
+                [research([{"domain": d7}])],
+            )
+            report = compose_safety_evidence_ledger(request)
+        coverage = report["coverage"][0]
+        self.assertEqual(coverage["requirement"]["domain"], d7)
+        self.assertNotEqual(coverage["status"], "satisfied_measured_complete")
+        self.assertEqual(coverage["status"], "blocked_insufficient")
+        self.assertEqual(coverage["coverage_status"], "insufficient")
+        self.assertEqual(coverage["blocking_codes"], ["native_insufficient"])
+        self.assertEqual(coverage["native_declarations"][0]["native_status"], "insufficient")
+        self.assertFalse(coverage["native_declarations"][0]["native_gate_passed"])
+        self.assertFalse(report["claims"][0]["claim_supported"])
+        source_domain = next(
+            item for item in report["sources"][0]["native_domains"] if item["domain"] == d7
+        )
+        gate_snapshot = source_domain["native_gate_snapshot"]
+        self.assertFalse(gate_snapshot["gate_passed_for_research_evidence"])
+        self.assertEqual(
+            gate_snapshot["blocking_codes"],
+            ["missing_d1_visible_color_durability_role", "missing_required_domain_role"],
+        )
+
+    def test_committed_pigmentation_ledger_cli_replay_no_clobber_nonclaims_and_prior_preservation(self):
+        request_path = EXAMPLE_DIR / "request_pigmentation_empirical.json"
+        native_path = EXAMPLE_DIR / "pigmentation_empirical.json"
+        request_document = json.loads(request_path.read_text(encoding="utf-8"))
+        self.assertIn("SYNTHETIC", request_document["ledger_id"])
+        self.assertEqual(request_document["reports"][0]["path"], "pigmentation_empirical.json")
+        native_raw = native_path.read_bytes()
+        self.assertEqual(native_raw, self.synthetic_raw)
+        self.assertEqual(hashlib.sha256(native_raw).hexdigest(), "fc4fa2d0dcf4e984195234b177dfbd78a9b34d81402c333adec96d7e0e44c881")
+        self.assertEqual(request_document["reports"][0]["bytes"], len(native_raw))
+        self.assertEqual(request_document["reports"][0]["sha256"], hashlib.sha256(native_raw).hexdigest())
+        self.assertEqual(
+            hashlib.sha256(request_path.read_bytes()).hexdigest(),
+            "a7bcbcbaba5d86e4a885a9baa37e9110ed46f9866f28775908d37708e59a6aaf",
+        )
+        self.assertEqual(
+            {item["domain"] for claim in request_document["claims"] for item in claim["requirements"]},
+            set(PIGMENTATION_EMPIRICAL_DOMAINS),
+        )
+        prior_pins = {
+            "calibration.json": "e9c2321db31c112eca9b499bf7824860d4f850096e0a3d78925137bf546828f8",
+            "chromatin_multiomic_empirical.json": "108f9eacf549265d397b01bd831f9b18761bae2712e240443c707f4f99f687ab",
+            "clonal.json": "82b2c9a8d0c964e2362e370b4f4232cb1965a40bacbc982fb74fb81d71bca900",
+            "clonal_spatial_empirical.json": "f82108b4c621b5702226181640dae464236b5a219598bcc72e7125a0ba51dc08",
+            "epigenetic.json": "7737c956a50afce7331e3425ebe8099a1cc4ae764861c97c0cfef20547a613f5",
+            "organismal_function_empirical.json": "619adaec0c36aa7063137aabc29d814be0073af075c13ea3420dd1770e572184",
+            "pigmentation.json": "1917b36f776a3cd408e3776328f738724e587b3461d8f08a3a53c8a0d74adc9d",
+            "request.json": "70c85766e50246e632600f6a1aa6e1fa5256a7ed087dd68195fe14bf2049e376",
+            "request_chromatin_multiomic.json": "d365587a2a8fa240dd2e9c36052e2163c3696169dbeba3fceb47d1f69e148436",
+            "request_organismal_function.json": "538f84287c4cbe1bf4310aed0cb9c57b749ad4f11e557106c1727a644c0670f9",
+            "spatial.json": "e9b97a266f557396252ca3f1b0c0092c185d0ad13197cabeb9944984c1cd1608",
+        }
+        for name, digest in prior_pins.items():
+            self.assertEqual(hashlib.sha256((EXAMPLE_DIR / name).read_bytes()).hexdigest(), digest, name)
+        with tempfile.TemporaryDirectory() as directory:
+            outputs = []
+            for name in ("first.json", "second.json"):
+                target = Path(directory) / name
+                with redirect_stdout(io.StringIO()) as stdout:
+                    result = main(["compose-safety-evidence-ledger", "--request", str(request_path), "--out", str(target)])
+                self.assertEqual(result, 0)
+                self.assertEqual(target.read_bytes(), stdout.getvalue().encode("utf-8"))
+                outputs.append(target.read_bytes())
+            self.assertEqual(outputs[0], outputs[1])
+            self.assertEqual(
+                hashlib.sha256(outputs[0]).hexdigest(),
+                "e1c97974a2f0bcb19fa61215cd9dd84c83dd87cb85f0d0747f7eae655e677c07",
+            )
+            report = json.loads(outputs[0])
+            committed_lookups = report["sources"][0]["native_resource_usage"]["observation_lookups"]
+            self.assertEqual(committed_lookups["used"], 0)
+            self.assertEqual(committed_lookups["match_calls"], 0)
+            self.assertEqual(sum(committed_lookups["by_domain"].values()), 0)
+            self.assertTrue(committed_lookups["charged_before_bucket_materialization"])
+            self.assertEqual(committed_lookups["charge_scope"], "all _ObservationIndex.match calls before bucket access")
+            self.assertNotIn("charged_before_match_materialization", committed_lookups)
+            claims = {claim["claim_kind"]: claim for claim in report["claims"]}
+            self.assertEqual(claims["research_evidence_completeness"]["status"], "blocked_missing")
+            self.assertFalse(claims["research_evidence_completeness"]["claim_supported"])
+            self.assertEqual(claims["biological_or_clinical"]["status"], "blocked_biological_or_clinical_nonclaim")
+            self.assertTrue(all(item["status"] == "blocked_missing" for item in report["coverage"]))
+            self.assertFalse(report["readiness"]["clinical_ready"])
+            for key in (
+                "confirmatory_biological_or_clinical_claim_allowed",
+                "clinical_ready",
+                "oncogenic_safety_established",
+                "human_efficacy_established",
+            ):
+                self.assertFalse(report["readiness"][key])
+            for code in ledger_module.PIGMENTATION_EMPIRICAL_NONCLAIMS:
+                self.assertIn(code, report["readiness"]["nonclaim_codes"])
+            for limitation in ledger_module.PIGMENTATION_EMPIRICAL_LIMITATIONS:
+                self.assertIn(limitation, report["limitations"])
+            self.assertTrue(report["composition"]["empirical_assessments_recomputed_for_native_validation"])
+            self.assertFalse(report["composition"]["public_assessment_entrypoints_invoked"])
+            self.assertEqual(report["sources"][0]["dataset_provenance"]["record_kind"], "synthetic")
+            original = (Path(directory) / "first.json").read_bytes()
+            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                main(["compose-safety-evidence-ledger", "--request", str(request_path), "--out", str(Path(directory) / "first.json")])
+            self.assertEqual((Path(directory) / "first.json").read_bytes(), original)
+        for request_name, expected_hash in (
+            ("request.json", "ee91631f935e47c2722877b3bdfe7467bc09ecea72c13449d78aa2d02de358ac"),
+            ("request_chromatin_multiomic.json", "69ed6d5f8eb50e6d0641c3f4f6d567fcb983a98d7eace7597c4796166f26b162"),
+            ("request_organismal_function.json", "418cc80b58e6a38a8cc6b5feec22b995b8eaae2d9e83e7d7c76f21c23c00c71c"),
+        ):
+            existing_report = compose_safety_evidence_ledger(EXAMPLE_DIR / request_name)
+            self.assertEqual(
+                hashlib.sha256(encode_safety_evidence_ledger(existing_report)).hexdigest(),
+                expected_hash,
+                request_name,
+            )
+
+
+    def test_pigmentation_iris_hair_and_animal_snapshots_are_preserved(self):
+        helpers = self.pigmentation_helpers
+        all_requirements = [{"domain": domain} for domain in PIGMENTATION_EMPIRICAL_DOMAINS]
+        for label, builder, expected_target in (
+            ("iris", helpers["human_iris_document"], "iris_eye"),
+            ("hair", helpers["human_hair_document"], "hair_follicle"),
+            ("animal", helpers["animal_skin_document"], "skin"),
+        ):
+            document = {**builder(), "scope_id": SCOPE}
+            native_report = assess_pigmentation_evidence_input(document)
+            raw = encode_pigmentation_evidence(native_report)
+            with self.subTest(variant=label), tempfile.TemporaryDirectory() as directory:
+                request = self.write_request(
+                    directory, [(f"pigmentation-{label}", raw, SCOPE)], [research(all_requirements)]
+                )
+                report = compose_safety_evidence_ledger(request)
+                source = report["sources"][0]
+                self.assertEqual(source["target_tissue"]["tissue_kind"], expected_target)
+                self.assertTrue(all(item["status"] == "satisfied_measured_complete" for item in report["coverage"]))
+                domains = {item["domain"]: item for item in source["native_domains"]}
+                if label == "iris":
+                    d1_observations = domains[PIGMENTATION_EMPIRICAL_DOMAINS[0]]["native_evidence_snapshot"]["native_observations"]
+                    self.assertTrue(d1_observations)
+                    self.assertTrue(all(item["specimen_context"] == "in_vivo_target_site" for item in d1_observations))
+                    self.assertTrue(all(item["compartment_id"] == "comp-ant" for item in d1_observations))
+                    d2 = domains[PIGMENTATION_EMPIRICAL_DOMAINS[1]]["native_evidence_snapshot"]["summary"]
+                    self.assertTrue(d2["old_new_fraction_required"])
+                    self.assertIn("direct_old_new_melanin_fraction", d2["required_role_ids"])
+                    self.assertEqual(len(d2["required_compartment_ids"]), 2)
+                    self.assertEqual(
+                        source["native_tissue_specific_function_subgates"]["active_subgate_id"],
+                        "pigmentation_evidence.tissue_specific_function.iris_visual_function",
+                    )
+                    self.assertIn("direct_old_new_melanin_fraction", domains[PIGMENTATION_EMPIRICAL_DOMAINS[6]]["native_evidence_snapshot"]["summary"]["required_role_ids"])
+                elif label == "hair":
+                    d1_observations = domains[PIGMENTATION_EMPIRICAL_DOMAINS[0]]["native_evidence_snapshot"]["native_observations"]
+                    self.assertTrue(d1_observations)
+                    self.assertTrue(all(item["specimen_context"] == "newly_grown_hair" for item in d1_observations))
+                    self.assertTrue(all(item["compartment_id"] == "comp-shaft" for item in d1_observations))
+                    d2_snapshot = domains[PIGMENTATION_EMPIRICAL_DOMAINS[1]]["native_evidence_snapshot"]
+                    self.assertEqual({item["compartment_kind"] for item in d2_snapshot["summary"]["required_compartments"]}, {"hair_bulb_matrix", "hair_shaft"})
+                    shaft = [item for item in d2_snapshot["native_observations"] if item["compartment_id"] == "comp-shaft"]
+                    self.assertTrue(shaft)
+                    self.assertTrue(all(item["specimen_context"] == "newly_grown_hair" for item in shaft))
+                    self.assertEqual(
+                        source["native_tissue_specific_function_subgates"]["active_subgate_id"],
+                        "pigmentation_evidence.tissue_specific_function.hair_follicle_function",
+                    )
+                else:
+                    d6_snapshot = domains[PIGMENTATION_EMPIRICAL_DOMAINS[5]]["native_evidence_snapshot"]
+                    self.assertEqual(d6_snapshot["summary"]["design_branch"], "animal_itt_pathology")
+                    self.assertEqual(d6_snapshot["summary"]["surveillance_details"]["modality"], "animal_necroscopy_pathology")
+                    self.assertEqual(set(d6_snapshot["summary"]["surveillance_details"]["organ_grid"]), set(pigmentation_empirical_module.D6_ORGAN_GRID))
+                    self.assertTrue(any(row.get("early_death") is True and row.get("necropsied") is True for row in d6_snapshot["native_evidence_ledger"]["units"]))
+                    self.assertTrue(any(row.get("terminal_disposition") == "early_death_necropsied" for row in d6_snapshot["native_evidence_ledger"]["units"]))
+                    self.assertTrue(domains[PIGMENTATION_EMPIRICAL_DOMAINS[3]]["native_evidence_snapshot"]["summary"]["triggered_role_ids"])
+                    self.assertIn("direct_mutation_burden", domains[PIGMENTATION_EMPIRICAL_DOMAINS[6]]["native_evidence_snapshot"]["summary"]["required_role_ids"])
 
 
 if __name__ == "__main__":

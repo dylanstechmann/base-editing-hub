@@ -1360,3 +1360,214 @@ pages, so they no longer rest on indirect public-map cross-checks.
 - No push, tag, PR, main merge, checkpoint manifest, sibling-repository change,
   or pinned external catalog/receipt/vector/web change is included; committed
   locally on the wave branch only.
+
+## 2026-12-18 wave 20: pigmentation empirical evidence intake, remediation waves, and ledger finalization (agent-run)
+
+- Added the native `src/baseevidence/pigmentation_empirical.py` intake with
+  input/output schemas `baseevidence-pigmentation-evidence-input/1` and
+  `baseevidence-pigmentation-evidence/1`, CLI `assess-pigmentation-evidence`,
+  and the visibly synthetic `examples/pigmentation_empirical_demo.json`.
+  One report scope is one species/model, one target tissue (`skin`,
+  `hair_follicle`, or `iris_eye`), and one target site. All seven native gates
+  are implemented: D1 calibrated multi-channel visible color with canonical
+  tissue specimen/compartment rules; D2 direct melanocyte/eumelanin/pheomelanin
+  state with 0–1 fraction/percent bounds; D3 clonal/spatial distribution with
+  LOD-only clone bounds and direct measured clone provenance; D4 genomic/
+  chromatin safety with distinct required-observation-cell batch balance,
+  conflicting-batch duplicate blocking, and all off-target callable/LOD bounds;
+  D5 selected target-tissue subgates and named iris components; D6 human/animal
+  ITT, surveillance, per-stratum non-dosed negative controls, direct-
+  pathology-only hazard confirmation with dosed `hazard_control` versus
+  declared `positive_reference`, and blinding; and D7 exact per-endpoint
+  two-time post-withdrawal repetition with common completers and washout
+  strictly after both primary horizon and withdrawal start. Cross-domain
+  consistency requires identical treated arms and D1–D5/D7 core comparators,
+  with only declared D6 hazard extras. Valid measured nonresponse/rebound/loss
+  and informative hazard lesions remain visible research accounting without
+  blocking completeness; contradictory outcomes and missing definitions still
+  block. Complete-looking declarations reach at most
+  `eligible_for_scoped_human_review`; all readiness flags remain false.
+- Parser/resource hardening: strict bounded UTF-8 JSON with O(depth) iterative
+  node traversal and `MAX_JSON_NODES = 1_000_000`, interpreter-independent
+  9-digit chunk parsing up to 4000 digits (stable module error above 4000),
+  bounded integer counts, exact large-integer preservation and signed-zero/
+  type-aware mirror checks, relative-path permission diagnostics, stdlib
+  `Decimal` exact mixed int/float differences and sums for every emitted
+  `observed_change` and D7 washout completion, ordered observation buckets with
+  a graph-wide 200,000 required-combination budget plus a separate 500,000
+  observation-lookup budget charged before every bucket match
+  (`used == match_calls == sum(by_domain)`), and exclusive/dangling-symlink/
+  racing-writer CLI output handling.
+- Ledger integration: added `baseevidence-pigmentation-evidence/1` and all
+  seven `pigmentation_evidence.*` native domains to
+  `cross_model_safety_ledger.py`, imported via a distinct
+  `PIGMENTATION_EMPIRICAL_SCHEMA` alias, with exact `endpoint_ids`/`unit_ids`/
+  `assay_ids` request support, private one-time native revalidation, native
+  summary/snapshot/`resource_usage` retention, D5 subgate and D6/D7 snapshot
+  preservation, conditional compatibility/nonclaims, and separate byte-pinned
+  `examples/cross_model_safety_ledger/pigmentation_empirical.json` and
+  `request_pigmentation_empirical.json`. Existing request.json and
+  chromatin/organismal artifacts remain byte-identical (composed replay hashes
+  `ee91631f935e47c2722877b3bdfe7467bc09ecea72c13449d78aa2d02de358ac`,
+  `69ed6d5f8eb50e6d0641c3f4f6d567fcb983a98d7eace7597c4796166f26b162`,
+  `418cc80b58e6a38a8cc6b5feec22b995b8eaae2d9e83e7d7c76f21c23c00c71c`).
+- Independent audit/remediation history for this wave: initial scientific
+  findings covering D7 (outcome visibility, all-applicable D3/D4 roles and
+  horizons, per-endpoint repetition/common completers, exact mapped-primary
+  selection, conflicting mapped finals), D1 specimen/compartment rules, D2
+  fraction bounds, D4 balanced batches and all-role off-target callable/LOD,
+  D5 named iris components, and D6 per-stratum non-dosed/hazard/blinding rules
+  were remediated in native waves 1–3; security audit findings covering loader
+  node memory, D7 non-visible `color_values`, giant integers, path diagnostics,
+  CLI race/dangling symlinks, exact-number mirrors, test hygiene, and the
+  graph-wide observation-index/pre-match budget were remediated in waves 4a/4b.
+  The ledger finalization pass then refreshed its native/request/ledger pins,
+  retained `native_resource_usage`, and added valid-outcome/animal-hazard
+  snapshots. Focused verification now passes **49 native focused tests**,
+  **71 ledger tests**, and **876 full-suite tests**, with `verify_hub.py`
+  passing **876 tests / 20 receipts / 13 modalities / 2 vectors / web bundle
+  ok**. Independent focused closure is complete (**both findings closed, no
+  material regression**). Checkpoint publication configuration: branch
+  `wave/pigmentation-empirical-2026-12-17`, annotated tag
+  `checkpoint/wave20-pigmentation-empirical-review-fixes-2026-12-18`, external
+  manifest
+  `/workspace/checkpoint-manifest-base-editing-hub-wave20-pigmentation-empirical-review-fixes-2026-12-18.json`.
+  Publication execution and remote verification follow this commit; no commit
+  hash or remote state is claimed here, and all Wave20 work is included in this
+  checkpoint commit.
+- Verification in the current workspace: **49 native focused pigmentation
+  tests**, **71 cross-model ledger tests**, and **876 full-suite tests** pass;
+  `python3 -B scripts/verify_hub.py` passes **876 tests** with **20 receipts**,
+  **13 modalities**, **2 vectors**, and `web_bundle_status: ok`; focused Ruff
+  and `py_compile` pass; `git diff --check` is clean; deterministic native and
+  ledger stdout/file replays and exclusive no-clobber checks pass. The explicit
+  8-file Wave20 secrets scan is clean (the full-worktree scan retains 24
+  unrelated pre-existing baseline hits and is not claimed clean globally); all
+  **11 prior artifact pins** and the **3 prior composed hashes** are preserved.
+  Current pins: native report **131,033 bytes**, SHA-256
+  `fc4fa2d0dcf4e984195234b177dfbd78a9b34d81402c333adec96d7e0e44c881`;
+  request **2,265 bytes**, SHA-256
+  `a7bcbcbaba5d86e4a885a9baa37e9110ed46f9866f28775908d37708e59a6aaf`;
+  composed pigmentation ledger **212,608 bytes**, SHA-256
+  `e1c97974a2f0bcb19fa61215cd9dd84c83dd87cb85f0d0747f7eae655e677c07`.
+  Prior composed hashes remain `ee91631f935e47c2722877b3bdfe7467bc09ecea72c13449d78aa2d02de358ac`,
+  `69ed6d5f8eb50e6d0641c3f4f6d567fcb983a98d7eace7597c4796166f26b162`, and
+  `418cc80b58e6a38a8cc6b5feec22b995b8eaae2d9e83e7d7c76f21c23c00c71c`.
+- Documentation: added `docs/PIGMENTATION_EMPIRICAL.md`; updated `README.md`,
+  `docs/CROSS_MODEL_SAFETY_LEDGER.md`, `docs/PIGMENTATION_DYNAMICS.md`,
+  `applications/iris-color-change.md`, `applications/regenerative-medicine-and-aging.md`,
+  and this `NEXT.md` append-only wave history. Research links are orientation
+  anchors only and are not validation or publication claims.
+
+### Wave 20 post-intake audit/remediation addendum (2026-12-18, agent-run)
+
+- **Closure-audit native remediation wave (41 → 43 native tests):** D4 required-
+  batch balance is computed from distinct cells keyed by `(endpoint_id,
+  arm_id, unit_id, measurement_kind, time, compartment_id)`; same-cell/same-
+  batch duplicates deduplicate, conflicting `batch_id` records emit
+  `contradictory_required_batch_records`, and symmetric opposite-batch
+  duplicates across treated/comparator rows no longer mask imbalance. D6 animal
+  `hazard_kind: hazard_control` now requires a positive arm dosed count and
+  `dosed: true` for every non-excluded hazard unit consistent with ITT (zero/
+  undosed controls block `hazard_control_not_dosed`); a deliberately declared
+  `positive_reference` may remain undosed under the existing matched-stratum,
+  informative-status, and direct-pathology requirements. Hazard confirmation
+  remains direct-pathology-only. Exact regression and valid positive-reference
+  controls were added.
+- **Ledger closure/coverage-eligibility remediation wave:** the pigmentation
+  adapter inventories selected-arm plus observed/assessment units and
+  observation/registered/QC-linked assays, emits explicit per-occurrence
+  `native_empirical_status`/`coverage_eligible`/`coverage_status`/
+  `coverage_ineligibility_codes`, preserves scoped schema/domain guards,
+  retains `native_cross_domain_consistency` and clone provenance, and ensures
+  proxy/unselected/QC-only/non-selected IDs are inventoried but do not satisfy
+  measured coverage. Private revalidation and prior artifact replay remain
+  byte-exact; focused ledger count reached 70.
+- **Native robustness wave (43 → 45 native tests):** stdlib `Decimal` helpers
+  now perform native differences/sums without rounding exact-int/representable-
+  float pairs above `2^53` through float first across all emitted
+  `observed_change` fields and D7 washout completion (example: baseline
+  `9007199254740993`, final `9007199254740994.0` → change `1.0`).
+  `_finite_int` parses bounded 9-digit chunks independently of
+  `sys.set_int_max_str_digits` up to 4000 digits with the stable >4000 module
+  error. `MAX_OBSERVATION_LOOKUPS = 500,000` is charged inside `_ObservationIndex.match`
+  before bucket filtering/materialization for every lookup (including D7
+  preloops and observed-outcome queries), exposed with `limit`/`used`/`by_domain`
+  and scoped before-bucket flags; normal reports reconcile
+  `used == match_calls == sum(by_domain)` beside the separate 200,000
+  required-combination budget. Native report pins changed to **126,975 bytes**
+  SHA-256 `a393c738e994941bebf24f38042c4f19f0834fd6429924fa786ab4cac0ad23aa`
+  (measured fixture `743,871` bytes, SHA-256
+  `fae16c89013c4b8b0218624e2fc62b443c38953ff6bd3e6a4f3b69af624b2621`).
+- **Ledger repin wave (70 ledger tests):** regenerated
+  `examples/cross_model_safety_ledger/pigmentation_empirical.json`, updated the
+  request pin and composed-ledger hash to **2,265 bytes**
+  `d0eaaa70d65c1ac2f1a9e3d9c06d7a79148749e900d8ee8499015644f0645c75` and
+  **208,306 bytes**
+  `eadc11ca0f0083210e24d3d43f6490916fce7f164bd169e902420d3224f2fd48`; tests
+  assert exact `native_resource_usage` retention, lookup reconciliation,
+  scoped flags, and rejection of forged lookup counters/flags while all prior
+  composed hashes remain unchanged.
+- **Documentation refresh wave:** refreshed the seven named docs against the
+  then-current 45-native/70-ledger state, pins, coverage-eligibility wording,
+  cross-domain/clone/D4/D6/D7 rules, exact arithmetic, and dual budgets without
+  changing Python, tests, or examples.
+- **Final native test/security hygiene wave (45 → 46 native tests):** added
+  cross-domain regressions for `cross_domain_core_comparator_arm_mismatch` and
+  `cross_domain_d6_nonhazard_comparator` including summary fields
+  `d6_missing_core_comparator_arm_ids`/`d6_extra_comparator_hazard_only`;
+  added clone `direct_empirical=False` and `record_kind="model"` exact D3/D7
+  statuses; migrated both exact-reason tests to `assert_exact_blocked` with
+  nonpassing status/nonempty reasons and corrected cascade sets; fixed D5
+  non-direct and D6 `no_expected_lesion` target-neoplasia fixture bookkeeping;
+  strengthened lookup tests by wrapping real `_ObservationIndex.match` calls and
+  checking exact-used pass / used-1 failure; added signed-positive-zero
+  `copysign` assertion; renamed the contains helper to
+  `assert_blocked_contains`; and added 36 inline
+  `# SECRETS-GUARD-IGNORE: schema vocabulary` annotations (46 total markers)
+  with no report-byte change.
+- **Clone-provenance applicability edge wave (46 → 47 native tests; new
+  47th regression):** clone provenance is now enforced whenever clones are
+  declared or clonal endpoint/observation evidence is present, even with
+  `clonal_applicability: false`; unused declared clones cannot bypass
+  validation. Synthetic/derived/model or non-direct clones block D3 and D7
+  with the existing provenance codes/status; a false applicability flag with
+  clonal endpoint/observation evidence emits
+  `clonal_applicability_false_with_clone_evidence` and fails closed. The new
+  47th native regression method covers synthetic/derived/model clones with flag
+  false and required clone endpoints, unused declared synthetic clones, and
+  valid unused measured/direct clone declarations, preserving nonclonal D3
+  core/D7 requirements and valid nonclonal measured fixture behavior.
+- **Final release-candidate findings wave (47 → 49 native tests; 70 → 71 ledger
+  tests):** D7 independently mirrors D1/D2 primary requirements (target D1
+  visible-color role, D2 core density/eumelanin/pheomelanin, old/new for iris
+  or `old_new_claim_made`, lineage for `cell_delivery` or
+  `pluripotent_or_reprogramming_derived`, preserving full D3/D4/D5 mirroring),
+  with exact D1 color, D2 pheomelanin, skin old/new, and both lineage omission
+  regressions; a focused ledger regression shows a D7-only requirement blocks
+  as `blocked_insufficient` when native D7 is missing the D1 durability role.
+  Washout comparisons use exact `Decimal` end-to-end: exact integral completions
+  unrepresentable as float are preserved as JSON integers
+  (`9007199254740993 + 2.0 == 9007199254740995` accepted with an exact integer
+  scheduled time), while unrepresentable nonintegral completions emit
+  `washout_time_not_exactly_representable` (`9007199254740993 + 1.4` with first
+  schedule `9007199254740994.0` fails); ordinary `56 + 28 = 84` bytes remain
+  unchanged. Pins updated to native 131,033/`fc4fa2d0...`, request
+  2,265/`a7bcbcba...`, and composed ledger 212,608/`e1c97974...`.
+  Independent focused closure: **both findings closed, no material regression**.
+- **Final verification and release-gate state:** **49 native focused tests**,
+  **71 ledger tests**, and **876 full-suite tests** pass; `verify_hub.py`
+  passes **876 tests** and verifies **20 receipts / 13 modalities / 2 vectors /
+  web bundle ok**; focused Ruff and `git diff --check` are clean; explicit
+  8-file Wave20 secrets scan is clean; deterministic native/ledger replay and
+  no-clobber checks pass; all 11 prior artifact pins and 3 prior composed
+  hashes remain preserved; current native/request/ledger pins remain
+  131,033/`fc4fa2d0...`, 2,265/`a7bcbcba...`, and 212,608/`e1c97974...`.
+  Full-worktree scanner retains 24 unrelated pre-existing baseline hits (not
+  claimed clean globally). Independent focused closure is complete (**both
+  findings closed, no material regression**). Checkpoint publication
+  configuration: branch `wave/pigmentation-empirical-2026-12-17`, annotated tag
+  `checkpoint/wave20-pigmentation-empirical-review-fixes-2026-12-18`, external
+  manifest
+  `/workspace/checkpoint-manifest-base-editing-hub-wave20-pigmentation-empirical-review-fixes-2026-12-18.json`;
+  publication execution and remote verification follow this commit.

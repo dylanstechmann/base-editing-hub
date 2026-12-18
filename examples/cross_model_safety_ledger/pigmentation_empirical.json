@@ -1,0 +1,2144 @@
+{
+  "analysis_kind": "offline_deterministic_pigmentation_independent_unit_evidence_accounting",
+  "arms": [],
+  "assays": [],
+  "biological_and_clinical_claim_gates": {
+    "clinical_ready": {
+      "blocking_reasons": [
+        "Complete measured evidence permits at most scoped human review; it is not cosmetic efficacy, safety, durability, clinical readiness, or intervention authorization.",
+        "Measured, direct, source, comparator, schedule, calibration, and scope declarations are inventoried, not authenticated."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_tool"
+    },
+    "clonal_spatial_distribution_established": {
+      "blocking_reasons": [
+        "Complete measured evidence permits at most scoped human review; it is not cosmetic efficacy, safety, durability, clinical readiness, or intervention authorization.",
+        "Measured, direct, source, comparator, schedule, calibration, and scope declarations are inventoried, not authenticated."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_tool"
+    },
+    "genomic_chromatin_safety_established": {
+      "blocking_reasons": [
+        "Complete measured evidence permits at most scoped human review; it is not cosmetic efficacy, safety, durability, clinical readiness, or intervention authorization.",
+        "Measured, direct, source, comparator, schedule, calibration, and scope declarations are inventoried, not authenticated."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_tool"
+    },
+    "human_cosmetic_efficacy_established": {
+      "blocking_reasons": [
+        "Complete measured evidence permits at most scoped human review; it is not cosmetic efficacy, safety, durability, clinical readiness, or intervention authorization.",
+        "Measured, direct, source, comparator, schedule, calibration, and scope declarations are inventoried, not authenticated."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_tool"
+    },
+    "intervention_authorized": {
+      "blocking_reasons": [
+        "Complete measured evidence permits at most scoped human review; it is not cosmetic efficacy, safety, durability, clinical readiness, or intervention authorization.",
+        "Measured, direct, source, comparator, schedule, calibration, and scope declarations are inventoried, not authenticated."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_tool"
+    },
+    "melanocyte_melanin_state_established": {
+      "blocking_reasons": [
+        "Complete measured evidence permits at most scoped human review; it is not cosmetic efficacy, safety, durability, clinical readiness, or intervention authorization.",
+        "Measured, direct, source, comparator, schedule, calibration, and scope declarations are inventoried, not authenticated."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_tool"
+    },
+    "oncogenic_safety_established": {
+      "blocking_reasons": [
+        "Complete measured evidence permits at most scoped human review; it is not cosmetic efficacy, safety, durability, clinical readiness, or intervention authorization.",
+        "Measured, direct, source, comparator, schedule, calibration, and scope declarations are inventoried, not authenticated."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_tool"
+    },
+    "post_withdrawal_durability_established": {
+      "blocking_reasons": [
+        "Complete measured evidence permits at most scoped human review; it is not cosmetic efficacy, safety, durability, clinical readiness, or intervention authorization.",
+        "Measured, direct, source, comparator, schedule, calibration, and scope declarations are inventoried, not authenticated."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_tool"
+    },
+    "tissue_specific_function_established": {
+      "blocking_reasons": [
+        "Complete measured evidence permits at most scoped human review; it is not cosmetic efficacy, safety, durability, clinical readiness, or intervention authorization.",
+        "Measured, direct, source, comparator, schedule, calibration, and scope declarations are inventoried, not authenticated."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_tool"
+    },
+    "visible_color_change_established": {
+      "blocking_reasons": [
+        "Complete measured evidence permits at most scoped human review; it is not cosmetic efficacy, safety, durability, clinical readiness, or intervention authorization.",
+        "Measured, direct, source, comparator, schedule, calibration, and scope declarations are inventoried, not authenticated."
+      ],
+      "claim_supported": false,
+      "status": "not_established_by_this_tool"
+    }
+  },
+  "biological_validation_status": "not_established_by_this_tool",
+  "biology_metadata": {
+    "fixed_scope_matching_fields": [
+      "species_id",
+      "model_class",
+      "target_tissue_kind",
+      "target_site_id"
+    ],
+    "intervention_metadata": {
+      "cell_delivery": false,
+      "description": "SYNTHETIC no intervention is declared; all modality triggers are false.",
+      "dna_editing": false,
+      "epigenetic_or_transcriptional_editing": false,
+      "integrating_vector": false,
+      "pluripotent_or_reprogramming_derived": false,
+      "sequence_modifying_editor_used": false,
+      "systemic_exposure": false,
+      "uv_exposure": false,
+      "withdrawal": {
+        "applicable": false,
+        "description": "SYNTHETIC no withdrawal is declared.",
+        "last_administration_time": null,
+        "maintenance_after_withdrawal": false,
+        "withdrawal_start_time": null
+      }
+    },
+    "model_class": "animal",
+    "target_site_id": "SYNTHETIC-site-skin-patch",
+    "target_tissue_kind": "skin",
+    "unit_metadata_fields": [
+      "sex",
+      "genetic_background_id",
+      "age_cohort_class",
+      "baseline_pigmentation_class",
+      "site_id"
+    ]
+  },
+  "clones": [],
+  "compartments": [],
+  "cross_domain_consistency": {
+    "blocking_codes": [],
+    "blocking_reasons": [],
+    "core_comparator_arm_ids_by_domain": {
+      "pigmentation_evidence.clonal_spatial_distribution": [],
+      "pigmentation_evidence.genomic_chromatin_safety": [],
+      "pigmentation_evidence.melanocyte_and_melanin_state": [],
+      "pigmentation_evidence.post_withdrawal_durability": [],
+      "pigmentation_evidence.tissue_specific_function": [],
+      "pigmentation_evidence.visible_color_phenotype": []
+    },
+    "core_comparator_cohort_consistent": true,
+    "d6_comparator_arm_ids": [],
+    "d6_extra_comparator_arm_ids": [],
+    "d6_extra_comparator_hazard_only": true,
+    "d6_missing_core_comparator_arm_ids": [],
+    "d7_primary_final_selection": "mapped_primary_selected_arms_and_units_only",
+    "treated_arm_ids_by_domain": {
+      "pigmentation_evidence.clonal_spatial_distribution": [],
+      "pigmentation_evidence.genomic_chromatin_safety": [],
+      "pigmentation_evidence.melanocyte_and_melanin_state": [],
+      "pigmentation_evidence.oncogenic_outcomes": [],
+      "pigmentation_evidence.post_withdrawal_durability": [],
+      "pigmentation_evidence.tissue_specific_function": [],
+      "pigmentation_evidence.visible_color_phenotype": []
+    },
+    "treated_cohort_consistent": true
+  },
+  "dataset_id": "SYNTHETIC-pigmentation-evidence-demo-unverified",
+  "dataset_provenance": {
+    "record_kind": "synthetic",
+    "source_description": "SYNTHETIC TEST-ONLY empty pigmentation evidence fixture; no organism, tissue, color measurement, or clinical record exists.",
+    "source_locator": "SYNTHETIC://examples/pigmentation_empirical_demo.json; unverified software fixture only"
+  },
+  "domain_summaries": {
+    "pigmentation_evidence.clonal_spatial_distribution": {
+      "arm_accounting": [],
+      "clonal_applicability": false,
+      "clonal_applicability_rationale": "SYNTHETIC placeholder only; no clonal intervention or clone exists.",
+      "clone_partition_observations": [],
+      "clone_registry_provenance": [],
+      "cohort_stratification": {
+        "fixed_scope_fields": [
+          "species_id",
+          "model_class",
+          "target_tissue_kind",
+          "target_site_id"
+        ],
+        "gate_basis": "per_stratum_matched_measured_compartment_spatial_denominators",
+        "global_totals_are_descriptive_only": true,
+        "matched_fields": [
+          "sex",
+          "genetic_background_id",
+          "age_cohort_class",
+          "baseline_pigmentation_class",
+          "site_id"
+        ],
+        "strata": [],
+        "stratum_count": 0,
+        "unit_metadata_complete": true
+      },
+      "complete_combination_count": 0,
+      "declared_clone_ids": [],
+      "domain": "pigmentation_evidence.clonal_spatial_distribution",
+      "effective_role_ids": [
+        "direct_melanocyte_compartment_distribution",
+        "direct_pigment_compartment_distribution",
+        "direct_spatial_coverage"
+      ],
+      "endpoint_prespecified": false,
+      "endpoint_roles": {},
+      "follow_up_duration_time_units": null,
+      "gap_count": 0,
+      "gaps": [],
+      "gaps_truncated": false,
+      "global_totals_descriptive_only": true,
+      "implementation_status": "clonal_spatial_distribution_native_gate_implemented",
+      "independent_unit_count": 0,
+      "model_fitting_or_simulation_performed": false,
+      "observation_count": 0,
+      "occurrence_status_counts": {
+        "inferred_only": 0,
+        "insufficient": 0,
+        "measured_declared": 0,
+        "not_assessed": 0,
+        "synthetic_declared": 0,
+        "unevaluable": 0
+      },
+      "qc_record_count": 0,
+      "region_means_or_uniformity_claims_computed": false,
+      "required_assay_ids": [],
+      "required_combination_count": 0,
+      "required_compartment_ids": [],
+      "required_compartments": [],
+      "required_endpoint_ids": [],
+      "required_qc_components": [
+        "compartment_completeness",
+        "sampled_area_or_cells"
+      ],
+      "required_role_ids": [
+        "direct_melanocyte_compartment_distribution",
+        "direct_pigment_compartment_distribution",
+        "direct_spatial_coverage"
+      ],
+      "schedule": {
+        "description": "SYNTHETIC placeholder schedule/horizon only; no clonal or spatial assessment exists.",
+        "final_required_horizon": 1.0,
+        "prespecified": false,
+        "required_assessments": []
+      },
+      "simulator_output_used": false,
+      "spatial_region_observations": [],
+      "target_tissue_kind": "skin"
+    },
+    "pigmentation_evidence.genomic_chromatin_safety": {
+      "arm_accounting": [],
+      "cohort_stratification": {
+        "fixed_scope_fields": [
+          "species_id",
+          "model_class",
+          "target_tissue_kind",
+          "target_site_id"
+        ],
+        "gate_basis": "per_stratum_matched_measured_genomic_chromatin_denominators",
+        "global_totals_are_descriptive_only": true,
+        "matched_fields": [
+          "sex",
+          "genetic_background_id",
+          "age_cohort_class",
+          "baseline_pigmentation_class",
+          "site_id"
+        ],
+        "strata": [],
+        "stratum_count": 0,
+        "unit_metadata_complete": true
+      },
+      "complete_combination_count": 0,
+      "domain": "pigmentation_evidence.genomic_chromatin_safety",
+      "effective_role_ids": [
+        "direct_chromatin_accessibility",
+        "direct_copy_number_or_karyotype",
+        "direct_dna_damage",
+        "direct_heterochromatin_integrity",
+        "direct_mutation_burden"
+      ],
+      "endpoint_prespecified": false,
+      "endpoint_roles": {},
+      "follow_up_duration_time_units": null,
+      "gap_count": 0,
+      "gaps": [],
+      "gaps_truncated": false,
+      "genomic_safety_proof_claimed": false,
+      "global_totals_descriptive_only": true,
+      "implementation_status": "genomic_chromatin_safety_native_gate_implemented",
+      "independent_unit_count": 0,
+      "intervention_metadata": {
+        "cell_delivery": false,
+        "description": "SYNTHETIC no intervention is declared; all modality triggers are false.",
+        "dna_editing": false,
+        "epigenetic_or_transcriptional_editing": false,
+        "integrating_vector": false,
+        "pluripotent_or_reprogramming_derived": false,
+        "sequence_modifying_editor_used": false,
+        "systemic_exposure": false,
+        "uv_exposure": false,
+        "withdrawal": {
+          "applicable": false,
+          "description": "SYNTHETIC no withdrawal is declared.",
+          "last_administration_time": null,
+          "maintenance_after_withdrawal": false,
+          "withdrawal_start_time": null
+        }
+      },
+      "model_fitting_or_simulation_performed": false,
+      "observation_count": 0,
+      "observed_outcomes": [],
+      "occurrence_status_counts": {
+        "inferred_only": 0,
+        "insufficient": 0,
+        "measured_declared": 0,
+        "not_assessed": 0,
+        "synthetic_declared": 0,
+        "unevaluable": 0
+      },
+      "off_target_bounds": [],
+      "off_target_free_claim_supported": false,
+      "qc_record_count": 0,
+      "required_assay_ids": [],
+      "required_combination_count": 0,
+      "required_endpoint_ids": [],
+      "required_qc_components": [
+        "accessibility_quality",
+        "cell_composition",
+        "heterochromatin_repeat_control",
+        "same_batch_control"
+      ],
+      "required_role_ids": [
+        "direct_chromatin_accessibility",
+        "direct_copy_number_or_karyotype",
+        "direct_dna_damage",
+        "direct_heterochromatin_integrity",
+        "direct_mutation_burden"
+      ],
+      "schedule": {
+        "description": "SYNTHETIC placeholder schedule/horizon only; no genomic or chromatin assessment exists.",
+        "final_required_horizon": 1.0,
+        "prespecified": false,
+        "required_assessments": []
+      },
+      "triggered_role_ids": [],
+      "uv_exposure_details": {
+        "applicable": false,
+        "description": "SYNTHETIC no UV exposure is declared.",
+        "dose_schedule": null,
+        "duration_time_units": null,
+        "exposed_area": null,
+        "wavelength_resolved": false,
+        "wavelengths_nm": []
+      },
+      "uv_exposure_required": false
+    },
+    "pigmentation_evidence.melanocyte_and_melanin_state": {
+      "arm_accounting": [],
+      "cohort_stratification": {
+        "fixed_scope_fields": [
+          "species_id",
+          "model_class",
+          "target_tissue_kind",
+          "target_site_id"
+        ],
+        "gate_basis": "per_stratum_matched_measured_melanocyte_melanin_denominators",
+        "global_totals_are_descriptive_only": true,
+        "matched_fields": [
+          "sex",
+          "genetic_background_id",
+          "age_cohort_class",
+          "baseline_pigmentation_class",
+          "site_id"
+        ],
+        "strata": [],
+        "stratum_count": 0,
+        "unit_metadata_complete": true
+      },
+      "complete_combination_count": 0,
+      "domain": "pigmentation_evidence.melanocyte_and_melanin_state",
+      "effective_role_ids": [
+        "direct_eumelanin_content",
+        "direct_melanocyte_density_or_fraction",
+        "direct_pheomelanin_content"
+      ],
+      "endpoint_prespecified": false,
+      "endpoint_roles": {},
+      "follow_up_duration_time_units": null,
+      "gap_count": 0,
+      "gaps": [],
+      "gaps_truncated": false,
+      "global_totals_descriptive_only": true,
+      "implementation_status": "melanocyte_melanin_state_native_gate_implemented",
+      "independent_unit_count": 0,
+      "lineage_identity_retention_required": false,
+      "model_fitting_or_simulation_performed": false,
+      "native_values_preserved_without_normalization": true,
+      "observation_count": 0,
+      "observed_outcomes": [],
+      "occurrence_status_counts": {
+        "inferred_only": 0,
+        "insufficient": 0,
+        "measured_declared": 0,
+        "not_assessed": 0,
+        "synthetic_declared": 0,
+        "unevaluable": 0
+      },
+      "old_new_claim_made": false,
+      "old_new_fraction_required": false,
+      "old_new_total_melanin_substitution_allowed": false,
+      "qc_record_count": 0,
+      "required_assay_ids": [],
+      "required_combination_count": 0,
+      "required_compartment_ids": [],
+      "required_compartments": [],
+      "required_endpoint_ids": [],
+      "required_qc_components": [
+        "blank",
+        "cell_composition",
+        "observer_agreement",
+        "recovery",
+        "sampling",
+        "standard_curve"
+      ],
+      "required_role_ids": [
+        "direct_eumelanin_content",
+        "direct_melanocyte_density_or_fraction",
+        "direct_pheomelanin_content"
+      ],
+      "schedule": {
+        "description": "SYNTHETIC placeholder schedule/horizon only; no melanocyte or melanin assessment exists.",
+        "final_required_horizon": 1.0,
+        "prespecified": false,
+        "required_assessments": []
+      },
+      "separate_eumelanin_pheomelanin_required": true,
+      "target_tissue_kind": "skin"
+    },
+    "pigmentation_evidence.oncogenic_outcomes": {
+      "arm_accounting": [],
+      "cohort_stratification": {
+        "fixed_scope_fields": [
+          "species_id",
+          "model_class",
+          "target_tissue_kind",
+          "target_site_id"
+        ],
+        "gate_basis": "per_stratum_matched_measured_oncogenic_outcome_denominators",
+        "global_totals_are_descriptive_only": true,
+        "matched_fields": [
+          "sex",
+          "genetic_background_id",
+          "age_cohort_class",
+          "baseline_pigmentation_class",
+          "site_id"
+        ],
+        "strata": [],
+        "stratum_count": 0,
+        "unit_metadata_complete": true
+      },
+      "complete_combination_count": 0,
+      "design_branch": "animal_itt_pathology",
+      "domain": "pigmentation_evidence.oncogenic_outcomes",
+      "effective_role_ids": [
+        "direct_organ_histopathology"
+      ],
+      "endpoint_prespecified": false,
+      "endpoint_roles": {},
+      "exam_negativity_is_not_oncogenic_safety": true,
+      "exposure_duration_time_units": null,
+      "final_lesion_presence_counts": {},
+      "follow_up_duration_time_units": null,
+      "gap_count": 0,
+      "gaps": [],
+      "gaps_truncated": false,
+      "global_totals_descriptive_only": true,
+      "implementation_status": "oncogenic_outcomes_native_gate_implemented",
+      "independent_unit_count": 0,
+      "lesion_definitions": [],
+      "model_class": "animal",
+      "observation_count": 0,
+      "occurrence_status_counts": {
+        "inferred_only": 0,
+        "insufficient": 0,
+        "measured_declared": 0,
+        "not_assessed": 0,
+        "synthetic_declared": 0,
+        "unevaluable": 0
+      },
+      "oncogenic_safety_proof_claimed": false,
+      "qc_record_count": 0,
+      "required_assay_ids": [],
+      "required_combination_count": 0,
+      "required_endpoint_ids": [],
+      "required_lesion_kinds": [
+        "invasive_melanoma",
+        "melanocytic_atypia_or_dysplasia",
+        "melanocytic_hyperplasia",
+        "melanoma_in_situ",
+        "non_melanoma_skin_cancer",
+        "other_malignancy"
+      ],
+      "required_qc_components": [
+        "cause_adjudication_qc",
+        "histopathology_blinding_qc",
+        "necropsy_completeness_qc"
+      ],
+      "required_role_ids": [
+        "direct_organ_histopathology"
+      ],
+      "schedule": {
+        "description": "SYNTHETIC placeholder schedule/horizon only; no oncogenic surveillance exists.",
+        "final_required_horizon": 1.0,
+        "prespecified": false,
+        "required_assessments": []
+      },
+      "surveillance_details": {
+        "blinded_review": false,
+        "cause_adjudication_performed": false,
+        "description": "SYNTHETIC placeholder animal pathology grid; no organ or animal exists.",
+        "modality": "animal_necroscopy_pathology",
+        "organ_grid": [],
+        "target_tissue_pathology_included": false
+      },
+      "synthetic_complete_fixture_implies_real_safety": false,
+      "unit_disposition_rows": []
+    },
+    "pigmentation_evidence.post_withdrawal_durability": {
+      "attrition_accounting": {
+        "arms": [],
+        "units": []
+      },
+      "clone_lod_bounds_only": true,
+      "clone_partition_observations": [],
+      "clone_registry_provenance": [],
+      "cohort_stratification": {
+        "fixed_scope_fields": [
+          "species_id",
+          "model_class",
+          "target_tissue_kind",
+          "target_site_id"
+        ],
+        "gate_basis": "per_stratum_matched_measured_post_withdrawal_repetition_denominators",
+        "global_totals_are_descriptive_only": true,
+        "matched_fields": [
+          "sex",
+          "genetic_background_id",
+          "age_cohort_class",
+          "baseline_pigmentation_class",
+          "site_id"
+        ],
+        "strata": [],
+        "stratum_count": 0,
+        "unit_metadata_complete": true
+      },
+      "common_completer_rule": "identical_measured_completer_subsets_required_across_all_endpoints",
+      "complete_combination_count": 0,
+      "d5_selected_subgate_id": "pigmentation_evidence.tissue_specific_function.skin_barrier_photoprotection",
+      "domain": "pigmentation_evidence.post_withdrawal_durability",
+      "effective_role_ids": [
+        "direct_barrier_recovery_challenge",
+        "direct_chromatin_accessibility",
+        "direct_copy_number_or_karyotype",
+        "direct_dna_damage",
+        "direct_eumelanin_content",
+        "direct_heterochromatin_integrity",
+        "direct_melanocyte_compartment_distribution",
+        "direct_melanocyte_density_or_fraction",
+        "direct_mutation_burden",
+        "direct_pheomelanin_content",
+        "direct_pigment_compartment_distribution",
+        "direct_spatial_coverage",
+        "direct_tewl",
+        "direct_uv_erythema_response",
+        "direct_visible_color_skin"
+      ],
+      "endpoint_prespecified": false,
+      "endpoint_roles": {},
+      "final_required_horizon": 1.0,
+      "follow_up_duration_time_units": null,
+      "gap_count": 0,
+      "gaps": [],
+      "gaps_truncated": false,
+      "genomic_chromatin_persistence_required": true,
+      "global_totals_descriptive_only": true,
+      "implementation_status": "post_withdrawal_durability_native_gate_implemented",
+      "independent_unit_count": 0,
+      "matched_withdrawal_control_arm_ids": [],
+      "observation_count": 0,
+      "occurrence_status_counts": {
+        "inferred_only": 0,
+        "insufficient": 0,
+        "measured_declared": 0,
+        "not_assessed": 0,
+        "synthetic_declared": 0,
+        "unevaluable": 0
+      },
+      "outcome_definitions": {
+        "description": "SYNTHETIC placeholder outcome definitions; not prespecified.",
+        "loss_of_effect_definition": "SYNTHETIC placeholder loss-of-effect definition; no outcome exists.",
+        "nonresponse_definition": "SYNTHETIC placeholder nonresponse definition; no outcome exists.",
+        "prespecified": false,
+        "rebound_definition": "SYNTHETIC placeholder rebound definition; no outcome exists."
+      },
+      "peak_or_single_time_substitution_allowed": false,
+      "primary_endpoint_map": {},
+      "primary_persistence_horizon_time_units": 1.0,
+      "qc_record_count": 0,
+      "required_combination_count": 0,
+      "required_endpoint_ids": [],
+      "required_mapped_endpoint_pairs": [],
+      "required_qc_components_by_primary_domain": {
+        "pigmentation_evidence.clonal_spatial_distribution": [
+          "compartment_completeness",
+          "sampled_area_or_cells"
+        ],
+        "pigmentation_evidence.genomic_chromatin_safety": [
+          "accessibility_quality",
+          "cell_composition",
+          "heterochromatin_repeat_control",
+          "same_batch_control"
+        ],
+        "pigmentation_evidence.melanocyte_and_melanin_state": [
+          "blank",
+          "cell_composition",
+          "observer_agreement",
+          "recovery",
+          "sampling",
+          "standard_curve"
+        ],
+        "pigmentation_evidence.tissue_specific_function": [
+          "barrier_function_qc",
+          "blinded_assessment_qc",
+          "uv_challenge_qc"
+        ],
+        "pigmentation_evidence.visible_color_phenotype": [
+          "color_calibration"
+        ]
+      },
+      "required_role_ids": [
+        "direct_barrier_recovery_challenge",
+        "direct_chromatin_accessibility",
+        "direct_copy_number_or_karyotype",
+        "direct_dna_damage",
+        "direct_eumelanin_content",
+        "direct_heterochromatin_integrity",
+        "direct_melanocyte_compartment_distribution",
+        "direct_melanocyte_density_or_fraction",
+        "direct_mutation_burden",
+        "direct_pheomelanin_content",
+        "direct_pigment_compartment_distribution",
+        "direct_spatial_coverage",
+        "direct_tewl",
+        "direct_uv_erythema_response",
+        "direct_visible_color_skin"
+      ],
+      "schedule": {
+        "description": "SYNTHETIC placeholder post-withdrawal schedule; no durability assessment exists.",
+        "final_required_horizon": 1.0,
+        "prespecified": false,
+        "required_assessments": []
+      },
+      "scheduled_post_withdrawal_times": [],
+      "simulator_or_pool_persistence_used": false,
+      "stratum_accounting": [],
+      "survivor_subsets_by_arm_endpoint": {},
+      "survivor_subsets_by_arm_role": {},
+      "target_tissue_kind": "skin",
+      "visible_outcome_summary": {
+        "arm_counts": [],
+        "unit_outcomes": [],
+        "valid_outcomes_are_visible_not_blocking": true
+      },
+      "washout_completion_time_units": 1.0,
+      "washout_duration_time_units": null,
+      "withdrawal_control": {
+        "applicability_rationale": "SYNTHETIC placeholder rationale; no intervention or withdrawal control exists.",
+        "control_matches_intervention": false,
+        "description": "SYNTHETIC placeholder withdrawal control; no control exists.",
+        "off_active_treatment_during_durability": false,
+        "same_schedule_as_treated": false
+      },
+      "withdrawal_metadata": {
+        "applicable": false,
+        "description": "SYNTHETIC no withdrawal is declared.",
+        "last_administration_time": null,
+        "maintenance_after_withdrawal": false,
+        "withdrawal_start_time": null
+      }
+    },
+    "pigmentation_evidence.tissue_specific_function": {
+      "arm_accounting": [],
+      "cohort_stratification": {
+        "fixed_scope_fields": [
+          "species_id",
+          "model_class",
+          "target_tissue_kind",
+          "target_site_id"
+        ],
+        "gate_basis": "per_stratum_matched_measured_target_tissue_function_denominators",
+        "global_totals_are_descriptive_only": true,
+        "matched_fields": [
+          "sex",
+          "genetic_background_id",
+          "age_cohort_class",
+          "baseline_pigmentation_class",
+          "site_id"
+        ],
+        "strata": [],
+        "stratum_count": 0,
+        "unit_metadata_complete": true
+      },
+      "complete_combination_count": 0,
+      "cross_domain_offset_or_composite_score_computed": false,
+      "domain": "pigmentation_evidence.tissue_specific_function",
+      "effective_role_ids": [
+        "direct_barrier_recovery_challenge",
+        "direct_tewl",
+        "direct_uv_erythema_response"
+      ],
+      "endpoint_prespecified": false,
+      "endpoint_roles": {},
+      "follow_up_duration_time_units": null,
+      "gap_count": 0,
+      "gaps": [],
+      "gaps_truncated": false,
+      "global_totals_descriptive_only": true,
+      "implementation_status": "tissue_specific_function_native_gate_implemented",
+      "independent_unit_count": 0,
+      "model_fitting_or_simulation_performed": false,
+      "observation_count": 0,
+      "observed_outcomes": [],
+      "occurrence_status_counts": {
+        "inferred_only": 0,
+        "insufficient": 0,
+        "measured_declared": 0,
+        "not_assessed": 0,
+        "synthetic_declared": 0,
+        "unevaluable": 0
+      },
+      "proxy_function_or_marker_substitution_allowed": false,
+      "qc_record_count": 0,
+      "required_assay_ids": [],
+      "required_combination_count": 0,
+      "required_endpoint_ids": [],
+      "required_qc_components": [
+        "barrier_function_qc",
+        "blinded_assessment_qc",
+        "uv_challenge_qc"
+      ],
+      "schedule": {
+        "description": "SYNTHETIC placeholder schedule/horizon only; no tissue-function assessment exists.",
+        "final_required_horizon": 1.0,
+        "prespecified": false,
+        "required_assessments": []
+      },
+      "selected_role_ids": [
+        "direct_barrier_recovery_challenge",
+        "direct_tewl",
+        "direct_uv_erythema_response"
+      ],
+      "selected_subgate_id": "pigmentation_evidence.tissue_specific_function.skin_barrier_photoprotection",
+      "subgate_details": {
+        "barrier_challenge_protocol": "SYNTHETIC placeholder barrier challenge; no challenge exists.",
+        "barrier_methods": "tewl_and_barrier_recovery",
+        "blinded_assessment": false,
+        "device_description": "SYNTHETIC placeholder device; no device exists.",
+        "protocol_description": "SYNTHETIC placeholder function protocol; no function protocol exists.",
+        "tewl_conditions": "SYNTHETIC placeholder TEWL conditions; no device or measurement exists.",
+        "uv_challenge": {
+          "applicable": false,
+          "blinded_erythema_or_med_assessment": false,
+          "description": "SYNTHETIC no UV challenge is declared.",
+          "dose": null,
+          "exposed_area": null,
+          "schedule": null,
+          "uv_source": null,
+          "wavelength_resolved": false,
+          "wavelengths_nm": []
+        }
+      },
+      "subgates": {
+        "pigmentation_evidence.tissue_specific_function.hair_follicle_function": {
+          "applicable_to_target_tissue": false,
+          "blocking_codes": [],
+          "blocking_reasons": [
+            "pigmentation_evidence.tissue_specific_function.hair_follicle_function is not selected by declared target_tissue_kind skin; it is not applicable and cannot substitute for the active subgate."
+          ],
+          "evidence_status": "not_applicable_target_tissue",
+          "gate_passed_for_research_evidence": false,
+          "implementation_status": "not_applicable_target_tissue",
+          "subgate_id": "pigmentation_evidence.tissue_specific_function.hair_follicle_function",
+          "target_tissue_kind": "hair_follicle"
+        },
+        "pigmentation_evidence.tissue_specific_function.iris_visual_function": {
+          "applicable_to_target_tissue": false,
+          "blocking_codes": [],
+          "blocking_reasons": [
+            "pigmentation_evidence.tissue_specific_function.iris_visual_function is not selected by declared target_tissue_kind skin; it is not applicable and cannot substitute for the active subgate."
+          ],
+          "evidence_status": "not_applicable_target_tissue",
+          "gate_passed_for_research_evidence": false,
+          "implementation_status": "not_applicable_target_tissue",
+          "subgate_id": "pigmentation_evidence.tissue_specific_function.iris_visual_function",
+          "target_tissue_kind": "iris_eye"
+        },
+        "pigmentation_evidence.tissue_specific_function.skin_barrier_photoprotection": {
+          "applicable_to_target_tissue": true,
+          "blocking_codes": [
+            "d5_blinded_assessment_not_declared",
+            "d5_uv_blinded_assessment_not_declared",
+            "d5_uv_challenge_not_applicable",
+            "d5_uv_dose_missing",
+            "d5_uv_exposed_area_missing",
+            "d5_uv_not_wavelength_resolved",
+            "d5_uv_schedule_missing",
+            "d5_uv_source_missing",
+            "d5_uv_wavelengths_missing",
+            "empty_required_schedule",
+            "endpoint_not_prespecified",
+            "missing_baseline_required_assessment",
+            "missing_final_required_assessment_at_horizon",
+            "missing_follow_up_duration",
+            "missing_matched_negative_comparator",
+            "missing_required_domain_role",
+            "missing_required_endpoints",
+            "missing_structured_arms",
+            "no_required_assay_linked_observations",
+            "non_measured_domain_provenance",
+            "not_assessed",
+            "schedule_not_prespecified"
+          ],
+          "blocking_reasons": [
+            "pigmentation_evidence.tissue_specific_function has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+            "pigmentation_evidence.tissue_specific_function is not_assessed; missing evidence is not complete.",
+            "pigmentation_evidence.tissue_specific_function requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+            "pigmentation_evidence.tissue_specific_function requires a stratum-matched negative comparator arm; an active comparator, positive hazard/reference, or unmatched arm cannot substitute.",
+            "pigmentation_evidence.tissue_specific_function requires at least one direct endpoint with role direct_barrier_recovery_challenge; the role is missing or substituted.",
+            "pigmentation_evidence.tissue_specific_function requires at least one direct endpoint with role direct_tewl; the role is missing or substituted.",
+            "pigmentation_evidence.tissue_specific_function requires at least one direct endpoint with role direct_uv_erythema_response; the role is missing or substituted.",
+            "pigmentation_evidence.tissue_specific_function has no required native tissue-function endpoint identities.",
+            "pigmentation_evidence.tissue_specific_function endpoint identity is not prespecified.",
+            "pigmentation_evidence.tissue_specific_function skin subgate requires blinded assessment.",
+            "pigmentation_evidence.tissue_specific_function skin subgate requires an applicable UV challenge.",
+            "pigmentation_evidence.tissue_specific_function skin subgate requires a wavelength-resolved UV challenge.",
+            "pigmentation_evidence.tissue_specific_function skin subgate requires declared UV wavelengths.",
+            "pigmentation_evidence.tissue_specific_function skin subgate requires a declared UV source.",
+            "pigmentation_evidence.tissue_specific_function skin subgate requires a declared UV dose.",
+            "pigmentation_evidence.tissue_specific_function skin subgate requires a declared UV schedule.",
+            "pigmentation_evidence.tissue_specific_function skin subgate requires a declared exposed area.",
+            "pigmentation_evidence.tissue_specific_function skin subgate requires blinded erythema/MED assessment.",
+            "pigmentation_evidence.tissue_specific_function requires a positive declared final follow-up duration.",
+            "pigmentation_evidence.tissue_specific_function assessment schedule is not prespecified.",
+            "pigmentation_evidence.tissue_specific_function has no prespecified required baseline/final assessments.",
+            "pigmentation_evidence.tissue_specific_function schedule lacks a baseline_measurement assessment at time zero.",
+            "pigmentation_evidence.tissue_specific_function schedule lacks a final_measurement assessment at the declared final required horizon.",
+            "pigmentation_evidence.tissue_specific_function has no observations linked to its required endpoints and assays."
+          ],
+          "evidence_status": "not_assessed",
+          "gate_passed_for_research_evidence": false,
+          "implementation_status": "native_subgate_gate_implemented",
+          "subgate_id": "pigmentation_evidence.tissue_specific_function.skin_barrier_photoprotection",
+          "target_tissue_kind": "skin"
+        }
+      },
+      "target_selected_subgate_id": "pigmentation_evidence.tissue_specific_function.skin_barrier_photoprotection",
+      "target_tissue_kind": "skin",
+      "unselected_subgate_ids": [
+        "pigmentation_evidence.tissue_specific_function.hair_follicle_function",
+        "pigmentation_evidence.tissue_specific_function.iris_visual_function"
+      ]
+    },
+    "pigmentation_evidence.visible_color_phenotype": {
+      "arm_accounting": [],
+      "cohort_stratification": {
+        "fixed_scope_fields": [
+          "species_id",
+          "model_class",
+          "target_tissue_kind",
+          "target_site_id"
+        ],
+        "gate_basis": "per_stratum_matched_measured_visible_color_baseline_final_denominators",
+        "global_totals_are_descriptive_only": true,
+        "matched_fields": [
+          "sex",
+          "genetic_background_id",
+          "age_cohort_class",
+          "baseline_pigmentation_class",
+          "site_id"
+        ],
+        "strata": [],
+        "stratum_count": 0,
+        "unit_metadata_complete": true
+      },
+      "color_claim": {
+        "claim_kind": "none",
+        "claim_made": false,
+        "description": "SYNTHETIC no directional or target-color claim is declared.",
+        "direction": "none",
+        "primary_color_channels": [],
+        "research_relevance_threshold": null,
+        "target_color_values": null
+      },
+      "complete_combination_count": 0,
+      "cross_assay_values_normalized_or_compared": false,
+      "domain": "pigmentation_evidence.visible_color_phenotype",
+      "endpoint_prespecified": false,
+      "endpoint_roles": {},
+      "expected_direct_visible_color_role": "direct_visible_color_skin",
+      "follow_up_duration_time_units": null,
+      "gap_count": 0,
+      "gaps": [],
+      "gaps_truncated": false,
+      "global_totals_descriptive_only": true,
+      "implementation_status": "visible_color_phenotype_native_gate_implemented",
+      "independent_unit_count": 0,
+      "model_fitting_or_simulation_performed": false,
+      "native_vectors_not_collapsed_to_scalar": true,
+      "observation_count": 0,
+      "observed_outcomes": [],
+      "occurrence_status_counts": {
+        "inferred_only": 0,
+        "insufficient": 0,
+        "measured_declared": 0,
+        "not_assessed": 0,
+        "synthetic_declared": 0,
+        "unevaluable": 0
+      },
+      "qc_record_count": 0,
+      "required_assay_ids": [],
+      "required_combination_count": 0,
+      "required_endpoint_ids": [],
+      "same_site_same_method_required": true,
+      "schedule": {
+        "description": "SYNTHETIC placeholder schedule/horizon only; no visible-color assessment exists.",
+        "final_required_horizon": 1.0,
+        "prespecified": false,
+        "required_assessments": []
+      },
+      "target_site_id": "SYNTHETIC-site-skin-patch",
+      "target_tissue_kind": "skin"
+    }
+  },
+  "endpoints": [],
+  "evidence_gates": {
+    "pigmentation_evidence.clonal_spatial_distribution": {
+      "blocking_codes": [
+        "empty_required_schedule",
+        "endpoint_not_prespecified",
+        "missing_baseline_required_assessment",
+        "missing_final_required_assessment_at_horizon",
+        "missing_follow_up_duration",
+        "missing_matched_negative_comparator",
+        "missing_required_d3_compartment",
+        "missing_required_domain_role",
+        "missing_required_endpoints",
+        "missing_structured_arms",
+        "no_required_assay_linked_observations",
+        "non_measured_domain_provenance",
+        "not_assessed",
+        "schedule_not_prespecified"
+      ],
+      "blocking_reasons": [
+        "pigmentation_evidence.clonal_spatial_distribution has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+        "pigmentation_evidence.clonal_spatial_distribution is not_assessed; missing evidence is not complete.",
+        "pigmentation_evidence.clonal_spatial_distribution requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+        "pigmentation_evidence.clonal_spatial_distribution requires a stratum-matched negative comparator arm; an active comparator, positive hazard/reference, or unmatched arm cannot substitute.",
+        "pigmentation_evidence.clonal_spatial_distribution requires at least one direct endpoint with role direct_melanocyte_compartment_distribution; the role is missing or substituted.",
+        "pigmentation_evidence.clonal_spatial_distribution requires at least one direct endpoint with role direct_pigment_compartment_distribution; the role is missing or substituted.",
+        "pigmentation_evidence.clonal_spatial_distribution requires at least one direct endpoint with role direct_spatial_coverage; the role is missing or substituted.",
+        "pigmentation_evidence.clonal_spatial_distribution has no required native clonal/spatial endpoint identities.",
+        "pigmentation_evidence.clonal_spatial_distribution endpoint identity is not prespecified.",
+        "pigmentation_evidence.clonal_spatial_distribution skin evidence requires a declared epidermal basal or epidermal melanocyte compartment.",
+        "pigmentation_evidence.clonal_spatial_distribution requires a positive declared final follow-up duration.",
+        "pigmentation_evidence.clonal_spatial_distribution assessment schedule is not prespecified.",
+        "pigmentation_evidence.clonal_spatial_distribution has no prespecified required baseline/final assessments.",
+        "pigmentation_evidence.clonal_spatial_distribution schedule lacks a baseline_measurement assessment at time zero.",
+        "pigmentation_evidence.clonal_spatial_distribution schedule lacks a final_measurement assessment at the declared final required horizon.",
+        "pigmentation_evidence.clonal_spatial_distribution has no observations linked to its required endpoints and assays."
+      ],
+      "domain": "pigmentation_evidence.clonal_spatial_distribution",
+      "evidence_status": "not_assessed",
+      "gate_id": "pigmentation_evidence.clonal_spatial_distribution",
+      "gate_passed_for_research_evidence": false
+    },
+    "pigmentation_evidence.genomic_chromatin_safety": {
+      "blocking_codes": [
+        "empty_required_schedule",
+        "endpoint_not_prespecified",
+        "missing_baseline_required_assessment",
+        "missing_final_required_assessment_at_horizon",
+        "missing_follow_up_duration",
+        "missing_matched_negative_comparator",
+        "missing_required_domain_role",
+        "missing_required_endpoints",
+        "missing_structured_arms",
+        "no_required_assay_linked_observations",
+        "non_measured_domain_provenance",
+        "not_assessed",
+        "schedule_not_prespecified"
+      ],
+      "blocking_reasons": [
+        "pigmentation_evidence.genomic_chromatin_safety has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+        "pigmentation_evidence.genomic_chromatin_safety is not_assessed; missing evidence is not complete.",
+        "pigmentation_evidence.genomic_chromatin_safety requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+        "pigmentation_evidence.genomic_chromatin_safety requires a stratum-matched negative comparator arm; an active comparator, positive hazard/reference, or unmatched arm cannot substitute.",
+        "pigmentation_evidence.genomic_chromatin_safety requires at least one direct endpoint with role direct_chromatin_accessibility; the role is missing or substituted.",
+        "pigmentation_evidence.genomic_chromatin_safety requires at least one direct endpoint with role direct_copy_number_or_karyotype; the role is missing or substituted.",
+        "pigmentation_evidence.genomic_chromatin_safety requires at least one direct endpoint with role direct_dna_damage; the role is missing or substituted.",
+        "pigmentation_evidence.genomic_chromatin_safety requires at least one direct endpoint with role direct_heterochromatin_integrity; the role is missing or substituted.",
+        "pigmentation_evidence.genomic_chromatin_safety requires at least one direct endpoint with role direct_mutation_burden; the role is missing or substituted.",
+        "pigmentation_evidence.genomic_chromatin_safety has no required native genomic/chromatin endpoint identities.",
+        "pigmentation_evidence.genomic_chromatin_safety endpoint identity is not prespecified.",
+        "pigmentation_evidence.genomic_chromatin_safety requires a positive declared final follow-up duration.",
+        "pigmentation_evidence.genomic_chromatin_safety assessment schedule is not prespecified.",
+        "pigmentation_evidence.genomic_chromatin_safety has no prespecified required baseline/final assessments.",
+        "pigmentation_evidence.genomic_chromatin_safety schedule lacks a baseline_measurement assessment at time zero.",
+        "pigmentation_evidence.genomic_chromatin_safety schedule lacks a final_measurement assessment at the declared final required horizon.",
+        "pigmentation_evidence.genomic_chromatin_safety has no observations linked to its required endpoints and assays."
+      ],
+      "domain": "pigmentation_evidence.genomic_chromatin_safety",
+      "evidence_status": "not_assessed",
+      "gate_id": "pigmentation_evidence.genomic_chromatin_safety",
+      "gate_passed_for_research_evidence": false
+    },
+    "pigmentation_evidence.melanocyte_and_melanin_state": {
+      "blocking_codes": [
+        "empty_required_schedule",
+        "endpoint_not_prespecified",
+        "missing_baseline_required_assessment",
+        "missing_final_required_assessment_at_horizon",
+        "missing_follow_up_duration",
+        "missing_matched_negative_comparator",
+        "missing_required_d2_compartment",
+        "missing_required_domain_role",
+        "missing_required_endpoints",
+        "missing_structured_arms",
+        "no_required_assay_linked_observations",
+        "non_measured_domain_provenance",
+        "not_assessed",
+        "schedule_not_prespecified"
+      ],
+      "blocking_reasons": [
+        "pigmentation_evidence.melanocyte_and_melanin_state has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+        "pigmentation_evidence.melanocyte_and_melanin_state is not_assessed; missing evidence is not complete.",
+        "pigmentation_evidence.melanocyte_and_melanin_state requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+        "pigmentation_evidence.melanocyte_and_melanin_state requires a stratum-matched negative comparator arm; an active comparator, positive hazard/reference, or unmatched arm cannot substitute.",
+        "pigmentation_evidence.melanocyte_and_melanin_state requires at least one direct endpoint with role direct_eumelanin_content; the role is missing or substituted.",
+        "pigmentation_evidence.melanocyte_and_melanin_state requires at least one direct endpoint with role direct_melanocyte_density_or_fraction; the role is missing or substituted.",
+        "pigmentation_evidence.melanocyte_and_melanin_state requires at least one direct endpoint with role direct_pheomelanin_content; the role is missing or substituted.",
+        "pigmentation_evidence.melanocyte_and_melanin_state has no required native melanocyte/melanin endpoint identities.",
+        "pigmentation_evidence.melanocyte_and_melanin_state endpoint identity is not prespecified.",
+        "pigmentation_evidence.melanocyte_and_melanin_state skin evidence requires a declared epidermal_melanocyte_compartment compartment.",
+        "pigmentation_evidence.melanocyte_and_melanin_state requires a positive declared final follow-up duration.",
+        "pigmentation_evidence.melanocyte_and_melanin_state assessment schedule is not prespecified.",
+        "pigmentation_evidence.melanocyte_and_melanin_state has no prespecified required baseline/final assessments.",
+        "pigmentation_evidence.melanocyte_and_melanin_state schedule lacks a baseline_measurement assessment at time zero.",
+        "pigmentation_evidence.melanocyte_and_melanin_state schedule lacks a final_measurement assessment at the declared final required horizon.",
+        "pigmentation_evidence.melanocyte_and_melanin_state has no observations linked to its required endpoints and assays."
+      ],
+      "domain": "pigmentation_evidence.melanocyte_and_melanin_state",
+      "evidence_status": "not_assessed",
+      "gate_id": "pigmentation_evidence.melanocyte_and_melanin_state",
+      "gate_passed_for_research_evidence": false
+    },
+    "pigmentation_evidence.oncogenic_outcomes": {
+      "blocking_codes": [
+        "cause_adjudication_not_declared",
+        "empty_required_schedule",
+        "endpoint_not_prespecified",
+        "incomplete_organ_grid",
+        "missing_baseline_required_assessment",
+        "missing_exposure_duration",
+        "missing_final_required_assessment_at_horizon",
+        "missing_follow_up_duration",
+        "missing_matched_negative_comparator",
+        "missing_matched_non_dosed_control",
+        "missing_required_domain_role",
+        "missing_required_endpoints",
+        "missing_required_lesion_definition",
+        "missing_structured_arms",
+        "missing_target_specific_pathology",
+        "no_required_assay_linked_observations",
+        "non_measured_domain_provenance",
+        "not_assessed",
+        "schedule_not_prespecified",
+        "target_tissue_pathology_missing",
+        "unblinded_histopathology_review"
+      ],
+      "blocking_reasons": [
+        "pigmentation_evidence.oncogenic_outcomes has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+        "pigmentation_evidence.oncogenic_outcomes is not_assessed; missing evidence is not complete.",
+        "pigmentation_evidence.oncogenic_outcomes requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+        "pigmentation_evidence.oncogenic_outcomes requires a stratum-matched negative comparator arm; an active comparator, positive hazard/reference, or unmatched arm cannot substitute.",
+        "pigmentation_evidence.oncogenic_outcomes requires at least one direct endpoint with role direct_organ_histopathology; the role is missing or substituted.",
+        "pigmentation_evidence.oncogenic_outcomes has no required native oncogenic endpoint identities.",
+        "pigmentation_evidence.oncogenic_outcomes endpoint identity is not prespecified.",
+        "pigmentation_evidence.oncogenic_outcomes requires a positive declared final follow-up duration.",
+        "pigmentation_evidence.oncogenic_outcomes assessment schedule is not prespecified.",
+        "pigmentation_evidence.oncogenic_outcomes has no prespecified required baseline/final assessments.",
+        "pigmentation_evidence.oncogenic_outcomes schedule lacks a baseline_measurement assessment at time zero.",
+        "pigmentation_evidence.oncogenic_outcomes schedule lacks a final_measurement assessment at the declared final required horizon.",
+        "pigmentation_evidence.oncogenic_outcomes requires a positive declared exposure_duration_time_units.",
+        "pigmentation_evidence.oncogenic_outcomes requires core_required lesion definitions for invasive_melanoma, melanocytic_atypia_or_dysplasia, melanocytic_hyperplasia, melanoma_in_situ, non_melanoma_skin_cancer, other_malignancy; missing core-required kinds: invasive_melanoma, melanocytic_atypia_or_dysplasia, melanocytic_hyperplasia, melanoma_in_situ, non_melanoma_skin_cancer, other_malignancy.",
+        "pigmentation_evidence.oncogenic_outcomes animal evidence requires the complete 9-organ histopathology grid; missing organs: brain, eye_uvea, gut, hematopoietic, kidney, liver, lung, pancreas, skin.",
+        "pigmentation_evidence.oncogenic_outcomes animal pathology requires blinded review.",
+        "pigmentation_evidence.oncogenic_outcomes animal evidence requires direct cause adjudication for early deaths.",
+        "pigmentation_evidence.oncogenic_outcomes animal pathology grid must include target tissue.",
+        "pigmentation_evidence.oncogenic_outcomes animal pathology grid must include target-specific organ skin for skin.",
+        "pigmentation_evidence.oncogenic_outcomes requires a stratum-matched non-dosed negative comparator arm; dosed active or hazard comparators cannot substitute.",
+        "pigmentation_evidence.oncogenic_outcomes has no observations linked to its required endpoints and assays."
+      ],
+      "domain": "pigmentation_evidence.oncogenic_outcomes",
+      "evidence_status": "not_assessed",
+      "gate_id": "pigmentation_evidence.oncogenic_outcomes",
+      "gate_passed_for_research_evidence": false
+    },
+    "pigmentation_evidence.post_withdrawal_durability": {
+      "blocking_codes": [
+        "d7_final_horizon_not_max_scheduled",
+        "empty_required_schedule",
+        "endpoint_not_prespecified",
+        "fewer_than_two_post_withdrawal_times",
+        "last_administration_missing",
+        "missing_d1_visible_color_durability_role",
+        "missing_d2_melanocyte_melanin_durability_role",
+        "missing_d3_clonal_spatial_durability_role",
+        "missing_d4_genomic_chromatin_durability_role",
+        "missing_d5_tissue_function_durability_role",
+        "missing_follow_up_duration",
+        "missing_matched_negative_comparator",
+        "missing_matched_withdrawal_control",
+        "missing_required_domain_role",
+        "missing_required_endpoints",
+        "missing_structured_arms",
+        "missing_washout_duration",
+        "no_required_assay_linked_observations",
+        "non_measured_domain_provenance",
+        "not_assessed",
+        "outcome_definitions_not_prespecified",
+        "schedule_not_prespecified",
+        "withdrawal_control_does_not_match_intervention",
+        "withdrawal_control_not_off_active_treatment",
+        "withdrawal_control_schedule_mismatch",
+        "withdrawal_not_applicable",
+        "withdrawal_start_missing"
+      ],
+      "blocking_reasons": [
+        "pigmentation_evidence.post_withdrawal_durability has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+        "pigmentation_evidence.post_withdrawal_durability is not_assessed; missing evidence is not complete.",
+        "pigmentation_evidence.post_withdrawal_durability requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+        "pigmentation_evidence.post_withdrawal_durability requires a stratum-matched negative comparator arm; an active comparator, positive hazard/reference, or unmatched arm cannot substitute.",
+        "pigmentation_evidence.post_withdrawal_durability requires intervention_metadata.withdrawal.applicable true.",
+        "pigmentation_evidence.post_withdrawal_durability requires intervention_metadata.withdrawal.withdrawal_start_time.",
+        "pigmentation_evidence.post_withdrawal_durability requires intervention_metadata.withdrawal.last_administration_time.",
+        "pigmentation_evidence.post_withdrawal_durability requires a stratum-matched negative withdrawal/mock-withdrawal/vehicle-withdrawal/sham-withdrawal control; an active comparator or hazard reference cannot substitute.",
+        "pigmentation_evidence.post_withdrawal_durability matched withdrawal control must also be off active treatment during durability.",
+        "pigmentation_evidence.post_withdrawal_durability matched withdrawal control must use the same post-withdrawal schedule as treated arms.",
+        "pigmentation_evidence.post_withdrawal_durability matched withdrawal control must explicitly match the declared intervention modality with an applicability rationale.",
+        "pigmentation_evidence.post_withdrawal_durability requires at least one direct endpoint with role direct_barrier_recovery_challenge; the role is missing or substituted.",
+        "pigmentation_evidence.post_withdrawal_durability requires at least one direct endpoint with role direct_chromatin_accessibility; the role is missing or substituted.",
+        "pigmentation_evidence.post_withdrawal_durability requires at least one direct endpoint with role direct_copy_number_or_karyotype; the role is missing or substituted.",
+        "pigmentation_evidence.post_withdrawal_durability requires at least one direct endpoint with role direct_dna_damage; the role is missing or substituted.",
+        "pigmentation_evidence.post_withdrawal_durability requires at least one direct endpoint with role direct_eumelanin_content; the role is missing or substituted.",
+        "pigmentation_evidence.post_withdrawal_durability requires at least one direct endpoint with role direct_heterochromatin_integrity; the role is missing or substituted.",
+        "pigmentation_evidence.post_withdrawal_durability requires at least one direct endpoint with role direct_melanocyte_compartment_distribution; the role is missing or substituted.",
+        "pigmentation_evidence.post_withdrawal_durability requires at least one direct endpoint with role direct_melanocyte_density_or_fraction; the role is missing or substituted.",
+        "pigmentation_evidence.post_withdrawal_durability requires at least one direct endpoint with role direct_mutation_burden; the role is missing or substituted.",
+        "pigmentation_evidence.post_withdrawal_durability requires at least one direct endpoint with role direct_pheomelanin_content; the role is missing or substituted.",
+        "pigmentation_evidence.post_withdrawal_durability requires at least one direct endpoint with role direct_pigment_compartment_distribution; the role is missing or substituted.",
+        "pigmentation_evidence.post_withdrawal_durability requires at least one direct endpoint with role direct_spatial_coverage; the role is missing or substituted.",
+        "pigmentation_evidence.post_withdrawal_durability requires at least one direct endpoint with role direct_tewl; the role is missing or substituted.",
+        "pigmentation_evidence.post_withdrawal_durability requires at least one direct endpoint with role direct_uv_erythema_response; the role is missing or substituted.",
+        "pigmentation_evidence.post_withdrawal_durability requires at least one direct endpoint with role direct_visible_color_skin; the role is missing or substituted.",
+        "pigmentation_evidence.post_withdrawal_durability has no required native durability endpoint identities.",
+        "pigmentation_evidence.post_withdrawal_durability endpoint identity is not prespecified.",
+        "pigmentation_evidence.post_withdrawal_durability lacks a required post-withdrawal endpoint for pigmentation_evidence.tissue_specific_function role direct_barrier_recovery_challenge.",
+        "pigmentation_evidence.post_withdrawal_durability lacks a required post-withdrawal endpoint for pigmentation_evidence.genomic_chromatin_safety role direct_chromatin_accessibility.",
+        "pigmentation_evidence.post_withdrawal_durability lacks a required post-withdrawal endpoint for pigmentation_evidence.genomic_chromatin_safety role direct_copy_number_or_karyotype.",
+        "pigmentation_evidence.post_withdrawal_durability lacks a required post-withdrawal endpoint for pigmentation_evidence.genomic_chromatin_safety role direct_dna_damage.",
+        "pigmentation_evidence.post_withdrawal_durability lacks a required post-withdrawal endpoint for pigmentation_evidence.melanocyte_and_melanin_state role direct_eumelanin_content.",
+        "pigmentation_evidence.post_withdrawal_durability lacks a required post-withdrawal endpoint for pigmentation_evidence.genomic_chromatin_safety role direct_heterochromatin_integrity.",
+        "pigmentation_evidence.post_withdrawal_durability lacks a required post-withdrawal endpoint for pigmentation_evidence.clonal_spatial_distribution role direct_melanocyte_compartment_distribution.",
+        "pigmentation_evidence.post_withdrawal_durability lacks a required post-withdrawal endpoint for pigmentation_evidence.melanocyte_and_melanin_state role direct_melanocyte_density_or_fraction.",
+        "pigmentation_evidence.post_withdrawal_durability lacks a required post-withdrawal endpoint for pigmentation_evidence.genomic_chromatin_safety role direct_mutation_burden.",
+        "pigmentation_evidence.post_withdrawal_durability lacks a required post-withdrawal endpoint for pigmentation_evidence.melanocyte_and_melanin_state role direct_pheomelanin_content.",
+        "pigmentation_evidence.post_withdrawal_durability lacks a required post-withdrawal endpoint for pigmentation_evidence.clonal_spatial_distribution role direct_pigment_compartment_distribution.",
+        "pigmentation_evidence.post_withdrawal_durability lacks a required post-withdrawal endpoint for pigmentation_evidence.clonal_spatial_distribution role direct_spatial_coverage.",
+        "pigmentation_evidence.post_withdrawal_durability lacks a required post-withdrawal endpoint for pigmentation_evidence.tissue_specific_function role direct_tewl.",
+        "pigmentation_evidence.post_withdrawal_durability lacks a required post-withdrawal endpoint for pigmentation_evidence.tissue_specific_function role direct_uv_erythema_response.",
+        "pigmentation_evidence.post_withdrawal_durability lacks a required post-withdrawal endpoint for pigmentation_evidence.visible_color_phenotype role direct_visible_color_skin.",
+        "pigmentation_evidence.post_withdrawal_durability requires a positive declared follow-up horizon.",
+        "pigmentation_evidence.post_withdrawal_durability post-withdrawal schedule is not prespecified.",
+        "pigmentation_evidence.post_withdrawal_durability has no prespecified post-withdrawal assessments.",
+        "pigmentation_evidence.post_withdrawal_durability requires at least two distinct post-withdrawal assessment times; a single final time cannot stand for durability.",
+        "pigmentation_evidence.post_withdrawal_durability durability final horizon 1.0 must equal the maximum scheduled post-withdrawal time none.",
+        "pigmentation_evidence.post_withdrawal_durability requires a declared positive washout_duration_time_units.",
+        "pigmentation_evidence.post_withdrawal_durability requires prespecified nonresponse, rebound, and loss-of-effect definitions.",
+        "pigmentation_evidence.post_withdrawal_durability has no observations linked to its required endpoints and assays."
+      ],
+      "domain": "pigmentation_evidence.post_withdrawal_durability",
+      "evidence_status": "not_assessed",
+      "gate_id": "pigmentation_evidence.post_withdrawal_durability",
+      "gate_passed_for_research_evidence": false
+    },
+    "pigmentation_evidence.tissue_specific_function": {
+      "blocking_codes": [
+        "d5_blinded_assessment_not_declared",
+        "d5_uv_blinded_assessment_not_declared",
+        "d5_uv_challenge_not_applicable",
+        "d5_uv_dose_missing",
+        "d5_uv_exposed_area_missing",
+        "d5_uv_not_wavelength_resolved",
+        "d5_uv_schedule_missing",
+        "d5_uv_source_missing",
+        "d5_uv_wavelengths_missing",
+        "empty_required_schedule",
+        "endpoint_not_prespecified",
+        "missing_baseline_required_assessment",
+        "missing_final_required_assessment_at_horizon",
+        "missing_follow_up_duration",
+        "missing_matched_negative_comparator",
+        "missing_required_domain_role",
+        "missing_required_endpoints",
+        "missing_structured_arms",
+        "no_required_assay_linked_observations",
+        "non_measured_domain_provenance",
+        "not_assessed",
+        "schedule_not_prespecified"
+      ],
+      "blocking_reasons": [
+        "pigmentation_evidence.tissue_specific_function has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+        "pigmentation_evidence.tissue_specific_function is not_assessed; missing evidence is not complete.",
+        "pigmentation_evidence.tissue_specific_function requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+        "pigmentation_evidence.tissue_specific_function requires a stratum-matched negative comparator arm; an active comparator, positive hazard/reference, or unmatched arm cannot substitute.",
+        "pigmentation_evidence.tissue_specific_function requires at least one direct endpoint with role direct_barrier_recovery_challenge; the role is missing or substituted.",
+        "pigmentation_evidence.tissue_specific_function requires at least one direct endpoint with role direct_tewl; the role is missing or substituted.",
+        "pigmentation_evidence.tissue_specific_function requires at least one direct endpoint with role direct_uv_erythema_response; the role is missing or substituted.",
+        "pigmentation_evidence.tissue_specific_function has no required native tissue-function endpoint identities.",
+        "pigmentation_evidence.tissue_specific_function endpoint identity is not prespecified.",
+        "pigmentation_evidence.tissue_specific_function skin subgate requires blinded assessment.",
+        "pigmentation_evidence.tissue_specific_function skin subgate requires an applicable UV challenge.",
+        "pigmentation_evidence.tissue_specific_function skin subgate requires a wavelength-resolved UV challenge.",
+        "pigmentation_evidence.tissue_specific_function skin subgate requires declared UV wavelengths.",
+        "pigmentation_evidence.tissue_specific_function skin subgate requires a declared UV source.",
+        "pigmentation_evidence.tissue_specific_function skin subgate requires a declared UV dose.",
+        "pigmentation_evidence.tissue_specific_function skin subgate requires a declared UV schedule.",
+        "pigmentation_evidence.tissue_specific_function skin subgate requires a declared exposed area.",
+        "pigmentation_evidence.tissue_specific_function skin subgate requires blinded erythema/MED assessment.",
+        "pigmentation_evidence.tissue_specific_function requires a positive declared final follow-up duration.",
+        "pigmentation_evidence.tissue_specific_function assessment schedule is not prespecified.",
+        "pigmentation_evidence.tissue_specific_function has no prespecified required baseline/final assessments.",
+        "pigmentation_evidence.tissue_specific_function schedule lacks a baseline_measurement assessment at time zero.",
+        "pigmentation_evidence.tissue_specific_function schedule lacks a final_measurement assessment at the declared final required horizon.",
+        "pigmentation_evidence.tissue_specific_function has no observations linked to its required endpoints and assays."
+      ],
+      "domain": "pigmentation_evidence.tissue_specific_function",
+      "evidence_status": "not_assessed",
+      "gate_id": "pigmentation_evidence.tissue_specific_function",
+      "gate_passed_for_research_evidence": false
+    },
+    "pigmentation_evidence.visible_color_phenotype": {
+      "blocking_codes": [
+        "empty_required_schedule",
+        "endpoint_not_prespecified",
+        "missing_baseline_required_assessment",
+        "missing_final_required_assessment_at_horizon",
+        "missing_follow_up_duration",
+        "missing_matched_negative_comparator",
+        "missing_required_endpoints",
+        "missing_structured_arms",
+        "no_required_assay_linked_observations",
+        "non_measured_domain_provenance",
+        "not_assessed",
+        "schedule_not_prespecified"
+      ],
+      "blocking_reasons": [
+        "pigmentation_evidence.visible_color_phenotype has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+        "pigmentation_evidence.visible_color_phenotype is not_assessed; missing evidence is not complete.",
+        "pigmentation_evidence.visible_color_phenotype requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+        "pigmentation_evidence.visible_color_phenotype requires a stratum-matched negative comparator arm; an active comparator, positive hazard/reference, or unmatched arm cannot substitute.",
+        "pigmentation_evidence.visible_color_phenotype has no required native visible-color endpoint identities.",
+        "pigmentation_evidence.visible_color_phenotype endpoint identity is not prespecified.",
+        "pigmentation_evidence.visible_color_phenotype requires a positive declared final follow-up duration.",
+        "pigmentation_evidence.visible_color_phenotype color assessment schedule is not prespecified.",
+        "pigmentation_evidence.visible_color_phenotype has no prespecified required baseline/final color assessments.",
+        "pigmentation_evidence.visible_color_phenotype schedule lacks a baseline_visible_color assessment at time zero.",
+        "pigmentation_evidence.visible_color_phenotype schedule lacks a final_visible_color assessment at the declared final required horizon.",
+        "pigmentation_evidence.visible_color_phenotype has no observations linked to its required endpoints and calibrated color assays."
+      ],
+      "domain": "pigmentation_evidence.visible_color_phenotype",
+      "evidence_status": "not_assessed",
+      "gate_id": "pigmentation_evidence.visible_color_phenotype",
+      "gate_passed_for_research_evidence": false
+    }
+  },
+  "evidence_ledger": {
+    "clonal_spatial_distribution": {
+      "clonal_applicability": false,
+      "clonal_applicability_rationale": "SYNTHETIC placeholder only; no clonal intervention or clone exists.",
+      "comparator_arm_ids": [],
+      "design": {
+        "description": "SYNTHETIC declaration only; no allocated independent units or clones.",
+        "mode": "parallel_independent"
+      },
+      "endpoint_prespecified": false,
+      "follow_up_duration_time_units": null,
+      "limitations": "SYNTHETIC declaration only; empty evidence remains unknown for the clonal/spatial domain.",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC clonal/spatial domain metadata; no compartment or clone record exists.",
+        "source_locator": "SYNTHETIC://pigmentation-evidence/clonal-spatial-not-measured"
+      },
+      "required_endpoint_ids": [],
+      "schedule": {
+        "description": "SYNTHETIC placeholder schedule/horizon only; no clonal or spatial assessment exists.",
+        "final_required_horizon": 1.0,
+        "prespecified": false,
+        "required_assessments": []
+      },
+      "status": "not_assessed",
+      "treated_arm_ids": []
+    },
+    "genomic_chromatin_safety": {
+      "comparator_arm_ids": [],
+      "design": {
+        "description": "SYNTHETIC declaration only; no allocated independent units.",
+        "mode": "parallel_independent"
+      },
+      "endpoint_prespecified": false,
+      "follow_up_duration_time_units": null,
+      "limitations": "SYNTHETIC declaration only; empty evidence remains unknown for the genomic/chromatin domain.",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC genomic/chromatin domain metadata; no DNA, chromatin, or QC record exists.",
+        "source_locator": "SYNTHETIC://pigmentation-evidence/genomic-chromatin-not-measured"
+      },
+      "required_endpoint_ids": [],
+      "schedule": {
+        "description": "SYNTHETIC placeholder schedule/horizon only; no genomic or chromatin assessment exists.",
+        "final_required_horizon": 1.0,
+        "prespecified": false,
+        "required_assessments": []
+      },
+      "status": "not_assessed",
+      "treated_arm_ids": [],
+      "uv_exposure_details": {
+        "applicable": false,
+        "description": "SYNTHETIC no UV exposure is declared.",
+        "dose_schedule": null,
+        "duration_time_units": null,
+        "exposed_area": null,
+        "wavelength_resolved": false,
+        "wavelengths_nm": []
+      }
+    },
+    "melanocyte_and_melanin_state": {
+      "comparator_arm_ids": [],
+      "design": {
+        "description": "SYNTHETIC declaration only; no allocated independent units.",
+        "mode": "parallel_independent"
+      },
+      "endpoint_prespecified": false,
+      "follow_up_duration_time_units": null,
+      "limitations": "SYNTHETIC declaration only; empty evidence remains unknown for the melanocyte/melanin domain.",
+      "old_new_claim_made": false,
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC melanocyte/melanin domain metadata; no melanocyte or melanin chemistry record exists.",
+        "source_locator": "SYNTHETIC://pigmentation-evidence/melanin-not-measured"
+      },
+      "required_endpoint_ids": [],
+      "schedule": {
+        "description": "SYNTHETIC placeholder schedule/horizon only; no melanocyte or melanin assessment exists.",
+        "final_required_horizon": 1.0,
+        "prespecified": false,
+        "required_assessments": []
+      },
+      "status": "not_assessed",
+      "treated_arm_ids": []
+    },
+    "oncogenic_outcomes": {
+      "arm_accounting": [],
+      "comparator_arm_ids": [],
+      "design": {
+        "description": "SYNTHETIC declaration only; no allocated independent units.",
+        "mode": "parallel_independent"
+      },
+      "endpoint_prespecified": false,
+      "exposure_duration_time_units": null,
+      "follow_up_duration_time_units": null,
+      "lesion_definitions": [],
+      "limitations": "SYNTHETIC declaration only; empty evidence remains unknown for the oncogenic-outcomes domain.",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC oncogenic-outcome domain metadata; no surveillance, histopathology, or lesion record exists.",
+        "source_locator": "SYNTHETIC://pigmentation-evidence/oncogenic-not-measured"
+      },
+      "required_endpoint_ids": [],
+      "schedule": {
+        "description": "SYNTHETIC placeholder schedule/horizon only; no oncogenic surveillance exists.",
+        "final_required_horizon": 1.0,
+        "prespecified": false,
+        "required_assessments": []
+      },
+      "status": "not_assessed",
+      "surveillance_details": {
+        "blinded_review": false,
+        "cause_adjudication_performed": false,
+        "description": "SYNTHETIC placeholder animal pathology grid; no organ or animal exists.",
+        "modality": "animal_necroscopy_pathology",
+        "organ_grid": [],
+        "target_tissue_pathology_included": false
+      },
+      "treated_arm_ids": [],
+      "units": []
+    },
+    "post_withdrawal_durability": {
+      "attrition_accounting": {
+        "arms": [],
+        "units": []
+      },
+      "comparator_arm_ids": [],
+      "design": {
+        "description": "SYNTHETIC declaration only; no allocated independent units.",
+        "mode": "parallel_independent"
+      },
+      "endpoint_prespecified": false,
+      "follow_up_duration_time_units": null,
+      "genomic_chromatin_persistence_claim_made": false,
+      "limitations": "SYNTHETIC declaration only; empty evidence remains unknown for the post-withdrawal durability domain.",
+      "outcome_definitions": {
+        "description": "SYNTHETIC placeholder outcome definitions; not prespecified.",
+        "loss_of_effect_definition": "SYNTHETIC placeholder loss-of-effect definition; no outcome exists.",
+        "nonresponse_definition": "SYNTHETIC placeholder nonresponse definition; no outcome exists.",
+        "prespecified": false,
+        "rebound_definition": "SYNTHETIC placeholder rebound definition; no outcome exists."
+      },
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC post-withdrawal durability metadata; no withdrawal or post-withdrawal record exists.",
+        "source_locator": "SYNTHETIC://pigmentation-evidence/durability-not-measured"
+      },
+      "required_endpoint_ids": [],
+      "schedule": {
+        "description": "SYNTHETIC placeholder post-withdrawal schedule; no durability assessment exists.",
+        "final_required_horizon": 1.0,
+        "prespecified": false,
+        "required_assessments": []
+      },
+      "status": "not_assessed",
+      "treated_arm_ids": [],
+      "washout_duration_time_units": null,
+      "withdrawal_control": {
+        "applicability_rationale": "SYNTHETIC placeholder rationale; no intervention or withdrawal control exists.",
+        "control_matches_intervention": false,
+        "description": "SYNTHETIC placeholder withdrawal control; no control exists.",
+        "off_active_treatment_during_durability": false,
+        "same_schedule_as_treated": false
+      }
+    },
+    "tissue_specific_function": {
+      "comparator_arm_ids": [],
+      "design": {
+        "description": "SYNTHETIC declaration only; no allocated independent units.",
+        "mode": "parallel_independent"
+      },
+      "endpoint_prespecified": false,
+      "follow_up_duration_time_units": null,
+      "limitations": "SYNTHETIC declaration only; empty evidence remains unknown for the tissue-function domain.",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC tissue-function domain metadata; no barrier, follicle, or visual function record exists.",
+        "source_locator": "SYNTHETIC://pigmentation-evidence/tissue-function-not-measured"
+      },
+      "required_endpoint_ids": [],
+      "schedule": {
+        "description": "SYNTHETIC placeholder schedule/horizon only; no tissue-function assessment exists.",
+        "final_required_horizon": 1.0,
+        "prespecified": false,
+        "required_assessments": []
+      },
+      "status": "not_assessed",
+      "subgate_details": {
+        "barrier_challenge_protocol": "SYNTHETIC placeholder barrier challenge; no challenge exists.",
+        "barrier_methods": "tewl_and_barrier_recovery",
+        "blinded_assessment": false,
+        "device_description": "SYNTHETIC placeholder device; no device exists.",
+        "protocol_description": "SYNTHETIC placeholder function protocol; no function protocol exists.",
+        "tewl_conditions": "SYNTHETIC placeholder TEWL conditions; no device or measurement exists.",
+        "uv_challenge": {
+          "applicable": false,
+          "blinded_erythema_or_med_assessment": false,
+          "description": "SYNTHETIC no UV challenge is declared.",
+          "dose": null,
+          "exposed_area": null,
+          "schedule": null,
+          "uv_source": null,
+          "wavelength_resolved": false,
+          "wavelengths_nm": []
+        }
+      },
+      "treated_arm_ids": []
+    },
+    "visible_color_phenotype": {
+      "color_claim": {
+        "claim_kind": "none",
+        "claim_made": false,
+        "description": "SYNTHETIC no directional or target-color claim is declared.",
+        "direction": "none",
+        "primary_color_channels": [],
+        "research_relevance_threshold": null,
+        "target_color_values": null
+      },
+      "comparator_arm_ids": [],
+      "design": {
+        "description": "SYNTHETIC declaration only; no allocated independent units.",
+        "mode": "parallel_independent"
+      },
+      "endpoint_prespecified": false,
+      "follow_up_duration_time_units": null,
+      "limitations": "SYNTHETIC status text cannot create measured visible-color evidence.",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC visible-color domain metadata; no tissue, treatment, calibrated assay, or color vector exists.",
+        "source_locator": "SYNTHETIC://pigmentation-evidence/visible-color-not-measured"
+      },
+      "required_endpoint_ids": [],
+      "schedule": {
+        "description": "SYNTHETIC placeholder schedule/horizon only; no visible-color assessment exists.",
+        "final_required_horizon": 1.0,
+        "prespecified": false,
+        "required_assessments": []
+      },
+      "status": "not_assessed",
+      "treated_arm_ids": []
+    }
+  },
+  "independent_unit_assessments": [],
+  "independent_units": [],
+  "inference_boundaries": {
+    "calibration_fit_rerun": false,
+    "clinical_effect_or_efficacy_inferred": false,
+    "clone_lod_used_as_prevalence_absence_or_spatial_extent": false,
+    "composite_safety_or_readiness_score_computed": false,
+    "cross_assay_values_normalized_or_compared": false,
+    "cross_species_tissue_or_site_pooling_performed": false,
+    "declared_source_provenance_authenticated": false,
+    "models_fit": false,
+    "off_target_absence_claimed_as_off_target_free": false,
+    "population_effects_inferred": false,
+    "proxy_or_molecular_endpoint_roles_accepted_for_native_gates": false,
+    "region_means_used_for_spatial_uniformity": false,
+    "simulation_models_rerun": false,
+    "simulator_pool_persistence_used_for_durability": false,
+    "simulators_or_calibrators_invoked": false,
+    "single_scalar_color_collapse_performed": false,
+    "threshold_crossing_is_clinical_efficacy": false,
+    "timepoints_replicates_or_assessments_are_independent_units": false
+  },
+  "input_summary": {
+    "arm_count": 0,
+    "assay_count": 0,
+    "clone_count": 0,
+    "compartment_count": 0,
+    "endpoint_count": 0,
+    "independent_unit_count": 0,
+    "intervention_metadata": {
+      "cell_delivery": false,
+      "description": "SYNTHETIC no intervention is declared; all modality triggers are false.",
+      "dna_editing": false,
+      "epigenetic_or_transcriptional_editing": false,
+      "integrating_vector": false,
+      "pluripotent_or_reprogramming_derived": false,
+      "sequence_modifying_editor_used": false,
+      "systemic_exposure": false,
+      "uv_exposure": false,
+      "withdrawal": {
+        "applicable": false,
+        "description": "SYNTHETIC no withdrawal is declared.",
+        "last_administration_time": null,
+        "maintenance_after_withdrawal": false,
+        "withdrawal_start_time": null
+      }
+    },
+    "observation_count": 0,
+    "population_effects_estimated": false,
+    "qc_record_count": 0,
+    "site_count": 1,
+    "target_site_id": "SYNTHETIC-site-skin-patch",
+    "target_tissue_kind": "skin",
+    "technical_observations_are_independent_units": false
+  },
+  "intended_use": "cosmetic_pigmentation",
+  "intervention_metadata": {
+    "cell_delivery": false,
+    "description": "SYNTHETIC no intervention is declared; all modality triggers are false.",
+    "dna_editing": false,
+    "epigenetic_or_transcriptional_editing": false,
+    "integrating_vector": false,
+    "pluripotent_or_reprogramming_derived": false,
+    "sequence_modifying_editor_used": false,
+    "systemic_exposure": false,
+    "uv_exposure": false,
+    "withdrawal": {
+      "applicable": false,
+      "description": "SYNTHETIC no withdrawal is declared.",
+      "last_administration_time": null,
+      "maintenance_after_withdrawal": false,
+      "withdrawal_start_time": null
+    }
+  },
+  "limitations": "ENTIRE DATASET IS SYNTHETIC, TEST-ONLY, DECLARED, AND UNVERIFIED. Empty registries, synthetic placeholders, and null evidence remain unknown; all seven native pigmentation gates hold only fail-closed empty evidence. No color change, melanin change, durability, oncogenic safety, cosmetic efficacy, or clinical claim is supported.",
+  "method_limitations": [
+    "Deterministic standard-library evidence intake and accounting only; no statistical estimator, biological model, simulator, or calibrator is run.",
+    "All seven native pigmentation domains are implemented as declared direct-evidence gates; tissue-specific, oncogenic, and post-withdrawal durability findings remain unverified evidence completeness, not safety, efficacy, or clinical claims.",
+    "Independent-unit identities, direct measured provenance, source locators, comparators, schedules, calibration, and scope declarations remain unverified.",
+    "Only calibrated multi-channel visible color at the declared target tissue and site is evaluated; melanin index, erythema index, uncalibrated photographs, single-scalar luminance, visual shade grades, chromophore maps, and other proxy roles cannot satisfy a visible-color domain.",
+    "Native color vectors and units are preserved per endpoint; only within-endpoint per-channel baseline-to-final arithmetic may appear, with no cross-assay normalization, unit conversion, pooled arm effect, or parameter transfer.",
+    "Missing, null, unknown, unevaluable, synthetic, derived, and model records fail closed and are never converted to zero or measured evidence.",
+    "Visible-color completeness requires direct measured occurrences and at least two measured-provenance independent units per treated and matched negative-comparator arm in every matched cohort stratum; repeated assessments never increase n.",
+    "Research completeness enables at most scoped human review and establishes no visible-color benefit, melanin change, durability, oncogenic safety, cosmetic efficacy, clinical claim, or intervention authorization."
+  ],
+  "model_class": "animal",
+  "nonclaims": [
+    {
+      "blocking_reasons": [
+        "Measured, direct, source, comparator, schedule, calibration, and scope declarations are inventoried, not authenticated."
+      ],
+      "claim_supported": false,
+      "code": "direct_measured_provenance_unverified",
+      "status": "not_established_by_this_tool"
+    },
+    {
+      "blocking_reasons": [
+        "Genomic/chromatin measurements cannot substitute for direct oncogenic lesion outcomes."
+      ],
+      "claim_supported": false,
+      "code": "genomic_chromatin_not_oncogenic_outcome",
+      "status": "not_established_by_this_tool"
+    },
+    {
+      "blocking_reasons": [
+        "Human and animal evidence are separate species/model-scoped reports, and a human claim requires human evidence."
+      ],
+      "claim_supported": false,
+      "code": "human_animal_not_transferable",
+      "status": "not_established_by_this_tool"
+    },
+    {
+      "blocking_reasons": [
+        "Only independent biological units contribute n; timepoints, technical repeats, sections, images, and multiple lesions never increase n."
+      ],
+      "claim_supported": false,
+      "code": "independent_units_are_only_n",
+      "status": "not_established_by_this_tool"
+    },
+    {
+      "blocking_reasons": [
+        "Direct eumelanin/pheomelanin content and melanocyte counts cannot stand in for calibrated visible color."
+      ],
+      "claim_supported": false,
+      "code": "melanin_content_not_visible_color",
+      "status": "not_established_by_this_tool"
+    },
+    {
+      "blocking_reasons": [
+        "No composite score, cross-tissue/site/species pooling, or aggregate readiness estimate is computed."
+      ],
+      "claim_supported": false,
+      "code": "no_composite_score_or_cross_scope_pooling",
+      "status": "not_established_by_this_tool"
+    },
+    {
+      "blocking_reasons": [
+        "Complete measured evidence permits at most scoped human review; it is not cosmetic efficacy, safety, durability, clinical readiness, or intervention authorization."
+      ],
+      "claim_supported": false,
+      "code": "pigmentation_evidence_completeness_not_cosmetic_efficacy_or_clinical_readiness",
+      "status": "not_established_by_this_tool"
+    },
+    {
+      "blocking_reasons": [
+        "Post-withdrawal evidence requires direct repeat measurements, not normalized simulator pool persistence."
+      ],
+      "claim_supported": false,
+      "code": "post_withdrawal_assessment_not_pool_persistence",
+      "status": "not_established_by_this_tool"
+    },
+    {
+      "blocking_reasons": [
+        "Melanin index, erythema index, visual shade grading, uncalibrated photographs, single-scalar luminance, and proxy endpoints cannot satisfy the visible-color phenotype gate."
+      ],
+      "claim_supported": false,
+      "code": "single_scalar_or_proxy_not_visible_color",
+      "status": "not_established_by_this_tool"
+    },
+    {
+      "blocking_reasons": [
+        "Skin, hair-follicle, and iris/eye evidence are separate tissue-scoped reports and cannot be combined or substituted."
+      ],
+      "claim_supported": false,
+      "code": "skin_hair_iris_not_transferable",
+      "status": "not_established_by_this_tool"
+    },
+    {
+      "blocking_reasons": [
+        "Calibrated multi-channel visible color is a phenotype measurement and cannot substitute for direct melanocyte/melanin state; melanin content cannot substitute for visible color."
+      ],
+      "claim_supported": false,
+      "code": "visible_color_not_melanin_content",
+      "status": "not_established_by_this_tool"
+    }
+  ],
+  "observation_assessments": [],
+  "observations": [],
+  "qc_assessments": [],
+  "qc_records": [],
+  "readiness": {
+    "clinical_ready": false,
+    "clonal_spatial_distribution_established": false,
+    "genomic_chromatin_safety_established": false,
+    "human_cosmetic_efficacy_established": false,
+    "intervention_authorized": false,
+    "melanocyte_melanin_state_established": false,
+    "oncogenic_safety_established": false,
+    "post_withdrawal_durability_established": false,
+    "tissue_specific_function_established": false,
+    "visible_color_change_established": false
+  },
+  "research_completeness": {
+    "all_seven_native_domains_measured_complete": false,
+    "blocking_domains": [
+      "pigmentation_evidence.visible_color_phenotype",
+      "pigmentation_evidence.melanocyte_and_melanin_state",
+      "pigmentation_evidence.clonal_spatial_distribution",
+      "pigmentation_evidence.genomic_chromatin_safety",
+      "pigmentation_evidence.tissue_specific_function",
+      "pigmentation_evidence.oncogenic_outcomes",
+      "pigmentation_evidence.post_withdrawal_durability"
+    ],
+    "blocking_gate_ids": [
+      "pigmentation_evidence.visible_color_phenotype",
+      "pigmentation_evidence.melanocyte_and_melanin_state",
+      "pigmentation_evidence.clonal_spatial_distribution",
+      "pigmentation_evidence.genomic_chromatin_safety",
+      "pigmentation_evidence.tissue_specific_function",
+      "pigmentation_evidence.oncogenic_outcomes",
+      "pigmentation_evidence.post_withdrawal_durability"
+    ],
+    "blocking_reasons": [
+      "pigmentation_evidence.visible_color_phenotype: pigmentation_evidence.visible_color_phenotype has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+      "pigmentation_evidence.visible_color_phenotype: pigmentation_evidence.visible_color_phenotype is not_assessed; missing evidence is not complete.",
+      "pigmentation_evidence.visible_color_phenotype: pigmentation_evidence.visible_color_phenotype requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+      "pigmentation_evidence.visible_color_phenotype: pigmentation_evidence.visible_color_phenotype requires a stratum-matched negative comparator arm; an active comparator, positive hazard/reference, or unmatched arm cannot substitute.",
+      "pigmentation_evidence.visible_color_phenotype: pigmentation_evidence.visible_color_phenotype has no required native visible-color endpoint identities.",
+      "pigmentation_evidence.visible_color_phenotype: pigmentation_evidence.visible_color_phenotype endpoint identity is not prespecified.",
+      "pigmentation_evidence.visible_color_phenotype: pigmentation_evidence.visible_color_phenotype requires a positive declared final follow-up duration.",
+      "pigmentation_evidence.visible_color_phenotype: pigmentation_evidence.visible_color_phenotype color assessment schedule is not prespecified.",
+      "pigmentation_evidence.visible_color_phenotype: pigmentation_evidence.visible_color_phenotype has no prespecified required baseline/final color assessments.",
+      "pigmentation_evidence.visible_color_phenotype: pigmentation_evidence.visible_color_phenotype schedule lacks a baseline_visible_color assessment at time zero.",
+      "pigmentation_evidence.visible_color_phenotype: pigmentation_evidence.visible_color_phenotype schedule lacks a final_visible_color assessment at the declared final required horizon.",
+      "pigmentation_evidence.visible_color_phenotype: pigmentation_evidence.visible_color_phenotype has no observations linked to its required endpoints and calibrated color assays.",
+      "pigmentation_evidence.melanocyte_and_melanin_state: pigmentation_evidence.melanocyte_and_melanin_state has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+      "pigmentation_evidence.melanocyte_and_melanin_state: pigmentation_evidence.melanocyte_and_melanin_state is not_assessed; missing evidence is not complete.",
+      "pigmentation_evidence.melanocyte_and_melanin_state: pigmentation_evidence.melanocyte_and_melanin_state requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+      "pigmentation_evidence.melanocyte_and_melanin_state: pigmentation_evidence.melanocyte_and_melanin_state requires a stratum-matched negative comparator arm; an active comparator, positive hazard/reference, or unmatched arm cannot substitute.",
+      "pigmentation_evidence.melanocyte_and_melanin_state: pigmentation_evidence.melanocyte_and_melanin_state requires at least one direct endpoint with role direct_eumelanin_content; the role is missing or substituted.",
+      "pigmentation_evidence.melanocyte_and_melanin_state: pigmentation_evidence.melanocyte_and_melanin_state requires at least one direct endpoint with role direct_melanocyte_density_or_fraction; the role is missing or substituted.",
+      "pigmentation_evidence.melanocyte_and_melanin_state: pigmentation_evidence.melanocyte_and_melanin_state requires at least one direct endpoint with role direct_pheomelanin_content; the role is missing or substituted.",
+      "pigmentation_evidence.melanocyte_and_melanin_state: pigmentation_evidence.melanocyte_and_melanin_state has no required native melanocyte/melanin endpoint identities.",
+      "pigmentation_evidence.melanocyte_and_melanin_state: pigmentation_evidence.melanocyte_and_melanin_state endpoint identity is not prespecified.",
+      "pigmentation_evidence.melanocyte_and_melanin_state: pigmentation_evidence.melanocyte_and_melanin_state skin evidence requires a declared epidermal_melanocyte_compartment compartment.",
+      "pigmentation_evidence.melanocyte_and_melanin_state: pigmentation_evidence.melanocyte_and_melanin_state requires a positive declared final follow-up duration.",
+      "pigmentation_evidence.melanocyte_and_melanin_state: pigmentation_evidence.melanocyte_and_melanin_state assessment schedule is not prespecified.",
+      "pigmentation_evidence.melanocyte_and_melanin_state: pigmentation_evidence.melanocyte_and_melanin_state has no prespecified required baseline/final assessments.",
+      "pigmentation_evidence.melanocyte_and_melanin_state: pigmentation_evidence.melanocyte_and_melanin_state schedule lacks a baseline_measurement assessment at time zero.",
+      "pigmentation_evidence.melanocyte_and_melanin_state: pigmentation_evidence.melanocyte_and_melanin_state schedule lacks a final_measurement assessment at the declared final required horizon.",
+      "pigmentation_evidence.melanocyte_and_melanin_state: pigmentation_evidence.melanocyte_and_melanin_state has no observations linked to its required endpoints and assays.",
+      "pigmentation_evidence.clonal_spatial_distribution: pigmentation_evidence.clonal_spatial_distribution has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+      "pigmentation_evidence.clonal_spatial_distribution: pigmentation_evidence.clonal_spatial_distribution is not_assessed; missing evidence is not complete.",
+      "pigmentation_evidence.clonal_spatial_distribution: pigmentation_evidence.clonal_spatial_distribution requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+      "pigmentation_evidence.clonal_spatial_distribution: pigmentation_evidence.clonal_spatial_distribution requires a stratum-matched negative comparator arm; an active comparator, positive hazard/reference, or unmatched arm cannot substitute.",
+      "pigmentation_evidence.clonal_spatial_distribution: pigmentation_evidence.clonal_spatial_distribution requires at least one direct endpoint with role direct_melanocyte_compartment_distribution; the role is missing or substituted.",
+      "pigmentation_evidence.clonal_spatial_distribution: pigmentation_evidence.clonal_spatial_distribution requires at least one direct endpoint with role direct_pigment_compartment_distribution; the role is missing or substituted.",
+      "pigmentation_evidence.clonal_spatial_distribution: pigmentation_evidence.clonal_spatial_distribution requires at least one direct endpoint with role direct_spatial_coverage; the role is missing or substituted.",
+      "pigmentation_evidence.clonal_spatial_distribution: pigmentation_evidence.clonal_spatial_distribution has no required native clonal/spatial endpoint identities.",
+      "pigmentation_evidence.clonal_spatial_distribution: pigmentation_evidence.clonal_spatial_distribution endpoint identity is not prespecified.",
+      "pigmentation_evidence.clonal_spatial_distribution: pigmentation_evidence.clonal_spatial_distribution skin evidence requires a declared epidermal basal or epidermal melanocyte compartment.",
+      "pigmentation_evidence.clonal_spatial_distribution: pigmentation_evidence.clonal_spatial_distribution requires a positive declared final follow-up duration.",
+      "pigmentation_evidence.clonal_spatial_distribution: pigmentation_evidence.clonal_spatial_distribution assessment schedule is not prespecified.",
+      "pigmentation_evidence.clonal_spatial_distribution: pigmentation_evidence.clonal_spatial_distribution has no prespecified required baseline/final assessments.",
+      "pigmentation_evidence.clonal_spatial_distribution: pigmentation_evidence.clonal_spatial_distribution schedule lacks a baseline_measurement assessment at time zero.",
+      "pigmentation_evidence.clonal_spatial_distribution: pigmentation_evidence.clonal_spatial_distribution schedule lacks a final_measurement assessment at the declared final required horizon.",
+      "pigmentation_evidence.clonal_spatial_distribution: pigmentation_evidence.clonal_spatial_distribution has no observations linked to its required endpoints and assays.",
+      "pigmentation_evidence.genomic_chromatin_safety: pigmentation_evidence.genomic_chromatin_safety has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+      "pigmentation_evidence.genomic_chromatin_safety: pigmentation_evidence.genomic_chromatin_safety is not_assessed; missing evidence is not complete.",
+      "pigmentation_evidence.genomic_chromatin_safety: pigmentation_evidence.genomic_chromatin_safety requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+      "pigmentation_evidence.genomic_chromatin_safety: pigmentation_evidence.genomic_chromatin_safety requires a stratum-matched negative comparator arm; an active comparator, positive hazard/reference, or unmatched arm cannot substitute.",
+      "pigmentation_evidence.genomic_chromatin_safety: pigmentation_evidence.genomic_chromatin_safety requires at least one direct endpoint with role direct_chromatin_accessibility; the role is missing or substituted.",
+      "pigmentation_evidence.genomic_chromatin_safety: pigmentation_evidence.genomic_chromatin_safety requires at least one direct endpoint with role direct_copy_number_or_karyotype; the role is missing or substituted.",
+      "pigmentation_evidence.genomic_chromatin_safety: pigmentation_evidence.genomic_chromatin_safety requires at least one direct endpoint with role direct_dna_damage; the role is missing or substituted.",
+      "pigmentation_evidence.genomic_chromatin_safety: pigmentation_evidence.genomic_chromatin_safety requires at least one direct endpoint with role direct_heterochromatin_integrity; the role is missing or substituted.",
+      "pigmentation_evidence.genomic_chromatin_safety: pigmentation_evidence.genomic_chromatin_safety requires at least one direct endpoint with role direct_mutation_burden; the role is missing or substituted.",
+      "pigmentation_evidence.genomic_chromatin_safety: pigmentation_evidence.genomic_chromatin_safety has no required native genomic/chromatin endpoint identities.",
+      "pigmentation_evidence.genomic_chromatin_safety: pigmentation_evidence.genomic_chromatin_safety endpoint identity is not prespecified.",
+      "pigmentation_evidence.genomic_chromatin_safety: pigmentation_evidence.genomic_chromatin_safety requires a positive declared final follow-up duration.",
+      "pigmentation_evidence.genomic_chromatin_safety: pigmentation_evidence.genomic_chromatin_safety assessment schedule is not prespecified.",
+      "pigmentation_evidence.genomic_chromatin_safety: pigmentation_evidence.genomic_chromatin_safety has no prespecified required baseline/final assessments.",
+      "pigmentation_evidence.genomic_chromatin_safety: pigmentation_evidence.genomic_chromatin_safety schedule lacks a baseline_measurement assessment at time zero.",
+      "pigmentation_evidence.genomic_chromatin_safety: pigmentation_evidence.genomic_chromatin_safety schedule lacks a final_measurement assessment at the declared final required horizon.",
+      "pigmentation_evidence.genomic_chromatin_safety: pigmentation_evidence.genomic_chromatin_safety has no observations linked to its required endpoints and assays.",
+      "pigmentation_evidence.tissue_specific_function: pigmentation_evidence.tissue_specific_function has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+      "pigmentation_evidence.tissue_specific_function: pigmentation_evidence.tissue_specific_function is not_assessed; missing evidence is not complete.",
+      "pigmentation_evidence.tissue_specific_function: pigmentation_evidence.tissue_specific_function requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+      "pigmentation_evidence.tissue_specific_function: pigmentation_evidence.tissue_specific_function requires a stratum-matched negative comparator arm; an active comparator, positive hazard/reference, or unmatched arm cannot substitute.",
+      "pigmentation_evidence.tissue_specific_function: pigmentation_evidence.tissue_specific_function requires at least one direct endpoint with role direct_barrier_recovery_challenge; the role is missing or substituted.",
+      "pigmentation_evidence.tissue_specific_function: pigmentation_evidence.tissue_specific_function requires at least one direct endpoint with role direct_tewl; the role is missing or substituted.",
+      "pigmentation_evidence.tissue_specific_function: pigmentation_evidence.tissue_specific_function requires at least one direct endpoint with role direct_uv_erythema_response; the role is missing or substituted.",
+      "pigmentation_evidence.tissue_specific_function: pigmentation_evidence.tissue_specific_function has no required native tissue-function endpoint identities.",
+      "pigmentation_evidence.tissue_specific_function: pigmentation_evidence.tissue_specific_function endpoint identity is not prespecified.",
+      "pigmentation_evidence.tissue_specific_function: pigmentation_evidence.tissue_specific_function skin subgate requires blinded assessment.",
+      "pigmentation_evidence.tissue_specific_function: pigmentation_evidence.tissue_specific_function skin subgate requires an applicable UV challenge.",
+      "pigmentation_evidence.tissue_specific_function: pigmentation_evidence.tissue_specific_function skin subgate requires a wavelength-resolved UV challenge.",
+      "pigmentation_evidence.tissue_specific_function: pigmentation_evidence.tissue_specific_function skin subgate requires declared UV wavelengths.",
+      "pigmentation_evidence.tissue_specific_function: pigmentation_evidence.tissue_specific_function skin subgate requires a declared UV source.",
+      "pigmentation_evidence.tissue_specific_function: pigmentation_evidence.tissue_specific_function skin subgate requires a declared UV dose.",
+      "pigmentation_evidence.tissue_specific_function: pigmentation_evidence.tissue_specific_function skin subgate requires a declared UV schedule.",
+      "pigmentation_evidence.tissue_specific_function: pigmentation_evidence.tissue_specific_function skin subgate requires a declared exposed area.",
+      "pigmentation_evidence.tissue_specific_function: pigmentation_evidence.tissue_specific_function skin subgate requires blinded erythema/MED assessment.",
+      "pigmentation_evidence.tissue_specific_function: pigmentation_evidence.tissue_specific_function requires a positive declared final follow-up duration.",
+      "pigmentation_evidence.tissue_specific_function: pigmentation_evidence.tissue_specific_function assessment schedule is not prespecified.",
+      "pigmentation_evidence.tissue_specific_function: pigmentation_evidence.tissue_specific_function has no prespecified required baseline/final assessments.",
+      "pigmentation_evidence.tissue_specific_function: pigmentation_evidence.tissue_specific_function schedule lacks a baseline_measurement assessment at time zero.",
+      "pigmentation_evidence.tissue_specific_function: pigmentation_evidence.tissue_specific_function schedule lacks a final_measurement assessment at the declared final required horizon.",
+      "pigmentation_evidence.tissue_specific_function: pigmentation_evidence.tissue_specific_function has no observations linked to its required endpoints and assays.",
+      "pigmentation_evidence.oncogenic_outcomes: pigmentation_evidence.oncogenic_outcomes has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+      "pigmentation_evidence.oncogenic_outcomes: pigmentation_evidence.oncogenic_outcomes is not_assessed; missing evidence is not complete.",
+      "pigmentation_evidence.oncogenic_outcomes: pigmentation_evidence.oncogenic_outcomes requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+      "pigmentation_evidence.oncogenic_outcomes: pigmentation_evidence.oncogenic_outcomes requires a stratum-matched negative comparator arm; an active comparator, positive hazard/reference, or unmatched arm cannot substitute.",
+      "pigmentation_evidence.oncogenic_outcomes: pigmentation_evidence.oncogenic_outcomes requires at least one direct endpoint with role direct_organ_histopathology; the role is missing or substituted.",
+      "pigmentation_evidence.oncogenic_outcomes: pigmentation_evidence.oncogenic_outcomes has no required native oncogenic endpoint identities.",
+      "pigmentation_evidence.oncogenic_outcomes: pigmentation_evidence.oncogenic_outcomes endpoint identity is not prespecified.",
+      "pigmentation_evidence.oncogenic_outcomes: pigmentation_evidence.oncogenic_outcomes requires a positive declared final follow-up duration.",
+      "pigmentation_evidence.oncogenic_outcomes: pigmentation_evidence.oncogenic_outcomes assessment schedule is not prespecified.",
+      "pigmentation_evidence.oncogenic_outcomes: pigmentation_evidence.oncogenic_outcomes has no prespecified required baseline/final assessments.",
+      "pigmentation_evidence.oncogenic_outcomes: pigmentation_evidence.oncogenic_outcomes schedule lacks a baseline_measurement assessment at time zero.",
+      "pigmentation_evidence.oncogenic_outcomes: pigmentation_evidence.oncogenic_outcomes schedule lacks a final_measurement assessment at the declared final required horizon.",
+      "pigmentation_evidence.oncogenic_outcomes: pigmentation_evidence.oncogenic_outcomes requires a positive declared exposure_duration_time_units.",
+      "pigmentation_evidence.oncogenic_outcomes: pigmentation_evidence.oncogenic_outcomes requires core_required lesion definitions for invasive_melanoma, melanocytic_atypia_or_dysplasia, melanocytic_hyperplasia, melanoma_in_situ, non_melanoma_skin_cancer, other_malignancy; missing core-required kinds: invasive_melanoma, melanocytic_atypia_or_dysplasia, melanocytic_hyperplasia, melanoma_in_situ, non_melanoma_skin_cancer, other_malignancy.",
+      "pigmentation_evidence.oncogenic_outcomes: pigmentation_evidence.oncogenic_outcomes animal evidence requires the complete 9-organ histopathology grid; missing organs: brain, eye_uvea, gut, hematopoietic, kidney, liver, lung, pancreas, skin.",
+      "pigmentation_evidence.oncogenic_outcomes: pigmentation_evidence.oncogenic_outcomes animal pathology requires blinded review.",
+      "pigmentation_evidence.oncogenic_outcomes: pigmentation_evidence.oncogenic_outcomes animal evidence requires direct cause adjudication for early deaths.",
+      "pigmentation_evidence.oncogenic_outcomes: pigmentation_evidence.oncogenic_outcomes animal pathology grid must include target tissue.",
+      "pigmentation_evidence.oncogenic_outcomes: pigmentation_evidence.oncogenic_outcomes animal pathology grid must include target-specific organ skin for skin.",
+      "pigmentation_evidence.oncogenic_outcomes: pigmentation_evidence.oncogenic_outcomes requires a stratum-matched non-dosed negative comparator arm; dosed active or hazard comparators cannot substitute.",
+      "pigmentation_evidence.oncogenic_outcomes: pigmentation_evidence.oncogenic_outcomes has no observations linked to its required endpoints and assays.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability is not_assessed; missing evidence is not complete.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability requires a stratum-matched negative comparator arm; an active comparator, positive hazard/reference, or unmatched arm cannot substitute.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability requires intervention_metadata.withdrawal.applicable true.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability requires intervention_metadata.withdrawal.withdrawal_start_time.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability requires intervention_metadata.withdrawal.last_administration_time.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability requires a stratum-matched negative withdrawal/mock-withdrawal/vehicle-withdrawal/sham-withdrawal control; an active comparator or hazard reference cannot substitute.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability matched withdrawal control must also be off active treatment during durability.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability matched withdrawal control must use the same post-withdrawal schedule as treated arms.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability matched withdrawal control must explicitly match the declared intervention modality with an applicability rationale.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability requires at least one direct endpoint with role direct_barrier_recovery_challenge; the role is missing or substituted.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability requires at least one direct endpoint with role direct_chromatin_accessibility; the role is missing or substituted.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability requires at least one direct endpoint with role direct_copy_number_or_karyotype; the role is missing or substituted.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability requires at least one direct endpoint with role direct_dna_damage; the role is missing or substituted.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability requires at least one direct endpoint with role direct_eumelanin_content; the role is missing or substituted.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability requires at least one direct endpoint with role direct_heterochromatin_integrity; the role is missing or substituted.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability requires at least one direct endpoint with role direct_melanocyte_compartment_distribution; the role is missing or substituted.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability requires at least one direct endpoint with role direct_melanocyte_density_or_fraction; the role is missing or substituted.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability requires at least one direct endpoint with role direct_mutation_burden; the role is missing or substituted.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability requires at least one direct endpoint with role direct_pheomelanin_content; the role is missing or substituted.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability requires at least one direct endpoint with role direct_pigment_compartment_distribution; the role is missing or substituted.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability requires at least one direct endpoint with role direct_spatial_coverage; the role is missing or substituted.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability requires at least one direct endpoint with role direct_tewl; the role is missing or substituted.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability requires at least one direct endpoint with role direct_uv_erythema_response; the role is missing or substituted.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability requires at least one direct endpoint with role direct_visible_color_skin; the role is missing or substituted.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability has no required native durability endpoint identities.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability endpoint identity is not prespecified.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability lacks a required post-withdrawal endpoint for pigmentation_evidence.tissue_specific_function role direct_barrier_recovery_challenge.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability lacks a required post-withdrawal endpoint for pigmentation_evidence.genomic_chromatin_safety role direct_chromatin_accessibility.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability lacks a required post-withdrawal endpoint for pigmentation_evidence.genomic_chromatin_safety role direct_copy_number_or_karyotype.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability lacks a required post-withdrawal endpoint for pigmentation_evidence.genomic_chromatin_safety role direct_dna_damage.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability lacks a required post-withdrawal endpoint for pigmentation_evidence.melanocyte_and_melanin_state role direct_eumelanin_content.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability lacks a required post-withdrawal endpoint for pigmentation_evidence.genomic_chromatin_safety role direct_heterochromatin_integrity.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability lacks a required post-withdrawal endpoint for pigmentation_evidence.clonal_spatial_distribution role direct_melanocyte_compartment_distribution.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability lacks a required post-withdrawal endpoint for pigmentation_evidence.melanocyte_and_melanin_state role direct_melanocyte_density_or_fraction.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability lacks a required post-withdrawal endpoint for pigmentation_evidence.genomic_chromatin_safety role direct_mutation_burden.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability lacks a required post-withdrawal endpoint for pigmentation_evidence.melanocyte_and_melanin_state role direct_pheomelanin_content.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability lacks a required post-withdrawal endpoint for pigmentation_evidence.clonal_spatial_distribution role direct_pigment_compartment_distribution.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability lacks a required post-withdrawal endpoint for pigmentation_evidence.clonal_spatial_distribution role direct_spatial_coverage.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability lacks a required post-withdrawal endpoint for pigmentation_evidence.tissue_specific_function role direct_tewl.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability lacks a required post-withdrawal endpoint for pigmentation_evidence.tissue_specific_function role direct_uv_erythema_response.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability lacks a required post-withdrawal endpoint for pigmentation_evidence.visible_color_phenotype role direct_visible_color_skin.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability requires a positive declared follow-up horizon.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability post-withdrawal schedule is not prespecified.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability has no prespecified post-withdrawal assessments.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability requires at least two distinct post-withdrawal assessment times; a single final time cannot stand for durability.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability durability final horizon 1.0 must equal the maximum scheduled post-withdrawal time none.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability requires a declared positive washout_duration_time_units.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability requires prespecified nonresponse, rebound, and loss-of-effect definitions.",
+      "pigmentation_evidence.post_withdrawal_durability: pigmentation_evidence.post_withdrawal_durability has no observations linked to its required endpoints and assays."
+    ],
+    "evidence_status": "not_assessed",
+    "gate_passed_for_research_evidence": false,
+    "human_review_status": "not_eligible",
+    "maximum_positive_claim": "none"
+  },
+  "research_only": true,
+  "resource_usage": {
+    "arms": {
+      "limit": 128,
+      "used": 0
+    },
+    "assays": {
+      "limit": 128,
+      "used": 0
+    },
+    "blocking_reasons": {
+      "checked_during_and_after_gate_materialization": true,
+      "limit": 20000,
+      "used": 157
+    },
+    "clones": {
+      "limit": 64,
+      "used": 0
+    },
+    "color_channels": {
+      "limit": 16
+    },
+    "compartments": {
+      "limit": 64,
+      "used": 0
+    },
+    "endpoints": {
+      "limit": 128,
+      "used": 0
+    },
+    "gaps_retained": {
+      "limit": 512,
+      "per_domain_truncation": true
+    },
+    "independent_units": {
+      "limit": 128,
+      "used": 0
+    },
+    "input_bytes": {
+      "checked_at_ingestion": true,
+      "limit": 32000000
+    },
+    "json_nesting": {
+      "checked_at_ingestion": true,
+      "limit": 128
+    },
+    "observation_lookups": {
+      "bucket_limit": 256,
+      "bucket_observations_inspected": 0,
+      "by_domain": {
+        "pigmentation_evidence.clonal_spatial_distribution": 0,
+        "pigmentation_evidence.genomic_chromatin_safety": 0,
+        "pigmentation_evidence.melanocyte_and_melanin_state": 0,
+        "pigmentation_evidence.oncogenic_outcomes": 0,
+        "pigmentation_evidence.post_withdrawal_durability": 0,
+        "pigmentation_evidence.tissue_specific_function": 0,
+        "pigmentation_evidence.visible_color_phenotype": 0
+      },
+      "charge_scope": "all _ObservationIndex.match calls before bucket access",
+      "charged_before_bucket_materialization": true,
+      "indexed_observations": 0,
+      "limit": 500000,
+      "match_calls": 0,
+      "matched_observations": 0,
+      "max_bucket_size": 0,
+      "used": 0
+    },
+    "observations": {
+      "limit": 8192,
+      "used": 0
+    },
+    "observations_per_unit": {
+      "limit": 256
+    },
+    "qc_records": {
+      "limit": 1024,
+      "used": 0
+    },
+    "required_combinations": {
+      "by_domain": {
+        "pigmentation_evidence.clonal_spatial_distribution": 0,
+        "pigmentation_evidence.genomic_chromatin_safety": 0,
+        "pigmentation_evidence.melanocyte_and_melanin_state": 0,
+        "pigmentation_evidence.oncogenic_outcomes": 0,
+        "pigmentation_evidence.post_withdrawal_durability": 0,
+        "pigmentation_evidence.tissue_specific_function": 0,
+        "pigmentation_evidence.visible_color_phenotype": 0
+      },
+      "charge_scope": "required-combination loops only; observation lookups are budgeted separately",
+      "charged_before_required_combination_match": true,
+      "limit": 200000,
+      "used": 0
+    },
+    "schedule_assessments": {
+      "limit": 128
+    },
+    "serialized_output_bytes": {
+      "checked_at_encoding": true,
+      "limit": 64000000
+    },
+    "sites": {
+      "limit": 16,
+      "used": 1
+    }
+  },
+  "schema_id": "baseevidence-pigmentation-evidence/1",
+  "scope": {
+    "cross_compartment_pooling_performed": false,
+    "cross_site_pooling_performed": false,
+    "cross_species_model_pooling_performed": false,
+    "cross_tissue_pooling_performed": false,
+    "intended_use": "cosmetic_pigmentation",
+    "model_class": "animal",
+    "single_site_only": true,
+    "single_species_model_only": true,
+    "single_target_tissue_only": true,
+    "species_id": "SYNTHETIC-species-not-a-biological-organism",
+    "target_site_id": "SYNTHETIC-site-skin-patch",
+    "target_tissue_id": "SYNTHETIC-tissue-skin",
+    "target_tissue_kind": "skin"
+  },
+  "scope_authenticated": false,
+  "scope_id": "SYNTHETIC-pigmentation-evidence-unverified-scope",
+  "scope_provenance": "declared_unverified",
+  "sites": [
+    {
+      "anatomical_location": "SYNTHETIC-location-not-anatomical",
+      "description": "SYNTHETIC declared target site placeholder; no anatomical site exists.",
+      "site_id": "SYNTHETIC-site-skin-patch"
+    }
+  ],
+  "species_id": "SYNTHETIC-species-not-a-biological-organism",
+  "target_site": {
+    "anatomical_location": "SYNTHETIC-location-not-anatomical",
+    "description": "SYNTHETIC declared target site placeholder; no anatomical site exists.",
+    "site_id": "SYNTHETIC-site-skin-patch"
+  },
+  "target_tissue": {
+    "description": "SYNTHETIC declared target tissue placeholder; no biological skin sample exists.",
+    "tissue_id": "SYNTHETIC-tissue-skin",
+    "tissue_kind": "skin"
+  },
+  "time_unit": "day",
+  "tissue_specific_function_subgates": {
+    "active_subgate_id": "pigmentation_evidence.tissue_specific_function.skin_barrier_photoprotection",
+    "not_applicable_subgate_ids": [
+      "pigmentation_evidence.tissue_specific_function.hair_follicle_function",
+      "pigmentation_evidence.tissue_specific_function.iris_visual_function"
+    ],
+    "subgate_ids": [
+      "pigmentation_evidence.tissue_specific_function.hair_follicle_function",
+      "pigmentation_evidence.tissue_specific_function.iris_visual_function",
+      "pigmentation_evidence.tissue_specific_function.skin_barrier_photoprotection"
+    ],
+    "subgates": {
+      "pigmentation_evidence.tissue_specific_function.hair_follicle_function": {
+        "applicable_to_target_tissue": false,
+        "blocking_codes": [],
+        "blocking_reasons": [
+          "pigmentation_evidence.tissue_specific_function.hair_follicle_function is not selected by declared target_tissue_kind skin; it is not applicable and cannot substitute for the active subgate."
+        ],
+        "evidence_status": "not_applicable_target_tissue",
+        "gate_passed_for_research_evidence": false,
+        "implementation_status": "not_applicable_target_tissue",
+        "subgate_id": "pigmentation_evidence.tissue_specific_function.hair_follicle_function",
+        "target_tissue_kind": "hair_follicle"
+      },
+      "pigmentation_evidence.tissue_specific_function.iris_visual_function": {
+        "applicable_to_target_tissue": false,
+        "blocking_codes": [],
+        "blocking_reasons": [
+          "pigmentation_evidence.tissue_specific_function.iris_visual_function is not selected by declared target_tissue_kind skin; it is not applicable and cannot substitute for the active subgate."
+        ],
+        "evidence_status": "not_applicable_target_tissue",
+        "gate_passed_for_research_evidence": false,
+        "implementation_status": "not_applicable_target_tissue",
+        "subgate_id": "pigmentation_evidence.tissue_specific_function.iris_visual_function",
+        "target_tissue_kind": "iris_eye"
+      },
+      "pigmentation_evidence.tissue_specific_function.skin_barrier_photoprotection": {
+        "applicable_to_target_tissue": true,
+        "blocking_codes": [
+          "d5_blinded_assessment_not_declared",
+          "d5_uv_blinded_assessment_not_declared",
+          "d5_uv_challenge_not_applicable",
+          "d5_uv_dose_missing",
+          "d5_uv_exposed_area_missing",
+          "d5_uv_not_wavelength_resolved",
+          "d5_uv_schedule_missing",
+          "d5_uv_source_missing",
+          "d5_uv_wavelengths_missing",
+          "empty_required_schedule",
+          "endpoint_not_prespecified",
+          "missing_baseline_required_assessment",
+          "missing_final_required_assessment_at_horizon",
+          "missing_follow_up_duration",
+          "missing_matched_negative_comparator",
+          "missing_required_domain_role",
+          "missing_required_endpoints",
+          "missing_structured_arms",
+          "no_required_assay_linked_observations",
+          "non_measured_domain_provenance",
+          "not_assessed",
+          "schedule_not_prespecified"
+        ],
+        "blocking_reasons": [
+          "pigmentation_evidence.tissue_specific_function has synthetic dataset or domain provenance; it cannot satisfy a direct measured empirical gate.",
+          "pigmentation_evidence.tissue_specific_function is not_assessed; missing evidence is not complete.",
+          "pigmentation_evidence.tissue_specific_function requires structured treated and comparator arms; a comparator text label alone cannot pass.",
+          "pigmentation_evidence.tissue_specific_function requires a stratum-matched negative comparator arm; an active comparator, positive hazard/reference, or unmatched arm cannot substitute.",
+          "pigmentation_evidence.tissue_specific_function requires at least one direct endpoint with role direct_barrier_recovery_challenge; the role is missing or substituted.",
+          "pigmentation_evidence.tissue_specific_function requires at least one direct endpoint with role direct_tewl; the role is missing or substituted.",
+          "pigmentation_evidence.tissue_specific_function requires at least one direct endpoint with role direct_uv_erythema_response; the role is missing or substituted.",
+          "pigmentation_evidence.tissue_specific_function has no required native tissue-function endpoint identities.",
+          "pigmentation_evidence.tissue_specific_function endpoint identity is not prespecified.",
+          "pigmentation_evidence.tissue_specific_function skin subgate requires blinded assessment.",
+          "pigmentation_evidence.tissue_specific_function skin subgate requires an applicable UV challenge.",
+          "pigmentation_evidence.tissue_specific_function skin subgate requires a wavelength-resolved UV challenge.",
+          "pigmentation_evidence.tissue_specific_function skin subgate requires declared UV wavelengths.",
+          "pigmentation_evidence.tissue_specific_function skin subgate requires a declared UV source.",
+          "pigmentation_evidence.tissue_specific_function skin subgate requires a declared UV dose.",
+          "pigmentation_evidence.tissue_specific_function skin subgate requires a declared UV schedule.",
+          "pigmentation_evidence.tissue_specific_function skin subgate requires a declared exposed area.",
+          "pigmentation_evidence.tissue_specific_function skin subgate requires blinded erythema/MED assessment.",
+          "pigmentation_evidence.tissue_specific_function requires a positive declared final follow-up duration.",
+          "pigmentation_evidence.tissue_specific_function assessment schedule is not prespecified.",
+          "pigmentation_evidence.tissue_specific_function has no prespecified required baseline/final assessments.",
+          "pigmentation_evidence.tissue_specific_function schedule lacks a baseline_measurement assessment at time zero.",
+          "pigmentation_evidence.tissue_specific_function schedule lacks a final_measurement assessment at the declared final required horizon.",
+          "pigmentation_evidence.tissue_specific_function has no observations linked to its required endpoints and assays."
+        ],
+        "evidence_status": "not_assessed",
+        "gate_passed_for_research_evidence": false,
+        "implementation_status": "native_subgate_gate_implemented",
+        "subgate_id": "pigmentation_evidence.tissue_specific_function.skin_barrier_photoprotection",
+        "target_tissue_kind": "skin"
+      }
+    }
+  }
+}

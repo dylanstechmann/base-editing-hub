@@ -18,6 +18,7 @@ This is a personal hobby and learning project developed with substantial AI codi
 |---|---|
 | [`docs/index.html`](docs/index.html) | Zero-dependency interactive web workbench (5 tabs: GRCh38 + IRGSP-1.0 Sequence & Editor Workbench with `+/-` coding-strand translation, `OPTI-CGBE` motif rules, `AYBEv3` (`SpCas9-AYBEv3` / `SpG-AYBEv3`) quick demo & product profiles, RNA:DNA/DNA:DNA Tm badges, De Novo Knockout Scanner (`iSTOP` + splice-KO), `epegRNA` + silent PAM/MMR helpers, paired-flap `twinPE` / Bxb1 `attB` designer, ADAR `A–G` bystander shielding, live Unified Strategy Triage, MIT/CFD off-target scoring & CSV/JSON exports; Cargo/Tissue Delivery Comparator & Modality Matrix; Delivery / 100-Cell Mosaicism & Multiplex Graft Simulator; 23+13 Study Evidence Catalog with 18 direct Full-Text Review links to 16 distinct reviews, CSV export, and bundled Empirical Benchmarks & Vector Verification cards; and Sibling Applications + 26-Locus Panel + Batch Multi-Target Triage Runner) with automated Python↔JS parity ([`docs/engine.js`](docs/engine.js)); Tab 1 also carries the bench-ready oligo/RNA/primer order panel (IDT/Twist CSV, TSV, JSON, CLI) with Addgene verification badges |
 | [`reference/`](reference/) | Field-level guides: [editing modalities & delivery platforms](reference/editing-modalities.md) (CBE, ABE, prime, CRISPRi/a, ADAR RNA, LNP/AAV/eVLP), [sequence mechanics](reference/window-pam-bystanders.md) (PAMs, editing windows, bystanders, off-targets, cell denominators), and [correction-direction scope](reference/correction-scope.md) |
+| [`docs/PIGMENTATION_EMPIRICAL.md`](docs/PIGMENTATION_EMPIRICAL.md) | **Pigmentation empirical intake:** seven non-pooled native gates (visible color, melanocyte/melanin state, clonal/spatial distribution, genomic/chromatin safety, target-tissue function, oncogenic outcomes, post-withdrawal durability): D1 canonical tissue specimen/compartment rules; D2 0–1 fraction bounds; D3 LOD-only clone bounds and direct measured clone provenance; D4 distinct-cell batch balance with conflicting-duplicate blocking and all off-target callable/LOD bounds; D5 selected subgates and named iris components; D6 human/animal ITT, surveillance, per-stratum non-dosed negative controls, direct-pathology-only hazard confirmation with dosed `hazard_control` versus declared `positive_reference`, and blinding; D7 exact per-endpoint two-time post-withdrawal repetition with common completers, independently mirrored D1/D2/D3/D4/D5 primary roles, and washout strictly after both primary horizon and withdrawal start. Cross-domain treated/core-comparator consistency permits only declared D6 hazard extras; exact Decimal mixed arithmetic, interpreter-independent 4000-digit parsing, and separate 200,000 required-combination / 500,000 observation-lookup budgets charged before every bucket match (`used == match_calls == sum(by_domain)`) apply; proxy/unselected/QC-only/non-selected IDs are inventoried but do not satisfy measured coverage. Valid measured nonresponse/rebound/loss and informative hazard lesions remain visible non-blocking research accounting, not safety/efficacy; maximum claim is `eligible_for_scoped_human_review` and readiness is always false. |
 | [`applications/`](applications/) | Cross-repository application guides connecting base/CRISPR/RNA editing to sibling projects: [iris color change](applications/iris-color-change.md), [balding & hair follicles](applications/balding-and-hair-follicles.md), [regenerative medicine & aging](applications/regenerative-medicine-and-aging.md), [artificial wombs & IVF](applications/artificial-wombs-and-ivf.md), and [crops & controlled habitats](applications/crops-and-habitats.md) |
 | [`case-studies/`](case-studies/README.md) | Sixteen open-access full-text literature reviews (18 catalog review links) (`CBE/ABE/Prime`, `CBE fidelity`, `ABE8e-Y149V`, `epegRNAs` Nelson 2022, `PE4/PE5/PEmax` Chen 2021, `OPTI-CGBE` Yuan 2021, `twinPE/Bxb1` Anzalone 2022, `multiplex T-cell BE` Webber 2019, `eVLPs` Banskota 2022, `COL7A1`, `KCNJ13`, `LMNA` progeria, `PCSK9` macaques, `CAR-T PIK3CD`, `eePASSIGE/eeBxb1` Pandey 2024, `ABE8e` Richter 2020) |
 | [`EDITOR_PRECISION_FUNCTION_COMPARISON.md`](EDITOR_PRECISION_FUNCTION_COMPARISON.md) & [`CORRECTION_SCOPE.md`](CORRECTION_SCOPE.md) | Precision-vs-function readout comparison and legacy byte-pinned scope file retained for `settlement-006` digest verification (see [`reference/correction-scope.md`](reference/correction-scope.md) for the updated hub guide) |
@@ -220,10 +221,30 @@ basehub assess-chromatin-evidence --dataset examples/chromatin_multiomic_empiric
 # Schema and nonclaims: docs/ORGANISMAL_FUNCTION_EMPIRICAL.md
 basehub assess-organismal-function-evidence --dataset examples/organismal_function_empirical_demo.json
 
+# Declared independent-unit pigmentation empirical evidence accounting (CLI-only, offline).
+# Seven native gates: D1 calibrated multi-channel visible color with canonical tissue specimen/compartment rules;
+# D2 direct melanocyte/eumelanin/pheomelanin state with 0-1 fraction bounds; D3 clonal/spatial distribution with
+# LOD-only clone bounds and direct measured clone provenance; D4 genomic/chromatin safety with distinct-cell batch
+# balance/conflicting-duplicate blocking and all off-target callable/LOD bounds; D5 selected tissue subgates and
+# named iris components; D6 human/animal ITT, surveillance, per-stratum non-dosed negative controls, direct-pathology-
+# only hazard confirmation with dosed hazard_control versus declared positive_reference, and blinding; D7 exact
+# per-endpoint two-time post-withdrawal repetition with common completers and washout strictly after both primary
+# horizon and withdrawal start.
+# Cross-domain treated/core-comparator cohorts must agree, with only declared D6 positive_hazard_reference extras.
+# Exact Decimal mixed arithmetic + interpreter-independent 4000-digit parsing; MAX_OBSERVATION_LOOKUPS=500000 is
+# charged before every bucket match (used==match_calls==sum(by_domain)) beside the 200000 required-combination budget.
+# Proxy/unselected/QC-only/non-selected IDs are inventoried but do not satisfy measured coverage.
+# Valid measured nonresponse/rebound/loss and informative hazard lesions remain visible research accounting; they do
+# not block research completeness or imply safety/efficacy. Contradictory outcomes and missing definitions still block.
+# Synthetic/derived/model/proxy records cannot pass measured gates; complete-looking declarations enable scoped human
+# review only; readiness is always false. Schema and nonclaims: docs/PIGMENTATION_EMPIRICAL.md
+basehub assess-pigmentation-evidence --dataset examples/pigmentation_empirical_demo.json
+
 # Regional normalized skin-pigmentation state arithmetic (CLI-only, offline).
 # Separate old/new pool indices, exact relaxation/AUC, UV input and withdrawal, and independent signaling interventions.
 # Static direct-cell/bulk edit fractions have no genotype-signaling edge; ranges retain regional mosaicism without a mean.
 # Synthetic/model states never pass empirical evidence gates or establish shade, SPF, mutation, cancer, cosmetic, or clinical claims.
+# Direct empirical pigmentation evidence is separate and non-substitutable: docs/PIGMENTATION_EMPIRICAL.md; pool persistence is not D7 durability.
 basehub simulate-pigmentation-dynamics --scenario examples/pigmentation_dynamics_demo.json
 
 # Read-only cross-model evidence juxtaposition (CLI-only, offline); no simulator/calibrator or public assessment entrypoint runs, pooling, or safety score.
@@ -237,6 +258,10 @@ basehub compose-safety-evidence-ledger --request examples/cross_model_safety_led
 
 # Separate byte-pinned organismal-function adapter: seven domains, exact endpoint/outcome/organ/unit/assay IDs, matched cohorts, pathology grid, and outcome reconciliation.
 basehub compose-safety-evidence-ledger --request examples/cross_model_safety_ledger/request_organismal_function.json
+
+# Separate byte-pinned pigmentation empirical adapter: seven domains, exact endpoint/unit/assay/region IDs, compact native snapshots,
+# private report revalidation, cross-domain/clone-provenance/resource/coverage-eligibility retention, and forged-counter rejection.
+basehub compose-safety-evidence-ledger --request examples/cross_model_safety_ledger/request_pigmentation_empirical.json
 
 # Multiplexed Graft Yield & Cas9 DSB Translocation Comparator (e.g., B2M + CIITA + TRAC hypoimmune KO)
 basehub simulate-multiplex --loci 3 --efficiency 0.8 0.75 0.7 --purity 0.9 --confidence 0.95
@@ -312,6 +337,19 @@ python3 -B scripts/verify_hub.py
 additive modality auditing, pinned Addgene vector sequence verification (`#132777` &
 `#174038`), and byte-exact `docs/data/hub-bundle.json` checking, emitting a live
 machine-readable JSON summary of counts rather than relying on static prose totals.
+Current Wave 20 pigmentation verification: **49 native focused tests** and **71
+ledger tests** pass; full discovery passes **876 tests**, and `verify_hub.py`
+reports **876 tests**, **20 receipts**, **13 modalities**, **2 vectors**, and
+`web_bundle_status: ok`; focused Ruff and `git diff --check` are clean; the
+explicit 8-file Wave 20 secrets scan is clean, while the full-worktree scan
+retains 24 unrelated pre-existing baseline hits. D7 independently mirrors D1/D2
+primary role requirements, so a D7-only ledger requirement cannot complete
+while D7 is incomplete; washout comparisons use exact `Decimal` end-to-end,
+preserving exact integral completions as JSON integers and failing closed with
+`washout_time_not_exactly_representable` for unrepresentable nonintegral
+completions. Independent focused closure is complete (**both findings closed, no
+material regression**); publication/checkpoint manifest/tag/push is the only
+remaining step and is not yet completed.
 
 ---
 

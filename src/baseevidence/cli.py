@@ -90,6 +90,11 @@ from baseevidence.pigmentation_dynamics import (
     load_pigmentation_dynamics_input,
     simulate_pigmentation_dynamics_input,
 )
+from baseevidence.pigmentation_empirical import (
+    assess_pigmentation_evidence_input,
+    encode_pigmentation_evidence,
+    load_pigmentation_evidence_input,
+)
 from baseevidence.plant_addendum import audit_plant_addendum, export_desk_receipt
 from baseevidence.prime_editing import analyze_prime_site
 from baseevidence.receipts import verification_summary, verify_receipts
@@ -364,6 +369,13 @@ def main(argv=None):
     )
     organismal_empirical.add_argument("--dataset", required=True, help="baseevidence-organismal-function-empirical-input/1 JSON path")
     organismal_empirical.add_argument("--out", default=None, help="Optional exclusive append-only destination JSON file path")
+
+    pigmentation_empirical = actions.add_parser(
+        "assess-pigmentation-evidence",
+        help="CLI-only declared independent-unit pigmentation empirical accounting; no proxy substitution, model fitting, biological, or clinical claim",
+    )
+    pigmentation_empirical.add_argument("--dataset", required=True, help="baseevidence-pigmentation-evidence-input/1 JSON path")
+    pigmentation_empirical.add_argument("--out", default=None, help="Optional exclusive append-only destination JSON file path")
 
     pigmentation = actions.add_parser(
         "simulate-pigmentation-dynamics",
@@ -1162,6 +1174,25 @@ def main(argv=None):
                     raise ValueError(f"Output path already exists; organismal-function empirical reports are append-only: {target}")
                 target.parent.mkdir(parents=True, exist_ok=True)
                 _write_exclusive(target, encoded)
+            print(encoded.decode("utf-8"), end="")
+            return 0
+        if args.command == "assess-pigmentation-evidence":
+            document = load_pigmentation_evidence_input(args.dataset)
+            report = assess_pigmentation_evidence_input(document)
+            encoded = encode_pigmentation_evidence(report)
+            if args.out is not None:
+                target = Path(args.out)
+                if target.exists() or target.is_symlink():
+                    raise ValueError(f"Output path already exists; pigmentation empirical reports are append-only: {target}")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                try:
+                    _write_exclusive(target, encoded)
+                except FileExistsError as error:
+                    raise ValueError(f"Output path already exists; pigmentation empirical reports are append-only: {target}") from error
+                except ValueError as error:
+                    if "exists already" in str(error) or "append-only" in str(error):
+                        raise ValueError(f"Output path already exists; pigmentation empirical reports are append-only: {target}") from error
+                    raise
             print(encoded.decode("utf-8"), end="")
             return 0
         if args.command == "simulate-pigmentation-dynamics":

@@ -31,6 +31,32 @@ parameters or evidence to this model. Pigment pools, reversible signaling,
 permanent DNA fractions, chromatin state, clonal fitness, tissue function, and
 oncogenic outcomes remain distinct evidence domains.
 
+Direct measured pigmentation evidence is separate from this skin-region pool
+arithmetic: `basehub assess-pigmentation-evidence --dataset
+examples/pigmentation_empirical_demo.json` audits seven independent native gates
+(visible color, melanocyte/melanin state, clonal/spatial distribution,
+genomic/chromatin safety, target-tissue function, oncogenic outcomes, and
+post-withdrawal durability). Simulator output, pigment pools, static fractions,
+UV input, and proxies cannot satisfy those empirical gates; tissue and species
+scopes never transfer, and proxy/unselected/QC-only/non-selected IDs are
+inventoried but do not satisfy measured coverage. Cross-domain reports must
+declare identical `treated_arm_ids` across D1-D7 and identical D1-D5/D7 core
+comparator arm sets; D6 must retain those core comparators and may add only
+declared `positive_hazard_reference` extras. D4 required-batch balance
+uses distinct required observation cells and flags conflicting same-cell
+batches; clone provenance must be direct measured, and is enforced even when
+clones are declared or clonal evidence is present with
+`clonal_applicability: false`; D6 hazard confirmation is
+direct-pathology-only, with dosed `hazard_control` distinct from declared
+`positive_reference`; D7 washout completion is strictly after both primary
+horizon and withdrawal start. Mixed arithmetic is exact via stdlib `Decimal`,
+4000-digit integer parsing is interpreter-independent, and 500,000 observation
+lookups are charged before every bucket match
+(`used == match_calls == sum(by_domain)`) alongside the 200,000
+required-combination budget. Complete-looking declarations reach at most
+`eligible_for_scoped_human_review`, with readiness always false. See
+[`PIGMENTATION_EMPIRICAL.md`](PIGMENTATION_EMPIRICAL.md).
+
 ## Input schema and bounded validation
 
 The root contains only:
@@ -259,6 +285,18 @@ pool sum. Persistence of a pool index is **not** measured compound washout,
 old-polymer fate, fading time, cosmetic durability, or a return-to-baseline
 cycle.
 
+**D7 durability is direct repeated measurement, not pool persistence.**
+Normalized old/new pool retention is not post-withdrawal cosmetic or functional
+durability. The empirical D7 gate requires at least two prespecified
+post-withdrawal measurement times including the final horizon, exact
+per-endpoint repetition of every required primary role with matched
+site/assay/unit/compartment, and one common measured completer set (at least
+two per arm/stratum). Washout completion is computed with exact mixed Decimal
+addition and must be strictly after both the maximum applicable primary horizon
+and withdrawal start. Valid nonresponse/rebound/loss outcomes remain visible
+accounting and do not imply efficacy, safety, or durability; contradictory
+outcomes and missing definitions still block.
+
 The first scenario is the arithmetic baseline. Numeric comparisons are emitted
 only when region IDs and all static region definitions match:
 initial states, regional parameters, static loci/fractions, and spatial
@@ -321,6 +359,11 @@ Separate claim gates always remain `not_established_by_this_simulator` for:
 - spatial uniformity; and
 - post-withdrawal cosmetic durability.
 
+Direct measured empirical pigmentation evidence (D1–D7), including visible
+color, direct melanin state, clonal/spatial, genomic/chromatin, target-tissue
+function, oncogenic outcomes, and post-withdrawal durability, is audited
+separately in [`PIGMENTATION_EMPIRICAL.md`](PIGMENTATION_EMPIRICAL.md).
+
 These boundaries reflect the
 [regen-workbench epigenetic/chromatin safety-denominator report](https://github.com/dylanstechmann/regen-workbench/blob/main/studies/epigenetic-chromatin-safety-denominators-2026-12-02/REPORT.md):
 virtual/synthetic state changes cannot supply donor, cohort, necropsy,
@@ -364,3 +407,20 @@ Its anterior-stromal appearance target, pigment compartments, delivery barriers,
 and old-pigment/washout questions are tissue-specific. This skin-region
 calculator supplies no iris rate, shade, fading, washout, efficacy, or clinical
 calibration.
+
+See [`CROSS_MODEL_SAFETY_LEDGER.md`](CROSS_MODEL_SAFETY_LEDGER.md) for read-only
+byte-pinned composition and [`PIGMENTATION_EMPIRICAL.md`](PIGMENTATION_EMPIRICAL.md)
+for the separate direct-entry gate contract; neither turns pool persistence
+into durability. The current integration is verified by **49 native
+pigmentation tests** and **71 cross-model ledger tests**, full repository
+discovery passing **876 tests**, and `verify_hub.py` passing **876 tests / 20
+receipts / 13 modalities / 2 vectors / web_bundle_status: ok**, with current
+byte pins and prior replay hashes recorded in those two documents. D7
+independently mirrors D1/D2 primary role requirements; a D7-only ledger
+requirement cannot reach `satisfied_measured_complete` while native D7 is
+incomplete. Washout comparisons use exact `Decimal` values end-to-end, preserving
+exact integral completions as JSON integers and failing closed with
+`washout_time_not_exactly_representable` for unrepresentable nonintegral
+completions. Independent focused closure is complete (**both findings closed, no
+material regression**); publication/checkpoint manifest/tag/push is the only
+remaining step.
