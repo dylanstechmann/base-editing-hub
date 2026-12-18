@@ -1761,22 +1761,26 @@ pages, so they no longer rest on indirect public-map cross-checks.
   `eligible_for_scoped_human_review`; all delivery/cell-coverage/editing/
   cosmetic/functional/durable/clinical/agronomic/ecological/readiness/
   authorization flags remain false.
-- **Final documentation-audit corrections and observed verification:** D5 now
-  enforces model-specific persistence matrices with
-  `model_specific_persistence_matrix`; regressions cover valid model-specific
-  off-target persistence plus human/animal/plant incompatible branches without
-  weakening existing mirrors, roles, analytes, QC, or schedules. Documentation
-  now states treated-arm timing anchors, cohort-specific completer intersections
-  and their sorted union, and per-occurrence selector conjunction followed by
-  multi-occurrence union coverage. **50 native focused tests**, **90 cross-model
-  ledger tests**, and **947 full-discovery tests** pass; `verify_hub.py` reports
-  **947 tests / 20 receipts / 13 modalities / 2 vectors / web bundle ok**. Ruff,
-  deterministic native and composed replay, stdout/file equality, exclusive
-  no-clobber/race/dangling-symlink and malformed-input no-output checks,
-  `git diff --check`, and scoped Wave 21 changed-file secrets checks are clean.
-  No global secrets-clean claim is made. The empty synthetic native artifact and
-  composed output remain byte-identical without regeneration; earlier
-  artifact/request pins and all four prior composed hashes are preserved.
+- **Final independent release verification on the corrected code (2026-12-18):**
+  D5 enforces model-specific persistence matrices with
+  `model_specific_persistence_matrix`; independent temporary probes confirmed
+  valid human `accessible_matrix`, animal `off_target_tissue`, and plant
+  `non_target_tissue` persistence, plus blocking for human/animal incompatible
+  off-target/whole-organism matrices and plant plasma. The probes also confirmed
+  per-occurrence selector conjunction followed by valid multi-ID union coverage,
+  nonexistent joint-tuple gaps, zero-active-comparator blocking, and genuine D6
+  not-applicable versus contradictory-occurrence behavior. Documentation states
+  treated-arm timing anchors, cohort-specific completer intersections and their
+  sorted union, and the observed selector semantics. **50 native focused tests**,
+  **90 cross-model ledger tests**, and **947 full-discovery tests** pass;
+  `verify_hub.py` reports **947 tests / 20 receipts / 13 modalities / 2 vectors /
+  web bundle ok**. Ruff and `git diff --check` are clean; the scoped 15-file Wave
+  21 secrets-guard scan is clean, with no global secrets-clean claim. Native demo
+  replay twice matched the committed artifact byte-for-byte; new-request
+  composition twice matched its pin, with stdout/file equality, exclusive
+  no-clobber preservation, and malformed-input no-output. All four legacy
+  composed outputs replayed to their prior hashes, and all 13 prior
+  artifact/request pins remain unchanged. The worktree was clean at the gate.
 - Exact current pins: native artifact
   `examples/cross_model_safety_ledger/organismal_exposure_empirical.json`
   **33,391 bytes**, SHA-256
@@ -1793,7 +1797,14 @@ pages, so they no longer rest on indirect public-map cross-checks.
   `418cc80b58e6a38a8cc6b5feec22b995b8eaae2d9e83e7d7c76f21c23c00c71c`, and
   pigmentation `e1c97974a2f0bcb19fa61215cd9dd84c83dd87cb85f0d0747f7eae655e677c07`.
   No digest is added for the synthetic input demo.
-- **No real measured dataset or biological result was added.** This
-  documentation and the current branch are **not yet checkpointed or
-  published**. No checkpoint manifest, annotated tag, push, publication,
-  `main` update, sibling-repository change, or biological validation is claimed.
+- **No real measured dataset or biological result was added.** The committed
+  demo remains visibly synthetic, failing/`not_assessed`, and not biological
+  evidence; readiness, biological/clinical, agronomic/ecological, and
+  authorization nonclaims remain unchanged. **Release configuration:** branch
+  `wave/organismal-exposure-empirical-2026-12-18`, annotated tag
+  `checkpoint/wave21-organismal-exposure-empirical-2026-12-18`, and external
+  checkpoint manifest
+  `/workspace/checkpoint-manifest-base-editing-hub-wave21-organismal-exposure-empirical-2026-12-18.json`.
+  Publication and remote-state evidence are handled by that external checkpoint
+  manifest. No manifest hash, `main` update, sibling-repository change, or
+  biological validation is claimed here.
