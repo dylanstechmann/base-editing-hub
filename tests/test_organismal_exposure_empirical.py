@@ -693,7 +693,7 @@ class OrganismalExposureEmpiricalTests(unittest.TestCase):
         next(item for item in doc["requirements"] if item["domain"] == D3)["analyte_id"] = "TEST-vector"
         self.assert_blocked(doc, D3, "target_matrix_or_analyte_mismatch")
 
-    def test_h3_treated_active_dose_positive_and_matched_vehicle_zero(self):
+    def test_h3_treated_and_active_comparator_dose_positive_and_matched_vehicle_zero(self):
         doc = measured_document()
         dose = next(item for item in doc["administration_records"] if item["arm_id"] == "TEST-arm-treated")
         dose.update(measured_concentration=0, actual_delivered_dose=0, dose_reconciled=True)
@@ -716,6 +716,10 @@ class OrganismalExposureEmpiricalTests(unittest.TestCase):
                     nominal_concentration=1, dose_reconciled=True,
                 )
         self.assert_complete(doc, "declared-active-comparator")
+        dose = next(item for item in doc["administration_records"] if item["arm_id"] == "TEST-arm-control")
+        dose.update(measured_concentration=0, actual_delivered_dose=0)
+        report = self.assert_blocked(doc, D1, "nonpositive_active_comparator_dose")
+        self.assertEqual(report["research_completeness"]["maximum_positive_claim"], "none")
 
     def test_h4_formulation_binds_to_intervention_and_each_scoped_arm(self):
         doc = measured_document()

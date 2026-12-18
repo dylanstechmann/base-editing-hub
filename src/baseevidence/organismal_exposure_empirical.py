@@ -990,6 +990,8 @@ def _evaluate_dose(
     delivered = dose["actual_delivered_dose"]
     if arm["role"] == "treated" and delivered is not None and delivered <= 0:
         issues.append(("nonpositive_intervention_dose", f"{label} treated intervention administration lacks a positive actual delivered active dose."))
+    if arm["control_kind"] == "active_comparator" and delivered is not None and delivered <= 0:
+        issues.append(("nonpositive_active_comparator_dose", f"{label} active comparator administration lacks a positive actual delivered active dose."))
     if arm["control_kind"] == "matched_vehicle_route" and (
         (delivered is not None and delivered != 0)
         or (dose["measured_concentration"] is not None and dose["measured_concentration"] != 0)
@@ -1249,6 +1251,8 @@ def _domain_gate(
             delivered = dose["actual_delivered_dose"]
             if arm["role"] == "treated" and delivered is not None and delivered <= 0:
                 issues.add("nonpositive_intervention_dose", f"{label} administration {dose['administration_id']} has no positive delivered active dose.")
+            if arm["control_kind"] == "active_comparator" and delivered is not None and delivered <= 0:
+                issues.add("nonpositive_active_comparator_dose", f"{label} administration {dose['administration_id']} has no positive active comparator dose.")
             if arm["control_kind"] == "matched_vehicle_route" and (
                 (delivered is not None and delivered != 0)
                 or (dose["measured_concentration"] is not None and dose["measured_concentration"] != 0)
