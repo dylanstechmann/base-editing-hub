@@ -78,9 +78,17 @@ integers; small numeric fields retain float normalization. Native baseline-to-
 final differences and schedule sums use stdlib `Decimal` helpers so exact-int/
 representable-float pairs above `2^53` never round through binary float before
 arithmetic (baseline `9007199254740993` and final `9007199254740994.0` report
-change `1.0`). This applies to all emitted `observed_change` fields (D1 color
-channels and D2/D4/D5 scalar outcomes) and D7 washout-completion addition,
-while small-number output bytes and finite/native bounds are preserved.
+change `1.0`). Exact integral derived differences and sums remain JSON
+integers when float would be lossy, representable results remain floats, and
+positive zero/small-number output bytes are preserved. A nonintegral
+`observed_change` that cannot be represented exactly becomes `null` (unknown)
+rather than a misleading rounded value; direct nonintegral-unrepresentable
+`_exact_native_sum` calls raise a clear `ValueError`. This applies to all
+emitted `observed_change` fields (D1 color channels and D2/D4/D5 scalar
+outcomes) and D7 washout-completion addition, where exact `Decimal` comparisons
+preserve exact integral completions as JSON integers and fail closed with
+`washout_time_not_exactly_representable` for unrepresentable nonintegral
+completions, while finite/native bounds are preserved.
 `-0.0` is canonicalized to `0.0`, while recursive JSON-type-exact mirror checks
 reject `1` vs `1.0`, `0` vs `0.0`, and signed-zero divergence. Relative-path
 load errors retain caller spelling and do not expose resolved host paths.

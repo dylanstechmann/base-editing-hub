@@ -1571,3 +1571,38 @@ pages, so they no longer rest on indirect public-map cross-checks.
   manifest
   `/workspace/checkpoint-manifest-base-editing-hub-wave20-pigmentation-empirical-review-fixes-2026-12-18.json`;
   publication execution and remote verification follow this commit.
+
+### 2026-12-18 Wave 20 exactness remediation follow-up (agent-run)
+
+- **Late finding:** `_exact_native_difference` and `_exact_native_sum` still
+  cast exact `Decimal` results to float, rounding exact derived values above
+  `2^53`. `_exact_native_difference` now uses `_exact_native_json_number`:
+  exact integral differences not representable as float remain JSON integers,
+  representable results remain floats, positive zero/small-number bytes are
+  preserved, and nonintegral unrepresentable changes return `None` (`null`)
+  rather than a misleading rounded `observed_change`. `_exact_native_sum`
+  follows the same exact representation and raises a clear `ValueError` for
+  nonintegral unrepresentable sums; exact `Decimal` washout behavior is
+  unchanged.
+- **Regressions:** direct checks assert
+  `_exact_native_difference(9007199254740993, 0.0)` returns int
+  `9007199254740993` and `_exact_native_sum(9007199254740993, 2.0)` returns
+  int `9007199254740995` (nonintegral unrepresentable sum raises); report-level
+  `observed_change` assertions preserve exact large integer values and return
+  `null` for nonintegral-unrepresentable changes. Existing exact washout
+  integer schedule and `1.0` mixed-difference regressions are retained.
+- **Independent focused closure: no regression.** Native focused suite: **49
+  tests OK**; ledger suite: **71 tests OK**; full suite: **876 tests OK**;
+  `verify_hub.py`: **876 tests / 20 receipts / 13 modalities / 2 vectors / web
+  bundle ok**. Focused Ruff and `git diff --check` are clean; the explicit
+  8-file Wave20 secrets scan is clean; deterministic native/ledger
+  replay/no-clobber checks are clean. Native/request/ledger pins remain
+  131,033/`fc4fa2d0...`, 2,265/`a7bcbcba...`, and 212,608/`e1c97974...`; all
+  11 prior artifact pins and 3 prior composed hashes remain preserved.
+- **Follow-up checkpoint configuration:** branch
+  `wave/pigmentation-empirical-2026-12-17`, annotated tag
+  `checkpoint/wave20-pigmentation-empirical-exactness-remediation-2026-12-18`,
+  external manifest
+  `/workspace/checkpoint-manifest-base-editing-hub-wave20-pigmentation-empirical-exactness-remediation-2026-12-18.json`;
+  publication execution and remote verification follow this commit (no commit
+  hash or remote state is claimed here).

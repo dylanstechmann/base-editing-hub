@@ -2031,7 +2031,13 @@ class PigmentationEmpiricalChecks(unittest.TestCase):
         self.assertEqual(empirical._exact_native_difference(huge_float, huge_int), 1.0)
         self.assertIs(type(empirical._exact_native_difference(huge_float, huge_int)), float)
         self.assertEqual(empirical._exact_native_difference(huge_int, huge_float), -1.0)
+        self.assertEqual(empirical._exact_native_difference(9007199254740993, 0.0), 9007199254740993)
+        self.assertIs(type(empirical._exact_native_difference(9007199254740993, 0.0)), int)
         self.assertEqual(empirical._exact_native_sum(huge_int, 1.0), huge_float)
+        self.assertEqual(empirical._exact_native_sum(9007199254740993, 2.0), 9007199254740995)
+        self.assertIs(type(empirical._exact_native_sum(9007199254740993, 2.0)), int)
+        with self.assertRaisesRegex(ValueError, "nonintegral and cannot be represented exactly"):
+            empirical._exact_native_sum(9007199254740993, 1.4)
         self.assertEqual(empirical._exact_native_difference(1.1, 1.0), 1.1 - 1.0)
         self.assertEqual(empirical._exact_native_sum(1.0, 2.0), 1.0 + 2.0)
         self.assertIsNone(empirical._exact_native_difference(None, 1.0))
@@ -2139,6 +2145,42 @@ class PigmentationEmpiricalChecks(unittest.TestCase):
         self.assertEqual(summary["washout_completion_time_units"], d7_time_1)
         self.assertIs(type(summary["washout_completion_time_units"]), float)
         self.assertEqual(summary["scheduled_post_withdrawal_times"], [d7_time_1, d7_time_2])
+
+        document = measured_document()
+        baseline = observation_for(
+            document, D2, "direct_melanocyte_density_or_fraction", "u1", "arm-treated", "baseline_measurement"
+        )
+        final = observation_for(
+            document, D2, "direct_melanocyte_density_or_fraction", "u1", "arm-treated", "final_measurement"
+        )
+        baseline["native_value"] = 0.0
+        final["native_value"] = 9007199254740993
+        report = assess_pigmentation_evidence_input(document)
+        outcome = next(
+            item for item in report["domain_summaries"][D2]["observed_outcomes"]
+            if item["role"] == "direct_melanocyte_density_or_fraction"
+            and item["arm_id"] == "arm-treated" and item["unit_id"] == "u1"
+        )
+        self.assertEqual(outcome["observed_change"], 9007199254740993)
+        self.assertIs(type(outcome["observed_change"]), int)
+
+        document = measured_document()
+        baseline = observation_for(
+            document, D2, "direct_melanocyte_density_or_fraction", "u1", "arm-treated", "baseline_measurement"
+        )
+        final = observation_for(
+            document, D2, "direct_melanocyte_density_or_fraction", "u1", "arm-treated", "final_measurement"
+        )
+        baseline["native_value"] = 0.1
+        final["native_value"] = 9007199254740994.0
+        report = assess_pigmentation_evidence_input(document)
+        outcome = next(
+            item for item in report["domain_summaries"][D2]["observed_outcomes"]
+            if item["role"] == "direct_melanocyte_density_or_fraction"
+            and item["arm_id"] == "arm-treated" and item["unit_id"] == "u1"
+        )
+        self.assertIsNone(outcome["observed_change"])
+        self.assertTrue(report["evidence_gates"][D2]["gate_passed_for_research_evidence"])
 
     def test_exact_decimal_washout_boundary_and_representability_regressions(self):
         huge_int = 9007199254740993

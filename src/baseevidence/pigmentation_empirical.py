@@ -906,16 +906,16 @@ def _exact_native_decimal(value: int | float) -> Decimal:
     raise ValueError("exact native arithmetic requires finite int or float values")
 
 
-def _exact_native_difference(final_value: int | float | None, baseline_value: int | float | None) -> float | None:
+def _exact_native_difference(final_value: int | float | None, baseline_value: int | float | None) -> int | float | None:
     if final_value is None or baseline_value is None:
         return None
     with localcontext() as context:
         context.prec = _EXACT_NATIVE_DECIMAL_PRECISION
         difference = _exact_native_decimal(final_value) - _exact_native_decimal(baseline_value)
-    result = float(difference)
-    if not math.isfinite(result):
+    result, exact = _exact_native_json_number(difference)
+    if not exact:
         return None
-    return 0.0 if result == 0.0 else result
+    return result
 
 
 def _exact_native_decimal_sum(*values: int | float) -> Decimal:
@@ -937,12 +937,14 @@ def _exact_native_json_number(value: Decimal) -> tuple[int | float, bool]:
     return (0.0 if float_value == 0.0 else float_value), False
 
 
-def _exact_native_sum(*values: int | float) -> float:
+def _exact_native_sum(*values: int | float) -> int | float:
     total = _exact_native_decimal_sum(*values)
-    result = float(total)
-    if not math.isfinite(result):
-        raise ValueError("exact native sum exceeds the finite numeric bound")
-    return 0.0 if result == 0.0 else result
+    result, exact = _exact_native_json_number(total)
+    if not exact:
+        raise ValueError(
+            f"exact native sum {total} is nonintegral and cannot be represented exactly as a JSON numeric value"
+        )
+    return result
 
 
 def _ids(value: Any, name: str, *, maximum: int = 512) -> list[str]:
