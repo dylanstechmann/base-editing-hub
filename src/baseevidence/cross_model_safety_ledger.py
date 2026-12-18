@@ -16,6 +16,7 @@ import re
 import stat
 import tempfile
 from collections.abc import Mapping, Sequence
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -67,6 +68,48 @@ from baseevidence.epigenetic_calibration import (
 )
 from baseevidence.epigenetic_calibration import (
     _validate_evidence_ledger as _validate_calibration_ledger,
+)
+from baseevidence.organismal_exposure_empirical import (
+    ANALYSIS_KIND as ORGANISMAL_EXPOSURE_EMPIRICAL_ANALYSIS_KIND,
+)
+from baseevidence.organismal_exposure_empirical import (
+    D1 as EMPIRICAL_EXPOSURE_D1,
+)
+from baseevidence.organismal_exposure_empirical import (
+    D2 as EMPIRICAL_EXPOSURE_D2,
+)
+from baseevidence.organismal_exposure_empirical import (
+    D3 as EMPIRICAL_EXPOSURE_D3,
+)
+from baseevidence.organismal_exposure_empirical import (
+    D4 as EMPIRICAL_EXPOSURE_D4,
+)
+from baseevidence.organismal_exposure_empirical import (
+    D5 as EMPIRICAL_EXPOSURE_D5,
+)
+from baseevidence.organismal_exposure_empirical import (
+    D6 as EMPIRICAL_EXPOSURE_D6,
+)
+from baseevidence.organismal_exposure_empirical import (
+    LIMITATIONS as ORGANISMAL_EXPOSURE_NATIVE_LIMITATIONS,
+)
+from baseevidence.organismal_exposure_empirical import (
+    NONCLAIMS as ORGANISMAL_EXPOSURE_EMPIRICAL_NONCLAIMS,
+)
+from baseevidence.organismal_exposure_empirical import (
+    SCHEMA_ID as ORGANISMAL_EXPOSURE_EMPIRICAL_SCHEMA,
+)
+from baseevidence.organismal_exposure_empirical import (
+    _canonical_number as _canonical_exposure_number,
+)
+from baseevidence.organismal_exposure_empirical import (
+    _finite_decimal as _finite_exposure_decimal,
+)
+from baseevidence.organismal_exposure_empirical import (
+    _finite_int as _finite_exposure_int,
+)
+from baseevidence.organismal_exposure_empirical import (
+    _validate_emitted_report as _validate_organismal_exposure_empirical_report,
 )
 from baseevidence.organismal_function_empirical import ADVERSE_DOMAIN as EMPIRICAL_ORGANISMAL_ADVERSE_DOMAIN
 from baseevidence.organismal_function_empirical import (
@@ -169,6 +212,7 @@ SUPPORTED_SCHEMAS = frozenset({
     CLONAL_SPATIAL_EMPIRICAL_SCHEMA,
     CHROMATIN_MULTIOMIC_EMPIRICAL_SCHEMA,
     ORGANISMAL_FUNCTION_EMPIRICAL_SCHEMA,
+    ORGANISMAL_EXPOSURE_EMPIRICAL_SCHEMA,
     PIGMENTATION_EMPIRICAL_SCHEMA,
 })
 
@@ -212,6 +256,14 @@ ORGANISMAL_FUNCTION_EMPIRICAL_DOMAINS = {
     "adverse_outcomes": EMPIRICAL_ORGANISMAL_ADVERSE_DOMAIN,
     "post_withdrawal_durability": EMPIRICAL_ORGANISMAL_DURABILITY_DOMAIN,
 }
+ORGANISMAL_EXPOSURE_EMPIRICAL_DOMAINS = {
+    "administered_dose_accounting": EMPIRICAL_EXPOSURE_D1,
+    "whole_organism_exposure": EMPIRICAL_EXPOSURE_D2,
+    "target_site_exposure": EMPIRICAL_EXPOSURE_D3,
+    "off_target_biodistribution": EMPIRICAL_EXPOSURE_D4,
+    "persistence_and_clearance": EMPIRICAL_EXPOSURE_D5,
+    "excretion_shedding_and_environmental_release": EMPIRICAL_EXPOSURE_D6,
+}
 PIGMENTATION_EMPIRICAL_DOMAINS = {
     "visible_color_phenotype": EMPIRICAL_PIGMENTATION_VISIBLE_COLOR_DOMAIN,
     "melanocyte_and_melanin_state": EMPIRICAL_PIGMENTATION_MELANOCYTE_DOMAIN,
@@ -230,6 +282,7 @@ NATIVE_DOMAINS = frozenset({
     *CLONAL_SPATIAL_EMPIRICAL_DOMAINS.values(),
     *CHROMATIN_MULTIOMIC_EMPIRICAL_DOMAINS.values(),
     *ORGANISMAL_FUNCTION_EMPIRICAL_DOMAINS.values(),
+    *ORGANISMAL_EXPOSURE_EMPIRICAL_DOMAINS.values(),
     *PIGMENTATION_EMPIRICAL_DOMAINS.values(),
 })
 CALIBRATION_GATE_NAMES = {
@@ -332,6 +385,10 @@ PIGMENTATION_EMPIRICAL_NONCLAIMS = {
 PIGMENTATION_EMPIRICAL_LIMITATIONS = (
     "Pigmentation empirical intake preserves declared direct visible-color, melanocyte/melanin, clonal/spatial, genomic/chromatin, target-tissue function, oncogenic-outcome, and post-withdrawal durability evidence per independent unit; private native validation does not authenticate declarations, and completeness is not cosmetic efficacy, safety, clinical readiness, or rejuvenation.",
     "Pigmentation empirical evidence from skin, hair-follicle, or iris/eye targets and from human or animal model scopes remains non-transferable; direct post-withdrawal measurements are not normalized pigment-pool persistence or simulator outputs.",
+)
+ORGANISMAL_EXPOSURE_EMPIRICAL_LIMITATIONS = (
+    *ORGANISMAL_EXPOSURE_NATIVE_LIMITATIONS,
+    "Organismal-exposure empirical intake retains exact native dose/time arithmetic and per-occurrence accounting without PK fitting, exposure-response, cross-scope pooling, biological-state coupling, or safety/readiness inference; positive findings and measured bounds remain visible without becoming harm, zero, absence, or clearance.",
 )
 
 STATUS_PRECEDENCE = {
@@ -442,6 +499,37 @@ def _parse_json(raw: bytes, name: str) -> Any:
             object_pairs_hook=_unique_object,
             parse_constant=_reject_constant,
             parse_float=_finite_float,
+        )
+    except UnicodeDecodeError as error:
+        raise ValueError(f"{name} must be UTF-8 JSON") from error
+    except json.JSONDecodeError as error:
+        raise ValueError(f"{name} must be valid strict JSON: {error.msg}") from error
+    except RecursionError as error:
+        raise ValueError(f"{name} JSON nesting is too deep") from error
+    pending = [(document, 1)]
+    while pending:
+        value, depth = pending.pop()
+        if depth > MAX_JSON_NESTING:
+            raise ValueError(f"{name} JSON nesting exceeds {MAX_JSON_NESTING}")
+        if isinstance(value, dict):
+            pending.extend((child, depth + 1) for child in value.values())
+        elif isinstance(value, list):
+            pending.extend((child, depth + 1) for child in value)
+    return document
+
+
+def _parse_report_json(raw: bytes, name: str) -> Any:
+    """Inspect legacy schema first, then reparse exposure numbers exactly."""
+    inspected = _parse_json(raw, name)
+    if not isinstance(inspected, Mapping) or inspected.get("schema_id") != ORGANISMAL_EXPOSURE_EMPIRICAL_SCHEMA:
+        return inspected
+    try:
+        document = json.loads(
+            raw.decode("utf-8"),
+            object_pairs_hook=_unique_object,
+            parse_constant=_reject_constant,
+            parse_float=_finite_exposure_decimal,
+            parse_int=_finite_exposure_int,
         )
     except UnicodeDecodeError as error:
         raise ValueError(f"{name} must be UTF-8 JSON") from error
@@ -2305,6 +2393,251 @@ def _adapt_pigmentation_empirical(source_id: str, document: Mapping[str, Any], p
     return result
 
 
+def _adapt_organismal_exposure_empirical(source_id: str, document: Mapping[str, Any], pin: Mapping[str, Any], scope_id: str) -> dict[str, Any]:
+    """Privately revalidate and retain exact native exposure occurrence accounting."""
+    if document.get("scope_id") != scope_id:
+        raise ValueError(f"source {source_id} scope_id does not match its declared request scope label")
+    if (
+        document.get("analysis_kind") != ORGANISMAL_EXPOSURE_EMPIRICAL_ANALYSIS_KIND
+        or document.get("research_only") is not True
+        or document.get("scope_provenance") != "declared_unverified"
+        or document.get("scope_authenticated") is not False
+        or document.get("biological_validation_status") != "not_established_by_this_tool"
+    ):
+        raise ValueError(f"source {source_id} has inconsistent organismal-exposure empirical identity")
+    report = _validate_organismal_exposure_empirical_report(document, source_id=source_id)
+    provenance = _mapping(report["dataset_provenance"], f"source {source_id}.dataset_provenance")
+    observations = {item["observation_id"]: item for item in report["observations"]}
+    administrations = {item["administration_id"]: item for item in report["administration_records"]}
+    arms = {item["arm_id"]: item for item in report["arms"]}
+    assays = {item["assay_id"]: item for item in report["assays"]}
+    observation_assessments = report["observation_assessments"]
+    administration_assessments = report["administration_assessments"]
+    qc_assessments = report["qc_assessments"]
+
+    def coverage_fields(native_status: str, eligible: bool, codes: Sequence[str], coverage_status: str | None = None) -> dict[str, Any]:
+        if coverage_status is None:
+            if eligible and native_status in _NATIVE_MEASURED_IDENTIFIER_STATUSES:
+                coverage_status = "measured_complete"
+            elif native_status in ("synthetic_declared", "synthetic_only"):
+                coverage_status = "synthetic"
+            elif native_status == "inferred_only":
+                coverage_status = "inferred"
+            elif native_status == "not_assessed":
+                coverage_status = "not_assessed"
+            else:
+                coverage_status = "insufficient"
+        return _coverage_eligibility_fields(native_status, eligible, codes, coverage_status)
+
+    domains = []
+    all_unit_ids: set[str] = set()
+    all_assay_ids: set[str] = set()
+    all_analyte_ids: set[str] = set()
+    all_matrix_ids: set[str] = set()
+    for ledger_key, domain in ORGANISMAL_EXPOSURE_EMPIRICAL_DOMAINS.items():
+        entry = report["evidence_ledger"][ledger_key]
+        arm_ids = sorted(entry["treated_arm_ids"] + entry["comparator_arm_ids"])
+        selected_unit_ids = {unit_id for arm_id in arm_ids for unit_id in arms[arm_id]["unit_ids"]}
+        domain_qc_assessments = [
+            item for item in qc_assessments if assays[item["assay_id"]]["domain"] == domain
+        ]
+        qc_only_assay_ids = {item["assay_id"] for item in domain_qc_assessments}
+        id_statuses: list[dict[str, Any]] = []
+        covered: set[tuple[str, str]] = set()
+
+        def add_occurrence_statuses(
+            assessment: Mapping[str, Any],
+            record: Mapping[str, Any],
+            identifiers_for_occurrence: Sequence[tuple[str, str]],
+            pointer: str,
+        ) -> None:
+            native_status = assessment["empirical_status"]
+            if native_status == "not_selected":
+                codes = ["exposure_occurrence_not_selected"]
+            elif native_status in _NATIVE_MEASURED_IDENTIFIER_STATUSES:
+                codes = []
+            elif native_status == "not_assessed":
+                codes = ["exposure_occurrence_not_assessed"]
+            else:
+                codes = ["exposure_occurrence_not_measured"]
+            eligible = native_status in _NATIVE_MEASURED_IDENTIFIER_STATUSES
+            for id_kind, identifier in identifiers_for_occurrence:
+                id_statuses.append({
+                    "id_kind": id_kind,
+                    "id": identifier,
+                    "status": native_status,
+                    "record_kind": assessment["record_kind"],
+                    "json_pointer": pointer,
+                    "native_blocking_codes": copy.deepcopy(assessment["blocking_codes"]),
+                    "native_blocking_reasons": copy.deepcopy(assessment["blocking_reasons"]),
+                    "native_status_reason": record.get("status_reason"),
+                    **coverage_fields(native_status, eligible, codes),
+                })
+                covered.add((id_kind, identifier))
+
+        if domain == EMPIRICAL_EXPOSURE_D1:
+            domain_records = report["administration_records"]
+            domain_assessments = administration_assessments
+            domain_requirements: list[Mapping[str, Any]] = []
+            analyte_ids: list[str] = []
+            matrix_ids: list[str] = []
+            unit_ids = sorted(selected_unit_ids | {item["unit_id"] for item in domain_assessments})
+            assay_ids = sorted({
+                item["assay_id"] for item in report["assays"] if item["domain"] == domain
+            } | {item["assay_id"] for item in domain_records})
+            for index, assessment in enumerate(domain_assessments):
+                record = administrations[assessment["administration_id"]]
+                add_occurrence_statuses(
+                    assessment,
+                    record,
+                    (("unit_id", assessment["unit_id"]), ("assay_id", record["assay_id"])),
+                    f"/administration_assessments/{index}/empirical_status",
+                )
+            snapshot = {
+                "summary": copy.deepcopy(report["domain_summaries"][domain]),
+                "native_administration_records": copy.deepcopy(domain_records),
+                "native_administration_assessments": copy.deepcopy(domain_assessments),
+                "native_qc_assessments": copy.deepcopy(domain_qc_assessments),
+                "native_requirements": [],
+                "native_evidence_ledger": copy.deepcopy(entry),
+            }
+        else:
+            domain_records = [item for item in report["observations"] if item["domain"] == domain]
+            domain_assessments = [item for item in observation_assessments if item["domain"] == domain]
+            domain_requirements = [item for item in report["requirements"] if item["domain"] == domain]
+            analyte_ids = sorted(
+                {item["analyte_id"] for item in domain_requirements}
+                | {item["analyte_id"] for item in domain_assessments}
+            )
+            matrix_ids = sorted(
+                {item["matrix_id"] for item in domain_requirements}
+                | {item["matrix_id"] for item in domain_assessments}
+            )
+            unit_ids = sorted(selected_unit_ids | {item["unit_id"] for item in domain_assessments})
+            assay_ids = sorted({
+                item["assay_id"] for item in report["assays"] if item["domain"] == domain
+            } | {item["assay_id"] for item in domain_records})
+            for index, assessment in enumerate(report["observation_assessments"]):
+                if assessment["domain"] != domain:
+                    continue
+                record = observations[assessment["observation_id"]]
+                add_occurrence_statuses(
+                    assessment,
+                    record,
+                    (
+                        ("analyte_id", assessment["analyte_id"]),
+                        ("matrix_id", assessment["matrix_id"]),
+                        ("unit_id", assessment["unit_id"]),
+                        ("assay_id", assessment["assay_id"]),
+                    ),
+                    f"/observation_assessments/{index}/empirical_status",
+                )
+            snapshot = {
+                "summary": copy.deepcopy(report["domain_summaries"][domain]),
+                "native_observations": copy.deepcopy(domain_records),
+                "native_observation_assessments": copy.deepcopy(domain_assessments),
+                "native_qc_assessments": copy.deepcopy(domain_qc_assessments),
+                "native_requirements": copy.deepcopy(domain_requirements),
+                "native_evidence_ledger": copy.deepcopy(entry),
+            }
+        for id_kind, identifiers in (
+            ("analyte_id", analyte_ids),
+            ("matrix_id", matrix_ids),
+            ("unit_id", unit_ids),
+            ("assay_id", assay_ids),
+        ):
+            for identifier in identifiers:
+                if (id_kind, identifier) in covered:
+                    continue
+                if id_kind == "assay_id":
+                    codes = [
+                        "assay_qc_only_not_measurement" if identifier in qc_only_assay_ids
+                        else "assay_no_measurement_observation"
+                    ]
+                elif id_kind == "unit_id":
+                    codes = ["unit_no_gate_eligible_measured_observation"]
+                else:
+                    codes = [f"exposure_{id_kind[:-3]}_not_observed"]
+                id_statuses.append({
+                    "id_kind": id_kind,
+                    "id": identifier,
+                    "status": "not_assessed",
+                    "record_kind": entry["provenance"]["record_kind"],
+                    "json_pointer": f"/evidence_ledger/{ledger_key}",
+                    "native_blocking_codes": [],
+                    "native_blocking_reasons": [],
+                    "native_status_reason": None,
+                    **coverage_fields("not_assessed", False, codes, "not_assessed"),
+                })
+        id_statuses.sort(key=lambda item: (item["id_kind"], item["id"], item["json_pointer"]))
+        all_unit_ids.update(unit_ids)
+        all_assay_ids.update(assay_ids)
+        all_analyte_ids.update(analyte_ids)
+        all_matrix_ids.update(matrix_ids)
+        identifiers = {
+            "region_ids": [], "locus_ids": [], "axis_ids": [], "feature_ids": [],
+            "cell_type_ids": [], "perturbation_ids": [], "endpoint_ids": [],
+            "outcome_ids": [], "organ_ids": [], "analyte_ids": analyte_ids,
+            "matrix_ids": matrix_ids, "unit_ids": unit_ids, "assay_ids": assay_ids,
+        }
+        domains.append(_empirical_domain(domain, report["evidence_gates"][domain], identifiers, id_statuses, snapshot))
+    domains.sort(key=lambda item: item["domain"])
+    result = _base_source(
+        source_id,
+        ORGANISMAL_EXPOSURE_EMPIRICAL_SCHEMA,
+        "analysis_kind",
+        ORGANISMAL_EXPOSURE_EMPIRICAL_ANALYSIS_KIND,
+        pin,
+        scope_id,
+    )
+    result.update({
+        "dataset_id": report["dataset_id"],
+        "species_id": report["species_id"],
+        "model_class": report["model_class"],
+        "time_unit": report["time_unit"],
+        "native_scope": copy.deepcopy(report["scope"]),
+        "native_intervention": copy.deepcopy(report["intervention"]),
+        "native_administration_route": copy.deepcopy(report["administration_route"]),
+        "target_site": copy.deepcopy(report["target_site"]),
+        "dataset_provenance": copy.deepcopy(provenance),
+        "parameterization_status": report["research_completeness"]["evidence_status"],
+        "native_research_completeness": copy.deepcopy(report["research_completeness"]),
+        "native_input_summary": copy.deepcopy(report["input_summary"]),
+        "native_resource_usage": copy.deepcopy(report["resource_usage"]),
+        "native_source_pk_summaries": copy.deepcopy(report["source_pk_summaries"]),
+        "native_independent_units": copy.deepcopy(report["independent_units"]),
+        "native_arms": copy.deepcopy(report["arms"]),
+        "native_analytes": copy.deepcopy(report["analytes"]),
+        "native_matrices": copy.deepcopy(report["matrices"]),
+        "native_requirements": copy.deepcopy(report["requirements"]),
+        "native_assays": copy.deepcopy(report["assays"]),
+        "native_qc_records": copy.deepcopy(report["qc_records"]),
+        "native_identifier_inventory": {
+            "scenario_ids": [], "clone_ids": [], "region_ids": [], "required_region_ids": [],
+            "locus_ids": [], "axis_ids": [], "series_ids": [], "feature_ids": [],
+            "cell_type_ids": [], "perturbation_ids": [], "endpoint_ids": [],
+            "outcome_ids": [], "organ_ids": [],
+            "analyte_ids": sorted(item["analyte_id"] for item in report["analytes"]),
+            "matrix_ids": sorted(item["matrix_id"] for item in report["matrices"]), "unit_ids": sorted(all_unit_ids),
+            "assay_ids": sorted(all_assay_ids),
+        },
+        "native_comparison_direction": "independent_unit_native_organismal_exposure_accounting_no_pk_or_cross_scope_inference",
+        "native_comparison_basis": "Per-domain, per-arm, per-independent-unit exact native dose/time, analyte, matrix, assay, QC, schedule, recovery, persistence, and release accounting; source PK summaries are inventory only and no numerical pooling or exposure-response inference occurs.",
+        "native_state_semantics": "Administered dose, whole-organism exposure, target-site exposure, off-target biodistribution, persistence/clearance observations, and excretion/shedding/environmental release remain separate native states; positive findings imply neither safety nor harm and bounds are not zero or absence.",
+        "native_domains": domains,
+        "native_claim_gates": copy.deepcopy(report["biological_and_clinical_claim_gates"]),
+        "native_readiness": {**copy.deepcopy(report["readiness"]), **copy.deepcopy(report["inference_boundaries"])},
+        "native_inference_boundaries": copy.deepcopy(report["inference_boundaries"]),
+        "native_nonclaims": copy.deepcopy(report["nonclaims"]),
+        "native_limitations": _string_array(
+            [report["limitations"], *report["method_limitations"]],
+            f"source {source_id}.limitations",
+            maximum_items=64,
+        ),
+    })
+    return result
+
+
 def _adapt_source(source_id: str, document: Any, pin: Mapping[str, Any], scope_id: str) -> dict[str, Any]:
     report = _mapping(document, f"source {source_id}")
     schema_id = report.get("schema_id")
@@ -2324,6 +2657,8 @@ def _adapt_source(source_id: str, document: Any, pin: Mapping[str, Any], scope_i
         return _adapt_chromatin_multiomic_empirical(source_id, report, pin, scope_id)
     if schema_id == ORGANISMAL_FUNCTION_EMPIRICAL_SCHEMA:
         return _adapt_organismal_function_empirical(source_id, report, pin, scope_id)
+    if schema_id == ORGANISMAL_EXPOSURE_EMPIRICAL_SCHEMA:
+        return _adapt_organismal_exposure_empirical(source_id, report, pin, scope_id)
     if schema_id == PIGMENTATION_EMPIRICAL_SCHEMA:
         return _adapt_pigmentation_empirical(source_id, report, pin, scope_id)
     return _adapt_pigmentation(source_id, report, pin, scope_id)
@@ -2440,6 +2775,7 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
                 optional={
                     "region_ids", "locus_ids", "axis_ids", "feature_ids", "cell_type_ids", "perturbation_ids",
                     "endpoint_ids", "outcome_ids", "unit_ids", "assay_ids", "organ_ids",
+                    "analyte_ids", "matrix_ids",
                 },
                 name=f"claims[{claim_index}].requirements[{requirement_index}]",
             )
@@ -2450,7 +2786,14 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
                 key in requirement for key in ("feature_ids", "cell_type_ids", "perturbation_ids")
             ):
                 raise ValueError("feature/cell_type/perturbation IDs are supported only for chromatin/multi-omic empirical domains")
-            if domain in PIGMENTATION_EMPIRICAL_DOMAINS.values():
+            if domain not in ORGANISMAL_EXPOSURE_EMPIRICAL_DOMAINS.values() and any(
+                key in requirement for key in ("analyte_ids", "matrix_ids")
+            ):
+                raise ValueError("analyte/matrix IDs are supported only for organismal-exposure empirical domains")
+            if domain in ORGANISMAL_EXPOSURE_EMPIRICAL_DOMAINS.values():
+                if any(key in requirement for key in ("endpoint_ids", "outcome_ids", "organ_ids")):
+                    raise ValueError("endpoint/outcome/organ IDs are not supported for organismal-exposure empirical domains")
+            elif domain in PIGMENTATION_EMPIRICAL_DOMAINS.values():
                 if any(key in requirement for key in ("outcome_ids", "organ_ids")):
                     raise ValueError("outcome/organ IDs are supported only for organismal-function empirical domains")
             elif domain not in ORGANISMAL_FUNCTION_EMPIRICAL_DOMAINS.values() and any(
@@ -2469,6 +2812,9 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
                     canonical[kind] = _id_list(requirement.get(kind, []), f"claims[{claim_index}].requirements[{requirement_index}].{kind}")
             if domain in ORGANISMAL_FUNCTION_EMPIRICAL_DOMAINS.values():
                 for kind in ("endpoint_ids", "outcome_ids", "unit_ids", "assay_ids", "organ_ids"):
+                    canonical[kind] = _id_list(requirement.get(kind, []), f"claims[{claim_index}].requirements[{requirement_index}].{kind}")
+            if domain in ORGANISMAL_EXPOSURE_EMPIRICAL_DOMAINS.values():
+                for kind in ("analyte_ids", "matrix_ids", "unit_ids", "assay_ids"):
                     canonical[kind] = _id_list(requirement.get(kind, []), f"claims[{claim_index}].requirements[{requirement_index}].{kind}")
             if domain in PIGMENTATION_EMPIRICAL_DOMAINS.values():
                 for kind in ("endpoint_ids", "unit_ids", "assay_ids"):
@@ -2528,6 +2874,15 @@ def _compatibility(left: Mapping[str, Any], right: Mapping[str, Any]) -> dict[st
     if ORGANISMAL_FUNCTION_EMPIRICAL_SCHEMA in schemas and len(schemas) > 1:
         codes.extend(("organismal_functional_endpoints_not_surrogates_or_cross_model_outputs", "declared_effect_threshold_not_clinical_efficacy"))
         reasons.append("Declared organism-level functional endpoints remain distinct from every other schema; proxy or molecular surrogates, cross-model outputs, parameter transfer, pooled effect, clinical efficacy, and biological-state coupling are not authorized.")
+    if ORGANISMAL_EXPOSURE_EMPIRICAL_SCHEMA in schemas:
+        exposure_codes = (
+            "no_pk_or_composite_inference",
+            "positive_findings_not_safety_or_harm",
+            "bounds_are_not_zero_or_absence",
+            "no_cross_scope_pooling",
+        )
+        codes.extend(exposure_codes)
+        reasons.extend(ORGANISMAL_EXPOSURE_EMPIRICAL_NONCLAIMS[code] for code in exposure_codes)
     if PIGMENTATION_EMPIRICAL_SCHEMA in schemas and len(schemas) > 1:
         codes.extend((
             "empirical_pigmentation_not_simulator_or_proxy_substitute",
@@ -2574,7 +2929,7 @@ def _id_gap_strings(requirement: Mapping[str, Any], missing: Mapping[str, list[s
         "region_ids": "region_id", "locus_ids": "locus_id", "axis_ids": "axis_id",
         "feature_ids": "feature_id", "cell_type_ids": "cell_type_id", "perturbation_ids": "perturbation_id",
         "endpoint_ids": "endpoint_id", "outcome_ids": "outcome_id", "unit_ids": "unit_id", "assay_ids": "assay_id",
-        "organ_ids": "organ_id",
+        "organ_ids": "organ_id", "analyte_ids": "analyte_id", "matrix_ids": "matrix_id",
     }
     return sorted(
         f"{labels[kind]}:{identifier}"
@@ -2586,6 +2941,7 @@ def _id_gap_strings(requirement: Mapping[str, Any], missing: Mapping[str, list[s
 
 _NATIVE_MEASURED_IDENTIFIER_STATUSES = frozenset({
     "measured_declared",
+    "measured_bound_declared",
     "sufficient_for_research_parameterization",
 })
 _NATIVE_IDENTIFIER_BLOCKS = {
@@ -2593,6 +2949,7 @@ _NATIVE_IDENTIFIER_BLOCKS = {
     "missing": ("blocked_missing", "native_identifier_not_assessed", "A requested native identifier is not_assessed or missing; it is not measured-complete evidence."),
     "unevaluable": ("blocked_unevaluable", "native_identifier_unevaluable", "A requested native identifier is explicitly unevaluable; it is not measured-complete evidence."),
     "insufficient": ("blocked_insufficient", "native_identifier_insufficient", "A requested native identifier is insufficient; present but weak evidence is not complete."),
+    "not_selected": ("blocked_insufficient", "native_identifier_not_selected", "A requested native exposure occurrence is not_selected by the native domain allocation; unselected evidence cannot satisfy measured coverage."),
     "inferred_only": ("blocked_unevaluable", "native_identifier_inferred_only", "A requested native identifier is inferred_only; derived or model inference is not direct measured evidence."),
     "synthetic_declared": ("blocked_synthetic", "native_identifier_synthetic", "A requested native identifier is synthetic_declared; model or synthetic metadata cannot pass an empirical gate."),
     "synthetic_only": ("blocked_synthetic", "native_identifier_synthetic", "A requested native identifier is synthetic_only; model or synthetic metadata cannot pass an empirical gate."),
@@ -2619,6 +2976,11 @@ _NATIVE_COVERAGE_ELIGIBILITY_REASONS = {
     "region_assay_not_gate_eligible": "A requested region occurrence uses an assay/QC not gate-eligible for this domain; it cannot satisfy measured region coverage.",
     "region_measurement_not_gate_required": "A requested region occurrence uses a measurement kind not required by its native gate; it cannot satisfy measured region coverage.",
     "region_not_observed": "A requested region is inventoried but has no observed native occurrence; its coverage is not_assessed rather than measured-complete.",
+    "exposure_occurrence_not_selected": "A requested organismal-exposure occurrence is not_selected by the native domain allocation; its native status and reasons are retained and cannot satisfy coverage.",
+    "exposure_occurrence_not_assessed": "A requested organismal-exposure occurrence is not_assessed; missing evidence is not measured coverage.",
+    "exposure_occurrence_not_measured": "A requested organismal-exposure occurrence is proxy, synthetic, inferred, insufficient, or otherwise not direct measured evidence; its native status and reasons are retained.",
+    "exposure_analyte_not_observed": "A declared organismal-exposure analyte has no measured native occurrence in this domain; declaration is not measured coverage.",
+    "exposure_matrix_not_observed": "A declared organismal-exposure matrix has no measured native occurrence in this domain; declaration is not measured coverage.",
 }
 
 
@@ -2693,6 +3055,7 @@ def _coverage_for_requirement(claim: Mapping[str, Any], requirement: Mapping[str
         for kind in (
             "region_ids", "locus_ids", "axis_ids", "feature_ids", "cell_type_ids", "perturbation_ids",
             "endpoint_ids", "outcome_ids", "unit_ids", "assay_ids", "organ_ids",
+            "analyte_ids", "matrix_ids",
         )
         if kind in requirement
     )
@@ -2830,6 +3193,8 @@ def _coverage_for_requirement(claim: Mapping[str, Any], requirement: Mapping[str
                 blocking_reasons.append("One or more exact requested native IDs are missing or unknown; missing IDs are gaps, not zero.")
             elif requirement["domain"] in PIGMENTATION_EMPIRICAL_DOMAINS.values():
                 blocking_reasons.append("One or more exact requested endpoint/unit/assay or native IDs are missing or unknown; missing IDs are gaps, not zero.")
+            elif requirement["domain"] in ORGANISMAL_EXPOSURE_EMPIRICAL_DOMAINS.values():
+                blocking_reasons.append("One or more exact requested organismal-exposure analyte/matrix/unit/assay IDs are missing or unknown in this native domain; missing IDs are gaps, not zero or measured exposure.")
             else:
                 blocking_reasons.append("One or more exact requested region/locus/axis IDs are missing or unknown; missing IDs are gaps, not zero.")
         elif identifier_blocks:
@@ -2873,6 +3238,9 @@ def _coverage_for_requirement(claim: Mapping[str, Any], requirement: Mapping[str
         "unit_no_gate_eligible_measured_observation",
         "region_observation_not_measured",
         "region_not_observed",
+        "exposure_occurrence_not_assessed",
+        "exposure_analyte_not_observed",
+        "exposure_matrix_not_observed",
     } and (
         not identifier_blocks
         or all(block[1] == "native_identifier_not_assessed" for block in identifier_blocks)
@@ -2909,7 +3277,10 @@ def _coverage_for_requirement(claim: Mapping[str, Any], requirement: Mapping[str
         "blocking_reasons": sorted(set(blocking_reasons)),
         "conflict_ids": [] if conflict is None else [conflict["conflict_id"]],
     }
-    if requirement["domain"] in PIGMENTATION_EMPIRICAL_DOMAINS.values():
+    if requirement["domain"] in (
+        *PIGMENTATION_EMPIRICAL_DOMAINS.values(),
+        *ORGANISMAL_EXPOSURE_EMPIRICAL_DOMAINS.values(),
+    ):
         coverage["coverage_status"] = coverage_status
     return coverage, conflict
 
@@ -2930,15 +3301,20 @@ def _nonclaim_records(nonclaims: Mapping[str, str] | None = None) -> list[dict[s
 def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[str, Any]], request_bytes: int, aggregate_report_bytes: int, total_requirements: int) -> dict[str, Any]:
     sources = sorted(sources, key=lambda item: item["source_id"])
     has_organismal = any(source["schema_id"] == ORGANISMAL_FUNCTION_EMPIRICAL_SCHEMA for source in sources)
+    has_exposure = any(source["schema_id"] == ORGANISMAL_EXPOSURE_EMPIRICAL_SCHEMA for source in sources)
     has_pigmentation_empirical = any(source["schema_id"] == PIGMENTATION_EMPIRICAL_SCHEMA for source in sources)
     active_nonclaims = dict(NONCLAIMS)
     if has_organismal:
         active_nonclaims.update(ORGANISMAL_NONCLAIMS)
+    if has_exposure:
+        active_nonclaims.update(ORGANISMAL_EXPOSURE_EMPIRICAL_NONCLAIMS)
     if has_pigmentation_empirical:
         active_nonclaims.update(PIGMENTATION_EMPIRICAL_NONCLAIMS)
     limitations = list(LIMITATIONS)
     if has_organismal:
         limitations.extend(ORGANISMAL_LIMITATIONS)
+    if has_exposure:
+        limitations.extend(ORGANISMAL_EXPOSURE_EMPIRICAL_LIMITATIONS)
     if has_pigmentation_empirical:
         limitations.extend(PIGMENTATION_EMPIRICAL_LIMITATIONS)
     compatibilities = [
@@ -3095,7 +3471,7 @@ def compose_safety_evidence_ledger(request_path: str | Path) -> dict[str, Any]:
     for entry in report_entries:
         raw, pin = _resolve_report(request_root, entry)
         aggregate_bytes += len(raw)
-        report_document = _parse_json(raw, f"report {entry['source_id']}")
+        report_document = _parse_report_json(raw, f"report {entry['source_id']}")
         sources.append(_adapt_source(entry["source_id"], report_document, pin, entry["scope_id"]))
     return _compose(
         ledger_id,
@@ -3107,8 +3483,74 @@ def compose_safety_evidence_ledger(request_path: str | Path) -> dict[str, Any]:
     )
 
 
+def _encode_exposure_aware(report: Mapping[str, Any]) -> bytes:
+    """Encode exposure decimals exactly while retaining legacy float lexemes."""
+    encoded = bytearray()
+
+    def append(chunk: str | bytes) -> None:
+        raw = chunk.encode("utf-8") if isinstance(chunk, str) else chunk
+        if len(encoded) + len(raw) > MAX_OUTPUT_BYTES:
+            raise ValueError(f"cross-model safety ledger exceeds {MAX_OUTPUT_BYTES} serialized bytes")
+        encoded.extend(raw)
+
+    def emit(value: Any, level: int) -> None:
+        if value is None:
+            append("null")
+        elif value is True:
+            append("true")
+        elif value is False:
+            append("false")
+        elif isinstance(value, Decimal):
+            append(_canonical_exposure_number(value))
+        elif type(value) is int:
+            append(str(value))
+        elif type(value) is float:
+            append(json.dumps(value, allow_nan=False))
+        elif isinstance(value, str):
+            append(json.dumps(value, allow_nan=False))
+        elif isinstance(value, Mapping):
+            if any(not isinstance(key, str) for key in value):
+                raise ValueError("cross-model safety ledger object keys must be strings")
+            if not value:
+                append("{}")
+                return
+            append("{\n")
+            for index, key in enumerate(sorted(value)):
+                if index:
+                    append(",\n")
+                append(" " * (2 * (level + 1)))
+                append(json.dumps(key))
+                append(": ")
+                emit(value[key], level + 1)
+            append("\n" + " " * (2 * level) + "}")
+        elif isinstance(value, Sequence) and not isinstance(value, (str, bytes, bytearray)):
+            if not value:
+                append("[]")
+                return
+            append("[\n")
+            for index, item in enumerate(value):
+                if index:
+                    append(",\n")
+                append(" " * (2 * (level + 1)))
+                emit(item, level + 1)
+            append("\n" + " " * (2 * level) + "]")
+        else:
+            raise ValueError(f"unsupported cross-model safety ledger value type: {type(value).__name__}")
+
+    emit(report, 0)
+    append("\n")
+    return bytes(encoded)
+
+
 def encode_safety_evidence_ledger(report: Mapping[str, Any]) -> bytes:
     """Encode bounded deterministic sorted strict-finite JSON plus one newline."""
+    sources = report.get("sources", ())
+    has_exposure = isinstance(sources, Sequence) and any(
+        isinstance(source, Mapping) and source.get("schema_id") == ORGANISMAL_EXPOSURE_EMPIRICAL_SCHEMA
+        for source in sources
+    )
+    if has_exposure:
+        return _encode_exposure_aware(report)
     encoder = json.JSONEncoder(indent=2, sort_keys=True, allow_nan=False)
     encoded = bytearray()
     for chunk in encoder.iterencode(report):

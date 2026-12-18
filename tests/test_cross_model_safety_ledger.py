@@ -7,12 +7,14 @@ import runpy
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from decimal import Decimal
 from pathlib import Path
 from unittest import mock
 
 from baseevidence import chromatin_multiomic_empirical as chromatin_module
 from baseevidence import clonal_spatial_empirical as empirical_module
 from baseevidence import cross_model_safety_ledger as ledger_module
+from baseevidence import organismal_exposure_empirical as exposure_module
 from baseevidence import organismal_function_empirical as organismal_module
 from baseevidence import pigmentation_empirical as pigmentation_empirical_module
 from baseevidence.chromatin_multiomic_empirical import EMPIRICAL_DOMAINS as CHROMATIN_DOMAINS
@@ -33,6 +35,11 @@ from baseevidence.cross_model_safety_ledger import (
     encode_safety_evidence_ledger,
 )
 from baseevidence.epigenetic_calibration import calibrate_epigenetic_dynamics_input, encode_epigenetic_calibration
+from baseevidence.organismal_exposure_empirical import EMPIRICAL_DOMAINS as EXPOSURE_DOMAINS
+from baseevidence.organismal_exposure_empirical import (
+    assess_organismal_exposure_empirical_input,
+    encode_organismal_exposure_empirical,
+)
 from baseevidence.organismal_function_empirical import EMPIRICAL_DOMAINS as ORGANISMAL_DOMAINS
 from baseevidence.organismal_function_empirical import (
     assess_organismal_function_empirical_input,
@@ -2272,6 +2279,794 @@ class OrganismalFunctionLedgerChecks(unittest.TestCase):
             hashlib.sha256(encode_safety_evidence_ledger(existing_chromatin)).hexdigest(),
             "69ed6d5f8eb50e6d0641c3f4f6d567fcb983a98d7eace7597c4796166f26b162",
         )
+
+
+class OrganismalExposureLedgerChecks(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.exposure_helpers = runpy.run_path(str(TEST_DIR / "test_organismal_exposure_empirical.py"))
+        cls.complete_documents = {}
+        cls.complete_raw = {}
+        for model in ("human", "animal", "plant"):
+            document = {**cls.exposure_helpers["measured_document"](model), "scope_id": SCOPE}
+            native_report = assess_organismal_exposure_empirical_input(document)
+            cls.complete_documents[model] = native_report
+            cls.complete_raw[model] = encode_organismal_exposure_empirical(native_report)
+        cls.complete_document = cls.complete_documents["animal"]
+        synthetic_input = json.loads(
+            (REPO_ROOT / "examples" / "organismal_exposure_empirical_demo.json").read_text(encoding="utf-8")
+        )
+        cls.synthetic_raw = encode_organismal_exposure_empirical(
+            assess_organismal_exposure_empirical_input(synthetic_input)
+        )
+        cls.committed_synthetic_raw = (EXAMPLE_DIR / "organismal_exposure_empirical.json").read_bytes()
+
+        pigmentation_helpers = runpy.run_path(str(TEST_DIR / "test_pigmentation_empirical.py"))
+        legacy_document = {**pigmentation_helpers["measured_document"](), "scope_id": SCOPE}
+        cls.mixed_legacy_raw = encode_pigmentation_evidence(
+            assess_pigmentation_evidence_input(legacy_document)
+        )
+
+    def write_request(self, directory, report_specs, claims, *, ledger_id="test-exposure-ledger"):
+        root = Path(directory)
+        reports = []
+        for source_id, raw, scope in report_specs:
+            filename = f"{source_id}.json"
+            (root / filename).write_bytes(raw)
+            reports.append({
+                "source_id": source_id,
+                "path": filename,
+                "bytes": len(raw),
+                "sha256": hashlib.sha256(raw).hexdigest(),
+                "scope_id": scope,
+            })
+        path = root / "request.json"
+        path.write_bytes(encoded({
+            "schema_id": INPUT_SCHEMA_ID,
+            "ledger_id": ledger_id,
+            "reports": reports,
+            "claims": claims,
+        }))
+        return path
+
+    def exact_requirements(self, native_report):
+        dose_assessment = next(
+            item for item in native_report["administration_assessments"] if item["unit_id"] == "TEST-T1"
+        )
+        dose = next(
+            item for item in native_report["administration_records"]
+            if item["administration_id"] == dose_assessment["administration_id"]
+        )
+        requirements = [{
+            "domain": EXPOSURE_DOMAINS[0],
+            "unit_ids": [dose_assessment["unit_id"]],
+            "assay_ids": [dose["assay_id"]],
+        }]
+        for domain in EXPOSURE_DOMAINS[1:]:
+            assessment = next(
+                item for item in native_report["observation_assessments"]
+                if item["domain"] == domain and item["unit_id"] == "TEST-T1"
+            )
+            requirements.append({
+                "domain": domain,
+                "analyte_ids": [assessment["analyte_id"]],
+                "matrix_ids": [assessment["matrix_id"]],
+                "unit_ids": [assessment["unit_id"]],
+                "assay_ids": [assessment["assay_id"]],
+            })
+        return requirements
+
+    def test_exposure_human_animal_plant_adapter_exact_selectors_private_once_and_retention(self):
+        for model in ("human", "animal", "plant"):
+            native_report = self.complete_documents[model]
+            requirements = self.exact_requirements(native_report)
+            with self.subTest(model=model), tempfile.TemporaryDirectory() as directory:
+                request = self.write_request(
+                    directory,
+                    [("exposure-a", self.complete_raw[model], SCOPE)],
+                    [research(requirements), biological([{"domain": domain} for domain in EXPOSURE_DOMAINS])],
+                )
+                with (
+                    mock.patch.object(
+                        ledger_module,
+                        "_validate_organismal_exposure_empirical_report",
+                        wraps=ledger_module._validate_organismal_exposure_empirical_report,
+                    ) as private_validator,
+                    mock.patch(
+                        "baseevidence.organismal_exposure_empirical._build_report",
+                        wraps=exposure_module._build_report,
+                    ) as private_builder,
+                    mock.patch("baseevidence.organismal_exposure_empirical.assess_organismal_exposure_empirical_input") as assessor,
+                    mock.patch("baseevidence.organismal_function_empirical.assess_organismal_function_empirical_input") as organismal_assessor,
+                    mock.patch("baseevidence.pigmentation_empirical.assess_pigmentation_evidence_input") as pigmentation_assessor,
+                    mock.patch("baseevidence.clonal_spatial_empirical.assess_clonal_spatial_empirical_input") as empirical_assessor,
+                    mock.patch("baseevidence.pigmentation_dynamics.simulate_pigmentation_dynamics_input") as simulator,
+                    mock.patch("baseevidence.epigenetic_calibration.calibrate_epigenetic_dynamics_input") as calibrator,
+                ):
+                    report = compose_safety_evidence_ledger(request)
+                private_validator.assert_called_once()
+                private_builder.assert_called_once()
+                for function in (assessor, organismal_assessor, pigmentation_assessor, empirical_assessor, simulator, calibrator):
+                    function.assert_not_called()
+                source = report["sources"][0]
+                self.assertEqual(source["schema_id"], exposure_module.SCHEMA_ID)
+                self.assertEqual(source["model_class"], model)
+                self.assertEqual(source["dataset_provenance"]["record_kind"], "measured")
+                self.assertEqual(source["native_resource_usage"], native_report["resource_usage"])
+                self.assertEqual(source["native_research_completeness"], native_report["research_completeness"])
+                self.assertEqual(source["native_input_summary"], native_report["input_summary"])
+                self.assertEqual(source["native_source_pk_summaries"], native_report["source_pk_summaries"])
+                self.assertEqual(source["native_nonclaims"], native_report["nonclaims"])
+                self.assertEqual(source["native_inference_boundaries"], native_report["inference_boundaries"])
+                self.assertEqual(source["native_qc_records"], native_report["qc_records"])
+                self.assertTrue(all(value is False for value in source["native_readiness"].values()))
+                self.assertEqual(source["native_source_pk_summaries"][0]["summary_kind"], "half_life")
+                self.assertFalse(source["native_inference_boundaries"]["pk_models_fit"])
+                self.assertFalse(source["native_inference_boundaries"]["auc_calculated"])
+                domains = {item["domain"]: item for item in source["native_domains"]}
+                self.assertEqual(set(domains), set(EXPOSURE_DOMAINS))
+                for domain in EXPOSURE_DOMAINS:
+                    snapshot = domains[domain]["native_evidence_snapshot"]
+                    self.assertEqual(snapshot["summary"], native_report["domain_summaries"][domain])
+                    self.assertEqual(snapshot["native_evidence_ledger"], native_report["evidence_ledger"][exposure_module.DOMAIN_LEDGER_KEYS[domain]])
+                    qc = [item for item in native_report["qc_assessments"] if item["assay_id"].endswith(domain.rsplit(".", 1)[-1])]
+                    self.assertEqual(snapshot["native_qc_assessments"], qc)
+                    if domain == EXPOSURE_DOMAINS[0]:
+                        self.assertEqual(domains[domain]["identifier_inventory"]["analyte_ids"], [])
+                        self.assertEqual(domains[domain]["identifier_inventory"]["matrix_ids"], [])
+                        self.assertEqual(snapshot["native_administration_records"], native_report["administration_records"])
+                        self.assertEqual(snapshot["native_administration_assessments"], native_report["administration_assessments"])
+                    else:
+                        self.assertEqual(snapshot["native_requirements"], [item for item in native_report["requirements"] if item["domain"] == domain])
+                        self.assertEqual(snapshot["native_observations"], [item for item in native_report["observations"] if item["domain"] == domain])
+                        self.assertEqual(snapshot["native_observation_assessments"], [item for item in native_report["observation_assessments"] if item["domain"] == domain])
+                self.assertTrue(native_report["domain_summaries"][EXPOSURE_DOMAINS[3]]["positive_detection_observation_ids"])
+                self.assertTrue(domains[EXPOSURE_DOMAINS[3]]["native_evidence_snapshot"]["summary"]["positive_findings_are_visible_not_safety_or_harm"])
+                research_coverages = [item for item in report["coverage"] if item["claim_id"] == "research-claim"]
+                self.assertEqual(len(research_coverages), 6)
+                self.assertTrue(all(item["status"] == "satisfied_measured_complete" for item in research_coverages))
+                claims = {claim["claim_kind"]: claim for claim in report["claims"]}
+                self.assertEqual(claims["research_evidence_completeness"]["status"], "eligible_for_scoped_human_review")
+                self.assertEqual(claims["biological_or_clinical"]["status"], "blocked_biological_or_clinical_nonclaim")
+                self.assertFalse(claims["biological_or_clinical"]["claim_supported"])
+                self.assertFalse(report["composition"]["public_assessment_entrypoints_invoked"])
+                self.assertFalse(report["composition"]["numerical_metrics_pooled"])
+                self.assertFalse(report["readiness"]["clinical_ready"])
+                self.assertTrue(set(exposure_module.NONCLAIMS) <= set(report["readiness"]["nonclaim_codes"]))
+    def test_exposure_missing_ids_domain_restrictions_duplicates_and_per_kind_cap(self):
+        requirement = self.exact_requirements(self.complete_document)[1]
+        requirement["analyte_ids"].append("missing-analyte")
+        requirement["matrix_ids"].append("missing-matrix")
+        requirement["unit_ids"].append("missing-unit")
+        requirement["assay_ids"].append("missing-assay")
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(directory, [("exposure-a", self.complete_raw["animal"], SCOPE)], [research([requirement])])
+            coverage = compose_safety_evidence_ledger(request)["coverage"][0]
+            self.assertEqual(coverage["status"], "blocked_missing")
+            self.assertEqual(coverage["coverage_status"], "missing")
+            self.assertEqual(coverage["missing_analyte_ids"], ["missing-analyte"])
+            self.assertEqual(coverage["missing_matrix_ids"], ["missing-matrix"])
+            self.assertEqual(coverage["missing_unit_ids"], ["missing-unit"])
+            self.assertEqual(coverage["missing_assay_ids"], ["missing-assay"])
+            self.assertEqual(coverage["gap_ids"], [
+                "analyte_id:missing-analyte", "assay_id:missing-assay",
+                "matrix_id:missing-matrix", "unit_id:missing-unit",
+            ])
+            self.assertIn("requested_identifier_gap", coverage["blocking_codes"])
+            self.assertTrue(any("organismal-exposure analyte/matrix/unit/assay" in reason for reason in coverage["blocking_reasons"]))
+        for domain in (
+            "clonal_dynamics.model_output",
+            ORGANISMAL_DOMAINS[0],
+            PIGMENTATION_EMPIRICAL_DOMAINS[0],
+        ):
+            for id_kind in ("analyte_ids", "matrix_ids"):
+                with self.subTest(domain=domain, id_kind=id_kind), tempfile.TemporaryDirectory() as directory:
+                    request = self.write_request(
+                        directory,
+                        [("exposure-a", self.complete_raw["animal"], SCOPE)],
+                        [research([{"domain": domain, id_kind: ["TEST-parent"]}])],
+                    )
+                    with self.assertRaisesRegex(ValueError, "supported only for organismal-exposure"):
+                        compose_safety_evidence_ledger(request)
+        with tempfile.TemporaryDirectory() as directory:
+            duplicate = {"domain": EXPOSURE_DOMAINS[1], "analyte_ids": ["TEST-parent", "TEST-parent"]}
+            request = self.write_request(directory, [("exposure-a", self.complete_raw["animal"], SCOPE)], [research([duplicate])])
+            with self.assertRaisesRegex(ValueError, "exact unique IDs"):
+                compose_safety_evidence_ledger(request)
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("exposure-a", self.complete_raw["animal"], SCOPE)],
+                [research([{"domain": EXPOSURE_DOMAINS[1], "matrix_ids": ["one", "two"]}])],
+            )
+            with mock.patch.object(ledger_module, "MAX_IDS_PER_KIND", 1), self.assertRaisesRegex(ValueError, "exceeds 1 entries"):
+                compose_safety_evidence_ledger(request)
+
+    def test_exposure_d1_selector_gaps_and_qc_only_unobserved_assay(self):
+        with tempfile.TemporaryDirectory() as directory:
+            requirement = {
+                "domain": EXPOSURE_DOMAINS[0],
+                "analyte_ids": ["TEST-parent"],
+                "matrix_ids": ["TEST-matrix-plasma"],
+            }
+            request = self.write_request(directory, [("exposure-a", self.complete_raw["animal"], SCOPE)], [research([requirement])])
+            coverage = compose_safety_evidence_ledger(request)["coverage"][0]
+            self.assertEqual(coverage["status"], "blocked_missing")
+            self.assertEqual(coverage["missing_analyte_ids"], ["TEST-parent"])
+            self.assertEqual(coverage["missing_matrix_ids"], ["TEST-matrix-plasma"])
+            self.assertEqual(coverage["gap_ids"], ["analyte_id:TEST-parent", "matrix_id:TEST-matrix-plasma"])
+        document = self.exposure_helpers["measured_document"]("animal")
+        document["scope_id"] = SCOPE
+        assay = copy.deepcopy(next(item for item in document["assays"] if item["domain"] == EXPOSURE_DOMAINS[1]))
+        assay["assay_id"] = "TEST-assay-qc-only-unobserved"
+        document["assays"].append(assay)
+        qc_additions = []
+        for qc in document["qc_records"]:
+            if qc["assay_id"] == "TEST-assay-whole_organism_exposure":
+                qc = copy.deepcopy(qc)
+                qc["assay_id"] = assay["assay_id"]
+                qc["qc_id"] = qc["qc_id"].replace("TEST-qc-", "TEST-qc-only-", 1)
+                qc_additions.append(qc)
+        document["qc_records"].extend(qc_additions)
+        native_report = assess_organismal_exposure_empirical_input(document)
+        raw = encode_organismal_exposure_empirical(native_report)
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("exposure-qc-only", raw, SCOPE)],
+                [research([{"domain": EXPOSURE_DOMAINS[1], "assay_ids": [assay["assay_id"]]}])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            coverage = report["coverage"][0]
+            self.assertEqual(coverage["status"], "blocked_missing")
+            self.assertEqual(coverage["coverage_status"], "not_assessed")
+            self.assertIn("native_identifier_not_assessed", coverage["blocking_codes"])
+            self.assertIn("assay_qc_only_not_measurement", coverage["blocking_codes"])
+            status = next(item for item in coverage["native_identifier_statuses"] if item["id"] == assay["assay_id"])
+            self.assertEqual(status["status"], "not_assessed")
+            domain = next(item for item in report["sources"][0]["native_domains"] if item["domain"] == EXPOSURE_DOMAINS[1])
+            retained_qc = domain["native_evidence_snapshot"]["native_qc_assessments"]
+            self.assertTrue(any(item["assay_id"] == assay["assay_id"] for item in retained_qc))
+    def test_exposure_forged_values_times_products_gates_assessments_summaries_and_resources(self):
+        mutations = (
+            ("raw-value", lambda doc: doc["observations"][0].update(native_value=Decimal("999"))),
+            ("raw-time", lambda doc: doc["observations"][0].update(scheduled_time=Decimal("999"), actual_time=Decimal("999"))),
+            ("dose-product", lambda doc: doc["administration_records"][0].update(actual_delivered_dose=Decimal("999"))),
+            ("dose-time", lambda doc: doc["administration_records"][0].update(actual_time=Decimal("999"))),
+            ("gate", lambda doc: doc["evidence_gates"][EXPOSURE_DOMAINS[1]].update(gate_passed_for_research_evidence=False)),
+            ("readiness", lambda doc: doc["readiness"].update(clinical_ready=True)),
+            ("claim-gate", lambda doc: next(iter(doc["biological_and_clinical_claim_gates"].values())).update(claim_supported=True)),
+            ("observation-assessment", lambda doc: doc["observation_assessments"][0].update(actual_time=Decimal("999"))),
+            ("administration-assessment", lambda doc: doc["administration_assessments"][0].update(blocking_reasons=["forged"])),
+            ("qc-assessment", lambda doc: doc["qc_assessments"][0].update(declared_status="failed")),
+            ("common-completer-summary", lambda doc: doc["domain_summaries"][EXPOSURE_DOMAINS[4]].update(common_completer_map=[])),
+            ("common-completer-ledger", lambda doc: doc["evidence_ledger"]["persistence_and_clearance"].update(declared_common_completer_unit_ids=[])),
+            ("domain-summary", lambda doc: doc["domain_summaries"][EXPOSURE_DOMAINS[1]].update(required_combinations=0)),
+            ("research-completeness", lambda doc: doc["research_completeness"].update(gate_passed_for_research_evidence=False)),
+            ("input-summary", lambda doc: doc["input_summary"].update(observation_count=0)),
+            ("resource", lambda doc: doc["resource_usage"]["observations"].update(used=0)),
+            ("requirement-schedule", lambda doc: doc["requirements"][0].update(schedule=[])),
+        )
+        for label, mutation in mutations:
+            with self.subTest(forgery=label), tempfile.TemporaryDirectory() as directory:
+                document = copy.deepcopy(self.complete_document)
+                mutation(document)
+                raw = encode_organismal_exposure_empirical(document)
+                request = self.write_request(directory, [("exposure-forged", raw, SCOPE)], [research([{"domain": EXPOSURE_DOMAINS[1]}])])
+                with self.assertRaisesRegex(ValueError, "native identities|invalid native reconstruction|inconsistent"):
+                    compose_safety_evidence_ledger(request)
+
+    def test_exposure_wrong_schema_scope_missing_source_and_cli_no_output(self):
+        with tempfile.TemporaryDirectory() as directory:
+            document = copy.deepcopy(self.complete_document)
+            document["schema_id"] = "unsupported/99"
+            request = self.write_request(
+                directory,
+                [("exposure-wrong-schema", encode_organismal_exposure_empirical(document), SCOPE)],
+                [research([{"domain": EXPOSURE_DOMAINS[0]}])],
+            )
+            with self.assertRaisesRegex(ValueError, "unsupported report schema"):
+                compose_safety_evidence_ledger(request)
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("exposure-scope", self.complete_raw["animal"], "different-scope")],
+                [research([{"domain": EXPOSURE_DOMAINS[0]}], scope="different-scope")],
+            )
+            with self.assertRaisesRegex(ValueError, "scope_id does not match"):
+                compose_safety_evidence_ledger(request)
+        with tempfile.TemporaryDirectory() as directory:
+            document = copy.deepcopy(self.complete_document)
+            document["analysis_kind"] = "forged-analysis"
+            request = self.write_request(
+                directory,
+                [("exposure-kind", encode_organismal_exposure_empirical(document), SCOPE)],
+                [research([{"domain": EXPOSURE_DOMAINS[0]}])],
+            )
+            with self.assertRaisesRegex(ValueError, "inconsistent organismal-exposure"):
+                compose_safety_evidence_ledger(request)
+        with tempfile.TemporaryDirectory() as directory:
+            document = copy.deepcopy(self.complete_document)
+            del document["observations"]
+            request = self.write_request(
+                directory,
+                [("exposure-missing-field", encode_organismal_exposure_empirical(document), SCOPE)],
+                [research([{"domain": EXPOSURE_DOMAINS[0]}])],
+            )
+            with self.assertRaisesRegex(ValueError, "missing native report fields"):
+                compose_safety_evidence_ledger(request)
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("exposure-missing-source", self.complete_raw["animal"], SCOPE)],
+                [research([{"domain": EXPOSURE_DOMAINS[0]}])],
+            )
+            (Path(directory) / "exposure-missing-source.json").unlink()
+            with self.assertRaisesRegex(ValueError, "path cannot be resolved"):
+                compose_safety_evidence_ledger(request)
+        with tempfile.TemporaryDirectory() as directory:
+            document = copy.deepcopy(self.complete_document)
+            document["readiness"]["clinical_ready"] = True
+            request = self.write_request(
+                directory,
+                [("exposure-forged-cli", encode_organismal_exposure_empirical(document), SCOPE)],
+                [research([{"domain": EXPOSURE_DOMAINS[0]}])],
+            )
+            output = Path(directory) / "new" / "report.json"
+            with redirect_stdout(io.StringIO()) as stdout, redirect_stderr(io.StringIO()) as stderr, self.assertRaises(SystemExit) as caught:
+                main(["compose-safety-evidence-ledger", "--request", str(request), "--out", str(output)])
+            self.assertEqual(caught.exception.code, 2)
+            self.assertIn("native identities", stderr.getvalue())
+            self.assertNotIn("Traceback", stderr.getvalue())
+            self.assertEqual(stdout.getvalue(), "")
+            self.assertFalse(output.exists())
+
+    def test_exposure_duplicate_and_contradictory_sources_never_select_winner(self):
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("exposure-a", self.complete_raw["animal"], SCOPE), ("exposure-b", self.complete_raw["animal"], SCOPE)],
+                [research([{"domain": EXPOSURE_DOMAINS[1]}])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            self.assertEqual(report["coverage"][0]["status"], "blocked_ambiguous")
+            self.assertEqual(report["claims"][0]["status"], "blocked_ambiguous")
+            self.assertEqual(report["conflicts"][0]["kind"], "ambiguous_duplicate_source_coverage")
+        document = self.exposure_helpers["measured_document"]("animal")
+        document["scope_id"] = SCOPE
+        document["evidence_ledger"]["whole_organism_exposure"]["status"] = "insufficient"
+        insufficient_raw = encode_organismal_exposure_empirical(
+            assess_organismal_exposure_empirical_input(document)
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("exposure-complete", self.complete_raw["animal"], SCOPE), ("exposure-insufficient", insufficient_raw, SCOPE)],
+                [research([{"domain": EXPOSURE_DOMAINS[1]}])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            self.assertEqual(report["coverage"][0]["status"], "blocked_contradictory")
+            self.assertEqual(report["claims"][0]["status"], "blocked_contradictory")
+            self.assertEqual(report["conflicts"][0]["kind"], "unresolved_evidence_status_conflict")
+    def test_exposure_synthetic_proxy_and_not_selected_occurrences_retain_reasons(self):
+        for label, expected_status, expected_code, mutation in (
+            (
+                "synthetic", "blocked_synthetic", "native_identifier_synthetic",
+                lambda doc, obs: obs.update(provenance=self.exposure_helpers["provenance"]("synthetic")),
+            ),
+            (
+                "proxy", "blocked_insufficient", "native_identifier_insufficient",
+                lambda doc, obs: obs.update(measurement_kind="proxy"),
+            ),
+        ):
+            with self.subTest(occurrence=label), tempfile.TemporaryDirectory() as directory:
+                document = self.exposure_helpers["measured_document"]("animal")
+                document["scope_id"] = SCOPE
+                observation = next(
+                    item for item in document["observations"]
+                    if item["domain"] == EXPOSURE_DOMAINS[1] and item["unit_id"] == "TEST-T1"
+                )
+                mutation(document, observation)
+                native_report = assess_organismal_exposure_empirical_input(document)
+                assessment = next(
+                    item for item in native_report["observation_assessments"]
+                    if item["observation_id"] == observation["observation_id"]
+                )
+                requirement = {
+                    "domain": EXPOSURE_DOMAINS[1],
+                    "analyte_ids": [assessment["analyte_id"]],
+                    "matrix_ids": [assessment["matrix_id"]],
+                    "unit_ids": [assessment["unit_id"]],
+                    "assay_ids": [assessment["assay_id"]],
+                }
+                request = self.write_request(
+                    directory,
+                    [("exposure-occurrence", encode_organismal_exposure_empirical(native_report), SCOPE)],
+                    [research([requirement])],
+                )
+                report = compose_safety_evidence_ledger(request)
+                coverage = report["coverage"][0]
+                self.assertEqual(coverage["status"], expected_status)
+                self.assertIn(expected_code, coverage["blocking_codes"])
+                retained = next(
+                    item for item in coverage["native_identifier_statuses"]
+                    if item["id_kind"] == "unit_id" and item["id"] == assessment["unit_id"]
+                    and item["status"] == assessment["empirical_status"]
+                )
+                self.assertTrue(retained["native_blocking_reasons"])
+                snapshot = next(
+                    item for item in report["sources"][0]["native_domains"]
+                    if item["domain"] == EXPOSURE_DOMAINS[1]
+                )["native_evidence_snapshot"]
+                self.assertIn(assessment, snapshot["native_observation_assessments"])
+
+        document = self.exposure_helpers["measured_document"]("animal")
+        document["scope_id"] = SCOPE
+        unit = copy.deepcopy(next(item for item in document["independent_units"] if item["unit_id"] == "TEST-T1"))
+        unit["unit_id"] = "TEST-late-T1"
+        document["independent_units"].append(unit)
+        arm = copy.deepcopy(next(item for item in document["arms"] if item["arm_id"] == "TEST-arm-treated"))
+        arm.update(arm_id="TEST-arm-treated-late", unit_ids=[unit["unit_id"]])
+        document["arms"].append(arm)
+        dose = copy.deepcopy(next(
+            item for item in document["administration_records"]
+            if item["unit_id"] == "TEST-T1" and item["scheduled_time"] == 5
+        ))
+        dose.update(
+            administration_id="TEST-late-unselected-dose",
+            unit_id=unit["unit_id"],
+            arm_id=arm["arm_id"],
+            scheduled_time=20,
+            actual_time=20,
+        )
+        document["administration_records"].append(dose)
+        native_report = assess_organismal_exposure_empirical_input(document)
+        late_assessment = next(
+            item for item in native_report["administration_assessments"]
+            if item["administration_id"] == dose["administration_id"]
+        )
+        self.assertEqual(late_assessment["empirical_status"], "not_selected")
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("exposure-unselected-dose", encode_organismal_exposure_empirical(native_report), SCOPE)],
+                [research([{"domain": EXPOSURE_DOMAINS[0], "unit_ids": [unit["unit_id"]]}])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            coverage = report["coverage"][0]
+            self.assertEqual(coverage["status"], "blocked_insufficient")
+            self.assertIn("native_identifier_not_selected", coverage["blocking_codes"])
+            retained = next(item for item in coverage["native_identifier_statuses"] if item["id"] == unit["unit_id"])
+            self.assertEqual(retained["status"], "not_selected")
+            self.assertIn("unselected_dose_record", retained["native_blocking_codes"])
+
+        document = self.exposure_helpers["measured_document"]("animal")
+        document["scope_id"] = SCOPE
+        unit = copy.deepcopy(next(item for item in document["independent_units"] if item["unit_id"] == "TEST-T1"))
+        unit["unit_id"] = "TEST-unselected-U1"
+        document["independent_units"].append(unit)
+        arm = copy.deepcopy(next(item for item in document["arms"] if item["arm_id"] == "TEST-arm-control"))
+        arm.update(arm_id="TEST-arm-unselected", unit_ids=[unit["unit_id"]])
+        document["arms"].append(arm)
+        observation = copy.deepcopy(next(
+            item for item in document["observations"]
+            if item["domain"] == EXPOSURE_DOMAINS[1] and item["unit_id"] == "TEST-T1"
+        ))
+        observation.update(
+            observation_id="TEST-unselected-observation",
+            unit_id=unit["unit_id"],
+            arm_id=arm["arm_id"],
+        )
+        document["observations"].append(observation)
+        native_report = assess_organismal_exposure_empirical_input(document)
+        unselected = next(
+            item for item in native_report["observation_assessments"]
+            if item["observation_id"] == observation["observation_id"]
+        )
+        self.assertEqual(unselected["empirical_status"], "not_selected")
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("exposure-unselected-observation", encode_organismal_exposure_empirical(native_report), SCOPE)],
+                [research([{"domain": EXPOSURE_DOMAINS[1], "unit_ids": [unit["unit_id"]]}])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            coverage = report["coverage"][0]
+            self.assertEqual(coverage["status"], "blocked_insufficient")
+            self.assertIn("native_identifier_not_selected", coverage["blocking_codes"])
+            retained = next(item for item in coverage["native_identifier_statuses"] if item["id"] == unit["unit_id"])
+            self.assertEqual(retained["status"], "not_selected")
+            self.assertIn("unselected_observation", retained["native_blocking_codes"])
+
+    def test_exposure_valid_below_lod_and_loq_bounds_are_measured_bounds_not_zero(self):
+        for detection in ("below_lod", "below_loq"):
+            with self.subTest(detection=detection), tempfile.TemporaryDirectory() as directory:
+                document = self.exposure_helpers["measured_document"]("animal")
+                document["scope_id"] = SCOPE
+                observation = next(
+                    item for item in document["observations"]
+                    if item["domain"] == EXPOSURE_DOMAINS[4] and item["scheduled_time"] == 10
+                    and item["unit_id"] == "TEST-T1"
+                )
+                observation.update(
+                    native_value=None,
+                    detection_status=detection,
+                    status_reason="TEST-ONLY valid native bound; not zero, absence, or clearance",
+                )
+                native_report = assess_organismal_exposure_empirical_input(document)
+                assessment = next(
+                    item for item in native_report["observation_assessments"]
+                    if item["observation_id"] == observation["observation_id"]
+                )
+                self.assertEqual(assessment["empirical_status"], "measured_bound_declared")
+                requirement = {
+                    "domain": EXPOSURE_DOMAINS[4],
+                    "analyte_ids": [assessment["analyte_id"]],
+                    "matrix_ids": [assessment["matrix_id"]],
+                    "unit_ids": [assessment["unit_id"]],
+                    "assay_ids": [assessment["assay_id"]],
+                }
+                request = self.write_request(
+                    directory,
+                    [("exposure-bound", encode_organismal_exposure_empirical(native_report), SCOPE)],
+                    [research([requirement])],
+                )
+                report = compose_safety_evidence_ledger(request)
+                coverage = report["coverage"][0]
+                self.assertEqual(coverage["status"], "satisfied_measured_complete")
+                self.assertEqual(coverage["coverage_status"], "measured_complete")
+                self.assertTrue(any(item["status"] == "measured_bound_declared" for item in coverage["native_identifier_statuses"]))
+                snapshot = next(
+                    item for item in report["sources"][0]["native_domains"]
+                    if item["domain"] == EXPOSURE_DOMAINS[4]
+                )["native_evidence_snapshot"]
+                retained = next(item for item in snapshot["native_observations"] if item["observation_id"] == observation["observation_id"])
+                self.assertIsNone(retained["native_value"])
+                self.assertIsNotNone(retained["lod"] if detection == "below_lod" else retained["loq"])
+                self.assertIn(observation["observation_id"], snapshot["summary"]["bound_only_observation_ids"])
+                self.assertFalse(report["sources"][0]["native_inference_boundaries"]["below_lod_or_loq_treated_as_zero_absence_or_clearance"])
+                self.assertIn("bounds_are_not_zero_or_absence", report["readiness"]["nonclaim_codes"])
+                self.assertFalse(report["readiness"]["clinical_ready"])
+    def test_exposure_d6_not_applicable_rationale_is_not_measured_release(self):
+        document = self.exposure_helpers["measured_document"]("animal")
+        document["scope_id"] = SCOPE
+        document["administration_route"]["release_triggers"] = {
+            "excreta": False, "shedding": False, "environmental_release": False,
+        }
+        applicability = document["evidence_ledger"]["excretion_shedding_and_environmental_release"]["applicability"]
+        applicability.update(excreta=False, shedding=False, environmental_release=False)
+        document["evidence_ledger"]["excretion_shedding_and_environmental_release"]["required_requirement_ids"] = []
+        document["observations"] = [item for item in document["observations"] if item["domain"] != EXPOSURE_DOMAINS[5]]
+        native_report = assess_organismal_exposure_empirical_input(document)
+        self.assertEqual(
+            native_report["evidence_gates"][EXPOSURE_DOMAINS[5]]["evidence_status"],
+            "not_applicable_with_declared_rationale",
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("exposure-not-applicable", encode_organismal_exposure_empirical(native_report), SCOPE)],
+                [research([{"domain": domain} for domain in EXPOSURE_DOMAINS])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            coverage = next(item for item in report["coverage"] if item["requirement"]["domain"] == EXPOSURE_DOMAINS[5])
+            self.assertEqual(coverage["native_status"], "not_applicable_with_declared_rationale")
+            self.assertEqual(coverage["status"], "blocked_insufficient")
+            self.assertEqual(coverage["coverage_status"], "insufficient")
+            self.assertIn("native_gate_not_measured_complete", coverage["blocking_codes"])
+            self.assertEqual(report["claims"][0]["status"], "blocked_insufficient")
+            snapshot = next(
+                item for item in report["sources"][0]["native_domains"] if item["domain"] == EXPOSURE_DOMAINS[5]
+            )["native_evidence_snapshot"]
+            self.assertEqual(snapshot["native_observations"], [])
+            self.assertFalse(report["readiness"]["clinical_ready"])
+
+    def test_exposure_exact_decimal_dose_and_mixed_legacy_float_formatting(self):
+        document = self.exposure_helpers["measured_document"]("animal")
+        document["scope_id"] = SCOPE
+        dose = next(
+            item for item in document["administration_records"]
+            if item["unit_id"] == "TEST-T1" and item["scheduled_time"] == 0
+        )
+        dose.update(
+            measured_concentration=Decimal("0.1"),
+            administered_volume=Decimal("0.3"),
+            actual_delivered_dose=Decimal("0.03"),
+            nominal_concentration=Decimal("0.1"),
+        )
+        native_report = assess_organismal_exposure_empirical_input(document)
+        raw = encode_organismal_exposure_empirical(native_report)
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("exposure-exact", raw, SCOPE)],
+                [research([self.exact_requirements(native_report)[0]])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            self.assertEqual(report["coverage"][0]["status"], "satisfied_measured_complete")
+            retained = next(
+                item for item in report["sources"][0]["native_domains"][0]["native_evidence_snapshot"]["native_administration_records"]
+                if item["administration_id"] == dose["administration_id"]
+            )
+            self.assertEqual(retained["measured_concentration"], Decimal("0.1"))
+            self.assertEqual(retained["administered_volume"], Decimal("0.3"))
+            self.assertEqual(retained["actual_delivered_dose"], Decimal("0.03"))
+            output = encode_safety_evidence_ledger(report)
+            self.assertIn(b'"measured_concentration": 0.1', output)
+            self.assertIn(b'"administered_volume": 0.3', output)
+            self.assertIn(b'"actual_delivered_dose": 0.03', output)
+            self.assertIn(b'"actual_delivered_dose_total": 6.03', output)
+            self.assertNotIn(b"0.03000000000000000", output)
+
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("legacy-pigmentation", self.mixed_legacy_raw, SCOPE)],
+                [research([{"domain": PIGMENTATION_EMPIRICAL_DOMAINS[0]}])],
+            )
+            legacy_report = compose_safety_evidence_ledger(request)
+            legacy_output = encode_safety_evidence_ledger(legacy_report)
+            self.assertEqual(legacy_output, encoded(legacy_report))
+            self.assertNotIn(b"organismal_exposure_empirical", legacy_output)
+            self.assertNotIn(b"no_pk_or_composite_inference", legacy_output)
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("exposure-exact", raw, SCOPE), ("legacy-pigmentation", self.mixed_legacy_raw, SCOPE)],
+                [research([
+                    self.exact_requirements(native_report)[0],
+                    {"domain": PIGMENTATION_EMPIRICAL_DOMAINS[0]},
+                ])],
+            )
+            mixed = encode_safety_evidence_ledger(compose_safety_evidence_ledger(request))
+            self.assertIn(b"-0.30000000000000004", mixed)
+            self.assertIn(b"0.21", mixed)
+            self.assertNotIn(b"-0.3000000000000000444089209850062616169452667236328125", mixed)
+            self.assertNotIn(b"0.2099999999999999922284608266231305782794952392578125", mixed)
+            compatibility = next(
+                item for item in json.loads(mixed)["compatibilities"]
+                if exposure_module.SCHEMA_ID in item["schema_ids"]
+            )
+            for code in (
+                "no_pk_or_composite_inference", "positive_findings_not_safety_or_harm",
+                "bounds_are_not_zero_or_absence", "no_cross_scope_pooling",
+            ):
+                self.assertIn(code, compatibility["incompatibility_codes"])
+    def test_exposure_recursive_input_order_replay_conditional_nonclaims_and_resource_caps(self):
+        document = self.exposure_helpers["measured_document"]("animal")
+        document["scope_id"] = SCOPE
+        canonical = encode_organismal_exposure_empirical(
+            assess_organismal_exposure_empirical_input(document)
+        )
+        for variant in (
+            self.exposure_helpers["reverse_arrays"](document),
+            self.exposure_helpers["reverse_arrays"](self.exposure_helpers["reverse_arrays"](document)),
+        ):
+            self.assertEqual(
+                encode_organismal_exposure_empirical(assess_organismal_exposure_empirical_input(variant)),
+                canonical,
+            )
+        claims = [
+            research([{"domain": domain} for domain in EXPOSURE_DOMAINS] + [
+                {"domain": PIGMENTATION_EMPIRICAL_DOMAINS[0]},
+            ]),
+            biological([{"domain": domain} for domain in EXPOSURE_DOMAINS]),
+        ]
+        specs = [("exposure-a", canonical, SCOPE), ("legacy-pigmentation", self.mixed_legacy_raw, SCOPE)]
+        with tempfile.TemporaryDirectory() as first_dir, tempfile.TemporaryDirectory() as second_dir:
+            first_request = self.write_request(first_dir, specs, claims)
+            reversed_claims = copy.deepcopy(claims)
+            for claim in reversed_claims:
+                claim["requirements"].reverse()
+            reversed_claims.reverse()
+            second_request = self.write_request(second_dir, list(reversed(specs)), reversed_claims)
+            first_report = compose_safety_evidence_ledger(first_request)
+            first = encode_safety_evidence_ledger(first_report)
+            second = encode_safety_evidence_ledger(compose_safety_evidence_ledger(second_request))
+            self.assertEqual(first, second)
+            self.assertTrue(first.endswith(b"\n"))
+            self.assertEqual(json.loads(first)["schema_id"], SCHEMA_ID)
+            for code in exposure_module.NONCLAIMS:
+                self.assertIn(code, first_report["readiness"]["nonclaim_codes"])
+            for limitation in ledger_module.ORGANISMAL_EXPOSURE_EMPIRICAL_LIMITATIONS:
+                self.assertIn(limitation, first_report["limitations"])
+            with mock.patch.object(ledger_module, "MAX_OUTPUT_BYTES", 24):
+                with self.assertRaisesRegex(ValueError, "serialized bytes"):
+                    encode_safety_evidence_ledger(first_report)
+            with mock.patch.object(ledger_module, "MAX_REPORT_BYTES", 10):
+                with self.assertRaisesRegex(ValueError, "1 to 10"):
+                    compose_safety_evidence_ledger(first_request)
+
+    def test_exposure_all_legacy_artifact_request_and_composed_hashes_are_preserved(self):
+        legacy_pins = {
+            "calibration.json": "e9c2321db31c112eca9b499bf7824860d4f850096e0a3d78925137bf546828f8",
+            "chromatin_multiomic_empirical.json": "108f9eacf549265d397b01bd831f9b18761bae2712e240443c707f4f99f687ab",
+            "clonal.json": "82b2c9a8d0c964e2362e370b4f4232cb1965a40bacbc982fb74fb81d71bca900",
+            "clonal_spatial_empirical.json": "f82108b4c621b5702226181640dae464236b5a219598bcc72e7125a0ba51dc08",
+            "epigenetic.json": "7737c956a50afce7331e3425ebe8099a1cc4ae764861c97c0cfef20547a613f5",
+            "organismal_function_empirical.json": "619adaec0c36aa7063137aabc29d814be0073af075c13ea3420dd1770e572184",
+            "pigmentation.json": "1917b36f776a3cd408e3776328f738724e587b3461d8f08a3a53c8a0d74adc9d",
+            "pigmentation_empirical.json": "fc4fa2d0dcf4e984195234b177dfbd78a9b34d81402c333adec96d7e0e44c881",
+            "request.json": "70c85766e50246e632600f6a1aa6e1fa5256a7ed087dd68195fe14bf2049e376",
+            "request_chromatin_multiomic.json": "d365587a2a8fa240dd2e9c36052e2163c3696169dbeba3fceb47d1f69e148436",
+            "request_organismal_function.json": "538f84287c4cbe1bf4310aed0cb9c57b749ad4f11e557106c1727a644c0670f9",
+            "request_pigmentation_empirical.json": "a7bcbcbaba5d86e4a885a9baa37e9110ed46f9866f28775908d37708e59a6aaf",
+            "spatial.json": "e9b97a266f557396252ca3f1b0c0092c185d0ad13197cabeb9944984c1cd1608",
+        }
+        self.assertEqual(len(legacy_pins), 13)
+        for name, digest in legacy_pins.items():
+            self.assertEqual(hashlib.sha256((EXAMPLE_DIR / name).read_bytes()).hexdigest(), digest, name)
+        composed_pins = {
+            "request.json": "ee91631f935e47c2722877b3bdfe7467bc09ecea72c13449d78aa2d02de358ac",
+            "request_chromatin_multiomic.json": "69ed6d5f8eb50e6d0641c3f4f6d567fcb983a98d7eace7597c4796166f26b162",
+            "request_organismal_function.json": "418cc80b58e6a38a8cc6b5feec22b995b8eaae2d9e83e7d7c76f21c23c00c71c",
+            "request_pigmentation_empirical.json": "e1c97974a2f0bcb19fa61215cd9dd84c83dd87cb85f0d0747f7eae655e677c07",
+        }
+        for name, digest in composed_pins.items():
+            report = compose_safety_evidence_ledger(EXAMPLE_DIR / name)
+            output = encode_safety_evidence_ledger(report)
+            self.assertEqual(output, encoded(report), name)
+            self.assertEqual(hashlib.sha256(output).hexdigest(), digest, name)
+            self.assertNotIn(b"organismal_exposure_empirical", output, name)
+
+    def test_committed_exposure_artifact_request_cli_replay_no_clobber_and_exact_pins(self):
+        request_path = EXAMPLE_DIR / "request_organismal_exposure.json"
+        native_path = EXAMPLE_DIR / "organismal_exposure_empirical.json"
+        native_raw = native_path.read_bytes()
+        request_raw = request_path.read_bytes()
+        self.assertEqual(len(native_raw), 33391)
+        self.assertEqual(hashlib.sha256(native_raw).hexdigest(), "452f543d3d2b99ff6ba2e9e5d84c058e7e7a25aa9b1cf4754e6e42ac5e1c9070")
+        self.assertEqual(len(request_raw), 2183)
+        self.assertEqual(hashlib.sha256(request_raw).hexdigest(), "6f34cfe0ccac4f614db017f5173004016a821bcbaf078c8c9561d878263efc6a")
+        self.assertEqual(native_raw, self.synthetic_raw)
+        self.assertEqual(native_raw, self.committed_synthetic_raw)
+        request_document = json.loads(request_raw)
+        self.assertEqual(request_document["reports"][0]["bytes"], len(native_raw))
+        self.assertEqual(request_document["reports"][0]["sha256"], hashlib.sha256(native_raw).hexdigest())
+        for claim in request_document["claims"]:
+            self.assertEqual({item["domain"] for item in claim["requirements"]}, set(EXPOSURE_DOMAINS))
+            self.assertEqual(len(claim["requirements"]), 6)
+        native_document = json.loads(native_raw, parse_float=Decimal)
+        self.assertEqual(native_document["dataset_provenance"]["record_kind"], "synthetic")
+        self.assertFalse(native_document["research_completeness"]["gate_passed_for_research_evidence"])
+        self.assertTrue(all(gate["evidence_status"] == "not_assessed" for gate in native_document["evidence_gates"].values()))
+        self.assertTrue(all(value is False for value in native_document["readiness"].values()))
+        before = {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in EXAMPLE_DIR.glob("*.json")}
+        with tempfile.TemporaryDirectory() as directory:
+            outputs = []
+            for name in ("first.json", "second.json"):
+                target = Path(directory) / name
+                with redirect_stdout(io.StringIO()) as stdout:
+                    self.assertEqual(main([
+                        "compose-safety-evidence-ledger", "--request", str(request_path), "--out", str(target),
+                    ]), 0)
+                    self.assertEqual(target.read_bytes(), stdout.getvalue().encode("utf-8"))
+                outputs.append(target.read_bytes())
+            self.assertEqual(outputs[0], outputs[1])
+            self.assertEqual(len(outputs[0]), 101035)
+            self.assertEqual(hashlib.sha256(outputs[0]).hexdigest(), "e9a59ae2e652d5f524af3382d846182e8d46913c8f674699785d31bc4dc2c374")
+            report = json.loads(outputs[0], parse_float=Decimal)
+            claims = {claim["claim_kind"]: claim for claim in report["claims"]}
+            self.assertEqual(claims["research_evidence_completeness"]["status"], "blocked_missing")
+            self.assertFalse(claims["research_evidence_completeness"]["claim_supported"])
+            self.assertEqual(claims["biological_or_clinical"]["status"], "blocked_biological_or_clinical_nonclaim")
+            self.assertTrue(all(item["status"] == "blocked_missing" for item in report["coverage"]))
+            self.assertTrue(all(value is False for key, value in report["readiness"].items() if isinstance(value, bool)))
+            self.assertEqual(report["sources"][0]["parameterization_status"], "not_assessed")
+            self.assertFalse(report["composition"]["public_assessment_entrypoints_invoked"])
+            self.assertFalse(report["composition"]["numerical_metrics_pooled"])
+            original = outputs[0]
+            with redirect_stdout(io.StringIO()) as stdout, redirect_stderr(io.StringIO()) as stderr, self.assertRaises(SystemExit) as caught:
+                main([
+                    "compose-safety-evidence-ledger", "--request", str(request_path),
+                    "--out", str(Path(directory) / "first.json"),
+                ])
+            self.assertEqual(caught.exception.code, 2)
+            self.assertIn("append-only", stderr.getvalue())
+            self.assertEqual(stdout.getvalue(), "")
+            self.assertEqual((Path(directory) / "first.json").read_bytes(), original)
+        after = {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in EXAMPLE_DIR.glob("*.json")}
+        self.assertEqual(before, after)
 
 
 class PigmentationEmpiricalLedgerChecks(unittest.TestCase):
