@@ -3079,6 +3079,36 @@ def _coverage_for_requirement(claim: Mapping[str, Any], requirement: Mapping[str
                         "source_id": source["source_id"],
                         "sha256": source["sha256"],
                     })
+    exposure_selector_kinds = tuple(
+        kind for kind in ("analyte_ids", "matrix_ids", "unit_ids", "assay_ids") if kind in requirement
+    )
+    has_exposure_selectors = (
+        requirement["domain"] in ORGANISMAL_EXPOSURE_EMPIRICAL_DOMAINS.values()
+        and any(requirement[kind] for kind in exposure_selector_kinds)
+    )
+    joint_occurrence_gap_ids: list[str] = []
+    if has_exposure_selectors:
+        occurrence_groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
+        for item in relevant_id_statuses:
+            occurrence_groups.setdefault((item["source_id"], item["json_pointer"]), []).append(item)
+        filtered_id_statuses = []
+        for entries in occurrence_groups.values():
+            if all(
+                not requirement[kind]
+                or any(item["id_kind"] == kind[:-1] and item["id"] in requirement[kind] for item in entries)
+                for kind in exposure_selector_kinds
+            ):
+                filtered_id_statuses.extend(entries)
+        relevant_id_statuses = filtered_id_statuses
+        joint_missing = {
+            kind: sorted(
+                set(requirement[kind]) - {
+                    item["id"] for item in relevant_id_statuses if item["id_kind"] == kind[:-1]
+                }
+            )
+            for kind in exposure_selector_kinds
+        }
+        joint_occurrence_gap_ids = _id_gap_strings(requirement, joint_missing, exposure_selector_kinds)
     if "region_ids" in requirement and any(
         source["schema_id"] == PIGMENTATION_EMPIRICAL_SCHEMA
         for source, _domain in candidates
@@ -3110,6 +3140,13 @@ def _coverage_for_requirement(claim: Mapping[str, Any], requirement: Mapping[str
     coverage_eligibility_blocks = _native_coverage_eligibility_blocks(relevant_id_statuses)
     blocking_codes: list[str] = [block[1] for block in identifier_blocks + coverage_eligibility_blocks]
     blocking_reasons: list[str] = [block[2] for block in identifier_blocks + coverage_eligibility_blocks]
+    if joint_occurrence_gap_ids:
+        blocking_codes.append("exposure_joint_occurrence_gap")
+        blocking_reasons.append(
+            "No native organismal-exposure occurrence set satisfies the full requested analyte/matrix/unit/assay selector conjunction "
+            "and represents every requested ID; independent registries or other occurrence tuples cannot satisfy coverage. Joint-gap IDs: "
+            + ", ".join(joint_occurrence_gap_ids)
+        )
     conflict = None
     if not candidates:
         if mismatches:
@@ -3197,6 +3234,8 @@ def _coverage_for_requirement(claim: Mapping[str, Any], requirement: Mapping[str
                 blocking_reasons.append("One or more exact requested organismal-exposure analyte/matrix/unit/assay IDs are missing or unknown in this native domain; missing IDs are gaps, not zero or measured exposure.")
             else:
                 blocking_reasons.append("One or more exact requested region/locus/axis IDs are missing or unknown; missing IDs are gaps, not zero.")
+        elif joint_occurrence_gap_ids:
+            status = "blocked_missing"
         elif identifier_blocks:
             status = identifier_blocks[0][0]
         elif coverage_eligibility_blocks:
@@ -3230,7 +3269,7 @@ def _coverage_for_requirement(claim: Mapping[str, Any], requirement: Mapping[str
     eligibility_codes = {block[1] for block in coverage_eligibility_blocks}
     if status == "satisfied_measured_complete":
         coverage_status = "measured_complete"
-    elif gap_ids:
+    elif gap_ids or joint_occurrence_gap_ids:
         coverage_status = "missing"
     elif coverage_eligibility_blocks and eligibility_codes <= {
         "assay_qc_only_not_measurement",
@@ -3282,6 +3321,8 @@ def _coverage_for_requirement(claim: Mapping[str, Any], requirement: Mapping[str
         *ORGANISMAL_EXPOSURE_EMPIRICAL_DOMAINS.values(),
     ):
         coverage["coverage_status"] = coverage_status
+    if has_exposure_selectors:
+        coverage["joint_occurrence_gap_ids"] = joint_occurrence_gap_ids
     return coverage, conflict
 
 

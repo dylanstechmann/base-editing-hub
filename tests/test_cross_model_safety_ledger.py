@@ -2482,6 +2482,93 @@ class OrganismalExposureLedgerChecks(unittest.TestCase):
             with mock.patch.object(ledger_module, "MAX_IDS_PER_KIND", 1), self.assertRaisesRegex(ValueError, "exceeds 1 entries"):
                 compose_safety_evidence_ledger(request)
 
+    def test_exposure_d5_d6_selector_conjunction_requires_joint_occurrence(self):
+        cases = (
+            (
+                "d5-parent-target",
+                EXPOSURE_DOMAINS[4],
+                "TEST-matrix-target",
+                "TEST-assay-persistence_and_clearance",
+            ),
+            (
+                "d6-parent-shedding",
+                EXPOSURE_DOMAINS[5],
+                "TEST-matrix-shedding",
+                "TEST-assay-excretion_shedding_and_environmental_release",
+            ),
+        )
+        for label, domain, matrix_id, assay_id in cases:
+            with self.subTest(case=label), tempfile.TemporaryDirectory() as directory:
+                requirement = {
+                    "domain": domain,
+                    "analyte_ids": ["TEST-parent"],
+                    "matrix_ids": [matrix_id],
+                    "unit_ids": ["TEST-T1"],
+                    "assay_ids": [assay_id],
+                }
+                request = self.write_request(
+                    directory,
+                    [("exposure-joint-gap", self.complete_raw["animal"], SCOPE)],
+                    [research([requirement])],
+                )
+                report = compose_safety_evidence_ledger(request)
+                coverage = report["coverage"][0]
+                self.assertEqual(coverage["status"], "blocked_missing")
+                self.assertEqual(coverage["coverage_status"], "missing")
+                self.assertEqual(coverage["gap_ids"], [])
+                self.assertIn("exposure_joint_occurrence_gap", coverage["blocking_codes"])
+                self.assertIn(f"matrix_id:{matrix_id}", coverage["joint_occurrence_gap_ids"])
+                self.assertEqual(coverage["native_identifier_statuses"], [])
+                self.assertTrue(any("selector conjunction" in reason for reason in coverage["blocking_reasons"]))
+                self.assertEqual(report["claims"][0]["status"], "blocked_missing")
+                self.assertFalse(report["claims"][0]["claim_supported"])
+
+    def test_exposure_multi_id_joint_selection_and_partial_tuple_gap(self):
+        valid_requirements = [
+            {
+                "domain": EXPOSURE_DOMAINS[4],
+                "analyte_ids": ["TEST-parent", "TEST-vector"],
+                "matrix_ids": ["TEST-matrix-plasma"],
+                "unit_ids": ["TEST-T1", "TEST-T2"],
+                "assay_ids": ["TEST-assay-persistence_and_clearance"],
+            },
+            {
+                "domain": EXPOSURE_DOMAINS[5],
+                "analyte_ids": ["TEST-parent", "TEST-vector"],
+                "matrix_ids": ["TEST-matrix-urine", "TEST-matrix-shedding"],
+                "unit_ids": ["TEST-T1", "TEST-T2"],
+                "assay_ids": ["TEST-assay-excretion_shedding_and_environmental_release"],
+            },
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("exposure-valid-joint", self.complete_raw["animal"], SCOPE)],
+                [research(valid_requirements)],
+            )
+            report = compose_safety_evidence_ledger(request)
+            self.assertTrue(all(item["status"] == "satisfied_measured_complete" for item in report["coverage"]))
+            self.assertTrue(all(item["joint_occurrence_gap_ids"] == [] for item in report["coverage"]))
+            self.assertEqual(report["claims"][0]["status"], "eligible_for_scoped_human_review")
+
+        partial_gap = copy.deepcopy(valid_requirements[0])
+        partial_gap["matrix_ids"].append("TEST-matrix-target")
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("exposure-partial-joint-gap", self.complete_raw["animal"], SCOPE)],
+                [research([partial_gap])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            coverage = report["coverage"][0]
+            self.assertEqual(coverage["status"], "blocked_missing")
+            self.assertEqual(coverage["coverage_status"], "missing")
+            self.assertEqual(coverage["gap_ids"], [])
+            self.assertEqual(coverage["joint_occurrence_gap_ids"], ["matrix_id:TEST-matrix-target"])
+            self.assertIn("exposure_joint_occurrence_gap", coverage["blocking_codes"])
+            self.assertEqual(report["claims"][0]["status"], "blocked_missing")
+            self.assertFalse(report["claims"][0]["claim_supported"])
+
     def test_exposure_d1_selector_gaps_and_qc_only_unobserved_assay(self):
         with tempfile.TemporaryDirectory() as directory:
             requirement = {
@@ -2859,6 +2946,37 @@ class OrganismalExposureLedgerChecks(unittest.TestCase):
                 item for item in report["sources"][0]["native_domains"] if item["domain"] == EXPOSURE_DOMAINS[5]
             )["native_evidence_snapshot"]
             self.assertEqual(snapshot["native_observations"], [])
+            self.assertFalse(report["readiness"]["clinical_ready"])
+
+    def test_exposure_d6_all_inapplicable_scope_with_release_records_stays_blocked(self):
+        document = self.exposure_helpers["measured_document"]("animal")
+        document["scope_id"] = SCOPE
+        document["administration_route"]["release_triggers"] = {
+            "excreta": False, "shedding": False, "environmental_release": False,
+        }
+        applicability = document["evidence_ledger"]["excretion_shedding_and_environmental_release"]["applicability"]
+        applicability.update(excreta=False, shedding=False, environmental_release=False)
+        native_report = assess_organismal_exposure_empirical_input(document)
+        native_gate = native_report["evidence_gates"][EXPOSURE_DOMAINS[5]]
+        self.assertIn("applicability_occurrence_mismatch", native_gate["blocking_codes"])
+        self.assertFalse(native_gate["gate_passed_for_research_evidence"])
+        self.assertEqual(len(native_report["domain_summaries"][EXPOSURE_DOMAINS[5]]["positive_detection_observation_ids"]), 8)
+        self.assertFalse(native_report["research_completeness"]["gate_passed_for_research_evidence"])
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("exposure-inapplicable-contradiction", encode_organismal_exposure_empirical(native_report), SCOPE)],
+                [research([{"domain": domain} for domain in EXPOSURE_DOMAINS])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            coverage = next(item for item in report["coverage"] if item["requirement"]["domain"] == EXPOSURE_DOMAINS[5])
+            self.assertEqual(coverage["native_status"], "insufficient")
+            self.assertEqual(coverage["status"], "blocked_insufficient")
+            self.assertEqual(coverage["coverage_status"], "insufficient")
+            self.assertIn("native_insufficient", coverage["blocking_codes"])
+            self.assertEqual(report["claims"][0]["status"], "blocked_insufficient")
+            self.assertFalse(report["claims"][0]["claim_supported"])
+            self.assertFalse(report["sources"][0]["native_research_completeness"]["gate_passed_for_research_evidence"])
             self.assertFalse(report["readiness"]["clinical_ready"])
 
     def test_exposure_exact_decimal_dose_and_mixed_legacy_float_formatting(self):

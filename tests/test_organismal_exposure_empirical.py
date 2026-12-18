@@ -493,6 +493,32 @@ class OrganismalExposureEmpiricalTests(unittest.TestCase):
         self.assertFalse(report["research_completeness"]["all_six_native_domains_measured_complete"])
         self.assertTrue(report["research_completeness"]["all_six_native_domains_satisfied"])
 
+    def test_d6_all_inapplicable_scope_rejects_selected_requirements_and_occurrences(self):
+        for retained in ("requirements_and_observations", "requirements_only", "observations_only"):
+            with self.subTest(retained=retained):
+                doc = measured_document()
+                doc["administration_route"]["release_triggers"] = {
+                    "excreta": False, "shedding": False, "environmental_release": False,
+                }
+                applicability = doc["evidence_ledger"]["excretion_shedding_and_environmental_release"]["applicability"]
+                applicability.update(excreta=False, shedding=False, environmental_release=False)
+                if retained == "observations_only":
+                    doc["evidence_ledger"]["excretion_shedding_and_environmental_release"]["required_requirement_ids"] = []
+                if retained == "requirements_only":
+                    doc["observations"] = [item for item in doc["observations"] if item["domain"] != D6]
+                report = assess_organismal_exposure_empirical_input(doc)
+                gate = report["evidence_gates"][D6]
+                self.assertIn("applicability_occurrence_mismatch", gate["blocking_codes"])
+                self.assertNotEqual(gate["evidence_status"], "not_applicable_with_declared_rationale")
+                self.assertFalse(gate["gate_passed_for_research_evidence"])
+                completeness = report["research_completeness"]
+                self.assertFalse(completeness["gate_passed_for_research_evidence"])
+                self.assertFalse(completeness["all_six_native_domains_satisfied"])
+                self.assertEqual(completeness["maximum_positive_claim"], "none")
+                self.assertIn(D6, completeness["blocking_domains"])
+                if retained != "requirements_only":
+                    self.assertEqual(len(report["domain_summaries"][D6]["positive_detection_observation_ids"]), 8)
+
     def test_unrepresentable_exact_dose_total_is_null_with_issue(self):
         doc = measured_document()
         for record in doc["administration_records"]:

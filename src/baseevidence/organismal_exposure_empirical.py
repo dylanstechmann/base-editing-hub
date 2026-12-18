@@ -1381,6 +1381,13 @@ def _domain_gate(
                 }[trigger]
                 if not any(item["role"] in roles for item in required):
                     issues.add("applicable_measurements_missing", f"{label} is applicable for {trigger}; rationale cannot replace required measurements.")
+        release_occurrences = [item for item in document["observations"] if item["domain"] == D6]
+        if not any(applicability[key] for key in ("excreta", "shedding", "environmental_release")) and (required or release_occurrences):
+            issues.add(
+                "applicability_occurrence_mismatch",
+                f"{label} declares every release scope inapplicable but retains {len(required)} selected requirement(s) and "
+                f"{len(release_occurrences)} observation occurrence(s); an all-inapplicable rationale contradicts selected release evidence.",
+            )
     for group in groups:
         eligible_by_requirement = (
             {"administered_dose": set()} if domain == D1
