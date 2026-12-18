@@ -43,3 +43,21 @@ basehub compare-delivery --modality cbe --tissue plant_protoplast
 In `rural-florida-agriculture` and `habitat-resource-sandbox`:
 - Crop genetics (e.g., compact canopy height, heat/humidity tolerance during a Florida storm outage, or elevated harvest index in a lunar/Martian grow rack) affects **agronomic trait parameters**, **not** conservation of mass, energy, or oxygen stoichiometry.
 - Use `baseevidence audit-plant-agriculture` and `baseevidence audit-plant-addendum` to inspect plant-stage evidence denominators without conflating proof-of-concept sequence conversion with validated multi-season field or closed-loop ECLSS yield.
+
+---
+
+## 4. Plant Exposure and Environmental-Release Accounting Boundary
+
+`basehub assess-organismal-exposure-evidence` has a distinct plant branch for whole-organism burden, non-target-tissue biodistribution, and soil, water, pollen, or other environmental release, with model-specific matrices, native units/bounds, matrix-bound QC, numeric recovery, and complete/incomplete mass-balance accounting. Human/animal systemic matrices and excreta/shedding roles do not transfer to plants, and plant exposure/release records do not establish human or animal exposure roles. Positive release is neither ecological safety nor harm, and no agronomic field efficacy, ecological safety, or environmental-release authorization is inferred.
+
+```sh
+# SYNTHETIC animal failing/not_assessed demo; not crop, habitat, or biological evidence.
+basehub assess-organismal-exposure-evidence \
+  --dataset examples/organismal_exposure_empirical_demo.json
+
+# Separate byte-pinned composition; private native revalidation, not a simulator or assessor run.
+basehub compose-safety-evidence-ledger \
+  --request examples/cross_model_safety_ledger/request_organismal_exposure.json
+```
+
+The tool inventories declared records only: it does not fit PK/AUC/half-life/clearance/risk models, authenticate provenance, create crop/habitat evidence, or pool species, routes, analytes, matrices, generations, arms, or strata. Even a custom complete measured-looking plant report is limited to `eligible_for_scoped_human_review`; it does not establish field performance, habitat safety, or release readiness. See [`../docs/ORGANISMAL_EXPOSURE_EMPIRICAL.md`](../docs/ORGANISMAL_EXPOSURE_EMPIRICAL.md).

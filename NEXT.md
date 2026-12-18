@@ -1683,3 +1683,104 @@ pages, so they no longer rest on indirect public-map cross-checks.
   `/workspace/checkpoint-manifest-base-editing-hub-wave20-pigmentation-empirical-endpoint-coverage-remediation-2026-12-18.json`;
   publication execution and remote verification follow this commit (no commit
   hash or remote state is claimed here).
+
+## 2026-12-18 wave 21: organismal-exposure empirical evidence intake, ledger integration, and audit remediation (agent-run)
+
+- Branch `wave/organismal-exposure-empirical-2026-12-18` added the pure-standard-
+  library, offline, deterministic `basehub assess-organismal-exposure-evidence
+  --dataset <JSON> [--out <PATH>]` command in
+  `src/baseevidence/organismal_exposure_empirical.py`, with input/output schemas
+  `baseevidence-organismal-exposure-empirical-input/1` and
+  `baseevidence-organismal-exposure-empirical/1` and analysis kind
+  `offline_deterministic_organismal_exposure_independent_unit_evidence_accounting`.
+  The strict finite parser retains exact JSON decimals/integers; canonical
+  output uses exact Decimal arithmetic and exclusive no-clobber creation. One
+  report binds one species/model/intervention/formulation/route/target/native
+  time unit without pooling species, routes, analytes, matrices, organs,
+  compartments, generations, arms, or strata. No PK model, AUC, half-life,
+  clearance, exposure-response, risk, prevalence, or composite safety/readiness
+  is fitted or inferred, and provenance is not authenticated.
+- Six native domains are independent: D1 administered-dose accounting; D2
+  whole-organism exposure; D3 target-site exposure; D4 off-target
+  biodistribution; D5 persistence/clearance observations; and D6 excretion,
+  shedding, and environmental release. Human/animal D2 uses systemic matrices,
+  plant D2 uses whole-organism burden, D4 uses human accessible/animal
+  off-target/plant non-target matrices, and D6 uses model-specific
+  excreta/shedding/soil/water/pollen/other-environmental roles. Dose, editing,
+  reporter, and nominal-regimen records cannot substitute for direct D2–D6
+  observations. Only independent common completers count, with at least two per
+  selected arm/stratum/generation and no technical-replicate inflation.
+- D1 requires exact concentration-times-volume delivered-dose reconciliation,
+  formulation/lot/preparation QC, schedule reconciliation, positive treated and
+  active-comparator doses, and zero-active matched vehicle. D2–D6 require
+  measured provenance/flags at root/unit/assay/observation/QC levels,
+  matrix-bound assay/matrix/component QC, native units, sampled/callable
+  denominators with `callable_amount <= sampled_amount`, and exact
+  below-LOD/LOQ bound semantics. D5 mirrors every direct D2/D3 analyte/matrix
+  pair, anchors withdrawal to the actual last administration, requires an exact
+  declining-phase observation excluding administration timestamps and at least
+  two post-cessation points including the exact final horizon, and reconciles
+  common completers. D6 reconciles route triggers/applicability, requires
+  numeric recovery for every applicable observation, and keeps complete/
+  incomplete mass balance and positive release visible without safety/harm
+  inference. Source PK summaries are inventory only.
+- Native/audit remediation closed formulation-to-arm scope gaps, matrix-bound
+  QC substitution, incompatible direct analytes and model-specific D4/D6
+  matrices, optional-recovery bypasses, observed-zero/positive-bound
+  contradictions, unselected treated and critical-D4 requirements, incomplete
+  D5 pair/cessation/declining-phase coverage, unscheduled/post-final
+  observations, and `callable_amount > sampled_amount`. Follow-up remediations
+  require positive active-comparator doses and zero-active matched vehicle.
+  The final audit added conjunctive per-occurrence ledger selector enforcement
+  (`exposure_joint_occurrence_gap`) and the all-inapplicable D6 selected-
+  requirement/observation contradiction (`applicability_occurrence_mismatch`).
+- The safety-ledger adapter accepts the exact native schema/analysis kind with
+  byte/SHA-256/scope pins and one private `_validate_emitted_report` native
+  rebuild; it never invokes the public assessor, simulators, or calibrators.
+  Exposure-only exact Decimal parsing/encoding preserves legacy source and
+  output encoding when exposure is absent. Exact unique analyte/matrix/unit/
+  assay selectors are conjunctive within one native occurrence; independent
+  registry IDs cannot rescue a nonexistent joint tuple. D1 supports unit/assay
+  only. QC-only/unselected/nonmeasured occurrences, native reasons, bounds,
+  resources, and D6 not-applicable blocking remain retained. Conditional
+  compatibility codes/nonclaims appear only when exposure participates, with
+  no PK/composite inference, pooling, parameter transfer, state coupling, or
+  safety/harm inference.
+- Documentation in this tranche adds `docs/ORGANISMAL_EXPOSURE_EMPIRICAL.md`
+  and updates `README.md`, `docs/CROSS_MODEL_SAFETY_LEDGER.md`, the
+  regenerative-medicine, iris, and crops/habitats application boundaries, and
+  this append-only record. The committed demo is visibly **SYNTHETIC animal**,
+  failing/`not_assessed`, and not biological evidence. TEST-ONLY measured-
+  looking fixtures are invented gate tests. Maximum claim is exactly
+  `eligible_for_scoped_human_review`; all delivery/cell-coverage/editing/
+  cosmetic/functional/durable/clinical/agronomic/ecological/readiness/
+  authorization flags remain false.
+- **Observed implementation/audit verification before this documentation-only
+  commit:** **49 native focused tests**, **90 cross-model ledger tests**, and
+  **946 full-discovery tests** pass; `verify_hub.py` also reports **946 tests**.
+  Ruff, deterministic native and composed replay, stdout/file equality,
+  exclusive no-clobber/race/dangling-symlink and malformed-input no-output
+  checks, and scoped Wave 21 secrets checks are clean. No global secrets-clean
+  claim is made. Earlier artifact/request pins and all four prior composed
+  hashes are preserved. Final full verification will run separately after this
+  documentation commit and is not claimed by this entry.
+- Exact current pins: native artifact
+  `examples/cross_model_safety_ledger/organismal_exposure_empirical.json`
+  **33,391 bytes**, SHA-256
+  `452f543d3d2b99ff6ba2e9e5d84c058e7e7a25aa9b1cf4754e6e42ac5e1c9070`;
+  request `examples/cross_model_safety_ledger/request_organismal_exposure.json`
+  **2,183 bytes**, SHA-256
+  `6f34cfe0ccac4f614db017f5173004016a821bcbaf078c8c9561d878263efc6a`;
+  deterministic composed replay **101,035 bytes**, SHA-256
+  `e9a59ae2e652d5f524af3382d846182e8d46913c8f674699785d31bc4dc2c374`.
+  Existing composed hashes remain original
+  `ee91631f935e47c2722877b3bdfe7467bc09ecea72c13449d78aa2d02de358ac`,
+  chromatin `69ed6d5f8eb50e6d0641c3f4f6d567fcb983a98d7eace7597c4796166f26b162`,
+  organismal-function
+  `418cc80b58e6a38a8cc6b5feec22b995b8eaae2d9e83e7d7c76f21c23c00c71c`, and
+  pigmentation `e1c97974a2f0bcb19fa61215cd9dd84c83dd87cb85f0d0747f7eae655e677c07`.
+  No digest is added for the synthetic input demo.
+- **No real measured dataset or biological result was added.** This
+  documentation and the current branch are **not yet checkpointed or
+  published**. No checkpoint manifest, annotated tag, push, publication,
+  `main` update, sibling-repository change, or biological validation is claimed.

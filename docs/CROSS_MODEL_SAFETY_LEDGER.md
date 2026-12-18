@@ -30,7 +30,10 @@ A further separate `organismal_function_empirical.json` and
 adapter without editing those earlier requests or artifacts. A further separate
 `pigmentation_empirical.json` and `request_pigmentation_empirical.json` add the
 seven-domain pigmentation empirical adapter without editing earlier requests or
-artifacts; all original pins remain untouched. All IDs, descriptions, and
+artifacts; all original pins remain untouched. A further separate
+`organismal_exposure_empirical.json` and `request_organismal_exposure.json` add
+the six-domain organismal-exposure adapter with exact Decimal native mirrors;
+all earlier requests and artifacts remain unchanged. All IDs, descriptions, and
 provenance say `SYNTHETIC`; none is an observational or biological record. Tests
 that use **declared measured-looking** fixtures mark them `TEST-ONLY`, synthetic,
 and unverified. A `measured` string in any fixture or report is not
@@ -57,6 +60,10 @@ basehub compose-safety-evidence-ledger \
 # Separate byte-pinned pigmentation empirical composition; earlier pins are untouched.
 basehub compose-safety-evidence-ledger \
   --request examples/cross_model_safety_ledger/request_pigmentation_empirical.json
+
+# Separate six-domain organismal-exposure composition; exact Decimal mirrors, earlier pins untouched.
+basehub compose-safety-evidence-ledger \
+  --request examples/cross_model_safety_ledger/request_organismal_exposure.json
 ```
 
 The command prints the same JSON to stdout with or without `--out`. It performs
@@ -118,8 +125,13 @@ schemas rather than silently reinterpreted. Pigmentation-empirical requirements
 accept exact unique `endpoint_ids`, `unit_ids`, and `assay_ids` alongside
 `region_ids`, `locus_ids`, and `axis_ids`; `outcome_ids`, `organ_ids`,
 `feature_ids`, `cell_type_ids`, and `perturbation_ids` are rejected for
-pigmentation-empirical domains. Native snapshots also inventory
-`compartment_ids` and `clone_ids`. A requirement has no scope field:
+pigmentation-empirical domains. Organismal-exposure requirements accept exact
+unique `analyte_ids`, `matrix_ids`, `unit_ids`, and `assay_ids`; analyte/matrix
+IDs are exclusive to exposure domains, unit/assay IDs retain their older
+supported schemas, D1 supports only unit/assay selection, and endpoint/outcome/
+organ IDs are rejected for exposure. Exposure selectors are conjunctive within
+one native occurrence, as specified in the additive Wave 21 section below.
+Native snapshots also inventory `compartment_ids` and `clone_ids`. A requirement has no scope field:
 it inherits the enclosing claim's exact `scope_id`. Empty or omitted ID arrays
 impose no additional ID restriction. Expressions, unit conversions, arbitrary
 mapping keys, and caller-defined evidence mappings are not accepted.
@@ -161,8 +173,14 @@ The accepted native domains are:
 - `pigmentation_evidence.clonal_spatial_distribution`;
 - `pigmentation_evidence.genomic_chromatin_safety`;
 - `pigmentation_evidence.tissue_specific_function`;
-- `pigmentation_evidence.oncogenic_outcomes`; and
-- `pigmentation_evidence.post_withdrawal_durability`.
+- `pigmentation_evidence.oncogenic_outcomes`;
+- `pigmentation_evidence.post_withdrawal_durability`;
+- `organismal_exposure_empirical.administered_dose_accounting`;
+- `organismal_exposure_empirical.whole_organism_exposure`;
+- `organismal_exposure_empirical.target_site_exposure`;
+- `organismal_exposure_empirical.off_target_biodistribution`;
+- `organismal_exposure_empirical.persistence_and_clearance`; and
+- `organismal_exposure_empirical.excretion_shedding_and_environmental_release`.
 
 ### Exact supported report versions
 
@@ -176,8 +194,9 @@ Only these source schemas are accepted, with a secondary exact
 - `baseevidence-pigmentation-dynamics-simulation/1`;
 - `baseevidence-clonal-spatial-empirical/1`;
 - `baseevidence-chromatin-multiomic-empirical/1`;
-- `baseevidence-organismal-function-empirical/1`; and
-- `baseevidence-pigmentation-evidence/1`.
+- `baseevidence-organismal-function-empirical/1`;
+- `baseevidence-pigmentation-evidence/1`; and
+- `baseevidence-organismal-exposure-empirical/1`.
 
 Unknown versions do not degrade into approximate adapters. Consumed native
 IDs, scope inventories, evidence statuses, provenance kinds, gate booleans,
@@ -735,3 +754,167 @@ This documentation/final-verification pass remains uncommitted. Independent
 focused closure is complete (**all current findings closed, including endpoint
 coverage, with no material regression**); publication/checkpoint manifest/tag/
 push is the only remaining step and is not yet completed.
+
+## Wave 21 organismal-exposure adapter (additive, 2026-12-18)
+
+The additive native contract and application boundaries are in
+[`ORGANISMAL_EXPOSURE_EMPIRICAL.md`](ORGANISMAL_EXPOSURE_EMPIRICAL.md). The
+adapter accepts only `baseevidence-organismal-exposure-empirical/1` with exact
+analysis kind
+`offline_deterministic_organismal_exposure_independent_unit_evidence_accounting`.
+It inventories six domains:
+`organismal_exposure_empirical.administered_dose_accounting`,
+`whole_organism_exposure`, `target_site_exposure`,
+`off_target_biodistribution`, `persistence_and_clearance`, and
+`excretion_shedding_and_environmental_release`, each under the full
+`organismal_exposure_empirical.` prefix listed above. The separate artifacts
+are `organismal_exposure_empirical.json` and
+`request_organismal_exposure.json`; the compose command appears above.
+
+The committed native input and artifact are visibly **SYNTHETIC animal**, with
+empty registries/observations, every native gate `not_assessed`, research
+completeness failing, and no biological evidence. TEST-ONLY measured-looking
+fixtures are invented gate tests. No real measured dataset or biological result
+is added.
+
+### Exact pins and private native revalidation
+
+The request must pin exact source bytes, byte count, lowercase SHA-256, and an
+exact matching declared scope. The adapter privately invokes the native
+`_validate_emitted_report` once; that validator reconstructs the declared input
+and rebuilds every native identity, schedule, arithmetic result, assessment,
+summary, gate, claim, readiness flag, and resource mirror through the private
+`_build_report`. It never invokes the public organismal-exposure assessor or
+any simulator/calibrator. Execution flags continue to record
+`public_assessment_entrypoints_invoked: false`,
+`simulation_models_rerun: false`, `calibration_rerun: false`, and
+`empirical_assessments_recomputed_for_native_validation: true`.
+
+Only exposure-schema source JSON is reparsed with the native exact Decimal/
+bounded-integer parser. Only a composition containing an exposure source uses
+the exposure-aware exact-decimal encoder; legacy source parsing and legacy
+float lexemes/output encoding are unchanged when exposure is absent. This
+preserves deterministic legacy replay rather than reformatting old reports.
+
+### Native snapshots and exact occurrence selectors
+
+The adapter retains the exact native scope, intervention/formulation, route,
+target, native time unit, source-PK inventory, requirements, assays, QC,
+administration/observation assessments, native status reasons and blockers,
+positive/bound-only observations, cohort/common-completer maps, D5/D6
+summaries, nonclaims, readiness/inference boundaries, and native
+`resource_usage`. Source PK summaries are inventory only and never replace
+serial observations. Native units, null-valued below-LOD/LOQ bounds,
+`callable_amount <= sampled_amount`, exact dose products/totals, withdrawal and
+horizon arithmetic are preserved without binary-float rounding.
+
+Exposure requirements support exact unique `analyte_ids`, `matrix_ids`,
+`unit_ids`, and `assay_ids`:
+
+- analyte/matrix selectors are accepted only for organismal-exposure domains;
+- unit/assay selectors retain their older organismal-function and pigmentation
+  support rather than becoming exposure-only fields;
+- D1 inventories/selects only unit/assay occurrences and has no analyte/matrix
+  requirement inventory;
+- D2–D6 occurrence inventories include analyte/matrix/unit/assay; and
+- endpoint/outcome/organ IDs are not valid exposure selectors.
+
+Supplied exposure selectors are conjunctive **per native occurrence**, grouped
+by source ID and native JSON Pointer. A request does not pass by finding an
+analyte in one record, its matrix in another, and unit/assay IDs in independent
+registries. If no occurrence tuple satisfies every nonempty selector and
+represents every requested ID, the coverage record includes
+`exposure_joint_occurrence_gap` and `joint_occurrence_gap_ids`, with status
+`blocked_missing` and coverage status `missing`. Independent IDs cannot rescue
+a nonexistent joint tuple. Exact missing-ID gaps, QC-only/unobserved assays,
+unselected occurrences, synthetic/inferred/insufficient occurrences, native
+blocking reasons, and native status reasons remain separately visible.
+
+A genuine D6 `not_applicable_with_declared_rationale` has no selected
+requirements/observations and is not measured-release evidence; composed
+coverage remains `blocked_insufficient`. An all-inapplicable declaration that
+retains requirements or observations instead carries native
+`applicability_occurrence_mismatch` and cannot become not-applicable. Numeric
+recovery is required for every applicable D6 observation regardless of the
+`recovery_required` flag, and complete/incomplete mass balance stays visible.
+Positive exposure, persistence, shedding, or environmental release is neither
+safety nor harm.
+
+### Completeness, compatibility, and nonclaims
+
+Native research completeness is at most `eligible_for_scoped_human_review`;
+otherwise the maximum native claim is `none`. Target delivery/cell coverage,
+editing/cosmetic efficacy, functional rejuvenation/durable function, clinical
+safety/efficacy/readiness, intervention authorization, agronomic field
+efficacy, ecological safety, and environmental-release authorization remain
+false. Biological/clinical composed claims remain
+`blocked_biological_or_clinical_nonclaim` even for complete measured-looking
+records. There is no PK/AUC/half-life/clearance/risk estimate, composite score,
+cross-scope pooling, parameter transfer, biological-state coupling, conflict
+averaging, or safety/harm inference.
+
+Exposure compatibility records add `no_pk_or_composite_inference`,
+`positive_findings_not_safety_or_harm`, `bounds_are_not_zero_or_absence`, and
+`no_cross_scope_pooling` only when an exposure source participates in the pair.
+The composed nonclaim inventory likewise adds all seven native exposure
+nonclaims only when exposure participates:
+
+| Conditional code | Boundary retained |
+| --- | --- |
+| `scoped_review_only` | Complete measured-looking records permit at most scoped human review, never delivery, efficacy, safety, durability, readiness, or authorization. |
+| `declared_provenance_unverified` | Source, identity, allocation, assay, observation, schedule, QC, and measured declarations are not authenticated. |
+| `independent_units_only` | Serial samples, technical repeats, generations, and propagules never increase independent-unit n. |
+| `positive_findings_not_safety_or_harm` | Positive exposure, accumulation, persistence, and shedding imply neither safety nor harm. |
+| `no_pk_or_composite_inference` | No PK, exposure-response, risk, prevalence, composite-safety, or readiness inference occurs. |
+| `bounds_are_not_zero_or_absence` | Below-LOD/LOQ results are measured bounds, never zero, absence, clearance, or prevalence; unknown denominators remain null. |
+| `no_cross_scope_pooling` | Species, routes, analytes, matrices, organs, compartments, generations, arms, and strata are not pooled. |
+
+These conditional additions do not appear in legacy compositions and do not
+change their bytes.
+
+### Native resources retained by the adapter
+
+Exact native `resource_usage` is retained rather than replaced by composer
+budgets: 32,000,000 input bytes; 64,000,000 native output bytes; JSON nesting
+128; 1,000,000 JSON nodes; 4,000 JSON-integer/native-decimal digits; 128 each
+for independent units, arms, analytes, matrices, assays, and source PK
+summaries; 256 requirements; 1,024 QC records; 8,192 observations; 4,096
+administration records; 4,096 ledger rows per domain; 128 schedule assessments
+per schedule; 512 observations per unit; 200,000 required combinations
+precharged graph-wide before materialization; 20,000 blocking reasons
+graph-wide; and 512 retained gaps per domain with counts/truncation retained.
+The existing composer request/source/output caps remain separate and unchanged.
+
+### Observed verification and exact replay pins
+
+Before this documentation-only addition, observed Wave 21 verification reported
+**49 native focused tests**, **90 ledger tests**, and **946 full-discovery
+tests**, with `verify_hub.py` also reporting **946 tests**. Ruff, deterministic
+native/ledger replay, stdout/file equality, exclusive no-clobber/race/dangling-
+symlink and malformed-input no-output checks, and scoped Wave 21 secrets checks
+were clean. Earlier artifact/request pins and all prior composed hashes were
+preserved. Final full verification is separate from this documentation commit
+and is not claimed here.
+
+Current exact pins are:
+
+- `examples/cross_model_safety_ledger/organismal_exposure_empirical.json`:
+  **33,391 bytes**, SHA-256
+  `452f543d3d2b99ff6ba2e9e5d84c058e7e7a25aa9b1cf4754e6e42ac5e1c9070`;
+- `examples/cross_model_safety_ledger/request_organismal_exposure.json`:
+  **2,183 bytes**, SHA-256
+  `6f34cfe0ccac4f614db017f5173004016a821bcbaf078c8c9561d878263efc6a`; and
+- deterministic composed replay: **101,035 bytes**, SHA-256
+  `e9a59ae2e652d5f524af3382d846182e8d46913c8f674699785d31bc4dc2c374`.
+
+No digest is added for the synthetic input demo. Existing composed replay
+hashes remain unchanged: original
+`ee91631f935e47c2722877b3bdfe7467bc09ecea72c13449d78aa2d02de358ac`;
+chromatin `69ed6d5f8eb50e6d0641c3f4f6d567fcb983a98d7eace7597c4796166f26b162`;
+organismal-function
+`418cc80b58e6a38a8cc6b5feec22b995b8eaae2d9e83e7d7c76f21c23c00c71c`; and
+pigmentation `e1c97974a2f0bcb19fa61215cd9dd84c83dd87cb85f0d0747f7eae655e677c07`.
+
+This documentation/current branch is **not yet checkpointed or published**. No
+checkpoint, tag, push, publication, biological validation, or real measured
+dataset is claimed.
