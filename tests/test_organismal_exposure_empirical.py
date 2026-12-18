@@ -773,6 +773,52 @@ class OrganismalExposureEmpiricalTests(unittest.TestCase):
                 doc["evidence_ledger"]["persistence_and_clearance"]["required_requirement_ids"].remove(requirement_id)
                 self.assert_blocked(doc, D5, "missing_persistence_scope")
 
+    def test_d5_persistence_matrices_are_model_specific(self):
+        for model in ("human", "animal", "plant"):
+            with self.subTest(model=model, matrix="valid-model-off-target"):
+                doc = measured_document(model)
+                source_requirement = next(item for item in doc["requirements"] if item["requirement_id"] == "TEST-req-d5-systemic")
+                requirement = copy.deepcopy(source_requirement)
+                requirement.update(requirement_id="TEST-req-d5-off-target", matrix_id="TEST-matrix-off1")
+                doc["requirements"].append(requirement)
+                doc["evidence_ledger"]["persistence_and_clearance"]["required_requirement_ids"].append(requirement["requirement_id"])
+                qc_additions = []
+                for qc in doc["qc_records"]:
+                    if qc["assay_id"] == "TEST-assay-persistence_and_clearance" and qc["matrix_id"] == source_requirement["matrix_id"]:
+                        addition = copy.deepcopy(qc)
+                        addition.update(
+                            qc_id=qc["qc_id"].replace(source_requirement["matrix_id"], "TEST-matrix-off1"),
+                            matrix_id="TEST-matrix-off1",
+                        )
+                        qc_additions.append(addition)
+                doc["qc_records"].extend(qc_additions)
+                observation_additions = []
+                for observation in doc["observations"]:
+                    if observation["requirement_id"] == source_requirement["requirement_id"]:
+                        addition = copy.deepcopy(observation)
+                        addition.update(
+                            observation_id=observation["observation_id"].replace(source_requirement["requirement_id"], requirement["requirement_id"]),
+                            requirement_id=requirement["requirement_id"],
+                        )
+                        observation_additions.append(addition)
+                doc["observations"].extend(observation_additions)
+                self.assert_complete(doc, f"valid-{model}-off-target-persistence")
+
+        cases = (
+            ("human", "TEST-matrix-plasma", "off_target_tissue"),
+            ("animal", "TEST-matrix-plasma", "accessible_matrix"),
+            ("animal", "TEST-matrix-plasma", "whole_organism"),
+            ("human", "TEST-matrix-plasma", "whole_organism"),
+            ("plant", "TEST-matrix-whole", "plasma"),
+        )
+        for model, matrix_id, incompatible_kind in cases:
+            with self.subTest(model=model, matrix=incompatible_kind):
+                doc = measured_document(model)
+                next(item for item in doc["matrices"] if item["matrix_id"] == matrix_id)["kind"] = incompatible_kind
+                report = self.assert_blocked(doc, D5, "model_specific_persistence_matrix")
+                self.assertFalse(report["research_completeness"]["gate_passed_for_research_evidence"])
+                self.assertIn(D5, report["research_completeness"]["blocking_domains"])
+
     def test_h7_release_roles_and_matrices_are_model_specific(self):
         doc = measured_document("plant")
         requirement = next(item for item in doc["requirements"] if item["domain"] == D6)

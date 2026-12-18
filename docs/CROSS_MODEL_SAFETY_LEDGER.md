@@ -819,16 +819,21 @@ Exposure requirements support exact unique `analyte_ids`, `matrix_ids`,
 - D2–D6 occurrence inventories include analyte/matrix/unit/assay; and
 - endpoint/outcome/organ IDs are not valid exposure selectors.
 
-Supplied exposure selectors are conjunctive **per native occurrence**, grouped
-by source ID and native JSON Pointer. A request does not pass by finding an
-analyte in one record, its matrix in another, and unit/assay IDs in independent
-registries. If no occurrence tuple satisfies every nonempty selector and
-represents every requested ID, the coverage record includes
-`exposure_joint_occurrence_gap` and `joint_occurrence_gap_ids`, with status
-`blocked_missing` and coverage status `missing`. Independent IDs cannot rescue
-a nonexistent joint tuple. Exact missing-ID gaps, QC-only/unobserved assays,
-unselected occurrences, synthetic/inferred/insufficient occurrences, native
-blocking reasons, and native status reasons remain separately visible.
+Supplied exposure selectors filter native occurrences by source ID and native
+JSON Pointer. Each qualifying occurrence must satisfy the conjunction of every
+nonempty selector kind by containing at least one requested ID from each kind;
+a request does not pass by finding an analyte in one record, its matrix in
+another, and unit/assay IDs in independent registries. Coverage then unions the
+eligible qualifying occurrences and requires every requested ID to appear in
+that union. Multiple qualifying occurrences can collectively cover multiple
+requested analytes, matrices, units, or assays, so one occurrence need not
+contain every requested ID. If the filtered union is empty or inadequate,
+`exposure_joint_occurrence_gap` identifies requested IDs absent from it in
+`joint_occurrence_gap_ids`, with status `blocked_missing` and coverage status
+`missing`. Independent IDs and nonqualifying occurrence tuples cannot fill that
+union. Exact missing-ID gaps, QC-only/unobserved assays, unselected occurrences,
+synthetic/inferred/insufficient occurrences, native blocking reasons, and native
+status reasons remain separately visible.
 
 A genuine D6 `not_applicable_with_declared_rationale` has no selected
 requirements/observations and is not measured-release evidence; composed
@@ -887,14 +892,14 @@ The existing composer request/source/output caps remain separate and unchanged.
 
 ### Observed verification and exact replay pins
 
-Before this documentation-only addition, observed Wave 21 verification reported
-**49 native focused tests**, **90 ledger tests**, and **946 full-discovery
-tests**, with `verify_hub.py` also reporting **946 tests**. Ruff, deterministic
-native/ledger replay, stdout/file equality, exclusive no-clobber/race/dangling-
-symlink and malformed-input no-output checks, and scoped Wave 21 secrets checks
-were clean. Earlier artifact/request pins and all prior composed hashes were
-preserved. Final full verification is separate from this documentation commit
-and is not claimed here.
+Final Wave 21 documentation-audit verification observed **50 native focused
+tests**, **90 ledger tests**, and **947 full-discovery tests**, with
+`verify_hub.py` also reporting **947 tests**. Ruff, deterministic native/ledger
+replay, stdout/file equality, exclusive no-clobber/race/dangling-symlink and
+malformed-input no-output checks, `git diff --check`, and scoped Wave 21
+changed-file secrets checks were clean. The empty synthetic native artifact and
+composed output remained byte-identical without regeneration; earlier
+artifact/request pins and all prior composed hashes were preserved.
 
 Current exact pins are:
 

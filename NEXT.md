@@ -1705,8 +1705,9 @@ pages, so they no longer rest on indirect public-map cross-checks.
   biodistribution; D5 persistence/clearance observations; and D6 excretion,
   shedding, and environmental release. Human/animal D2 uses systemic matrices,
   plant D2 uses whole-organism burden, D4 uses human accessible/animal
-  off-target/plant non-target matrices, and D6 uses model-specific
-  excreta/shedding/soil/water/pollen/other-environmental roles. Dose, editing,
+  off-target/plant non-target matrices, and D5 applies the same model-specific
+  systemic/whole-organism/declared-target/off-target boundaries. D6 uses
+  model-specific excreta/shedding/soil/water/pollen/other-environmental roles. Dose, editing,
   reporter, and nominal-regimen records cannot substitute for direct D2–D6
   observations. Only independent common completers count, with at least two per
   selected arm/stratum/generation and no technical-replicate inflation.
@@ -1717,15 +1718,17 @@ pages, so they no longer rest on indirect public-map cross-checks.
   matrix-bound assay/matrix/component QC, native units, sampled/callable
   denominators with `callable_amount <= sampled_amount`, and exact
   below-LOD/LOQ bound semantics. D5 mirrors every direct D2/D3 analyte/matrix
-  pair, anchors withdrawal to the actual last administration, requires an exact
-  declining-phase observation excluding administration timestamps and at least
-  two post-cessation points including the exact final horizon, and reconciles
-  common completers. D6 reconciles route triggers/applicability, requires
+  pair, anchors withdrawal to the actual last treated-arm administration,
+  requires an exact declining-phase observation excluding treated-arm
+  administration timestamps and at least two post-cessation points including
+  the exact final horizon, intersects common completers within each cohort,
+  and compares the declared list with the sorted union of those cohort-specific
+  sets. D6 reconciles route triggers/applicability, requires
   numeric recovery for every applicable observation, and keeps complete/
   incomplete mass balance and positive release visible without safety/harm
   inference. Source PK summaries are inventory only.
 - Native/audit remediation closed formulation-to-arm scope gaps, matrix-bound
-  QC substitution, incompatible direct analytes and model-specific D4/D6
+  QC substitution, incompatible direct analytes and model-specific D4/D5/D6
   matrices, optional-recovery bypasses, observed-zero/positive-bound
   contradictions, unselected treated and critical-D4 requirements, incomplete
   D5 pair/cessation/declining-phase coverage, unscheduled/post-final
@@ -1738,10 +1741,13 @@ pages, so they no longer rest on indirect public-map cross-checks.
   byte/SHA-256/scope pins and one private `_validate_emitted_report` native
   rebuild; it never invokes the public assessor, simulators, or calibrators.
   Exposure-only exact Decimal parsing/encoding preserves legacy source and
-  output encoding when exposure is absent. Exact unique analyte/matrix/unit/
-  assay selectors are conjunctive within one native occurrence; independent
-  registry IDs cannot rescue a nonexistent joint tuple. D1 supports unit/assay
-  only. QC-only/unselected/nonmeasured occurrences, native reasons, bounds,
+  output encoding when exposure is absent. Each qualifying occurrence satisfies
+  every nonempty analyte/matrix/unit/assay selector kind with at least one
+  requested ID per kind; coverage then unions eligible qualifying occurrences
+  and requires every requested ID in that union, allowing multi-ID coverage
+  across multiple qualifying occurrences. `exposure_joint_occurrence_gap`
+  identifies requested IDs absent from an empty or inadequate filtered union.
+  D1 supports unit/assay only. QC-only/unselected/nonmeasured occurrences, native reasons, bounds,
   resources, and D6 not-applicable blocking remain retained. Conditional
   compatibility codes/nonclaims appear only when exposure participates, with
   no PK/composite inference, pooling, parameter transfer, state coupling, or
@@ -1755,15 +1761,22 @@ pages, so they no longer rest on indirect public-map cross-checks.
   `eligible_for_scoped_human_review`; all delivery/cell-coverage/editing/
   cosmetic/functional/durable/clinical/agronomic/ecological/readiness/
   authorization flags remain false.
-- **Observed implementation/audit verification before this documentation-only
-  commit:** **49 native focused tests**, **90 cross-model ledger tests**, and
-  **946 full-discovery tests** pass; `verify_hub.py` also reports **946 tests**.
-  Ruff, deterministic native and composed replay, stdout/file equality,
-  exclusive no-clobber/race/dangling-symlink and malformed-input no-output
-  checks, and scoped Wave 21 secrets checks are clean. No global secrets-clean
-  claim is made. Earlier artifact/request pins and all four prior composed
-  hashes are preserved. Final full verification will run separately after this
-  documentation commit and is not claimed by this entry.
+- **Final documentation-audit corrections and observed verification:** D5 now
+  enforces model-specific persistence matrices with
+  `model_specific_persistence_matrix`; regressions cover valid model-specific
+  off-target persistence plus human/animal/plant incompatible branches without
+  weakening existing mirrors, roles, analytes, QC, or schedules. Documentation
+  now states treated-arm timing anchors, cohort-specific completer intersections
+  and their sorted union, and per-occurrence selector conjunction followed by
+  multi-occurrence union coverage. **50 native focused tests**, **90 cross-model
+  ledger tests**, and **947 full-discovery tests** pass; `verify_hub.py` reports
+  **947 tests / 20 receipts / 13 modalities / 2 vectors / web bundle ok**. Ruff,
+  deterministic native and composed replay, stdout/file equality, exclusive
+  no-clobber/race/dangling-symlink and malformed-input no-output checks,
+  `git diff --check`, and scoped Wave 21 changed-file secrets checks are clean.
+  No global secrets-clean claim is made. The empty synthetic native artifact and
+  composed output remain byte-identical without regeneration; earlier
+  artifact/request pins and all four prior composed hashes are preserved.
 - Exact current pins: native artifact
   `examples/cross_model_safety_ledger/organismal_exposure_empirical.json`
   **33,391 bytes**, SHA-256

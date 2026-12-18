@@ -1089,11 +1089,25 @@ def _evaluate_observation(
         expected = {"animal": "off_target_tissue", "human": "accessible_matrix", "plant": "non_target_tissue"}[model_class]
         if role != "off_target_matrix_burden" or matrix["kind"] != expected:
             issues.append(("model_specific_off_target_matrix", f"{label} does not use the {model_class} off-target surveillance branch."))
-    elif domain == D5 and matrix["kind"] not in (
-        "blood", "plasma", "serum", "whole_organism", "target_tissue", "target_compartment",
-        "off_target_tissue", "accessible_matrix", "non_target_tissue",
-    ):
-        issues.append(("persistence_matrix_mismatch", f"{label} is not a direct persistence matrix."))
+    elif domain == D5:
+        matrix_kind = matrix["kind"]
+        if matrix_kind in ("target_tissue", "target_compartment"):
+            valid_matrix = (
+                matrix["site_id"] == registries["target_site_id"]
+                and (matrix_kind == "target_tissue" or matrix["compartment_id"] is not None)
+            )
+        else:
+            allowed_matrices = {
+                "human": {"blood", "plasma", "serum", "accessible_matrix"},
+                "animal": {"blood", "plasma", "serum", "off_target_tissue"},
+                "plant": {"whole_organism", "non_target_tissue"},
+            }[model_class]
+            valid_matrix = matrix_kind in allowed_matrices
+        if not valid_matrix:
+            issues.append((
+                "model_specific_persistence_matrix",
+                f"{label} does not use a {model_class}-compatible systemic, whole-organism, declared-target, or off-target persistence matrix.",
+            ))
     elif domain == D6:
         expected_matrix = {
             "urine_excretion": "urine", "fecal_excretion": "feces", "other_excreta": "other_excreta",

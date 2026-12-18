@@ -121,9 +121,16 @@ selected and prespecified. The native matrix branches are model-specific:
 | D3 | `target_tissue`, or `target_compartment` with a compartment ID and coherent vector/payload role | Same target identity rules | Same target identity rules |
 | D4 | `accessible_matrix` | `off_target_tissue` | `non_target_tissue` |
 
-D3 tissue/compartment identity must equal the report target. D5 accepts only
-the direct systemic, whole-organism, target, and model-relevant off-target
-persistence matrices. D6 role/matrix and model compatibility is exact:
+D3 tissue/compartment identity must equal the report target. D5 systemic
+persistence uses `blood`, `plasma`, or `serum` only for human/animal models;
+`whole_organism` persistence is plant-only. Declared-target persistence may use
+`target_tissue` or `target_compartment` across models only with the report's
+target-site identity, and a target compartment must retain its compartment ID.
+Human off-target persistence uses `accessible_matrix`, animal uses
+`off_target_tissue`, and plant uses `non_target_tissue`. Any incompatible D5
+model/matrix combination emits `model_specific_persistence_matrix`, blocks D5,
+and makes overall research completeness incomplete. D6 role/matrix and model
+compatibility is exact:
 
 | D6 role | Required matrix | Human/animal support | Plant support |
 | --- | --- | --- | --- |
@@ -194,18 +201,21 @@ be strictly after withdrawal.
 For every D5 requirement, the exact schedule must contain:
 
 - at least one prespecified declining-phase measurement strictly after the
-  actual first administration and strictly before withdrawal, excluding every
-  actual administration timestamp; and
+  actual first treated-arm administration and strictly before withdrawal,
+  excluding every actual treated-arm administration timestamp; comparator
+  administration timestamps neither define these anchors nor supply these
+  exclusions; and
 - at least two post-cessation measurements strictly after withdrawal, including
   the exact final horizon, with the final horizon as the schedule maximum.
 
-Unscheduled observations and observations after the final horizon block.
-Declared D5 common completers must exactly equal the derived intersection of
-eligible units across every requirement and schedule. D1–D6 common-completer
-maps must also reconcile across domains. D5 records native persistence
-observations only: it does not fit a half-life, clearance rate, AUC, or PK
-model, and observation completeness is not persistence safety, efficacy, or
-biological clearance.
+Unscheduled observations and observations after the final horizon block. Within
+each selected arm/stratum/generation cohort, common completers are intersected
+across every requirement and schedule. The declared D5 common-completer list
+must exactly equal the sorted union of those cohort-specific intersection sets,
+not one global intersection across cohorts. D1–D6 common-completer maps must
+also reconcile across domains. D5 records native persistence observations only:
+it does not fit a half-life, clearance rate, AUC, or PK model, and observation
+completeness is not persistence safety, efficacy, or biological clearance.
 
 ## D6: applicability, recovery, and release
 
@@ -336,12 +346,16 @@ schemas. D1 inventories and selects only unit/assay IDs; D2–D6 occurrence
 inventories include analyte/matrix/unit/assay IDs. Endpoint/outcome/organ IDs
 are not exposure selectors.
 
-All supplied exposure selectors are **conjunctive within each native
-occurrence**, grouped by source and native JSON Pointer. Independent registry
-hits or separate occurrences cannot be assembled into a qualifying tuple. If
-no occurrence satisfies the full analyte/matrix/unit/assay conjunction and
-represents every requested ID, coverage emits
-`exposure_joint_occurrence_gap`, retains `joint_occurrence_gap_ids`, and is
+Supplied exposure selectors filter native occurrences by source and native JSON
+Pointer. Each qualifying occurrence must satisfy the conjunction of every
+nonempty selector kind by containing at least one requested ID from each kind.
+Coverage then unions the eligible qualifying occurrences and requires every
+requested ID to appear in that union. Multiple qualifying occurrences can
+collectively cover multiple requested analytes, matrices, units, or assays; one
+occurrence need not contain every requested ID. Independent registry hits and
+nonqualifying occurrence tuples cannot fill the filtered union. If that union is
+empty or inadequate, `exposure_joint_occurrence_gap` identifies requested IDs
+absent from it in `joint_occurrence_gap_ids`, and coverage is
 `blocked_missing`/missing. QC-only or unobserved assays, unselected occurrences,
 nonmeasured/synthetic/inferred occurrences, native status reasons and blocking
 reasons remain visible. Genuine not-applicable D6 remains composed
@@ -378,23 +392,25 @@ parameter transfer, state coupling, or scope-link authentication.
 
 ## Observed implementation and audit verification
 
-Before this documentation-only tranche, the observed implementation/audit
-verification reported **49 native focused tests**, **90 cross-model ledger
-tests**, and **946 tests** under both full discovery and `verify_hub.py`; Ruff,
-strict deterministic native/ledger replay, stdout/file equality, exclusive
-no-clobber/race/dangling-symlink and malformed-input no-output checks, and
-scoped Wave 21 secrets checks were clean. Legacy artifact/request pins and all
-four earlier composed replay hashes were preserved. Final full verification is
-separate from this documentation commit and is not claimed here.
+Final documentation-audit verification observed **50 native focused tests**,
+**90 cross-model ledger tests**, and **947 tests** under both full discovery and
+`verify_hub.py`; Ruff, strict deterministic native/ledger replay, stdout/file
+equality, exclusive no-clobber/race/dangling-symlink and malformed-input
+no-output checks, `git diff --check`, and scoped Wave 21 changed-file secrets
+checks were clean. The empty synthetic native artifact and composed output
+remained byte-identical without regeneration, and legacy artifact/request pins
+and all four earlier composed replay hashes were preserved.
 
 The implementation/audit remediations included exact matrix-bound QC, scoped
 formulation/arm binding, direct-exposure analyte restrictions, model-specific
-D4/D6 matrices, numeric D6 recovery independent of flags, LOD/LOQ
+D4/D5/D6 matrices, numeric D6 recovery independent of flags, LOD/LOQ
 contradictions, complete treated-arm and critical-D4 selection, D5 full-pair
 mirroring and exact cessation schedules, unscheduled/post-final detection,
 `callable_amount <= sampled_amount`, positive treated/active-comparator doses,
-zero-active vehicle, conjunctive ledger occurrence selectors, and the D6
-all-inapplicable occurrence contradiction. No real measured dataset,
+zero-active vehicle, per-occurrence selector conjunction with multi-occurrence
+union coverage, and the D6 all-inapplicable occurrence contradiction. The final
+documentation audit also aligned treated-arm timing anchors and cohort-specific
+completer-union wording with the implementation. No real measured dataset,
 provenance-authenticated source, or biological result was added. This
 documentation and the current branch are **not checkpointed or published**;
 no checkpoint, tag, push, publication, or biological validation is claimed.

@@ -351,19 +351,19 @@ python3 -B scripts/verify_hub.py
 additive modality auditing, pinned Addgene vector sequence verification (`#132777` &
 `#174038`), and byte-exact `docs/data/hub-bundle.json` checking, emitting a live
 machine-readable JSON summary of counts rather than relying on static prose totals.
-Observed Wave 21 organismal-exposure implementation/audit verification before
-this documentation-only tranche: **49 native focused tests** and **90 ledger
-tests** pass; full discovery and `verify_hub.py` each report **946 tests**;
-Ruff, deterministic native/ledger replay, stdout/file equality, exclusive
-no-clobber/race/dangling-symlink and malformed-input no-output checks, and
-scoped Wave 21 secrets checks are clean. Earlier artifact/request pins and the
+Final Wave 21 organismal-exposure documentation-audit verification: **50 native
+focused tests** and **90 ledger tests** pass; full discovery and `verify_hub.py`
+each report **947 tests**. Ruff, deterministic native/ledger replay, stdout/file
+equality, exclusive no-clobber/race/dangling-symlink and malformed-input
+no-output checks, `git diff --check`, and scoped Wave 21 changed-file secrets
+checks are clean. The empty synthetic native artifact and composed output are
+byte-identical without regeneration. Earlier artifact/request pins and the
 original, chromatin/multi-omic, organismal-function, and pigmentation composed
-replay hashes are preserved; the new exposure pins are recorded in
+replay hashes are preserved; the exposure pins are recorded in
 [`docs/ORGANISMAL_EXPOSURE_EMPIRICAL.md`](docs/ORGANISMAL_EXPOSURE_EMPIRICAL.md).
-This documentation/current branch is **not yet checkpointed or published**, and
-final full verification is separate. No real measured dataset, biological
-result, checkpoint, tag, push, publication, or biological validation is added
-or claimed.
+This documentation/current branch is **not yet checkpointed or published**. No
+real measured dataset, biological result, checkpoint, tag, push, publication,
+or biological validation is added or claimed.
 
 ---
 
