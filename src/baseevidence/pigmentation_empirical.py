@@ -3688,6 +3688,80 @@ def _d2_required_roles(document: Mapping[str, Any], entry: Mapping[str, Any]) ->
     return roles
 
 
+def _d2_native_bounds_issues(
+    issues: _Issues,
+    label: str,
+    observation_id: str,
+    role: str,
+    value: Any,
+    native_unit: str,
+    *,
+    prefix: str = "d2",
+) -> None:
+    unit_lower = native_unit.strip().lower()
+    if role in D2_FRACTION_ROLES:
+        if value is None or not 0 <= value <= 1:
+            issues.add(
+                f"{prefix}_fraction_out_of_range",
+                f"{label} observation {observation_id} role {role} value {value} is not a fraction between 0 and 1.",
+            )
+        if unit_lower not in ("fraction", "proportion"):
+            issues.add(
+                f"{prefix}_fraction_unit_unsupported",
+                f"{label} observation {observation_id} role {role} must use a fraction/proportion native unit; declared {native_unit}.",
+            )
+    else:
+        if value is None or value < 0:
+            issues.add(
+                f"{prefix}_value_negative_or_missing",
+                f"{label} observation {observation_id} role {role} requires a nonnegative finite value.",
+            )
+        if "index" in unit_lower or "color" in unit_lower:
+            issues.add(
+                f"{prefix}_unit_proxy_not_allowed",
+                f"{label} observation {observation_id} uses proxy-like unit {native_unit}; melanin index or color cannot substitute for direct melanocyte/melanin chemistry.",
+            )
+        if role in (D2_EUMELANIN_ROLE, D2_PHEOMELANIN_ROLE) and "/" not in unit_lower and "per" not in unit_lower:
+            issues.add(
+                f"{prefix}_content_unit_not_mass_per_area_or_cell",
+                f"{label} observation {observation_id} role {role} requires a mass/area or mass/cell native unit; declared {native_unit}.",
+            )
+        if role == D2_DENSITY_ROLE and not (
+            "/" in unit_lower or "per" in unit_lower or unit_lower in ("fraction", "proportion", "percent", "%")
+        ):
+            issues.add(
+                f"{prefix}_density_unit_unsupported",
+                f"{label} observation {observation_id} role {role} requires a per-area, per-cell, or fraction native unit; declared {native_unit}.",
+            )
+        if role == D2_DENSITY_ROLE:
+            if unit_lower in ("fraction", "proportion") and (value is None or not 0 <= value <= 1):
+                issues.add(
+                    f"{prefix}_density_fraction_out_of_range",
+                    f"{label} observation {observation_id} role {role} with native unit {native_unit} requires 0 <= value <= 1; declared {value}.",
+                )
+            elif unit_lower in ("percent", "%") and (value is None or not 0 <= value <= 100):
+                issues.add(
+                    f"{prefix}_density_percent_out_of_range",
+                    f"{label} observation {observation_id} role {role} with native unit {native_unit} requires 0 <= value <= 100; declared {value}.",
+                )
+
+
+def _d3_native_bounds_issues(
+    issues: _Issues,
+    label: str,
+    observation_id: str,
+    role: str,
+    value: Any,
+    *,
+    prefix: str = "d3",
+) -> None:
+    if role in D3_FRACTION_ROLES and (value is None or not 0 <= value <= 1):
+        issues.add(
+            f"{prefix}_fraction_out_of_range",
+            f"{label} observation {observation_id} role {role} value {value} is not a fraction between 0 and 1.",
+        )
+
+
 def _melanocyte_gate(
     root_kind: str,
     document: Mapping[str, Any],
@@ -3803,52 +3877,9 @@ def _melanocyte_gate(
                 )
         value = observation["native_value"]
         native_unit = observation["native_unit"]
-        unit_lower = native_unit.strip().lower()
-        if role in D2_FRACTION_ROLES:
-            if value is None or not 0 <= value <= 1:
-                issues.add(
-                    "d2_fraction_out_of_range",
-                    f"{label} observation {observation['observation_id']} role {role} value {value} is not a fraction between 0 and 1.",
-                )
-            if unit_lower not in ("fraction", "proportion"):
-                issues.add(
-                    "d2_fraction_unit_unsupported",
-                    f"{label} observation {observation['observation_id']} role {role} must use a fraction/proportion native unit; declared {native_unit}.",
-                )
-        else:
-            if value is None or value < 0:
-                issues.add(
-                    "d2_value_negative_or_missing",
-                    f"{label} observation {observation['observation_id']} role {role} requires a nonnegative finite value.",
-                )
-            if "index" in unit_lower or "color" in unit_lower:
-                issues.add(
-                    "d2_unit_proxy_not_allowed",
-                    f"{label} observation {observation['observation_id']} uses proxy-like unit {native_unit}; melanin index or color cannot substitute for direct melanocyte/melanin chemistry.",
-                )
-            if role in (D2_EUMELANIN_ROLE, D2_PHEOMELANIN_ROLE) and "/" not in unit_lower and "per" not in unit_lower:
-                issues.add(
-                    "d2_content_unit_not_mass_per_area_or_cell",
-                    f"{label} observation {observation['observation_id']} role {role} requires a mass/area or mass/cell native unit; declared {native_unit}.",
-                )
-            if role == D2_DENSITY_ROLE and not (
-                "/" in unit_lower or "per" in unit_lower or unit_lower in ("fraction", "proportion", "percent", "%")
-            ):
-                issues.add(
-                    "d2_density_unit_unsupported",
-                    f"{label} observation {observation['observation_id']} role {role} requires a per-area, per-cell, or fraction native unit; declared {native_unit}.",
-                )
-            if role == D2_DENSITY_ROLE:
-                if unit_lower in ("fraction", "proportion") and (value is None or not 0 <= value <= 1):
-                    issues.add(
-                        "d2_density_fraction_out_of_range",
-                        f"{label} observation {observation['observation_id']} role {role} with native unit {native_unit} requires 0 <= value <= 1; declared {value}.",
-                    )
-                elif unit_lower in ("percent", "%") and (value is None or not 0 <= value <= 100):
-                    issues.add(
-                        "d2_density_percent_out_of_range",
-                        f"{label} observation {observation['observation_id']} role {role} with native unit {native_unit} requires 0 <= value <= 100; declared {value}.",
-                    )
+        _d2_native_bounds_issues(
+            issues, label, observation["observation_id"], role, value, native_unit
+        )
     observed_outcomes = []
     for role in effective_roles:
         role_endpoints = role_map.get(role)
@@ -4134,13 +4165,9 @@ def _clonal_spatial_gate(
                     "hair_shaft_not_newly_grown",
                     f"{label} direct hair-shaft observation {observation['observation_id']} must declare specimen_context newly_grown_hair.",
                 )
-        if role in D3_FRACTION_ROLES:
-            value = observation["native_value"]
-            if value is None or not 0 <= value <= 1:
-                issues.add(
-                    "d3_fraction_out_of_range",
-                    f"{label} observation {observation['observation_id']} role {role} value {value} is not a fraction between 0 and 1.",
-                )
+        _d3_native_bounds_issues(
+            issues, label, observation["observation_id"], role, observation.get("native_value")
+        )
         if role == D3_SPATIAL_COVERAGE_ROLE:
             if observation["region_id"] is None:
                 issues.add(
@@ -4370,6 +4397,7 @@ def _genomic_gate(
     selected_arms = sorted(set(entry["treated_arm_ids"] + entry["comparator_arm_ids"]))
     counts = {"required_combinations": 0, "complete_combinations": 0}
     required_batch_groups: dict[tuple[Any, ...], dict[str, dict[tuple[Any, ...], set[str]]]] = {}
+    required_compartment_groups: dict[tuple[Any, ...], dict[str, set[str]]] = {}
     for role in effective_roles:
         role_endpoints = role_map.get(role)
         if not role_endpoints:
@@ -4394,6 +4422,17 @@ def _genomic_gate(
                         f"{label} role {role}",
                     )
                     for observation in direct:
+                        stratum_key = _stratum_key(units_by_id[unit_id])
+                        if observation["compartment_id"] is not None:
+                            compartment_group_key = (
+                                role,
+                                assessment_kind,
+                                assessment_time,
+                                stratum_key,
+                            )
+                            required_compartment_groups.setdefault(compartment_group_key, {}).setdefault(
+                                arm_id, set()
+                            ).add(observation["compartment_id"])
                         if observation["batch_id"] is None:
                             continue
                         group_key = (
@@ -4401,7 +4440,7 @@ def _genomic_gate(
                             assessment_kind,
                             assessment_time,
                             observation["compartment_id"],
-                            _stratum_key(units_by_id[unit_id]),
+                            stratum_key,
                         )
                         cell_key = (
                             observation["endpoint_id"],
@@ -4522,6 +4561,26 @@ def _genomic_gate(
                     "observed_change": observed_change,
                     "observed_change_is_descriptive_only": True,
                 })
+    arms_by_stratum: dict[tuple[Any, ...], set[str]] = {}
+    for arm_id in selected_arms:
+        for unit_id in sorted(arm_units[arm_id]):
+            arms_by_stratum.setdefault(_stratum_key(units_by_id[unit_id]), set()).add(arm_id)
+    for (role, assessment_kind, assessment_time, stratum_key), compartments_by_arm in sorted(
+        required_compartment_groups.items(), key=lambda item: (str(item[0]))
+    ):
+        stratum_arms = arms_by_stratum.get(stratum_key, set())
+        for treated_id in sorted(set(entry["treated_arm_ids"]) & stratum_arms):
+            left_compartments = compartments_by_arm.get(treated_id, set())
+            for comparator_id in sorted(set(entry["comparator_arm_ids"]) & stratum_arms):
+                right_compartments = compartments_by_arm.get(comparator_id, set())
+                if not left_compartments and not right_compartments:
+                    continue
+                if left_compartments != right_compartments:
+                    stratum_text = _stratum_label(stratum_key)
+                    issues.add(
+                        "unbalanced_required_compartment_coverage",
+                        f"{label} required observations for role {role}, {assessment_kind} at time {assessment_time}, matched stratum ({stratum_text}) have missing/unbalanced compartment coverage: treated arm {treated_id} compartments {sorted(left_compartments)} versus comparator arm {comparator_id} compartments {sorted(right_compartments)}; one-sided or mismatched compartments cannot pass.",
+                    )
     for (role, assessment_kind, assessment_time, compartment_id, stratum_key), by_arm in sorted(
         required_batch_groups.items(), key=lambda item: (str(item[0]))
     ):
@@ -6334,6 +6393,25 @@ def _durability_gate(
                 f"{label} direct observation {observation['observation_id']} uses specimen_context {specimen_context}; cultured, organoid, ex-vivo, or retained-old-hair context cannot satisfy durability.",
             )
         role = endpoints[observation["endpoint_id"]]["role"]
+        if role in DOMAIN_DIRECT_ROLES[MELANOCYTE_DOMAIN]:
+            _d2_native_bounds_issues(
+                issues,
+                label,
+                observation["observation_id"],
+                role,
+                observation.get("native_value"),
+                observation["native_unit"],
+                prefix="d7_d2",
+            )
+        elif role in DOMAIN_DIRECT_ROLES[CLONAL_DOMAIN]:
+            _d3_native_bounds_issues(
+                issues,
+                label,
+                observation["observation_id"],
+                role,
+                observation.get("native_value"),
+                prefix="d7_d3",
+            )
         _tissue_context_issues(issues, label, observation, tissue_kind, role=role, visible_exact=True)
         if tissue_kind == "hair_follicle":
             if specimen_context == "retained_old_hair":

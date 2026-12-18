@@ -1423,10 +1423,10 @@ pages, so they no longer rest on indirect public-map cross-checks.
   graph-wide observation-index/pre-match budget were remediated in waves 4a/4b.
   The ledger finalization pass then refreshed its native/request/ledger pins,
   retained `native_resource_usage`, and added valid-outcome/animal-hazard
-  snapshots. Focused verification now passes **49 native focused tests**,
-  **71 ledger tests**, and **876 full-suite tests**, with `verify_hub.py`
-  passing **876 tests / 20 receipts / 13 modalities / 2 vectors / web bundle
-  ok**. Independent focused closure is complete (**both findings closed, no
+  snapshots. Focused verification now passes **51 native focused tests**,
+  **73 ledger tests**, and **880 full-suite tests**, with `verify_hub.py`
+  passing **880 tests / 20 receipts / 13 modalities / 2 vectors / web bundle
+  ok**. Independent focused closure is complete (**all four findings closed, no
   material regression**). Checkpoint publication configuration: branch
   `wave/pigmentation-empirical-2026-12-17`, annotated tag
   `checkpoint/wave20-pigmentation-empirical-review-fixes-2026-12-18`, external
@@ -1435,9 +1435,9 @@ pages, so they no longer rest on indirect public-map cross-checks.
   Publication execution and remote verification follow this commit; no commit
   hash or remote state is claimed here, and all Wave20 work is included in this
   checkpoint commit.
-- Verification in the current workspace: **49 native focused pigmentation
-  tests**, **71 cross-model ledger tests**, and **876 full-suite tests** pass;
-  `python3 -B scripts/verify_hub.py` passes **876 tests** with **20 receipts**,
+- Verification in the current workspace: **51 native focused pigmentation
+  tests**, **73 cross-model ledger tests**, and **880 full-suite tests** pass;
+  `python3 -B scripts/verify_hub.py` passes **880 tests** with **20 receipts**,
   **13 modalities**, **2 vectors**, and `web_bundle_status: ok`; focused Ruff
   and `py_compile` pass; `git diff --check` is clean; deterministic native and
   ledger stdout/file replays and exclusive no-clobber checks pass. The explicit
@@ -1555,22 +1555,18 @@ pages, so they no longer rest on indirect public-map cross-checks.
   unchanged. Pins updated to native 131,033/`fc4fa2d0...`, request
   2,265/`a7bcbcba...`, and composed ledger 212,608/`e1c97974...`.
   Independent focused closure: **both findings closed, no material regression**.
-- **Final verification and release-gate state:** **49 native focused tests**,
-  **71 ledger tests**, and **876 full-suite tests** pass; `verify_hub.py`
-  passes **876 tests** and verifies **20 receipts / 13 modalities / 2 vectors /
+- **Final verification and release-gate state:** **51 native focused tests**,
+  **73 ledger tests**, and **880 full-suite tests** pass; `verify_hub.py`
+  passes **880 tests** and verifies **20 receipts / 13 modalities / 2 vectors /
   web bundle ok**; focused Ruff and `git diff --check` are clean; explicit
   8-file Wave20 secrets scan is clean; deterministic native/ledger replay and
   no-clobber checks pass; all 11 prior artifact pins and 3 prior composed
   hashes remain preserved; current native/request/ledger pins remain
   131,033/`fc4fa2d0...`, 2,265/`a7bcbcba...`, and 212,608/`e1c97974...`.
   Full-worktree scanner retains 24 unrelated pre-existing baseline hits (not
-  claimed clean globally). Independent focused closure is complete (**both
-  findings closed, no material regression**). Checkpoint publication
-  configuration: branch `wave/pigmentation-empirical-2026-12-17`, annotated tag
-  `checkpoint/wave20-pigmentation-empirical-review-fixes-2026-12-18`, external
-  manifest
-  `/workspace/checkpoint-manifest-base-editing-hub-wave20-pigmentation-empirical-review-fixes-2026-12-18.json`;
-  publication execution and remote verification follow this commit.
+  claimed clean globally). Independent focused closure is complete (**all four
+  findings closed, no material regression**). Latest coverage-remediation
+  checkpoint configuration is recorded in the dated entry below.
 
 ### 2026-12-18 Wave 20 exactness remediation follow-up (agent-run)
 
@@ -1604,5 +1600,51 @@ pages, so they no longer rest on indirect public-map cross-checks.
   `checkpoint/wave20-pigmentation-empirical-exactness-remediation-2026-12-18`,
   external manifest
   `/workspace/checkpoint-manifest-base-editing-hub-wave20-pigmentation-empirical-exactness-remediation-2026-12-18.json`;
+  publication execution and remote verification follow this commit (no commit
+  hash or remote state is claimed here).
+
+### 2026-12-18 Wave 20 coverage remediation (agent-run)
+
+- **Delayed 45-test audit triage:** the late triage surfaced four open/current
+  issues and one already-closed clone item. All four current issues were
+  independently closure-verified with no regression:
+  - **D4 matched compartment coverage:** every required role/time/matched
+    stratum comparison now requires matching treated/comparator compartment
+    coverage; one-sided or mismatched groups emit
+    `unbalanced_required_compartment_coverage` and cannot skip into pass. Added
+    exact `comp-skin` treated vs `comp-basal` vehicle disjoint-batch regression
+    and balanced valid control; distinct-cell batch dedup/conflict retained.
+  - **D7 D2/D3 bounds:** every post-withdrawal observation reuses primary
+    D2/D3 value/unit bounds (density fraction/proportion 0..1, percent 0..100,
+    other density nonnegative; eumelanin/pheomelanin nonnegative; old/new and
+    lineage fraction 0..1; D3 distribution/pigment/spatial fraction 0..1) with
+    exact D7 lineage=2, spatial=2, density=150%, and eumelanin=-5 bound probes.
+  - **Ledger region eligibility:** derived per occurrence from gate-eligible
+    direct D3 spatial/clone role, required endpoint, selected arm, measured
+    observation/QC, and gate-required measurement kind. Proxy/`other_measurement`,
+    non-spatial, and unselected/hazard-arm occurrences remain inventoried with
+    native status but are ineligible; requested unobserved regions backfill
+    ineligible/`not_assessed` (`region_not_observed`). Valid selected spatial
+    region and all failure probes added.
+  - **Ledger unit eligibility:** a selected arm plus provenance is insufficient;
+    at least one gate-eligible measured domain observation is required. D6
+    excluded and D7 noncompleter zero-observation units remain inventoried with
+    native status but report `coverage_eligible: false`/`not_assessed` with
+    `unit_no_gate_eligible_measured_observation`; valid observed completer
+    controls added.
+- **Independent closure/verification:** all four findings independently
+  closure-verified with no regression. Native focused suite: **51 tests OK**;
+  ledger suite: **73 tests OK**; full suite: **880 tests OK**; `verify_hub.py`:
+  **880 tests / 20 receipts / 13 modalities / 2 vectors / web bundle ok**.
+  Focused Ruff and `git diff --check` are clean; explicit 8-file Wave20 secrets
+  scan is clean; deterministic native/ledger replay and no-clobber checks are
+  clean. Native/request/ledger pins remain unchanged at 131,033/`fc4fa2d0...`,
+  2,265/`a7bcbcba...`, and 212,608/`e1c97974...`; all 11 prior artifact pins
+  and all 3 prior composed hashes remain preserved.
+- **Coverage-remediation checkpoint configuration:** branch
+  `wave/pigmentation-empirical-2026-12-17`, annotated tag
+  `checkpoint/wave20-pigmentation-empirical-coverage-remediation-2026-12-18`,
+  external manifest
+  `/workspace/checkpoint-manifest-base-editing-hub-wave20-pigmentation-empirical-coverage-remediation-2026-12-18.json`;
   publication execution and remote verification follow this commit (no commit
   hash or remote state is claimed here).

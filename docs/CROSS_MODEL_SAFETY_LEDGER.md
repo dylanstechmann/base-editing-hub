@@ -245,12 +245,19 @@ and byte pins, then privately rebuilds all seven native domains,
 per-observation/per-unit/per-assay statuses, D1 specimen/compartment rules,
 D2 [0,1] fraction bounds, D3 clone LOD-only bounds and direct measured clone
 registry provenance, D4 distinct-cell batch balance/conflicting batch
-duplicates and all off-target callable/LOD bounds, D5 selected subgates/named
-iris components, D6 human/animal ITT/surveillance/per-stratum non-dosed
-negative controls/direct-pathology-only hazard confirmation/blinding with
-dosed `hazard_control` versus declared `positive_reference`, and D7 exact
-per-endpoint two-time post-withdrawal repetition/common completers with washout
-completion strictly after both primary horizon and withdrawal start. It
+duplicates, matched treated/comparator compartment coverage per required
+role/time/matched stratum (one-sided or mismatched coverage emits
+`unbalanced_required_compartment_coverage`), and all off-target callable/LOD
+bounds, D5 selected
+subgates/named iris components, D6 human/animal ITT/surveillance/per-stratum
+non-dosed negative controls/direct-pathology-only hazard confirmation/blinding
+with dosed `hazard_control` versus declared `positive_reference`, and D7 exact
+per-endpoint two-time post-withdrawal repetition/common completers with
+primary D2/D3 value/unit bounds on every post-withdrawal observation (clear
+`d7_d2_*`/`d7_d3_*` codes such as `d7_d2_fraction_out_of_range`,
+`d7_d3_fraction_out_of_range`, `d7_d2_density_percent_out_of_range`, and
+`d7_d2_value_negative_or_missing`) and washout completion strictly after both
+primary horizon and withdrawal start. It
 supports exact `endpoint_ids`, `unit_ids`, and `assay_ids` plus `region_ids`,
 and inventories native `compartment_ids` and `clone_ids`. It retains final
 native resource usage exactly (including the 500,000 observation-lookup
@@ -266,6 +273,20 @@ non-selected requested IDs are inventoried with per-occurrence native status,
 `coverage_eligible`, `coverage_status`, and ineligibility codes, but do not
 satisfy measured coverage; QC-only coverage is reported as `not_assessed`/
 `insufficient`, and eligibility blocks are not fabricated missing-ID gaps.
+Region eligibility is occurrence-derived from a direct D3 spatial/clone role,
+required endpoint, selected arm, measured status, eligible assay/QC, and
+gate-required measurement kind; proxy/`other_measurement`, non-spatial, and
+unselected/hazard-arm region occurrences remain inventoried with native status
+but are ineligible (`region_role_not_gate_required`,
+`region_endpoint_not_gate_required`, `region_arm_not_gate_selected`,
+`region_observation_not_measured`, `region_assay_not_gate_eligible`,
+`region_measurement_not_gate_required`) and cannot satisfy measured coverage,
+while requested unobserved regions backfill as ineligible/`not_assessed`
+(`region_not_observed`). Unit eligibility requires at least one gate-eligible
+measured domain observation on a required direct role, selected arm, and
+eligible assay/QC; excluded D6 or noncompleter D7 units with zero observations
+remain inventoried with native status but are ineligible/`not_assessed`
+(`unit_no_gate_eligible_measured_observation`).
 Every native visible-color, melanin, clonal/spatial, genomic/chromatin,
 tissue-function, oncogenic, and post-withdrawal value remains separate and
 non-transferable; no proxy/simulator substitution, cross-scope pooling,
@@ -583,13 +604,15 @@ and [the pigmentation model boundary](PIGMENTATION_DYNAMICS.md).
 The pigmentation-empirical intake preserves tissue- and species-scoped D1-D7
 direct evidence without weakening that bar: D1 specimen/compartment rules, D2
 fraction bounds, D3 LOD-only clone bounds and direct measured clone registry
-provenance, D4 distinct-cell batch balance/conflicting required-cell batches
-and all off-target bounds, D5 selected subgates/named iris components, D6
-human/animal ITT/surveillance/per-stratum negative controls/direct-pathology-
+provenance, D4 distinct-cell batch balance/conflicting required-cell batches,
+matched treated/comparator compartment coverage per required role/time/matched
+stratum and all off-target bounds, D5 selected subgates/named iris components,
+D6 human/animal ITT/surveillance/per-stratum negative controls/direct-pathology-
 only hazard confirmation with dosed `hazard_control` versus declared
 `positive_reference`, and blinding, and D7 per-endpoint two-time
-post-withdrawal repetition with common completers and washout completion
-strictly after both primary horizon and withdrawal start. Cross-domain
+post-withdrawal repetition with common completers, primary D2/D3 value/unit
+bounds on every post-withdrawal observation, and washout completion strictly
+after both primary horizon and withdrawal start. Cross-domain
 consistency requires identical treated arms across D1-D7, matching D1-D5/D7
 core comparators, and D6 retaining every core comparator plus only declared D6
 hazard extras. Valid measured nonresponse/rebound/loss and informative hazard
@@ -671,11 +694,15 @@ mirroring (so a D7-only requirement is `blocked_insufficient`, never
 `satisfied_measured_complete`, when D7 is incomplete), plus exact end-to-end
 Decimal washout comparisons with exact integer preservation and the
 `washout_time_not_exactly_representable` fail-closed code for unrepresentable
-nonintegral completions. Focused verification in the current workspace reports
-**49 native pigmentation tests** and **71 ledger tests** passing, full
-repository discovery passing **876 tests**, and `python3 -B
-scripts/verify_hub.py` passing **876 tests** while verifying **20 receipts**,
-**13 modalities**, **2 vectors**, and `web_bundle_status: ok`. Focused Ruff and
+nonintegral completions. The delayed 45-test audit triage identified four
+open/current coverage findings (clone already closed), all independently
+closure-verified with no regression: matched D4 compartment coverage, D7
+D2/D3 bounds, ledger region eligibility, and ledger unit eligibility. Focused
+verification in the current workspace reports **51 native pigmentation tests**
+and **73 ledger tests** passing, full repository discovery passing **880
+tests**, and `python3 -B scripts/verify_hub.py` passing **880 tests** while
+verifying **20 receipts**, **13 modalities**, **2 vectors**, and
+`web_bundle_status: ok`. Focused Ruff and
 `py_compile` are clean,
 `git diff --check` is clean, deterministic native/ledger stdout-file replay and
 no-clobber preservation pass, and all **11 prior artifact pins** plus all
@@ -693,6 +720,6 @@ pinned replay bytes/hashes (`ee91631f935e47c2722877b3bdfe7467bc09ecea72c13449d78
 `69ed6d5f8eb50e6d0641c3f4f6d567fcb983a98d7eace7597c4796166f26b162`,
 `418cc80b58e6a38a8cc6b5feec22b995b8eaae2d9e83e7d7c76f21c23c00c71c`).
 This documentation/final-verification pass remains uncommitted. Independent
-focused closure is complete (**both findings closed, no material regression**);
-publication/checkpoint manifest/tag/push is the only remaining step and is not
-yet completed.
+focused closure is complete (**all four findings closed, no material
+regression**); publication/checkpoint manifest/tag/push is the only remaining
+step and is not yet completed.

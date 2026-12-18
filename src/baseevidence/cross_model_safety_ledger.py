@@ -110,10 +110,22 @@ from baseevidence.pigmentation_dynamics import (
     _validate_time as _validate_pigmentation_time,
 )
 from baseevidence.pigmentation_empirical import (
+    BASELINE_GENERIC as EMPIRICAL_PIGMENTATION_BASELINE_MEASUREMENT,
+)
+from baseevidence.pigmentation_empirical import (
     CLONAL_DOMAIN as EMPIRICAL_PIGMENTATION_CLONAL_DOMAIN,
 )
 from baseevidence.pigmentation_empirical import (
+    D3_CLONE_PARTITION_ROLE as EMPIRICAL_PIGMENTATION_CLONE_PARTITION_ROLE,
+)
+from baseevidence.pigmentation_empirical import (
+    D3_SPATIAL_COVERAGE_ROLE as EMPIRICAL_PIGMENTATION_SPATIAL_COVERAGE_ROLE,
+)
+from baseevidence.pigmentation_empirical import (
     DURABILITY_DOMAIN as EMPIRICAL_PIGMENTATION_DURABILITY_DOMAIN,
+)
+from baseevidence.pigmentation_empirical import (
+    FINAL_GENERIC as EMPIRICAL_PIGMENTATION_FINAL_MEASUREMENT,
 )
 from baseevidence.pigmentation_empirical import (
     GENOMIC_DOMAIN as EMPIRICAL_PIGMENTATION_GENOMIC_DOMAIN,
@@ -123,6 +135,9 @@ from baseevidence.pigmentation_empirical import (
 )
 from baseevidence.pigmentation_empirical import (
     ONCOGENIC_DOMAIN as EMPIRICAL_PIGMENTATION_ONCOGENIC_DOMAIN,
+)
+from baseevidence.pigmentation_empirical import (
+    POST_WITHDRAWAL_MEASUREMENT as EMPIRICAL_PIGMENTATION_POST_WITHDRAWAL_MEASUREMENT,
 )
 from baseevidence.pigmentation_empirical import (
     SCHEMA_ID as PIGMENTATION_EMPIRICAL_SCHEMA,
@@ -1964,21 +1979,90 @@ def _adapt_pigmentation_empirical(source_id: str, document: Mapping[str, Any], p
                 "coverage_status": coverage_status,
             }
 
+        def observation_gate_eligible(observation: Mapping[str, Any], native_status: str) -> bool:
+            assay_info = assay_eligibility[observation["assay_id"]]
+            return (
+                observation["endpoint_id"] in eligible_endpoint_ids
+                and observation["arm_id"] in arm_ids
+                and assay_info["eligible"]
+                and native_status in _NATIVE_MEASURED_IDENTIFIER_STATUSES
+            )
+
+        eligible_measured_unit_ids: set[str] = set()
+        for assessment in observation_assessments:
+            if assessment["domain"] != domain:
+                continue
+            observation = observations[assessment["observation_id"]]
+            if (
+                observation["unit_id"] in selected_unit_ids
+                and observation_gate_eligible(observation, assessment["empirical_status"])
+            ):
+                eligible_measured_unit_ids.add(observation["unit_id"])
+
+        def unit_coverage_fields(unit_id: str, native_status: str) -> dict[str, Any]:
+            if unit_id not in selected_unit_ids:
+                return identifier_fields(native_status, False, ["unit_or_arm_not_gate_selected"])
+            if unit_id not in eligible_measured_unit_ids:
+                return identifier_fields(
+                    native_status,
+                    False,
+                    ["unit_no_gate_eligible_measured_observation"],
+                    ineligible_status="not_assessed",
+                )
+            return identifier_fields(native_status, True, [])
+
+        def region_coverage_fields(observation: Mapping[str, Any], native_status: str) -> dict[str, Any]:
+            role = endpoints_by_id[observation["endpoint_id"]]["role"]
+            codes: list[str] = []
+            if domain not in (
+                EMPIRICAL_PIGMENTATION_CLONAL_DOMAIN,
+                EMPIRICAL_PIGMENTATION_DURABILITY_DOMAIN,
+            ) or role not in (
+                EMPIRICAL_PIGMENTATION_SPATIAL_COVERAGE_ROLE,
+                EMPIRICAL_PIGMENTATION_CLONE_PARTITION_ROLE,
+            ):
+                codes.append("region_role_not_gate_required")
+            if observation["endpoint_id"] not in eligible_endpoint_ids:
+                codes.append("region_endpoint_not_gate_required")
+            if observation["arm_id"] not in arm_ids:
+                codes.append("region_arm_not_gate_selected")
+            if native_status not in _NATIVE_MEASURED_IDENTIFIER_STATUSES:
+                codes.append("region_observation_not_measured")
+            if not assay_eligibility[observation["assay_id"]]["eligible"]:
+                codes.append("region_assay_not_gate_eligible")
+            kind = observation["measurement_kind"]
+            if domain == EMPIRICAL_PIGMENTATION_CLONAL_DOMAIN:
+                kind_ok = kind in (
+                    EMPIRICAL_PIGMENTATION_BASELINE_MEASUREMENT,
+                    EMPIRICAL_PIGMENTATION_FINAL_MEASUREMENT,
+                )
+            elif domain == EMPIRICAL_PIGMENTATION_DURABILITY_DOMAIN:
+                kind_ok = kind == EMPIRICAL_PIGMENTATION_POST_WITHDRAWAL_MEASUREMENT
+            else:
+                kind_ok = False
+            if not kind_ok:
+                codes.append("region_measurement_not_gate_required")
+            ineligible_status = "not_assessed" if native_status == "not_assessed" and not codes else "insufficient"
+            return identifier_fields(
+                native_status,
+                not codes,
+                codes,
+                ineligible_status=ineligible_status,
+            )
+
         id_statuses: list[dict[str, Any]] = []
         covered: set[tuple[str, str]] = set()
         for index, assessment in enumerate(unit_assessments):
             if assessment["domain"] != domain:
                 continue
             native_status = assessment["empirical_status"]
-            unit_eligible = assessment["unit_id"] in selected_unit_ids and assessment["arm_id"] in arm_ids
-            unit_codes = [] if unit_eligible else ["unit_or_arm_not_gate_selected"]
             id_statuses.append({
                 "id_kind": "unit_id",
                 "id": assessment["unit_id"],
                 "status": native_status,
                 "record_kind": assessment["record_kind"],
                 "json_pointer": f"/independent_unit_assessments/{index}/empirical_status",
-                **identifier_fields(native_status, unit_eligible, unit_codes),
+                **unit_coverage_fields(assessment["unit_id"], native_status),
             })
             covered.add(("unit_id", assessment["unit_id"]))
         for index, assessment in enumerate(observation_assessments):
@@ -1989,8 +2073,6 @@ def _adapt_pigmentation_empirical(source_id: str, document: Mapping[str, Any], p
             native_status = assessment["empirical_status"]
             endpoint_eligible = observation["endpoint_id"] in eligible_endpoint_ids
             endpoint_codes = [] if endpoint_eligible else ["endpoint_role_not_gate_required"]
-            unit_eligible = observation["unit_id"] in selected_unit_ids and observation["arm_id"] in arm_ids
-            unit_codes = [] if unit_eligible else ["unit_or_arm_not_gate_selected"]
             assay_info = assay_eligibility[observation["assay_id"]]
             for id_kind, identifier, eligibility_fields in (
                 (
@@ -2011,7 +2093,7 @@ def _adapt_pigmentation_empirical(source_id: str, document: Mapping[str, Any], p
                 (
                     "unit_id",
                     observation["unit_id"],
-                    identifier_fields(native_status, unit_eligible, unit_codes),
+                    unit_coverage_fields(observation["unit_id"], native_status),
                 ),
             ):
                 id_statuses.append({
@@ -2040,7 +2122,7 @@ def _adapt_pigmentation_empirical(source_id: str, document: Mapping[str, Any], p
                     "status": native_status,
                     "record_kind": assessment["record_kind"],
                     "json_pointer": pointer,
-                    **identifier_fields(native_status, True, []),
+                    **region_coverage_fields(observation, native_status),
                 })
                 covered.add(("region_id", observation["region_id"]))
             partition = observation.get("clone_partition")
@@ -2090,9 +2172,14 @@ def _adapt_pigmentation_empirical(source_id: str, document: Mapping[str, Any], p
                     codes = [] if eligible else ["endpoint_role_not_gate_required"]
                     fields = identifier_fields("not_assessed", eligible, codes)
                 elif id_kind == "unit_id":
-                    eligible = identifier in selected_unit_ids
-                    codes = [] if eligible else ["unit_or_arm_not_gate_selected"]
-                    fields = identifier_fields("not_assessed", eligible, codes)
+                    fields = unit_coverage_fields(identifier, "not_assessed")
+                elif id_kind == "region_id":
+                    fields = identifier_fields(
+                        "not_assessed",
+                        False,
+                        ["region_not_observed"],
+                        ineligible_status="not_assessed",
+                    )
                 elif id_kind == "assay_id":
                     info = assay_eligibility[identifier]
                     fields = identifier_fields(
@@ -2499,6 +2586,14 @@ _NATIVE_COVERAGE_ELIGIBILITY_REASONS = {
     "assay_required_qc_not_passed": "A requested assay lacks a complete set of direct passing required native QC components.",
     "assay_qc_only_not_measurement": "A requested assay is QC-only/registered without a native measurement observation; its native QC status is preserved but coverage is not_assessed for measurement.",
     "assay_no_measurement_observation": "A requested assay has no native measurement observation; coverage is not_assessed for measurement.",
+    "unit_no_gate_eligible_measured_observation": "A requested independent unit has no gate-eligible measured domain observation on a required direct endpoint, selected arm, and eligible assay/QC; unit provenance alone or zero measurements are not measured-complete coverage.",
+    "region_role_not_gate_required": "A requested region occurrence has a proxy, other_measurement, or non-spatial/non-clone endpoint role rather than a direct D3 spatial/clone role; its native status is preserved but it cannot satisfy selected-domain region coverage.",
+    "region_endpoint_not_gate_required": "A requested region occurrence is on an endpoint not required by this native gate.",
+    "region_arm_not_gate_selected": "A requested region occurrence is on an arm not selected by this domain evidence ledger; hazard or other unselected arms cannot satisfy region coverage.",
+    "region_observation_not_measured": "A requested region occurrence is not measured_declared; its native status is preserved but it cannot satisfy measured region coverage.",
+    "region_assay_not_gate_eligible": "A requested region occurrence uses an assay/QC not gate-eligible for this domain; it cannot satisfy measured region coverage.",
+    "region_measurement_not_gate_required": "A requested region occurrence uses a measurement kind not required by its native gate; it cannot satisfy measured region coverage.",
+    "region_not_observed": "A requested region is inventoried but has no observed native occurrence; its coverage is not_assessed rather than measured-complete.",
 }
 
 
@@ -2596,6 +2691,32 @@ def _coverage_for_requirement(claim: Mapping[str, Any], requirement: Mapping[str
                         "source_id": source["source_id"],
                         "sha256": source["sha256"],
                     })
+    if "region_ids" in requirement and any(
+        source["schema_id"] == PIGMENTATION_EMPIRICAL_SCHEMA
+        for source, _domain in candidates
+    ):
+        observed_region_ids = {
+            item["id"] for item in relevant_id_statuses if item["id_kind"] == "region_id"
+        }
+        for source, _domain in sorted(candidates, key=lambda pair: pair[0]["source_id"]):
+            for region_id in requirement["region_ids"]:
+                if region_id in observed_region_ids:
+                    continue
+                relevant_id_statuses.append({
+                    "id_kind": "region_id",
+                    "id": region_id,
+                    "status": "not_assessed",
+                    "record_kind": "not_observed",
+                    "json_pointer": "/requested/region_ids",
+                    "source_id": source["source_id"],
+                    "sha256": source["sha256"],
+                    **_coverage_eligibility_fields(
+                        "not_assessed",
+                        False,
+                        ["region_not_observed"],
+                        "not_assessed",
+                    ),
+                })
     relevant_id_statuses.sort(key=lambda item: (item["source_id"], item["id_kind"], item["id"], item["json_pointer"]))
     identifier_blocks = _native_identifier_blocks(relevant_id_statuses)
     coverage_eligibility_blocks = _native_coverage_eligibility_blocks(relevant_id_statuses)
@@ -2721,9 +2842,16 @@ def _coverage_for_requirement(claim: Mapping[str, Any], requirement: Mapping[str
         coverage_status = "measured_complete"
     elif gap_ids:
         coverage_status = "missing"
-    elif coverage_eligibility_blocks and not identifier_blocks and eligibility_codes <= {
-        "assay_qc_only_not_measurement", "assay_no_measurement_observation"
-    }:
+    elif coverage_eligibility_blocks and eligibility_codes <= {
+        "assay_qc_only_not_measurement",
+        "assay_no_measurement_observation",
+        "unit_no_gate_eligible_measured_observation",
+        "region_observation_not_measured",
+        "region_not_observed",
+    } and (
+        not identifier_blocks
+        or all(block[1] == "native_identifier_not_assessed" for block in identifier_blocks)
+    ):
         coverage_status = "not_assessed"
     elif coverage_eligibility_blocks:
         coverage_status = "insufficient"

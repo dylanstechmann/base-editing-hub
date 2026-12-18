@@ -3631,6 +3631,73 @@ class PigmentationEmpiricalChecks(unittest.TestCase):
             "d4-symmetric-opposite-batch-duplicates",
         )
 
+    def test_d4_required_compartment_coverage_must_match_per_matched_stratum(self):
+        document = measured_document()
+        for endpoint in document["endpoints"]:
+            if endpoint["domain"] == D4:
+                endpoint["compartment_id"] = None
+        document["compartments"].append({
+            "compartment_id": "comp-basal",
+            "site_id": "site-skin",
+            "compartment_kind": "epidermal_basal_layer",
+            "description": "TEST-ONLY basal layer compartment",
+        })
+        for observation in document["observations"]:
+            if observation["domain"] != D4:
+                continue
+            if observation["arm_id"] == "arm-treated":
+                observation["compartment_id"] = "comp-skin"
+                observation["batch_id"] = "treated-batch"
+            else:
+                observation["compartment_id"] = "comp-basal"
+                observation["batch_id"] = "comparator-batch"
+        self.assert_exact_blocked(
+            document,
+            D4,
+            ["unbalanced_required_compartment_coverage"],
+            "d4-comp-skin-vs-comp-basal-disjoint-batches",
+        )
+        balanced = copy.deepcopy(document)
+        for observation in balanced["observations"]:
+            if observation["domain"] == D4:
+                observation["compartment_id"] = "comp-skin"
+                observation["batch_id"] = "batch-1"
+        self.assertTrue(
+            assess_pigmentation_evidence_input(balanced)["evidence_gates"][D4]["gate_passed_for_research_evidence"]
+        )
+
+    def test_d7_post_withdrawal_observation_value_unit_bounds(self):
+        cases = (
+            ("lineage_fraction", "direct_lineage_identity_retention", 2.0, None, "d7_d2_fraction_out_of_range"),
+            ("spatial_fraction", "direct_spatial_coverage", 2.0, None, "d7_d3_fraction_out_of_range"),
+            ("eumelanin_negative", "direct_eumelanin_content", -5.0, None, "d7_d2_value_negative_or_missing"),
+        )
+        for label, role, value, unit, expected_code in cases:
+            with self.subTest(probe=label):
+                document = measured_document()
+                observation = d7_obs(document, role, "u1", 112.0)
+                observation["native_value"] = value
+                if unit is not None:
+                    observation["native_unit"] = unit
+                self.assert_exact_blocked(document, D7, [expected_code], f"d7-bound-{label}")
+
+        document = measured_document()
+        primary_endpoint = next(
+            endpoint for endpoint in document["endpoints"]
+            if endpoint["domain"] == D2 and endpoint["role"] == "direct_melanocyte_density_or_fraction"
+        )
+        d7_endpoint = d7_endpoint_by_role(document, "direct_melanocyte_density_or_fraction")
+        for observation in document["observations"]:
+            if observation["endpoint_id"] == primary_endpoint["endpoint_id"]:
+                observation["native_unit"] = "percent"
+                observation["native_value"] = 90.0
+            elif observation["domain"] == D7 and observation["endpoint_id"] == d7_endpoint["endpoint_id"]:
+                observation["native_unit"] = "percent"
+                observation["native_value"] = 150.0 if observation["time"] == 112.0 else 90.0
+        self.assert_exact_blocked(
+            document, D7, ["d7_d2_density_percent_out_of_range"], "d7-bound-density-percent-150"
+        )
+
     def test_d4_d7_off_target_callable_fraction_and_lod_for_all_roles(self):
         off_target_roles = (
             "direct_off_target_sequence_outcome",

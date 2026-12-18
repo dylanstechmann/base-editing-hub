@@ -337,19 +337,25 @@ python3 -B scripts/verify_hub.py
 additive modality auditing, pinned Addgene vector sequence verification (`#132777` &
 `#174038`), and byte-exact `docs/data/hub-bundle.json` checking, emitting a live
 machine-readable JSON summary of counts rather than relying on static prose totals.
-Current Wave 20 pigmentation verification: **49 native focused tests** and **71
-ledger tests** pass; full discovery passes **876 tests**, and `verify_hub.py`
-reports **876 tests**, **20 receipts**, **13 modalities**, **2 vectors**, and
+Current Wave 20 pigmentation verification: **51 native focused tests** and **73
+ledger tests** pass; full discovery passes **880 tests**, and `verify_hub.py`
+reports **880 tests**, **20 receipts**, **13 modalities**, **2 vectors**, and
 `web_bundle_status: ok`; focused Ruff and `git diff --check` are clean; the
 explicit 8-file Wave 20 secrets scan is clean, while the full-worktree scan
-retains 24 unrelated pre-existing baseline hits. D7 independently mirrors D1/D2
-primary role requirements, so a D7-only ledger requirement cannot complete
-while D7 is incomplete; washout comparisons use exact `Decimal` end-to-end,
-preserving exact integral completions as JSON integers and failing closed with
-`washout_time_not_exactly_representable` for unrepresentable nonintegral
-completions. Independent focused closure is complete (**both findings closed, no
-material regression**); publication/checkpoint manifest/tag/push is the only
-remaining step and is not yet completed.
+retains 24 unrelated pre-existing baseline hits. D4 requires matched treated/
+comparator compartment coverage per required role/time/matched stratum, D7
+applies primary D2/D3 value/unit bounds to every post-withdrawal observation,
+and ledger region/unit coverage requires gate-eligible measured observations
+(unselected/proxy/nonspatial regions and zero-observation excluded/noncompleter
+units remain inventoried but cannot satisfy measured coverage). D7 independently
+mirrors primary role requirements, so a D7-only ledger requirement cannot
+complete while D7 is incomplete; washout comparisons use exact `Decimal`
+end-to-end, preserving exact integral completions as JSON integers and failing
+closed with `washout_time_not_exactly_representable` for unrepresentable
+nonintegral completions. Independent focused closure is complete (**all four
+findings closed, no material regression**); publication/checkpoint manifest/
+tag/push is the only remaining step and is not yet completed (follow-up tag
+`checkpoint/wave20-pigmentation-empirical-coverage-remediation-2026-12-18`).
 
 ---
 

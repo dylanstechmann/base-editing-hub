@@ -411,16 +411,21 @@ calibration.
 See [`CROSS_MODEL_SAFETY_LEDGER.md`](CROSS_MODEL_SAFETY_LEDGER.md) for read-only
 byte-pinned composition and [`PIGMENTATION_EMPIRICAL.md`](PIGMENTATION_EMPIRICAL.md)
 for the separate direct-entry gate contract; neither turns pool persistence
-into durability. The current integration is verified by **49 native
-pigmentation tests** and **71 cross-model ledger tests**, full repository
-discovery passing **876 tests**, and `verify_hub.py` passing **876 tests / 20
+into durability. The current integration is verified by **51 native
+pigmentation tests** and **73 cross-model ledger tests**, full repository
+discovery passing **880 tests**, and `verify_hub.py` passing **880 tests / 20
 receipts / 13 modalities / 2 vectors / web_bundle_status: ok**, with current
-byte pins and prior replay hashes recorded in those two documents. D7
-independently mirrors D1/D2 primary role requirements; a D7-only ledger
-requirement cannot reach `satisfied_measured_complete` while native D7 is
-incomplete. Washout comparisons use exact `Decimal` values end-to-end, preserving
-exact integral completions as JSON integers and failing closed with
+byte pins and prior replay hashes recorded in those two documents. D4 requires
+matched treated/comparator compartment coverage per required role/time/matched
+stratum; D7 applies primary D2/D3 value/unit bounds to every post-withdrawal
+observation and independently mirrors D1/D2 primary role requirements, so a
+D7-only ledger requirement cannot reach `satisfied_measured_complete` while
+native D7 is incomplete. Ledger region/unit eligibility requires gate-eligible
+measured observations (proxy/nonspatial/unselected regions and zero-observation
+excluded/noncompleter units remain inventoried but cannot satisfy measured
+coverage). Washout comparisons use exact `Decimal` values end-to-end,
+preserving exact integral completions as JSON integers and failing closed with
 `washout_time_not_exactly_representable` for unrepresentable nonintegral
-completions. Independent focused closure is complete (**both findings closed, no
-material regression**); publication/checkpoint manifest/tag/push is the only
-remaining step.
+completions. Independent focused closure is complete (**all four findings
+closed, no material regression**); publication/checkpoint manifest/tag/push is
+the only remaining step.

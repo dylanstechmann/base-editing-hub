@@ -276,6 +276,12 @@ counts must be identical; disjoint batches yield `perfect_batch_confounding`;
 partial/unequal overlap yields `unbalanced_batch_coverage`. Unrelated extra
 observations and duplicates cannot mask imbalance.
 
+Required **compartment coverage** is compared separately for every required
+role/time/matched stratum between each treated arm and its stratum-matched
+comparator arms. Treated and comparator compartment sets must match; one-sided
+or mismatched groups emit `unbalanced_required_compartment_coverage` and cannot
+silently pass by skipping the missing side.
+
 Every direct observation of all three off-target roles
 (`direct_off_target_sequence_outcome`,
 `direct_locus_specific_chromatin_off_target`,
@@ -420,6 +426,15 @@ the primary domain and D7 incomplete with the corresponding
 ledger requirement cannot become `satisfied_measured_complete` while native D7
 is incomplete.
 
+Every post-withdrawal D2/D3 observation is checked with the same value/unit
+bounds as primary D2/D3: density fractions/proportions `0..1`, percent
+`0..100`, other density units nonnegative; eumelanin/pheomelanin nonnegative;
+old/new and lineage fractions `0..1`; D3 distribution/pigment/spatial fractions
+`0..1`. D7 emits corresponding clear `d7_d2_*` / `d7_d3_*` bound codes (for
+example `d7_d2_fraction_out_of_range`, `d7_d3_fraction_out_of_range`,
+`d7_d2_density_percent_out_of_range`, and
+`d7_d2_value_negative_or_missing`).
+
 Every stratum requires a matched negative withdrawal/mock-withdrawal/
 vehicle-withdrawal/sham-withdrawal control (`matched_to_treated: true`, kind in
 `WITHDRAWAL_CONTROL_KINDS`); withdrawal-control details require
@@ -527,7 +542,22 @@ other non-selected requested IDs are inventoried with per-occurrence native
 status, `coverage_eligible`, `coverage_status`, and ineligibility codes, but
 they do not satisfy measured coverage; they are disclosed as eligibility
 blocks rather than fabricated missing-ID gaps, while QC-only coverage is
-reported as `not_assessed`/`insufficient` rather than measured completion. See
+reported as `not_assessed`/`insufficient` rather than measured completion.
+Region eligibility is derived per occurrence from a gate-eligible direct D3
+spatial/clone role, required endpoint, selected arm, eligible measured
+observation/QC, and gate-required measurement kind: proxy/`other_measurement`,
+non-spatial, and unselected/hazard-arm occurrences remain inventoried with
+native status but are ineligible (`region_role_not_gate_required`,
+`region_endpoint_not_gate_required`, `region_arm_not_gate_selected`,
+`region_observation_not_measured`, `region_assay_not_gate_eligible`,
+`region_measurement_not_gate_required`) and cannot satisfy measured coverage;
+requested unobserved regions backfill as ineligible/`not_assessed`
+(`region_not_observed`). Unit eligibility requires at least one gate-eligible
+measured domain observation on a required direct role, selected arm, and
+eligible assay/QC; excluded D6 or noncompleter D7 units with zero observations
+remain inventoried with native status but are ineligible/`not_assessed`
+(`unit_no_gate_eligible_measured_observation`) rather than
+`satisfied_measured_complete`. See
 [`CROSS_MODEL_SAFETY_LEDGER.md`](CROSS_MODEL_SAFETY_LEDGER.md).
 
 ## Current verification and pins
@@ -544,9 +574,9 @@ uvx ruff check src/baseevidence/pigmentation_empirical.py \
   tests/test_pigmentation_empirical.py tests/test_cross_model_safety_ledger.py
 ```
 
-- Native suite: **49 focused tests, OK**; ledger suite: **71 tests, OK**;
-  full repository discovery: **876 tests, OK**.
-- `python3 -B scripts/verify_hub.py`: **876 tests, OK**, with **20 receipts**,
+- Native suite: **51 focused tests, OK**; ledger suite: **73 tests, OK**;
+  full repository discovery: **880 tests, OK**.
+- `python3 -B scripts/verify_hub.py`: **880 tests, OK**, with **20 receipts**,
   **13 modalities**, **2 vectors**, and `web_bundle_status: ok`.
 - Focused Ruff and `py_compile` passed; `git diff --check` clean.
 - Explicit-file Wave20 secrets scan (**8 code/test/example paths**): **clean**.
@@ -558,9 +588,9 @@ uvx ruff check src/baseevidence/pigmentation_empirical.py \
 - Deterministic ledger replay: stdout/file byte-identical; no-clobber exits 2
   without modifying existing bytes.
 - All **11 prior ledger artifact pins** and the **3 prior composed hashes**
-  below are preserved. Independent focused closure is complete (**both findings
-  closed, no material regression**); publication/checkpoint manifest/tag/push
-  is the only remaining step and is not yet completed.
+  below are preserved. Independent focused closure is complete (**all four
+  findings closed, no material regression**); publication/checkpoint
+  manifest/tag/push is the only remaining step and is not yet completed.
 
 Current pins (all uncommitted; repin intentionally only after a real change):
 
