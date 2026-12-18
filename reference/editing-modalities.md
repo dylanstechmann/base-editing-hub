@@ -53,6 +53,56 @@ Editor chemistry is only half the problem — the cell fraction reached in the t
 
 Use `basehub compare-delivery --modality <mod> --tissue <tissue>`, `basehub recommend-strategy --locus <id>`, `basehub batch-analyze --input examples/batch_targets_demo.json`, `basehub scan-knockout --locus <id>`, `basehub analyze-twinpe --locus <id>`, `basehub design-oligos --locus <id> --guide-type {sgRNA,pegRNA,epegRNA,twinPE} --csv-out <order.csv>` (bench oligo / synthetic-RNA / primer orders with a deterministic ligation record), or `basehub simulate-multiplex` (grounded in [Webber 2019](../case-studies/MULTIPLEX_TCELL_WEBBER_2019_REVIEW.md)) to compare packaging limits (4.7 kb single AAV), delivery barriers, reversibility conflicts, and multi-locus translocation counts directly.
 
+### Empirical immune-pathology evidence boundary
+
+Delivery route and cargo do not by themselves establish a host immune response,
+immune safety, or graft compatibility. The pure-standard-library, offline
+`basehub assess-immune-pathology-evidence --dataset
+examples/immune_pathology_empirical_demo.json` command separately accounts six
+human/animal declared-record domains: acute systemic/local reactogenicity;
+antigen-specific humoral immunogenicity; antigen-specific cellular/graft
+immunity; hematologic/lymphoid injury; immune-mediated organ pathology; and
+post-cessation resolution/rechallenge. It performs no biological modeling,
+immune-risk estimation, incidence comparison, composite scoring, provenance
+authentication, or biological-evidence creation.
+
+The native contract derives editor/vector/payload/graft antigen and matched
+comparator scope from the intervention and preserves exact route, target,
+regimen, native time, matrix, cell, organ, assay, QC, and independent-organism
+cohorts. Binding antibody is not neutralization; ex-vivo cellular proxies are
+not in-vivo rejection; exposure/persistence is not immune response; immune
+competence is not immune pathology; and D6 late resolution/rechallenge is not
+functional or cosmetic durability. Plants remain in the separate
+exposure/environmental-release guide and are excluded from this human/animal
+module. The demo is visibly **SYNTHETIC TEST-ONLY animal**, empty/failing/
+`not_assessed`, and not biological evidence.
+
+```sh
+basehub assess-immune-pathology-evidence \
+  --dataset examples/immune_pathology_empirical_demo.json
+
+# Read-only composition of the separately pinned native report; no public assessor/simulator/calibrator runs.
+basehub compose-safety-evidence-ledger \
+  --request examples/cross_model_safety_ledger/request_immune_pathology.json
+```
+
+Even complete measured-looking declarations permit at most
+`eligible_for_scoped_human_review`. They do not establish immune safety,
+immunological inertness, tolerability, allograft acceptance, functional
+rejuvenation, clinical safety/efficacy/readiness, or intervention authorization.
+Cosmetic iris and hair applications likewise gain no efficacy, safety,
+tolerability, or graft-acceptance claim. See
+[`../docs/IMMUNE_PATHOLOGY_EMPIRICAL.md`](../docs/IMMUNE_PATHOLOGY_EMPIRICAL.md)
+for exact cohort, human clinically obtained-tissue, D6, resource, selector,
+nonclaim, and verified pin boundaries. The Wave 22 checkpoint configuration is
+branch `wave/immune-pathology-empirical-2026-12-18` with annotated tag
+`checkpoint/wave22-immune-pathology-empirical-2026-12-18`; no commit hash or
+remote-publication assertion is embedded here, and the external checkpoint
+manifest is the publication and remote-state record. The nonduplication links are [`../docs/ORGANISMAL_FUNCTION_EMPIRICAL.md`](../docs/ORGANISMAL_FUNCTION_EMPIRICAL.md),
+[`../docs/CLONAL_SPATIAL_EMPIRICAL.md`](../docs/CLONAL_SPATIAL_EMPIRICAL.md),
+[`../docs/ORGANISMAL_EXPOSURE_EMPIRICAL.md`](../docs/ORGANISMAL_EXPOSURE_EMPIRICAL.md),
+and [`../docs/PIGMENTATION_EMPIRICAL.md`](../docs/PIGMENTATION_EMPIRICAL.md).
+
 ---
 
 ## 4. Mapping to Sibling Repositories

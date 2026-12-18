@@ -33,7 +33,11 @@ seven-domain pigmentation empirical adapter without editing earlier requests or
 artifacts; all original pins remain untouched. A further separate
 `organismal_exposure_empirical.json` and `request_organismal_exposure.json` add
 the six-domain organismal-exposure adapter with exact Decimal native mirrors;
-all earlier requests and artifacts remain unchanged. All IDs, descriptions, and
+all earlier requests and artifacts remain unchanged. A further separate
+`immune_pathology_empirical.json` and `request_immune_pathology.json` add the
+six-domain human/animal immune-pathology adapter with exact Decimal native
+mirrors and occurrence selectors; all earlier requests and artifacts remain
+unchanged. All IDs, descriptions, and
 provenance say `SYNTHETIC`; none is an observational or biological record. Tests
 that use **declared measured-looking** fixtures mark them `TEST-ONLY`, synthetic,
 and unverified. A `measured` string in any fixture or report is not
@@ -64,6 +68,15 @@ basehub compose-safety-evidence-ledger \
 # Separate six-domain organismal-exposure composition; exact Decimal mirrors, earlier pins untouched.
 basehub compose-safety-evidence-ledger \
   --request examples/cross_model_safety_ledger/request_organismal_exposure.json
+
+# Separate six-domain immune-pathology composition; exact Decimal mirrors, earlier pins untouched.
+basehub compose-safety-evidence-ledger \
+  --request examples/cross_model_safety_ledger/request_immune_pathology.json
+
+# Also write the immune-pathology composition to a new append-only output.
+basehub compose-safety-evidence-ledger \
+  --request examples/cross_model_safety_ledger/request_immune_pathology.json \
+  --out artifacts/immune-pathology-safety-ledger.json
 ```
 
 The command prints the same JSON to stdout with or without `--out`. It performs
@@ -131,7 +144,14 @@ IDs are exclusive to exposure domains, unit/assay IDs retain their older
 supported schemas, D1 supports only unit/assay selection, and endpoint/outcome/
 organ IDs are rejected for exposure. Exposure selectors are conjunctive within
 one native occurrence, as specified in the additive Wave 21 section below.
-Native snapshots also inventory `compartment_ids` and `clone_ids`. A requirement has no scope field:
+Immune-pathology requirements accept exact unique `antigen_ids`, `matrix_ids`,
+`cell_type_ids`, `endpoint_ids`, `outcome_ids`, `organ_ids`, `unit_ids`, and
+`assay_ids`. Antigen selectors are exclusive to immune-pathology domains;
+matrix/cell selectors retain their separate schema guards. Every nonempty immune
+selector kind must match within one native occurrence before qualifying
+occurrences are unioned for requested-ID coverage, as specified in the additive
+Wave 22 section below. Native snapshots also inventory `compartment_ids` and
+`clone_ids`. A requirement has no scope field:
 it inherits the enclosing claim's exact `scope_id`. Empty or omitted ID arrays
 impose no additional ID restriction. Expressions, unit conversions, arbitrary
 mapping keys, and caller-defined evidence mappings are not accepted.
@@ -179,8 +199,14 @@ The accepted native domains are:
 - `organismal_exposure_empirical.whole_organism_exposure`;
 - `organismal_exposure_empirical.target_site_exposure`;
 - `organismal_exposure_empirical.off_target_biodistribution`;
-- `organismal_exposure_empirical.persistence_and_clearance`; and
-- `organismal_exposure_empirical.excretion_shedding_and_environmental_release`.
+- `organismal_exposure_empirical.persistence_and_clearance`;
+- `organismal_exposure_empirical.excretion_shedding_and_environmental_release`;
+- `immune_pathology_empirical.acute_systemic_and_local_reactogenicity`;
+- `immune_pathology_empirical.antigen_specific_humoral_immunogenicity`;
+- `immune_pathology_empirical.antigen_specific_cellular_and_graft_immunity`;
+- `immune_pathology_empirical.hematologic_and_lymphoid_injury`;
+- `immune_pathology_empirical.immune_mediated_organ_pathology`; and
+- `immune_pathology_empirical.post_cessation_resolution_and_rechallenge`.
 
 ### Exact supported report versions
 
@@ -195,8 +221,9 @@ Only these source schemas are accepted, with a secondary exact
 - `baseevidence-clonal-spatial-empirical/1`;
 - `baseevidence-chromatin-multiomic-empirical/1`;
 - `baseevidence-organismal-function-empirical/1`;
-- `baseevidence-pigmentation-evidence/1`; and
-- `baseevidence-organismal-exposure-empirical/1`.
+- `baseevidence-pigmentation-evidence/1`;
+- `baseevidence-organismal-exposure-empirical/1`; and
+- `baseevidence-immune-pathology-empirical/1`.
 
 Unknown versions do not degrade into approximate adapters. Consumed native
 IDs, scope inventories, evidence statuses, provenance kinds, gate booleans,
@@ -657,6 +684,7 @@ and [`PIGMENTATION_DYNAMICS.md`](PIGMENTATION_DYNAMICS.md).
 PYTHONPATH=src python3 -B -m unittest tests.test_pigmentation_empirical -v
 PYTHONPATH=src python3 -B -m unittest tests.test_chromatin_multiomic_empirical -v
 PYTHONPATH=src python3 -B -m unittest tests.test_organismal_function_empirical -v
+PYTHONPATH=src python3 -B -m unittest tests.test_immune_pathology_empirical -v
 PYTHONPATH=src python3 -B -m unittest tests.test_cross_model_safety_ledger -v
 ruff check src tests
 PYTHONPATH=src python3 -B -m unittest discover -s tests -v
@@ -923,3 +951,218 @@ pigmentation `e1c97974a2f0bcb19fa61215cd9dd84c83dd87cb85f0d0747f7eae655e677c07`.
 This documentation/current branch is **not yet checkpointed or published**. No
 checkpoint, tag, push, publication, biological validation, or real measured
 dataset is claimed.
+
+## Wave 22 immune-pathology adapter (additive, 2026-12-18)
+
+The native scientific and boundary contract is in
+[`IMMUNE_PATHOLOGY_EMPIRICAL.md`](IMMUNE_PATHOLOGY_EMPIRICAL.md). This additive
+adapter accepts only `baseevidence-immune-pathology-empirical/1` with exact
+analysis kind
+`offline_deterministic_immune_pathology_independent_unit_evidence_accounting`.
+It inventories exactly six native domains:
+
+- `immune_pathology_empirical.acute_systemic_and_local_reactogenicity`;
+- `immune_pathology_empirical.antigen_specific_humoral_immunogenicity`;
+- `immune_pathology_empirical.antigen_specific_cellular_and_graft_immunity`;
+- `immune_pathology_empirical.hematologic_and_lymphoid_injury`;
+- `immune_pathology_empirical.immune_mediated_organ_pathology`; and
+- `immune_pathology_empirical.post_cessation_resolution_and_rechallenge`.
+
+The separate artifacts are `immune_pathology_empirical.json` and
+`request_immune_pathology.json`; commands with and without `--out` appear above.
+The current demo and native artifact are visibly **SYNTHETIC TEST-ONLY
+animal**, with empty registries/observations, all six gates `not_assessed`,
+research completeness failing, maximum claim `none`, and no biological evidence.
+TEST-ONLY measured-looking human/animal fixtures are wholly invented gate tests,
+not owner wet-lab or clinical work. Plants are outside this human/animal module
+and remain exposure/environmental-release scope only.
+
+### Exact pins and once-per-source private native validation
+
+The request must pin exact source raw bytes, byte count, lowercase SHA-256, and
+an exact matching declared scope. Whitespace changes are byte changes. The
+adapter privately invokes `_validate_immune_pathology_empirical_report`
+**exactly once per immune source**. That validator reconstructs the declared
+input and calls the private native `_build_report` once to recheck every native
+identity, schedule, value, QC record, pathology/adjudication record, cohort and
+completer summary, D6 mirror, gate, nonclaim, readiness flag, inference boundary,
+and resource mirror. Exact JSON comparison rejects forged reports.
+
+The adapter never invokes the public immune-pathology assessor, another public
+assessor, a simulator, or a calibrator. Composition continues to record
+`public_assessment_entrypoints_invoked: false`,
+`simulation_models_rerun: false`, `calibration_rerun: false`, and
+`empirical_assessments_recomputed_for_native_validation: true`.
+
+The completed pre-publication gate verified these **Wave 22 pins**:
+
+- `examples/cross_model_safety_ledger/immune_pathology_empirical.json`:
+  **44,441 bytes**, SHA-256
+  `40dc8fc0ce96bbba1363ea1408e9e0ee8b5b3cf357dd89694ef85725a95e38e2`;
+- `examples/cross_model_safety_ledger/request_immune_pathology.json`:
+  **2,383 bytes**, SHA-256
+  `f3468a9a17931143a3204f7913f3becae2edbe84008436f5bbfaf839aa0601da`; and
+- deterministic composed replay: **119,949 bytes**, SHA-256
+  `2b70e8526d9b15d5d813d41d9b905ba2f958c50194e2ae79ff09898b26fb3072`.
+
+No digest is added for the synthetic input demo. All **15 prior artifact/request
+pins** and all **five prior composed replay hashes** were preserved unchanged.
+
+### Native snapshots and exact occurrence selectors
+
+The adapter retains exact native scope, intervention/formulation or graft,
+route, target, regimen, native time unit, strata and independent units, antigens,
+matrices, requirements, assays, QC records and assessments, administrations and
+assessments, observations and observation assessments, cohort/disposition maps,
+common-completer maps, D6 schedules/summaries, nonclaims, readiness and inference
+boundaries, and native `resource_usage`. Full animal ITT/necropsy/comparator
+coverage, registry-authoritative terminal cohorts, exact per-group adjudication,
+and the narrow retained-early-death-only D4/D5 terminal `n = 1` exception stay
+visible; early deaths are not survivors. Native exact Decimal values and bounds
+remain native, null, or bounded rather than becoming zero, seronegativity,
+absence, or resolution.
+
+Immune requirements support exact unique selector kinds:
+
+- `antigen_ids` and `matrix_ids`;
+- `cell_type_ids`;
+- `endpoint_ids` and `outcome_ids`;
+- `organ_ids` and `unit_ids`; and
+- `assay_ids`.
+
+Empty or omitted arrays impose no additional ID restriction. Antigen selectors
+are immune-only; matrix/cell/endpoint/outcome/organ/unit/assay selectors retain
+their existing per-schema guards and are not reinterpreted across native
+schemas. Native occurrence inventories preserve exact source IDs and JSON
+Pointers.
+
+For any request with a nonempty selector, each qualifying occurrence must
+satisfy the **conjunction of every nonempty selector kind** by containing at
+least one requested ID from each kind. The composer then **unions qualifying
+occurrences for requested-ID coverage**. Several qualifying occurrences can
+collectively cover several requested IDs, so one occurrence need not contain
+every requested ID; every requested ID must nevertheless appear in that union.
+An antigen in one occurrence, its matrix in another, and assay/unit identifiers
+in unrelated registries or occurrence tuples cannot be stitched together.
+
+If the union is empty or inadequate, coverage emits
+**`immune_joint_occurrence_gap`**, status `blocked_missing`/coverage `missing`,
+and exact missing tuple members in **`joint_occurrence_gap_ids`** as `kind:id`.
+QC-only assays, unobserved identifiers, unselected occurrences, and synthetic,
+inferred, proxy, QC-failing, not-assessed, or otherwise unmeasured occurrences
+remain visible with their native status, eligibility, reasons, and pointers;
+none can satisfy measured coverage.
+
+Identical complete same-scope sources produce duplicate ambiguity; differing
+status/provenance/gate/ID declarations produce unresolved conflicts. The
+composer never picks a winner, averages conflicts, or majority-votes. Research
+review eligibility requires every requirement measured complete with no gaps or
+conflicts and reaches at most `eligible_for_scoped_human_review`.
+Biological/clinical claims remain `blocked_biological_or_clinical_nonclaim`
+regardless of measured-looking completeness.
+
+### Conditional exact Decimal, compatibility, and nonclaims
+
+Only immune-schema source JSON is reparsed with the native exact-Decimal/
+bounded-integer parser. Only a composition containing an immune source selects
+immune-aware exact-Decimal output encoding. When no immune source participates,
+legacy source parsing, legacy float lexemes/output encoding, conditional
+nonclaims, and composed bytes remain unchanged.
+
+Immune compatibility records and the composed nonclaim inventory add the
+following codes only when an immune source participates. Every code remains
+`claim_supported: false`:
+
+| Conditional code | Exact native boundary |
+| --- | --- |
+| `immune_competence_not_immune_pathology` | Functional immune competence and immune-pathology evidence are separate scopes; neither substitutes for the other. |
+| `exposure_not_host_immune_response` | Administered dose, formulation exposure, vector presence, or payload exposure is not a host immune response. |
+| `immune_biomarker_not_clinical_immune_outcome` | Cytokine, complement, innate, antibody, cellular, or other biomarkers do not alone establish clinical immune syndromes or outcomes. |
+| `positive_or_negative_immune_findings_not_safety_or_harm` | Measured positive and negative immune findings remain observations and imply neither automatic harm nor safety. |
+| `bounds_not_zero_seronegativity_or_absence` | Below-LOD/LOQ results retain native bounds and null quantity; they are not zero, seronegativity, resolution, or absence. |
+| `late_resolution_accounting_not_functional_durability` | Late persistence, resolution, and rechallenge accounting is not functional durability, rejuvenation, efficacy, or safety. |
+| `independent_units_only` | Wells, dilutions, sections, lesions, assays, technical replicates, and timepoints never increase independent organism n. |
+| `no_cross_scope_pooling_or_composite_score` | Arms, strata, antigens, matrices, cell types, organs, assays, and times remain separate; no risk, incidence, composite score, or cross-scope pooling is computed. |
+| `declared_provenance_unverified` | Measured, identity, allocation, assay, observation, pathology, adjudication, schedule, and QC declarations are inventoried, not authenticated. |
+| `scoped_review_only` | Research-record completeness permits at most scoped human review, never safety, tolerability, graft acceptance, efficacy, readiness, or authorization. |
+
+Native maximum positive claim is exactly `eligible_for_scoped_human_review` only
+when all six domains are measured complete; otherwise it is `none`.
+`immune_safety_established`, `immunological_inertness_established`,
+`tolerability_established`, `allograft_acceptance_established`,
+`functional_rejuvenation_established`, `clinical_safety_established`,
+`clinical_efficacy_established`, `clinical_ready`, and
+`intervention_authorized` remain permanently false. No biological model,
+immune-risk estimate, incidence comparison, composite score, scope pooling,
+parameter transfer, biological-state coupling, conflict averaging,
+safety/tolerability/graft-acceptance inference, or provenance authentication is
+introduced.
+
+Nonduplication links keep functional immune competence in
+[`ORGANISMAL_FUNCTION_EMPIRICAL.md`](ORGANISMAL_FUNCTION_EMPIRICAL.md),
+clonal/oncogenic evidence in
+[`CLONAL_SPATIAL_EMPIRICAL.md`](CLONAL_SPATIAL_EMPIRICAL.md),
+exposure/persistence and plant environmental release in
+[`ORGANISMAL_EXPOSURE_EMPIRICAL.md`](ORGANISMAL_EXPOSURE_EMPIRICAL.md), and
+pigmentation ocular/skin and cosmetic durability in
+[`PIGMENTATION_EMPIRICAL.md`](PIGMENTATION_EMPIRICAL.md) and the
+[iris application guide](../applications/iris-color-change.md). None of these
+scopes substitutes for another, and cosmetic iris/hair documentation makes no
+efficacy, safety, tolerability, or graft-acceptance claim.
+
+### Native resources and composer-specific precharged work
+
+Exact native `resource_usage` is retained: 32,000,000 input bytes; 64,000,000
+native output bytes; JSON nesting 128; 1,000,000 JSON nodes; 4,000 JSON-integer
+digits; 4,000 native-decimal digits and absolute decimal exponent; native
+magnitude at most `1e300`; 128 each independent units, arms, strata, antigens,
+matrices, and assays; 512 requirements; 4,096 QC records and 4,096 administration
+records; 65,536 observations total and 4,096 per independent unit; 4,096 ledger
+rows per domain; 128 schedule assessments; 1,000,000 required combinations and
+1,000,000 candidate scopes precharged; 20,000 graph-wide blocking reasons; and
+512 retained gaps per domain with counts/truncation retained.
+
+The immune composer adds three separate precharged budgets:
+
+- aggregate immune **candidate scopes: 1,000,000**, summed from native mirrors
+  before coverage;
+- immune **selector occurrences: 1,000,000**, charged before occurrence
+  filtering; and
+- immune **selector/gap work: 8,000,000**, also charged before occurrence
+  filtering.
+
+Existing composer ceilings are unchanged: request 4,000,000 bytes; each source
+64,000,000 bytes; aggregate declared source bytes 128,000,000; 16 reports; 32
+claims; 64 requirements per claim; 256 total requirements; 256 unique IDs per
+requested-ID array; JSON nesting 128; at most 120 source pairs with the report
+cap; and 32,000,000 serialized output bytes including the trailing newline.
+Native or composer budget excess fails rather than silently skipping a source.
+
+### Full verification green; Wave 22 checkpoint configuration
+
+The **native independent closure audit is clean**, the **ledger independent
+audit is clean**, and the full pre-publication verification gate is green:
+
+- focused independent-reviewed suites passed **46 native immune-pathology
+  tests** and **103 cross-model ledger tests**;
+- full `uvx ruff check src tests` passed;
+- full `PYTHONPATH=src python3 -B -m unittest discover -s tests -v` passed
+  **1006 tests**;
+- `python3 -B scripts/verify_hub.py` passed **1006 tests**, verified **20
+  receipts**, **13 modalities**, and **2 vectors**, and reported **web bundle
+  ok**;
+- deterministic native regeneration and two composed CLI replays matched;
+  no-clobber/append-only behavior passed; and stdout/file bytes matched; and
+- the changed-file credential scan found only **two public scientific constant
+  identifiers**, which were manually inspected; **no credentials were found**.
+
+Focused coverage also includes exact byte/SHA/scope rejection, once-per-source
+private revalidation, native mirror forgeries, selector conjunction/union and
+joint gaps, QC-only/unselected/unmeasured occurrences, ambiguous/conflicting
+sources, exact Decimal and mixed legacy encoding, conditional nonclaims, and
+legacy-byte preservation. The Wave 22 checkpoint configuration is branch
+`wave/immune-pathology-empirical-2026-12-18` with annotated tag
+`checkpoint/wave22-immune-pathology-empirical-2026-12-18`. No commit hash or
+push/publication assertion is embedded here; the external checkpoint manifest
+is the publication and remote-state record. This Wave 22 section adds no real
+measured dataset, biological result, safety conclusion, or clinical validation.

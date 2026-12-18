@@ -347,6 +347,26 @@ Biological/clinical claim gates are always false, and `nonclaims` are retained i
 both native and composed reports. Declared provenance and scope remain
 unverified; no real measured dataset or clinical result is claimed.
 
+## Nonduplication: immune competence is not immune pathology
+
+The `organismal_function_empirical.immune_competence` domain requires the direct
+`functional_immune_challenge_response` endpoint described above. It is a
+physiological function scope, not a substitute for reactogenicity,
+antigen-specific humoral or cellular/graft immunity, hematologic/lymphoid injury,
+immune-mediated organ pathology, or post-cessation resolution/rechallenge.
+Those six human/animal native scopes are documented separately in
+[`IMMUNE_PATHOLOGY_EMPIRICAL.md`](IMMUNE_PATHOLOGY_EMPIRICAL.md).
+
+Neither module can fill the other's gates. Cytokines, complement, antibodies,
+cell counts, histology, or an immune biomarker cannot replace a functional
+immune challenge response; a functional challenge response cannot replace
+direct immune-pathology observations, cohorts, pathology/adjudication, or exact
+D6 mirrors. Cross-model composition keeps both scopes separate and permits no
+pooling or composite safety score. Complete-looking records in either module
+remain unverified research accounting for at most scoped human review, never
+immune competence, immune safety, tolerability, clinical efficacy/readiness, or
+intervention authorization.
+
 ## Verification
 
 ```sh

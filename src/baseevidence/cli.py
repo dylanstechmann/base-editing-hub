@@ -58,6 +58,11 @@ from baseevidence.epigenetic_dynamics import (
     simulate_epigenetic_dynamics_input,
 )
 from baseevidence.fetch import write_receipt
+from baseevidence.immune_pathology_empirical import (
+    assess_immune_pathology_empirical_input,
+    encode_immune_pathology_empirical,
+    load_immune_pathology_empirical_input,
+)
 from baseevidence.knockout import scan_knockout_targets
 from baseevidence.mosaicism import simulate_mosaicism
 from baseevidence.multiplex import simulate_multiplex
@@ -381,6 +386,13 @@ def main(argv=None):
     )
     exposure_empirical.add_argument("--dataset", required=True, help="baseevidence-organismal-exposure-empirical-input/1 JSON path")
     exposure_empirical.add_argument("--out", default=None, help="Optional exclusive append-only destination JSON file path")
+
+    immune_pathology_empirical = actions.add_parser(
+        "assess-immune-pathology-evidence",
+        help="CLI-only declared independent-unit human/animal immune-pathology empirical accounting; no risk, safety, efficacy, or clinical claim",
+    )
+    immune_pathology_empirical.add_argument("--dataset", required=True, help="baseevidence-immune-pathology-empirical-input/1 JSON path")
+    immune_pathology_empirical.add_argument("--out", default=None, help="Optional exclusive append-only destination JSON file path")
 
     pigmentation_empirical = actions.add_parser(
         "assess-pigmentation-evidence",
@@ -1204,6 +1216,25 @@ def main(argv=None):
                 except ValueError as error:
                     if "exists already" in str(error) or "append-only" in str(error):
                         raise ValueError(f"Output path already exists; organismal-exposure empirical reports are append-only: {target}") from error
+                    raise
+            print(encoded.decode("utf-8"), end="")
+            return 0
+        if args.command == "assess-immune-pathology-evidence":
+            document = load_immune_pathology_empirical_input(args.dataset)
+            report = assess_immune_pathology_empirical_input(document)
+            encoded = encode_immune_pathology_empirical(report)
+            if args.out is not None:
+                target = Path(args.out)
+                if target.exists() or target.is_symlink():
+                    raise ValueError(f"Output path already exists; immune-pathology empirical reports are append-only: {target}")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                try:
+                    _write_exclusive(target, encoded)
+                except FileExistsError as error:
+                    raise ValueError(f"Output path already exists; immune-pathology empirical reports are append-only: {target}") from error
+                except ValueError as error:
+                    if "exists already" in str(error) or "append-only" in str(error):
+                        raise ValueError(f"Output path already exists; immune-pathology empirical reports are append-only: {target}") from error
                     raise
             print(encoded.decode("utf-8"), end="")
             return 0

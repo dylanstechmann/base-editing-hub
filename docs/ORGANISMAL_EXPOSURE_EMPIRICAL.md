@@ -390,6 +390,32 @@ when an exposure source participates. Composition still reports no public
 assessment entrypoint invocation, simulation, calibration, numerical pooling,
 parameter transfer, state coupling, or scope-link authentication.
 
+## Nonduplication: exposure/persistence is not host immune response
+
+Administered dose, whole-organism or target-site exposure, off-target
+biodistribution, persistence/clearance observations, excretion, shedding, and
+environmental release do not measure a host immune response. The separate
+human/animal native contract in
+[`IMMUNE_PATHOLOGY_EMPIRICAL.md`](IMMUNE_PATHOLOGY_EMPIRICAL.md) accounts acute
+reactogenicity, antigen-specific humoral and cellular/graft immunity,
+hematologic/lymphoid injury, immune-mediated organ pathology, and
+post-cessation resolution/rechallenge.
+
+Neither module substitutes for the other. Exposure or persistence cannot satisfy
+D1–D6 immune-pathology observations, antigen/matrix/cell/organ/assay/QC binding,
+clinical surveillance, pathology/adjudication, or exact D6 mirrors; immune
+biomarkers and clinical immune outcomes cannot supply exposure dose, matrix,
+persistence, recovery, or release records. Their ledger adapters preserve
+independent native values, cohorts, nonclaims, and resource accounting without
+scope pooling, incidence comparison, risk estimation, or a composite score.
+
+**Plants remain in this exposure/environmental-release module only and are
+excluded from the human/animal immune-pathology module.** Plant whole-organism
+burden, non-target tissue, pollen/soil/water release, and other exposure records
+must not be relabeled as human/animal immunogenicity or immune pathology. No
+scope establishes exposure safety, host immune safety, tolerability, ecological
+safety, clinical readiness, or intervention/environmental authorization.
+
 ## Observed implementation and audit verification
 
 Final documentation-audit verification observed **50 native focused tests**,

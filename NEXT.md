@@ -1808,3 +1808,108 @@ pages, so they no longer rest on indirect public-map cross-checks.
   Publication and remote-state evidence are handled by that external checkpoint
   manifest. No manifest hash, `main` update, sibling-repository change, or
   biological validation is claimed here.
+
+## 2026-12-18 wave 22: immune-pathology scientific/boundary documentation (agent-run)
+
+- This is a **separate Wave 22 documentation and implementation record** on
+  branch `wave/immune-pathology-empirical-2026-12-18`; it preserves the Wave 21
+  implementation, verification, and checkpoint history above without altering
+  it. The record adds `docs/IMMUNE_PATHOLOGY_EMPIRICAL.md` and scoped
+  crosslinks/status updates alongside the native and ledger implementation. The wave also adds/modifies `src/baseevidence/cli.py`,
+  `src/baseevidence/cross_model_safety_ledger.py`,
+  `src/baseevidence/immune_pathology_empirical.py`,
+  `tests/test_cross_model_safety_ledger.py`,
+  `tests/test_immune_pathology_empirical.py`, and the immune-pathology JSON
+  examples/ledger artifacts; no `main` or sibling-repository change is included.
+- The native command is `basehub assess-immune-pathology-evidence --dataset
+  examples/immune_pathology_empirical_demo.json [--out <PATH>]`, with input
+  `baseevidence-immune-pathology-empirical-input/1`, output
+  `baseevidence-immune-pathology-empirical/1`, and analysis kind
+  `offline_deterministic_immune_pathology_independent_unit_evidence_accounting`.
+  It is pure-standard-library, offline, deterministic declared-record
+  accounting: no biological model, immune-risk estimate, incidence comparison,
+  composite score, or provenance authentication. The demo is visibly
+  **SYNTHETIC TEST-ONLY animal**, empty/failing/`not_assessed`, and not
+  biological evidence; measured-looking TEST-ONLY fixtures are invented gate
+  tests, not biological work.
+- The six independent domains are D1 acute systemic/local reactogenicity; D2
+  antigen-specific humoral immunogenicity; D3 antigen-specific cellular/graft
+  immunity; D4 hematologic/lymphoid injury; D5 immune-mediated organ pathology;
+  and D6 post-cessation resolution/rechallenge. One report binds one
+  human/animal species/model, intervention/formulation or graft, route, target,
+  regimen, and native time unit; plants remain exposure/environmental-release
+  only. Editor/vector/payload/graft applicability derives antigen and matched
+  comparator scope. Required controls are enforced within every stratum without
+  cross-stratum pooling or scope transfer.
+- Native requirements preserve exact antigen/matrix/cell/organ/assay/QC/native
+  value bindings. D2 binding and neutralization are separate per antigen; D3
+  ex-vivo proxies are not in-vivo rejection; D4 circulating and lymphoid-tissue
+  measurements are distinct; D5 clinical surveillance and terminal pathology
+  are distinct. Humans are not assigned fabricated research biopsy/necropsy;
+  clinically obtained D4 tissue requires clinical collection/source,
+  applicability/justification, surveillance, site-specific review, and exact D6
+  mirroring. Only independent organisms count, normally at least two common
+  completers per arm/stratum/requirement/time/terminal cohort. The registry
+  cohort is authoritative and terminal cohorts never pool; only a retained-
+  early-death-only D4/D5 terminal scope has the narrow `n = 1` exception, without
+  calling early deaths survivors. Animal ITT/necropsy/comparator coverage and
+  exact per-group adjudication remain mandatory.
+- D6 exactly mirrors every D1-D5 requirement. Actual final treated
+  administration equals cessation; final is strictly later and no earlier than
+  maximum primary follow-up, with at least two post-cessation assessments
+  including exact final and none later. Repeat dosing requires explicit
+  applicable rechallenge; only coherent single exposure may declare it not
+  applicable, and that never removes late follow-up. Missing/unknown/null/
+  bounds/conflicts never become negative/zero/resolved. Exact Decimal,
+  32,000,000-byte input/64,000,000-byte native output, bounded streaming,
+  no-clobber/race/symlink safety, private emitted-report revalidation, and all
+  collection/work/reason/gap ceilings are documented from the implementation.
+- Maximum native claim is exactly `eligible_for_scoped_human_review` only when
+  all six domains are measured complete, otherwise `none`. Immune safety,
+  immunological inertness, tolerability, allograft acceptance, functional
+  rejuvenation, clinical safety/efficacy/readiness, and intervention
+  authorization remain false, with the exact ten nonclaim codes retained.
+  Nonduplication links keep immune competence, clonal/oncogenic outcomes,
+  exposure/persistence, pigmentation ocular/skin evidence, and cosmetic
+  durability in their own native guides; iris/hair documentation makes no
+  efficacy, safety, tolerability, or graft-acceptance claim.
+- The ledger command is `basehub compose-safety-evidence-ledger --request
+  examples/cross_model_safety_ledger/request_immune_pathology.json [--out
+  <PATH>]`. It pins exact bytes/SHA-256/scope and privately validates each native
+  source exactly once through the private builder, never a public assessor,
+  simulator, or calibrator. Antigen/matrix/cell/endpoint/outcome/organ/unit/
+  assay selectors conjoin within each occurrence, then union qualifying
+  occurrences; inadequate unions emit `immune_joint_occurrence_gap` and exact
+  missing tuple IDs. QC-only/unselected/unmeasured occurrences cannot satisfy
+  coverage; duplicate/conflicting sources never pick a winner. Conditional
+  immune nonclaims and exact Decimal apply only with immune participation;
+  legacy bytes remain unchanged without it. Composer candidate-scope,
+  selector-occurrence, selector/gap-work, and existing ceilings are recorded.
+- **Verified Wave 22 pins:** native artifact
+  `examples/cross_model_safety_ledger/immune_pathology_empirical.json`
+  **44,441 bytes**, SHA-256
+  `40dc8fc0ce96bbba1363ea1408e9e0ee8b5b3cf357dd89694ef85725a95e38e2`;
+  request `examples/cross_model_safety_ledger/request_immune_pathology.json`
+  **2,383 bytes**, SHA-256
+  `f3468a9a17931143a3204f7913f3becae2edbe84008436f5bbfaf839aa0601da`;
+  deterministic composed replay **119,949 bytes**, SHA-256
+  `2b70e8526d9b15d5d813d41d9b905ba2f958c50194e2ae79ff09898b26fb3072`.
+  All **15 prior artifact/request pins** and all **five prior composed replay
+  hashes** were preserved unchanged.
+- **Full verification green; Wave 22 checkpoint configuration:** the native
+  independent closure audit and ledger independent audit are clean. Focused
+  independent-reviewed suites passed **46 native immune-pathology tests** and
+  **103 cross-model ledger tests**. Full `uvx ruff check src tests` passed.
+  Full `PYTHONPATH=src python3 -B -m unittest discover -s tests -v` passed
+  **1006 tests**. `python3 -B scripts/verify_hub.py` passed **1006 tests**,
+  verified **20 receipts**, **13 modalities**, and **2 vectors**, and reported
+  **web bundle ok**. Deterministic native regeneration and two composed CLI
+  replays matched; no-clobber/append-only behavior passed; stdout/file bytes
+  matched. The changed-file credential scan found only two public scientific
+  constant identifiers, which were manually inspected; no credentials were
+  found. The Wave 22 checkpoint configuration names branch
+  `wave/immune-pathology-empirical-2026-12-18` and annotated tag
+  `checkpoint/wave22-immune-pathology-empirical-2026-12-18`. No commit hash or
+  push/publication assertion is embedded here; the external checkpoint manifest
+  is the publication and remote-state record. This record adds no real measured
+  dataset, biological evidence, safety conclusion, or clinical result.

@@ -274,6 +274,27 @@ collections are bounded and unknown fields are errors. Oversized integer
 durations and non-array `other_measurements` are normal validation failures:
 the CLI exits 2 with empty stdout, no traceback, and no output file.
 
+## Nonduplication: clonal/oncogenic evidence is not immune pathology
+
+This guide's direct clone-cell counts, regional partitions, clonal extent,
+oncogenic outcomes, tissue function, and post-withdrawal durability remain
+separate from the six human/animal domains in
+[`IMMUNE_PATHOLOGY_EMPIRICAL.md`](IMMUNE_PATHOLOGY_EMPIRICAL.md). In particular,
+D4 hematologic/lymphoid injury and D5 immune-mediated organ pathology are not
+clone-count or oncogenic-outcome measurements; D3 graft immunity/rejection is
+not an oncogenic endpoint; and D6 resolution/rechallenge is not clonal or
+functional durability.
+
+No result transfers between these native scopes. Immune-pathology accounting
+cannot supply regional clone denominators, oncogenic lesion outcomes, or
+functional durability, and clonal/oncogenic evidence cannot supply
+antigen-specific immunity, clinical immune surveillance, lymphoid pathology,
+or exact D6 mirrors. Their ledger snapshots retain independent cohort,
+denominator, nonclaim, and readiness boundaries without pooling or a composite
+safety score. Review eligibility in either scope remains unverified research
+completeness only, never oncogenic safety, immune safety, tolerability, graft
+acceptance, clinical efficacy/readiness, or intervention authorization.
+
 ## Focused verification
 
 ```sh

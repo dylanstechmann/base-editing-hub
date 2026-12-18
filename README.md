@@ -20,6 +20,7 @@ This is a personal hobby and learning project developed with substantial AI codi
 | [`reference/`](reference/) | Field-level guides: [editing modalities & delivery platforms](reference/editing-modalities.md) (CBE, ABE, prime, CRISPRi/a, ADAR RNA, LNP/AAV/eVLP), [sequence mechanics](reference/window-pam-bystanders.md) (PAMs, editing windows, bystanders, off-targets, cell denominators), and [correction-direction scope](reference/correction-scope.md) |
 | [`docs/PIGMENTATION_EMPIRICAL.md`](docs/PIGMENTATION_EMPIRICAL.md) | **Pigmentation empirical intake:** seven non-pooled native gates (visible color, melanocyte/melanin state, clonal/spatial distribution, genomic/chromatin safety, target-tissue function, oncogenic outcomes, post-withdrawal durability): D1 canonical tissue specimen/compartment rules; D2 0–1 fraction bounds; D3 LOD-only clone bounds and direct measured clone provenance; D4 distinct-cell batch balance with conflicting-duplicate blocking and all off-target callable/LOD bounds; D5 selected subgates and named iris components; D6 human/animal ITT, surveillance, per-stratum non-dosed negative controls, direct-pathology-only hazard confirmation with dosed `hazard_control` versus declared `positive_reference`, and blinding; D7 exact per-endpoint two-time post-withdrawal repetition with common completers, independently mirrored D1/D2/D3/D4/D5 primary roles, and washout strictly after both primary horizon and withdrawal start. Cross-domain treated/core-comparator consistency permits only declared D6 hazard extras; exact Decimal mixed arithmetic, interpreter-independent 4000-digit parsing, and separate 200,000 required-combination / 500,000 observation-lookup budgets charged before every bucket match (`used == match_calls == sum(by_domain)`) apply; proxy/unselected/QC-only/non-selected IDs are inventoried but do not satisfy measured coverage. Valid measured nonresponse/rebound/loss and informative hazard lesions remain visible non-blocking research accounting, not safety/efficacy; maximum claim is `eligible_for_scoped_human_review` and readiness is always false. |
 | [`docs/ORGANISMAL_EXPOSURE_EMPIRICAL.md`](docs/ORGANISMAL_EXPOSURE_EMPIRICAL.md) | **Organismal-exposure empirical intake:** six non-pooled native domains for administered dose, whole-organism exposure, target-site exposure, off-target biodistribution, persistence/clearance observations, and excretion/shedding/environmental release. Exact Decimal dose/time arithmetic, matrix-bound QC, independent common completers, native LOD/LOQ bounds, model-specific matrices, D5 full-pair/cessation rules, D6 applicability/recovery, and conjunctive ledger selectors are fail-closed. Source PK summaries are inventory only; no PK fitting, AUC/half-life/clearance/risk estimates, provenance authentication, biological evidence creation, or safety/harm inference occurs. The animal synthetic demo is failing/`not_assessed`; maximum claim is `eligible_for_scoped_human_review`, with every delivery/efficacy/safety/agronomic/ecological/readiness/authorization flag false. |
+| [`docs/IMMUNE_PATHOLOGY_EMPIRICAL.md`](docs/IMMUNE_PATHOLOGY_EMPIRICAL.md) | **Immune-pathology empirical intake:** six non-pooled human/animal native domains for acute reactogenicity, antigen-specific humoral and cellular/graft immunity, hematologic/lymphoid injury, immune-mediated organ pathology, and post-cessation resolution/rechallenge. Exact Decimal schedules, antigen/matrix/cell/organ/assay/QC binding, independent common completers, full animal ITT/necropsy/adjudication, exact D6 mirrors, and conjunctive ledger occurrence selectors are fail-closed. No biological model, immune-risk estimate, incidence comparison, composite score, provenance authentication, or biological evidence creation occurs. The demo is visibly SYNTHETIC TEST-ONLY animal, empty/failing/`not_assessed`; maximum claim is `eligible_for_scoped_human_review` only when all six domains are measured complete, with every biological/clinical/readiness flag false. |
 | [`applications/`](applications/) | Cross-repository application guides connecting base/CRISPR/RNA editing to sibling projects: [iris color change](applications/iris-color-change.md), [balding & hair follicles](applications/balding-and-hair-follicles.md), [regenerative medicine & aging](applications/regenerative-medicine-and-aging.md), [artificial wombs & IVF](applications/artificial-wombs-and-ivf.md), and [crops & controlled habitats](applications/crops-and-habitats.md) |
 | [`case-studies/`](case-studies/README.md) | Sixteen open-access full-text literature reviews (18 catalog review links) (`CBE/ABE/Prime`, `CBE fidelity`, `ABE8e-Y149V`, `epegRNAs` Nelson 2022, `PE4/PE5/PEmax` Chen 2021, `OPTI-CGBE` Yuan 2021, `twinPE/Bxb1` Anzalone 2022, `multiplex T-cell BE` Webber 2019, `eVLPs` Banskota 2022, `COL7A1`, `KCNJ13`, `LMNA` progeria, `PCSK9` macaques, `CAR-T PIK3CD`, `eePASSIGE/eeBxb1` Pandey 2024, `ABE8e` Richter 2020) |
 | [`EDITOR_PRECISION_FUNCTION_COMPARISON.md`](EDITOR_PRECISION_FUNCTION_COMPARISON.md) & [`CORRECTION_SCOPE.md`](CORRECTION_SCOPE.md) | Precision-vs-function readout comparison and legacy byte-pinned scope file retained for `settlement-006` digest verification (see [`reference/correction-scope.md`](reference/correction-scope.md) for the updated hub guide) |
@@ -249,6 +250,15 @@ basehub assess-pigmentation-evidence --dataset examples/pigmentation_empirical_d
 # Schema, selectors, resource caps, pins, and nonclaims: docs/ORGANISMAL_EXPOSURE_EMPIRICAL.md
 basehub assess-organismal-exposure-evidence --dataset examples/organismal_exposure_empirical_demo.json
 
+# Declared independent-unit human/animal immune-pathology empirical accounting (CLI-only, offline, standard library).
+# Six native domains retain exact antigen/matrix/cell/organ/assay/QC bindings, independent common completers,
+# full animal ITT/necropsy/adjudication, exact D6 post-cessation mirrors, native bounds, and no cross-scope pooling.
+# No biological model, immune-risk estimate, incidence comparison, composite score, provenance authentication, or biological evidence creation.
+# The current demo is SYNTHETIC TEST-ONLY animal, empty/failing/not_assessed, and not biological evidence.
+# Maximum claim is eligible_for_scoped_human_review only when all six domains are measured complete; all readiness flags stay false.
+# Schema, resource caps, selectors, verified pins, and nonclaims: docs/IMMUNE_PATHOLOGY_EMPIRICAL.md
+basehub assess-immune-pathology-evidence --dataset examples/immune_pathology_empirical_demo.json
+
 # Regional normalized skin-pigmentation state arithmetic (CLI-only, offline).
 # Separate old/new pool indices, exact relaxation/AUC, UV input and withdrawal, and independent signaling interventions.
 # Static direct-cell/bulk edit fractions have no genotype-signaling edge; ranges retain regional mosaicism without a mean.
@@ -276,6 +286,12 @@ basehub compose-safety-evidence-ledger --request examples/cross_model_safety_led
 # conjunctive analyte/matrix/unit/assay selectors, native QC/bounds/completer/resource retention, and no PK/safety inference.
 # Schema and exact pins: docs/ORGANISMAL_EXPOSURE_EMPIRICAL.md
 basehub compose-safety-evidence-ledger --request examples/cross_model_safety_ledger/request_organismal_exposure.json
+
+# Separate byte-pinned immune-pathology adapter: six domains, exact Decimal mirrors, one private native revalidation per source,
+# conjunctive antigen/matrix/cell/endpoint/outcome/organ/unit/assay occurrence selectors, native QC/cohort/D6/resource retention,
+# and no public assessor/simulator/calibrator, pooling, biological/clinical claim, or legacy-byte change when immune is absent.
+# Schema and verified pins: docs/IMMUNE_PATHOLOGY_EMPIRICAL.md
+basehub compose-safety-evidence-ledger --request examples/cross_model_safety_ledger/request_immune_pathology.json
 
 # Multiplexed Graft Yield & Cas9 DSB Translocation Comparator (e.g., B2M + CIITA + TRAC hypoimmune KO)
 basehub simulate-multiplex --loci 3 --efficiency 0.8 0.75 0.7 --purity 0.9 --confidence 0.95
@@ -364,6 +380,29 @@ replay hashes are preserved; the exposure pins are recorded in
 This documentation/current branch is **not yet checkpointed or published**. No
 real measured dataset, biological result, checkpoint, tag, push, publication,
 or biological validation is added or claimed.
+
+**Wave 22 immune-pathology independent release verification is green:**
+the native independent closure audit and ledger independent audit are clean.
+Focused independent-reviewed suites passed **46 native immune-pathology tests**
+and **103 cross-model ledger tests**. Full `uvx ruff check src tests` passed.
+Full `PYTHONPATH=src python3 -B -m unittest discover -s tests -v` passed
+**1006 tests**. `python3 -B scripts/verify_hub.py` passed **1006 tests**,
+verified **20 receipts**, **13 modalities**, and **2 vectors**, and reported
+**web bundle ok**. Deterministic native regeneration and two composed CLI
+replays matched; no-clobber/append-only behavior passed; stdout/file bytes
+matched. The changed-file credential scan found only two public scientific
+constant identifiers, manually inspected, with no credentials found. All **15
+prior artifact/request pins** and all **five prior composed replay hashes** were
+preserved unchanged. The separate immune-pathology native and ledger contracts
+and verified pins are documented in
+[`docs/IMMUNE_PATHOLOGY_EMPIRICAL.md`](docs/IMMUNE_PATHOLOGY_EMPIRICAL.md).
+The Wave 22 checkpoint configuration is branch
+`wave/immune-pathology-empirical-2026-12-18` with annotated tag
+`checkpoint/wave22-immune-pathology-empirical-2026-12-18`. No commit hash or
+push/publication assertion is embedded here; the external checkpoint manifest
+is the publication and remote-state record. The demo remains SYNTHETIC TEST-ONLY
+animal, empty/failing/`not_assessed`, and not biological evidence. No real
+measured dataset or biological result is added.
 
 ---
 

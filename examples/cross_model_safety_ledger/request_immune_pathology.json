@@ -1,0 +1,65 @@
+{
+  "claims": [
+    {
+      "claim_id": "SYNTHETIC-TEST-ONLY-immune-pathology-research-completeness-not-safety-harm-or-readiness",
+      "claim_kind": "research_evidence_completeness",
+      "requirements": [
+        {
+          "domain": "immune_pathology_empirical.acute_systemic_and_local_reactogenicity"
+        },
+        {
+          "domain": "immune_pathology_empirical.antigen_specific_humoral_immunogenicity"
+        },
+        {
+          "domain": "immune_pathology_empirical.antigen_specific_cellular_and_graft_immunity"
+        },
+        {
+          "domain": "immune_pathology_empirical.hematologic_and_lymphoid_injury"
+        },
+        {
+          "domain": "immune_pathology_empirical.immune_mediated_organ_pathology"
+        },
+        {
+          "domain": "immune_pathology_empirical.post_cessation_resolution_and_rechallenge"
+        }
+      ],
+      "scope_id": "SYNTHETIC-TEST-ONLY-empty-immune-pathology-scope"
+    },
+    {
+      "claim_id": "SYNTHETIC-TEST-ONLY-immune-pathology-biological-clinical-claim-permanently-blocked",
+      "claim_kind": "biological_or_clinical",
+      "requirements": [
+        {
+          "domain": "immune_pathology_empirical.acute_systemic_and_local_reactogenicity"
+        },
+        {
+          "domain": "immune_pathology_empirical.antigen_specific_humoral_immunogenicity"
+        },
+        {
+          "domain": "immune_pathology_empirical.antigen_specific_cellular_and_graft_immunity"
+        },
+        {
+          "domain": "immune_pathology_empirical.hematologic_and_lymphoid_injury"
+        },
+        {
+          "domain": "immune_pathology_empirical.immune_mediated_organ_pathology"
+        },
+        {
+          "domain": "immune_pathology_empirical.post_cessation_resolution_and_rechallenge"
+        }
+      ],
+      "scope_id": "SYNTHETIC-TEST-ONLY-empty-immune-pathology-scope"
+    }
+  ],
+  "ledger_id": "SYNTHETIC-TEST-ONLY-immune-pathology-empirical-safety-ledger-nonbiological-unverified",
+  "reports": [
+    {
+      "bytes": 44441,
+      "path": "immune_pathology_empirical.json",
+      "scope_id": "SYNTHETIC-TEST-ONLY-empty-immune-pathology-scope",
+      "sha256": "40dc8fc0ce96bbba1363ea1408e9e0ee8b5b3cf357dd89694ef85725a95e38e2",
+      "source_id": "SYNTHETIC-TEST-ONLY-immune-pathology-empirical-nonbiological-unverified"
+    }
+  ],
+  "schema_id": "baseevidence-cross-model-safety-ledger-input/1"
+}

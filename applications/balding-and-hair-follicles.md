@@ -52,3 +52,45 @@ basehub analyze-promoter --locus ar-promoter-tss --mode crispri
 basehub analyze-promoter --locus dkk1-promoter-tss --mode crispri
 basehub simulate-multiplex --loci 2 --efficiency 0.65 --purity 0.88 --confidence 0.95
 ```
+
+---
+
+## 5. Immune-Pathology, Graft, and Cosmetic Evidence Boundary
+
+`basehub assess-immune-pathology-evidence --dataset
+examples/immune_pathology_empirical_demo.json` is a separate declared-record
+human/animal accounting command for acute reactogenicity, antigen-specific
+humoral and cellular/graft immunity, hematologic/lymphoid injury, immune-mediated
+organ pathology, and post-cessation resolution/rechallenge. It is not a hair
+growth, follicle neogenesis, pigmentation, exposure, or rejuvenation model. Its
+demo is **SYNTHETIC TEST-ONLY animal, empty/failing/`not_assessed`, and not
+biological evidence**.
+
+For follicular organoids, DP/HFSC constructs, and other cell/tissue grafts,
+ex-vivo cytolysis, polyclonal stimulation, bulk cytokines, editing efficiency,
+and construct maturation cannot establish in-vivo alloreactivity, clinical or
+functional graft rejection, immune-mediated graft pathology, or allograft
+acceptance. Applicable graft reports require native graft antigen and
+unmodified-graft comparator scope, direct graft-specific cellular/rejection/
+function/pathology records, independent-organism cohorts, matched controls,
+and exact D6 mirrors. The separate `basehub compose-safety-evidence-ledger
+--request examples/cross_model_safety_ledger/request_immune_pathology.json`
+adapter retains those native boundaries and never turns selector coverage into
+a biological or clinical claim.
+
+Hair color, visible appearance, melanocyte/melanin state, and post-withdrawal
+pigmentation durability remain in
+[`../docs/PIGMENTATION_EMPIRICAL.md`](../docs/PIGMENTATION_EMPIRICAL.md);
+ocular/skin pigmentation and iris-specific durability boundaries are also
+explained in [`iris-color-change.md`](iris-color-change.md). Immune D5
+`ocular_skin_immune_injury` is not skin or hair pigmentation evidence, and D6
+resolution/rechallenge is not cosmetic or pigmentation durability. Exposure or
+persistence is not a host immune response, and immune competence is not immune
+pathology.
+
+Neither native review eligibility nor ledger composition establishes **hair or
+cosmetic efficacy, follicle regeneration, pigmentation change, safety,
+tolerability, immunological inertness, graft acceptance, durable function,
+clinical readiness, or intervention authorization**. See
+[`../docs/IMMUNE_PATHOLOGY_EMPIRICAL.md`](../docs/IMMUNE_PATHOLOGY_EMPIRICAL.md)
+for the exact six-domain, cohort, output, selector, and nonclaim contract.
