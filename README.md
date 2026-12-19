@@ -2,7 +2,7 @@
 
 > **Repository name:** `base-editing-hub` (forked and refocused on 2026-12-06 from `base-editing-evidence`). Versioned schema IDs, SHA-256 provenance receipts, cross-repository settlement contracts (`settlement-001`..`settlement-007`), and the `baseevidence` CLI/package entry point intentionally keep their legacy `base-editing-evidence` / `baseevidence` identifiers so pinned digests and sibling checks remain intact.
 
-**Release `v0.9.5` + Waves A–D remediation (on wave branch)** — builds on the completed all-chromosome (24 nuclear + chrM) UCSC hg38 off-target candidate scan (`25/25` chromosomes, `0` failures, `290` hits over `3.09 Gb`: `2` exact on chr21, `22` at 3 mm, `266` at 4 mm incl. `16` seed-intact distal-only; whole-genome MIT specificity `65.50`, CFD `5.22`, exact `6/6` chr21 parity) with: (a) **Wave A** scientific/cloning fixes (16-step asymmetric Sugimoto 1995 RNA:DNA thermodynamics, unimolecular SantaLucia 2004 DNA hairpins, `#174038` pegLIT linker preservation & 825-bp stuffer excision, non-`NGG` CFD PAM guard, AYBE `NGG` parity, worker-reap deadlock fix & CI vector verification), (b) **Wave B** single-pass FASTA indexing, PK-order streaming index digests (`pk_v2`), multi-guide/configurable-PAM genome scans, and an optional standalone 2-bit GPU scanner (`scripts/genome_scan_gpu.py`), (c) **Wave C** Web Explorer refresh surfacing AYBEv3 in Tab 1 and empirical benchmarks + Addgene verification badges in Tab 4, and (d) **Wave D** stratified BE-dataHIVE calibration (subfamilies, editable bases `A`/`C`, 5′-context priors) plus receipt-pinned Tsai 2015 & Kleinstiver 2015 GUIDE-seq MIT vs. CFD calibration (`basehub benchmark-offtarget`). All checks remain **in-silico** or offline empirical dataset analyses, not wet-lab validation.
+**Release `v0.9.6` + Waves A–D remediation (on wave branch)** — builds on the completed all-chromosome (24 nuclear + chrM) UCSC hg38 off-target candidate scan (`25/25` chromosomes, `0` failures, `290` hits over `3.09 Gb`: `2` exact on chr21, `22` at 3 mm, `266` at 4 mm incl. `16` seed-intact distal-only; whole-genome MIT specificity `65.50`, CFD `5.22`, exact `6/6` chr21 parity) with: (a) **Wave A** scientific/cloning fixes (16-step asymmetric Sugimoto 1995 RNA:DNA thermodynamics, unimolecular SantaLucia 2004 DNA hairpins, `#174038` pegLIT linker preservation & 825-bp stuffer excision, non-`NGG` CFD PAM guard, AYBE `NGG` parity, worker-reap deadlock fix & CI vector verification), (b) **Wave B** single-pass FASTA indexing, PK-order streaming index digests (`pk_v2`), multi-guide/configurable-PAM genome scans, and an optional standalone 2-bit GPU scanner (`scripts/genome_scan_gpu.py`), (c) **Wave C** Web Explorer refresh surfacing AYBEv3 in Tab 1 and empirical benchmarks + Addgene verification badges in Tab 4, and (d) **Wave D** stratified BE-dataHIVE calibration (subfamilies, editable bases `A`/`C`, 5′-context priors) plus receipt-pinned Tsai 2015 & Kleinstiver 2015 GUIDE-seq MIT vs. CFD calibration (`basehub benchmark-offtarget`). All checks remain **in-silico** or offline empirical dataset analyses, not wet-lab validation.
 
 A general reference hub, interactive browser workbench, and pure-Python computational toolkit for **CRISPR DNA base editing (ABE, CBE, OPTI-CGBE, AYBEv3, de novo iSTOP/splice knockout scanning), prime editing (`epegRNA` + silent PAM/MMR helpers + paired-flap `twinPE`/Bxb1 `attB`), epigenetic/transcriptional editing (CRISPRi/CRISPRa), RNA base editing (ADAR), unified & batch target strategy triage, dual MIT/CFD local **and genome-scale seed-indexed** off-target candidate scanning, diploid mosaicism & multiplex modeling, bench oligo/RNA/primer design, and evidence-scope auditing**.
 
@@ -22,6 +22,7 @@ This is a personal hobby and learning project developed with substantial AI codi
 | [`docs/ORGANISMAL_EXPOSURE_EMPIRICAL.md`](docs/ORGANISMAL_EXPOSURE_EMPIRICAL.md) | **Organismal-exposure empirical intake:** six non-pooled native domains for administered dose, whole-organism exposure, target-site exposure, off-target biodistribution, persistence/clearance observations, and excretion/shedding/environmental release. Exact Decimal dose/time arithmetic, matrix-bound QC, independent common completers, native LOD/LOQ bounds, model-specific matrices, D5 full-pair/cessation rules, D6 applicability/recovery, and conjunctive ledger selectors are fail-closed. Source PK summaries are inventory only; no PK fitting, AUC/half-life/clearance/risk estimates, provenance authentication, biological evidence creation, or safety/harm inference occurs. The animal synthetic demo is failing/`not_assessed`; maximum claim is `eligible_for_scoped_human_review`, with every delivery/efficacy/safety/agronomic/ecological/readiness/authorization flag false. |
 | [`docs/IMMUNE_PATHOLOGY_EMPIRICAL.md`](docs/IMMUNE_PATHOLOGY_EMPIRICAL.md) | **Immune-pathology empirical intake:** six non-pooled human/animal native domains for acute reactogenicity, antigen-specific humoral and cellular/graft immunity, hematologic/lymphoid injury, immune-mediated organ pathology, and post-cessation resolution/rechallenge. Exact Decimal schedules, antigen/matrix/cell/organ/assay/QC binding, independent common completers, full animal ITT/necropsy/adjudication, exact D6 mirrors, and conjunctive ledger occurrence selectors are fail-closed. No biological model, immune-risk estimate, incidence comparison, composite score, provenance authentication, or biological evidence creation occurs. The demo is visibly SYNTHETIC TEST-ONLY animal, empty/failing/`not_assessed`; maximum claim is `eligible_for_scoped_human_review` only when all six domains are measured complete, with every biological/clinical/readiness flag false. |
 | [`docs/REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL.md`](docs/REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL.md) | **Reproductive/developmental empirical intake:** eight non-pooled human/animal native domains for parental fertility, germline lineage, mating/in-utero pregnancy, ex-utero support, developmental attrition, birth/litter outcomes, offspring development, and multigenerational reproduction. Typed lifecycle registries, F0/F1+ origins, direct QC, stage-transition conservation, independent connected components, exact schedules/common completers, and observed-zero/unknown/destructive-outcome accounting are fail-closed; two independent clusters are a completeness floor, not power. Artificial-womb and embryo-culture records remain research models, never equivalent gestation, human pregnancy readiness, or clinical use. The demo is visibly SYNTHETIC TEST-ONLY animal, empty/failing/`not_assessed`; maximum claim is `eligible_for_scoped_human_review`, with every biological/clinical/readiness flag false. |
+| [`docs/PLANT_REGENERATION_GENERATIONAL_EMPIRICAL.md`](docs/PLANT_REGENERATION_GENERATIONAL_EMPIRICAL.md) | **Plant regeneration/generational empirical intake:** seven non-pooled native domains for direct/callus-mediated regeneration, rooting/acclimatization/establishment, somaclonal genomic/epigenomic instability, regenerated-plant phenotype/function, reproduction/fertility, clonal-cycle stability, and sexual/apomictic generational outcomes. Typed lifecycle/lineage, conserved native transitions, independent process components distinct from molecular event IDs, exact per-scope controls/QC/provenance, destructive-sampling/off-type retention, polyploid sector/homeolog/haplotype/dosage resolution, ongoing editor/vector persistence, and functional reproductive controls fail closed. Two components is a completeness floor, never power. The visibly synthetic demo is empty/failing/`not_assessed` with maximum `none`; complete measured-looking custom records reach only `eligible_for_scoped_human_review`, with every biological/agronomic/ecological/clinical/readiness flag false. Wave 21 exposure/persistence/release and Wave 23 human/animal reproductive scopes remain separate. |
 | [`applications/`](applications/) | Cross-repository application guides connecting base/CRISPR/RNA editing to sibling projects: [iris color change](applications/iris-color-change.md), [balding & hair follicles](applications/balding-and-hair-follicles.md), [regenerative medicine & aging](applications/regenerative-medicine-and-aging.md), [artificial wombs & IVF](applications/artificial-wombs-and-ivf.md), and [crops & controlled habitats](applications/crops-and-habitats.md) |
 | [`case-studies/`](case-studies/README.md) | Sixteen open-access full-text literature reviews (18 catalog review links) (`CBE/ABE/Prime`, `CBE fidelity`, `ABE8e-Y149V`, `epegRNAs` Nelson 2022, `PE4/PE5/PEmax` Chen 2021, `OPTI-CGBE` Yuan 2021, `twinPE/Bxb1` Anzalone 2022, `multiplex T-cell BE` Webber 2019, `eVLPs` Banskota 2022, `COL7A1`, `KCNJ13`, `LMNA` progeria, `PCSK9` macaques, `CAR-T PIK3CD`, `eePASSIGE/eeBxb1` Pandey 2024, `ABE8e` Richter 2020) |
 | [`EDITOR_PRECISION_FUNCTION_COMPARISON.md`](EDITOR_PRECISION_FUNCTION_COMPARISON.md) & [`CORRECTION_SCOPE.md`](CORRECTION_SCOPE.md) | Precision-vs-function readout comparison and legacy byte-pinned scope file retained for `settlement-006` digest verification (see [`reference/correction-scope.md`](reference/correction-scope.md) for the updated hub guide) |
@@ -269,6 +270,15 @@ basehub assess-immune-pathology-evidence --dataset examples/immune_pathology_emp
 # Schema, selectors, resources, and nonclaims: docs/REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL.md
 basehub assess-reproductive-developmental-evidence --dataset examples/reproductive_developmental_empirical_demo.json
 
+# Declared independent-process plant regeneration/generational empirical accounting (CLI-only, offline).
+# Seven native domains retain direct/callus pathways, explicit delivery route, typed lifecycle/lineage,
+# conserved native denominators, per-scope controls/QC, independent components and common completers.
+# Two components is a completeness floor, not power. Polyploid/sector resolution, destructive samples,
+# viable off-types, ongoing editor/vector persistence, and functional reproductive controls fail closed.
+# The SYNTHETIC TEST-ONLY demo is empty/failing/not_assessed with maximum none; all readiness flags stay false.
+# Schema, exact limits/selectors, replay pins, and nonclaims: docs/PLANT_REGENERATION_GENERATIONAL_EMPIRICAL.md
+basehub assess-plant-regeneration-generational-evidence --dataset examples/plant_regeneration_generational_empirical_demo.json
+
 # Regional normalized skin-pigmentation state arithmetic (CLI-only, offline).
 # Separate old/new pool indices, exact relaxation/AUC, UV input and withdrawal, and independent signaling interventions.
 # Static direct-cell/bulk edit fractions have no genotype-signaling edge; ranges retain regional mosaicism without a mean.
@@ -309,6 +319,13 @@ basehub compose-safety-evidence-ledger --request examples/cross_model_safety_led
 # Both example research and biological/clinical claims remain blocked/not_assessed; all readiness flags stay false.
 # Schema and exact pins: docs/CROSS_MODEL_SAFETY_LEDGER.md and NEXT.md
 basehub compose-safety-evidence-ledger --request examples/cross_model_safety_ledger/request_reproductive_developmental.json
+
+# Separate byte-pinned plant regeneration/generational adapter: seven domains, once-per-source private native rebuild,
+# 15 lifecycle/endpoint/assay/unit/QC selectors with whole-occurrence conjunction before deduplicated union,
+# exact Decimal and conditional nonclaims/resources, no public assessor/simulator/calibrator or cross-record stitching.
+# Example research is blocked_missing; biological/clinical is blocked_biological_or_clinical_nonclaim.
+# Schema and exact pins: docs/PLANT_REGENERATION_GENERATIONAL_EMPIRICAL.md and docs/CROSS_MODEL_SAFETY_LEDGER.md
+basehub compose-safety-evidence-ledger --request examples/cross_model_safety_ledger/request_plant_regeneration_generational.json
 
 # Multiplexed Graft Yield & Cas9 DSB Translocation Comparator (e.g., B2M + CIITA + TRAC hypoimmune KO)
 basehub simulate-multiplex --loci 3 --efficiency 0.8 0.75 0.7 --purity 0.9 --confidence 0.95
@@ -448,6 +465,97 @@ biological/clinical claims. The Wave 23 checkpoint configuration is branch
 hash or push/publication assertion is embedded here; the external checkpoint
 manifest is the publication and remote-state record. No real measured dataset,
 biological result, safety conclusion, or clinical validation is added.
+
+---
+
+## Wave 24 Plant Regeneration/Generational Empirical Accounting
+
+Version `0.9.6` adds the standard-library, offline native intake and separate
+read-only safety-ledger adapter documented in
+[`docs/PLANT_REGENERATION_GENERATIONAL_EMPIRICAL.md`](docs/PLANT_REGENERATION_GENERATIONAL_EMPIRICAL.md)
+and [`docs/CROSS_MODEL_SAFETY_LEDGER.md`](docs/CROSS_MODEL_SAFETY_LEDGER.md).
+The exact contracts are:
+
+```sh
+basehub assess-plant-regeneration-generational-evidence --dataset examples/plant_regeneration_generational_empirical_demo.json [--out <PATH>]
+basehub compose-safety-evidence-ledger --request examples/cross_model_safety_ledger/request_plant_regeneration_generational.json [--out <PATH>]
+```
+
+Input schema is `baseevidence-plant-regeneration-generational-empirical-input/1`;
+output schema is `baseevidence-plant-regeneration-generational-empirical/1`;
+analysis kind is
+`offline_deterministic_plant_regeneration_generational_independent_unit_evidence_accounting`.
+Seven exact `plant_regeneration_generational_empirical.` domains retain direct
+and callus-mediated regeneration, rooting/acclimatization/establishment,
+somaclonal genomic/epigenomic instability, regenerated-plant phenotype/function,
+reproduction/fertility, clonal propagation/cycle stability, and sexual
+transmission/generational outcomes.
+
+Native typed lifecycle/lineage, conserved denominators, exact Decimal schedules
+and values, per-scope controls/QC/provenance, destructive-sampling and viable-
+off-type retention, sector/homeolog/haplotype/dosage resolution, ongoing editor/
+vector integration/expression, and self/reciprocal/fertile-reference controls
+fail closed. Independent process components are not molecular event counts; two
+components per exact requirement/scope is a completeness floor, never power.
+Autonomous apomixis is not a sexual generation, T1 detection is not T2+
+descendant reproduction, and populated-domain N/A relabeling blocks. The guide
+documents all 15 exact selector kinds, whole-occurrence conjunction before
+deduplicated union, and exact native/composer resource ceilings.
+
+The 10,873-byte input is visibly **SYNTHETIC TEST-ONLY**, empty/failing, with all
+seven domains `not_assessed` and maximum `none`. Composed research is
+`blocked_missing`; biological/clinical is
+`blocked_biological_or_clinical_nonclaim`. Complete measured-looking custom
+records can reach only `eligible_for_scoped_human_review`. Biological validation,
+agronomic/field efficacy, ecological/heritable safety, food/feed safety,
+cultivar/commercial/environmental-release readiness, human clinical safety/
+efficacy/readiness, lifespan/rejuvenation, and authorization remain false or
+unsupported. Wave 21 retains exposure/persistence/release and Wave 23 human/
+animal reproduction; field/multi-season, environmental-release, and food/feed
+assessments remain separate with no composite score or human aging transfer.
+
+Existing plant catalog entries remain abstract-only. The guide's citations are
+source rationale only: they preserve the shared-founder/four-off-target,
+tissue-culture-direct-embryogenesis, wheat-correction, online-first metadata,
+Arabidopsis-specific, diploid-potato mosaic, rice generational-persistence,
+apomixis, in-planta germline, and functional-fertilization boundaries and never
+validate the demo.
+
+Current observed focused evidence is native independent semantic/security/release
+**GO with 116/116 tests**, plant-ledger independent functional audit **GO with
+17/17 tests**, full focused ledger suite **134/134**, **874/874 transition
+deletions blocked**, **789/789 scope-role deletions blocked**, and all **19 prior
+artifact/request + 7 prior composed pins preserved**. Different-hash-seed native/
+composed replays were byte-identical, stdout/file matched, and no-clobber was
+preserved.
+
+After final remediation, `uvx ruff check src tests scripts` passed; full
+discovery reported **1,209 tests OK in 1167.041s**, including native **116/116**,
+plant ledger **17/17**, and full ledger **134/134**. `verify_hub.py` reported
+**1,209 tests OK in 1152.387s**, with **20 receipts**, **13 modalities**,
+**2 vectors**, and **web bundle OK**. Independent `PYTHONHASHSEED=0/1` native and
+composed replay was exact; stdout equaled files, and no-clobber returned exit 2
+with empty stdout and unchanged destinations. All **19 prior artifact/request
+hashes** and **7 prior composed hashes** remained unchanged under both seeds,
+and no-plant outputs lacked plant vocabulary. `git diff --check` was clean; the
+21-path secrets review found only the descriptive `ANALYSIS_KIND` false positive
+and no credentials. Logs are under `/tmp/kilo/wave24-readonly-9YitH1sI/`:
+`replay-summary.json`, `unittest-full.stderr`, `verify-hub.stdout`, and
+`verify-hub.stderr`.
+
+Exact pins are native **93,721 bytes**, SHA-256
+`4e32df7f1961486cd31f10645dfded6489cf8cb4c30cae8cec65ce6c64495f02`;
+request **2,928 bytes**, SHA-256
+`e4fda03e5a002f94a218e65831c76410d1798b161a7338f43c05f58cf2f88927`;
+and composed output **205,019 bytes**, SHA-256
+`56dfa42fb950f968b7dc4fb8069b941c867088620b7fe1752918e75eeb15c0ea`.
+The synthetic input demo has no replay-pin hash. Proposed checkpoint configuration
+is branch `wave/plant-regeneration-generational-empirical-2026-12-19` (the current
+working branch) with annotated tag
+`checkpoint/wave24-plant-regeneration-generational-empirical-2026-12-19`.
+**No checkpoint commit, tag, or push has been created or performed; the tag has
+not been created or pushed.** This is agent-run research accounting only, with
+no wet-lab work or owner independent review.
 
 ---
 

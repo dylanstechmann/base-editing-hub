@@ -440,3 +440,22 @@ completer-union wording with the implementation. No real measured dataset,
 provenance-authenticated source, or biological result was added. This
 documentation and the current branch are **not checkpointed or published**;
 no checkpoint, tag, push, publication, or biological validation is claimed.
+
+## Wave 24 plant regeneration/generational nonduplication
+
+Wave 21 continues to own plant administered dose, whole-organism and non-target-
+tissue exposure, persistence/clearance observations, pollen/soil/water or other
+environmental release, recovery, and mass-balance accounting. The separate
+[`PLANT_REGENERATION_GENERATIONAL_EMPIRICAL.md`](PLANT_REGENERATION_GENERATIONAL_EMPIRICAL.md)
+contract accounts regeneration pathways, rooting/acclimatization/establishment,
+somaclonal genomic/epigenomic instability, regenerated-plant phenotype/function,
+reproduction/fertility, clonal cycles, and sexual/apomictic generational outcomes.
+It does not duplicate or replace the exposure/persistence/release records above.
+
+Exposure or release is not regenerated-plant establishment, phenotype, fertility,
+clonal stability, sexual transmission, or descendant reproduction. Conversely,
+plant phenotype is not exposure clearance, agronomic/field efficacy, ecological
+safety, or food/feed safety. Field/multi-season performance, environmental
+release, food/feed assessment, and cultivar/commercial/environmental-release
+readiness remain separate. Neither module supplies a composite agronomic/
+ecological score, human aging transfer, clinical claim, or authorization.

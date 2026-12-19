@@ -176,3 +176,65 @@ See [`../applications/`](../applications/) for domain-specific analyses linking 
   for `HBB` `A>T`. All of this is in-silico modeling for a personal hobby and
   learning project, with AI-assisted implementation and no wet-lab or clinical
   claim.
+
+---
+
+## 6. Plant Regeneration and Generational Evidence Are Not Modality Proxies
+
+Editor chemistry, transformation route, regeneration, establishment, somaclonal
+instability, whole-plant function, fertility, clonal propagation, and descendant
+outcomes are separate evidence questions. The additive
+[`../docs/PLANT_REGENERATION_GENERATIONAL_EMPIRICAL.md`](../docs/PLANT_REGENERATION_GENERATIONAL_EMPIRICAL.md)
+contract uses input schema
+`baseevidence-plant-regeneration-generational-empirical-input/1`, output schema
+`baseevidence-plant-regeneration-generational-empirical/1`, and analysis kind
+`offline_deterministic_plant_regeneration_generational_independent_unit_evidence_accounting`.
+
+```sh
+basehub assess-plant-regeneration-generational-evidence --dataset examples/plant_regeneration_generational_empirical_demo.json [--out <PATH>]
+basehub compose-safety-evidence-ledger --request examples/cross_model_safety_ledger/request_plant_regeneration_generational.json [--out <PATH>]
+```
+
+Seven domains under `plant_regeneration_generational_empirical.` retain direct
+organogenesis, direct somatic embryogenesis, callus-mediated organogenesis, and
+callus-mediated embryogenesis without fictitious callus; explicit in-planta/
+in-vitro/ex-vitro delivery; rooting/acclimatization/establishment; genomic and
+direct epigenomic instability; regenerated-plant phenotype/function;
+reproduction/fertility; clonal-cycle stability; and sexual/apomictic generational
+outcomes. Native transitions conserve allocated subjects across advanced,
+resolved-loss, validly-excluded, and unknown categories. Viable off-types,
+null segregants, destructive samples, nonresponse, and infertility cannot be
+silently removed.
+
+Molecular event identity is not process independence. Shared donor/culture/
+process/founding/seed-family components and exact per-scope controls/QC/
+provenance remain visible, and two independent connected components is a
+completeness floor, not power. Polyploid homeolog/haplotype/dosage and sector
+resolution, ongoing editor/vector integration/expression, self/reciprocal/
+fertile-reference controls, and descendants' own reproduction cannot be replaced
+by proxies. Autonomous apomixis is not a sexual generation; T1 detection is not
+T2+ reproduction; populated-domain N/A declarations fail closed.
+
+The committed input is visibly synthetic and all seven domains are
+`not_assessed`, with maximum claim `none`. Complete measured-looking custom
+records can reach only `eligible_for_scoped_human_review`; biological/clinical
+composition remains `blocked_biological_or_clinical_nonclaim`. No biological
+validation, agronomic/field efficacy, ecological/heritable or food/feed safety,
+cultivar/commercial/environmental-release readiness, human clinical claim,
+lifespan/rejuvenation result, or authorization is inferred. Wave 21 exposure/
+persistence/release and Wave 23 human/animal reproductive accounting remain
+separate, as do field/multi-season and food/feed assessments.
+
+The three existing plant catalog records remain abstract-only; no denominator or
+outcome is inferred. The guide links the required correction, source-scope, and
+abstract-only boundaries, exact 15-kind selector contract and resource ceilings.
+After final remediation, `uvx ruff check src tests scripts` passed; full discovery
+and `verify_hub.py` each reported **1,209 tests OK** in **1167.041s** and
+**1152.387s**, respectively, including native **116/116**, plant ledger
+**17/17**, and full ledger **134/134**, with **20 receipts**, **13 modalities**,
+**2 vectors**, and web bundle OK in hub verification. Independent seed-0/1
+replay, exact pins, no-clobber, all 19 prior artifact/request plus 7 prior
+composed hashes, and no-plant vocabulary checks passed. The 21-path secrets
+review found only the descriptive `ANALYSIS_KIND` false positive and no
+credentials. Final logs are recorded in the guide. This section is agent-run
+research accounting only, not a wet-lab protocol or owner independent review.

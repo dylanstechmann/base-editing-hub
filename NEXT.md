@@ -2118,3 +2118,220 @@ pages, so they no longer rest on indirect public-map cross-checks.
   manifest is the publication and remote-state record. The final pins above remain
   unchanged. No real measured dataset, biological result, safety conclusion, or
   clinical validation is added.
+
+## 2026-12-19 wave 24: plant regeneration/generational empirical accounting and documentation (agent-run)
+
+- This additive Wave 24 record is on branch
+  `wave/plant-regeneration-generational-empirical-2026-12-19`, preserves all
+  Wave 21–23 schemas, pins, and history, and remains single-repository work.
+  The package version is additively `0.9.6`. The native guide is
+  [`docs/PLANT_REGENERATION_GENERATIONAL_EMPIRICAL.md`](docs/PLANT_REGENERATION_GENERATIONAL_EMPIRICAL.md);
+  the adapter and exact pins are also in
+  [`docs/CROSS_MODEL_SAFETY_LEDGER.md`](docs/CROSS_MODEL_SAFETY_LEDGER.md).
+  No sibling repository or `main` is changed by this work.
+- **Exact native contract.** `basehub
+  assess-plant-regeneration-generational-evidence --dataset
+  examples/plant_regeneration_generational_empirical_demo.json [--out <PATH>]`
+  accepts `baseevidence-plant-regeneration-generational-empirical-input/1` and
+  emits `baseevidence-plant-regeneration-generational-empirical/1` with analysis
+  kind `offline_deterministic_plant_regeneration_generational_independent_unit_evidence_accounting`.
+  The separate composition is `basehub compose-safety-evidence-ledger --request
+  examples/cross_model_safety_ledger/request_plant_regeneration_generational.json
+  [--out <PATH>]`. Both are pure-standard-library, offline, deterministic,
+  declared-record accounting with exact Decimal values and canonical JSON.
+  Neither authenticates provenance nor creates biological evidence.
+- **Seven native domains.** D1 is
+  `plant_regeneration_generational_empirical.explant_callus_and_regeneration`;
+  D2 `plant_regeneration_generational_empirical.plantlet_rooting_acclimatization_and_establishment`;
+  D3 `plant_regeneration_generational_empirical.somaclonal_genomic_and_epigenomic_instability`;
+  D4 `plant_regeneration_generational_empirical.regenerated_plant_phenotype_and_function`;
+  D5 `plant_regeneration_generational_empirical.reproductive_development_and_fertility`;
+  D6 `plant_regeneration_generational_empirical.clonal_propagation_and_cycle_stability`;
+  and D7
+  `plant_regeneration_generational_empirical.sexual_transmission_and_generational_outcomes`.
+  No cross-species, arm, genotype, environment, protocol, generation, clonal/
+  apomictic cycle, unit, efficacy, agronomic, ecological, or safety pooling is
+  performed.
+- **Native lifecycle and routes.** Direct organogenesis and direct somatic
+  embryogenesis originate at the explant without fictitious callus or vessel
+  ancestry; callus-mediated organogenesis and embryogenesis retain distinct
+  actual cultures. Delivery routes are explicitly `in_planta`, `in_vitro`,
+  `ex_vitro`, or `not_applicable`, agree with `delivery_used`, and anchor direct
+  exposure at T0/clonal cycle zero. Tissue-culture direct embryogenesis is not
+  direct in-planta editing.
+- **Typed lineage and conserved denominators.** Thirteen biological registries
+  preserve donors, explants, cultures, vessel runs, regeneration events, mosaic
+  sectors, T0 plants, founding lines, ramets, propagation cycles, crosses, seed
+  lots, and progeny lines. Acyclic endpoint-checked links preserve scope and
+  exact sexual/clonal/apomictic indices; source labels cannot relabel machine
+  indices. Every transition requires `allocated = advanced + resolved_loss +
+  validly_excluded + unknown`, exact typed parent/child links, native loss
+  reasons, and no post-allocation erasure. Empty allocation is 0/0 undefined,
+  not 0%; unknown is never zero loss. Transition IDs are process definitions,
+  not selectable unit IDs.
+- **Independent components and completers.** Molecularly distinct events can
+  share one donor/process component. Assignment, founding, seed family, typed
+  lineage, culture/media/hormone/vessel/delivery/library/sequencing batches and
+  their confounding are preserved. Every exact requirement/subject/time needs
+  one eligible direct observation; two eligible connected components per
+  requirement and two common completers per exact scope are a **completeness
+  floor, never power**. Technical repeats, siblings, ramets, crosses, seeds,
+  assays, images, plates, and libraries do not inflate `n`.
+- **Controls, QC, and direct evidence.** Applicability derives exact per-arm/
+  per-scope controls. Uncultured donor, culture-only, mock, delivery/route/
+  vector/editor/guide, conventional clonal, and reproductive controls cannot be
+  substituted across scopes. Null segregants are supplemental only. Self and
+  reciprocal crosses retain exact parent direction; fertile testers require
+  direct positive functional fertility including a successful self cross.
+  Dataset/domain/assignment/batch/lineage/subject/assay/observation/QC
+  provenance and directness are independently checked. Role-specific assays,
+  species/reagent/matrix/stage matching, exact schedules, and general,
+  quantitative, and domain QC fail closed.
+- **Native outcomes remain distinct.** Roots are not establishment; viable
+  off-types, null segregants, nonresponse, infertility, destructive sampling,
+  valid exclusions, and unknown dispositions remain in denominators rather than
+  being deleted. Destructive/terminal subjects are not longitudinal completers.
+  WGS non-detection is not genomic or epigenomic stability, and molecular or
+  single-visible-trait proxies are not whole-plant function. Below-LOD/LOQ is a
+  bound, not zero/absence/stability; observed zero requires exact zero, a
+  positive fully ascertained native denominator, and no LOD/LOQ.
+- **Polyploid, persistence, and reproductive modes.** D3 whole-line completion
+  requires resolved homeolog/haplotype and nonchimeric, non-mosaic/resolved,
+  known nonmixed dosage; sector-specific evidence cannot substitute. D7 allele
+  transmission/zygosity/segregation has equivalent resolution checks. Ongoing
+  editor expression is required in D3/D6/D7, and vector use adds ongoing vector
+  integration/expression with repeated direct measurements. Autonomous apomictic
+  seed links advance a separate apomictic-cycle index while sexual generation
+  remains zero; they cannot complete sexual D7. D6 requires post-founding cycles
+  1 and 2; D7 requires T1 and T2+ sexual scopes and actual descendants' own
+  reproduction. Populated requirements/observations marked N/A emit
+  `populated_domain_marked_not_applicable` and block overall completeness.
+- **Maximum claim and permanent nonclaims.** Native maximum is exactly
+  `eligible_for_scoped_human_review` only with at least one applicable domain,
+  every applicable domain measured complete with no blockers, and genuine treated
+  direct measured evidence; otherwise `none`. The demo is visibly SYNTHETIC
+  TEST-ONLY, 10,873 bytes, empty/failing, with all seven gates `not_assessed` and
+  maximum `none`. Every readiness flag remains false: biological validation;
+  agronomic/field efficacy; ecological/heritable safety; environmental-release
+  readiness; human relevance; clinical safety/efficacy/readiness; lifespan
+  extension; rejuvenation; and intervention authorization. Food/feed safety and
+  cultivar/commercial readiness are likewise not established. Plant phenotype is
+  not field efficacy, and no composite agronomic/ecological score or human aging
+  transfer is computed.
+- **Nonduplication.** Wave 21 retains plant exposure, persistence/clearance, and
+  environmental release in
+  [`docs/ORGANISMAL_EXPOSURE_EMPIRICAL.md`](docs/ORGANISMAL_EXPOSURE_EMPIRICAL.md).
+  Wave 23 remains human/animal reproductive/developmental accounting in
+  [`docs/REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL.md`](docs/REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL.md).
+  Field/multi-season performance, environmental release, food/feed assessment,
+  ecological/heritable safety, and cultivar/commercial readiness remain separate.
+  The three existing plant catalog records remain abstract-only indexed metadata;
+  no denominators or outcomes are inferred.
+- **Source-rationale only.** The guide uses PMC7401131/DOI
+  `10.1104/pp.19.01194` only as a secondary review; PMC6587709/DOI
+  `10.1111/pbi.13020` as shared-founder T1 with four confirmed off-targets, not
+  zero; DOI `10.3389/fpls.2022.883847` as tissue-culture direct somatic
+  embryogenesis with selection escapes/`MR` infertility, not in-planta editing;
+  wheat DOI `10.1186/s13007-019-0503-z` only with correction DOI
+  `10.1186/s13007-019-0540-7`, without superseded protocol values; DOI
+  `10.1007/s00299-026-04057-4` cautiously as online-first review with conflicting
+  2026/2027 metadata; DOI `10.1371/journal.pgen.1010479` as Arabidopsis organ/
+  factor-specific epigenetic persistence, not CRISPR/crop proof; PMC11628256/DOI
+  `10.3389/fpls.2024.1496861` as diploid-potato mosaic/ongoing editing, not
+  commercial tetraploid stability; and rice DOI `10.7554/eLife.00354` as sexual-
+  generational epigenetic persistence, not universal phenotype/rate. Apomixis
+  gates cite DOI `10.3389/fpls.2023.1225775`, `10.1007/s00497-024-00499-6`, and
+  `10.3390/plants11131639`; in-planta germline boundaries cite PMC6954279 and
+  PMC6158239; functional fertilization cites PMC5853877. These sources motivate
+  gates only and never validate the synthetic demo or establish biological,
+  agronomic, ecological, food/feed, clinical, or readiness claims.
+- **Strict parser, output, and exact ceilings.** The regular-file UTF-8 loader
+  rejects duplicate keys, nonfinite values, invalid structure, and excessive
+  resources; integers parse in nine-digit chunks and decimals remain exact.
+  Canonical output is sorted, strict-finite JSON with a trailing newline after
+  full emitted-report revalidation. Native limits are 32,000,000 input bytes,
+  64,000,000 output bytes, JSON nesting 128, 1,000,000 nodes, 4,000 integer/
+  decimal digits and absolute decimal exponent, magnitude `1e300`, 128 arms,
+  16 species IDs and 128 each genotype/environment/protocol IDs per domain,
+  128 generation/cycle/mode scopes, 4,096 assignment clusters and each biological
+  registry, 4,096 process batches and transitions, 65,536 lineage links, 4,096
+  requirements and assays, 65,536 QC records and observations total, 4,096
+  observations per subject, 128 schedule assessments, 1,000,000 required
+  combinations/candidate scopes/typed graph work, 20,000 blocking reasons, and
+  512 retained gaps per domain with counts/truncation retained.
+- **Ledger selectors and occurrence conjunction.** Plant requirements accept
+  exactly 15 selector kinds: `donor_ids`, `founder_ids`, `culture_ids`,
+  `assignment_cluster_ids`, `lineage_ids`, `generation_ids`, `clonal_cycle_ids`,
+  `explant_ids`, `propagule_ids`, `cross_ids`, `seed_ids`, `endpoint_ids`,
+  `assay_ids`, `unit_ids`, and `qc_ids`. Each nonempty selector kind must match
+  within one native observation-assessment occurrence before qualifying
+  occurrences are unioned and deduplicated for requested-ID coverage. Missing
+  unions emit `plant_regeneration_joint_occurrence_gap` and exact `kind:id`
+  members. QC-only, comparator-only, shared-ID, ancestor/descendant, cross-source,
+  cross-arm, cross/seed, cycle, and generation stitching fail closed. QC-only and
+  unobserved identifiers retain unique not-assessed backfills and cannot become
+  measured coverage.
+- **Composer limits and private validation.** The adapter privately invokes the
+  native emitted-report validator once per plant source and the private builder
+  once, with no public assessor, simulator, or calibrator. It retains exact
+  Decimal/native mirrors only for participating plant sources and leaves legacy
+  bytes unchanged otherwise. Aggregate candidate scopes are capped at 1,000,000,
+  selector occurrences at 1,000,000, and selector/gap work at 8,000,000, all
+  precharged before filtering. Existing limits remain request 4,000,000 bytes,
+  source 64,000,000 bytes, aggregate sources 128,000,000 bytes, composed output
+  32,000,000 bytes, 16 reports, 32 claims, 64 requirements per claim, 256 total
+  requirements and IDs per selector array, JSON nesting 128, and 120 source pairs.
+- **Deterministic output and no-clobber.** Native stdout/file bytes are identical
+  canonical JSON after validation and bounded encoding. Exclusive native creation
+  preserves existing, dangling-symlink, and racing outputs. Composition validates
+  and encodes before using a same-directory temporary file, flush/fsync, and
+  exclusive hard link. Replays require fresh paths and byte-identical output;
+  reused paths must fail closed without altering prior bytes.
+- **Observed focused verification and exact pins.** Native independent semantic/
+  security/release signoff is **GO with 116/116 tests**. Plant ledger independent
+  functional audit is **GO with 17/17 tests**. The full focused cross-model
+  ledger suite passed **134/134 tests**, and Ruff checks on the changed
+  implementation/test files passed. Different-hash-seed native/composed double replays were byte-
+  identical, stdout matched files, and no-clobber was preserved. The adversarial
+  record reports **874/874 transition deletions blocked** and **789/789 scope-role
+  deletions blocked**. All **19 prior artifact/request pins** and all **7 prior
+  composed output pins** are preserved. Exact new pins are native
+  `examples/cross_model_safety_ledger/plant_regeneration_generational_empirical.json`
+  **93,721 bytes**, SHA-256
+  `4e32df7f1961486cd31f10645dfded6489cf8cb4c30cae8cec65ce6c64495f02`;
+  request `examples/cross_model_safety_ledger/request_plant_regeneration_generational.json`
+  **2,928 bytes**, SHA-256
+  `e4fda03e5a002f94a218e65831c76410d1798b161a7338f43c05f58cf2f88927`;
+  and composed output **205,019 bytes**, SHA-256
+  `56dfa42fb950f968b7dc4fb8069b941c867088620b7fe1752918e75eeb15c0ea`.
+  The visibly synthetic input demo has no replay-pin hash.
+- **Observed final full verification after final remediation.** `uvx ruff check
+  src tests scripts` passed. `PYTHONPATH=src python3 -B -m unittest discover -s
+  tests -v` reported **1,209 tests OK in 1167.041s**, including native
+  **116/116**, plant ledger **17/17**, and full ledger **134/134**.
+  `python3 -B scripts/verify_hub.py` reported **1,209 tests OK in 1152.387s**,
+  with **20 receipts**, **13 modalities**, **2 vectors**, and **web bundle OK**.
+  Independent `PYTHONHASHSEED=0/1` native and composed replay was exact: stdout
+  equaled files, and every no-clobber retry returned exit 2 with empty stdout and
+  an unchanged destination. All **19 prior artifact/request hashes** and **7
+  prior composed hashes** remained unchanged under both seeds; no-plant outputs
+  lacked plant vocabulary. `git diff --check` was clean. The 21-path secrets
+  review found only the descriptive `ANALYSIS_KIND` constant as a false positive,
+  with no credentials. Focused commands remain
+  `PYTHONPATH=src python3 -B -m unittest
+  tests.test_plant_regeneration_generational_empirical -v` and
+  `PYTHONPATH=src python3 -B -m unittest tests.test_cross_model_safety_ledger -v`.
+  Final logs are `/tmp/kilo/wave24-readonly-9YitH1sI/replay-summary.json`,
+  `unittest-full.stderr`, `verify-hub.stdout`, and `verify-hub.stderr` in that
+  directory.
+- **Proposed checkpoint configuration.** Branch
+  `wave/plant-regeneration-generational-empirical-2026-12-19` (the current working
+  branch) with annotated tag
+  `checkpoint/wave24-plant-regeneration-generational-empirical-2026-12-19`.
+  **No checkpoint commit, annotated tag, or push has been created or performed;
+  the tag has not been created or pushed.** The external checkpoint manifest is
+  the publication and remote-state record. This Wave 24 work is agent-run research
+  accounting only: no real measured dataset, wet-lab work, owner independent
+  review, biological validation, agronomic/field efficacy, ecological/heritable or
+  food/feed safety, cultivar/commercial/environmental-release readiness, human
+  clinical result, lifespan/rejuvenation result, or authorization is added.

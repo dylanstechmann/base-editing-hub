@@ -236,6 +236,40 @@ from baseevidence.pigmentation_empirical import (
 from baseevidence.pigmentation_empirical import (
     _validate_emitted_report as _validate_pigmentation_empirical_report,
 )
+from baseevidence.plant_regeneration_generational_empirical import (
+    ANALYSIS_KIND as PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_ANALYSIS_KIND,
+)
+from baseevidence.plant_regeneration_generational_empirical import D1 as EMPIRICAL_PLANT_D1
+from baseevidence.plant_regeneration_generational_empirical import D2 as EMPIRICAL_PLANT_D2
+from baseevidence.plant_regeneration_generational_empirical import D3 as EMPIRICAL_PLANT_D3
+from baseevidence.plant_regeneration_generational_empirical import D4 as EMPIRICAL_PLANT_D4
+from baseevidence.plant_regeneration_generational_empirical import D5 as EMPIRICAL_PLANT_D5
+from baseevidence.plant_regeneration_generational_empirical import D6 as EMPIRICAL_PLANT_D6
+from baseevidence.plant_regeneration_generational_empirical import D7 as EMPIRICAL_PLANT_D7
+from baseevidence.plant_regeneration_generational_empirical import (
+    DOMAIN_LEDGER_KEYS as PLANT_REGENERATION_GENERATIONAL_DOMAIN_LEDGER_KEYS,
+)
+from baseevidence.plant_regeneration_generational_empirical import (
+    LIMITATIONS as PLANT_REGENERATION_GENERATIONAL_NATIVE_LIMITATIONS,
+)
+from baseevidence.plant_regeneration_generational_empirical import (
+    NONCLAIMS as PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_NONCLAIMS,
+)
+from baseevidence.plant_regeneration_generational_empirical import (
+    SCHEMA_ID as PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_SCHEMA,
+)
+from baseevidence.plant_regeneration_generational_empirical import (
+    _canonical_number as _canonical_plant_number,
+)
+from baseevidence.plant_regeneration_generational_empirical import (
+    _finite_decimal as _finite_plant_decimal,
+)
+from baseevidence.plant_regeneration_generational_empirical import (
+    _finite_int as _finite_plant_int,
+)
+from baseevidence.plant_regeneration_generational_empirical import (
+    _validate_emitted_report as _validate_plant_regeneration_generational_empirical_report,
+)
 from baseevidence.reproductive_developmental_empirical import (
     ANALYSIS_KIND as REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL_ANALYSIS_KIND,
 )
@@ -293,6 +327,7 @@ SUPPORTED_SCHEMAS = frozenset({
     IMMUNE_PATHOLOGY_EMPIRICAL_SCHEMA,
     PIGMENTATION_EMPIRICAL_SCHEMA,
     REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL_SCHEMA,
+    PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_SCHEMA,
 })
 
 CLONAL_DOMAIN = "clonal_dynamics.model_output"  # SECRETS-GUARD-IGNORE: schema vocabulary, not a credential
@@ -378,6 +413,24 @@ REPRODUCTIVE_SELECTOR_KINDS = (
     "parent_ids", "mating_ids", "pregnancy_ids", "birth_cohort_ids", "conceptus_ids",
     "offspring_ids", "generation_ids", "support_episode_ids", "endpoint_ids", "unit_ids", "assay_ids",
 )
+PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_DOMAINS = {
+    "explant_callus_and_regeneration": EMPIRICAL_PLANT_D1,
+    "plantlet_rooting_acclimatization_and_establishment": EMPIRICAL_PLANT_D2,
+    "somaclonal_genomic_and_epigenomic_instability": EMPIRICAL_PLANT_D3,
+    "regenerated_plant_phenotype_and_function": EMPIRICAL_PLANT_D4,
+    "reproductive_development_and_fertility": EMPIRICAL_PLANT_D5,
+    "clonal_propagation_and_cycle_stability": EMPIRICAL_PLANT_D6,
+    "sexual_transmission_and_generational_outcomes": EMPIRICAL_PLANT_D7,
+}
+if PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_DOMAINS != {
+    ledger_key: domain for domain, ledger_key in PLANT_REGENERATION_GENERATIONAL_DOMAIN_LEDGER_KEYS.items()
+}:
+    raise RuntimeError("plant regeneration/generational native domain ledger keys are inconsistent")
+PLANT_SELECTOR_KINDS = (
+    "donor_ids", "founder_ids", "culture_ids", "assignment_cluster_ids", "lineage_ids",
+    "generation_ids", "clonal_cycle_ids", "explant_ids", "propagule_ids", "cross_ids",
+    "seed_ids", "endpoint_ids", "assay_ids", "unit_ids", "qc_ids",
+)
 NATIVE_DOMAINS = frozenset({
     CLONAL_DOMAIN,
     SPATIAL_DOMAIN,
@@ -391,6 +444,7 @@ NATIVE_DOMAINS = frozenset({
     *IMMUNE_PATHOLOGY_EMPIRICAL_DOMAINS.values(),
     *PIGMENTATION_EMPIRICAL_DOMAINS.values(),
     *REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL_DOMAINS.values(),
+    *PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_DOMAINS.values(),
 })
 CALIBRATION_GATE_NAMES = {
     "chromatin_longitudinal": "measured_longitudinal_chromatin",
@@ -425,6 +479,9 @@ MAX_IMMUNE_GAP_WORK = 8_000_000
 MAX_REPRODUCTIVE_CANDIDATE_SCOPES = 1_000_000
 MAX_REPRODUCTIVE_SELECTOR_OCCURRENCES = 1_000_000
 MAX_REPRODUCTIVE_SELECTOR_GAP_WORK = 8_000_000
+MAX_PLANT_CANDIDATE_SCOPES = 1_000_000
+MAX_PLANT_SELECTOR_OCCURRENCES = 1_000_000
+MAX_PLANT_SELECTOR_GAP_WORK = 8_000_000
 MAX_SOURCE_PAIRS = MAX_REPORTS * (MAX_REPORTS - 1) // 2
 READ_CHUNK_BYTES = 1_048_576
 SHA256_RE = re.compile(r"[0-9a-f]{64}\Z")
@@ -510,6 +567,10 @@ IMMUNE_PATHOLOGY_EMPIRICAL_LIMITATIONS = (
 REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL_LIMITATIONS = (
     *REPRODUCTIVE_DEVELOPMENTAL_NATIVE_LIMITATIONS,
     "Reproductive/developmental empirical intake privately revalidates exact native typed subjects, generations, lineage, transitions, support, observations, assays, QC, requirements, schedules, readiness, nonclaims, inference boundaries, and resource usage without invoking the public assessor; selector coverage uses whole native occurrences and requirement-time gate selection only, never assignment, litter, device, or cross-generation identifier stitching.",
+)
+PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_LIMITATIONS = (
+    *PLANT_REGENERATION_GENERATIONAL_NATIVE_LIMITATIONS,
+    "Plant regeneration/generational empirical intake privately revalidates exact native registries, lineage and cycle links, transitions, observations, assays, QC, requirements, gates, readiness, nonclaims, inference boundaries, and resource usage without invoking the public assessor; selector coverage uses only whole native observation-assessment occurrences and never stitches ancestors, founders, lines, cycles, generations, crosses, seeds, assays, or QC into measured evidence.",
 )
 
 STATUS_PRECEDENCE = {
@@ -647,6 +708,7 @@ def _parse_report_json(raw: bytes, name: str) -> Any:
         ORGANISMAL_EXPOSURE_EMPIRICAL_SCHEMA: (_finite_exposure_decimal, _finite_exposure_int),
         IMMUNE_PATHOLOGY_EMPIRICAL_SCHEMA: (_finite_immune_decimal, _finite_immune_int),
         REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL_SCHEMA: (_finite_reproductive_decimal, _finite_reproductive_int),
+        PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_SCHEMA: (_finite_plant_decimal, _finite_plant_int),
     }
     if not isinstance(schema_id, str) or schema_id not in exact_parsers:
         return inspected
@@ -3259,6 +3321,433 @@ def _adapt_reproductive_developmental_empirical(source_id: str, document: Mappin
     return result
 
 
+def _adapt_plant_regeneration_generational_empirical(
+    source_id: str,
+    document: Mapping[str, Any],
+    pin: Mapping[str, Any],
+    scope_id: str,
+) -> dict[str, Any]:
+    """Privately revalidate and retain exact native plant observation occurrences."""
+    if document.get("scope_id") != scope_id:
+        raise ValueError(f"source {source_id} scope_id does not match its declared request scope label")
+    if (
+        document.get("analysis_kind") != PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_ANALYSIS_KIND
+        or document.get("research_only") is not True
+        or document.get("scope_provenance") != "declared_unverified"
+        or document.get("scope_authenticated") is not False
+        or document.get("biological_validation_status") != "not_established_by_this_tool"
+    ):
+        raise ValueError(f"source {source_id} has inconsistent plant regeneration/generational empirical identity")
+    report = _validate_plant_regeneration_generational_empirical_report(document, source_id=source_id)
+    scope_fields = (
+        "arm_id", "species_id", "genotype_id", "environment_id", "protocol_id",
+        "sexual_generation_index", "clonal_cycle_index", "apomictic_cycle_index", "reproductive_mode",
+    )
+    subject_specs = {
+        "donor": ("donors", "donor_id", "donor_ids"),
+        "explant": ("explants", "explant_id", "explant_ids"),
+        "culture": ("cultures", "culture_id", "culture_ids"),
+        "vessel_run": ("vessel_runs", "vessel_run_id", None),
+        "regeneration_event": ("regeneration_events", "regeneration_event_id", None),
+        "mosaic_sector": ("mosaic_sectors", "mosaic_sector_id", None),
+        "t0_plant": ("t0_plants", "t0_plant_id", None),
+        "founding_line": ("founding_lines", "founding_line_id", "founder_ids"),
+        "ramet": ("ramets", "ramet_id", "propagule_ids"),
+        "propagation_cycle": ("propagation_cycles", "propagation_cycle_id", None),
+        "cross": ("crosses", "cross_id", "cross_ids"),
+        "seed_lot": ("seed_lots", "seed_lot_id", "seed_ids"),
+        "progeny_line": ("progeny_lines", "progeny_line_id", "lineage_ids"),
+    }
+    subjects: dict[str, tuple[str, Mapping[str, Any], str, str]] = {}
+    for kind, (registry, id_field, _selector) in subject_specs.items():
+        for index, item in enumerate(report[registry]):
+            subjects[item[id_field]] = (
+                kind,
+                item,
+                f"/{registry}/{index}",
+                f"/{registry}/{index}/{id_field}",
+            )
+    for index, item in enumerate(report["transitions"]):
+        subjects[item["transition_id"]] = (
+            "transition",
+            item,
+            f"/transitions/{index}",
+            f"/transitions/{index}/transition_id",
+        )
+    observations = {item["observation_id"]: item for item in report["observations"]}
+    observation_pointers = {
+        item["observation_id"]: f"/observations/{index}/observation_id"
+        for index, item in enumerate(report["observations"])
+    }
+    requirements = {item["requirement_id"]: item for item in report["requirements"]}
+    requirement_pointers = {
+        item["requirement_id"]: f"/requirements/{index}/requirement_id"
+        for index, item in enumerate(report["requirements"])
+    }
+    requirement_scope_pointers = {
+        item["requirement_id"]: {
+            field: f"/requirements/{index}/{field}"
+            for field in ("sexual_generation_index", "clonal_cycle_index", "apomictic_cycle_index")
+        }
+        for index, item in enumerate(report["requirements"])
+    }
+    assays = {item["assay_id"]: item for item in report["assays"]}
+    assay_pointers = {
+        item["assay_id"]: f"/assays/{index}/assay_id"
+        for index, item in enumerate(report["assays"])
+    }
+    qc_pointers = {
+        item["qc_id"]: f"/qc_records/{index}/qc_id"
+        for index, item in enumerate(report["qc_records"])
+    }
+    qc_by_assay: dict[str, list[Mapping[str, Any]]] = {}
+    for item in report["qc_assessments"]:
+        qc_by_assay.setdefault(item["assay_id"], []).append(item)
+    cluster_pointers = {
+        item["cluster_id"]: f"/assignment_clusters/{index}/cluster_id"
+        for index, item in enumerate(report["assignment_clusters"])
+    }
+    inventory_by_domain: dict[str, dict[str, set[str]]] = {}
+    domains = []
+
+    def generation_identity(item: Mapping[str, Any]) -> str:
+        index = item["sexual_generation_index"] if item["reproductive_mode"] == "sexual" else item["apomictic_cycle_index"]
+        return str(index)
+
+    def coverage_fields(native_status: str, eligible: bool, codes: Sequence[str]) -> dict[str, Any]:
+        if eligible and native_status in _NATIVE_MEASURED_IDENTIFIER_STATUSES:
+            coverage_status = "measured_complete"
+        elif native_status == "synthetic_declared":
+            coverage_status = "synthetic"
+        elif native_status == "inferred_only":
+            coverage_status = "inferred"
+        elif native_status == "not_assessed":
+            coverage_status = "not_assessed"
+        else:
+            coverage_status = "insufficient"
+        return _coverage_eligibility_fields(native_status, eligible, codes, coverage_status)
+
+    for ledger_key, domain in PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_DOMAINS.items():
+        entry = report["evidence_ledger"][ledger_key]
+        summary = report["domain_summaries"][domain]
+        domain_requirements = [item for item in report["requirements"] if item["domain"] == domain]
+        domain_observations = [item for item in report["observations"] if item["domain"] == domain]
+        domain_assessments = [item for item in report["observation_assessments"] if item["domain"] == domain]
+        domain_qc_assessments = [item for item in report["qc_assessments"] if assays[item["assay_id"]]["domain"] == domain]
+        qc_only_assay_ids = {item["assay_id"] for item in domain_qc_assessments}
+        identifiers: dict[str, set[str]] = {
+            "region_ids": set(), "locus_ids": set(), "axis_ids": set(),
+            **{kind: set() for kind in PLANT_SELECTOR_KINDS},
+        }
+        backfill_pointers: dict[str, dict[str, str]] = {kind: {} for kind in PLANT_SELECTOR_KINDS}
+        requirement_scopes = {
+            (item["subject_kind"], tuple(item[field] for field in scope_fields))
+            for item in domain_requirements
+        }
+        for requirement in domain_requirements:
+            requirement_id = requirement["requirement_id"]
+            identifiers["endpoint_ids"].add(requirement_id)
+            backfill_pointers["endpoint_ids"][requirement_id] = requirement_pointers[requirement_id]
+            generation = generation_identity(requirement)
+            identifiers["generation_ids"].add(generation)
+            generation_field = (
+                "sexual_generation_index" if requirement["reproductive_mode"] == "sexual" else "apomictic_cycle_index"
+            )
+            generation_pointer = requirement_scope_pointers[requirement_id][generation_field]
+            backfill_pointers["generation_ids"].setdefault(generation, generation_pointer)
+            cycle = str(requirement["clonal_cycle_index"])
+            identifiers["clonal_cycle_ids"].add(cycle)
+            cycle_pointer = requirement_scope_pointers[requirement_id]["clonal_cycle_index"]
+            backfill_pointers["clonal_cycle_ids"].setdefault(cycle, cycle_pointer)
+        for assay in report["assays"]:
+            if assay["domain"] != domain:
+                continue
+            identifiers["assay_ids"].add(assay["assay_id"])
+            backfill_pointers["assay_ids"][assay["assay_id"]] = assay_pointers[assay["assay_id"]]
+        for qc in domain_qc_assessments:
+            identifiers["qc_ids"].add(qc["qc_id"])
+            backfill_pointers["qc_ids"][qc["qc_id"]] = qc_pointers[qc["qc_id"]]
+        for subject_id, (kind, _subject, _pointer, id_pointer) in subjects.items():
+            if kind == "transition":
+                continue
+            subject = subjects[subject_id][1]
+            if (kind, tuple(subject[field] for field in scope_fields)) not in requirement_scopes:
+                continue
+            identifiers["unit_ids"].add(subject_id)
+            backfill_pointers["unit_ids"].setdefault(subject_id, id_pointer)
+            selector = subject_specs[kind][2]
+            if selector is not None:
+                identifiers[selector].add(subject_id)
+                backfill_pointers[selector].setdefault(subject_id, id_pointer)
+            cluster_id = subject["assignment_cluster_id"]
+            identifiers["assignment_cluster_ids"].add(cluster_id)
+            backfill_pointers["assignment_cluster_ids"].setdefault(cluster_id, cluster_pointers[cluster_id])
+        inventory_by_domain[domain] = identifiers
+        requirement_time_rows = {
+            (row["requirement_id"], row["subject_id"], row["time"]): row
+            for row in summary["requirement_time_accounting"]
+        }
+        id_statuses: list[dict[str, Any]] = []
+        covered: set[tuple[str, str]] = set()
+        for index, assessment in enumerate(report["observation_assessments"]):
+            if assessment["domain"] != domain:
+                continue
+            observation = observations[assessment["observation_id"]]
+            requirement = requirements[assessment["requirement_id"]]
+            assay = assays[assessment["assay_id"]]
+            kind, subject, subject_pointer, _id_pointer = subjects[assessment["subject_id"]]
+            occurrence_identifiers = [
+                ("assignment_cluster_id", assessment["assignment_cluster_id"]),
+                ("generation_id", generation_identity(assessment)),
+                ("clonal_cycle_id", str(assessment["clonal_cycle_index"])),
+                ("endpoint_id", assessment["requirement_id"]),
+                ("assay_id", assessment["assay_id"]),
+            ]
+            selector = subject_specs.get(kind, (None, None, None))[2]
+            if selector is not None:
+                occurrence_identifiers.append((selector[:-1], assessment["subject_id"]))
+            if kind != "transition":
+                occurrence_identifiers.append(("unit_id", assessment["subject_id"]))
+            occurrence_identifiers.extend(("qc_id", qc["qc_id"]) for qc in qc_by_assay.get(assessment["assay_id"], ()))
+            detection = assessment["detection_status"]
+            if observation["status"] != "measured":
+                native_status = observation["status"]
+            elif detection in ("below_lod", "below_loq"):
+                native_status = "measured_bound_declared"
+            elif detection == "observed_zero":
+                native_status = "measured_observed_zero_declared"
+            elif detection == "negative":
+                native_status = "measured_negative_declared"
+            elif assessment["record_kind"] == "synthetic":
+                native_status = "synthetic_declared"
+            elif assessment["record_kind"] in ("derived", "model", "qc_only"):
+                native_status = "inferred_only"
+            elif assessment["empirical_status"] == "eligible_direct_measured":
+                native_status = "measured_declared"
+            else:
+                native_status = "insufficient"
+            requirement_time = requirement_time_rows.get((
+                assessment["requirement_id"], assessment["subject_id"], assessment["scheduled_time"],
+            ))
+            gate_selected = requirement_time is not None
+            native_eligible = gate_selected and assessment["subject_id"] in requirement_time["measured_provenance_eligible_subject_ids"]
+            eligible = assessment["empirical_status"] == "eligible_direct_measured" and native_eligible
+            if not gate_selected:
+                codes = ["plant_requirement_time_not_gate_selected"]
+                if assessment["empirical_status"] != "eligible_direct_measured":
+                    codes.append("plant_occurrence_not_measured")
+            elif observation["status"] == "not_assessed":
+                codes = ["plant_occurrence_not_assessed"]
+            elif not eligible:
+                codes = ["plant_occurrence_not_measured"]
+            else:
+                codes = []
+            context = {
+                "observation_id": assessment["observation_id"],
+                "observation_pointer": observation_pointers[assessment["observation_id"]],
+                "observation_assessment_pointer": f"/observation_assessments/{index}",
+                "subject_pointer": subject_pointer,
+                "subject_kind": kind,
+                "scope": {field: assessment[field] for field in scope_fields},
+                "assignment_cluster_id": assessment["assignment_cluster_id"],
+                "independent_component_id": assessment["independent_component_id"],
+                "native_subject": {
+                    "identifiers": {
+                        key: value for key, value in subject.items()
+                        if key.endswith("_id") and value is not None
+                    },
+                    "pathway": subject.get("pathway"),
+                    "sector_kind": subject.get("sector_kind"),
+                    "mosaicism_state": subject.get("mosaicism_state"),
+                    "chimerism_state": subject.get("chimerism_state"),
+                    "allele_dosage_state": subject.get("allele_dosage_state"),
+                    "homeolog_resolution_state": subject.get("homeolog_resolution_state"),
+                    "haplotype_resolution_state": subject.get("haplotype_resolution_state"),
+                    "mosaic_resolution_state": subject.get("mosaic_resolution_state"),
+                    "outcome_status": subject.get("outcome_status"),
+                },
+                "native_requirement": {
+                    "requirement_id": requirement["requirement_id"],
+                    "json_pointer": requirement_pointers[requirement["requirement_id"]],
+                    "role": requirement["role"],
+                    "stage": requirement["stage"],
+                    "native_unit": requirement["native_unit"],
+                    "resolution_scope": requirement["resolution_scope"],
+                    "collection_mode": requirement["collection_mode"],
+                    "schedule": copy.deepcopy(requirement["schedule"]),
+                    "prespecified": requirement["prespecified"],
+                },
+                "native_measurement": {
+                    "status": observation["status"],
+                    "detection_status": detection,
+                    "native_value": observation["native_value"],
+                    "native_unit": observation["native_unit"],
+                    "lod": observation["lod"],
+                    "loq": observation["loq"],
+                    "denominator_n": observation["denominator_n"],
+                    "denominator_unit": observation["denominator_unit"],
+                    "fully_ascertained": observation["fully_ascertained"],
+                    "source_context": observation["source_context"],
+                    "scheduled_time": observation["scheduled_time"],
+                    "actual_time": observation["actual_time"],
+                    "technical_artifact_kind": observation["technical_artifact_kind"],
+                    "technical_artifact_count": observation["technical_artifact_count"],
+                },
+                "native_assay": {
+                    "assay_id": assay["assay_id"],
+                    "json_pointer": assay_pointers[assay["assay_id"]],
+                    "kind": assay["kind"],
+                    "quantitative": assay["quantitative"],
+                    "species_id": assay["species_id"],
+                    "reagent_id": assay["reagent_id"],
+                    "reagent_species_id": assay["reagent_species_id"],
+                    "matrix_appropriate": assay["matrix_appropriate"],
+                    "stage_appropriate": assay["stage_appropriate"],
+                    "library_batch_id": assay["library_batch_id"],
+                    "sequencing_batch_id": assay["sequencing_batch_id"],
+                    "direct_empirical": assay["direct_empirical"],
+                    "direct_measurement": assay["direct_measurement"],
+                },
+                "native_qc_assessments": copy.deepcopy(qc_by_assay.get(assessment["assay_id"], [])),
+                "native_intervention": copy.deepcopy(report["intervention"]),
+                "delivery_route": report["intervention"]["delivery_route"],
+            }
+            for id_kind, identifier in occurrence_identifiers:
+                status_record = {
+                    "id_kind": id_kind,
+                    "id": identifier,
+                    "status": native_status,
+                    "record_kind": assessment["record_kind"],
+                    "json_pointer": f"/observation_assessments/{index}/empirical_status",
+                    "occurrence_origin": "native_observation_assessment",
+                    "native_observation_id": assessment["observation_id"],
+                    "native_evaluation_status": assessment["empirical_status"],
+                    "native_detection_status": detection,
+                    "native_observation_status": observation["status"],
+                    "native_blocking_codes": copy.deepcopy(assessment["blocking_codes"]),
+                    "native_blocking_reasons": copy.deepcopy(assessment["blocking_reasons"]),
+                    "native_status_reason": assessment["status_reason"],
+                    **coverage_fields(native_status, eligible, codes),
+                }
+                if id_kind == "unit_id" or kind == "transition" and id_kind == "assignment_cluster_id":
+                    status_record["native_occurrence_context"] = context
+                else:
+                    status_record["native_occurrence_context_pointer"] = context["observation_assessment_pointer"]
+                id_statuses.append(status_record)
+                covered.add((id_kind, identifier))
+        for id_kind in PLANT_SELECTOR_KINDS:
+            singular = id_kind[:-1]
+            for identifier in sorted(identifiers[id_kind]):
+                if (singular, identifier) in covered:
+                    continue
+                pointer = backfill_pointers[id_kind].get(identifier)
+                if pointer is None:
+                    raise ValueError(f"source {source_id} lacks a deterministic native backfill pointer for {singular} {identifier}")
+                if singular == "assay_id":
+                    codes = [
+                        "assay_qc_only_not_measurement" if identifier in qc_only_assay_ids
+                        else "assay_no_measurement_observation"
+                    ]
+                elif singular == "qc_id":
+                    codes = ["plant_qc_only_not_measurement"]
+                elif singular == "unit_id":
+                    codes = ["plant_unit_id_not_observed"]
+                else:
+                    codes = [f"plant_{singular}_not_observed"]
+                id_statuses.append({
+                    "id_kind": singular,
+                    "id": identifier,
+                    "status": "not_assessed",
+                    "record_kind": entry["provenance"]["record_kind"],
+                    "json_pointer": pointer,
+                    "occurrence_origin": "native_registry_backfill",
+                    "native_blocking_codes": [],
+                    "native_blocking_reasons": [],
+                    "native_status_reason": None,
+                    **coverage_fields("not_assessed", False, codes),
+                })
+        id_statuses.sort(key=lambda item: (item["id_kind"], item["id"], item["json_pointer"]))
+        snapshot = {
+            "summary": copy.deepcopy(summary),
+            "native_observations": copy.deepcopy(domain_observations),
+            "native_observation_assessments": copy.deepcopy(domain_assessments),
+            "native_qc_assessments": copy.deepcopy(domain_qc_assessments),
+            "native_requirements": copy.deepcopy(domain_requirements),
+            "native_evidence_ledger": copy.deepcopy(entry),
+            "native_transition_accounting": copy.deepcopy(summary["stage_transition_accounting"]),
+        }
+        domain_record = _empirical_domain(
+            domain,
+            report["evidence_gates"][domain],
+            {kind: sorted(values) for kind, values in identifiers.items()},
+            id_statuses,
+            snapshot,
+        )
+        domain_record["native_selector_occurrence_count"] = len(domain_assessments)
+        domain_record["native_selector_status_count"] = len(id_statuses)
+        domains.append(domain_record)
+    domains.sort(key=lambda item: item["domain"])
+    native_inventory = {
+        kind: sorted(set().union(*(values[kind] for values in inventory_by_domain.values())))
+        for kind in PLANT_SELECTOR_KINDS
+    }
+    result = _base_source(
+        source_id,
+        PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_SCHEMA,
+        "analysis_kind",
+        PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_ANALYSIS_KIND,
+        pin,
+        scope_id,
+    )
+    result.update({
+        "dataset_id": report["dataset_id"],
+        "species_id": report["species_id"],
+        "genotype_id": report["genotype_id"],
+        "environment_id": report["environment_id"],
+        "protocol_id": report["protocol_id"],
+        "native_scope": copy.deepcopy(report["scope"]),
+        "native_research_scope": copy.deepcopy(report["research_scope"]),
+        "native_intervention": copy.deepcopy(report["intervention"]),
+        "native_delivery_route": report["intervention"]["delivery_route"],
+        "dataset_provenance": copy.deepcopy(report["dataset_provenance"]),
+        "parameterization_status": report["research_completeness"]["evidence_status"],
+        "native_research_completeness": copy.deepcopy(report["research_completeness"]),
+        "native_input_summary": copy.deepcopy(report["input_summary"]),
+        "native_resource_usage": copy.deepcopy(report["resource_usage"]),
+        "native_arms": copy.deepcopy(report["arms"]),
+        "native_assignment_clusters": copy.deepcopy(report["assignment_clusters"]),
+        "native_process_batches": copy.deepcopy(report["process_batches"]),
+        "native_biological_registries": {
+            registry: copy.deepcopy(report[registry])
+            for registry, _id_field, _selector in subject_specs.values()
+        },
+        "native_transitions": copy.deepcopy(report["transitions"]),
+        "native_lineage_links": copy.deepcopy(report["lineage_links"]),
+        "native_transition_accounting": copy.deepcopy(report["native_transition_accounting"]),
+        "native_requirements": copy.deepcopy(report["requirements"]),
+        "native_assays": copy.deepcopy(report["assays"]),
+        "native_qc_records": copy.deepcopy(report["qc_records"]),
+        "native_observations": copy.deepcopy(report["observations"]),
+        "native_observation_assessments": copy.deepcopy(report["observation_assessments"]),
+        "native_qc_assessments": copy.deepcopy(report["qc_assessments"]),
+        "native_identifier_inventory": native_inventory,
+        "native_comparison_direction": "typed_native_plant_regeneration_generational_occurrence_accounting_no_ancestor_cycle_generation_or_cross_seed_stitching",
+        "native_comparison_basis": "Per-domain, per-arm, per-species, per-genotype, per-environment, per-protocol, per-generation, per-cycle, per-reproductive-mode, per-typed-subject exact native requirement/time, sector/homeolog/haplotype/dosage/resolution, intervention/route, assay/QC, lineage, transition, and independent-component accounting; no process definitions become measured events.",
+        "native_state_semantics": "Explant/callus/regeneration, rooting/acclimatization/establishment, somaclonal instability, whole-plant phenotype/function, reproduction/fertility, clonal-cycle stability, and sexual/apomictic generational outcomes remain separate native states; negative, observed-zero, bounded, missing, insufficient, and not-assessed states remain distinct.",
+        "native_domains": domains,
+        "native_claim_gates": copy.deepcopy(report["biological_and_clinical_claim_gates"]),
+        "native_readiness": {**copy.deepcopy(report["readiness"]), **copy.deepcopy(report["inference_boundaries"])},
+        "native_inference_boundaries": copy.deepcopy(report["inference_boundaries"]),
+        "native_nonclaims": copy.deepcopy(report["nonclaims"]),
+        "native_limitations": _string_array(
+            [report["limitations"], *report["method_limitations"]],
+            f"source {source_id}.limitations",
+            maximum_items=64,
+        ),
+    })
+    return result
+
+
 def _adapt_source(source_id: str, document: Any, pin: Mapping[str, Any], scope_id: str) -> dict[str, Any]:
     report = _mapping(document, f"source {source_id}")
     schema_id = report.get("schema_id")
@@ -3284,6 +3773,8 @@ def _adapt_source(source_id: str, document: Any, pin: Mapping[str, Any], scope_i
         return _adapt_immune_pathology_empirical(source_id, report, pin, scope_id)
     if schema_id == REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL_SCHEMA:
         return _adapt_reproductive_developmental_empirical(source_id, report, pin, scope_id)
+    if schema_id == PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_SCHEMA:
+        return _adapt_plant_regeneration_generational_empirical(source_id, report, pin, scope_id)
     if schema_id == PIGMENTATION_EMPIRICAL_SCHEMA:
         return _adapt_pigmentation_empirical(source_id, report, pin, scope_id)
     return _adapt_pigmentation(source_id, report, pin, scope_id)
@@ -3402,21 +3893,37 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
                     "endpoint_ids", "outcome_ids", "unit_ids", "assay_ids", "organ_ids",
                     "analyte_ids", "antigen_ids", "matrix_ids", "parent_ids", "mating_ids",
                     "pregnancy_ids", "birth_cohort_ids", "conceptus_ids", "offspring_ids",
-                    "generation_ids", "support_episode_ids",
+                    "generation_ids", "support_episode_ids", "donor_ids", "founder_ids", "culture_ids",
+                    "assignment_cluster_ids", "lineage_ids", "clonal_cycle_ids", "explant_ids", "propagule_ids",
+                    "cross_ids", "seed_ids", "qc_ids",
                 },
                 name=f"claims[{claim_index}].requirements[{requirement_index}]",
             )
             domain = requirement["domain"]
             if not isinstance(domain, str) or domain not in NATIVE_DOMAINS:
                 raise ValueError(f"unsupported native domain: {domain!r}")
+            plant_unique_selectors = tuple(
+                kind for kind in PLANT_SELECTOR_KINDS
+                if kind not in {"generation_ids", "endpoint_ids", "assay_ids", "unit_ids"}
+            )
+            if domain not in PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_DOMAINS.values() and any(
+                key in requirement for key in plant_unique_selectors
+            ):
+                raise ValueError("plant donor/founder/culture/assignment-cluster/lineage/cycle/explant/propagule/cross/seed/QC IDs are supported only for plant regeneration/generational empirical domains")
+            if domain in PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_DOMAINS.values() and any(
+                key != "domain" and key not in PLANT_SELECTOR_KINDS for key in requirement
+            ):
+                raise ValueError("plant regeneration/generational requirements accept only their fifteen typed lifecycle/endpoint/assay/unit/QC selectors")
             reproductive_typed_selectors = (
                 "parent_ids", "mating_ids", "pregnancy_ids", "birth_cohort_ids", "conceptus_ids",
                 "offspring_ids", "generation_ids", "support_episode_ids",
             )
-            if domain not in REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL_DOMAINS.values() and any(
-                key in requirement for key in reproductive_typed_selectors
+            if (
+                domain not in REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL_DOMAINS.values()
+                and domain not in PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_DOMAINS.values()
+                and any(key in requirement for key in reproductive_typed_selectors)
             ):
-                raise ValueError("parent/mating/pregnancy/birth-cohort/conceptus/offspring/generation/support-episode IDs are supported only for reproductive/developmental empirical domains")
+                raise ValueError("parent/mating/pregnancy/birth-cohort/conceptus/offspring/generation/support-episode IDs are supported only for reproductive/developmental or plant regeneration/generational empirical domains")
             if domain in REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL_DOMAINS.values() and any(
                 key in requirement for key in (
                     "region_ids", "locus_ids", "axis_ids", "feature_ids", "cell_type_ids", "perturbation_ids",
@@ -3442,6 +3949,8 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
             elif domain in IMMUNE_PATHOLOGY_EMPIRICAL_DOMAINS.values():
                 pass
             elif domain in REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL_DOMAINS.values():
+                pass
+            elif domain in PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_DOMAINS.values():
                 pass
             elif domain in PIGMENTATION_EMPIRICAL_DOMAINS.values():
                 if any(key in requirement for key in ("outcome_ids", "organ_ids")):
@@ -3477,6 +3986,9 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
                     canonical[kind] = _id_list(requirement.get(kind, []), f"claims[{claim_index}].requirements[{requirement_index}].{kind}")
             if domain in REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL_DOMAINS.values():
                 for kind in REPRODUCTIVE_SELECTOR_KINDS:
+                    canonical[kind] = _id_list(requirement.get(kind, []), f"claims[{claim_index}].requirements[{requirement_index}].{kind}")
+            if domain in PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_DOMAINS.values():
+                for kind in PLANT_SELECTOR_KINDS:
                     canonical[kind] = _id_list(requirement.get(kind, []), f"claims[{claim_index}].requirements[{requirement_index}].{kind}")
             fingerprint = json.dumps(canonical, sort_keys=True, separators=(",", ":"))
             if fingerprint in canonical_requirements:
@@ -3550,6 +4062,10 @@ def _compatibility(left: Mapping[str, Any], right: Mapping[str, Any]) -> dict[st
         reproductive_codes = tuple(sorted(REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL_NONCLAIMS))
         codes.extend(reproductive_codes)
         reasons.extend(REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL_NONCLAIMS[code] for code in reproductive_codes)
+    if PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_SCHEMA in schemas:
+        plant_codes = tuple(sorted(PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_NONCLAIMS))
+        codes.extend(plant_codes)
+        reasons.extend(PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_NONCLAIMS[code] for code in plant_codes)
     if PIGMENTATION_EMPIRICAL_SCHEMA in schemas and len(schemas) > 1:
         codes.extend((
             "empirical_pigmentation_not_simulator_or_proxy_substitute",
@@ -3600,6 +4116,10 @@ def _id_gap_strings(requirement: Mapping[str, Any], missing: Mapping[str, list[s
         "parent_ids": "parent_id", "mating_ids": "mating_id", "pregnancy_ids": "pregnancy_id",
         "birth_cohort_ids": "birth_cohort_id", "conceptus_ids": "conceptus_id", "offspring_ids": "offspring_id",
         "generation_ids": "generation_id", "support_episode_ids": "support_episode_id",
+        "donor_ids": "donor_id", "founder_ids": "founder_id", "culture_ids": "culture_id",
+        "assignment_cluster_ids": "assignment_cluster_id", "lineage_ids": "lineage_id",
+        "clonal_cycle_ids": "clonal_cycle_id", "explant_ids": "explant_id", "propagule_ids": "propagule_id",
+        "cross_ids": "cross_id", "seed_ids": "seed_id", "qc_ids": "qc_id",
     }
     return sorted(
         f"{labels[kind]}:{identifier}"
@@ -3613,6 +4133,7 @@ _NATIVE_MEASURED_IDENTIFIER_STATUSES = frozenset({
     "measured_declared",
     "measured_bound_declared",
     "measured_negative_declared",
+    "measured_observed_zero_declared",
     "sufficient_for_research_parameterization",
 })
 _NATIVE_IDENTIFIER_BLOCKS = {
@@ -3674,6 +4195,23 @@ _NATIVE_COVERAGE_ELIGIBILITY_REASONS = {
     "reproductive_support_episode_id_not_observed": "An inventoried support episode has no native observation occurrence in this domain.",
     "reproductive_endpoint_id_not_observed": "An inventoried reproductive/developmental requirement endpoint has no native observation occurrence in this domain.",
     "reproductive_unit_id_not_observed": "An inventoried typed reproductive/developmental subject or D5 transition has no native observation occurrence; assignment, litter, and device clusters are not unit IDs.",
+    "plant_requirement_time_not_gate_selected": "A plant occurrence is absent from native requirement_time_accounting or is not gate-selected; declarations, process definitions, ancestors, comparators, and other scopes cannot satisfy selected coverage.",
+    "plant_occurrence_not_assessed": "A requested plant occurrence is not_assessed; missing evidence is not measured coverage or observed zero.",
+    "plant_occurrence_not_measured": "A requested plant occurrence is synthetic, inferred, unresolved, bounded, QC-failing, unselected, or otherwise not direct measured evidence eligible in native requirement_time_accounting; its detection state remains distinct.",
+    "plant_qc_only_not_measurement": "A requested plant QC record is not an observation assessment and cannot supply measured coverage; QC-only, failed, sibling, ancestor, or protocol QC never substitutes for measurement.",
+    "plant_unit_id_not_observed": "An inventoried typed plant subject has no native observation occurrence in this domain; transitions and process definitions are not measured unit events.",
+    "plant_donor_id_not_observed": "An inventoried donor has no native observation occurrence in this domain; founder, lineage, explant, or culture IDs cannot substitute for a donor.",
+    "plant_founder_id_not_observed": "An inventoried founding line has no native observation occurrence in this domain; descendants or ancestors cannot substitute for the founder.",
+    "plant_culture_id_not_observed": "An inventoried culture has no native observation occurrence in this domain; an explant or vessel is not a culture measurement.",
+    "plant_assignment_cluster_id_not_observed": "An inventoried assignment cluster has no native observation occurrence in this domain; cluster membership alone is not measured coverage.",
+    "plant_lineage_id_not_observed": "An inventoried progeny line has no native observation occurrence in this domain; founders, siblings, ancestors, and lineage links cannot substitute for the line.",
+    "plant_generation_id_not_observed": "An inventoried sexual or apomictic generation index has no native observation occurrence in this domain; clonal cycles and source labels cannot substitute for it.",
+    "plant_clonal_cycle_id_not_observed": "An inventoried clonal-cycle index has no native observation occurrence in this domain; sexual generations and apomictic cycles cannot substitute for it.",
+    "plant_explant_id_not_observed": "An inventoried explant has no native observation occurrence in this domain; a culture is not an explant measurement.",
+    "plant_propagule_id_not_observed": "An inventoried ramet/propagule has no native observation occurrence in this domain; another cycle or founding line cannot substitute for it.",
+    "plant_cross_id_not_observed": "An inventoried cross has no native observation occurrence in this domain; seed lots and other crosses cannot substitute for it.",
+    "plant_seed_id_not_observed": "An inventoried seed lot has no native observation occurrence in this domain; a cross or progeny line cannot substitute for the seed lot.",
+    "plant_endpoint_id_not_observed": "An inventoried plant requirement endpoint has no native observation occurrence in this domain.",
 }
 
 
@@ -3735,8 +4273,19 @@ def _native_identifier_blocks(items: Sequence[Mapping[str, Any]]) -> list[tuple[
     return sorted(blocks.values(), key=lambda block: (STATUS_PRECEDENCE[block[0]], block[1]))
 
 
-def _coverage_for_requirement(claim: Mapping[str, Any], requirement: Mapping[str, Any], requirement_id: str, sources: list[dict[str, Any]], immune_work: dict[str, int], reproductive_work: dict[str, int]) -> tuple[dict[str, Any], dict[str, Any] | None]:
+def _coverage_for_requirement(
+    claim: Mapping[str, Any],
+    requirement: Mapping[str, Any],
+    requirement_id: str,
+    sources: list[dict[str, Any]],
+    immune_work: dict[str, int],
+    reproductive_work: dict[str, int],
+    plant_work: dict[str, int] | None = None,
+) -> tuple[dict[str, Any], dict[str, Any] | None]:
     has_reproductive_selectors = requirement["domain"] in REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL_DOMAINS.values()
+    has_plant_selectors = requirement["domain"] in PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_DOMAINS.values()
+    if plant_work is None:
+        plant_work = {"selector_occurrences": 0, "selector_gap_work": 0}
     if has_reproductive_selectors and MAX_REPRODUCTIVE_SELECTOR_OCCURRENCES < 1:
         raise ValueError(f"reproductive/developmental selector occurrence work exceeds {MAX_REPRODUCTIVE_SELECTOR_OCCURRENCES}")
     if has_reproductive_selectors and MAX_REPRODUCTIVE_SELECTOR_GAP_WORK < 1:
@@ -3755,13 +4304,17 @@ def _coverage_for_requirement(claim: Mapping[str, Any], requirement: Mapping[str
             "endpoint_ids", "outcome_ids", "unit_ids", "assay_ids", "organ_ids",
             "analyte_ids", "antigen_ids", "matrix_ids", "parent_ids", "mating_ids",
             "pregnancy_ids", "birth_cohort_ids", "conceptus_ids", "offspring_ids",
-            "generation_ids", "support_episode_ids",
+            "generation_ids", "support_episode_ids", "donor_ids", "founder_ids", "culture_ids",
+            "assignment_cluster_ids", "lineage_ids", "clonal_cycle_ids", "explant_ids", "propagule_ids",
+            "cross_ids", "seed_ids", "qc_ids",
         )
         if kind in requirement
     )
     scan_id_kinds = tuple(
         kind for kind in REPRODUCTIVE_SELECTOR_KINDS if requirement[kind]
-    ) if has_reproductive_selectors else id_kinds
+    ) if has_reproductive_selectors else tuple(
+        kind for kind in PLANT_SELECTOR_KINDS if requirement[kind]
+    ) if has_plant_selectors else id_kinds
     selected_kind_count = len(scan_id_kinds) if has_reproductive_selectors else 0
     if selected_kind_count:
         occurrences_per_kind = sum(domain["native_selector_occurrence_count"] for _, domain in candidates)
@@ -3774,6 +4327,24 @@ def _coverage_for_requirement(claim: Mapping[str, Any], requirement: Mapping[str
             raise ValueError(f"reproductive/developmental selector/gap work exceeds {MAX_REPRODUCTIVE_SELECTOR_GAP_WORK}")
         reproductive_work["selector_occurrences"] += occurrence_work
         reproductive_work["selector_gap_work"] += gap_work
+    if has_plant_selectors and scan_id_kinds:
+        selected_kind_count = len(scan_id_kinds)
+        occurrences_per_kind = sum(domain["native_selector_occurrence_count"] for _, domain in candidates)
+        status_work = sum(domain["native_selector_status_count"] for _, domain in candidates)
+        inventory_work = sum(
+            len(domain["identifier_inventory"][kind])
+            for _, domain in candidates
+            for kind in scan_id_kinds
+        )
+        requested_id_work = sum(len(requirement[kind]) for kind in scan_id_kinds)
+        occurrence_work = selected_kind_count * occurrences_per_kind
+        gap_work = selected_kind_count * (status_work + occurrences_per_kind + inventory_work) + requested_id_work
+        if plant_work["selector_occurrences"] + occurrence_work > MAX_PLANT_SELECTOR_OCCURRENCES:
+            raise ValueError(f"plant regeneration/generational selector occurrence work exceeds {MAX_PLANT_SELECTOR_OCCURRENCES}")
+        if plant_work["selector_gap_work"] + gap_work > MAX_PLANT_SELECTOR_GAP_WORK:
+            raise ValueError(f"plant regeneration/generational selector/gap work exceeds {MAX_PLANT_SELECTOR_GAP_WORK}")
+        plant_work["selector_occurrences"] += occurrence_work
+        plant_work["selector_gap_work"] += gap_work
     missing = {kind: [] for kind in id_kinds}
     for kind in scan_id_kinds:
         available = set().union(*(set(domain["identifier_inventory"][kind]) for _, domain in candidates)) if candidates else set()
@@ -3802,18 +4373,25 @@ def _coverage_for_requirement(claim: Mapping[str, Any], requirement: Mapping[str
             "analyte_ids", "antigen_ids", "matrix_ids", "cell_type_ids", "endpoint_ids",
             "outcome_ids", "organ_ids", "unit_ids", "assay_ids", "parent_ids", "mating_ids",
             "pregnancy_ids", "birth_cohort_ids", "conceptus_ids", "offspring_ids",
-            "generation_ids", "support_episode_ids",
+            "generation_ids", "support_episode_ids", "donor_ids", "founder_ids", "culture_ids",
+            "assignment_cluster_ids", "lineage_ids", "clonal_cycle_ids", "explant_ids", "propagule_ids",
+            "cross_ids", "seed_ids", "qc_ids",
         )
         if kind in requirement
     )
-    has_joint_selectors = (has_exposure_selectors or has_immune_selectors or has_reproductive_selectors) and any(
+    has_joint_selectors = (has_exposure_selectors or has_immune_selectors or has_reproductive_selectors or has_plant_selectors) and any(
         requirement[kind] for kind in joint_selector_kinds
     )
     joint_occurrence_gap_ids: list[str] = []
     if has_joint_selectors:
         occurrence_groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
+        plant_backfills = []
         for item in relevant_id_statuses:
-            occurrence_groups.setdefault((item["source_id"], item["json_pointer"]), []).append(item)
+            if has_plant_selectors and item.get("occurrence_origin") != "native_observation_assessment":
+                plant_backfills.append(item)
+                continue
+            occurrence_identity = item.get("native_observation_id") if has_plant_selectors else item["json_pointer"]
+            occurrence_groups.setdefault((item["source_id"], occurrence_identity), []).append(item)
         if has_immune_selectors:
             occurrence_work = len(occurrence_groups)
             gap_work = len(relevant_id_statuses) + occurrence_work * sum(
@@ -3833,16 +4411,16 @@ def _coverage_for_requirement(claim: Mapping[str, Any], requirement: Mapping[str
                 for kind in joint_selector_kinds
             ):
                 filtered_id_statuses.extend(entries)
-        relevant_id_statuses = filtered_id_statuses
         joint_missing = {
             kind: sorted(
                 set(requirement[kind]) - {
-                    item["id"] for item in relevant_id_statuses if item["id_kind"] == kind[:-1]
+                    item["id"] for item in filtered_id_statuses if item["id_kind"] == kind[:-1]
                 }
             )
             for kind in joint_selector_kinds
         }
         joint_occurrence_gap_ids = _id_gap_strings(requirement, joint_missing, joint_selector_kinds)
+        relevant_id_statuses = filtered_id_statuses + plant_backfills if has_plant_selectors else filtered_id_statuses
     if "region_ids" in requirement and any(
         source["schema_id"] == PIGMENTATION_EMPIRICAL_SCHEMA
         for source, _domain in candidates
@@ -3875,7 +4453,14 @@ def _coverage_for_requirement(claim: Mapping[str, Any], requirement: Mapping[str
     blocking_codes: list[str] = [block[1] for block in identifier_blocks + coverage_eligibility_blocks]
     blocking_reasons: list[str] = [block[2] for block in identifier_blocks + coverage_eligibility_blocks]
     if joint_occurrence_gap_ids:
-        if has_reproductive_selectors:
+        if has_plant_selectors:
+            blocking_codes.append("plant_regeneration_joint_occurrence_gap")
+            blocking_reasons.append(
+                "No native plant regeneration/generational observation-assessment occurrence satisfies the full requested lifecycle/scope/endpoint/assay/unit/QC "
+                "selector conjunction and represents every requested ID; registries, ancestors, founders, lines, cycles, generations, crosses, seeds, assays, "
+                "and QC cannot be stitched into measured coverage. Missing joint tuple members: " + ", ".join(joint_occurrence_gap_ids)
+            )
+        elif has_reproductive_selectors:
             blocking_codes.append("reproductive_joint_occurrence_gap")
             blocking_reasons.append(
                 "No native reproductive/developmental occurrence satisfies the full requested typed-subject/generation/endpoint/unit/assay "
@@ -3985,6 +4570,8 @@ def _coverage_for_requirement(claim: Mapping[str, Any], requirement: Mapping[str
                 blocking_reasons.append("One or more exact requested immune-pathology antigen/matrix/cell/endpoint/outcome/organ/unit/assay IDs are missing or unknown in this native domain; missing IDs are gaps, not zero or measured evidence.")
             elif requirement["domain"] in REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL_DOMAINS.values():
                 blocking_reasons.append("One or more exact requested reproductive/developmental typed-subject/generation/endpoint/unit/assay IDs are missing or unknown in this native domain; missing IDs are gaps, not zero or measured evidence.")
+            elif requirement["domain"] in PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_DOMAINS.values():
+                blocking_reasons.append("One or more exact requested plant lifecycle/scope/endpoint/assay/unit/QC IDs are missing or unknown in this native domain; missing IDs are gaps, not zero or measured evidence.")
             else:
                 blocking_reasons.append("One or more exact requested region/locus/axis IDs are missing or unknown; missing IDs are gaps, not zero.")
         elif joint_occurrence_gap_ids:
@@ -4022,6 +4609,14 @@ def _coverage_for_requirement(claim: Mapping[str, Any], requirement: Mapping[str
     eligibility_codes = {block[1] for block in coverage_eligibility_blocks}
     if status == "satisfied_measured_complete":
         coverage_status = "measured_complete"
+    elif (
+        has_plant_selectors and not gap_ids and relevant_id_statuses
+        and all(
+            item.get("occurrence_origin") == "native_registry_backfill" and item["status"] == "not_assessed"
+            for item in relevant_id_statuses
+        )
+    ):
+        coverage_status = "not_assessed"
     elif gap_ids or joint_occurrence_gap_ids:
         coverage_status = "missing"
     elif coverage_eligibility_blocks and eligibility_codes <= {
@@ -4051,6 +4646,21 @@ def _coverage_for_requirement(claim: Mapping[str, Any], requirement: Mapping[str
         "reproductive_support_episode_id_not_observed",
         "reproductive_endpoint_id_not_observed",
         "reproductive_unit_id_not_observed",
+        "plant_occurrence_not_assessed",
+        "plant_qc_only_not_measurement",
+        "plant_unit_id_not_observed",
+        "plant_donor_id_not_observed",
+        "plant_founder_id_not_observed",
+        "plant_culture_id_not_observed",
+        "plant_assignment_cluster_id_not_observed",
+        "plant_lineage_id_not_observed",
+        "plant_generation_id_not_observed",
+        "plant_clonal_cycle_id_not_observed",
+        "plant_explant_id_not_observed",
+        "plant_propagule_id_not_observed",
+        "plant_cross_id_not_observed",
+        "plant_seed_id_not_observed",
+        "plant_endpoint_id_not_observed",
     } and (
         not identifier_blocks
         or all(block[1] == "native_identifier_not_assessed" for block in identifier_blocks)
@@ -4092,6 +4702,7 @@ def _coverage_for_requirement(claim: Mapping[str, Any], requirement: Mapping[str
         *ORGANISMAL_EXPOSURE_EMPIRICAL_DOMAINS.values(),
         *IMMUNE_PATHOLOGY_EMPIRICAL_DOMAINS.values(),
         *REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL_DOMAINS.values(),
+        *PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_DOMAINS.values(),
     ):
         coverage["coverage_status"] = coverage_status
     if has_joint_selectors:
@@ -4118,9 +4729,11 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
     has_exposure = any(source["schema_id"] == ORGANISMAL_EXPOSURE_EMPIRICAL_SCHEMA for source in sources)
     has_immune = any(source["schema_id"] == IMMUNE_PATHOLOGY_EMPIRICAL_SCHEMA for source in sources)
     has_reproductive = any(source["schema_id"] == REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL_SCHEMA for source in sources)
+    has_plant = any(source["schema_id"] == PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_SCHEMA for source in sources)
     has_pigmentation_empirical = any(source["schema_id"] == PIGMENTATION_EMPIRICAL_SCHEMA for source in sources)
     immune_work = {"selector_occurrences": 0, "selector_gap_work": 0}
     reproductive_work = {"selector_occurrences": 0, "selector_gap_work": 0}
+    plant_work = {"selector_occurrences": 0, "selector_gap_work": 0}
     immune_candidate_scopes = sum(
         source["native_resource_usage"]["candidate_scopes"]["used"]
         for source in sources
@@ -4135,6 +4748,13 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
     )
     if reproductive_candidate_scopes > MAX_REPRODUCTIVE_CANDIDATE_SCOPES:
         raise ValueError(f"aggregate reproductive/developmental candidate scopes exceed {MAX_REPRODUCTIVE_CANDIDATE_SCOPES}")
+    plant_candidate_scopes = sum(
+        source["native_resource_usage"]["candidate_scopes"]["used"]
+        for source in sources
+        if source["schema_id"] == PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_SCHEMA
+    )
+    if plant_candidate_scopes > MAX_PLANT_CANDIDATE_SCOPES:
+        raise ValueError(f"aggregate plant regeneration/generational candidate scopes exceed {MAX_PLANT_CANDIDATE_SCOPES}")
     active_nonclaims = dict(NONCLAIMS)
     if has_organismal:
         active_nonclaims.update(ORGANISMAL_NONCLAIMS)
@@ -4144,6 +4764,8 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
         active_nonclaims.update(IMMUNE_PATHOLOGY_EMPIRICAL_NONCLAIMS)
     if has_reproductive:
         active_nonclaims.update(REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL_NONCLAIMS)
+    if has_plant:
+        active_nonclaims.update(PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_NONCLAIMS)
     if has_pigmentation_empirical:
         active_nonclaims.update(PIGMENTATION_EMPIRICAL_NONCLAIMS)
     limitations = list(LIMITATIONS)
@@ -4155,6 +4777,8 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
         limitations.extend(IMMUNE_PATHOLOGY_EMPIRICAL_LIMITATIONS)
     if has_reproductive:
         limitations.extend(REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL_LIMITATIONS)
+    if has_plant:
+        limitations.extend(PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_LIMITATIONS)
     if has_pigmentation_empirical:
         limitations.extend(PIGMENTATION_EMPIRICAL_LIMITATIONS)
     compatibilities = [
@@ -4175,7 +4799,7 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
         involved_sources: set[str] = set()
         for requirement_index, requirement in enumerate(claim["requirements"], start=1):
             requirement_id = f"requirement_{requirement_index:04d}"
-            coverage, conflict = _coverage_for_requirement(claim, requirement, requirement_id, sources, immune_work, reproductive_work)
+            coverage, conflict = _coverage_for_requirement(claim, requirement, requirement_id, sources, immune_work, reproductive_work, plant_work)
             claim_coverage.append(coverage)
             if conflict is not None:
                 claim_conflicts.append(conflict)
@@ -4297,6 +4921,24 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
             "reproductive_selector_gap_work": {
                 "used": reproductive_work["selector_gap_work"],
                 "limit": MAX_REPRODUCTIVE_SELECTOR_GAP_WORK,
+                "charged_before_occurrence_filtering": True,
+            },
+        })
+    if has_plant:
+        resource_usage.update({
+            "plant_candidate_scopes": {
+                "used": plant_candidate_scopes,
+                "limit": MAX_PLANT_CANDIDATE_SCOPES,
+                "native_usage_mirrored_per_source": True,
+            },
+            "plant_selector_occurrences": {
+                "used": plant_work["selector_occurrences"],
+                "limit": MAX_PLANT_SELECTOR_OCCURRENCES,
+                "charged_before_occurrence_filtering": True,
+            },
+            "plant_selector_gap_work": {
+                "used": plant_work["selector_gap_work"],
+                "limit": MAX_PLANT_SELECTOR_GAP_WORK,
                 "charged_before_occurrence_filtering": True,
             },
         })
@@ -4434,6 +5076,12 @@ def encode_safety_evidence_ledger(report: Mapping[str, Any]) -> bytes:
         isinstance(source, Mapping) and source.get("schema_id") == REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL_SCHEMA
         for source in sources
     )
+    has_plant = isinstance(sources, Sequence) and any(
+        isinstance(source, Mapping) and source.get("schema_id") == PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_SCHEMA
+        for source in sources
+    )
+    if has_plant:
+        return _encode_exposure_aware(report, _canonical_plant_number)
     if has_reproductive:
         return _encode_exposure_aware(report, _canonical_reproductive_number)
     if has_immune:

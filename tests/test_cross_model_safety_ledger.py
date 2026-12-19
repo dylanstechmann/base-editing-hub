@@ -18,6 +18,7 @@ from baseevidence import immune_pathology_empirical as immune_module
 from baseevidence import organismal_exposure_empirical as exposure_module
 from baseevidence import organismal_function_empirical as organismal_module
 from baseevidence import pigmentation_empirical as pigmentation_empirical_module
+from baseevidence import plant_regeneration_generational_empirical as plant_module
 from baseevidence import reproductive_developmental_empirical as reproductive_module
 from baseevidence.chromatin_multiomic_empirical import EMPIRICAL_DOMAINS as CHROMATIN_DOMAINS
 from baseevidence.chromatin_multiomic_empirical import (
@@ -57,6 +58,11 @@ from baseevidence.pigmentation_empirical import EMPIRICAL_DOMAINS as PIGMENTATIO
 from baseevidence.pigmentation_empirical import (
     assess_pigmentation_evidence_input,
     encode_pigmentation_evidence,
+)
+from baseevidence.plant_regeneration_generational_empirical import EMPIRICAL_DOMAINS as PLANT_DOMAINS
+from baseevidence.plant_regeneration_generational_empirical import (
+    assess_plant_regeneration_generational_empirical_input,
+    encode_plant_regeneration_generational_empirical,
 )
 from baseevidence.reproductive_developmental_empirical import EMPIRICAL_DOMAINS as REPRODUCTIVE_DOMAINS
 from baseevidence.reproductive_developmental_empirical import (
@@ -6234,6 +6240,1073 @@ class ReproductiveDevelopmentalLedgerChecks(unittest.TestCase):
             with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                 main(["compose-safety-evidence-ledger", "--request", str(request), "--out", str(output)])
             self.assertFalse(output.exists())
+
+
+class PlantRegenerationGenerationalLedgerChecks(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.plant_helpers = runpy.run_path(str(TEST_DIR / "test_plant_regeneration_generational_empirical.py"))
+        complete_input = cls.plant_helpers["measured_document"]()
+        complete_input["scope_id"] = SCOPE
+        cls.complete_document = assess_plant_regeneration_generational_empirical_input(complete_input)
+        cls.complete_raw = encode_plant_regeneration_generational_empirical(cls.complete_document)
+        apomictic_input = cls.plant_helpers["autonomous_apomictic_document"]()
+        apomictic_input["scope_id"] = SCOPE
+        cls.apomictic_document = assess_plant_regeneration_generational_empirical_input(apomictic_input)
+        cls.apomictic_raw = encode_plant_regeneration_generational_empirical(cls.apomictic_document)
+        cls.small_input = cls.plant_helpers["measured_document"]({"D2"})
+        cls.small_input["scope_id"] = SCOPE
+        cls.small_document = assess_plant_regeneration_generational_empirical_input(cls.small_input)
+        cls.small_raw = encode_plant_regeneration_generational_empirical(cls.small_document)
+        cls.raw_by_domain = {plant_module.D2: cls.small_raw}
+        cls.documents_by_domain = {plant_module.D2: cls.small_document}
+        cls.synthetic_input = plant_module.load_plant_regeneration_generational_empirical_input(
+            REPO_ROOT / "examples" / "plant_regeneration_generational_empirical_demo.json"
+        )
+        cls.synthetic_raw = (EXAMPLE_DIR / "plant_regeneration_generational_empirical.json").read_bytes()
+        pigmentation_helpers = runpy.run_path(str(TEST_DIR / "test_pigmentation_empirical.py"))
+        cls.mixed_legacy_raw = encode_pigmentation_evidence(
+            assess_pigmentation_evidence_input({**pigmentation_helpers["measured_document"](), "scope_id": SCOPE})
+        )
+
+    @classmethod
+    def raw_for_domain(cls, domain):
+        if domain not in cls.raw_by_domain:
+            code = next(code for code, value in plant_module.DOMAIN_CODES.items() if value == domain)
+            document = cls.plant_helpers["measured_document"]({code})
+            document["scope_id"] = SCOPE
+            report = assess_plant_regeneration_generational_empirical_input(document)
+            cls.documents_by_domain[domain] = report
+            cls.raw_by_domain[domain] = encode_plant_regeneration_generational_empirical(report)
+        return cls.raw_by_domain[domain]
+
+    def write_request(self, directory, report_specs, claims, *, ledger_id="test-plant-ledger"):
+        root = Path(directory)
+        reports = []
+        for source_id, raw, scope in report_specs:
+            filename = f"{source_id}.json"
+            (root / filename).write_bytes(raw)
+            reports.append({
+                "source_id": source_id,
+                "path": filename,
+                "bytes": len(raw),
+                "sha256": hashlib.sha256(raw).hexdigest(),
+                "scope_id": scope,
+            })
+        path = root / "request.json"
+        path.write_bytes(encoded({
+            "schema_id": INPUT_SCHEMA_ID,
+            "ledger_id": ledger_id,
+            "reports": reports,
+            "claims": claims,
+        }))
+        return path
+
+    def occurrence_requirement(self, native_report, assessment):
+        selected = {
+            "domain": assessment["domain"],
+            "assignment_cluster_ids": [assessment["assignment_cluster_id"]],
+            "generation_ids": [str(
+                assessment["sexual_generation_index"]
+                if assessment["reproductive_mode"] == "sexual"
+                else assessment["apomictic_cycle_index"]
+            )],
+            "clonal_cycle_ids": [str(assessment["clonal_cycle_index"])],
+            "endpoint_ids": [assessment["requirement_id"]],
+            "assay_ids": [assessment["assay_id"]],
+            "qc_ids": [
+                item["qc_id"] for item in native_report["qc_assessments"]
+                if item["assay_id"] == assessment["assay_id"]
+            ],
+        }
+        selector = {
+            "donor": "donor_ids", "founding_line": "founder_ids", "culture": "culture_ids",
+            "progeny_line": "lineage_ids", "explant": "explant_ids", "ramet": "propagule_ids",
+            "cross": "cross_ids", "seed_lot": "seed_ids",
+        }.get(assessment["subject_kind"])
+        if selector is not None:
+            selected[selector] = [assessment["subject_id"]]
+        if assessment["subject_kind"] != "transition":
+            selected["unit_ids"] = [assessment["subject_id"]]
+        return selected
+
+    def eligible_assessment(self, native_report, domain, **constraints):
+        for assessment in native_report["observation_assessments"]:
+            if assessment["domain"] != domain or assessment["empirical_status"] != "eligible_direct_measured":
+                continue
+            if all(assessment[key] == value for key, value in constraints.items()):
+                return assessment
+        raise AssertionError(f"no eligible assessment for {domain} {constraints}")
+
+    def exact_requirements(self, native_report):
+        return [
+            self.occurrence_requirement(native_report, self.eligible_assessment(native_report, domain))
+            for domain in PLANT_DOMAINS
+        ]
+
+    def test_plant_all_seven_positive_scopes_private_once_and_native_snapshots(self):
+        requirements = self.exact_requirements(self.complete_document)
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("plant-complete", self.complete_raw, SCOPE)],
+                [research(requirements), biological([{"domain": domain} for domain in PLANT_DOMAINS])],
+            )
+            with (
+                mock.patch.object(
+                    ledger_module,
+                    "_validate_plant_regeneration_generational_empirical_report",
+                    wraps=ledger_module._validate_plant_regeneration_generational_empirical_report,
+                ) as private_validator,
+                mock.patch(
+                    "baseevidence.plant_regeneration_generational_empirical._build_report",
+                    wraps=plant_module._build_report,
+                ) as private_builder,
+                mock.patch("baseevidence.plant_regeneration_generational_empirical.assess_plant_regeneration_generational_empirical_input") as assessor,
+                mock.patch("baseevidence.clonal_dynamics.simulate_clonal_dynamics_input") as simulator,
+                mock.patch("baseevidence.epigenetic_calibration.calibrate_epigenetic_dynamics_input") as calibrator,
+            ):
+                report = compose_safety_evidence_ledger(request)
+            private_validator.assert_called_once()
+            private_builder.assert_called_once()
+            for function in (assessor, simulator, calibrator):
+                function.assert_not_called()
+            source = report["sources"][0]
+            self.assertEqual(source["schema_id"], plant_module.SCHEMA_ID)
+            self.assertEqual(source["analysis_kind"], plant_module.ANALYSIS_KIND)
+            self.assertEqual(source["parameterization_status"], "measured_complete_for_research_evidence")
+            self.assertFalse(source["scope_authenticated"])
+            self.assertEqual(source["native_scope"], self.complete_document["scope"])
+            self.assertEqual(source["native_research_scope"], self.complete_document["research_scope"])
+            self.assertEqual(source["native_intervention"], self.complete_document["intervention"])
+            self.assertEqual(source["native_resource_usage"], self.complete_document["resource_usage"])
+            self.assertEqual(source["native_research_completeness"], self.complete_document["research_completeness"])
+            self.assertEqual(source["native_input_summary"], self.complete_document["input_summary"])
+            self.assertEqual(source["native_nonclaims"], self.complete_document["nonclaims"])
+            self.assertEqual(source["native_inference_boundaries"], self.complete_document["inference_boundaries"])
+            self.assertEqual(source["native_transition_accounting"], self.complete_document["native_transition_accounting"])
+            for adapted, native in (
+                ("native_arms", "arms"), ("native_assignment_clusters", "assignment_clusters"),
+                ("native_process_batches", "process_batches"), ("native_transitions", "transitions"),
+                ("native_lineage_links", "lineage_links"), ("native_requirements", "requirements"),
+                ("native_assays", "assays"), ("native_qc_records", "qc_records"),
+                ("native_observations", "observations"), ("native_observation_assessments", "observation_assessments"),
+                ("native_qc_assessments", "qc_assessments"),
+            ):
+                self.assertEqual(source[adapted], self.complete_document[native], adapted)
+            self.assertEqual(set(source["native_biological_registries"]), set(plant_module.BIOLOGICAL_REGISTRIES))
+            for registry in plant_module.BIOLOGICAL_REGISTRIES:
+                self.assertEqual(source["native_biological_registries"][registry], self.complete_document[registry])
+            self.assertTrue(all(value is False for value in source["native_readiness"].values()))
+            self.assertEqual(set(source["native_identifier_inventory"]), set(ledger_module.PLANT_SELECTOR_KINDS))
+            domains = {item["domain"]: item for item in source["native_domains"]}
+            self.assertEqual(set(domains), set(PLANT_DOMAINS))
+            assay_domains = {item["assay_id"]: item["domain"] for item in self.complete_document["assays"]}
+            for domain in PLANT_DOMAINS:
+                record = domains[domain]
+                self.assertEqual(set(record["identifier_inventory"]), {"region_ids", "locus_ids", "axis_ids", *ledger_module.PLANT_SELECTOR_KINDS})
+                snapshot = record["native_evidence_snapshot"]
+                self.assertEqual(snapshot["summary"], self.complete_document["domain_summaries"][domain])
+                self.assertEqual(snapshot["native_evidence_ledger"], self.complete_document["evidence_ledger"][plant_module.DOMAIN_LEDGER_KEYS[domain]])
+                self.assertEqual(snapshot["native_requirements"], [item for item in self.complete_document["requirements"] if item["domain"] == domain])
+                self.assertEqual(snapshot["native_observations"], [item for item in self.complete_document["observations"] if item["domain"] == domain])
+                self.assertEqual(snapshot["native_observation_assessments"], [item for item in self.complete_document["observation_assessments"] if item["domain"] == domain])
+                self.assertEqual(snapshot["native_qc_assessments"], [item for item in self.complete_document["qc_assessments"] if assay_domains[item["assay_id"]] == domain])
+            research_coverage = [item for item in report["coverage"] if item["claim_id"] == "research-claim"]
+            self.assertEqual(len(research_coverage), 7)
+            self.assertTrue(all(item["status"] == "satisfied_measured_complete" for item in research_coverage))
+            self.assertTrue(all(item["joint_occurrence_gap_ids"] == [] for item in research_coverage))
+            claims = {item["claim_kind"]: item for item in report["claims"]}
+            self.assertEqual(claims["research_evidence_completeness"]["status"], "eligible_for_scoped_human_review")
+            self.assertEqual(claims["biological_or_clinical"]["status"], "blocked_biological_or_clinical_nonclaim")
+            self.assertFalse(claims["biological_or_clinical"]["claim_supported"])
+            self.assertFalse(report["composition"]["public_assessment_entrypoints_invoked"])
+            self.assertFalse(report["composition"]["simulation_models_rerun"])
+            self.assertFalse(report["composition"]["calibration_rerun"])
+            self.assertTrue(report["composition"]["empirical_assessments_recomputed_for_native_validation"])
+            self.assertTrue(set(plant_module.NONCLAIMS) <= set(report["readiness"]["nonclaim_codes"]))
+
+    def test_plant_autonomous_apomictic_and_resolved_polyploid_positive_scopes(self):
+        assessment = next(
+            item for item in self.apomictic_document["observation_assessments"]
+            if item["domain"] == plant_module.D5 and item["empirical_status"] == "eligible_direct_measured"
+            and item["subject_kind"] == "progeny_line" and item["reproductive_mode"] == "apomictic"
+            and item["apomictic_cycle_index"] >= 1
+        )
+        requirement = self.occurrence_requirement(self.apomictic_document, assessment)
+        self.assertGreaterEqual(assessment["apomictic_cycle_index"], 1)
+        self.assertEqual(assessment["sexual_generation_index"], 0)
+        self.assertFalse(self.apomictic_document["crosses"])
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(directory, [("plant-apomictic", self.apomictic_raw, SCOPE)], [research([requirement])])
+            report = compose_safety_evidence_ledger(request)
+            coverage = report["coverage"][0]
+            self.assertEqual(coverage["status"], "satisfied_measured_complete")
+            self.assertTrue(any(item["id_kind"] == "lineage_id" for item in coverage["native_identifier_statuses"]))
+            retained = next(item for item in coverage["native_identifier_statuses"] if item["id_kind"] == "unit_id")
+            context = retained["native_occurrence_context"]
+            self.assertEqual(context["scope"]["reproductive_mode"], "apomictic")
+            self.assertGreaterEqual(context["scope"]["apomictic_cycle_index"], 1)
+            self.assertEqual(context["scope"]["sexual_generation_index"], 0)
+            self.assertEqual(report["claims"][0]["status"], "eligible_for_scoped_human_review")
+        polyploid = self.eligible_assessment(self.complete_document, plant_module.D3, subject_kind="t0_plant")
+        self.assertEqual(polyploid["homeolog_resolution_state"] if "homeolog_resolution_state" in polyploid else "resolved", "resolved")
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("plant-polyploid", self.complete_raw, SCOPE)],
+                [research([self.occurrence_requirement(self.complete_document, polyploid)])],
+            )
+            coverage = compose_safety_evidence_ledger(request)["coverage"][0]
+            self.assertEqual(coverage["status"], "satisfied_measured_complete")
+            context = next(item for item in coverage["native_identifier_statuses"] if item["id_kind"] == "unit_id")["native_occurrence_context"]
+            self.assertEqual(context["native_subject"]["homeolog_resolution_state"], "resolved")
+            self.assertEqual(context["native_subject"]["haplotype_resolution_state"], "resolved")
+            self.assertEqual(context["native_subject"]["allele_dosage_state"], "homozygous")
+            self.assertEqual(context["native_requirement"]["resolution_scope"], "whole_line_resolved")
+
+    def test_plant_every_selector_positive_unknown_duplicate_cap_and_wrong_domain(self):
+        positive_domains = {
+            "donor_ids": plant_module.D3, "founder_ids": plant_module.D5, "culture_ids": plant_module.D1,
+            "assignment_cluster_ids": plant_module.D2, "lineage_ids": plant_module.D5,
+            "generation_ids": plant_module.D5, "clonal_cycle_ids": plant_module.D6,
+            "explant_ids": plant_module.D1, "propagule_ids": plant_module.D6, "cross_ids": plant_module.D5,
+            "seed_ids": plant_module.D5, "endpoint_ids": plant_module.D2, "assay_ids": plant_module.D2,
+            "unit_ids": plant_module.D2, "qc_ids": plant_module.D2,
+        }
+        for kind, domain in positive_domains.items():
+            with self.subTest(positive=kind):
+                native_report = self.documents_by_domain.get(domain)
+                if native_report is None:
+                    raw = self.raw_for_domain(domain)
+                    native_report = self.documents_by_domain[domain]
+                else:
+                    raw = self.raw_for_domain(domain)
+                assessment = self.eligible_assessment(native_report, domain)
+                exact = self.occurrence_requirement(native_report, assessment)
+                if not exact.get(kind):
+                    candidates = [
+                        item for item in native_report["observation_assessments"]
+                        if item["empirical_status"] == "eligible_direct_measured"
+                        and self.occurrence_requirement(native_report, item).get(kind)
+                    ]
+                    self.assertTrue(candidates, kind)
+                    assessment = candidates[0]
+                    exact = self.occurrence_requirement(native_report, assessment)
+                with tempfile.TemporaryDirectory() as directory:
+                    request = self.write_request(directory, [("plant-selector", raw, SCOPE)], [research([{"domain": domain, kind: exact[kind][:1]}])])
+                    coverage = compose_safety_evidence_ledger(request)["coverage"][0]
+                    self.assertEqual(coverage[f"missing_{kind}"], [])
+                    self.assertEqual(coverage["gap_ids"], [])
+                    self.assertTrue(any(
+                        item["id_kind"] == kind[:-1] and item["id"] == exact[kind][0]
+                        and item.get("occurrence_origin") == "native_observation_assessment"
+                        for item in coverage["native_identifier_statuses"]
+                    ), kind)
+        for kind in ledger_module.PLANT_SELECTOR_KINDS:
+            with self.subTest(unknown=kind), tempfile.TemporaryDirectory() as directory:
+                request = self.write_request(
+                    directory,
+                    [("plant-unknown", self.small_raw, SCOPE)],
+                    [research([{"domain": plant_module.D2, kind: [f"unknown-{kind}"]}])],
+                )
+                coverage = compose_safety_evidence_ledger(request)["coverage"][0]
+                self.assertEqual(coverage[f"missing_{kind}"], [f"unknown-{kind}"])
+                self.assertIn("requested_identifier_gap", coverage["blocking_codes"])
+            if kind not in {"endpoint_ids", "assay_ids", "unit_ids"}:
+                with self.subTest(wrong_domain=kind), tempfile.TemporaryDirectory() as directory:
+                    request = self.write_request(
+                        directory,
+                        [("plant-wrong-domain", self.small_raw, SCOPE)],
+                        [research([{"domain": PIGMENTATION_EMPIRICAL_DOMAINS[0], kind: ["invalid"]}])],
+                    )
+                    with self.assertRaises(ValueError):
+                        compose_safety_evidence_ledger(request)
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(directory, [("plant-guard", self.small_raw, SCOPE)], [research([{"domain": plant_module.D2, "region_ids": ["invalid"]}])])
+            with self.assertRaisesRegex(ValueError, "fifteen typed"):
+                compose_safety_evidence_ledger(request)
+            request = self.write_request(directory, [("plant-duplicate", self.small_raw, SCOPE)], [research([{"domain": plant_module.D2, "qc_ids": ["duplicate", "duplicate"]}])])
+            with self.assertRaisesRegex(ValueError, "exact unique IDs"):
+                compose_safety_evidence_ledger(request)
+            request = self.write_request(directory, [("plant-cap", self.small_raw, SCOPE)], [research([{"domain": plant_module.D2, "qc_ids": ["one", "two"]}])])
+            with mock.patch.object(ledger_module, "MAX_IDS_PER_KIND", 1), self.assertRaisesRegex(ValueError, "exceeds 1 entries"):
+                compose_safety_evidence_ledger(request)
+
+    def _minimal_occurrence_source(self):
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("plant-synthetic", self.synthetic_raw, self.synthetic_input["scope_id"])],
+                [research([{"domain": plant_module.D1}], scope=self.synthetic_input["scope_id"])],
+            )
+            source = copy.deepcopy(compose_safety_evidence_ledger(request)["sources"][0])
+        source["scope_id"] = SCOPE
+        domain = next(item for item in source["native_domains"] if item["domain"] == plant_module.D1)
+        domain.update(
+            evidence_status="measured_complete_for_research_evidence",
+            native_statuses=["measured_complete_for_research_evidence"],
+            native_selector_occurrence_count=2,
+            native_selector_status_count=4,
+        )
+        domain["native_gate"]["gate_passed"] = True
+        domain["native_gate"]["evidence_status"] = "measured_complete_for_research_evidence"
+        source["native_domains"] = [domain]
+        for donor, founder, observation in (("D1", "F1", "O1"), ("D2", "F2", "O2")):
+            domain["native_identifier_statuses"].extend([
+                {
+                    "id_kind": "donor_id", "id": donor, "status": "measured_declared",
+                    "record_kind": "measured", "json_pointer": f"/observation_assessments/{observation}",
+                    "occurrence_origin": "native_observation_assessment", "native_observation_id": observation,
+                    "native_empirical_status": "measured_declared", "coverage_eligible": True,
+                    "coverage_status": "measured_complete", "coverage_ineligibility_codes": [],
+                },
+                {
+                    "id_kind": "founder_id", "id": founder, "status": "measured_declared",
+                    "record_kind": "measured", "json_pointer": f"/observation_assessments/{observation}",
+                    "occurrence_origin": "native_observation_assessment", "native_observation_id": observation,
+                    "native_empirical_status": "measured_declared", "coverage_eligible": True,
+                    "coverage_status": "measured_complete", "coverage_ineligibility_codes": [],
+                },
+            ])
+        domain["identifier_inventory"]["donor_ids"] = ["D1", "D2"]
+        domain["identifier_inventory"]["founder_ids"] = ["F1", "F2"]
+        return source
+
+    def test_plant_anti_distributed_conjunction_union_dedupe_and_reorder(self):
+        source = self._minimal_occurrence_source()
+
+        def requirement(donors, founders):
+            return {
+                "domain": plant_module.D1, "scope_id": SCOPE, "region_ids": [], "locus_ids": [], "axis_ids": [],
+                **{kind: [] for kind in ledger_module.PLANT_SELECTOR_KINDS},
+                "donor_ids": donors, "founder_ids": founders,
+            }
+
+        for donors, founders, expected in (
+            (["D1"], ["F1"], "satisfied_measured_complete"),
+            (["D2"], ["F2"], "satisfied_measured_complete"),
+            (["D1", "D2"], ["F1", "F2"], "satisfied_measured_complete"),
+            (["D1"], ["F2"], "blocked_missing"),
+            (["D2"], ["F1"], "blocked_missing"),
+        ):
+            with self.subTest(donors=donors, founders=founders):
+                selected = requirement(donors, founders)
+                work = {"selector_occurrences": 0, "selector_gap_work": 0}
+                coverage, _ = ledger_module._coverage_for_requirement(
+                    research([selected]), selected, "requirement_0001", [source],
+                    {"selector_occurrences": 0, "selector_gap_work": 0},
+                    {"selector_occurrences": 0, "selector_gap_work": 0}, work,
+                )
+                self.assertEqual(coverage["status"], expected)
+                if expected == "blocked_missing":
+                    self.assertIn("plant_regeneration_joint_occurrence_gap", coverage["blocking_codes"])
+                    self.assertEqual(coverage["joint_occurrence_gap_ids"], ["donor_id:" + donors[0], "founder_id:" + founders[0]])
+                else:
+                    self.assertEqual(coverage["joint_occurrence_gap_ids"], [])
+        selected = requirement(["D1", "D2"], ["F1", "F2"])
+        first, _ = ledger_module._coverage_for_requirement(
+            research([selected]), selected, "requirement_0001", [source],
+            {"selector_occurrences": 0, "selector_gap_work": 0}, {"selector_occurrences": 0, "selector_gap_work": 0},
+        )
+        reordered = copy.deepcopy(source)
+        reordered["native_domains"][0]["native_identifier_statuses"].reverse()
+        second, _ = ledger_module._coverage_for_requirement(
+            research([selected]), selected, "requirement_0001", [reordered],
+            {"selector_occurrences": 0, "selector_gap_work": 0}, {"selector_occurrences": 0, "selector_gap_work": 0},
+        )
+        self.assertEqual(first, second)
+        self.assertEqual(len({item["native_observation_id"] for item in first["native_identifier_statuses"]}), 2)
+
+    def test_plant_shared_ids_no_ancestor_or_process_substitution_and_scope_bindings(self):
+        native_report = self.complete_document
+        first = self.eligible_assessment(native_report, plant_module.D5, subject_kind="founding_line", sexual_generation_index=0)
+        second = self.eligible_assessment(native_report, plant_module.D5, subject_kind="progeny_line", sexual_generation_index=1)
+        first_exact = self.occurrence_requirement(native_report, first)
+        second_exact = self.occurrence_requirement(native_report, second)
+        mismatched = {
+            "domain": plant_module.D5,
+            "founder_ids": first_exact["founder_ids"], "lineage_ids": second_exact["lineage_ids"],
+            "generation_ids": first_exact["generation_ids"], "endpoint_ids": first_exact["endpoint_ids"],
+            "assay_ids": first_exact["assay_ids"], "unit_ids": first_exact["unit_ids"],
+        }
+        transition = next(item for item in native_report["observation_assessments"] if item["subject_kind"] == "transition")
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(directory, [("plant-no-stitch", self.complete_raw, SCOPE)], [research([mismatched])])
+            coverage = compose_safety_evidence_ledger(request)["coverage"][0]
+            self.assertEqual(coverage["status"], "blocked_missing")
+            self.assertIn("plant_regeneration_joint_occurrence_gap", coverage["blocking_codes"])
+            request = self.write_request(
+                directory,
+                [("plant-transition", self.complete_raw, SCOPE)],
+                [research([{"domain": transition["domain"], "unit_ids": [transition["subject_id"]]}])],
+            )
+            coverage = compose_safety_evidence_ledger(request)["coverage"][0]
+            self.assertEqual(coverage["missing_unit_ids"], [transition["subject_id"]])
+            self.assertEqual(coverage["status"], "blocked_missing")
+        treated = self.eligible_assessment(native_report, plant_module.D3, arm_id="TEST-arm-treated", subject_kind="t0_plant")
+        exact = self.occurrence_requirement(native_report, treated)
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(directory, [("plant-context", self.complete_raw, SCOPE)], [research([exact])])
+            coverage = compose_safety_evidence_ledger(request)["coverage"][0]
+            retained = next(item for item in coverage["native_identifier_statuses"] if item["id_kind"] == "unit_id")
+            context = retained["native_occurrence_context"]
+            self.assertEqual(context["scope"]["arm_id"], "TEST-arm-treated")
+            self.assertEqual(context["native_subject"]["homeolog_resolution_state"], "resolved")
+            self.assertEqual(context["native_subject"]["haplotype_resolution_state"], "resolved")
+            self.assertIn("allele_dosage_state", context["native_subject"])
+            self.assertEqual(context["native_requirement"]["resolution_scope"], "whole_line_resolved")
+            self.assertEqual(context["delivery_route"], "in_planta")
+            self.assertTrue(context["native_intervention"]["editor_used"])
+            self.assertFalse(context["native_intervention"]["vector_used"])
+            self.assertGreater(len(context["native_qc_assessments"]), 1)
+
+    def test_plant_sector_and_editor_vector_persistence_context_bindings(self):
+        sector_input = self.plant_helpers["measured_document"]({"D3"}, ("direct_organogenesis",))
+        sector_input["scope_id"] = SCOPE
+        sectors = []
+        for line in ("A", "B"):
+            event = next(item for item in sector_input["regeneration_events"] if item["regeneration_event_id"] == f"TEST-event-treated-{line}-direct_organogenesis")
+            t0 = next(item for item in sector_input["t0_plants"] if item["t0_plant_id"] == f"TEST-t0-treated-{line}-direct_organogenesis")
+            sector_id = f"TEST-sector-unresolved-{line}"
+            sector = {
+                "mosaic_sector_id": sector_id,
+                **{field: t0[field] for field in plant_module.COMMON_SUBJECT_FIELDS},
+                "sector_kind": "TEST-ONLY sector-specific unresolved measurement",
+                "mosaicism_state": "mosaic", "chimerism_state": "chimeric", "allele_dosage_state": "mixed",
+                "homeolog_resolution_state": "unresolved", "haplotype_resolution_state": "mixed",
+                "mosaic_resolution_state": "unresolved", "outcome_status": "off_type",
+            }
+            sector_input["mosaic_sectors"].append(sector)
+            sectors.append(sector)
+            sector_input["lineage_links"].append({
+                "link_id": f"TEST-sector-unresolved-link-{line}", "link_kind": "regeneration_sector",
+                "from_id": event["regeneration_event_id"], "to_id": sector_id,
+                "provenance": self.plant_helpers["provenance"](),
+                "description": "TEST-ONLY unresolved sector ancestry; no ancestor borrowing.",
+            })
+            template = next(
+                item for item in sector_input["transitions"]
+                if item["allocated_subject_ids"] == [event["regeneration_event_id"]] and item["from_stage"] == "regeneration_event"
+            )
+            transition = copy.deepcopy(template)
+            transition.update(
+                transition_id=f"TEST-sector-unresolved-transition-{line}",
+                allocated_native_unit="TEST-sector-allocation", advanced_child_ids=[sector_id],
+                parent_child_links=[{"parent_id": event["regeneration_event_id"], "child_ids": [sector_id]}],
+            )
+            sector_input["transitions"].append(transition)
+        requirement = next(
+            item for item in sector_input["requirements"]
+            if item["domain"] == plant_module.D3 and item["arm_id"] == "TEST-arm-treated" and item["role"] == "intended_edit"
+        )
+        requirement["subject_kind"] = "mosaic_sector"
+        requirement["resolution_scope"] = "sector_specific"
+        original = [item for item in sector_input["observations"] if item["requirement_id"] == requirement["requirement_id"]]
+        sector_input["observations"] = [item for item in sector_input["observations"] if item["requirement_id"] != requirement["requirement_id"]]
+        for index, sector in enumerate(sectors):
+            observation = copy.deepcopy(original[index])
+            observation.update(
+                observation_id=f"TEST-sector-unresolved-observation-{index}",
+                subject_id=sector["mosaic_sector_id"], subject_kind="mosaic_sector",
+            )
+            sector_input["observations"].append(observation)
+        sector_report = assess_plant_regeneration_generational_empirical_input(sector_input)
+        sector_assessment = next(item for item in sector_report["observation_assessments"] if item["subject_kind"] == "mosaic_sector")
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("plant-sector", encode_plant_regeneration_generational_empirical(sector_report), SCOPE)],
+                [research([self.occurrence_requirement(sector_report, sector_assessment)])],
+            )
+            coverage = compose_safety_evidence_ledger(request)["coverage"][0]
+            self.assertEqual(coverage["status"], "blocked_insufficient")
+            context = next(item for item in coverage["native_identifier_statuses"] if item["id_kind"] == "unit_id")["native_occurrence_context"]
+            self.assertEqual(context["native_subject"]["identifiers"]["mosaic_sector_id"], sector_assessment["subject_id"])
+            self.assertEqual(context["native_subject"]["allele_dosage_state"], "mixed")
+            self.assertEqual(context["native_subject"]["homeolog_resolution_state"], "unresolved")
+            self.assertEqual(context["native_subject"]["haplotype_resolution_state"], "mixed")
+            self.assertEqual(context["native_requirement"]["resolution_scope"], "sector_specific")
+
+        original_arms = copy.deepcopy(self.plant_helpers["ARMS"])
+        original_d3_arms = copy.deepcopy(self.plant_helpers["DOMAIN_ARMS"]["D3"])
+        try:
+            self.plant_helpers["ARMS"]["vector"] = "vector"
+            self.plant_helpers["DOMAIN_ARMS"]["D3"] = (*original_d3_arms, "vector")
+            vector_input = self.plant_helpers["measured_document"]({"D3"})
+        finally:
+            self.plant_helpers["ARMS"].clear()
+            self.plant_helpers["ARMS"].update(original_arms)
+            self.plant_helpers["DOMAIN_ARMS"]["D3"] = original_d3_arms
+        vector_input["scope_id"] = SCOPE
+        self.assertTrue(vector_input["intervention"]["vector_used"])
+        vector_report = assess_plant_regeneration_generational_empirical_input(vector_input)
+        self.assertEqual(vector_report["evidence_gates"][plant_module.D3]["evidence_status"], "measured_complete_for_research_evidence")
+        for role in ("ongoing_editor_expression", "ongoing_vector_expression", "ongoing_vector_integration"):
+            assessment = self.eligible_assessment(vector_report, plant_module.D3, role=role)
+            with self.subTest(persistence=role), tempfile.TemporaryDirectory() as directory:
+                request = self.write_request(
+                    directory,
+                    [("plant-persistence", encode_plant_regeneration_generational_empirical(vector_report), SCOPE)],
+                    [research([self.occurrence_requirement(vector_report, assessment)])],
+                )
+                coverage = compose_safety_evidence_ledger(request)["coverage"][0]
+                self.assertEqual(coverage["status"], "satisfied_measured_complete")
+                context = next(item for item in coverage["native_identifier_statuses"] if item["id_kind"] == "unit_id")["native_occurrence_context"]
+                self.assertEqual(context["native_requirement"]["role"], role)
+                self.assertGreaterEqual(len(context["native_requirement"]["schedule"]), 2)
+                self.assertTrue(context["native_intervention"]["editor_used"])
+                self.assertTrue(context["native_intervention"]["vector_used"])
+
+    def test_plant_qc_only_unobserved_failed_qc_and_unique_backfills(self):
+        document = copy.deepcopy(self.small_input)
+        template_assay = next(item for item in document["assays"] if item["domain"] == plant_module.D2)
+        qc_only_assay = copy.deepcopy(template_assay)
+        qc_only_assay["assay_id"] = "TEST-plant-qc-only-assay"
+        document["assays"].append(qc_only_assay)
+        qc_only_id = None
+        for qc in list(document["qc_records"]):
+            if qc["assay_id"] != template_assay["assay_id"]:
+                continue
+            addition = copy.deepcopy(qc)
+            addition.update(qc_id=qc["qc_id"] + "-qc-only", assay_id=qc_only_assay["assay_id"])
+            qc_only_id = addition["qc_id"]
+            document["qc_records"].append(addition)
+        native_report = assess_plant_regeneration_generational_empirical_input(document)
+        raw = encode_plant_regeneration_generational_empirical(native_report)
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("plant-qc-only", raw, SCOPE)],
+                [research([
+                    {"domain": plant_module.D2, "assay_ids": [qc_only_assay["assay_id"]]},
+                    {"domain": plant_module.D2, "qc_ids": [qc_only_id]},
+                ])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            for coverage in report["coverage"]:
+                self.assertEqual(coverage["status"], "blocked_missing")
+                self.assertEqual(coverage["coverage_status"], "not_assessed")
+                self.assertTrue(any(item["status"] == "not_assessed" for item in coverage["native_identifier_statuses"]))
+                self.assertTrue(any("qc_only" in code or "qc_only_not_measurement" in code for item in coverage["native_identifier_statuses"] for code in item["coverage_ineligibility_codes"]))
+        document = copy.deepcopy(self.small_input)
+        observation = document["observations"][0]
+        requirement_id = observation["requirement_id"]
+        document["observations"] = [item for item in document["observations"] if item["requirement_id"] != requirement_id]
+        native_report = assess_plant_regeneration_generational_empirical_input(document)
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("plant-unobserved", encode_plant_regeneration_generational_empirical(native_report), SCOPE)],
+                [research([{"domain": plant_module.D2, "endpoint_ids": [requirement_id]}])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            coverage = report["coverage"][0]
+            self.assertIn("plant_endpoint_id_not_observed", coverage["blocking_codes"])
+            self.assertTrue(any(item["json_pointer"].startswith("/requirements/") for item in coverage["native_identifier_statuses"]))
+            domain = next(item for item in report["sources"][0]["native_domains"] if item["domain"] == plant_module.D2)
+            backfills = [item for item in domain["native_identifier_statuses"] if item["status"] == "not_assessed"]
+            self.assertEqual(len({item["json_pointer"] for item in backfills}), len(backfills))
+        document = copy.deepcopy(self.small_input)
+        observation = document["observations"][0]
+        next(item for item in document["qc_records"] if item["assay_id"] == observation["assay_id"])["status"] = "failed"
+        native_report = assess_plant_regeneration_generational_empirical_input(document)
+        assessment = next(item for item in native_report["observation_assessments"] if item["observation_id"] == observation["observation_id"])
+        self.assertEqual(assessment["empirical_status"], "not_eligible")
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("plant-qc-failed", encode_plant_regeneration_generational_empirical(native_report), SCOPE)],
+                [research([self.occurrence_requirement(native_report, assessment)])],
+            )
+            coverage = compose_safety_evidence_ledger(request)["coverage"][0]
+            self.assertEqual(coverage["status"], "blocked_insufficient")
+            self.assertIn("plant_occurrence_not_measured", coverage["blocking_codes"])
+            self.assertTrue(all(not item["coverage_eligible"] for item in coverage["native_identifier_statuses"]))
+
+    def test_plant_negative_observed_zero_bounds_missing_and_insufficient_states(self):
+        base = self.plant_helpers["measured_document"]({"D3"})
+        base["scope_id"] = SCOPE
+        target = next(item for item in base["observations"] if isinstance(item["native_value"], Decimal))
+        cases = ("negative", "observed_zero", "below_lod", "not_assessed", "insufficient")
+        expected_statuses = {
+            "negative": "measured_negative_declared", "observed_zero": "measured_observed_zero_declared",
+            "below_lod": "measured_bound_declared", "not_assessed": "not_assessed", "insufficient": "insufficient",
+        }
+        for case in cases:
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as directory:
+                document = copy.deepcopy(base)
+                observation = next(item for item in document["observations"] if item["observation_id"] == target["observation_id"])
+                if case == "negative":
+                    observation["detection_status"] = "negative"
+                elif case == "observed_zero":
+                    observation.update(
+                        detection_status="observed_zero", native_value=Decimal(0), lod=None, loq=None,
+                        denominator_n=2, denominator_unit=observation["native_unit"], fully_ascertained=True,
+                    )
+                elif case == "below_lod":
+                    observation.update(detection_status="below_lod", native_value=None)
+                elif case == "not_assessed":
+                    observation.update(
+                        status="not_assessed", status_reason="TEST-ONLY missing native observation",
+                        detection_status="not_applicable", native_value=None, lod=None, loq=None,
+                        denominator_n=None, denominator_unit=None, fully_ascertained=None,
+                    )
+                else:
+                    observation["direct_measurement"] = False
+                native_report = assess_plant_regeneration_generational_empirical_input(document)
+                assessment = next(item for item in native_report["observation_assessments"] if item["observation_id"] == observation["observation_id"])
+                raw = encode_plant_regeneration_generational_empirical(native_report)
+                request = self.write_request(directory, [("plant-states", raw, SCOPE)], [research([self.occurrence_requirement(native_report, assessment)])])
+                coverage = compose_safety_evidence_ledger(request)["coverage"][0]
+                retained = next(item for item in coverage["native_identifier_statuses"] if item["id_kind"] == "unit_id")
+                self.assertEqual(retained["status"], expected_statuses[case])
+                self.assertEqual(retained["native_detection_status"], observation["detection_status"])
+                self.assertEqual(retained["native_occurrence_context"]["native_measurement"]["native_value"], observation["native_value"])
+                if case in ("negative", "observed_zero"):
+                    self.assertEqual(coverage["status"], "satisfied_measured_complete")
+                elif case == "not_assessed":
+                    self.assertEqual(coverage["status"], "blocked_missing")
+                    self.assertEqual(coverage["coverage_status"], "not_assessed")
+                else:
+                    self.assertEqual(coverage["status"], "blocked_insufficient")
+
+    def test_plant_comparator_cross_arm_generation_and_cycle_substitution(self):
+        treated = self.eligible_assessment(self.complete_document, plant_module.D2, arm_id="TEST-arm-treated")
+        comparator = next(
+            item for item in self.complete_document["observation_assessments"]
+            if item["domain"] == plant_module.D2 and item["arm_id"] != "TEST-arm-treated"
+            and item["empirical_status"] == "eligible_direct_measured"
+        )
+        treated_exact = self.occurrence_requirement(self.complete_document, treated)
+        comparator_exact = self.occurrence_requirement(self.complete_document, comparator)
+        cross_arm = copy.deepcopy(treated_exact)
+        cross_arm["unit_ids"] = comparator_exact["unit_ids"]
+        cross_arm["assignment_cluster_ids"] = comparator_exact["assignment_cluster_ids"]
+        generation = self.eligible_assessment(self.complete_document, plant_module.D7, sexual_generation_index=1)
+        generation_exact = self.occurrence_requirement(self.complete_document, generation)
+        cross_generation = copy.deepcopy(generation_exact)
+        cross_generation["generation_ids"] = ["2"]
+        cycle = self.eligible_assessment(self.complete_document, plant_module.D6, clonal_cycle_index=1)
+        cycle_exact = self.occurrence_requirement(self.complete_document, cycle)
+        cross_cycle = copy.deepcopy(cycle_exact)
+        cross_cycle["clonal_cycle_ids"] = ["2"]
+        cross_exact = self.occurrence_requirement(
+            self.complete_document,
+            self.eligible_assessment(self.complete_document, plant_module.D5, subject_kind="cross"),
+        )
+        seed_exact = self.occurrence_requirement(
+            self.complete_document,
+            self.eligible_assessment(self.complete_document, plant_module.D5, subject_kind="seed_lot"),
+        )
+        cross_seed = copy.deepcopy(cross_exact)
+        cross_seed["seed_ids"] = seed_exact["seed_ids"]
+        for label, requirement in (
+            ("cross-arm", cross_arm), ("cross-generation", cross_generation),
+            ("cross-cycle", cross_cycle), ("cross-seed", cross_seed),
+        ):
+            with self.subTest(case=label), tempfile.TemporaryDirectory() as directory:
+                request = self.write_request(directory, [("plant-substitution", self.complete_raw, SCOPE)], [research([requirement])])
+                coverage = compose_safety_evidence_ledger(request)["coverage"][0]
+                self.assertEqual(coverage["status"], "blocked_missing")
+                self.assertIn("plant_regeneration_joint_occurrence_gap", coverage["blocking_codes"])
+                self.assertTrue(coverage["joint_occurrence_gap_ids"])
+
+    def test_plant_duplicate_identical_and_contradictory_sources(self):
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("plant-a", self.small_raw, SCOPE), ("plant-b", self.small_raw, SCOPE)],
+                [research([{"domain": plant_module.D2}])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            self.assertEqual(report["coverage"][0]["status"], "blocked_ambiguous")
+            self.assertEqual(report["conflicts"][0]["kind"], "ambiguous_duplicate_source_coverage")
+        conflicting_input = copy.deepcopy(self.small_input)
+        conflicting_input["evidence_ledger"][plant_module.DOMAIN_LEDGER_KEYS[plant_module.D2]]["status"] = "insufficient"
+        conflicting_raw = encode_plant_regeneration_generational_empirical(
+            assess_plant_regeneration_generational_empirical_input(conflicting_input)
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("plant-complete", self.small_raw, SCOPE), ("plant-conflict", conflicting_raw, SCOPE)],
+                [research([{"domain": plant_module.D2}])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            self.assertEqual(report["coverage"][0]["status"], "blocked_contradictory")
+            self.assertEqual(report["conflicts"][0]["kind"], "unresolved_evidence_status_conflict")
+
+    def test_plant_every_forged_native_mirror_is_rebuilt_privately(self):
+        mutations = (
+            ("ledger", lambda doc: doc["evidence_ledger"][plant_module.DOMAIN_LEDGER_KEYS[plant_module.D2]].update(status="not_assessed")),
+            ("summary", lambda doc: doc["domain_summaries"][plant_module.D2]["requirement_time_accounting"].clear()),
+            ("cohort", lambda doc: doc["domain_summaries"][plant_module.D2]["cohort_accounting"].clear()),
+            ("completer", lambda doc: doc["domain_summaries"][plant_module.D2]["common_completer_map"].clear()),
+            ("qc", lambda doc: doc["qc_assessments"][0].update(declared_status="failed")),
+            ("assessment", lambda doc: doc["observation_assessments"][0].update(actual_time=Decimal(999))),
+            ("transition", lambda doc: doc["native_transition_accounting"][0].update(allocated_n=999)),
+            ("gate", lambda doc: doc["evidence_gates"][plant_module.D2].update(gate_passed_for_research_evidence=False)),
+            ("readiness", lambda doc: doc["readiness"].update(clinical_ready=True)),
+            ("inference", lambda doc: doc["inference_boundaries"].update(surrogate_substitution_performed=True)),
+            ("claim", lambda doc: next(iter(doc["biological_and_clinical_claim_gates"].values())).update(claim_supported=True)),
+            ("completeness", lambda doc: doc["research_completeness"].update(gate_passed_for_research_evidence=False)),
+            ("input-summary", lambda doc: doc["input_summary"].update(observations_count=0)),
+            ("resource", lambda doc: doc["resource_usage"]["observations"].update(used=0)),
+            ("candidate", lambda doc: doc["resource_usage"]["candidate_scopes"].update(used=0)),
+            ("scope", lambda doc: doc["scope"].update(cross_species_generation_cycle_or_unit_pooling_performed=True)),
+            ("schedule", lambda doc: doc["requirements"][0].update(schedule=[Decimal(999)])),
+            ("native-value", lambda doc: doc["observations"][0].update(native_value="FORGED")),
+            ("nonclaims", lambda doc: doc["nonclaims"].clear()),
+            ("limitations", lambda doc: doc.update(method_limitations=[])),
+        )
+        for label, mutation in mutations:
+            with self.subTest(forgery=label), tempfile.TemporaryDirectory() as directory:
+                document = copy.deepcopy(self.small_document)
+                mutation(document)
+                raw = plant_module._canonical_json(document) + b"\n"
+                request = self.write_request(directory, [("plant-forged", raw, SCOPE)], [research([{"domain": plant_module.D2}])])
+                with self.assertRaises(ValueError):
+                    compose_safety_evidence_ledger(request)
+
+    def test_plant_exact_scope_pin_identity_and_exact_decimal_parser(self):
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(directory, [("plant-scope", self.small_raw, "other-scope")], [research([{"domain": plant_module.D2}], scope="other-scope")])
+            with self.assertRaisesRegex(ValueError, "scope_id does not match"):
+                compose_safety_evidence_ledger(request)
+            request = self.write_request(directory, [("plant-bytes", self.small_raw, SCOPE)], [research([{"domain": plant_module.D2}])])
+            document = json.loads(request.read_text())
+            document["reports"][0]["bytes"] -= 1
+            request.write_bytes(encoded(document))
+            with self.assertRaisesRegex(ValueError, "byte count mismatch"):
+                compose_safety_evidence_ledger(request)
+            document = json.loads(request.read_text())
+            document["reports"][0]["bytes"] = len(self.small_raw)
+            document["reports"][0]["sha256"] = "0" * 64
+            request.write_bytes(encoded(document))
+            with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+                compose_safety_evidence_ledger(request)
+        for field, value in (
+            ("analysis_kind", "forged-analysis"), ("research_only", False),
+            ("scope_provenance", "authenticated"), ("scope_authenticated", True),
+            ("biological_validation_status", "established"),
+        ):
+            with self.subTest(identity=field), tempfile.TemporaryDirectory() as directory:
+                document = copy.deepcopy(self.small_document)
+                document[field] = value
+                raw = plant_module._canonical_json(document) + b"\n"
+                request = self.write_request(directory, [("plant-identity", raw, SCOPE)], [research([{"domain": plant_module.D2}])])
+                with self.assertRaisesRegex(ValueError, "inconsistent plant regeneration/generational"):
+                    compose_safety_evidence_ledger(request)
+        with self.assertRaises(ValueError):
+            ledger_module._parse_report_json(
+                b'{"schema_id":"baseevidence-plant-regeneration-generational-empirical/1","value":1e9999}',
+                "plant exponent probe",
+            )
+
+    def test_plant_exact_decimal_and_mixed_legacy_compositions(self):
+        document = self.plant_helpers["measured_document"]({"D3"}, ("direct_organogenesis",))
+        document["scope_id"] = SCOPE
+        exact_time = Decimal("0.0000000000000000000000000001")
+        exact_value = Decimal("1.2500000000000000000000000001")
+        exact_loq = Decimal("0.0500000000000000000000000001")
+        observation = next(item for item in document["observations"] if isinstance(item["native_value"], Decimal))
+        requirement = next(item for item in document["requirements"] if item["requirement_id"] == observation["requirement_id"])
+        requirement["schedule"] = [exact_time]
+        for item in document["observations"]:
+            if item["requirement_id"] == requirement["requirement_id"]:
+                item.update(scheduled_time=exact_time, actual_time=exact_time)
+        observation.update(native_value=exact_value, loq=exact_loq)
+        native_report = assess_plant_regeneration_generational_empirical_input(document)
+        raw = encode_plant_regeneration_generational_empirical(native_report)
+        assessment = next(item for item in native_report["observation_assessments"] if item["observation_id"] == observation["observation_id"])
+        occurrence = self.occurrence_requirement(native_report, assessment)
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(directory, [("plant-exact", raw, SCOPE)], [research([occurrence])])
+            report = compose_safety_evidence_ledger(request)
+            retained = next(item for item in report["sources"][0]["native_observations"] if item["observation_id"] == observation["observation_id"])
+            self.assertEqual(retained["native_value"], exact_value)
+            self.assertEqual(retained["loq"], exact_loq)
+            output = encode_safety_evidence_ledger(report)
+            for exact in (exact_time, exact_value, exact_loq):
+                self.assertIn(plant_module._canonical_number(exact).encode(), output)
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("plant-exact", raw, SCOPE), ("legacy-pigmentation", self.mixed_legacy_raw, SCOPE)],
+                [research([occurrence, {"domain": PIGMENTATION_EMPIRICAL_DOMAINS[0]}])],
+            )
+            mixed = encode_safety_evidence_ledger(compose_safety_evidence_ledger(request))
+            self.assertIn(plant_module._canonical_number(exact_value).encode(), mixed)
+            self.assertIn(b"-0.30000000000000004", mixed)
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("legacy-pigmentation", self.mixed_legacy_raw, SCOPE)],
+                [research([{"domain": PIGMENTATION_EMPIRICAL_DOMAINS[0]}])],
+            )
+            legacy_report = compose_safety_evidence_ledger(request)
+            legacy_output = encode_safety_evidence_ledger(legacy_report)
+            self.assertEqual(legacy_output, encoded(legacy_report))
+            for vocabulary in (b"plant_regeneration_generational_empirical", b"plant_candidate_scopes", b"wgs_nondetection_not_stability"):
+                self.assertNotIn(vocabulary, legacy_output)
+
+    def test_plant_recursive_reorder_resource_precharge_bare_scans_and_output_cap(self):
+        reordered = self.plant_helpers["reverse_arrays"](self.small_input)
+        self.assertEqual(
+            encode_plant_regeneration_generational_empirical(assess_plant_regeneration_generational_empirical_input(reordered)),
+            self.small_raw,
+        )
+        assessment = self.eligible_assessment(self.small_document, plant_module.D2)
+        occurrence = self.occurrence_requirement(self.small_document, assessment)
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(directory, [("plant-resource", self.small_raw, SCOPE)], [research([occurrence])])
+            report = compose_safety_evidence_ledger(request)
+            occurrence_used = report["resource_usage"]["plant_selector_occurrences"]["used"]
+            gap_used = report["resource_usage"]["plant_selector_gap_work"]["used"]
+            self.assertGreater(occurrence_used, 0)
+            self.assertGreater(gap_used, 0)
+            for constant in ("MAX_PLANT_SELECTOR_OCCURRENCES", "MAX_PLANT_SELECTOR_GAP_WORK", "MAX_PLANT_CANDIDATE_SCOPES"):
+                with self.subTest(cap=constant), mock.patch.object(ledger_module, constant, 0), mock.patch.object(
+                    ledger_module, "_id_gap_strings", side_effect=AssertionError("ID scan reached before budget charge")
+                ), self.assertRaises(ValueError):
+                    compose_safety_evidence_ledger(request)
+            for constant, used in (("MAX_PLANT_SELECTOR_OCCURRENCES", occurrence_used), ("MAX_PLANT_SELECTOR_GAP_WORK", gap_used)):
+                with self.subTest(cap_minus_one=constant), mock.patch.object(ledger_module, constant, used - 1), self.assertRaises(ValueError):
+                    compose_safety_evidence_ledger(request)
+                with self.subTest(exact_cap=constant), mock.patch.object(ledger_module, constant, used):
+                    compose_safety_evidence_ledger(request)
+            double_request = self.write_request(
+                directory,
+                [("plant-resource", self.small_raw, SCOPE)],
+                [research([occurrence]), research([occurrence], claim_id="research-two")],
+            )
+            double_report = compose_safety_evidence_ledger(double_request)
+            self.assertEqual(double_report["resource_usage"]["plant_selector_occurrences"]["used"], 2 * occurrence_used)
+            self.assertEqual(double_report["resource_usage"]["plant_selector_gap_work"]["used"], 2 * gap_used)
+            with mock.patch.object(ledger_module, "MAX_OUTPUT_BYTES", 24), self.assertRaisesRegex(ValueError, "serialized bytes"):
+                encode_safety_evidence_ledger(report)
+            bare_request = self.write_request(directory, [("plant-bare", self.small_raw, SCOPE)], [research([{"domain": plant_module.D2}])])
+            bare_composed = compose_safety_evidence_ledger(bare_request)
+        bare_source = copy.deepcopy(bare_composed["sources"][0])
+        bare_domain = next(item for item in bare_source["native_domains"] if item["domain"] == plant_module.D2)
+
+        class CountingList(list):
+            def __init__(self, values):
+                super().__init__(values)
+                self.iterated_items = 0
+
+            def __iter__(self):
+                self.iterated_items += len(self)
+                return super().__iter__()
+
+        status_counter = CountingList(bare_domain["native_identifier_statuses"])
+        bare_domain["native_identifier_statuses"] = status_counter
+        inventory_counters = {}
+        for kind, values in bare_domain["identifier_inventory"].items():
+            counter = CountingList(values)
+            bare_domain["identifier_inventory"][kind] = counter
+            inventory_counters[kind] = counter
+        bare_requirement = {
+            "domain": plant_module.D2, "scope_id": SCOPE, "region_ids": [], "locus_ids": [], "axis_ids": [],
+            **{kind: [] for kind in ledger_module.PLANT_SELECTOR_KINDS},
+        }
+        work = {"selector_occurrences": 0, "selector_gap_work": 0}
+        for constant in ("MAX_PLANT_SELECTOR_OCCURRENCES", "MAX_PLANT_SELECTOR_GAP_WORK"):
+            with mock.patch.object(ledger_module, constant, 0):
+                ledger_module._coverage_for_requirement(
+                    research([bare_requirement]), bare_requirement, "requirement_0001", [bare_source],
+                    {"selector_occurrences": 0, "selector_gap_work": 0}, {"selector_occurrences": 0, "selector_gap_work": 0}, work,
+                )
+        self.assertEqual(status_counter.iterated_items, 0)
+        self.assertEqual(sum(item.iterated_items for item in inventory_counters.values()), 0)
+        self.assertEqual(work, {"selector_occurrences": 0, "selector_gap_work": 0})
+        self.assertEqual(ledger_module.MAX_PLANT_CANDIDATE_SCOPES, 1_000_000)
+        self.assertEqual(ledger_module.MAX_PLANT_SELECTOR_OCCURRENCES, 1_000_000)
+        self.assertEqual(ledger_module.MAX_PLANT_SELECTOR_GAP_WORK, 8_000_000)
+        self.assertEqual(ledger_module.MAX_OUTPUT_BYTES, 32_000_000)
+
+        selected_source = copy.deepcopy(report["sources"][0])
+        selected_domain = next(item for item in selected_source["native_domains"] if item["domain"] == plant_module.D2)
+        selected_status = CountingList(selected_domain["native_identifier_statuses"])
+        selected_domain["native_identifier_statuses"] = selected_status
+        selected_inventory = {}
+        for kind, values in selected_domain["identifier_inventory"].items():
+            counter = CountingList(values)
+            selected_domain["identifier_inventory"][kind] = counter
+            selected_inventory[kind] = counter
+        selected_requirement = {
+            **occurrence, "scope_id": SCOPE, "region_ids": [], "locus_ids": [], "axis_ids": [],
+            **{kind: occurrence.get(kind, []) for kind in ledger_module.PLANT_SELECTOR_KINDS},
+        }
+        selected_kinds = tuple(kind for kind in ledger_module.PLANT_SELECTOR_KINDS if selected_requirement[kind])
+        kind_count = len(selected_kinds)
+        occurrence_count = selected_domain["native_selector_occurrence_count"]
+        status_count = selected_domain["native_selector_status_count"]
+        inventory_count = sum(len(selected_domain["identifier_inventory"][kind]) for kind in selected_kinds)
+        request_count = sum(len(selected_requirement[kind]) for kind in selected_kinds)
+        expected_occurrence_work = kind_count * occurrence_count
+        expected_gap_work = kind_count * (status_count + occurrence_count + inventory_count) + request_count
+        selected_work = {"selector_occurrences": 0, "selector_gap_work": 0}
+        selected_coverage, _ = ledger_module._coverage_for_requirement(
+            research([selected_requirement]), selected_requirement, "requirement_0001", [selected_source],
+            {"selector_occurrences": 0, "selector_gap_work": 0}, {"selector_occurrences": 0, "selector_gap_work": 0}, selected_work,
+        )
+        self.assertEqual(selected_work, {"selector_occurrences": expected_occurrence_work, "selector_gap_work": expected_gap_work})
+        self.assertEqual(selected_status.iterated_items, kind_count * status_count)
+        self.assertEqual(sum(item.iterated_items for item in selected_inventory.values()), inventory_count)
+        self.assertLessEqual(len(selected_coverage["native_identifier_statuses"]), expected_occurrence_work)
+        for constant in ("MAX_PLANT_SELECTOR_OCCURRENCES", "MAX_PLANT_SELECTOR_GAP_WORK"):
+            selected_status.iterated_items = 0
+            for counter in selected_inventory.values():
+                counter.iterated_items = 0
+            with self.subTest(selected_precharge=constant), mock.patch.object(ledger_module, constant, 0), self.assertRaises(ValueError):
+                ledger_module._coverage_for_requirement(
+                    research([selected_requirement]), selected_requirement, "requirement_0001", [selected_source],
+                    {"selector_occurrences": 0, "selector_gap_work": 0}, {"selector_occurrences": 0, "selector_gap_work": 0},
+                    {"selector_occurrences": 0, "selector_gap_work": 0},
+                )
+            self.assertEqual(selected_status.iterated_items, 0)
+            self.assertEqual(sum(item.iterated_items for item in selected_inventory.values()), 0)
+
+    def test_plant_deterministic_source_claim_requirement_reorder(self):
+        assessment = self.eligible_assessment(self.small_document, plant_module.D2)
+        claims = [
+            research([self.occurrence_requirement(self.small_document, assessment), {"domain": PIGMENTATION_EMPIRICAL_DOMAINS[0]}]),
+            biological([{"domain": domain} for domain in PLANT_DOMAINS]),
+        ]
+        specs = [("plant-a", self.small_raw, SCOPE), ("legacy-pigmentation", self.mixed_legacy_raw, SCOPE)]
+        with tempfile.TemporaryDirectory() as first_dir, tempfile.TemporaryDirectory() as second_dir:
+            first_request = self.write_request(first_dir, specs, claims)
+            reversed_claims = copy.deepcopy(claims)
+            for claim in reversed_claims:
+                claim["requirements"].reverse()
+            reversed_claims.reverse()
+            second_request = self.write_request(second_dir, list(reversed(specs)), reversed_claims)
+            first = encode_safety_evidence_ledger(compose_safety_evidence_ledger(first_request))
+            second = encode_safety_evidence_ledger(compose_safety_evidence_ledger(second_request))
+            self.assertEqual(first, second)
+            self.assertTrue(first.endswith(b"\n"))
+            self.assertEqual(json.loads(first)["schema_id"], SCHEMA_ID)
+
+    def test_plant_committed_cli_replay_no_clobber_race_and_dangling_symlink(self):
+        request_path = EXAMPLE_DIR / "request_plant_regeneration_generational.json"
+        before = {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in EXAMPLE_DIR.glob("*.json")}
+        with tempfile.TemporaryDirectory() as directory:
+            outputs = []
+            for name in ("first.json", "second.json"):
+                target = Path(directory) / name
+                with redirect_stdout(io.StringIO()) as stdout:
+                    self.assertEqual(main(["compose-safety-evidence-ledger", "--request", str(request_path), "--out", str(target)]), 0)
+                    self.assertEqual(target.read_bytes(), stdout.getvalue().encode("utf-8"))
+                outputs.append(target.read_bytes())
+            self.assertEqual(outputs[0], outputs[1])
+            original = outputs[0]
+            with redirect_stdout(io.StringIO()) as stdout, redirect_stderr(io.StringIO()) as stderr, self.assertRaises(SystemExit) as caught:
+                main(["compose-safety-evidence-ledger", "--request", str(request_path), "--out", str(Path(directory) / "first.json")])
+            self.assertEqual(caught.exception.code, 2)
+            self.assertIn("append-only", stderr.getvalue())
+            self.assertEqual(stdout.getvalue(), "")
+            self.assertEqual((Path(directory) / "first.json").read_bytes(), original)
+            race = Path(directory) / "race.json"
+            real_link = os.link
+
+            def racing_link(source, target):
+                Path(target).write_bytes(b"competitor\n")
+                return real_link(source, target)
+
+            with mock.patch.object(os, "link", racing_link), redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                main(["compose-safety-evidence-ledger", "--request", str(request_path), "--out", str(race)])
+            self.assertEqual(race.read_bytes(), b"competitor\n")
+            if hasattr(os, "symlink"):
+                dangling = Path(directory) / "dangling.json"
+                dangling.symlink_to(Path(directory) / "absent-target.json")
+                with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                    main(["compose-safety-evidence-ledger", "--request", str(request_path), "--out", str(dangling)])
+                self.assertTrue(dangling.is_symlink())
+                self.assertFalse(dangling.exists())
+        after = {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in EXAMPLE_DIR.glob("*.json")}
+        self.assertEqual(before, after)
+
+    def test_plant_committed_artifact_request_and_all_legacy_19_7_preservation(self):
+        native_path = EXAMPLE_DIR / "plant_regeneration_generational_empirical.json"
+        request_path = EXAMPLE_DIR / "request_plant_regeneration_generational.json"
+        native_raw = native_path.read_bytes()
+        request_raw = request_path.read_bytes()
+        self.assertEqual(len(native_raw), 93721)
+        self.assertEqual(hashlib.sha256(native_raw).hexdigest(), "4e32df7f1961486cd31f10645dfded6489cf8cb4c30cae8cec65ce6c64495f02")
+        self.assertEqual(native_raw, encode_plant_regeneration_generational_empirical(
+            assess_plant_regeneration_generational_empirical_input(self.synthetic_input)
+        ))
+        request_document = json.loads(request_raw)
+        self.assertEqual(request_document["reports"][0]["bytes"], len(native_raw))
+        self.assertEqual(request_document["reports"][0]["sha256"], hashlib.sha256(native_raw).hexdigest())
+        for claim in request_document["claims"]:
+            self.assertEqual({item["domain"] for item in claim["requirements"]}, set(PLANT_DOMAINS))
+            self.assertEqual(len(claim["requirements"]), 7)
+        prior_pins = {
+            "calibration.json": "e9c2321db31c112eca9b499bf7824860d4f850096e0a3d78925137bf546828f8",
+            "chromatin_multiomic_empirical.json": "108f9eacf549265d397b01bd831f9b18761bae2712e240443c707f4f99f687ab",
+            "clonal.json": "82b2c9a8d0c964e2362e370b4f4232cb1965a40bacbc982fb74fb81d71bca900",
+            "clonal_spatial_empirical.json": "f82108b4c621b5702226181640dae464236b5a219598bcc72e7125a0ba51dc08",
+            "epigenetic.json": "7737c956a50afce7331e3425ebe8099a1cc4ae764861c97c0cfef20547a613f5",
+            "immune_pathology_empirical.json": "40dc8fc0ce96bbba1363ea1408e9e0ee8b5b3cf357dd89694ef85725a95e38e2",
+            "organismal_exposure_empirical.json": "452f543d3d2b99ff6ba2e9e5d84c058e7e7a25aa9b1cf4754e6e42ac5e1c9070",
+            "organismal_function_empirical.json": "619adaec0c36aa7063137aabc29d814be0073af075c13ea3420dd1770e572184",
+            "pigmentation.json": "1917b36f776a3cd408e3776328f738724e587b3461d8f08a3a53c8a0d74adc9d",
+            "pigmentation_empirical.json": "fc4fa2d0dcf4e984195234b177dfbd78a9b34d81402c333adec96d7e0e44c881",
+            "reproductive_developmental_empirical.json": "7fbbb72c63eedc51235ceedf091daa387f39ecc63a8a907fb56e2855994170b5",
+            "request.json": "70c85766e50246e632600f6a1aa6e1fa5256a7ed087dd68195fe14bf2049e376",
+            "request_chromatin_multiomic.json": "d365587a2a8fa240dd2e9c36052e2163c3696169dbeba3fceb47d1f69e148436",
+            "request_immune_pathology.json": "f3468a9a17931143a3204f7913f3becae2edbe84008436f5bbfaf839aa0601da",
+            "request_organismal_exposure.json": "6f34cfe0ccac4f614db017f5173004016a821bcbaf078c8c9561d878263efc6a",
+            "request_organismal_function.json": "538f84287c4cbe1bf4310aed0cb9c57b749ad4f11e557106c1727a644c0670f9",
+            "request_pigmentation_empirical.json": "a7bcbcbaba5d86e4a885a9baa37e9110ed46f9866f28775908d37708e59a6aaf",
+            "request_reproductive_developmental.json": "69bb8161c3213c5ace920f2cac93499139c1730c8f2de5cf9e233134bbba0637",
+            "spatial.json": "e9b97a266f557396252ca3f1b0c0092c185d0ad13197cabeb9944984c1cd1608",
+        }
+        self.assertEqual(len(prior_pins), 19)
+        for name, digest in prior_pins.items():
+            self.assertEqual(hashlib.sha256((EXAMPLE_DIR / name).read_bytes()).hexdigest(), digest, name)
+        outputs = []
+        for _ in range(2):
+            with redirect_stdout(io.StringIO()) as stdout:
+                self.assertEqual(main(["compose-safety-evidence-ledger", "--request", str(request_path)]), 0)
+                outputs.append(stdout.getvalue().encode("utf-8"))
+        self.assertEqual(outputs[0], outputs[1])
+        self.assertEqual(len(outputs[0]), 205019)
+        self.assertEqual(hashlib.sha256(outputs[0]).hexdigest(), "56dfa42fb950f968b7dc4fb8069b941c867088620b7fe1752918e75eeb15c0ea")
+        report = json.loads(outputs[0], parse_float=Decimal)
+        claims = {claim["claim_kind"]: claim for claim in report["claims"]}
+        self.assertEqual(claims["research_evidence_completeness"]["status"], "blocked_missing")
+        self.assertFalse(claims["research_evidence_completeness"]["claim_supported"])
+        self.assertEqual(claims["biological_or_clinical"]["status"], "blocked_biological_or_clinical_nonclaim")
+        self.assertFalse(claims["biological_or_clinical"]["claim_supported"])
+        self.assertTrue(all(item["status"] == "blocked_missing" for item in report["coverage"]))
+        self.assertTrue(all(item["evidence_status"] == "not_assessed" for item in report["sources"][0]["native_domains"]))
+        self.assertTrue(all(value is False for value in report["sources"][0]["native_readiness"].values()))
+        self.assertFalse(report["composition"]["public_assessment_entrypoints_invoked"])
+        composed_pins = {
+            "request.json": "ee91631f935e47c2722877b3bdfe7467bc09ecea72c13449d78aa2d02de358ac",
+            "request_chromatin_multiomic.json": "69ed6d5f8eb50e6d0641c3f4f6d567fcb983a98d7eace7597c4796166f26b162",
+            "request_organismal_function.json": "418cc80b58e6a38a8cc6b5feec22b995b8eaae2d9e83e7d7c76f21c23c00c71c",
+            "request_pigmentation_empirical.json": "e1c97974a2f0bcb19fa61215cd9dd84c83dd87cb85f0d0747f7eae655e677c07",
+            "request_organismal_exposure.json": "e9a59ae2e652d5f524af3382d846182e8d46913c8f674699785d31bc4dc2c374",
+            "request_immune_pathology.json": "2b70e8526d9b15d5d813d41d9b905ba2f958c50194e2ae79ff09898b26fb3072",
+            "request_reproductive_developmental.json": "4abec5bb42d125b7a927d041a21189751d0e632d298301afd884e70f1446dd64",
+        }
+        self.assertEqual(len(composed_pins), 7)
+        forbidden = (
+            b"plant_regeneration_generational_empirical", b"plant_candidate_scopes",
+            b"plant_selector_occurrences", b"plant_selector_gap_work", b"wgs_nondetection_not_stability",
+        )
+        for name, digest in composed_pins.items():
+            output = encode_safety_evidence_ledger(compose_safety_evidence_ledger(EXAMPLE_DIR / name))
+            self.assertEqual(hashlib.sha256(output).hexdigest(), digest, name)
+            for vocabulary in forbidden:
+                self.assertNotIn(vocabulary, output, name)
+        self.assertEqual(len(request_raw), 2928)
+        self.assertEqual(hashlib.sha256(request_raw).hexdigest(), "e4fda03e5a002f94a218e65831c76410d1798b161a7338f43c05f58cf2f88927")
 
 
 if __name__ == "__main__":

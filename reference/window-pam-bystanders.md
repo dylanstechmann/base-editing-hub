@@ -169,3 +169,68 @@ age conversion claim. Maximum status is exactly
 `eligible_for_scoped_human_review`; all biological/clinical/readiness flags
 remain false. Somatic aging/function/exposure/immune modules, cosmetic
 applications, and bioprinting claims remain separate and unchanged.
+
+---
+
+## 9. Plant Sequence Metrics Are Not Regeneration or Generational Outcomes
+
+PAM/window geometry, intended-only fractions, homeolog-aware candidate analysis,
+and off-target measurements remain upstream of plant regeneration and
+generational evidence. The separate
+[`../docs/PLANT_REGENERATION_GENERATIONAL_EMPIRICAL.md`](../docs/PLANT_REGENERATION_GENERATIONAL_EMPIRICAL.md)
+contract accepts `baseevidence-plant-regeneration-generational-empirical-input/1`
+and emits `baseevidence-plant-regeneration-generational-empirical/1` with
+analysis kind
+`offline_deterministic_plant_regeneration_generational_independent_unit_evidence_accounting`.
+
+```sh
+basehub assess-plant-regeneration-generational-evidence --dataset examples/plant_regeneration_generational_empirical_demo.json [--out <PATH>]
+basehub compose-safety-evidence-ledger --request examples/cross_model_safety_ledger/request_plant_regeneration_generational.json [--out <PATH>]
+```
+
+Its seven native domains retain explant/callus/regeneration, rooting/
+acclimatization/establishment, somaclonal genomic/epigenomic instability,
+regenerated-plant phenotype/function, reproductive development/fertility,
+clonal-cycle stability, and sexual transmission/generational outcomes. Direct
+pathways do not acquire fictitious callus; in-planta delivery is explicit and is
+not inferred from tissue-culture direct embryogenesis. WGS non-detection is not
+genomic or epigenomic stability, and genotype/transcriptome/editor-expression or
+one visible trait cannot complete whole-plant phenotype/function.
+
+Typed lifecycle/lineage, conserved native denominators, per-scope controls/QC/
+provenance, destructive sampling, viable off-types, and independent process
+components are required. Distinct molecular event IDs do not erase shared donor,
+culture, batch, founding-line, or seed-family dependence; two components is a
+completeness floor, never power. D3 whole-line resolution requires resolved
+homeolog/haplotype and nonmixed/known dosage rather than unresolved sectors or
+bulk genotype. Ongoing editor/vector integration/expression requires repeated
+direct measurements. Self/reciprocal/fertile-reference controls and actual
+descendants' own reproduction cannot be replaced by allele detection or T1
+labels. Autonomous apomixis has its own cycle index and cannot complete sexual
+D7. Populated-domain N/A declarations fail closed.
+
+The demo is visibly synthetic, all seven gates are `not_assessed`, and maximum
+claim is `none`; composed research is `blocked_missing` and biological/clinical
+is `blocked_biological_or_clinical_nonclaim`. Even custom measured-looking
+completeness permits only `eligible_for_scoped_human_review`. No biological
+validation, agronomic/field efficacy, ecological/heritable or food/feed safety,
+cultivar/commercial/environmental-release readiness, human clinical safety/
+efficacy/readiness, lifespan/rejuvenation, or authorization follows. Wave 21
+plant exposure/persistence/release, Wave 23 human/animal reproduction, field/
+multi-season performance, environmental release, and food/feed assessment remain
+separate; no composite score or human aging transfer is computed.
+
+Existing plant catalog entries remain abstract-only and cannot supply native
+denominators. The full guide records all 15 exact selector kinds, whole-
+occurrence conjunction before deduplicated union, exact resource limits,
+source-rationale cautions, and deterministic replay/no-clobber pins. After final
+remediation, `uvx ruff check src tests scripts` passed; full discovery and
+`verify_hub.py` each reported **1,209 tests OK** in **1167.041s** and
+**1152.387s**, respectively, including native **116/116**, plant ledger
+**17/17**, and full ledger **134/134**, with **20 receipts**, **13 modalities**,
+**2 vectors**, and web bundle OK in hub verification. Independent seed-0/1
+replay, exact pins, no-clobber, all 19 prior artifact/request plus 7 prior
+composed hashes, and no-plant vocabulary checks passed. The 21-path secrets
+review found only the descriptive `ANALYSIS_KIND` false positive and no
+credentials. This is agent-run research accounting only; owner independent
+review is not claimed.

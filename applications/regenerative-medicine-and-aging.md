@@ -86,3 +86,38 @@ basehub compose-safety-evidence-ledger --request examples/cross_model_safety_led
 basehub compose-safety-evidence-ledger --request examples/cross_model_safety_ledger/request_immune_pathology.json
 basehub compose-safety-evidence-ledger --request examples/cross_model_safety_ledger/request_reproductive_developmental.json
 ```
+
+- **Declared plant regeneration/generational empirical boundary (Wave 24):**
+  `basehub assess-plant-regeneration-generational-evidence --dataset examples/plant_regeneration_generational_empirical_demo.json`
+  separately accounts seven plant-native domains from regeneration and
+  establishment through somaclonal instability, whole-plant phenotype/function,
+  fertility, clonal cycles, and sexual/apomictic generational outcomes. Typed
+  lifecycle/lineage, conserved native denominators, per-scope controls/QC,
+  independent process components, destructive sampling, viable off-types,
+  polyploid sector/homeolog/haplotype/dosage resolution, ongoing editor/vector
+  persistence, and functional reproductive controls are mandatory. Two
+  components is a completeness floor, not power; autonomous apomixis is not a
+  sexual generation, and populated domains cannot be hidden by N/A. The demo is
+  visibly **SYNTHETIC TEST-ONLY**, empty/failing/`not_assessed`, with maximum
+  claim `none`. Composed research is `blocked_missing`; biological/clinical is
+  `blocked_biological_or_clinical_nonclaim`.
+
+  ```sh
+  basehub assess-plant-regeneration-generational-evidence --dataset examples/plant_regeneration_generational_empirical_demo.json [--out <PATH>]
+  basehub compose-safety-evidence-ledger --request examples/cross_model_safety_ledger/request_plant_regeneration_generational.json [--out <PATH>]
+  ```
+
+  This plant-native contract supplies **no human clinical, regenerative-medicine,
+  lifespan, healthspan, or rejuvenation evidence** and no cross-species transfer.
+  It establishes no biological validation, agronomic/field efficacy, ecological/
+  heritable or food/feed safety, cultivar/commercial/environmental-release
+  readiness, human clinical safety/efficacy/readiness, or authorization. Wave 21
+  retains plant exposure/persistence/release; Wave 23 retains human/animal
+  reproductive and developmental evidence. Field/multi-season performance and
+  environmental/food/feed assessments remain separate. Maximum status even for
+  complete measured-looking custom records is exactly
+  `eligible_for_scoped_human_review`, with every readiness flag false. See
+  [`../docs/PLANT_REGENERATION_GENERATIONAL_EMPIRICAL.md`](../docs/PLANT_REGENERATION_GENERATIONAL_EMPIRICAL.md)
+  for exact schemas, selectors, resource limits, source-rationale boundaries,
+  replay pins, and focused verification. This is agent-run research accounting
+  only, not wet-lab work or owner independent review.
