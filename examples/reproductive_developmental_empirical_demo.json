@@ -1,0 +1,85 @@
+{
+  "schema_id": "baseevidence-reproductive-developmental-empirical-input/1",
+  "dataset_id": "SYNTHETIC-TEST-ONLY-reproductive-developmental-empty-not-biological-evidence",
+  "scope_id": "SYNTHETIC-TEST-ONLY-empty-artificial-womb-scope",
+  "species_id": "SYNTHETIC-TEST-ONLY-not-a-species",
+  "model_class": "animal",
+  "intervention": {
+    "intervention_id": "SYNTHETIC-TEST-ONLY-no-intervention",
+    "formulation_id": "SYNTHETIC-TEST-ONLY-no-formulation",
+    "editor_used": false,
+    "vector_used": false,
+    "payload_used": false,
+    "direct_exposure_generation_ids": [],
+    "description": "SYNTHETIC TEST-ONLY placeholder; no intervention, formulation, organism, or biological record exists."
+  },
+  "administration_route": {
+    "route_id": "SYNTHETIC-TEST-ONLY-no-route",
+    "description": "SYNTHETIC TEST-ONLY route placeholder; no administration occurred."
+  },
+  "target": {
+    "target_id": "SYNTHETIC-TEST-ONLY-no-target",
+    "description": "SYNTHETIC TEST-ONLY target placeholder; no reproductive target was assessed."
+  },
+  "time_unit": "SYNTHETIC-TEST-ONLY-native-time-unit",
+  "support_context": {
+    "support_context_id": "SYNTHETIC-TEST-ONLY-artificial-womb-support",
+    "mode": "ex_utero",
+    "support_kinds": ["artificial_womb_fetal_support"],
+    "artificial_womb_declared": true,
+    "declaration": "SYNTHETIC TEST-ONLY EXPLICIT ARTIFICIAL-WOMB DECLARATION. No device, fetus, support episode, survival, birth, complete ectogenesis, equivalent gestation, offspring health, or biological result exists.",
+    "rationale": "SYNTHETIC TEST-ONLY empty artificial-womb support context; ex-utero and in-utero scopes are not interchangeable."
+  },
+  "research_scope": {
+    "description": "SYNTHETIC TEST-ONLY empty failing reproductive/developmental research scope; not human, animal, plant, clinical, or biological evidence.",
+    "required_control_kinds": [],
+    "domain_applicability": {
+      "D1": {"applicable": true, "rationale": "SYNTHETIC TEST-ONLY D1 empty and not_assessed.", "arm_ids": ["SYNTHETIC-TEST-ONLY-no-arm"], "stratum_ids": ["SYNTHETIC-TEST-ONLY-no-stratum"], "generation_ids": ["SYNTHETIC-TEST-ONLY-no-generation"], "support_context_ids": ["SYNTHETIC-TEST-ONLY-artificial-womb-support"]},
+      "D2": {"applicable": true, "rationale": "SYNTHETIC TEST-ONLY D2 empty and not_assessed.", "arm_ids": ["SYNTHETIC-TEST-ONLY-no-arm"], "stratum_ids": ["SYNTHETIC-TEST-ONLY-no-stratum"], "generation_ids": ["SYNTHETIC-TEST-ONLY-no-generation"], "support_context_ids": ["SYNTHETIC-TEST-ONLY-artificial-womb-support"]},
+      "D3": {"applicable": true, "rationale": "SYNTHETIC TEST-ONLY D3 empty and not_assessed; ex-utero support cannot satisfy pregnancy.", "arm_ids": ["SYNTHETIC-TEST-ONLY-no-arm"], "stratum_ids": ["SYNTHETIC-TEST-ONLY-no-stratum"], "generation_ids": ["SYNTHETIC-TEST-ONLY-no-generation"], "support_context_ids": ["SYNTHETIC-TEST-ONLY-artificial-womb-support"]},
+      "D4": {"applicable": true, "rationale": "SYNTHETIC TEST-ONLY D4 artificial-womb scope is empty and not_assessed.", "arm_ids": ["SYNTHETIC-TEST-ONLY-no-arm"], "stratum_ids": ["SYNTHETIC-TEST-ONLY-no-stratum"], "generation_ids": ["SYNTHETIC-TEST-ONLY-no-generation"], "support_context_ids": ["SYNTHETIC-TEST-ONLY-artificial-womb-support"]},
+      "D5": {"applicable": true, "rationale": "SYNTHETIC TEST-ONLY D5 empty and not_assessed; unknown loss is not absence.", "arm_ids": ["SYNTHETIC-TEST-ONLY-no-arm"], "stratum_ids": ["SYNTHETIC-TEST-ONLY-no-stratum"], "generation_ids": ["SYNTHETIC-TEST-ONLY-no-generation"], "support_context_ids": ["SYNTHETIC-TEST-ONLY-artificial-womb-support"]},
+      "D6": {"applicable": true, "rationale": "SYNTHETIC TEST-ONLY D6 empty and not_assessed; support survival is not birth.", "arm_ids": ["SYNTHETIC-TEST-ONLY-no-arm"], "stratum_ids": ["SYNTHETIC-TEST-ONLY-no-stratum"], "generation_ids": ["SYNTHETIC-TEST-ONLY-no-generation"], "support_context_ids": ["SYNTHETIC-TEST-ONLY-artificial-womb-support"]},
+      "D7": {"applicable": true, "rationale": "SYNTHETIC TEST-ONLY D7 empty and not_assessed.", "arm_ids": ["SYNTHETIC-TEST-ONLY-no-arm"], "stratum_ids": ["SYNTHETIC-TEST-ONLY-no-stratum"], "generation_ids": ["SYNTHETIC-TEST-ONLY-no-generation"], "support_context_ids": ["SYNTHETIC-TEST-ONLY-artificial-womb-support"]},
+      "D8": {"applicable": true, "rationale": "SYNTHETIC TEST-ONLY D8 empty and not_assessed; F1 transmission is not F2 safety.", "arm_ids": ["SYNTHETIC-TEST-ONLY-no-arm"], "stratum_ids": ["SYNTHETIC-TEST-ONLY-no-stratum"], "generation_ids": ["SYNTHETIC-TEST-ONLY-no-generation"], "support_context_ids": ["SYNTHETIC-TEST-ONLY-artificial-womb-support"]}
+    },
+    "clinical_mating_records_applicable": false,
+    "clinical_mating_records_rationale": null,
+    "multigenerational_scope_rationale": "SYNTHETIC TEST-ONLY no independently founded lineage, generation, mating, pregnancy, birth, offspring, or multigenerational record exists.",
+    "rationale": "SYNTHETIC TEST-ONLY all eight domains are declared applicable placeholders, empty, failing, and not_assessed; no applicability or completeness is fabricated."
+  },
+  "provenance": {
+    "record_kind": "synthetic",
+    "source_description": "SYNTHETIC TEST-ONLY software demo; no parent, mating, pregnancy, conceptus, support episode, birth, offspring, assay, QC, or biological evidence exists.",
+    "source_locator": "SYNTHETIC-TEST-ONLY://examples/reproductive_developmental_empirical_demo.json; nonbiological and not assessed"
+  },
+  "strata": [],
+  "arms": [],
+  "formulations": [],
+  "assignment_clusters": [],
+  "parents": [],
+  "matings": [],
+  "pregnancies": [],
+  "birth_cohorts": [],
+  "conceptuses": [],
+  "support_episodes": [],
+  "offspring": [],
+  "generations": [],
+  "lineage_links": [],
+  "stage_transitions": [],
+  "requirements": [],
+  "assays": [],
+  "qc_records": [],
+  "observations": [],
+  "evidence_ledger": {
+    "parental_fertility_and_reproductive_function": {"status": "not_assessed", "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC TEST-ONLY no parental function observation.", "source_locator": "SYNTHETIC-TEST-ONLY://d1/not-assessed"}, "treated_arm_ids": [], "comparator_arm_ids": [], "required_requirement_ids": [], "requirements_prespecified": false, "declared_common_completer_cluster_ids": [], "limitations": "SYNTHETIC TEST-ONLY D1 empty, failing, not_assessed."},
+    "germline_editing_and_reproductive_lineage": {"status": "not_assessed", "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC TEST-ONLY no editing, lineage, mosaicism, or transmission observation.", "source_locator": "SYNTHETIC-TEST-ONLY://d2/not-assessed"}, "treated_arm_ids": [], "comparator_arm_ids": [], "required_requirement_ids": [], "requirements_prespecified": false, "declared_common_completer_cluster_ids": [], "limitations": "SYNTHETIC TEST-ONLY D2 empty, failing, not_assessed."},
+    "mating_conception_and_in_utero_pregnancy": {"status": "not_assessed", "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC TEST-ONLY no mating, conception, pregnancy, placenta, or maternal-fetal observation.", "source_locator": "SYNTHETIC-TEST-ONLY://d3/not-assessed"}, "treated_arm_ids": [], "comparator_arm_ids": [], "required_requirement_ids": [], "requirements_prespecified": false, "declared_common_completer_cluster_ids": [], "limitations": "SYNTHETIC TEST-ONLY D3 empty, failing, not_assessed."},
+    "ex_utero_embryo_and_fetal_support": {"status": "not_assessed", "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC TEST-ONLY no embryo culture, fetal support, device run, or support observation.", "source_locator": "SYNTHETIC-TEST-ONLY://d4/not-assessed"}, "treated_arm_ids": [], "comparator_arm_ids": [], "required_requirement_ids": [], "requirements_prespecified": false, "declared_common_completer_cluster_ids": [], "limitations": "SYNTHETIC TEST-ONLY D4 artificial-womb scope empty, failing, not_assessed."},
+    "pregnancy_loss_and_developmental_attrition": {"status": "not_assessed", "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC TEST-ONLY no stage-resolved loss or ascertainment record.", "source_locator": "SYNTHETIC-TEST-ONLY://d5/not-assessed"}, "treated_arm_ids": [], "comparator_arm_ids": [], "required_requirement_ids": [], "requirements_prespecified": false, "declared_common_completer_cluster_ids": [], "limitations": "SYNTHETIC TEST-ONLY D5 empty, failing, not_assessed; unknown loss is not zero."},
+    "birth_and_litter_outcomes": {"status": "not_assessed", "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC TEST-ONLY no birth, litter, stillbirth, defect, or neonatal observation.", "source_locator": "SYNTHETIC-TEST-ONLY://d6/not-assessed"}, "treated_arm_ids": [], "comparator_arm_ids": [], "required_requirement_ids": [], "requirements_prespecified": false, "declared_common_completer_cluster_ids": [], "limitations": "SYNTHETIC TEST-ONLY D6 empty, failing, not_assessed."},
+    "offspring_growth_and_development": {"status": "not_assessed", "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC TEST-ONLY no offspring growth, organ, neurodevelopment, function, or maturation observation.", "source_locator": "SYNTHETIC-TEST-ONLY://d7/not-assessed"}, "treated_arm_ids": [], "comparator_arm_ids": [], "required_requirement_ids": [], "requirements_prespecified": false, "declared_common_completer_cluster_ids": [], "limitations": "SYNTHETIC TEST-ONLY D7 empty, failing, not_assessed."},
+    "offspring_fertility_and_multigenerational_reproduction": {"status": "not_assessed", "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC TEST-ONLY no offspring fertility or multigenerational reproductive observation.", "source_locator": "SYNTHETIC-TEST-ONLY://d8/not-assessed"}, "treated_arm_ids": [], "comparator_arm_ids": [], "required_requirement_ids": [], "requirements_prespecified": false, "declared_common_completer_cluster_ids": [], "limitations": "SYNTHETIC TEST-ONLY D8 empty, failing, not_assessed."}
+  },
+  "limitations": "ENTIRELY SYNTHETIC TEST-ONLY FAILING SOFTWARE DEMO. Empty registries, no observations, all eight domains not_assessed, explicit artificial-womb declaration, nonbiological, and no result or claim of safety, harm, fertility, pregnancy, birth, development, complete ectogenesis, equivalent gestation, efficacy, or readiness."
+}

@@ -37,7 +37,11 @@ all earlier requests and artifacts remain unchanged. A further separate
 `immune_pathology_empirical.json` and `request_immune_pathology.json` add the
 six-domain human/animal immune-pathology adapter with exact Decimal native
 mirrors and occurrence selectors; all earlier requests and artifacts remain
-unchanged. All IDs, descriptions, and
+unchanged. A further separate `reproductive_developmental_empirical.json` and
+`request_reproductive_developmental.json` add the eight-domain human/animal
+reproductive/developmental adapter with typed lifecycle registries, exact
+Decimal native mirrors, and whole-occurrence selectors; all earlier requests
+and artifacts remain unchanged. All IDs, descriptions, and
 provenance say `SYNTHETIC`; none is an observational or biological record. Tests
 that use **declared measured-looking** fixtures mark them `TEST-ONLY`, synthetic,
 and unverified. A `measured` string in any fixture or report is not
@@ -77,6 +81,15 @@ basehub compose-safety-evidence-ledger \
 basehub compose-safety-evidence-ledger \
   --request examples/cross_model_safety_ledger/request_immune_pathology.json \
   --out artifacts/immune-pathology-safety-ledger.json
+
+# Separate eight-domain reproductive/developmental composition; earlier pins are untouched.
+basehub compose-safety-evidence-ledger \
+  --request examples/cross_model_safety_ledger/request_reproductive_developmental.json
+
+# Also write the reproductive/developmental composition to a new append-only output.
+basehub compose-safety-evidence-ledger \
+  --request examples/cross_model_safety_ledger/request_reproductive_developmental.json \
+  --out artifacts/reproductive-developmental-safety-ledger.json
 ```
 
 The command prints the same JSON to stdout with or without `--out`. It performs
@@ -150,8 +163,13 @@ Immune-pathology requirements accept exact unique `antigen_ids`, `matrix_ids`,
 matrix/cell selectors retain their separate schema guards. Every nonempty immune
 selector kind must match within one native occurrence before qualifying
 occurrences are unioned for requested-ID coverage, as specified in the additive
-Wave 22 section below. Native snapshots also inventory `compartment_ids` and
-`clone_ids`. A requirement has no scope field:
+Wave 22 section below. Reproductive/developmental requirements accept only
+exact unique `parent_ids`, `mating_ids`, `pregnancy_ids`, `birth_cohort_ids`,
+`conceptus_ids`, `offspring_ids`, `generation_ids`, `support_episode_ids`,
+`endpoint_ids`, `unit_ids`, and `assay_ids`; every nonempty selector kind must
+match within one native occurrence before qualifying occurrences are unioned,
+as specified in the additive Wave 23 section below. Native snapshots also
+inventory `compartment_ids` and `clone_ids`. A requirement has no scope field:
 it inherits the enclosing claim's exact `scope_id`. Empty or omitted ID arrays
 impose no additional ID restriction. Expressions, unit conversions, arbitrary
 mapping keys, and caller-defined evidence mappings are not accepted.
@@ -205,8 +223,16 @@ The accepted native domains are:
 - `immune_pathology_empirical.antigen_specific_humoral_immunogenicity`;
 - `immune_pathology_empirical.antigen_specific_cellular_and_graft_immunity`;
 - `immune_pathology_empirical.hematologic_and_lymphoid_injury`;
-- `immune_pathology_empirical.immune_mediated_organ_pathology`; and
-- `immune_pathology_empirical.post_cessation_resolution_and_rechallenge`.
+- `immune_pathology_empirical.immune_mediated_organ_pathology`;
+- `immune_pathology_empirical.post_cessation_resolution_and_rechallenge`;
+- `reproductive_developmental_empirical.parental_fertility_and_reproductive_function`;
+- `reproductive_developmental_empirical.germline_editing_and_reproductive_lineage`;
+- `reproductive_developmental_empirical.mating_conception_and_in_utero_pregnancy`;
+- `reproductive_developmental_empirical.ex_utero_embryo_and_fetal_support`;
+- `reproductive_developmental_empirical.pregnancy_loss_and_developmental_attrition`;
+- `reproductive_developmental_empirical.birth_and_litter_outcomes`;
+- `reproductive_developmental_empirical.offspring_growth_and_development`; and
+- `reproductive_developmental_empirical.offspring_fertility_and_multigenerational_reproduction`.
 
 ### Exact supported report versions
 
@@ -222,8 +248,9 @@ Only these source schemas are accepted, with a secondary exact
 - `baseevidence-chromatin-multiomic-empirical/1`;
 - `baseevidence-organismal-function-empirical/1`;
 - `baseevidence-pigmentation-evidence/1`;
-- `baseevidence-organismal-exposure-empirical/1`; and
-- `baseevidence-immune-pathology-empirical/1`.
+- `baseevidence-organismal-exposure-empirical/1`;
+- `baseevidence-immune-pathology-empirical/1`; and
+- `baseevidence-reproductive-developmental-empirical/1`.
 
 Unknown versions do not degrade into approximate adapters. Consumed native
 IDs, scope inventories, evidence statuses, provenance kinds, gate booleans,
@@ -685,6 +712,7 @@ PYTHONPATH=src python3 -B -m unittest tests.test_pigmentation_empirical -v
 PYTHONPATH=src python3 -B -m unittest tests.test_chromatin_multiomic_empirical -v
 PYTHONPATH=src python3 -B -m unittest tests.test_organismal_function_empirical -v
 PYTHONPATH=src python3 -B -m unittest tests.test_immune_pathology_empirical -v
+PYTHONPATH=src python3 -B -m unittest tests.test_reproductive_developmental_empirical -v
 PYTHONPATH=src python3 -B -m unittest tests.test_cross_model_safety_ledger -v
 ruff check src tests
 PYTHONPATH=src python3 -B -m unittest discover -s tests -v
@@ -1166,3 +1194,241 @@ legacy-byte preservation. The Wave 22 checkpoint configuration is branch
 push/publication assertion is embedded here; the external checkpoint manifest
 is the publication and remote-state record. This Wave 22 section adds no real
 measured dataset, biological result, safety conclusion, or clinical validation.
+
+## Wave 23 reproductive/developmental adapter (additive, 2026-12-19)
+
+The native scientific and boundary contract is in
+[`REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL.md`](REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL.md).
+This additive adapter accepts only
+`baseevidence-reproductive-developmental-empirical/1` with exact analysis kind
+`offline_deterministic_reproductive_developmental_independent_unit_evidence_accounting`.
+It inventories exactly eight native domains:
+
+- `reproductive_developmental_empirical.parental_fertility_and_reproductive_function`;
+- `reproductive_developmental_empirical.germline_editing_and_reproductive_lineage`;
+- `reproductive_developmental_empirical.mating_conception_and_in_utero_pregnancy`;
+- `reproductive_developmental_empirical.ex_utero_embryo_and_fetal_support`;
+- `reproductive_developmental_empirical.pregnancy_loss_and_developmental_attrition`;
+- `reproductive_developmental_empirical.birth_and_litter_outcomes`;
+- `reproductive_developmental_empirical.offspring_growth_and_development`; and
+- `reproductive_developmental_empirical.offspring_fertility_and_multigenerational_reproduction`.
+
+The separate artifacts are `reproductive_developmental_empirical.json` and
+`request_reproductive_developmental.json`; commands with and without `--out`
+appear above and in the native guide. The current demo and native artifact are
+visibly **SYNTHETIC TEST-ONLY animal** with an explicit artificial-womb support
+declaration, empty registries/observations, all eight gates `not_assessed`,
+research completeness failing, maximum claim `none`, and no biological evidence.
+TEST-ONLY measured-looking human/animal fixtures are wholly invented gate tests,
+not owner wet-lab or clinical work. Plants are outside this human/animal module.
+Artificial-womb and embryo-culture records remain research models and never
+establish equivalent gestation, complete ectogenesis, human pregnancy readiness,
+clinical use, or intervention authorization.
+
+### Exact source/request pins and once-per-source private native validation
+
+The request must pin exact source raw bytes, byte count, lowercase SHA-256, and
+an exact matching declared scope. The request directory contains the source;
+absolute paths, `..` escapes, special files, and symlinks resolving outside are
+refused. Whitespace changes are byte changes. The adapter checks exact native
+schema/analysis identity, `research_only: true`,
+`scope_provenance: declared_unverified`, `scope_authenticated: false`, and
+`biological_validation_status: not_established_by_this_tool` before adapting.
+
+The adapter privately invokes
+`_validate_reproductive_developmental_empirical_report` **exactly once per
+reproductive/developmental source**. That validator reconstructs the declared
+input and calls the private native `_build_report` once to recheck every typed
+subject and generation, lineage edge, formulation/control, stage transition,
+support episode, requirement, schedule, observation, assay/QC record, cohort and
+common-completer map, domain summary and gate, claim, readiness flag, inference
+boundary, nonclaim, input summary, and resource mirror. Exact JSON comparison
+rejects forged reports. The adapter never invokes the public reproductive/
+developmental assessor, another public assessor, a simulator, or a calibrator.
+Composition continues to record `public_assessment_entrypoints_invoked: false`,
+`simulation_models_rerun: false`, `calibration_rerun: false`, and
+`empirical_assessments_recomputed_for_native_validation: true`.
+
+The recorded **Wave 23 pins** are:
+
+- native artifact
+  `examples/cross_model_safety_ledger/reproductive_developmental_empirical.json`:
+  **101,914 bytes**, SHA-256
+  `7fbbb72c63eedc51235ceedf091daa387f39ecc63a8a907fb56e2855994170b5`;
+- request
+  `examples/cross_model_safety_ledger/request_reproductive_developmental.json`:
+  **3,047 bytes**, SHA-256
+  `69bb8161c3213c5ace920f2cac93499139c1730c8f2de5cf9e233134bbba0637`; and
+- deterministic composed output: **213,127 bytes**, SHA-256
+  `4abec5bb42d125b7a927d041a21189751d0e632d298301afd884e70f1446dd64`.
+
+No digest is assigned here to the synthetic input demo. The focused legacy
+preservation checks retain all **17 prior artifact/request pins** and all
+**six prior composed output hashes** unchanged. Those legacy pins remain in
+their original sections and are not rewritten by this additive adapter.
+
+### Native snapshots and exact typed occurrence selectors
+
+The adapter retains exact native scope, intervention/formulation, route, target,
+native time unit, support/research scope, strata, arms, formulations, assignment
+clusters, parents, matings, pregnancies, birth cohorts, conceptuses, support
+episodes, offspring, generations, lineage links, stage transitions and their
+accounting, requirements, assays, QC records and assessments, observations and
+observation assessments, cohort/disposition maps, requirement-time and common-
+completer maps, domain summaries, nonclaims, readiness and inference boundaries,
+input summary, and native `resource_usage`.
+
+D1 uses parents; D2 conceptuses; D3 matings/pregnancies; D4 support episodes;
+D5 stage transitions; D6 birth cohorts/conceptuses; D7 offspring; and D8 the
+offspring's own matings, pregnancies, birth cohorts, and offspring. Assignment,
+litter, recipient, rearing, device, and culture connected components remain
+native independence accounting and are **not** selector `unit_ids`. F0 founding
+exposure, F1+ `source_offspring_id`/reproductive-maturation origins, contiguous
+F0–Fn generation topology, complete stage-transition conservation, destructive
+sampling, negative outcomes, and survivor-only censoring remain visible without
+becoming denominator erasure, safety, or harm.
+
+Reproductive/developmental requirements accept only exact unique selector kinds:
+
+- `parent_ids`, `mating_ids`, `pregnancy_ids`, and `birth_cohort_ids`;
+- `conceptus_ids`, `offspring_ids`, `generation_ids`, and
+  `support_episode_ids`; and
+- `endpoint_ids`, `unit_ids`, and `assay_ids`.
+
+Empty or omitted arrays impose no additional ID restriction. The eight typed
+subject/generation families are rejected for unrelated schemas. Region, locus,
+axis, feature, cell-type, perturbation, outcome, organ, analyte, antigen, and
+matrix selectors are rejected for reproductive/developmental domains rather
+than being overloaded. Each requested-ID array retains the existing 256-ID cap.
+Native occurrence inventories preserve exact source IDs and JSON Pointers.
+
+For any request with a nonempty selector, each qualifying observation occurrence
+must satisfy the **conjunction of every nonempty selector kind** by containing
+at least one requested ID from every such kind. The composer then **unions
+qualifying occurrences for requested-ID coverage**. Several qualifying
+occurrences can collectively cover several requested IDs, so one occurrence need
+not contain every requested ID; every requested ID must nevertheless appear in
+that union. Independent registries, different native occurrences, assignment/
+litter/device components, other generations, or other support contexts cannot
+be stitched into an apparently complete tuple.
+
+If the union is empty or inadequate, coverage emits
+**`reproductive_joint_occurrence_gap`**, status `blocked_missing`/coverage
+`missing`, and exact missing tuple members in **`joint_occurrence_gap_ids`** as
+`kind:id`. Missing inventoried IDs also remain exact `missing_<selector>` and
+`gap_ids` gaps. QC-only assays and unobserved typed subjects, generations,
+endpoints, and assays are backfilled once with unique native pointers as
+ineligible/`not_assessed`. Unselected requirement/time occurrences emit
+`reproductive_requirement_time_not_gate_selected`; synthetic, inferred, proxy,
+QC-failing, not-assessed, and otherwise unmeasured occurrences retain native
+status/reasons and cannot satisfy measured coverage. Measured negative,
+observed-zero, and bounded records remain separately visible research
+accounting, never automatic safety, harm, absence, or survival.
+
+Identical complete same-scope sources produce duplicate ambiguity; differing
+status/provenance/gate/ID declarations produce unresolved conflicts. The
+composer never picks a winner, averages conflicts, or majority-votes. Research
+review eligibility requires every requirement measured complete with no gaps or
+conflicts and reaches at most `eligible_for_scoped_human_review`.
+Biological/clinical claims remain `blocked_biological_or_clinical_nonclaim`
+regardless of measured-looking completeness.
+
+### Conditional exact Decimal, nonclaims, resources, and output behavior
+
+Only reproductive/developmental-schema source JSON is reparsed with the native
+exact-Decimal/bounded-integer parser. Only a composition containing such a
+source selects reproductive-aware exact-Decimal output encoding. Exact schedule,
+actual-time, support-duration, native-value, and LOD/LOQ lexemes are retained
+without binary-float rounding. Mixed compositions retain legacy float lexemes
+for legacy sources. When no reproductive/developmental source participates,
+legacy source parsing, legacy float encoding, conditional nonclaims,
+limitations, resource fields, and composed bytes remain unchanged.
+
+Reproductive/developmental compatibility records and the composed nonclaim
+inventory add all thirteen native codes only when this schema participates;
+each remains `claim_supported: false`: `parent_exposure_not_transmission`,
+`edited_embryo_not_safe_heritability`,
+`genotype_or_pgt_not_developmental_safety`, `biomarkers_not_function`,
+`ex_utero_in_utero_noninterchangeable`,
+`support_survival_not_birth_or_development`,
+`litter_offspring_pseudoreplication`, `unknown_loss_not_absence`,
+`genotype_persistence_not_multigenerational_safety`,
+`animal_not_human_safety`, `declared_provenance_unverified`,
+`scoped_review_only`, and
+`no_cross_scope_pooling_or_developmental_conversion`. The exact meanings are
+listed in the native guide. Native maximum positive claim is exactly
+`eligible_for_scoped_human_review` only under its applicable-domain and genuine
+treated-evidence contract; otherwise it is `none`. Every native biological,
+clinical, reproductive, developmental, heritable, ectogenesis,
+gestational-equivalence, pregnancy-readiness, and authorization flag remains
+false. No risk estimate, incidence comparison, cross-species/generation/stage/
+support pooling, developmental-age conversion, parameter transfer,
+biological-state coupling, metric pooling, composite score, or provenance
+authentication is introduced.
+
+The adapter retains exact native resource usage and adds three separate
+precharged budgets:
+
+- aggregate reproductive/developmental **candidate scopes: 1,000,000**, summed
+  from native mirrors before coverage;
+- reproductive/developmental **selector occurrences: 1,000,000**, charged
+  before occurrence filtering; and
+- reproductive/developmental **selector/gap work: 8,000,000**, also charged
+  before occurrence filtering.
+
+Existing composer ceilings are unchanged: request 4,000,000 bytes; each source
+64,000,000 bytes; aggregate declared source bytes 128,000,000; 16 reports; 32
+claims; 64 requirements per claim; 256 total requirements; 256 unique IDs per
+requested-ID array; JSON nesting 128; at most 120 source pairs with the report
+cap; and 32,000,000 serialized output bytes including the trailing newline.
+Native or composer budget excess fails rather than silently skipping a source,
+component, or selector scan.
+
+Composition prints identical sorted-key, strict-finite UTF-8 JSON to stdout and
+`--out` with a trailing newline. Request/source validation and bounded encoding
+finish before output creation. Exclusive creation, racing creation, and dangling
+symlinks never clobber an existing output; malformed input or native-validation
+failure exits 2 without a partial file. Duplicate or contradictory sources never
+select a winner.
+
+### Example claims, focused history, and final release verification
+
+Both claims in the committed example request remain negative controls: the
+research-completeness claim is **`blocked_missing`** with `claim_supported:
+false` and every native domain `not_assessed`; the biological/clinical claim is
+**`blocked_biological_or_clinical_nonclaim`** with `claim_supported: false`.
+The empty synthetic scope does not manufacture a measured record or positive
+claim.
+
+The independent native signoff is clean with **104/104 expectations**, the
+native focused suite has **56 tests**, the independent ledger review has **no
+material findings**, and the ledger suite has **117 tests**. The combined
+focused total is **173 tests**. Focused coverage includes all positive native
+scopes, once-per-source private rebuilding, every selector and joint-gap case,
+QC-only/unselected/unobserved backfills, forged mirrors, exact Decimal and mixed
+legacy encoding, resource precharges, deterministic replay, append-only output,
+and all 17 legacy artifact/request pins plus six legacy composed outputs.
+
+Final release verification after all fixes is **GO**. Ruff checking of `src`,
+`tests`, and `scripts` is clean. Full
+`PYTHONPATH=src python3 -B -m unittest discover -s tests -v` passed **1,076
+tests**. `python3 -B scripts/verify_hub.py` passed **1,076 tests**, verified
+**20 receipts**, **13 modalities**, and **2 vectors**, and reported **web bundle
+ok**. `git diff --check` is clean; deterministic native/composed double replay
+and no-clobber checks passed; all **17 prior artifact/request pins** and all
+**six prior composed outputs** remain preserved with no reproductive/developmental
+leakage; and the changed-file secrets scan is clean. The final independent
+release audit is **GO**, including **209/209 mandatory-role deletions blocked**,
+**40/40 role substitutions failed closed**, and mixed D4 stage cross-binding
+probes blocked.
+
+The Wave 23 checkpoint configuration is branch
+`wave/reproductive-developmental-empirical-2026-12-19` with annotated tag
+`checkpoint/wave23-reproductive-developmental-empirical-2026-12-19`. No commit
+hash or push/publication assertion is embedded here; the external checkpoint
+manifest is the publication and remote-state record. The final pins above are
+unchanged. This record adds no real measured dataset, biological result, safety
+conclusion, or clinical validation.
+Nonduplication boundaries remain in the native guide: somatic aging/function/
+exposure/immune modules do not establish reproductive or descendant outcomes,
+and cosmetic and bioprinting claims are unchanged.

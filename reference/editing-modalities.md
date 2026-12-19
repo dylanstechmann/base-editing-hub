@@ -103,6 +103,36 @@ manifest is the publication and remote-state record. The nonduplication links ar
 [`../docs/ORGANISMAL_EXPOSURE_EMPIRICAL.md`](../docs/ORGANISMAL_EXPOSURE_EMPIRICAL.md),
 and [`../docs/PIGMENTATION_EMPIRICAL.md`](../docs/PIGMENTATION_EMPIRICAL.md).
 
+### Reproductive/developmental evidence boundary
+
+Editor chemistry, delivery, gonadal exposure, hormone or gamete measurements,
+PGT/genotype, editing, and germline transmission answer different questions and
+do not by themselves establish fertility, development, or heritable safety.
+[`../docs/REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL.md`](../docs/REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL.md)
+separately accounts eight human/animal domains from parental reproductive
+function through descendants' own multigenerational reproduction. It requires
+typed lifecycle/lineage records, F0 founding exposure and F1+ origins, direct
+assay/QC, conserved stage transitions, independent assignment and lifecycle
+components, exact schedules/common completers, and native birth/offspring
+outcomes. Two independent clusters are a record-completeness floor, not power.
+
+```sh
+basehub assess-reproductive-developmental-evidence \
+  --dataset examples/reproductive_developmental_empirical_demo.json
+
+basehub compose-safety-evidence-ledger \
+  --request examples/cross_model_safety_ledger/request_reproductive_developmental.json
+```
+
+The demo is visibly **SYNTHETIC TEST-ONLY animal**, empty/failing/`not_assessed`.
+Artificial-womb and embryo-culture records remain research models; support
+survival is not birth, offspring health, complete ectogenesis, equivalent
+gestation, human pregnancy readiness, or clinical use. Somatic aging/function/
+exposure/immune modules do not establish reproductive or descendant outcomes,
+and cosmetic and bioprinting claims are unchanged. Maximum status is exactly
+`eligible_for_scoped_human_review`; all biological/clinical/readiness flags
+remain false.
+
 ---
 
 ## 4. Mapping to Sibling Repositories

@@ -120,3 +120,27 @@ See [`../METHODS.md`](../METHODS.md) for the exact SantaLucia/Sugimoto Tm models
 the AYBEv3 prior/secondary-evidence boundary, and the login-gated
 [Addgene sequence access and refresh runbook](../docs/ADDGENE_ACCESS.md) used
 by the vector profile checks. Order files are in-silico design text only.
+
+---
+
+## 7. Correction Scope Does Not Supply Reproductive or Descendant Evidence
+
+Monogenic correction, somatic aging/function, exposure, immune, chromatin,
+clonal, pigmentation, cosmetic, and bioprinting scopes do not establish
+reproductive, pregnancy, birth, descendant, or heritable outcomes. The separate
+[`../docs/REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL.md`](../docs/REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL.md)
+guide accounts eight human/animal domains from parental fertility and germline
+lineage through offspring development and multigenerational reproduction. It
+requires typed lifecycle records, F0 founding exposure and F1+ origins, direct
+QC, independent connected components, exact schedules/common completers, and
+conserved attrition; two independent clusters are a completeness floor, not
+power.
+
+Genotype, PGT, editing, or transmission is not development or heritable safety;
+gonadal exposure, hormones, and gametes are not fertility; and artificial-womb
+or embryo-culture support survival is not birth, offspring health, complete
+ectogenesis, equivalent gestation, human pregnancy readiness, or clinical use.
+The committed demo is visibly **SYNTHETIC TEST-ONLY animal**, empty/failing/
+`not_assessed`. Maximum research status is exactly
+`eligible_for_scoped_human_review`; every biological/clinical/readiness flag
+remains false. Cosmetic and bioprinting claims are unchanged.

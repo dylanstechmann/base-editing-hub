@@ -138,3 +138,34 @@ primers, with a deterministic in-silico ligation record and vector/enzyme route.
   dominant product, so an A5/A6 bystander is reported as `A>G` rather than as the
   target's transversion. That byproduct accounting, plus MIT local off-target
   scoring, remains a local sequence check rather than a genome-wide assay.
+
+---
+
+## 8. Sequence and Cell Denominators Are Not Reproductive Outcomes
+
+PAM/window geometry, intended-only cell fractions, genotype/PGT, editing, and
+germline transmission do not establish fertility, development, birth, offspring
+health, or heritable safety. The separate
+[`../docs/REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL.md`](../docs/REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL.md)
+contract keeps those sequence/cell-level questions upstream of eight native
+human/animal domains spanning parental reproductive function through
+multigenerational reproduction. It uses typed lifecycle/lineage registries,
+F0/F1+ origins, direct QC, independent connected components, exact schedules/
+common completers, and conserved attrition rather than converting molecular or
+cell fractions into descendant evidence. Two independent clusters are a
+record-completeness floor, not statistical power.
+
+```sh
+basehub assess-reproductive-developmental-evidence \
+  --dataset examples/reproductive_developmental_empirical_demo.json
+```
+
+The demo is visibly **SYNTHETIC TEST-ONLY animal**, empty/failing/`not_assessed`.
+Gonadal exposure, hormones, and gametes are not fertility; artificial-womb or
+embryo-culture support survival is not birth, offspring health, complete
+ectogenesis, or equivalent gestation. This human/animal intake makes no plant,
+risk-estimate, cross-species/generation/stage/support pooling, or developmental-
+age conversion claim. Maximum status is exactly
+`eligible_for_scoped_human_review`; all biological/clinical/readiness flags
+remain false. Somatic aging/function/exposure/immune modules, cosmetic
+applications, and bioprinting claims remain separate and unchanged.

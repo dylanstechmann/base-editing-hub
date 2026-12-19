@@ -1913,3 +1913,208 @@ pages, so they no longer rest on indirect public-map cross-checks.
   push/publication assertion is embedded here; the external checkpoint manifest
   is the publication and remote-state record. This record adds no real measured
   dataset, biological evidence, safety conclusion, or clinical result.
+
+## 2026-12-19 wave 23: reproductive/developmental empirical accounting and documentation (agent-run)
+
+- This additive Wave 23 record is on branch
+  `wave/reproductive-developmental-empirical-2026-12-19`, preserves all Wave 22
+  implementation and checkpoint history, and remains single-repository work.
+  The package version is additively `0.9.5`. The native guide is
+  [`docs/REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL.md`](docs/REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL.md);
+  the additive adapter contract and pins are in
+  [`docs/CROSS_MODEL_SAFETY_LEDGER.md`](docs/CROSS_MODEL_SAFETY_LEDGER.md).
+  No sibling repository or `main` is changed by this work.
+- **Motivation and source mapping, not evidence import.** The local
+  `regen-workbench` reproductive-aging denominator work, especially
+  `studies/checklist-translation-2026-10-19/rapamycin/REPORT.md` and its
+  `ANALYSIS_PLAN.md`, motivates keeping parent exposure, endocrine/gamete/organ
+  measurements, direct reproductive function, intended somatic benefit, and
+  human translation separate rather than allowing tissue mass, hormones,
+  pathway selectivity, or observational contrasts to become fertility evidence.
+  The local `artificial-womb-models` embryo/fetal support and lineage evidence
+  map, especially `EVIDENCE.md` and
+  `config/source_inventories/fetal_ovine_support_transition_2023_2026.json`,
+  motivates preserving embryo/fetal stages, support entry/exit, cohort linkage,
+  destructive sampling, transition and follow-up outcomes without concatenating
+  studies into gestation or treating support survival as birth. These sibling
+  records are motivation-only source mappings: no sibling code, observations,
+  denominators, parameters, pins, evidence, or readiness claims are imported,
+  and no runtime cross-repository coupling is added.
+- **Exact native contract.** `basehub
+  assess-reproductive-developmental-evidence --dataset <JSON> [--out <PATH>]`
+  accepts `baseevidence-reproductive-developmental-empirical-input/1` and emits
+  `baseevidence-reproductive-developmental-empirical/1` with analysis kind
+  `offline_deterministic_reproductive_developmental_independent_unit_evidence_accounting`.
+  It is pure-standard-library, offline, deterministic declared-record human/
+  animal accounting with exact Decimal schedules, values, bounds, and support
+  durations. It authenticates no provenance, runs no reproductive model,
+  estimates no risk or incidence, converts no developmental age, and pools no
+  species, arm, stratum, generation, stage, support context, litter, or lineage.
+  The committed demo is visibly SYNTHETIC TEST-ONLY animal, empty/failing/
+  `not_assessed`, explicitly artificial-womb scoped, and not biological evidence.
+- **Eight-domain architecture.** D1 is parental fertility/reproductive function;
+  D2 germline editing/reproductive lineage; D3 mating/conception/in-utero
+  pregnancy; D4 ex-utero embryo/fetal support; D5 pregnancy loss/developmental
+  attrition; D6 birth/litter outcomes; D7 offspring growth/development; and D8
+  offspring fertility/multigenerational reproduction. Typed parent, mating,
+  pregnancy, birth-cohort, conceptus, support-episode, offspring, generation,
+  lineage, and stage-transition registries preserve native lifecycle identity.
+  D1 requires gamete/endocrine/organ and functional fertility; D2 separates
+  intended/bystander/off-target/mosaic/transmission measurements from genotype/
+  PGT proxies; D3 keeps mating, implantation, pregnancy, placenta, and maternal–
+  fetal scopes distinct; D4 derives its required support-survival role from
+  preimplantation, postimplantation, or artificial-womb support; D5 conserves
+  stage-resolved loss and complete ascertainment; D6 retains human birth/animal
+  litter, live birth, stillbirth, congenital defect, and neonatal disposition;
+  D7 requires longitudinal survival, growth, organ/neurodevelopment, function,
+  and reproductive maturation; and D8 requires descendants' own mating,
+  pregnancy, birth, and offspring records rather than F1 genotype persistence.
+- **Lifecycle and exposure anchors.** Generations form a contiguous F0–Fn chain;
+  F0 records found their own lineages, and F1+ genetic parents require one-to-one
+  `source_offspring_id` plus `reproductive_maturation` origins. Whenever D8 is
+  applicable or any applicable treated experimental evidence exists,
+  `direct_exposure_generation_ids` must identify exactly the sole F0 founding
+  exposure generation. Parent roles, genetic sire/dam, gestational carrier,
+  rearing, conception, embryo transfer, support, birth allocation, birth, and
+  reproductive-maturation edges are acyclic, endpoint/role/scope checked, and
+  cannot be relabeled across generations. D8 independently requires F1 and F2
+  own-reproduction scope; F1 transmission is not F2 or multigenerational safety.
+- **Direct measurement, QC, controls, and lifecycle consistency.** Dataset,
+  domain, formulation, cluster, lineage, subject, assay, observation, and QC
+  provenance/directness are independently checked. Role-specific native assays
+  require shared and domain-specific QC, species/reagent/matrix/stage agreement,
+  exact schedules, and native units. Active formulations must be active and
+  component-distinct from comparator formulations; treated and matched negative
+  controls cannot be replaced by comparator-only or positive-hazard records.
+  Cross-record checks close outcome contradictions for nonconception, pregnancy
+  loss/zero litter, resorption, support survival/death, live birth, stillbirth,
+  neonatal death, surviving offspring, destructive sampling, terminal timing,
+  and positive/negative observations. Live-born conceptuses require exactly one
+  offspring and birth edge.
+- **Independent components and completers.** Every required scope, requirement,
+  and exact time retains typed subjects and exact observation coverage. Two
+  independent clusters per requirement/scope and two common completer clusters
+  across mandatory requirements are a **record-completeness floor, not
+  statistical power**. Run/litter/recipient/rearing clustering uses connected
+  components: D3 shared recipients; D4 transitive culture/device runs; D6
+  assignment/litter/recipient/pregnancy/birth allocation; D7 actual rearing plus
+  birth components; and D8 independently founded lineages. Siblings, cousins,
+  repeated matings, technical repeats, device/culture runs, and survivor-only
+  stitching never create independent n. D7 requires at least two longitudinal
+  times and surviving common completers; terminal metadata alone cannot create
+  a completer.
+- **Conservation and unknowns.** D5 exact native stage topology requires
+  `allocated = advanced + lost + validly_excluded + unknown` with nonnull,
+  disjoint, exhaustive categories, no duplicate stage allocation, and no
+  post-allocation omission or founder pooling. Empty allocation is 0/0
+  undefined, not 0%; null categories and unknown loss remain unknown; an
+  explicitly conserved empty lost list is observed zero. Nonconception, zero
+  litter, resorption, stillbirth, neonatal/early death, withdrawal, destructive
+  sampling, valid exclusion, and follow-up loss remain visible rather than
+  erasing denominators. Measured negative, observed-zero, and below-LOD/LOQ
+  records retain separate native semantics and never imply safety, harm,
+  absence, or survival.
+- **Human and artificial-womb boundaries.** Human D1/D3/D6/D7/D8 evidence must
+  remain clinical; clinical mating-record applicability and rationale are paired,
+  while animals cannot use that exemption and must retain source mating records.
+  Human records are not forced into fabricated animal mating, biopsy, necropsy,
+  housing, or interventions, but missing evidence still blocks and cannot be
+  made complete by exemption. Preimplantation culture, postimplantation embryo
+  support, and artificial-womb fetal support preserve exact entry/exit stages
+  and positive native duration for support survival. Artificial-womb and embryo
+  culture remain research models, never equivalent gestation, complete
+  ectogenesis, human pregnancy readiness, clinical use, or intervention
+  authorization. There are no plant claims, risk estimates, cross-species/
+  generation/stage/support pooling, or developmental-age conversion.
+- **Adversarial audit closures recorded by the implementation.** Native audit
+  remediation closed outcome contradictions and global unknown/support/birth
+  consistency; lineage roles and one-to-one descendant-parent origins;
+  formulation component semantics and active-versus-control indistinguishability;
+  run/litter/rearing/recipient connected-component clustering; conceptus
+  lifecycle stage/outcome state machines and repeated support episodes;
+  generation anchors independent of D8 applicability relabeling; mandatory roles
+  enforced per exact arm/stratum/generation/support scope so comparators cannot
+  fill treated omissions; and D4 observations/subjects exactly matching each
+  requirement's support kind and developmental stages. Graph-wide resource scans
+  include unselected/not-applicable observations and large direct-string
+  preflight; iterative deep mapping/sequence encoding and exact comparison; and
+  nonblocking FIFO/swap-race loader completion with deadline handling. Public
+  assessment precharges before the second subject list; required-combination,
+  candidate-scope, graph-work, blocking-reason, gap, collection, and
+  streaming-output ceilings fail closed. No full-suite result is inferred from
+  these focused closures.
+- **Native claim ceiling and nonduplication.** Maximum native positive claim is
+  exactly `eligible_for_scoped_human_review` only when every applicable domain
+  is measured complete, at least one domain applies, genuine treated evidence
+  exists, and no blocker remains; otherwise `none`. All eighteen reproductive,
+  fertility, pregnancy, embryo/fetal, birth/litter, offspring/developmental,
+  heritable/multigenerational, complete-ectogenesis, equivalent-gestation,
+  clinical, pregnancy-readiness, and authorization flags remain false. Gonadal
+  exposure/hormones/gametes are not fertility; genotype/PGT/editing/transmission
+  is not development or heritable safety; support survival is not birth,
+  offspring health, or complete ectogenesis. Somatic aging/function/exposure/
+  immune modules do not establish reproductive or descendant outcomes; cosmetic
+  and bioprinting claims remain unchanged.
+- **Separate ledger adapter.** `basehub compose-safety-evidence-ledger --request
+  examples/cross_model_safety_ledger/request_reproductive_developmental.json
+  [--out <PATH>]` pins exact source bytes/SHA-256/scope and privately calls the
+  native emitted-report validator exactly once per source, rebuilding through
+  the private builder once without any public assessor, simulator, or
+  calibrator. It retains all eight native snapshots and supports exactly eleven
+  selectors: parent, mating, pregnancy, birth-cohort, conceptus, offspring,
+  generation, support-episode, endpoint, unit, and assay IDs. Every nonempty
+  selector kind conjoins within one observation occurrence before qualifying
+  occurrences are unioned; unrelated registries, occurrences, generations,
+  support contexts, or assignment/litter/device clusters cannot be stitched.
+  Inadequate unions emit `reproductive_joint_occurrence_gap` and exact missing
+  tuple IDs. QC-only/unselected/unobserved records remain visible with unique
+  backfill pointers and cannot become measured coverage.
+- Reproductive-only source parsing uses exact Decimal/bounded integers;
+  reproductive-aware exact encoding, conditional nonclaims, limitations, and
+  resource fields apply only when this schema participates, leaving legacy bytes
+  unchanged otherwise. Aggregate candidate scopes are capped at 1,000,000,
+  selector occurrences at 1,000,000, and selector/gap work at 8,000,000, all
+  precharged before filtering; existing request/source/output ceilings remain.
+  Duplicate/conflicting sources never select a winner. Both example claims stay
+  negative controls: research completeness is `blocked_missing`/
+  `not_assessed`, and biological/clinical is
+  `blocked_biological_or_clinical_nonclaim`; both have `claim_supported: false`.
+  Every biological/clinical/readiness flag remains false.
+- **Independent focused signoffs and exact pins.** Native signoff is clean at
+  **104/104 expectations** with **56 native tests**. Independent ledger review
+  reports **no material findings** with **117 ledger tests**. The combined
+  focused total is **173 tests**. Current exact new pins are native artifact
+  `examples/cross_model_safety_ledger/reproductive_developmental_empirical.json`
+  **101,914 bytes**, SHA-256
+  `7fbbb72c63eedc51235ceedf091daa387f39ecc63a8a907fb56e2855994170b5`;
+  request `examples/cross_model_safety_ledger/request_reproductive_developmental.json`
+  **3,047 bytes**, SHA-256
+  `69bb8161c3213c5ace920f2cac93499139c1730c8f2de5cf9e233134bbba0637`;
+  and deterministic composed output **213,127 bytes**, SHA-256
+  `4abec5bb42d125b7a927d041a21189751d0e632d298301afd884e70f1446dd64`.
+  Focused legacy checks preserve all **17 prior artifact/request pins** and all
+  **six prior composed outputs** unchanged. No digest is assigned to the
+  synthetic input demo, and no legacy pin is rewritten.
+- **Final release verification is GO after all fixes.** The earlier full run was
+  superseded by a final full run after the native scope remediations. Final Ruff
+  checking of `src`, `tests`, and `scripts` is clean. Full
+  `PYTHONPATH=src python3 -B -m unittest discover -s tests -v` passed **1,076
+  tests**. `python3 -B scripts/verify_hub.py` passed **1,076 tests**, verified
+  **20 receipts**, **13 modalities**, and **2 vectors**, and reported **web
+  bundle ok**. `git diff --check` is clean; deterministic native/composed double
+  replay and no-clobber checks passed; all **17 prior artifact/request pins** and
+  all **six prior composed outputs** remain preserved with no reproductive/
+  developmental leakage; and the changed-file secrets scan is clean with no
+  credentials found. The final independent release audit is **GO**, including
+  **209/209 mandatory-role deletions blocked**, **40/40 role substitutions failed
+  closed**, and mixed D4 stage cross-binding probes blocked. The focused history
+  remains useful detail: **56 native tests**, **117 ledger tests**, **173 combined
+  focused tests**, native signoff **104/104 expectations**, and independent
+  ledger review with no material findings.
+- **Wave 23 checkpoint configuration.** The configuration is branch
+  `wave/reproductive-developmental-empirical-2026-12-19` with annotated tag
+  `checkpoint/wave23-reproductive-developmental-empirical-2026-12-19`. No commit
+  hash or push/publication assertion is embedded here; the external checkpoint
+  manifest is the publication and remote-state record. The final pins above remain
+  unchanged. No real measured dataset, biological result, safety conclusion, or
+  clinical validation is added.
