@@ -4,6 +4,8 @@ import io
 import json
 import os
 import runpy
+import subprocess
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -15,6 +17,7 @@ from baseevidence import chromatin_multiomic_empirical as chromatin_module
 from baseevidence import clonal_spatial_empirical as empirical_module
 from baseevidence import cross_model_safety_ledger as ledger_module
 from baseevidence import immune_pathology_empirical as immune_module
+from baseevidence import longevity_aging_empirical as longevity_module
 from baseevidence import organismal_exposure_empirical as exposure_module
 from baseevidence import organismal_function_empirical as organismal_module
 from baseevidence import pigmentation_empirical as pigmentation_empirical_module
@@ -42,6 +45,11 @@ from baseevidence.immune_pathology_empirical import EMPIRICAL_DOMAINS as IMMUNE_
 from baseevidence.immune_pathology_empirical import (
     assess_immune_pathology_empirical_input,
     encode_immune_pathology_empirical,
+)
+from baseevidence.longevity_aging_empirical import EMPIRICAL_DOMAINS as LONGEVITY_DOMAINS
+from baseevidence.longevity_aging_empirical import (
+    assess_longevity_aging_empirical_input,
+    encode_longevity_aging_empirical,
 )
 from baseevidence.organismal_exposure_empirical import EMPIRICAL_DOMAINS as EXPOSURE_DOMAINS
 from baseevidence.organismal_exposure_empirical import (
@@ -7307,6 +7315,1307 @@ class PlantRegenerationGenerationalLedgerChecks(unittest.TestCase):
                 self.assertNotIn(vocabulary, output, name)
         self.assertEqual(len(request_raw), 2928)
         self.assertEqual(hashlib.sha256(request_raw).hexdigest(), "e4fda03e5a002f94a218e65831c76410d1798b161a7338f43c05f58cf2f88927")
+
+
+class LongevityAgingLedgerChecks(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.longevity_helpers = runpy.run_path(str(TEST_DIR / "test_longevity_aging_empirical.py"))
+        complete_input = cls.longevity_helpers["measured_document"]("animal")
+        complete_input["scope_id"] = SCOPE
+        cls.complete_input = complete_input
+        cls.complete_document = assess_longevity_aging_empirical_input(complete_input)
+        cls.complete_raw = encode_longevity_aging_empirical(cls.complete_document)
+        primary_input = cls.longevity_helpers["primary_animal_document"]()
+        primary_input["scope_id"] = SCOPE
+        cls.primary_input = primary_input
+        cls.primary_document = assess_longevity_aging_empirical_input(primary_input)
+        cls.primary_raw = encode_longevity_aging_empirical(cls.primary_document)
+        cls.synthetic_input = longevity_module.load_longevity_aging_empirical_input(
+            REPO_ROOT / "examples" / "longevity_aging_empirical_demo.json"
+        )
+        cls.synthetic_raw = (EXAMPLE_DIR / "longevity_aging_empirical.json").read_bytes()
+        pigmentation_helpers = runpy.run_path(str(TEST_DIR / "test_pigmentation_empirical.py"))
+        cls.mixed_legacy_raw = encode_pigmentation_evidence(
+            assess_pigmentation_evidence_input({**pigmentation_helpers["measured_document"](), "scope_id": SCOPE})
+        )
+        cls.input_by_domain = {}
+        cls.documents_by_domain = {}
+        cls.raw_by_domain = {}
+        aggregate_input = cls.domain_input(longevity_module.D1)
+        aggregate_input["source_aggregates"] = [{
+            "aggregate_id": "TEST-source-aggregate-not-unit-complete",
+            "arm_id": "treated-challenge", "stratum_id": "TEST-animal-stratum",
+            "kind": "TEST-ONLY source median inventory, never a full survival distribution",
+            "native_value": Decimal("9.5"), "native_unit": "TEST-native-months",
+            "provenance": cls.longevity_helpers["provenance"](),
+            "description": "TEST-ONLY source aggregate; complete unit/risk records remain separately required.",
+        }]
+        cls.aggregate_input = aggregate_input
+        cls.aggregate_document = assess_longevity_aging_empirical_input(aggregate_input)
+        cls.aggregate_raw = encode_longevity_aging_empirical(cls.aggregate_document)
+
+    @classmethod
+    def domain_input(cls, domain):
+        if domain == longevity_module.D5:
+            return copy.deepcopy(cls.complete_input)
+        if domain in cls.input_by_domain:
+            return copy.deepcopy(cls.input_by_domain[domain])
+        document = copy.deepcopy(cls.primary_input)
+        document["requirements"] = [item for item in document["requirements"] if item["domain"] == domain]
+        document["assays"] = [item for item in document["assays"] if item["domain"] == domain]
+        assay_ids = {item["assay_id"] for item in document["assays"]}
+        document["qc_records"] = [item for item in document["qc_records"] if item["assay_id"] in assay_ids]
+        document["observations"] = [item for item in document["observations"] if item["domain"] == domain]
+        document["pathology_records"] = [item for item in document["pathology_records"] if item["domain"] == domain]
+        document["risk_intervals"] = [item for item in document["risk_intervals"] if item["domain"] == domain]
+        for native_domain, ledger_key in longevity_module.DOMAIN_LEDGER_KEYS.items():
+            if native_domain == domain:
+                continue
+            document["evidence_ledger"][ledger_key].update(
+                status="not_assessed", treated_arm_ids=[], comparator_arm_ids=[], required_requirement_ids=[],
+                requirements_prespecified=False, declared_common_completer_unit_ids=[],
+            )
+        cls.input_by_domain[domain] = copy.deepcopy(document)
+        return document
+
+    @classmethod
+    def raw_for_domain(cls, domain):
+        if domain not in cls.raw_by_domain:
+            document = assess_longevity_aging_empirical_input(cls.domain_input(domain))
+            cls.documents_by_domain[domain] = document
+            cls.raw_by_domain[domain] = encode_longevity_aging_empirical(document)
+        return cls.raw_by_domain[domain]
+
+    def write_request(self, directory, report_specs, claims, *, ledger_id="test-longevity-ledger"):
+        root = Path(directory)
+        reports = []
+        for source_id, raw, scope in report_specs:
+            filename = f"{source_id}.json"
+            (root / filename).write_bytes(raw)
+            reports.append({
+                "source_id": source_id, "path": filename, "bytes": len(raw),
+                "sha256": hashlib.sha256(raw).hexdigest(), "scope_id": scope,
+            })
+        path = root / "request.json"
+        path.write_bytes(encoded({
+            "schema_id": INPUT_SCHEMA_ID, "ledger_id": ledger_id, "reports": reports, "claims": claims,
+        }))
+        return path
+
+    def eligible_observation(self, native_report, domain, **constraints):
+        eligible_ids = {
+            item["observation_id"] for item in native_report["observation_assessments"]
+            if item["empirical_status"] == "measured_eligible"
+        }
+        for observation in native_report["observations"]:
+            if observation["domain"] != domain or observation["observation_id"] not in eligible_ids:
+                continue
+            if "arm_id" in constraints:
+                unit = next(item for item in native_report["independent_units"] if item["unit_id"] == observation["unit_id"])
+                if unit["arm_id"] != constraints["arm_id"]:
+                    continue
+            if all(observation[key] == value for key, value in constraints.items() if key != "arm_id"):
+                return observation
+        raise AssertionError(f"no eligible observation for {domain} {constraints}")
+
+    def unit_selectors(self, native_report, unit_id, *, include_challenge=False):
+        unit = next(item for item in native_report["independent_units"] if item["unit_id"] == unit_id)
+        result = {
+            "unit_ids": [unit_id], "arm_ids": [unit["arm_id"]], "stratum_ids": [unit["stratum_id"]],
+            "site_ids": [unit["site_id"]], "assignment_component_ids": [unit["assignment_component_id"]],
+        }
+        for kind, field in (
+            ("cage_ids", "cage_id"), ("litter_ids", "litter_id"), ("husbandry_ids", "husbandry_id"),
+            ("challenge_run_ids", "challenge_run_id"),
+        ):
+            if unit[field] is not None and (field != "challenge_run_id" or include_challenge):
+                result[kind] = [unit[field]]
+        if include_challenge and unit["challenge_id"] is not None:
+            result["challenge_ids"] = [unit["challenge_id"]]
+        return result
+
+    def observation_requirement(self, native_report, observation):
+        requirement = next(item for item in native_report["requirements"] if item["requirement_id"] == observation["requirement_id"])
+        assay = next(item for item in native_report["assays"] if item["assay_id"] == observation["assay_id"])
+        qc = [item for item in native_report["qc_records"] if item["assay_id"] == assay["assay_id"]]
+        selected = {
+            "domain": observation["domain"],
+            **self.unit_selectors(native_report, observation["unit_id"], include_challenge=requirement["challenge_id"] is not None),
+            "requirement_ids": [observation["requirement_id"]], "assay_ids": [observation["assay_id"]],
+            "qc_ids": [item["qc_id"] for item in qc], "observation_ids": [observation["observation_id"]],
+            "frailty_item_ids": [item["item_id"] for item in observation["frailty_item_results"]],
+            "assay_batch_ids": list(observation["assay_batch_ids"]),
+            "necropsy_batch_ids": list(observation["necropsy_batch_ids"]),
+        }
+        for field, kind in (
+            ("mirrors_requirement_id", "mirrors_requirement_ids"),
+            ("mirrors_assay_id", "mirrors_assay_ids"),
+            ("mirrors_observation_id", "mirrors_observation_ids"),
+        ):
+            source = requirement if field == "mirrors_requirement_id" else assay if field == "mirrors_assay_id" else observation
+            if source[field] is not None:
+                selected[kind] = [source[field]]
+        mirrored_qc = [item["mirrors_qc_id"] for item in qc if item["mirrors_qc_id"] is not None]
+        if mirrored_qc:
+            selected["mirrors_qc_ids"] = mirrored_qc
+        return {key: value for key, value in selected.items() if value}
+
+    def pathology_requirement(self, native_report, pathology):
+        assay_ids = {pathology["assay_id"], *(item["assay_id"] for item in pathology["disease_findings"])}
+        assays = [item for item in native_report["assays"] if item["assay_id"] in assay_ids]
+        qc = [item for item in native_report["qc_records"] if item["assay_id"] in assay_ids]
+        selected = {
+            "domain": pathology["domain"],
+            **self.unit_selectors(native_report, pathology["unit_id"], include_challenge=pathology["challenge_id"] is not None),
+            "pathology_ids": [pathology["pathology_id"]], "cause_pathology_ids": [pathology["pathology_id"]],
+            "organ_ids": [item["organ_id"] for item in pathology["organs"]],
+            "disease_ids": [item["disease_id"] for item in pathology["disease_findings"]],
+            "assay_ids": sorted(assay_ids), "qc_ids": [item["qc_id"] for item in qc],
+            "necropsy_batch_ids": list(pathology["necropsy_batch_ids"]),
+        }
+        if pathology["mirrors_pathology_id"] is not None:
+            selected["mirrors_pathology_ids"] = [pathology["mirrors_pathology_id"]]
+        mirrored_assays = [item["mirrors_assay_id"] for item in assays if item["mirrors_assay_id"] is not None]
+        if mirrored_assays:
+            selected["mirrors_assay_ids"] = mirrored_assays
+        mirrored_qc = [item["mirrors_qc_id"] for item in qc if item["mirrors_qc_id"] is not None]
+        if mirrored_qc:
+            selected["mirrors_qc_ids"] = mirrored_qc
+        return {key: value for key, value in selected.items() if value}
+
+    def risk_requirement(self, native_report, risk):
+        unit_ids = {
+            unit_id
+            for field in (
+                "prior_risk_unit_ids", "new_entrant_unit_ids", "death_unit_ids", "censor_unit_ids",
+                "destructive_sampling_unit_ids", "valid_exclusion_unit_ids", "loss_unit_ids",
+                "unknown_unit_ids", "next_risk_unit_ids",
+            )
+            for unit_id in risk[field]
+        }
+        stratum = next(item for item in native_report["strata"] if item["stratum_id"] == risk["stratum_id"])
+        selected = {
+            "domain": risk["domain"], "risk_interval_ids": [risk["interval_id"]],
+            "arm_ids": [risk["arm_id"]], "stratum_ids": [risk["stratum_id"]], "site_ids": [stratum["site_id"]],
+            "unit_ids": sorted(unit_ids),
+        }
+        if risk["mirrors_interval_id"] is not None:
+            selected["mirrors_interval_ids"] = [risk["mirrors_interval_id"]]
+        return selected
+
+    def exact_requirements(self, native_report):
+        requirements = [
+            self.observation_requirement(native_report, self.eligible_observation(native_report, domain))
+            for domain in (longevity_module.D1, longevity_module.D2, longevity_module.D3, longevity_module.D5)
+        ]
+        pathology = next(item for item in native_report["pathology_records"] if item["domain"] == longevity_module.D4)
+        requirements.insert(3, self.pathology_requirement(native_report, pathology))
+        return sorted(requirements, key=lambda item: item["domain"])
+
+    def canonical_selector_requirement(self, domain, kind, identifiers):
+        return {
+            "domain": domain, "scope_id": SCOPE, "region_ids": [], "locus_ids": [], "axis_ids": [],
+            **{selector: [] for selector in ledger_module.LONGEVITY_SELECTOR_KINDS},
+            kind: list(identifiers),
+        }
+
+    def coverage(self, source, requirement):
+        work = {"selector_occurrences": 0, "selector_gap_work": 0}
+        record, _ = ledger_module._coverage_for_requirement(
+            research([requirement]), requirement, "requirement_0001", [source],
+            {"selector_occurrences": 0, "selector_gap_work": 0},
+            {"selector_occurrences": 0, "selector_gap_work": 0},
+            {"selector_occurrences": 0, "selector_gap_work": 0}, work,
+        )
+        return record, work
+
+    def selector_probes(self):
+        native = self.complete_document
+        observation = self.eligible_observation(native, longevity_module.D2)
+        unit = next(item for item in native["independent_units"] if item["unit_id"] == observation["unit_id"])
+        result = {}
+        for kind, field in (
+            ("unit_ids", "unit_id"), ("arm_ids", "arm_id"), ("stratum_ids", "stratum_id"),
+            ("site_ids", "site_id"), ("assignment_component_ids", "assignment_component_id"),
+            ("cage_ids", "cage_id"), ("litter_ids", "litter_id"), ("husbandry_ids", "husbandry_id"),
+        ):
+            result[kind] = (longevity_module.D2, unit[field], "satisfied_measured_complete")
+        risk = next(item for item in native["risk_intervals"] if item["domain"] == longevity_module.D1)
+        result["risk_interval_ids"] = (longevity_module.D1, risk["interval_id"], "satisfied_measured_complete")
+        result["source_aggregate_ids"] = (
+            longevity_module.D1, "TEST-source-aggregate-not-unit-complete", "blocked_insufficient",
+        )
+        result["terminal_disposition_unit_ids"] = (longevity_module.D1, unit["unit_id"], "satisfied_measured_complete")
+        for kind, field in (
+            ("requirement_ids", "requirement_id"), ("assay_ids", "assay_id"), ("observation_ids", "observation_id"),
+        ):
+            result[kind] = (longevity_module.D2, observation[field], "satisfied_measured_complete")
+        result["qc_ids"] = (
+            longevity_module.D2,
+            next(item["qc_id"] for item in native["qc_records"] if item["assay_id"] == observation["assay_id"]),
+            "satisfied_measured_complete",
+        )
+        challenge_observation = self.eligible_observation(native, longevity_module.D3)
+        challenge_unit = next(item for item in native["independent_units"] if item["unit_id"] == challenge_observation["unit_id"])
+        result["challenge_ids"] = (longevity_module.D3, challenge_unit["challenge_id"], "satisfied_measured_complete")
+        result["challenge_run_ids"] = (longevity_module.D3, challenge_unit["challenge_run_id"], "satisfied_measured_complete")
+        pathology = next(item for item in native["pathology_records"] if item["domain"] == longevity_module.D4)
+        result["pathology_ids"] = (longevity_module.D4, pathology["pathology_id"], "satisfied_measured_complete")
+        result["cause_pathology_ids"] = (longevity_module.D4, pathology["pathology_id"], "satisfied_measured_complete")
+        result["organ_ids"] = (longevity_module.D4, pathology["organs"][0]["organ_id"], "satisfied_measured_complete")
+        result["disease_ids"] = (longevity_module.D4, pathology["disease_findings"][0]["disease_id"], "satisfied_measured_complete")
+        frailty = self.eligible_observation(native, longevity_module.D2, requirement_id=next(
+            item["requirement_id"] for item in native["requirements"]
+            if item["domain"] == longevity_module.D2 and item["role"] == "native_frailty"
+        ))
+        result["frailty_item_ids"] = (longevity_module.D2, frailty["frailty_item_results"][0]["item_id"], "satisfied_measured_complete")
+        result["assay_batch_ids"] = (longevity_module.D2, observation["assay_batch_ids"][0], "satisfied_measured_complete")
+        result["necropsy_batch_ids"] = (longevity_module.D4, pathology["necropsy_batch_ids"][0], "satisfied_measured_complete")
+        mirror = self.eligible_observation(native, longevity_module.D5)
+        mirror_requirement = next(item for item in native["requirements"] if item["requirement_id"] == mirror["requirement_id"])
+        mirror_assay = next(item for item in native["assays"] if item["assay_id"] == mirror["assay_id"])
+        result["mirrors_requirement_ids"] = (longevity_module.D5, mirror_requirement["mirrors_requirement_id"], "satisfied_measured_complete")
+        result["mirrors_assay_ids"] = (longevity_module.D5, mirror_assay["mirrors_assay_id"], "satisfied_measured_complete")
+        result["mirrors_qc_ids"] = (
+            longevity_module.D5,
+            next(item["mirrors_qc_id"] for item in native["qc_records"] if item["assay_id"] == mirror["assay_id"] and item["mirrors_qc_id"] is not None),
+            "satisfied_measured_complete",
+        )
+        result["mirrors_observation_ids"] = (longevity_module.D5, mirror["mirrors_observation_id"], "satisfied_measured_complete")
+        mirror_pathology = next(item for item in native["pathology_records"] if item["domain"] == longevity_module.D5)
+        result["mirrors_pathology_ids"] = (longevity_module.D5, mirror_pathology["mirrors_pathology_id"], "satisfied_measured_complete")
+        mirror_risk = next(item for item in native["risk_intervals"] if item["domain"] == longevity_module.D5)
+        result["mirrors_interval_ids"] = (longevity_module.D5, mirror_risk["mirrors_interval_id"], "satisfied_measured_complete")
+        self.assertEqual(set(result), set(ledger_module.LONGEVITY_SELECTOR_KINDS))
+        return result
+
+    def test_longevity_all_five_positive_domains_private_once_and_native_snapshots(self):
+        requirements = self.exact_requirements(self.complete_document)
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory, [("longevity-complete", self.complete_raw, SCOPE)],
+                [research(requirements), biological([{"domain": domain} for domain in LONGEVITY_DOMAINS])],
+            )
+            with (
+                mock.patch.object(
+                    ledger_module, "_validate_longevity_aging_empirical_report",
+                    wraps=ledger_module._validate_longevity_aging_empirical_report,
+                ) as private_validator,
+                mock.patch("baseevidence.longevity_aging_empirical._build_report", wraps=longevity_module._build_report) as private_builder,
+                mock.patch("baseevidence.longevity_aging_empirical.assess_longevity_aging_empirical_input") as assessor,
+                mock.patch("baseevidence.clonal_dynamics.simulate_clonal_dynamics_input") as simulator,
+                mock.patch("baseevidence.epigenetic_calibration.calibrate_epigenetic_dynamics_input") as calibrator,
+            ):
+                report = compose_safety_evidence_ledger(request)
+            private_validator.assert_called_once()
+            private_builder.assert_called_once()
+            for function in (assessor, simulator, calibrator):
+                function.assert_not_called()
+            source = report["sources"][0]
+            self.assertEqual(source["schema_id"], longevity_module.SCHEMA_ID)
+            self.assertEqual(source["analysis_kind"], longevity_module.ANALYSIS_KIND)
+            self.assertEqual(source["parameterization_status"], "measured_complete_for_research_evidence")
+            self.assertFalse(source["scope_authenticated"])
+            for adapted, native in (
+                ("native_scope", "scope"), ("native_research_scope", "research_scope"),
+                ("native_intervention", "intervention"), ("native_resource_usage", "resource_usage"),
+                ("native_research_completeness", "research_completeness"), ("native_input_summary", "input_summary"),
+                ("native_nonclaims", "nonclaims"), ("native_inference_boundaries", "inference_boundaries"),
+                ("native_allocation_conservation", "allocation_conservation"), ("native_strata", "strata"),
+                ("native_arms", "arms"), ("native_assignment_components", "assignment_components"),
+                ("native_independent_units", "independent_units"), ("native_terminal_dispositions", "terminal_dispositions"),
+                ("native_risk_intervals", "risk_intervals"), ("native_source_aggregates", "source_aggregates"),
+                ("native_challenges", "challenges"), ("native_pathology_protocol", "pathology_protocol"),
+                ("native_pathology_records", "pathology_records"), ("native_withdrawal_design", "withdrawal_design"),
+                ("native_requirements", "requirements"), ("native_assays", "assays"),
+                ("native_qc_records", "qc_records"), ("native_observations", "observations"),
+                ("native_observation_assessments", "observation_assessments"), ("native_qc_assessments", "qc_assessments"),
+            ):
+                self.assertEqual(source[adapted], self.complete_document[native], adapted)
+            self.assertTrue(all(value is False for value in source["native_readiness"].values()))
+            self.assertEqual(set(source["native_identifier_inventory"]), set(ledger_module.LONGEVITY_SELECTOR_KINDS))
+            domains = {item["domain"]: item for item in source["native_domains"]}
+            self.assertEqual(set(domains), set(LONGEVITY_DOMAINS))
+            for domain in LONGEVITY_DOMAINS:
+                record = domains[domain]
+                self.assertEqual(set(record["identifier_inventory"]), {"region_ids", "locus_ids", "axis_ids", *ledger_module.LONGEVITY_SELECTOR_KINDS})
+                snapshot = record["native_evidence_snapshot"]
+                self.assertEqual(snapshot["summary"], self.complete_document["domain_summaries"][domain])
+                self.assertEqual(snapshot["native_evidence_ledger"], self.complete_document["evidence_ledger"][longevity_module.DOMAIN_LEDGER_KEYS[domain]])
+            research_coverage = [item for item in report["coverage"] if item["claim_id"] == "research-claim"]
+            self.assertEqual(len(research_coverage), 5)
+            self.assertTrue(all(item["status"] == "satisfied_measured_complete" for item in research_coverage))
+            self.assertTrue(all(item["joint_occurrence_gap_ids"] == [] for item in research_coverage))
+            claims = {item["claim_kind"]: item for item in report["claims"]}
+            self.assertEqual(claims["research_evidence_completeness"]["status"], "eligible_for_scoped_human_review")
+            self.assertTrue(claims["research_evidence_completeness"]["claim_supported"])
+            self.assertEqual(claims["biological_or_clinical"]["status"], "blocked_biological_or_clinical_nonclaim")
+            self.assertFalse(claims["biological_or_clinical"]["claim_supported"])
+            self.assertFalse(report["composition"]["public_assessment_entrypoints_invoked"])
+            self.assertFalse(report["composition"]["simulation_models_rerun"])
+            self.assertFalse(report["composition"]["calibration_rerun"])
+            self.assertTrue(report["composition"]["empirical_assessments_recomputed_for_native_validation"])
+            self.assertTrue(set(longevity_module.NONCLAIMS) <= set(report["readiness"]["nonclaim_codes"]))
+
+    def test_longevity_every_selector_positive_unknown_duplicate_cap_and_wrong_domain(self):
+        probes = self.selector_probes()
+        for domain in LONGEVITY_DOMAINS:
+            raw = self.aggregate_raw if domain == longevity_module.D1 else self.raw_for_domain(domain)
+            with tempfile.TemporaryDirectory() as directory:
+                request = self.write_request(directory, [("longevity-selectors", raw, SCOPE)], [research([{"domain": domain}])])
+                source = compose_safety_evidence_ledger(request)["sources"][0]
+            for kind, (native_domain, identifier, expected) in probes.items():
+                if native_domain != domain:
+                    continue
+                with self.subTest(positive=kind):
+                    requirement = self.canonical_selector_requirement(domain, kind, [identifier])
+                    coverage, work = self.coverage(source, requirement)
+                    self.assertEqual(coverage["status"], expected, kind)
+                    self.assertEqual(coverage[f"missing_{kind}"], [])
+                    self.assertGreater(work["selector_occurrences"], 0)
+                    self.assertGreater(work["selector_gap_work"], 0)
+                    if expected == "satisfied_measured_complete":
+                        self.assertEqual(coverage["joint_occurrence_gap_ids"], [])
+                    else:
+                        self.assertIn("longevity_source_aggregate_not_unit_complete", coverage["blocking_codes"])
+            if domain == longevity_module.D2:
+                for kind in ledger_module.LONGEVITY_SELECTOR_KINDS:
+                    with self.subTest(unknown=kind):
+                        unknown = f"unknown-{kind}"
+                        requirement = self.canonical_selector_requirement(domain, kind, [unknown])
+                        coverage, _ = self.coverage(source, requirement)
+                        self.assertEqual(coverage[f"missing_{kind}"], [unknown])
+                        self.assertIn("requested_identifier_gap", coverage["blocking_codes"])
+                        self.assertEqual(coverage["gap_accounting"]["requested_identifier_gap_count"], 1)
+        with tempfile.TemporaryDirectory() as directory:
+            for kind in ledger_module.LONGEVITY_SELECTOR_KINDS:
+                with self.subTest(wrong_domain=kind):
+                    request = self.write_request(
+                        directory, [("longevity-wrong", self.synthetic_raw, SCOPE)],
+                        [research([{"domain": ALL_DOMAINS[0], kind: ["invalid"]}])],
+                    )
+                    with self.assertRaises(ValueError):
+                        compose_safety_evidence_ledger(request)
+                with self.subTest(duplicate=kind):
+                    request = self.write_request(
+                        directory, [("longevity-duplicate", self.synthetic_raw, SCOPE)],
+                        [research([{"domain": longevity_module.D2, kind: ["duplicate", "duplicate"]}])],
+                    )
+                    with self.assertRaisesRegex(ValueError, "exact unique IDs"):
+                        compose_safety_evidence_ledger(request)
+                with self.subTest(cap=kind):
+                    request = self.write_request(
+                        directory, [("longevity-cap", self.synthetic_raw, SCOPE)],
+                        [research([{"domain": longevity_module.D2, kind: ["one", "two"]}])],
+                    )
+                    with mock.patch.object(ledger_module, "MAX_IDS_PER_KIND", 1), self.assertRaisesRegex(ValueError, "exceeds 1 entries"):
+                        compose_safety_evidence_ledger(request)
+
+    def _minimal_occurrence_source(self):
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory, [("longevity-synthetic", self.synthetic_raw, self.synthetic_input["scope_id"])],
+                [research([{"domain": longevity_module.D1}], scope=self.synthetic_input["scope_id"])],
+            )
+            source = copy.deepcopy(compose_safety_evidence_ledger(request)["sources"][0])
+        source["scope_id"] = SCOPE
+        domain = next(item for item in source["native_domains"] if item["domain"] == longevity_module.D1)
+        domain.update(
+            evidence_status="measured_complete_for_research_evidence",
+            native_statuses=["measured_complete_for_research_evidence"],
+            native_selector_occurrence_count=2, native_selector_status_count=60,
+        )
+        domain["native_gate"]["gate_passed"] = True
+        domain["native_gate"]["evidence_status"] = "measured_complete_for_research_evidence"
+        source["native_domains"] = [domain]
+        domain["native_identifier_statuses"] = []
+        for prefix, occurrence in (("A", "occurrence-A"), ("B", "occurrence-B")):
+            for kind in ledger_module.LONGEVITY_SELECTOR_KINDS:
+                identifier = f"{prefix}-{kind}"
+                domain["identifier_inventory"][kind] = sorted({*domain["identifier_inventory"][kind], identifier})
+                domain["native_identifier_statuses"].append({
+                    "id_kind": kind[:-1], "id": identifier, "status": "measured_declared",
+                    "record_kind": "measured", "json_pointer": f"/native/{occurrence}/{kind}",
+                    "occurrence_origin": "native_observation_assessment", "native_occurrence_id": occurrence,
+                    "native_empirical_status": "measured_declared", "coverage_eligible": True,
+                    "coverage_status": "measured_complete", "coverage_ineligibility_codes": [],
+                })
+        return source
+
+    def test_longevity_anti_distributed_conjunction_union_dedupe_and_reorder(self):
+        source = self._minimal_occurrence_source()
+        for kind in ledger_module.LONGEVITY_SELECTOR_KINDS:
+            with self.subTest(split=kind):
+                other = "unit_ids" if kind != "unit_ids" else "arm_ids"
+                requirement = self.canonical_selector_requirement(longevity_module.D1, kind, [f"A-{kind}"])
+                requirement[other] = [f"B-{other}"]
+                coverage, _ = self.coverage(source, requirement)
+                self.assertEqual(coverage["status"], "blocked_missing")
+                self.assertIn("longevity_joint_occurrence_gap", coverage["blocking_codes"])
+                self.assertTrue(coverage["joint_occurrence_gap_ids"])
+        requirement = self.canonical_selector_requirement(longevity_module.D1, "unit_ids", ["A-unit_ids", "B-unit_ids"])
+        requirement["arm_ids"] = ["A-arm_ids", "B-arm_ids"]
+        first, _ = self.coverage(source, requirement)
+        self.assertEqual(first["status"], "satisfied_measured_complete")
+        self.assertEqual(len({item["native_occurrence_id"] for item in first["native_identifier_statuses"]}), 2)
+        reordered = copy.deepcopy(source)
+        reordered["native_domains"][0]["native_identifier_statuses"].reverse()
+        second, _ = self.coverage(reordered, requirement)
+        self.assertEqual(first, second)
+
+    def test_longevity_shared_ids_cross_arm_scope_phase_survivor_comparator_no_join(self):
+        treated = self.eligible_observation(self.complete_document, longevity_module.D2, arm_id="treated-challenge")
+        comparator = self.eligible_observation(self.complete_document, longevity_module.D2, arm_id="comparator-challenge")
+        treated_exact = self.observation_requirement(self.complete_document, treated)
+        comparator_exact = self.observation_requirement(self.complete_document, comparator)
+        primary = self.eligible_observation(self.complete_document, longevity_module.D2)
+        withdrawal = self.eligible_observation(self.complete_document, longevity_module.D5)
+        withdrawal_exact = self.observation_requirement(self.complete_document, withdrawal)
+        attacks = []
+        cross_arm = copy.deepcopy(treated_exact)
+        cross_arm["unit_ids"] = comparator_exact["unit_ids"]
+        attacks.append(("cross-arm", cross_arm))
+        survivor = copy.deepcopy(withdrawal_exact)
+        withdrawal_arm = next(
+            item["arm_id"] for item in self.complete_document["independent_units"]
+            if item["unit_id"] == withdrawal["unit_id"]
+        )
+        survivor["unit_ids"] = [next(
+            item["unit_id"] for item in self.complete_document["independent_units"]
+            if item["unit_id"] != withdrawal["unit_id"] and item["arm_id"] != withdrawal_arm
+        )]
+        attacks.append(("survivor-comparator", survivor))
+        phase = copy.deepcopy(withdrawal_exact)
+        phase["observation_ids"] = [primary["observation_id"]]
+        attacks.append(("primary-post-withdrawal-substitution", phase))
+        for label, requirement in attacks:
+            with self.subTest(case=label), tempfile.TemporaryDirectory() as directory:
+                request = self.write_request(directory, [("longevity-no-stitch", self.complete_raw, SCOPE)], [research([requirement])])
+                coverage = compose_safety_evidence_ledger(request)["coverage"][0]
+                self.assertEqual(coverage["status"], "blocked_missing")
+                self.assertIn("longevity_joint_occurrence_gap", coverage["blocking_codes"])
+                self.assertTrue(coverage["joint_occurrence_gap_ids"])
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory, [("longevity-scope", self.primary_raw, "other-scope")],
+                [research([{"domain": longevity_module.D2}], scope="other-scope")],
+            )
+            with self.assertRaisesRegex(ValueError, "scope_id does not match"):
+                compose_safety_evidence_ledger(request)
+
+    def test_longevity_qc_only_failed_unobserved_and_bounded_gap_backfills(self):
+        document = self.domain_input(longevity_module.D2)
+        template_assay = document["assays"][0]
+        qc_only_assay = copy.deepcopy(template_assay)
+        qc_only_assay["assay_id"] = "TEST-longevity-qc-only-assay"
+        document["assays"].append(qc_only_assay)
+        qc_only_id = None
+        for qc in list(document["qc_records"]):
+            if qc["assay_id"] != template_assay["assay_id"]:
+                continue
+            addition = copy.deepcopy(qc)
+            addition.update(qc_id=qc["qc_id"] + "-qc-only", assay_id=qc_only_assay["assay_id"], mirrors_qc_id=None)
+            qc_only_id = addition["qc_id"]
+            document["qc_records"].append(addition)
+        native_report = assess_longevity_aging_empirical_input(document)
+        raw = encode_longevity_aging_empirical(native_report)
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory, [("longevity-qc-only", raw, SCOPE)],
+                [research([
+                    {"domain": longevity_module.D2, "assay_ids": [qc_only_assay["assay_id"]]},
+                    {"domain": longevity_module.D2, "qc_ids": [qc_only_id]},
+                ])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            for coverage in report["coverage"]:
+                self.assertEqual(coverage["status"], "blocked_missing")
+                self.assertEqual(coverage["coverage_status"], "not_assessed")
+                self.assertTrue(any(item["status"] == "not_assessed" for item in coverage["native_identifier_statuses"]))
+        document = self.domain_input(longevity_module.D2)
+        observation = document["observations"][0]
+        next(item for item in document["qc_records"] if item["assay_id"] == observation["assay_id"])["status"] = "failed"
+        native_report = assess_longevity_aging_empirical_input(document)
+        failed_observation = next(item for item in native_report["observations"] if item["observation_id"] == observation["observation_id"])
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory, [("longevity-qc-failed", encode_longevity_aging_empirical(native_report), SCOPE)],
+                [research([self.observation_requirement(native_report, failed_observation)])],
+            )
+            coverage = compose_safety_evidence_ledger(request)["coverage"][0]
+            self.assertEqual(coverage["status"], "blocked_insufficient")
+            self.assertIn("longevity_occurrence_not_measured", coverage["blocking_codes"])
+        document = self.domain_input(longevity_module.D2)
+        requirement_id = document["observations"][0]["requirement_id"]
+        document["observations"] = [item for item in document["observations"] if item["requirement_id"] != requirement_id]
+        with mock.patch.object(longevity_module, "MAX_GAPS_RETAINED", 0):
+            native_report = assess_longevity_aging_empirical_input(document)
+            raw = encode_longevity_aging_empirical(native_report)
+        self.assertGreater(native_report["domain_summaries"][longevity_module.D2]["gap_count"], 0)
+        self.assertTrue(native_report["domain_summaries"][longevity_module.D2]["gaps_truncated"])
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory, [("longevity-unobserved", raw, SCOPE)],
+                [research([{"domain": longevity_module.D2, "requirement_ids": [requirement_id]}])],
+            )
+            with mock.patch.object(longevity_module, "MAX_GAPS_RETAINED", 0):
+                report = compose_safety_evidence_ledger(request)
+            coverage = report["coverage"][0]
+            self.assertIn("longevity_requirement_id_not_observed", coverage["blocking_codes"])
+            snapshot = next(
+                item for item in report["sources"][0]["native_domains"] if item["domain"] == longevity_module.D2
+            )["native_evidence_snapshot"]
+            self.assertTrue(snapshot["summary"]["gaps_truncated"])
+            self.assertGreater(snapshot["summary"]["gap_count"], len(snapshot["summary"]["gaps"]))
+            unknown_requirement = self.canonical_selector_requirement(
+                longevity_module.D2, "requirement_ids", ["missing-one", "missing-two"],
+            )
+            gap_coverage, _ = self.coverage(report["sources"][0], unknown_requirement)
+            self.assertEqual(gap_coverage["gap_accounting"], {
+                "requested_identifier_gap_count": 2, "retained_requested_identifier_gap_count": 2,
+                "joint_occurrence_gap_count": 2, "retained_joint_occurrence_gap_count": 2,
+                "gaps_truncated": False,
+            })
+
+    def test_longevity_negative_zero_bounds_unknown_insufficient_and_na_states(self):
+        cases = {
+            "negative": ("measured_negative_declared", "satisfied_measured_complete"),
+            "observed_zero": ("measured_observed_zero_declared", "satisfied_measured_complete"),
+            "below_lod": ("measured_bound_declared", "satisfied_measured_complete"),
+            "not_assessed": ("not_assessed", "blocked_missing"),
+            "unknown": ("unknown", "blocked_unevaluable"),
+            "insufficient": ("insufficient", "blocked_insufficient"),
+        }
+        for case, (expected_native, expected_coverage) in cases.items():
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as directory:
+                document = self.domain_input(longevity_module.D2)
+                target = next(item for item in document["observations"] if item["assay_id"] in {
+                    assay["assay_id"] for assay in document["assays"] if assay["quantitative"]
+                } and not item["frailty_item_results"])
+                if case == "observed_zero":
+                    target.update(detection_status="observed_zero", native_value=Decimal(0), lod=None, loq=None)
+                elif case == "below_lod":
+                    target.update(detection_status="below_lod", native_value=None, lod=Decimal("0.05"), loq=None)
+                elif case in ("not_assessed", "unknown"):
+                    target.update(
+                        status=case, status_reason=f"TEST-ONLY {case} native observation", detection_status="not_applicable",
+                        native_value=None, lod=None, loq=None,
+                    )
+                elif case == "insufficient":
+                    target["direct_measurement"] = False
+                native_report = assess_longevity_aging_empirical_input(document)
+                observation = next(item for item in native_report["observations"] if item["observation_id"] == target["observation_id"])
+                raw = encode_longevity_aging_empirical(native_report)
+                request = self.write_request(
+                    directory, [("longevity-states", raw, SCOPE)],
+                    [research([self.observation_requirement(native_report, observation)])],
+                )
+                coverage = compose_safety_evidence_ledger(request)["coverage"][0]
+                retained = next(item for item in coverage["native_identifier_statuses"] if item["id_kind"] == "unit_id")
+                self.assertEqual(retained["status"], expected_native)
+                self.assertEqual(retained["native_occurrence_context"]["native_observation"]["native_value"], observation["native_value"])
+                self.assertEqual(coverage["status"], expected_coverage)
+        document = self.domain_input(longevity_module.D4)
+        pathology = document["pathology_records"][0]
+        pathology["organs"][0]["finding_class"] = "worse_or_increased_pathology"
+        native_report = assess_longevity_aging_empirical_input(document)
+        pathology = next(item for item in native_report["pathology_records"] if item["pathology_id"] == pathology["pathology_id"])
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory, [("longevity-harm", encode_longevity_aging_empirical(native_report), SCOPE)],
+                [research([self.pathology_requirement(native_report, pathology)])],
+            )
+            coverage = compose_safety_evidence_ledger(request)["coverage"][0]
+            self.assertEqual(coverage["status"], "satisfied_measured_complete")
+            retained = next(item for item in coverage["native_identifier_statuses"] if item["id_kind"] == "unit_id")
+            self.assertEqual(retained["native_occurrence_context"]["native_pathology_record"]["organs"][0]["finding_class"], "worse_or_increased_pathology")
+
+    def test_longevity_duplicate_identical_and_contradictory_sources(self):
+        small_raw = self.raw_for_domain(longevity_module.D2)
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory, [("longevity-a", small_raw, SCOPE), ("longevity-b", small_raw, SCOPE)],
+                [research([{"domain": longevity_module.D2}])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            self.assertEqual(report["coverage"][0]["status"], "blocked_ambiguous")
+            self.assertEqual(report["conflicts"][0]["kind"], "ambiguous_duplicate_source_coverage")
+        conflicting_input = self.domain_input(longevity_module.D2)
+        conflicting_input["evidence_ledger"][longevity_module.DOMAIN_LEDGER_KEYS[longevity_module.D2]]["status"] = "insufficient"
+        conflicting_raw = encode_longevity_aging_empirical(assess_longevity_aging_empirical_input(conflicting_input))
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory, [("longevity-complete", small_raw, SCOPE), ("longevity-conflict", conflicting_raw, SCOPE)],
+                [research([{"domain": longevity_module.D2}])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            self.assertEqual(report["coverage"][0]["status"], "blocked_contradictory")
+            self.assertEqual(report["conflicts"][0]["kind"], "unresolved_evidence_status_conflict")
+
+    def test_longevity_every_forged_native_mirror_is_rebuilt_privately(self):
+        domain = longevity_module.D2
+        native_document = assess_longevity_aging_empirical_input(self.domain_input(domain))
+        mutations = (
+            ("ledger", lambda doc: doc["evidence_ledger"][longevity_module.DOMAIN_LEDGER_KEYS[domain]].update(status="not_assessed")),
+            ("summary", lambda doc: doc["domain_summaries"][domain]["requirement_time_accounting"].clear()),
+            ("cohort", lambda doc: doc["domain_summaries"][domain]["cohort_accounting"].clear()),
+            ("completer", lambda doc: doc["domain_summaries"][domain]["common_completer_map"].clear()),
+            ("allocation", lambda doc: doc["allocation_conservation"].clear()),
+            ("qc", lambda doc: doc["qc_assessments"][0].update(declared_status="failed")),
+            ("assessment", lambda doc: doc["observation_assessments"][0].update(actual_time=Decimal(999))),
+            ("gate", lambda doc: doc["evidence_gates"][domain].update(gate_passed_for_research_evidence=False)),
+            ("readiness", lambda doc: doc["readiness"].update(clinical_ready=True)),
+            ("inference", lambda doc: doc["inference_boundaries"].update(unknown_or_null_treated_as_zero_absence_or_survival=True)),
+            ("claim", lambda doc: next(iter(doc["biological_and_clinical_claim_gates"].values())).update(claim_supported=True)),
+            ("completeness", lambda doc: doc["research_completeness"].update(maximum_positive_claim="eligible_for_scoped_human_review")),
+            ("input-summary", lambda doc: doc["input_summary"].update(observations_count=0)),
+            ("resource", lambda doc: doc["resource_usage"]["observations"].update(used=0)),
+            ("candidate", lambda doc: doc["resource_usage"]["candidate_scopes"].update(used=0)),
+            ("scope", lambda doc: doc["scope"].update(cross_species_progeroid_xenograft_animal_human_or_age_conversion_performed=True)),
+            ("schedule", lambda doc: doc["requirements"][0].update(schedule=[{"time": Decimal(999), "phase": "baseline"}])),
+            ("native-value", lambda doc: doc["observations"][0].update(native_value="FORGED")),
+            ("nonclaims", lambda doc: doc["nonclaims"].clear()),
+            ("limitations", lambda doc: doc.update(method_limitations=[])),
+        )
+        for label, mutation in mutations:
+            with self.subTest(forgery=label), tempfile.TemporaryDirectory() as directory:
+                document = copy.deepcopy(native_document)
+                mutation(document)
+                raw = longevity_module._canonical_json(document) + b"\n"
+                request = self.write_request(directory, [("longevity-forged", raw, SCOPE)], [research([{"domain": domain}])])
+                with self.assertRaises(ValueError):
+                    compose_safety_evidence_ledger(request)
+
+    def test_longevity_exact_scope_pin_identity_whitespace_and_decimal_parser(self):
+        small_raw = self.raw_for_domain(longevity_module.D2)
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(directory, [("longevity-bytes", small_raw, SCOPE)], [research([{"domain": longevity_module.D2}])])
+            document = json.loads(request.read_text())
+            document["reports"][0]["bytes"] -= 1
+            request.write_bytes(encoded(document))
+            with self.assertRaisesRegex(ValueError, "byte count mismatch"):
+                compose_safety_evidence_ledger(request)
+            document = json.loads(request.read_text())
+            document["reports"][0]["bytes"] = len(small_raw)
+            document["reports"][0]["sha256"] = "0" * 64
+            request.write_bytes(encoded(document))
+            with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+                compose_safety_evidence_ledger(request)
+            whitespace = small_raw + b"\n"
+            request = self.write_request(directory, [("longevity-whitespace", whitespace, SCOPE)], [research([{"domain": longevity_module.D2}])])
+            document = json.loads(request.read_text())
+            document["reports"][0]["sha256"] = hashlib.sha256(small_raw).hexdigest()
+            request.write_bytes(encoded(document))
+            with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+                compose_safety_evidence_ledger(request)
+        native_document = assess_longevity_aging_empirical_input(self.domain_input(longevity_module.D2))
+        for field, value in (
+            ("analysis_kind", "forged-analysis"), ("research_only", False),
+            ("scope_provenance", "authenticated"), ("scope_authenticated", True),
+            ("biological_validation_status", "established"),
+        ):
+            with self.subTest(identity=field), tempfile.TemporaryDirectory() as directory:
+                document = copy.deepcopy(native_document)
+                document[field] = value
+                raw = longevity_module._canonical_json(document) + b"\n"
+                request = self.write_request(directory, [("longevity-identity", raw, SCOPE)], [research([{"domain": longevity_module.D2}])])
+                with self.assertRaisesRegex(ValueError, "inconsistent longevity/aging"):
+                    compose_safety_evidence_ledger(request)
+        with tempfile.TemporaryDirectory() as directory:
+            document = copy.deepcopy(native_document)
+            document["schema_id"] = "baseevidence-longevity-aging-empirical/99"
+            request = self.write_request(
+                directory, [("longevity-schema", longevity_module._canonical_json(document) + b"\n", SCOPE)],
+                [research([{"domain": longevity_module.D2}])],
+            )
+            with self.assertRaisesRegex(ValueError, "unsupported report schema"):
+                compose_safety_evidence_ledger(request)
+        with self.assertRaises(ValueError):
+            ledger_module._parse_report_json(
+                b'{"schema_id":"baseevidence-longevity-aging-empirical/1","value":1e9999}',
+                "longevity exponent probe",
+            )
+
+    def test_longevity_exact_decimal_and_mixed_legacy_compositions(self):
+        document = self.domain_input(longevity_module.D2)
+        exact_time = Decimal("5.0000000000000000000000000001")
+        exact_value = Decimal("1.2500000000000000000000000001")
+        exact_loq = Decimal("0.0500000000000000000000000001")
+        observation = next(item for item in document["observations"] if isinstance(item["native_value"], Decimal) and not item["frailty_item_results"])
+        requirement = next(item for item in document["requirements"] if item["requirement_id"] == observation["requirement_id"])
+        original_time = next(entry["time"] for entry in requirement["schedule"] if entry["time"] > 0)
+        for entry in requirement["schedule"]:
+            if entry["time"] == original_time:
+                entry["time"] = exact_time
+        for item in document["observations"]:
+            if item["requirement_id"] == requirement["requirement_id"] and item["scheduled_time"] == original_time:
+                item.update(scheduled_time=exact_time, actual_time=exact_time)
+        observation.update(native_value=exact_value, loq=exact_loq)
+        native_report = assess_longevity_aging_empirical_input(document)
+        raw = encode_longevity_aging_empirical(native_report)
+        observation = next(item for item in native_report["observations"] if item["observation_id"] == observation["observation_id"])
+        occurrence = self.observation_requirement(native_report, observation)
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(directory, [("longevity-exact", raw, SCOPE)], [research([occurrence])])
+            report = compose_safety_evidence_ledger(request)
+            retained = next(item for item in report["sources"][0]["native_observations"] if item["observation_id"] == observation["observation_id"])
+            self.assertEqual(retained["native_value"], exact_value)
+            self.assertEqual(retained["loq"], exact_loq)
+            output = encode_safety_evidence_ledger(report)
+            for exact in (exact_time, exact_value, exact_loq):
+                self.assertIn(longevity_module._canonical_number(exact).encode(), output)
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory, [("longevity-exact", raw, SCOPE), ("legacy-pigmentation", self.mixed_legacy_raw, SCOPE)],
+                [research([occurrence, {"domain": PIGMENTATION_EMPIRICAL_DOMAINS[0]}])],
+            )
+            mixed = encode_safety_evidence_ledger(compose_safety_evidence_ledger(request))
+            self.assertIn(longevity_module._canonical_number(exact_value).encode(), mixed)
+            self.assertIn(b"-0.30000000000000004", mixed)
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory, [("legacy-pigmentation", self.mixed_legacy_raw, SCOPE)],
+                [research([{"domain": PIGMENTATION_EMPIRICAL_DOMAINS[0]}])],
+            )
+            legacy_report = compose_safety_evidence_ledger(request)
+            legacy_output = encode_safety_evidence_ledger(legacy_report)
+            self.assertEqual(legacy_output, encoded(legacy_report))
+            for vocabulary in (
+                b"longevity_aging_empirical", b"longevity_candidate_scopes", b"longevity_selector_occurrences",
+                b"accounting_not_survival_or_frailty_model", b"negative_outcomes_retained",
+            ):
+                self.assertNotIn(vocabulary, legacy_output)
+
+    def test_longevity_recursive_reorder_resource_precharge_bare_scans_and_output_cap(self):
+        small_input = self.domain_input(longevity_module.D2)
+        reordered = self.longevity_helpers["reverse_arrays"](small_input)
+        small_raw = self.raw_for_domain(longevity_module.D2)
+        self.assertEqual(encode_longevity_aging_empirical(assess_longevity_aging_empirical_input(reordered)), small_raw)
+        small_document = assess_longevity_aging_empirical_input(small_input)
+        observation = self.eligible_observation(small_document, longevity_module.D2)
+        occurrence = self.observation_requirement(small_document, observation)
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(directory, [("longevity-resource", small_raw, SCOPE)], [research([occurrence])])
+            report = compose_safety_evidence_ledger(request)
+            occurrence_used = report["resource_usage"]["longevity_selector_occurrences"]["used"]
+            gap_used = report["resource_usage"]["longevity_selector_gap_work"]["used"]
+            self.assertGreater(occurrence_used, 0)
+            self.assertGreater(gap_used, 0)
+            for constant in ("MAX_LONGEVITY_SELECTOR_OCCURRENCES", "MAX_LONGEVITY_SELECTOR_GAP_WORK", "MAX_LONGEVITY_CANDIDATE_SCOPES"):
+                with self.subTest(cap=constant), mock.patch.object(ledger_module, constant, 0), mock.patch.object(
+                    ledger_module, "_id_gap_strings", side_effect=AssertionError("ID scan reached before budget charge")
+                ), self.assertRaises(ValueError):
+                    compose_safety_evidence_ledger(request)
+            for constant, used in (("MAX_LONGEVITY_SELECTOR_OCCURRENCES", occurrence_used), ("MAX_LONGEVITY_SELECTOR_GAP_WORK", gap_used)):
+                with self.subTest(cap_minus_one=constant), mock.patch.object(ledger_module, constant, used - 1), self.assertRaises(ValueError):
+                    compose_safety_evidence_ledger(request)
+                with self.subTest(exact_cap=constant), mock.patch.object(ledger_module, constant, used):
+                    compose_safety_evidence_ledger(request)
+            double_request = self.write_request(
+                directory, [("longevity-resource", small_raw, SCOPE)],
+                [research([occurrence]), research([occurrence], claim_id="research-two")],
+            )
+            double_report = compose_safety_evidence_ledger(double_request)
+            self.assertEqual(double_report["resource_usage"]["longevity_selector_occurrences"]["used"], 2 * occurrence_used)
+            self.assertEqual(double_report["resource_usage"]["longevity_selector_gap_work"]["used"], 2 * gap_used)
+            with mock.patch.object(ledger_module, "MAX_OUTPUT_BYTES", 24), self.assertRaisesRegex(ValueError, "serialized bytes"):
+                encode_safety_evidence_ledger(report)
+            bare_request = self.write_request(directory, [("longevity-bare", small_raw, SCOPE)], [research([{"domain": longevity_module.D2}])])
+            bare_composed = compose_safety_evidence_ledger(bare_request)
+        bare_source = copy.deepcopy(bare_composed["sources"][0])
+        bare_domain = next(item for item in bare_source["native_domains"] if item["domain"] == longevity_module.D2)
+
+        class CountingList(list):
+            def __init__(self, values):
+                super().__init__(values)
+                self.iterated_items = 0
+
+            def __iter__(self):
+                self.iterated_items += len(self)
+                return super().__iter__()
+
+        status_counter = CountingList(bare_domain["native_identifier_statuses"])
+        bare_domain["native_identifier_statuses"] = status_counter
+        inventory_counters = {}
+        for kind, values in bare_domain["identifier_inventory"].items():
+            counter = CountingList(values)
+            bare_domain["identifier_inventory"][kind] = counter
+            inventory_counters[kind] = counter
+        bare_requirement = {
+            "domain": longevity_module.D2, "scope_id": SCOPE, "region_ids": [], "locus_ids": [], "axis_ids": [],
+            **{kind: [] for kind in ledger_module.LONGEVITY_SELECTOR_KINDS},
+        }
+        work = {"selector_occurrences": 0, "selector_gap_work": 0}
+        for constant in ("MAX_LONGEVITY_SELECTOR_OCCURRENCES", "MAX_LONGEVITY_SELECTOR_GAP_WORK"):
+            with mock.patch.object(ledger_module, constant, 0):
+                ledger_module._coverage_for_requirement(
+                    research([bare_requirement]), bare_requirement, "requirement_0001", [bare_source],
+                    {"selector_occurrences": 0, "selector_gap_work": 0}, {"selector_occurrences": 0, "selector_gap_work": 0},
+                    {"selector_occurrences": 0, "selector_gap_work": 0}, work,
+                )
+        self.assertEqual(status_counter.iterated_items, 0)
+        self.assertEqual(sum(item.iterated_items for item in inventory_counters.values()), 0)
+        self.assertEqual(work, {"selector_occurrences": 0, "selector_gap_work": 0})
+        self.assertEqual(ledger_module.MAX_LONGEVITY_CANDIDATE_SCOPES, 1_000_000)
+        self.assertEqual(ledger_module.MAX_LONGEVITY_SELECTOR_OCCURRENCES, 1_000_000)
+        self.assertEqual(ledger_module.MAX_LONGEVITY_SELECTOR_GAP_WORK, 8_000_000)
+        self.assertEqual(ledger_module.MAX_OUTPUT_BYTES, 32_000_000)
+
+        selected_source = copy.deepcopy(report["sources"][0])
+        selected_domain = next(item for item in selected_source["native_domains"] if item["domain"] == longevity_module.D2)
+        selected_status = CountingList(selected_domain["native_identifier_statuses"])
+        selected_domain["native_identifier_statuses"] = selected_status
+        selected_inventory = {}
+        for kind, values in selected_domain["identifier_inventory"].items():
+            counter = CountingList(values)
+            selected_domain["identifier_inventory"][kind] = counter
+            selected_inventory[kind] = counter
+        selected_requirement = self.canonical_selector_requirement(longevity_module.D2, "unit_ids", [])
+        for kind in ledger_module.LONGEVITY_SELECTOR_KINDS:
+            selected_requirement[kind] = occurrence.get(kind, [])
+        selected_kinds = tuple(kind for kind in ledger_module.LONGEVITY_SELECTOR_KINDS if selected_requirement[kind])
+        kind_count = len(selected_kinds)
+        occurrence_count = selected_domain["native_selector_occurrence_count"]
+        status_count = selected_domain["native_selector_status_count"]
+        inventory_count = sum(len(selected_domain["identifier_inventory"][kind]) for kind in selected_kinds)
+        request_count = sum(len(selected_requirement[kind]) for kind in selected_kinds)
+        expected_occurrence_work = kind_count * occurrence_count
+        expected_gap_work = kind_count * (status_count + occurrence_count + inventory_count) + request_count
+        selected_coverage, selected_work = self.coverage(selected_source, selected_requirement)
+        self.assertEqual(selected_work, {"selector_occurrences": expected_occurrence_work, "selector_gap_work": expected_gap_work})
+        self.assertEqual(selected_status.iterated_items, kind_count * status_count)
+        self.assertEqual(sum(item.iterated_items for item in selected_inventory.values()), inventory_count)
+        self.assertLessEqual(len(selected_coverage["native_identifier_statuses"]), expected_occurrence_work)
+        for constant in ("MAX_LONGEVITY_SELECTOR_OCCURRENCES", "MAX_LONGEVITY_SELECTOR_GAP_WORK"):
+            selected_status.iterated_items = 0
+            for counter in selected_inventory.values():
+                counter.iterated_items = 0
+            with self.subTest(selected_precharge=constant), mock.patch.object(ledger_module, constant, 0), self.assertRaises(ValueError):
+                self.coverage(selected_source, selected_requirement)
+            self.assertEqual(selected_status.iterated_items, 0)
+            self.assertEqual(sum(item.iterated_items for item in selected_inventory.values()), 0)
+
+    def test_longevity_nonempty_valid_invalid_shared_challenge_hashseed_replay(self):
+        self.assertEqual(len({
+            item["challenge_id"] for item in self.complete_document["independent_units"]
+            if item["challenge_id"] is not None
+        }), 1)
+        invalid_input = self.domain_input(longevity_module.D2)
+        invalid_input["observations"].pop()
+        invalid_report = assess_longevity_aging_empirical_input(invalid_input)
+        invalid_raw = encode_longevity_aging_empirical(invalid_report)
+        self.assertGreater(len(invalid_report["observations"]), 0)
+        self.assertEqual(len({
+            item["challenge_id"] for item in invalid_report["independent_units"]
+            if item["challenge_id"] is not None
+        }), 1)
+        for label, raw, domain in (
+            ("valid", self.complete_raw, longevity_module.D1),
+            ("invalid", invalid_raw, longevity_module.D2),
+        ):
+            with self.subTest(case=label), tempfile.TemporaryDirectory() as directory:
+                request = self.write_request(
+                    directory, [(f"longevity-{label}-hashseed", raw, SCOPE)],
+                    [research([{"domain": domain}])],
+                )
+                expected = encode_safety_evidence_ledger(compose_safety_evidence_ledger(request))
+                for seed in ("0", "1", "42"):
+                    environment = dict(os.environ, PYTHONPATH=str(REPO_ROOT / "src"), PYTHONHASHSEED=seed)
+                    completed = subprocess.run(
+                        [
+                            sys.executable, "-B", "-m", "baseevidence.cli",
+                            "compose-safety-evidence-ledger", "--request", str(request),
+                        ],
+                        cwd=REPO_ROOT, env=environment, capture_output=True, check=False,
+                    )
+                    self.assertEqual(completed.returncode, 0, completed.stderr.decode())
+                    self.assertEqual(completed.stdout, expected, f"{label} seed {seed}")
+
+    def test_longevity_adapter_preflight_caps_and_large_valid_early_rejection(self):
+        small_raw = self.raw_for_domain(longevity_module.D2)
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory, [("longevity-preflight", small_raw, SCOPE)],
+                [research([{"domain": longevity_module.D2}])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            source_usage = report["sources"][0]["longevity_adapter_resource_usage"]
+            self.assertTrue(source_usage["preflight_status_records"]["charged_before_status_materialization"])
+            self.assertTrue(source_usage["preflight_status_work"]["charged_before_occurrence_materialization"])
+            self.assertTrue(source_usage["serialized_lower_bound_bytes"]["charged_before_occurrence_materialization"])
+            self.assertTrue(source_usage["serialized_lower_bound_bytes"]["conservative_lower_bound"])
+            for source_key, composed_key in (
+                ("preflight_status_records", "longevity_adapter_status_records"),
+                ("preflight_status_work", "longevity_adapter_status_work"),
+                ("serialized_lower_bound_bytes", "longevity_adapter_serialized_lower_bound_bytes"),
+            ):
+                self.assertEqual(report["resource_usage"][composed_key]["used"], source_usage[source_key]["used"])
+                self.assertTrue(report["resource_usage"][composed_key]["source_preflight_mirrored"])
+            cases = (
+                ("MAX_LONGEVITY_ADAPTER_STATUS_RECORDS", source_usage["preflight_status_records"]["used"]),
+                ("MAX_LONGEVITY_ADAPTER_STATUS_WORK", source_usage["preflight_status_work"]["used"]),
+                ("MAX_LONGEVITY_ADAPTER_SERIALIZED_BYTES", source_usage["serialized_lower_bound_bytes"]["used"]),
+            )
+            for constant, used in cases:
+                self.assertGreater(used, 0)
+                for cap in (0, used - 1):
+                    with self.subTest(cap=constant, value=cap), mock.patch.object(ledger_module, constant, cap), mock.patch.object(
+                        ledger_module, "_coverage_eligibility_fields",
+                        side_effect=AssertionError("status materialization occurred before preflight rejection"),
+                    ), self.assertRaisesRegex(ValueError, "longevity/aging adapter"):
+                        compose_safety_evidence_ledger(request)
+                with self.subTest(exact_cap=constant), mock.patch.object(ledger_module, constant, used):
+                    compose_safety_evidence_ledger(request)
+        large_input = self.longevity_helpers["measured_document"]("animal", units_per_arm=16)
+        large_input["scope_id"] = SCOPE
+        large_report = assess_longevity_aging_empirical_input(large_input)
+        self.assertEqual(
+            large_report["research_completeness"]["maximum_positive_claim"],
+            "eligible_for_scoped_human_review",
+        )
+        large_raw = encode_longevity_aging_empirical(large_report)
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory, [("longevity-large-valid", large_raw, SCOPE)],
+                [research([{"domain": longevity_module.D1}])],
+            )
+            with mock.patch.object(
+                ledger_module, "_coverage_eligibility_fields",
+                side_effect=AssertionError("large valid fixture reached status materialization"),
+            ) as status_materialization, self.assertRaisesRegex(
+                ValueError, "serialized lower bound exceeds 32000000 before occurrence/status materialization",
+            ):
+                compose_safety_evidence_ledger(request)
+            status_materialization.assert_not_called()
+
+    def test_longevity_aggregate_preflight_rejects_before_any_source_materialization(self):
+        large_input = self.longevity_helpers["measured_document"]("animal", units_per_arm=8)
+        large_input["scope_id"] = SCOPE
+        large_report = assess_longevity_aging_empirical_input(large_input)
+        large_raw = encode_longevity_aging_empirical(large_report)
+        parsed = ledger_module._parse_report_json(large_raw, "aggregate preflight probe")
+        plan = ledger_module._adapt_longevity_aging_empirical(
+            "aggregate-plan-probe", parsed, {"bytes": len(large_raw)}, SCOPE, _preflight_only=True,
+        )
+        per_source = {
+            "MAX_LONGEVITY_ADAPTER_STATUS_RECORDS": plan["resource_usage"]["preflight_status_records"]["used"],
+            "MAX_LONGEVITY_ADAPTER_STATUS_WORK": plan["resource_usage"]["preflight_status_work"]["used"],
+            "MAX_LONGEVITY_ADAPTER_SERIALIZED_BYTES": plan["resource_usage"]["serialized_lower_bound_bytes"]["used"],
+        }
+        self.assertTrue(all(value > 0 for value in per_source.values()))
+        with tempfile.TemporaryDirectory() as directory:
+            report_specs = [
+                (f"longevity-aggregate-{index}", large_raw, SCOPE)
+                for index in range(8)
+            ]
+            request = self.write_request(
+                directory, report_specs, [research([{"domain": longevity_module.D1}])],
+            )
+            self.assertEqual(len({item[0] for item in report_specs}), 8)
+            for constant, used in per_source.items():
+                with self.subTest(aggregate_cap=constant), mock.patch.object(
+                    ledger_module, constant, used * 2,
+                ), mock.patch.object(
+                    ledger_module, "_validate_longevity_aging_empirical_report",
+                    wraps=ledger_module._validate_longevity_aging_empirical_report,
+                ) as private_validator, mock.patch.object(
+                    ledger_module, "_coverage_eligibility_fields",
+                    side_effect=AssertionError("occurrence/status construction ran before aggregate rejection"),
+                ) as status_constructor, mock.patch.object(
+                    ledger_module, "_empirical_domain",
+                    side_effect=AssertionError("domain materialization ran before aggregate rejection"),
+                ) as domain_constructor, self.assertRaisesRegex(
+                    ValueError, "aggregate longevity/aging adapter",
+                ):
+                    compose_safety_evidence_ledger(request)
+                self.assertEqual(private_validator.call_count, 8)
+                status_constructor.assert_not_called()
+                domain_constructor.assert_not_called()
+
+    def test_longevity_nested_identifier_exact_preflight_boundaries(self):
+        document = self.domain_input(longevity_module.D2)
+        frailty_requirement = next(
+            item for item in document["requirements"]
+            if item["domain"] == longevity_module.D2 and item["role"] == "native_frailty"
+        )
+        item_ids = [f"TEST-frailty-nested-{index:04d}" for index in range(512)]
+        frailty_requirement["frailty_item_ids"] = item_ids
+        nested_observation_id = None
+        for observation in document["observations"]:
+            if observation["requirement_id"] != frailty_requirement["requirement_id"]:
+                continue
+            template = observation["frailty_item_results"][0]
+            observation["frailty_item_results"] = [
+                {**copy.deepcopy(template), "item_id": item_id}
+                for item_id in item_ids
+            ]
+            observation["frailty_missing_item_ids"] = []
+            observation["frailty_evaluable_denominator"] = len(item_ids)
+            if nested_observation_id is None:
+                nested_observation_id = observation["observation_id"]
+                observation["assay_batch_ids"] = [
+                    f"TEST-assay-batch-nested-{index:04d}" for index in range(1024)
+                ]
+        native_report = assess_longevity_aging_empirical_input(document)
+        self.assertTrue(native_report["evidence_gates"][longevity_module.D2]["gate_passed_for_research_evidence"])
+        raw = encode_longevity_aging_empirical(native_report)
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory, [("longevity-nested-identifiers", raw, SCOPE)],
+                [research([{"domain": longevity_module.D2}])],
+            )
+            for constant, resource_key in (
+                ("MAX_LONGEVITY_ADAPTER_STATUS_RECORDS", "preflight_status_records"),
+                ("MAX_LONGEVITY_ADAPTER_STATUS_WORK", "preflight_status_work"),
+            ):
+                with self.subTest(exact_cap=constant), mock.patch.object(
+                    ledger_module, constant,
+                    getattr(ledger_module, constant),
+                ):
+                    baseline = compose_safety_evidence_ledger(request)
+                usage = baseline["sources"][0]["longevity_adapter_resource_usage"]
+                used = usage[resource_key]["used"]
+                with self.subTest(exact_accept=constant), mock.patch.object(ledger_module, constant, used):
+                    accepted = compose_safety_evidence_ledger(request)
+                actual_status_records = sum(
+                    domain["native_selector_status_count"]
+                    for domain in accepted["sources"][0]["native_domains"]
+                )
+                if resource_key == "preflight_status_records":
+                    self.assertEqual(actual_status_records, used)
+                    nested_statuses = [
+                        item for domain in accepted["sources"][0]["native_domains"]
+                        for item in domain["native_identifier_statuses"]
+                        if item.get("native_occurrence_id") == f"observation:{nested_observation_id}"
+                    ]
+                    self.assertGreaterEqual(len(nested_statuses), 512 + 1024)
+                    self.assertGreaterEqual(
+                        usage["serialized_lower_bound_bytes"]["used"],
+                        len(raw) + actual_status_records * ledger_module._LONGEVITY_ADAPTER_MIN_STATUS_BYTES,
+                    )
+                with self.subTest(cap_minus_one=constant), mock.patch.object(
+                    ledger_module, constant, used - 1,
+                ), mock.patch.object(
+                    ledger_module, "_coverage_eligibility_fields",
+                    side_effect=AssertionError("nested status construction ran before cap rejection"),
+                ) as status_constructor, self.assertRaisesRegex(ValueError, "longevity/aging adapter"):
+                    compose_safety_evidence_ledger(request)
+                status_constructor.assert_not_called()
+
+    def test_longevity_scope_mismatch_precedes_selector_and_joint_gaps(self):
+        other_input = self.domain_input(longevity_module.D2)
+        other_input["scope_id"] = "other-longevity-scope"
+        other_raw = encode_longevity_aging_empirical(assess_longevity_aging_empirical_input(other_input))
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory, [("longevity-other-scope", other_raw, "other-longevity-scope")],
+                [research([
+                    {"domain": longevity_module.D2},
+                    {"domain": longevity_module.D2, "unit_ids": ["unknown-wrong-scope-unit"]},
+                ])],
+            )
+            report = compose_safety_evidence_ledger(request)
+            selected = next(item for item in report["coverage"] if item["requirement"]["unit_ids"])
+            bare = next(item for item in report["coverage"] if not item["requirement"]["unit_ids"])
+            for coverage in (bare, selected):
+                self.assertEqual(coverage["status"], "blocked_scope_mismatch")
+                self.assertEqual(coverage["coverage_status"], "scope_mismatch")
+                self.assertEqual(coverage["blocking_codes"], ["scope_mismatch"])
+                self.assertEqual(coverage["conflict_ids"], [
+                    f"conflict:research-claim:{coverage['requirement_id']}:scope_mismatch"
+                ])
+            self.assertEqual(bare.get("joint_occurrence_gap_ids", []), [])
+            self.assertEqual(selected["joint_occurrence_gap_ids"], [])
+            self.assertEqual(selected["missing_unit_ids"], [])
+            self.assertEqual(selected["gap_ids"], [])
+            self.assertEqual(selected["gap_accounting"], {
+                "requested_identifier_gap_count": 0, "retained_requested_identifier_gap_count": 0,
+                "joint_occurrence_gap_count": 0, "retained_joint_occurrence_gap_count": 0,
+                "gaps_truncated": False,
+            })
+            self.assertTrue(all(claim["status"] == "blocked_scope_mismatch" for claim in report["claims"]))
+            self.assertTrue(all(conflict["kind"] == "scope_mismatch" for conflict in report["conflicts"]))
+
+    def test_longevity_deterministic_source_claim_requirement_reorder(self):
+        small_document = assess_longevity_aging_empirical_input(self.domain_input(longevity_module.D2))
+        occurrence = self.observation_requirement(small_document, self.eligible_observation(small_document, longevity_module.D2))
+        claims = [
+            research([occurrence, {"domain": PIGMENTATION_EMPIRICAL_DOMAINS[0]}]),
+            biological([{"domain": domain} for domain in LONGEVITY_DOMAINS]),
+        ]
+        specs = [("longevity-a", self.raw_for_domain(longevity_module.D2), SCOPE), ("legacy-pigmentation", self.mixed_legacy_raw, SCOPE)]
+        with tempfile.TemporaryDirectory() as first_dir, tempfile.TemporaryDirectory() as second_dir:
+            first_request = self.write_request(first_dir, specs, claims)
+            reversed_claims = copy.deepcopy(claims)
+            for claim in reversed_claims:
+                claim["requirements"].reverse()
+            reversed_claims.reverse()
+            second_request = self.write_request(second_dir, list(reversed(specs)), reversed_claims)
+            first = encode_safety_evidence_ledger(compose_safety_evidence_ledger(first_request))
+            second = encode_safety_evidence_ledger(compose_safety_evidence_ledger(second_request))
+            self.assertEqual(first, second)
+            self.assertTrue(first.endswith(b"\n"))
+            self.assertEqual(json.loads(first)["schema_id"], SCHEMA_ID)
+
+    def test_longevity_committed_cli_hashseed_replay_no_clobber_race_symlink_and_malformed(self):
+        request_path = EXAMPLE_DIR / "request_longevity_aging.json"
+        native_path = EXAMPLE_DIR / "longevity_aging_empirical.json"
+        with redirect_stdout(io.StringIO()) as native_stdout:
+            self.assertEqual(main([
+                "assess-longevity-aging-evidence", "--dataset", "examples/longevity_aging_empirical_demo.json",
+            ]), 0)
+        self.assertEqual(native_stdout.getvalue().encode("utf-8"), native_path.read_bytes())
+        with redirect_stdout(io.StringIO()) as composed_stdout:
+            self.assertEqual(main(["compose-safety-evidence-ledger", "--request", str(request_path)]), 0)
+        expected = composed_stdout.getvalue().encode("utf-8")
+        self.assertEqual(len(expected), 129002)
+        self.assertEqual(hashlib.sha256(expected).hexdigest(), "81eacf6ae1a4953694d5784b3df414554bba7dbe894a475ed09670833e032f5d")
+        before = {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in EXAMPLE_DIR.glob("*.json")}
+        with tempfile.TemporaryDirectory() as directory:
+            first = Path(directory) / "first.json"
+            second = Path(directory) / "second.json"
+            for seed, output in (("0", first), ("1", second)):
+                environment = dict(os.environ, PYTHONPATH=str(REPO_ROOT / "src"), PYTHONHASHSEED=seed)
+                completed = subprocess.run(
+                    [sys.executable, "-B", "-m", "baseevidence.cli", "compose-safety-evidence-ledger", "--request", str(request_path), "--out", str(output)],
+                    cwd=REPO_ROOT, env=environment, capture_output=True, check=False,
+                )
+                self.assertEqual(completed.returncode, 0, completed.stderr.decode())
+                self.assertEqual(completed.stdout, expected)
+                self.assertEqual(output.read_bytes(), expected)
+            original = first.read_bytes()
+            with redirect_stdout(io.StringIO()) as stdout, redirect_stderr(io.StringIO()) as stderr, self.assertRaises(SystemExit) as caught:
+                main(["compose-safety-evidence-ledger", "--request", str(request_path), "--out", str(first)])
+            self.assertEqual(caught.exception.code, 2)
+            self.assertIn("append-only", stderr.getvalue())
+            self.assertEqual(stdout.getvalue(), "")
+            self.assertEqual(first.read_bytes(), original)
+            race = Path(directory) / "race.json"
+            real_link = os.link
+
+            def racing_link(source, target):
+                Path(target).write_bytes(b"competitor\n")
+                return real_link(source, target)
+
+            with mock.patch.object(os, "link", racing_link), redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                main(["compose-safety-evidence-ledger", "--request", str(request_path), "--out", str(race)])
+            self.assertEqual(race.read_bytes(), b"competitor\n")
+            if hasattr(os, "symlink"):
+                dangling = Path(directory) / "dangling.json"
+                dangling.symlink_to(Path(directory) / "absent-target.json")
+                with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                    main(["compose-safety-evidence-ledger", "--request", str(request_path), "--out", str(dangling)])
+                self.assertTrue(dangling.is_symlink())
+                self.assertFalse(dangling.exists())
+            malformed = Path(directory) / "malformed.json"
+            malformed.write_bytes(b"{not-json\n")
+            no_output = Path(directory) / "no-output.json"
+            with redirect_stdout(io.StringIO()) as stdout, redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                main(["compose-safety-evidence-ledger", "--request", str(malformed), "--out", str(no_output)])
+            self.assertEqual(stdout.getvalue(), "")
+            self.assertFalse(no_output.exists())
+        after = {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in EXAMPLE_DIR.glob("*.json")}
+        self.assertEqual(before, after)
+
+    def test_longevity_committed_artifact_request_and_all_legacy_21_8_then_23_9_preservation(self):
+        native_path = EXAMPLE_DIR / "longevity_aging_empirical.json"
+        request_path = EXAMPLE_DIR / "request_longevity_aging.json"
+        native_raw = native_path.read_bytes()
+        request_raw = request_path.read_bytes()
+        self.assertEqual(len(native_raw), 33160)
+        self.assertEqual(hashlib.sha256(native_raw).hexdigest(), "c66c966113e8dabfca5e55a7c26645a6bf8b76844e1fc830420bdffdbdc109e2")
+        self.assertEqual(native_raw, encode_longevity_aging_empirical(
+            assess_longevity_aging_empirical_input(self.synthetic_input)
+        ))
+        request_document = json.loads(request_raw)
+        self.assertEqual(request_document["reports"], [{
+            "bytes": len(native_raw), "path": "longevity_aging_empirical.json",
+            "scope_id": self.synthetic_input["scope_id"], "sha256": hashlib.sha256(native_raw).hexdigest(),
+            "source_id": "SYNTHETIC-TEST-ONLY-longevity-aging-empirical-nonbiological-unverified",
+        }])
+        for claim in request_document["claims"]:
+            self.assertEqual({item["domain"] for item in claim["requirements"]}, set(LONGEVITY_DOMAINS))
+            self.assertEqual(len(claim["requirements"]), 5)
+        prior_pins = {
+            "calibration.json": "e9c2321db31c112eca9b499bf7824860d4f850096e0a3d78925137bf546828f8",
+            "chromatin_multiomic_empirical.json": "108f9eacf549265d397b01bd831f9b18761bae2712e240443c707f4f99f687ab",
+            "clonal.json": "82b2c9a8d0c964e2362e370b4f4232cb1965a40bacbc982fb74fb81d71bca900",
+            "clonal_spatial_empirical.json": "f82108b4c621b5702226181640dae464236b5a219598bcc72e7125a0ba51dc08",
+            "epigenetic.json": "7737c956a50afce7331e3425ebe8099a1cc4ae764861c97c0cfef20547a613f5",
+            "immune_pathology_empirical.json": "40dc8fc0ce96bbba1363ea1408e9e0ee8b5b3cf357dd89694ef85725a95e38e2",
+            "organismal_exposure_empirical.json": "452f543d3d2b99ff6ba2e9e5d84c058e7e7a25aa9b1cf4754e6e42ac5e1c9070",
+            "organismal_function_empirical.json": "619adaec0c36aa7063137aabc29d814be0073af075c13ea3420dd1770e572184",
+            "pigmentation.json": "1917b36f776a3cd408e3776328f738724e587b3461d8f08a3a53c8a0d74adc9d",
+            "pigmentation_empirical.json": "fc4fa2d0dcf4e984195234b177dfbd78a9b34d81402c333adec96d7e0e44c881",
+            "reproductive_developmental_empirical.json": "7fbbb72c63eedc51235ceedf091daa387f39ecc63a8a907fb56e2855994170b5",
+            "plant_regeneration_generational_empirical.json": "4e32df7f1961486cd31f10645dfded6489cf8cb4c30cae8cec65ce6c64495f02",
+            "request.json": "70c85766e50246e632600f6a1aa6e1fa5256a7ed087dd68195fe14bf2049e376",
+            "request_chromatin_multiomic.json": "d365587a2a8fa240dd2e9c36052e2163c3696169dbeba3fceb47d1f69e148436",
+            "request_immune_pathology.json": "f3468a9a17931143a3204f7913f3becae2edbe84008436f5bbfaf839aa0601da",
+            "request_organismal_exposure.json": "6f34cfe0ccac4f614db017f5173004016a821bcbaf078c8c9561d878263efc6a",
+            "request_organismal_function.json": "538f84287c4cbe1bf4310aed0cb9c57b749ad4f11e557106c1727a644c0670f9",
+            "request_pigmentation_empirical.json": "a7bcbcbaba5d86e4a885a9baa37e9110ed46f9866f28775908d37708e59a6aaf",
+            "request_reproductive_developmental.json": "69bb8161c3213c5ace920f2cac93499139c1730c8f2de5cf9e233134bbba0637",
+            "request_plant_regeneration_generational.json": "e4fda03e5a002f94a218e65831c76410d1798b161a7338f43c05f58cf2f88927",
+            "spatial.json": "e9b97a266f557396252ca3f1b0c0092c185d0ad13197cabeb9944984c1cd1608",
+        }
+        self.assertEqual(len(prior_pins), 21)
+        for name, digest in prior_pins.items():
+            self.assertEqual(hashlib.sha256((EXAMPLE_DIR / name).read_bytes()).hexdigest(), digest, name)
+        self.assertEqual(len(native_raw), 33160)
+        self.assertEqual(len(request_raw), 2169)
+        self.assertEqual(hashlib.sha256(request_raw).hexdigest(), "e8c9537b434b77620df100cc31cd80761e73a8cf0458559524f9d97c90e26cde")
+        outputs = []
+        for _ in range(2):
+            with redirect_stdout(io.StringIO()) as stdout:
+                self.assertEqual(main(["compose-safety-evidence-ledger", "--request", str(request_path)]), 0)
+                outputs.append(stdout.getvalue().encode("utf-8"))
+        self.assertEqual(outputs[0], outputs[1])
+        self.assertEqual(len(outputs[0]), 129002)
+        self.assertEqual(hashlib.sha256(outputs[0]).hexdigest(), "81eacf6ae1a4953694d5784b3df414554bba7dbe894a475ed09670833e032f5d")
+        report = json.loads(outputs[0], parse_float=Decimal)
+        claims = {claim["claim_kind"]: claim for claim in report["claims"]}
+        self.assertEqual(claims["research_evidence_completeness"]["status"], "blocked_missing")
+        self.assertFalse(claims["research_evidence_completeness"]["claim_supported"])
+        self.assertEqual(claims["biological_or_clinical"]["status"], "blocked_biological_or_clinical_nonclaim")
+        self.assertFalse(claims["biological_or_clinical"]["claim_supported"])
+        self.assertTrue(all(item["status"] == "blocked_missing" for item in report["coverage"]))
+        self.assertFalse(report["composition"]["public_assessment_entrypoints_invoked"])
+        self.assertFalse(report["composition"]["simulation_models_rerun"])
+        self.assertFalse(report["composition"]["calibration_rerun"])
+        self.assertTrue(report["composition"]["empirical_assessments_recomputed_for_native_validation"])
+        composed_pins = {
+            "request.json": "ee91631f935e47c2722877b3bdfe7467bc09ecea72c13449d78aa2d02de358ac",
+            "request_chromatin_multiomic.json": "69ed6d5f8eb50e6d0641c3f4f6d567fcb983a98d7eace7597c4796166f26b162",
+            "request_organismal_function.json": "418cc80b58e6a38a8cc6b5feec22b995b8eaae2d9e83e7d7c76f21c23c00c71c",
+            "request_pigmentation_empirical.json": "e1c97974a2f0bcb19fa61215cd9dd84c83dd87cb85f0d0747f7eae655e677c07",
+            "request_organismal_exposure.json": "e9a59ae2e652d5f524af3382d846182e8d46913c8f674699785d31bc4dc2c374",
+            "request_immune_pathology.json": "2b70e8526d9b15d5d813d41d9b905ba2f958c50194e2ae79ff09898b26fb3072",
+            "request_reproductive_developmental.json": "4abec5bb42d125b7a927d041a21189751d0e632d298301afd884e70f1446dd64",
+            "request_plant_regeneration_generational.json": "56dfa42fb950f968b7dc4fb8069b941c867088620b7fe1752918e75eeb15c0ea",
+        }
+        self.assertEqual(len(composed_pins), 8)
+        forbidden = (
+            b"longevity_aging_empirical", b"longevity_candidate_scopes", b"longevity_selector_occurrences",
+            b"longevity_selector_gap_work", b"accounting_not_survival_or_frailty_model",
+        )
+        for name, digest in composed_pins.items():
+            output = encode_safety_evidence_ledger(compose_safety_evidence_ledger(EXAMPLE_DIR / name))
+            self.assertEqual(hashlib.sha256(output).hexdigest(), digest, name)
+            for vocabulary in forbidden:
+                self.assertNotIn(vocabulary, output, name)
+        all_artifact_request_pins = {
+            **prior_pins,
+            "longevity_aging_empirical.json": "c66c966113e8dabfca5e55a7c26645a6bf8b76844e1fc830420bdffdbdc109e2",
+            "request_longevity_aging.json": "e8c9537b434b77620df100cc31cd80761e73a8cf0458559524f9d97c90e26cde",
+        }
+        all_composed_pins = {
+            **composed_pins,
+            "request_longevity_aging.json": "81eacf6ae1a4953694d5784b3df414554bba7dbe894a475ed09670833e032f5d",
+        }
+        self.assertEqual(len(all_artifact_request_pins), 23)
+        self.assertEqual(len(all_composed_pins), 9)
 
 
 if __name__ == "__main__":

@@ -2335,3 +2335,151 @@ pages, so they no longer rest on indirect public-map cross-checks.
   review, biological validation, agronomic/field efficacy, ecological/heritable or
   food/feed safety, cultivar/commercial/environmental-release readiness, human
   clinical result, lifespan/rejuvenation result, or authorization is added.
+
+## 2026-12-21 wave 25: longevity/aging empirical accounting, ledger integration, and release documentation (agent-run)
+
+- **Release scope and branch.** This additive Wave 25 record supersedes the
+  former optional longevity follow-up with the implemented native assessor,
+  separate exact-byte ledger adapter, and version `0.9.7` release documentation
+  on branch `wave/longevity-aging-empirical-2026-12-21`. It preserves Wave 19
+  organismal function, Wave 22 immune pathology, Wave 23 reproductive/
+  developmental accounting, Wave 24 plant accounting, all earlier schemas and
+  pins, and all no-longevity output bytes/vocabulary. No sibling repository or
+  `main` is changed. The native guide is
+  [`docs/LONGEVITY_AGING_EMPIRICAL.md`](docs/LONGEVITY_AGING_EMPIRICAL.md), and
+  the adapter contract is in
+  [`docs/CROSS_MODEL_SAFETY_LEDGER.md`](docs/CROSS_MODEL_SAFETY_LEDGER.md).
+- **Exact native and composition contracts.** `basehub
+  assess-longevity-aging-evidence --dataset examples/longevity_aging_empirical_demo.json
+  [--out <PATH>]` accepts `baseevidence-longevity-aging-empirical-input/1` and
+  emits `baseevidence-longevity-aging-empirical/1` with analysis kind
+  `offline_deterministic_longevity_aging_independent_unit_evidence_accounting`.
+  The separate composition is `basehub compose-safety-evidence-ledger --request
+  examples/cross_model_safety_ledger/request_longevity_aging.json [--out <PATH>]`.
+  Both are pure-standard-library, offline, deterministic declared-record
+  accounting. The adapter privately invokes the native emitted-report validator
+  exactly once per source; it invokes no public assessor, simulator, or
+  calibrator and creates no biological evidence.
+- **Five scope decisions.** D1 is
+  `longevity_aging_empirical.full_survival_and_lifespan`; D2
+  `longevity_aging_empirical.longitudinal_healthspan_and_frailty`; D3
+  `longevity_aging_empirical.challenge_specific_resilience_and_recovery`; D4
+  `longevity_aging_empirical.late_life_pathology_and_cause_of_death`; and D5
+  `longevity_aging_empirical.post_withdrawal_durability_with_survival_and_pathology`.
+  Independent people/animals, not visits, assays, cages, litters, runs, or
+  repeats, contribute organism `n`; two independent organisms/components are a
+  completeness floor, never power. Exact allocation, terminal/risk conservation,
+  native chronology, direct function/frailty components, challenge-specific
+  recovery, complete pathology/cause ascertainment, and withdrawal survival/
+  pathology mirrors fail closed. Source aggregates remain insufficient inventory.
+- **No transfer or claim promotion.** Progeroid, ordinary-aging, non-mammalian,
+  mammalian, animal, and human scopes remain disjoint. There is no evidence
+  import from Wave 19 function, Wave 22 immune, Wave 23 reproductive/developmental,
+  or any other module; no age conversion, survivor/comparator substitution,
+  cross-species/model transfer, pooled survival/frailty model, or composite
+  longevity score. Native and composed research can reach only
+  `eligible_for_scoped_human_review`. The demo is visibly SYNTHETIC TEST-ONLY,
+  empty/failing/`not_assessed`; composed research is `blocked_missing/false` and
+  biological/clinical is `blocked_biological_or_clinical_nonclaim/false`. No
+  survival benefit, lifespan/healthspan extension, rejuvenation, ordinary-aging
+  reversal, resilience/recovery benefit, safety, efficacy, clinical readiness,
+  or intervention authorization is established.
+- **Thirty exact selector families.** Longevity/aging requirements accept only
+  these exact unique selector keys, with every nonempty kind conjoined within
+  one native occurrence before qualifying occurrences are unioned and
+  deduplicated for requested-ID coverage:
+  - independent organism/allocation: `unit_ids`, `arm_ids`, `stratum_ids`,
+    `site_ids`, `assignment_component_ids`, `cage_ids`, `litter_ids`,
+    `husbandry_ids`, `challenge_run_ids`;
+  - survival/risk/terminal: `risk_interval_ids`, `source_aggregate_ids`,
+    `terminal_disposition_unit_ids`;
+  - requirement/observation chain: `requirement_ids`, `assay_ids`, `qc_ids`,
+    `observation_ids`, `challenge_ids`;
+  - pathology/function: `pathology_ids`, `organ_ids`, `disease_ids`,
+    `cause_pathology_ids`, `frailty_item_ids`;
+  - native batches: `assay_batch_ids`, `necropsy_batch_ids`; and
+  - D5 mirrors: `mirrors_requirement_ids`, `mirrors_assay_ids`,
+    `mirrors_qc_ids`, `mirrors_observation_ids`, `mirrors_pathology_ids`,
+    `mirrors_interval_ids`.
+
+  Observation, pathology, risk-interval, terminal-disposition, and source-
+  aggregate occurrences are never stitched together or across sources, arms,
+  strata, sites, challenges, phases, or times. QC-only promotion, unobserved
+  backfill, shared-ID substitution, best-of-N selection, and registry joins do
+  not satisfy coverage. The withdrawal design remains a scoped singleton; no
+  nonexistent withdrawal-design selector is invented.
+- **Two-phase preflight and deterministic output.** Conditional composer budgets
+  are 1,000,000 candidate scopes, 1,000,000 selector occurrences, and 8,000,000
+  selector/gap work units. Adapter preflight separately caps aggregate status
+  records at 1,000,000, status work at 8,000,000, and conservative serialized
+  lower-bound bytes at 32,000,000 before any occurrence/context/status/domain
+  materialization. Exact nested identifier/backfill plans supply the charges and
+  are rechecked during materialization. Generic request/source/output caps stay
+  unchanged. Canonical strict-finite JSON, stdout/file equality, exclusive
+  no-clobber/race/dangling-symlink handling, and malformed-input no-output
+  behavior are retained. Valid and invalid nonempty shared-challenge reports
+  replay byte-exactly under `PYTHONHASHSEED=0`, `PYTHONHASHSEED=1`, and `PYTHONHASHSEED=42`.
+- **Implementation, test, example, and documentation files.** Native/adapter/CLI
+  implementation is in `src/baseevidence/longevity_aging_empirical.py`,
+  `src/baseevidence/cross_model_safety_ledger.py`, and `src/baseevidence/cli.py`.
+  Focused tests are `tests/test_longevity_aging_empirical.py` and
+  `tests/test_cross_model_safety_ledger.py`. Examples are
+  `examples/longevity_aging_empirical_demo.json`,
+  `examples/cross_model_safety_ledger/longevity_aging_empirical.json`, and
+  `examples/cross_model_safety_ledger/request_longevity_aging.json`; no composed
+  output file is committed. Scientific/application/adapter documentation is in
+  `docs/LONGEVITY_AGING_EMPIRICAL.md`,
+  `docs/CROSS_MODEL_SAFETY_LEDGER.md`, and
+  `applications/regenerative-medicine-and-aging.md`; release history is in
+  `README.md`, `REPORT.md`, and this file. Only `pyproject.toml` and
+  `src/baseevidence/__init__.py` carry the additive `0.9.7` implementation
+  version bump. No catalog, case-study, receipt, vector, web bundle, or pinned
+  no-longevity artifact is broadened or rewritten.
+- **Independent native and ledger audits.** Native independent semantic/security
+  review is **GO after remediation with 49/49 native tests**. Ledger independent
+  semantic/security review is **GO after two-phase preflight and deterministic
+  replay remediation**, with **19/19 longevity ledger tests** and the complete
+  focused `tests.test_cross_model_safety_ledger` suite at **153/153**. Review
+  coverage includes all 30 selectors and wrong-domain paths, once-per-source
+  private validation, forged mirrors, exact Decimal/native resource mirrors,
+  anti-distributed/cross-occurrence attacks, QC-only/unobserved backfills,
+  aggregate/nested/output preflight boundaries, scope-mismatch precedence,
+  valid/invalid seed-0/1/42 replay, and output failure behavior. These are
+  focused results, not repository-wide verification.
+- **Exact pins and legacy preservation.** Native artifact
+  `examples/cross_model_safety_ledger/longevity_aging_empirical.json` is
+  **33,160 bytes**, SHA-256
+  `c66c966113e8dabfca5e55a7c26645a6bf8b76844e1fc830420bdffdbdc109e2`;
+  request `examples/cross_model_safety_ledger/request_longevity_aging.json` is
+  **2,169 bytes**, SHA-256
+  `e8c9537b434b77620df100cc31cd80761e73a8cf0458559524f9d97c90e26cde`;
+  deterministic composed request stdout is **129,002 bytes**, SHA-256
+  `81eacf6ae1a4953694d5784b3df414554bba7dbe894a475ed09670833e032f5d`.
+  The synthetic input demo has no replay-pin hash. All **21 legacy artifact/
+  request pins plus 8 legacy composed pins** are unchanged. The new inventory
+  is **23 artifact/request pins plus 9 composed pins**. No-longevity reports
+  retain exact legacy bytes and contain no longevity vocabulary.
+- **Proposed checkpoint configuration; not executed.** Branch
+  `wave/longevity-aging-empirical-2026-12-21` with proposed annotated tag
+  `checkpoint/wave25-longevity-aging-empirical-2026-12-21` and proposed external
+  manifest
+  `/workspace/checkpoint-manifest-base-editing-hub-wave25-longevity-aging-empirical-2026-12-21.json`.
+  **No checkpoint commit, annotated tag, manifest, or push has been created or
+  performed; the proposed tag has not been created or pushed.** Publication,
+  remote-state evidence, and any checkpoint decision remain with the verification
+  and checkpoint agents.
+### Final Wave 25 post-remediation verification — GO
+
+**FINAL TREE VERIFIED AFTER THE LATE-LIFE LOWER-BOUND REMEDIATION.**
+
+- `uvx ruff check src tests scripts`: **PASS** (wall **1.441s**).
+- `PYTHONPATH=src python3 -B -m unittest discover -s tests -v`: **1,277 tests OK** (test **931.370s**; wall **933.637s**).
+- `python3 -B scripts/verify_hub.py`: **1,277 tests OK**, `tests_ok:true` (test **893.074s**; wall **895.612s**); **13 modalities**, **20 receipts**, **2 vectors**, and **web bundle OK**.
+- Focused results: **49/49 native tests**, **19/19 longevity ledger tests**, and **153/153 full ledger tests**.
+- Independent CLI replay under `PYTHONHASHSEED=0`, `1`, and `42`: stdout equaled file bytes and outputs were cross-seed exact. Native artifact `examples/cross_model_safety_ledger/longevity_aging_empirical.json` is **33,160 bytes**, SHA-256 `c66c966113e8dabfca5e55a7c26645a6bf8b76844e1fc830420bdffdbdc109e2`; request `examples/cross_model_safety_ledger/request_longevity_aging.json` is **2,169 bytes**, SHA-256 `e8c9537b434b77620df100cc31cd80761e73a8cf0458559524f9d97c90e26cde`; deterministic composed output is **129,002 bytes**, SHA-256 `81eacf6ae1a4953694d5784b3df414554bba7dbe894a475ed09670833e032f5d`. No-clobber returned **exit 2** with **zero stdout** and an unchanged destination.
+- All **21 legacy artifact/request pins plus 8 legacy composed pins** are unchanged; current inventory is **23 artifact/request pins plus 9 composed pins**. No-longevity exact bytes and vocabulary are preserved.
+- `git diff --check` is clean, with **160 local link targets and 0 missing** and **0 whitespace issues**. The secrets scan had only descriptive `ANALYSIS_KIND` and `PREFIX` false positives; **no credentials** were found.
+- Logs: `/tmp/kilo/wave25-final-readonly-XUiygx` and `/tmp/kilo/wave25-final-readonly-XUiygx/replay-p49hhwp2`.
+- Final release-candidate re-audit is **GO after the inclusive D4/D5 late-life lower-bound fix**, with **49 native tests** and **5/5 targeted closure probes**.
+
+The proposed checkpoint remains **not created or pushed** until the publication step; it is **not complete**. This Wave 25 work adds agent-run research accounting only: no real measured dataset, wet-lab work, owner independent source review, biological validation, survival/lifespan/healthspan/resilience benefit, rejuvenation, ordinary-aging reversal, safety, clinical efficacy/readiness, or intervention authorization.

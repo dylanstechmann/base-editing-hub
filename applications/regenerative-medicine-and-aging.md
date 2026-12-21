@@ -78,6 +78,7 @@ basehub assess-organismal-exposure-evidence --dataset examples/organismal_exposu
 basehub assess-immune-pathology-evidence --dataset examples/immune_pathology_empirical_demo.json
 basehub assess-reproductive-developmental-evidence --dataset examples/reproductive_developmental_empirical_demo.json
 basehub assess-pigmentation-evidence --dataset examples/pigmentation_empirical_demo.json
+basehub assess-longevity-aging-evidence --dataset examples/longevity_aging_empirical_demo.json
 basehub compose-safety-evidence-ledger --request examples/cross_model_safety_ledger/request.json
 basehub compose-safety-evidence-ledger --request examples/cross_model_safety_ledger/request_chromatin_multiomic.json
 basehub compose-safety-evidence-ledger --request examples/cross_model_safety_ledger/request_organismal_function.json
@@ -85,6 +86,7 @@ basehub compose-safety-evidence-ledger --request examples/cross_model_safety_led
 basehub compose-safety-evidence-ledger --request examples/cross_model_safety_ledger/request_organismal_exposure.json
 basehub compose-safety-evidence-ledger --request examples/cross_model_safety_ledger/request_immune_pathology.json
 basehub compose-safety-evidence-ledger --request examples/cross_model_safety_ledger/request_reproductive_developmental.json
+basehub compose-safety-evidence-ledger --request examples/cross_model_safety_ledger/request_longevity_aging.json
 ```
 
 - **Declared plant regeneration/generational empirical boundary (Wave 24):**
@@ -121,3 +123,61 @@ basehub compose-safety-evidence-ledger --request examples/cross_model_safety_led
   for exact schemas, selectors, resource limits, source-rationale boundaries,
   replay pins, and focused verification. This is agent-run research accounting
   only, not wet-lab work or owner independent review.
+
+- **Declared longevity/aging empirical boundary (Wave 25):**
+  `basehub assess-longevity-aging-evidence` accepts
+  `baseevidence-longevity-aging-empirical-input/1` and emits
+  `baseevidence-longevity-aging-empirical/1` under analysis kind
+  `offline_deterministic_longevity_aging_independent_unit_evidence_accounting`.
+  It separately accounts five domains: full survival/lifespan, longitudinal
+  healthspan/frailty, challenge-specific resilience/recovery, late-life
+  pathology/cause of death, and post-withdrawal durability with survival and
+  pathology mirrors. Independent-organism allocation, terminal/risk conservation,
+  exact native schedules/values, direct function/frailty components, complete
+  pathology/cause ascertainment, QC, and common completers fail closed. Source
+  aggregates cannot substitute for unit-complete survival accounting.
+
+  ```sh
+  basehub assess-longevity-aging-evidence --dataset examples/longevity_aging_empirical_demo.json [--out <PATH>]
+  basehub compose-safety-evidence-ledger --request examples/cross_model_safety_ledger/request_longevity_aging.json [--out <PATH>]
+  ```
+
+  The separate composition uses 30 exact selector families with whole-occurrence
+  conjunction before deduplicated union and privately revalidates each native
+  source once without a public assessor, simulator, or calibrator. The committed
+  demo and composition are visibly **SYNTHETIC TEST-ONLY**, empty/failing:
+  research is `blocked_missing/false`, biological/clinical is
+  `blocked_biological_or_clinical_nonclaim/false`, and complete measured-looking
+  records permit at most `eligible_for_scoped_human_review`.
+
+  This assessor imports **no evidence** from the Wave 19
+  [`organismal-function`](../docs/ORGANISMAL_FUNCTION_EMPIRICAL.md), Wave 22
+  [`immune-pathology`](../docs/IMMUNE_PATHOLOGY_EMPIRICAL.md), or Wave 23
+  [`reproductive/developmental`](../docs/REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL.md)
+  contracts; those native scopes remain necessary and separate where applicable.
+  Progeroid, non-mammalian, ordinary-aging mammalian, animal, and human records
+  never transfer into one another, and no age conversion or pooled survival,
+  frailty, recovery, pathology, or longevity score is produced. No survival
+  benefit, lifespan/healthspan extension, rejuvenation, ordinary-aging reversal,
+  resilience benefit, safety, efficacy, clinical readiness, or intervention
+  authorization is established. See
+  [`../docs/LONGEVITY_AGING_EMPIRICAL.md`](../docs/LONGEVITY_AGING_EMPIRICAL.md)
+  for the native contract, exact pins, and audits, and
+  [`../docs/CROSS_MODEL_SAFETY_LEDGER.md`](../docs/CROSS_MODEL_SAFETY_LEDGER.md)
+  for composition selectors, preflight limits, and replay boundaries.
+
+## Final Wave 25 post-remediation verification — GO
+
+**FINAL TREE VERIFIED AFTER THE LATE-LIFE LOWER-BOUND REMEDIATION.**
+
+- `uvx ruff check src tests scripts`: **PASS** (wall **1.441s**).
+- `PYTHONPATH=src python3 -B -m unittest discover -s tests -v`: **1,277 tests OK** (test **931.370s**; wall **933.637s**).
+- `python3 -B scripts/verify_hub.py`: **1,277 tests OK**, `tests_ok:true` (test **893.074s**; wall **895.612s**); **13 modalities**, **20 receipts**, **2 vectors**, and **web bundle OK**.
+- Focused results: **49/49 native tests**, **19/19 longevity ledger tests**, and **153/153 full ledger tests**.
+- Independent CLI replay under `PYTHONHASHSEED=0`, `1`, and `42`: stdout equaled file bytes and outputs were cross-seed exact. Native artifact `examples/cross_model_safety_ledger/longevity_aging_empirical.json` is **33,160 bytes**, SHA-256 `c66c966113e8dabfca5e55a7c26645a6bf8b76844e1fc830420bdffdbdc109e2`; request `examples/cross_model_safety_ledger/request_longevity_aging.json` is **2,169 bytes**, SHA-256 `e8c9537b434b77620df100cc31cd80761e73a8cf0458559524f9d97c90e26cde`; deterministic composed output is **129,002 bytes**, SHA-256 `81eacf6ae1a4953694d5784b3df414554bba7dbe894a475ed09670833e032f5d`. No-clobber returned **exit 2** with **zero stdout** and an unchanged destination.
+- All **21 legacy artifact/request pins plus 8 legacy composed pins** are unchanged; current inventory is **23 artifact/request pins plus 9 composed pins**. No-longevity exact bytes and vocabulary are preserved.
+- `git diff --check` is clean, with **160 local link targets and 0 missing** and **0 whitespace issues**. The secrets scan had only descriptive `ANALYSIS_KIND` and `PREFIX` false positives; **no credentials** were found.
+- Logs: `/tmp/kilo/wave25-final-readonly-XUiygx` and `/tmp/kilo/wave25-final-readonly-XUiygx/replay-p49hhwp2`.
+- Final release-candidate re-audit is **GO after the inclusive D4/D5 late-life lower-bound fix**, with **49 native tests** and **5/5 targeted closure probes**.
+
+The proposed checkpoint remains **not created or pushed** until the publication step; it is **not complete**.

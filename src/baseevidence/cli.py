@@ -64,6 +64,11 @@ from baseevidence.immune_pathology_empirical import (
     load_immune_pathology_empirical_input,
 )
 from baseevidence.knockout import scan_knockout_targets
+from baseevidence.longevity_aging_empirical import (
+    assess_longevity_aging_empirical_input,
+    encode_longevity_aging_empirical,
+    load_longevity_aging_empirical_input,
+)
 from baseevidence.mosaicism import simulate_mosaicism
 from baseevidence.multiplex import simulate_multiplex
 from baseevidence.offtarget_benchmark import (
@@ -410,6 +415,13 @@ def main(argv=None):
     )
     reproductive_developmental_empirical.add_argument("--dataset", required=True, help="baseevidence-reproductive-developmental-empirical-input/1 JSON path")
     reproductive_developmental_empirical.add_argument("--out", default=None, help="Optional exclusive append-only destination JSON file path")
+
+    longevity_aging_empirical = actions.add_parser(
+        "assess-longevity-aging-evidence",
+        help="CLI-only declared independent-organism longevity/aging empirical accounting; no survival model, biological, clinical, efficacy, safety, or readiness claim",
+    )
+    longevity_aging_empirical.add_argument("--dataset", required=True, help="baseevidence-longevity-aging-empirical-input/1 JSON path")
+    longevity_aging_empirical.add_argument("--out", default=None, help="Optional exclusive append-only destination JSON file path")
 
     plant_regeneration_empirical = actions.add_parser(
         "assess-plant-regeneration-generational-evidence",
@@ -1278,6 +1290,25 @@ def main(argv=None):
                 except ValueError as error:
                     if "exists already" in str(error) or "append-only" in str(error):
                         raise ValueError(f"Output path already exists; reproductive/developmental empirical reports are append-only: {target}") from error
+                    raise
+            print(encoded.decode("utf-8"), end="")
+            return 0
+        if args.command == "assess-longevity-aging-evidence":
+            document = load_longevity_aging_empirical_input(args.dataset)
+            report = assess_longevity_aging_empirical_input(document)
+            encoded = encode_longevity_aging_empirical(report)
+            if args.out is not None:
+                target = Path(args.out)
+                if target.exists() or target.is_symlink():
+                    raise ValueError(f"Output path already exists; longevity/aging empirical reports are append-only: {target}")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                try:
+                    _write_exclusive(target, encoded)
+                except FileExistsError as error:
+                    raise ValueError(f"Output path already exists; longevity/aging empirical reports are append-only: {target}") from error
+                except ValueError as error:
+                    if "exists already" in str(error) or "append-only" in str(error):
+                        raise ValueError(f"Output path already exists; longevity/aging empirical reports are append-only: {target}") from error
                     raise
             print(encoded.decode("utf-8"), end="")
             return 0

@@ -40,8 +40,14 @@ mirrors and occurrence selectors; all earlier requests and artifacts remain
 unchanged. A further separate `reproductive_developmental_empirical.json` and
 `request_reproductive_developmental.json` add the eight-domain human/animal
 reproductive/developmental adapter with typed lifecycle registries, exact
-Decimal native mirrors, and whole-occurrence selectors; all earlier requests
-and artifacts remain unchanged. All IDs, descriptions, and
+Decimal native mirrors, and whole-occurrence selectors. A further separate
+`plant_regeneration_generational_empirical.json` and
+`request_plant_regeneration_generational.json` add the seven-domain plant
+adapter with typed lifecycle selectors. A further separate
+`longevity_aging_empirical.json` and `request_longevity_aging.json` add the
+five-domain longevity/aging adapter with 30 exact selector families, native
+mirrors, and two-phase preflight; all earlier requests and artifacts remain
+unchanged. All IDs, descriptions, and
 provenance say `SYNTHETIC`; none is an observational or biological record. Tests
 that use **declared measured-looking** fixtures mark them `TEST-ONLY`, synthetic,
 and unverified. A `measured` string in any fixture or report is not
@@ -90,6 +96,19 @@ basehub compose-safety-evidence-ledger \
 basehub compose-safety-evidence-ledger \
   --request examples/cross_model_safety_ledger/request_reproductive_developmental.json \
   --out artifacts/reproductive-developmental-safety-ledger.json
+
+# Separate seven-domain plant regeneration/generational composition; earlier pins are untouched.
+basehub compose-safety-evidence-ledger \
+  --request examples/cross_model_safety_ledger/request_plant_regeneration_generational.json
+
+# Separate five-domain longevity/aging composition with 30 exact selector families.
+basehub compose-safety-evidence-ledger \
+  --request examples/cross_model_safety_ledger/request_longevity_aging.json
+
+# Also write the longevity/aging composition to a new append-only output.
+basehub compose-safety-evidence-ledger \
+  --request examples/cross_model_safety_ledger/request_longevity_aging.json \
+  --out artifacts/longevity-aging-safety-ledger.json
 ```
 
 The command prints the same JSON to stdout with or without `--out`. It performs
@@ -175,7 +194,20 @@ generational requirements accept exactly unique `donor_ids`, `founder_ids`,
 `endpoint_ids`, `assay_ids`, `unit_ids`, and `qc_ids`; every nonempty selector
 kind must match within one native observation-assessment occurrence before
 qualifying occurrences are unioned and deduplicated for requested-ID coverage,
-as specified in the additive Wave 24 section below. Native snapshots also
+as specified in the additive Wave 24 section below. Longevity/aging empirical
+requirements accept exactly thirty unique selector kinds: `unit_ids`, `arm_ids`,
+`stratum_ids`, `site_ids`, `assignment_component_ids`, `cage_ids`, `litter_ids`,
+`husbandry_ids`, `challenge_run_ids`, `risk_interval_ids`,
+`source_aggregate_ids`, `terminal_disposition_unit_ids`, `requirement_ids`,
+`assay_ids`, `qc_ids`, `observation_ids`, `challenge_ids`, `pathology_ids`,
+`organ_ids`, `disease_ids`, `cause_pathology_ids`, `frailty_item_ids`,
+`assay_batch_ids`, `necropsy_batch_ids`, `mirrors_requirement_ids`,
+`mirrors_assay_ids`, `mirrors_qc_ids`, `mirrors_observation_ids`,
+`mirrors_pathology_ids`, and `mirrors_interval_ids`. Every nonempty selector
+kind must match within one native observation, pathology, risk-interval,
+terminal-disposition, or source-aggregate occurrence before qualifying
+occurrences are unioned and deduplicated for requested-ID coverage, as specified
+in the additive Wave 25 section below. Native snapshots also
 inventory `compartment_ids` and `clone_ids`. A requirement has no scope field:
 it inherits the enclosing claim's exact `scope_id`. Empty or omitted ID arrays
 impose no additional ID restriction. Expressions, unit conversions, arbitrary
@@ -245,8 +277,13 @@ The accepted native domains are:
 - `plant_regeneration_generational_empirical.somaclonal_genomic_and_epigenomic_instability`;
 - `plant_regeneration_generational_empirical.regenerated_plant_phenotype_and_function`;
 - `plant_regeneration_generational_empirical.reproductive_development_and_fertility`;
-- `plant_regeneration_generational_empirical.clonal_propagation_and_cycle_stability`; and
-- `plant_regeneration_generational_empirical.sexual_transmission_and_generational_outcomes`.
+- `plant_regeneration_generational_empirical.clonal_propagation_and_cycle_stability`;
+- `plant_regeneration_generational_empirical.sexual_transmission_and_generational_outcomes`;
+- `longevity_aging_empirical.full_survival_and_lifespan`;
+- `longevity_aging_empirical.longitudinal_healthspan_and_frailty`;
+- `longevity_aging_empirical.challenge_specific_resilience_and_recovery`;
+- `longevity_aging_empirical.late_life_pathology_and_cause_of_death`; and
+- `longevity_aging_empirical.post_withdrawal_durability_with_survival_and_pathology`.
 
 ### Exact supported report versions
 
@@ -264,8 +301,9 @@ Only these source schemas are accepted, with a secondary exact
 - `baseevidence-pigmentation-evidence/1`;
 - `baseevidence-organismal-exposure-empirical/1`;
 - `baseevidence-immune-pathology-empirical/1`;
-- `baseevidence-reproductive-developmental-empirical/1`; and
-- `baseevidence-plant-regeneration-generational-empirical/1`.
+- `baseevidence-reproductive-developmental-empirical/1`;
+- `baseevidence-plant-regeneration-generational-empirical/1`; and
+- `baseevidence-longevity-aging-empirical/1`.
 
 Unknown versions do not degrade into approximate adapters. Consumed native
 IDs, scope inventories, evidence statuses, provenance kinds, gate booleans,
@@ -1758,3 +1796,80 @@ retains human/animal reproductive and developmental accounting in
 Plant phenotype is not field efficacy. Field/multi-season performance,
 environmental release, food/feed assessment, and human aging/clinical transfer
 remain separate.
+
+## Wave 25 — exact-byte longevity/aging empirical safety-ledger integration
+
+### Native identity and domain keys
+
+The adapter reparses only `baseevidence-longevity-aging-empirical/1` with the native exact `Decimal`/integer parsers and accepts only the native analysis `offline_deterministic_longevity_aging_independent_unit_evidence_accounting`. Its input remains `baseevidence-longevity-aging-empirical-input/1`; the native demo and adapter make no biological, clinical, safety, efficacy, durability, human-relevance, or readiness claim. The request scope is a declared-unverified label with `scope_authenticated=false` and biological validation status `not_established_by_this_tool`.
+
+All five native domain identities are requestable independently:
+
+| Native code | Ledger domain |
+| --- | --- |
+| D1 | `longevity_aging_empirical.full_survival_and_lifespan` |
+| D2 | `longevity_aging_empirical.longitudinal_healthspan_and_frailty` |
+| D3 | `longevity_aging_empirical.challenge_specific_resilience_and_recovery` |
+| D4 | `longevity_aging_empirical.late_life_pathology_and_cause_of_death` |
+| D5 | `longevity_aging_empirical.post_withdrawal_durability_with_survival_and_pathology` |
+
+An exact-byte source pin, matching scope, required native identities, allocation/risk/terminal conservation, gates, snapshots, schedules, observations, pathology, QC, readiness, nonclaims, inference boundaries, and resource usage are privately revalidated by the native `_validate_emitted_report` exactly once per source. No public assessor, simulator, or calibrator is invoked.
+
+### Selector identities and whole-occurrence semantics
+
+The thirty selectors below are read only on longevity/aging empirical requirements; canonical requests retain them as exact unique lists. Inventory values carry native JSON Pointers and retain arm/stratum/site/component/cage/litter/husbandry/run and phase/time bindings.
+
+| Selector family | Exact request keys |
+| --- | --- |
+| Independent organism and allocation scope | `unit_ids`, `arm_ids`, `stratum_ids`, `site_ids`, `assignment_component_ids`, `cage_ids`, `litter_ids`, `husbandry_ids`, `challenge_run_ids` |
+| Survival/risk and terminal accounting | `risk_interval_ids`, `source_aggregate_ids`, `terminal_disposition_unit_ids` |
+| Requirement and observation chain | `requirement_ids`, `assay_ids`, `qc_ids`, `observation_ids`, `challenge_ids` |
+| Pathology, disease, cause, organs, and frailty | `pathology_ids`, `organ_ids`, `disease_ids`, `cause_pathology_ids`, `frailty_item_ids` |
+| Native batch identities | `assay_batch_ids`, `necropsy_batch_ids` |
+| Withdrawal/post-withdrawal mirrors | `mirrors_requirement_ids`, `mirrors_assay_ids`, `mirrors_qc_ids`, `mirrors_observation_ids`, `mirrors_pathology_ids`, `mirrors_interval_ids` |
+
+The native withdrawal design is retained as a scoped singleton with its exact cessation/final horizon and mirrored schedule; no nonexistent `withdrawal_design_id` is fabricated. D5 retains all six native mirror-reference selector classes above.
+
+Coverage first applies the whole-occurrence conjunction, then the deduplicated union. Every requested ID class must co-occur in the same native observation, pathology, risk-interval, terminal-disposition, or source-aggregate occurrence. Registries are never joined across occurrences, sources, arms, strata, sites, challenges, phases, or times. Risk intervals and terminal dispositions remain different occurrences; pathology and observations remain different occurrences. Shared identifiers, survivor/comparator substitution, ancestor/descendant substitution, QC-only promotion, unobserved backfill, best-of-N selection, and cross-source joins cannot satisfy coverage.
+
+Source aggregates are explicit `blocked_insufficient` inventory and never replace unit-complete survival/risk accounting. Unobserved units and registries receive native `not_assessed` backfills with exact pointers and eligibility reasons. Native summary `gap_count`, retained gaps, and truncation flags are mirrored. Requested-ID and joint-occurrence gaps additionally report exact total and retained counts with `gaps_truncated=false` under the existing bounded request-ID limits.
+
+### Claims, encoding, and limits
+
+- Research completeness is at most `eligible_for_scoped_human_review`, derived only from native eligibility and request coverage. Biological/clinical claims always remain `blocked_biological_or_clinical_nonclaim/false`.
+- Measured negative or increased harm, observed zero, exact LOD/LOQ bounds, unknown, conflicting, unevaluable, insufficient, competing, not-assessed, and prospective N/A states remain distinct. They are never converted to benefit, safety, absence, survival, or zero.
+- No cross-species, progeroid-to-ordinary-aging, animal-to-human, age-conversion, survivor/comparator transfer, pooled survival/frailty model, or composite longevity score is performed.
+- Exact native decimal lexemes and recursive input order are preserved whenever longevity participates. Legacy floats remain legacy floats. No-longevity reports retain their previous encoder, exact bytes, and contain no longevity vocabulary.
+- Conditional ceilings are `longevity_candidate_scopes=1,000,000`, `longevity_selector_occurrences=1,000,000`, and `longevity_selector_gap_work=8,000,000`. Candidate scopes, occurrence filtering, inventory scans, and selector/gap work are precharged before iteration. Bare scans charge no selector work. The generic request/source limits and 32,000,000-byte composed-output cap remain unchanged.
+- Adapter preflight separately bounds `longevity_adapter_status_records=1,000,000`, `longevity_adapter_status_work=8,000,000`, and `longevity_adapter_serialized_lower_bound_bytes=32,000,000`. Native validation and occurrence planning are cached exactly once per source; all three aggregate caps are enforced before any longevity occurrence, context, status, or domain materialization. The same occurrence plans supply exact deduplicated nested identifier and backfill counts and are verified again during materialization, preventing count drift. Status work derives from those exact counts. The byte charge is a conservative lower bound from exact native-record sizes, repeated context serialization, and minimum overhead for every actual status. Source and composed resource mirrors retain the three preflight counters. Registry object/index maps replace list scans, and each materialized occurrence shares one canonical context instead of deep-copying it per status. Large valid sources and multi-source aggregates whose lower bounds cannot fit are rejected before status construction.
+- Backfill JSON Pointers use sorted selected-unit and selected-scope iterations; valid and invalid nonempty shared-challenge reports are replayed byte-exactly under `PYTHONHASHSEED=0`, `PYTHONHASHSEED=1`, and `PYTHONHASHSEED=42`. When no same-scope candidate exists, `blocked_scope_mismatch/scope_mismatch` and its conflict take precedence over requested-ID and joint-occurrence gaps; irrelevant gap lists and counts are suppressed.
+
+### Committed canonical artifacts and replayed request
+
+`examples/cross_model_safety_ledger/longevity_aging_empirical.json` is generated from `examples/longevity_aging_empirical_demo.json` by `assess-longevity-aging-evidence`. `examples/cross_model_safety_ledger/request_longevity_aging.json` requests all five domains for both claim kinds using one exact native source. Its composed report has `public_assessment_entrypoints_invoked=false`, `simulation_models_rerun=false`, `calibration_rerun=false`, and `empirical_assessments_recomputed_for_native_validation=true`; research completeness is `blocked_missing/false` and biological/clinical is `blocked_biological_or_clinical_nonclaim/false`.
+
+The following pins were recorded only after deterministic stdout/file replay under `PYTHONHASHSEED=0` and `1`. No composed output file is committed.
+
+| Artifact or deterministic output | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `longevity_aging_empirical.json` | 33160 | `c66c966113e8dabfca5e55a7c26645a6bf8b76844e1fc830420bdffdbdc109e2` |
+| `request_longevity_aging.json` | 2169 | `e8c9537b434b77620df100cc31cd80761e73a8cf0458559524f9d97c90e26cde` |
+| deterministic composed request stdout; no composed file is committed | 129002 | `81eacf6ae1a4953694d5784b3df414554bba7dbe894a475ed09670833e032f5d` |
+
+The committed suite checks all 21 preceding artifact/request hashes and all 8 preceding composed hashes, then checks 23 artifact/request hashes and 9 composed hashes including longevity. It also covers every selector positive/unknown/duplicate/cap/wrong-domain path, private-validator call count, forged native mirrors, exact source bytes/SHA/whitespace, mixed legacy/exact-decimal compositions, anti-distributed attacks, QC-only/failed/unobserved backfills, bounded gaps, recursive reorder, deterministic source/claim/requirement reorder, valid and invalid nonempty shared-challenge hash-seed replay, preflight exact/zero/exceeded caps, instrumented large-valid early output-size rejection without status construction, eight-source aggregate rejection before any source materialization, exact nested 512-frailty-item/1024-assay-batch accounting and cap-minus-one early rejection, scope-mismatch precedence, exclusive no-clobber/race/dangling-symlink handling, malformed-input no-partial-output behavior, and the unchanged legacy bytes/no-longevity-vocabulary gate.
+
+### Final Wave 25 post-remediation verification — GO
+
+**FINAL TREE VERIFIED AFTER THE LATE-LIFE LOWER-BOUND REMEDIATION.**
+
+- `uvx ruff check src tests scripts`: **PASS** (wall **1.441s**).
+- `PYTHONPATH=src python3 -B -m unittest discover -s tests -v`: **1,277 tests OK** (test **931.370s**; wall **933.637s**).
+- `python3 -B scripts/verify_hub.py`: **1,277 tests OK**, `tests_ok:true` (test **893.074s**; wall **895.612s**); **13 modalities**, **20 receipts**, **2 vectors**, and **web bundle OK**.
+- Focused results: **49/49 native tests**, **19/19 longevity ledger tests**, and **153/153 full ledger tests**.
+- Independent CLI replay under `PYTHONHASHSEED=0`, `1`, and `42`: stdout equaled file bytes and outputs were cross-seed exact. Native artifact `examples/cross_model_safety_ledger/longevity_aging_empirical.json` is **33,160 bytes**, SHA-256 `c66c966113e8dabfca5e55a7c26645a6bf8b76844e1fc830420bdffdbdc109e2`; request `examples/cross_model_safety_ledger/request_longevity_aging.json` is **2,169 bytes**, SHA-256 `e8c9537b434b77620df100cc31cd80761e73a8cf0458559524f9d97c90e26cde`; deterministic composed output is **129,002 bytes**, SHA-256 `81eacf6ae1a4953694d5784b3df414554bba7dbe894a475ed09670833e032f5d`. No-clobber returned **exit 2** with **zero stdout** and an unchanged destination.
+- All **21 legacy artifact/request pins plus 8 legacy composed pins** are unchanged; current inventory is **23 artifact/request pins plus 9 composed pins**. No-longevity exact bytes and vocabulary are preserved.
+- `git diff --check` is clean, with **160 local link targets and 0 missing** and **0 whitespace issues**. The secrets scan had only descriptive `ANALYSIS_KIND` and `PREFIX` false positives; **no credentials** were found.
+- Logs: `/tmp/kilo/wave25-final-readonly-XUiygx` and `/tmp/kilo/wave25-final-readonly-XUiygx/replay-p49hhwp2`.
+- Final release-candidate re-audit is **GO after the inclusive D4/D5 late-life lower-bound fix**, with **49 native tests** and **5/5 targeted closure probes**.
+
+The proposed checkpoint remains **not created or pushed** until the publication step; it is **not complete**. Historical Wave 24 full-suite and hub-verification results above remain historical and are not Wave 25 results. No biological validation, survival/lifespan/healthspan/resilience benefit, rejuvenation, ordinary-aging reversal, safety, clinical efficacy/readiness, or intervention authorization is added by this documentation.

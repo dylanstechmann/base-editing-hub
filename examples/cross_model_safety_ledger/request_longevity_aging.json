@@ -1,0 +1,59 @@
+{
+  "claims": [
+    {
+      "claim_id": "SYNTHETIC-TEST-ONLY-longevity-aging-research-completeness-not-validation-safety-or-readiness",
+      "claim_kind": "research_evidence_completeness",
+      "requirements": [
+        {
+          "domain": "longevity_aging_empirical.full_survival_and_lifespan"
+        },
+        {
+          "domain": "longevity_aging_empirical.longitudinal_healthspan_and_frailty"
+        },
+        {
+          "domain": "longevity_aging_empirical.challenge_specific_resilience_and_recovery"
+        },
+        {
+          "domain": "longevity_aging_empirical.late_life_pathology_and_cause_of_death"
+        },
+        {
+          "domain": "longevity_aging_empirical.post_withdrawal_durability_with_survival_and_pathology"
+        }
+      ],
+      "scope_id": "SYNTHETIC-TEST-ONLY-empty-longevity-aging-scope"
+    },
+    {
+      "claim_id": "SYNTHETIC-TEST-ONLY-longevity-aging-biological-clinical-claim-permanently-blocked",
+      "claim_kind": "biological_or_clinical",
+      "requirements": [
+        {
+          "domain": "longevity_aging_empirical.full_survival_and_lifespan"
+        },
+        {
+          "domain": "longevity_aging_empirical.longitudinal_healthspan_and_frailty"
+        },
+        {
+          "domain": "longevity_aging_empirical.challenge_specific_resilience_and_recovery"
+        },
+        {
+          "domain": "longevity_aging_empirical.late_life_pathology_and_cause_of_death"
+        },
+        {
+          "domain": "longevity_aging_empirical.post_withdrawal_durability_with_survival_and_pathology"
+        }
+      ],
+      "scope_id": "SYNTHETIC-TEST-ONLY-empty-longevity-aging-scope"
+    }
+  ],
+  "ledger_id": "SYNTHETIC-TEST-ONLY-longevity-aging-empirical-safety-ledger-nonbiological-unverified",
+  "reports": [
+    {
+      "bytes": 33160,
+      "path": "longevity_aging_empirical.json",
+      "scope_id": "SYNTHETIC-TEST-ONLY-empty-longevity-aging-scope",
+      "sha256": "c66c966113e8dabfca5e55a7c26645a6bf8b76844e1fc830420bdffdbdc109e2",
+      "source_id": "SYNTHETIC-TEST-ONLY-longevity-aging-empirical-nonbiological-unverified"
+    }
+  ],
+  "schema_id": "baseevidence-cross-model-safety-ledger-input/1"
+}
