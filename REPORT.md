@@ -1004,3 +1004,142 @@ results are focused evidence, not repository-wide verification.
 - Final release-candidate re-audit is **GO after the inclusive D4/D5 late-life lower-bound fix**, with **49 native tests** and **5/5 targeted closure probes**.
 
 The proposed checkpoint remains **not created or pushed** until the publication step; it is **not complete**.
+
+## 2026-12-22 Wave 26 addendum — cutaneous regenerative-repair empirical accounting (agent-run)
+
+Version `0.9.8` adds offline deterministic cutaneous regenerative-repair
+declared-record accounting and its separate read-only safety-ledger adapter on
+branch `wave/regenerative-repair-empirical-2026-12-21`. The native guide is
+[`docs/REGENERATIVE_REPAIR_EMPIRICAL.md`](docs/REGENERATIVE_REPAIR_EMPIRICAL.md),
+and the adapter's selector/resource contract is in
+[`docs/CROSS_MODEL_SAFETY_LEDGER.md`](docs/CROSS_MODEL_SAFETY_LEDGER.md). This is
+agent-run research accounting only: no real measured dataset, wet-lab work, owner
+independent source review, biological validation, or clinical result is added.
+No commit, tag, push, `main` update, or sibling-repository edit is performed.
+
+### Implementation and scientific boundary
+
+- `basehub assess-regenerative-repair-evidence --dataset examples/regenerative_repair_empirical_demo.json [--out <PATH>]`
+  accepts `baseevidence-regenerative-repair-empirical-input/1` and emits
+  `baseevidence-regenerative-repair-empirical/1` with analysis kind
+  `offline_deterministic_regenerative_repair_independent_unit_evidence_accounting`
+  and scope key `regenerative_repair_empirical`.
+- `basehub compose-safety-evidence-ledger --request examples/regenerative_repair_empirical_ledger_demo.json [--out <PATH>]`
+  consumes the exact-byte native artifact and privately revalidates it through
+  native `_validate_emitted_report` exactly once per source. It invokes no public
+  assessor, simulator, or calibrator.
+- The seven native domains are D1
+  `regenerative_repair_empirical.macroscopic_wound_closure_and_epithelial_coverage`,
+  D2 `regenerative_repair_empirical.reepithelialization_and_tissue_architecture`,
+  D3 `regenerative_repair_empirical.appendage_neogenesis_and_patterning`, D4
+  `regenerative_repair_empirical.vascular_and_neural_integration`, D5
+  `regenerative_repair_empirical.tissue_specific_function_and_mechanical_competence`,
+  D6 `regenerative_repair_empirical.scar_fibrosis_contracture_and_adverse_remodeling`,
+  and D7
+  `regenerative_repair_empirical.post_withdrawal_repair_durability_and_reinjury_response`.
+  Independent organisms/components, allocation, nested sites, missing/null vs
+  measured zero, analysis-set statuses, observational/interventional design
+  separation, support/withdrawal/implant lifecycle, direct function/mechanical
+  competence, adverse full denominators, same-context mirrors, and post-withdrawal/
+  reinjury durability remain separate. Ex-vivo constructs/organoids and
+  noncutaneous periodontal/limb/organ targets are ineligible for native in-vivo
+  gates. No pooled effect, composite regeneration score, safety/benefit model, or
+  cross-species/animal-to-human transfer occurs.
+
+The ledger has exactly 73 selectors: 11 source-level population/design/tissue/
+intervention selectors bound uniformly to every occurrence of the domain, plus 62
+occurrence-level selectors. Every nonempty selector must co-occur in one native
+observation, adverse-record, or terminal-disposition occurrence before qualifying
+occurrences are unioned and deduplicated for requested-ID coverage. Same-context
+mirrors bind arm/stratum/cohort or organism/wound-site scope and time horizon;
+terminal mirrors never import a domain-global union. Raw lifecycle registries are
+preflighted before native validation/planning, per-source category caps fail before
+status materialization, and exact source/full-report serialization projection is
+checked against the 32,000,000-byte composed-output ceiling before coverage
+expansion and again during encoding.
+
+The committed native example and composed request are visibly **SYNTHETIC
+TEST-ONLY**, empty/failing research controls. Native core domains are
+`not_assessed`; composed research is `blocked_missing/false`, and biological/
+clinical is `blocked_biological_or_clinical_nonclaim/false`. Complete animal,
+observational-human, and interventional-human fixtures exist only as invented
+TEST-ONLY tests, not committed datasets or results. Maximum positive research
+status is only `eligible_for_scoped_human_review` (research evidence completeness,
+never biological/clinical readiness, efficacy, safety, cosmetic benefit,
+regeneration proof, human translation, or intervention authorization). No ARRIVE
+2.0, SYRCLE, or WRAHPS certification or biological validation follows.
+
+### Independent audit, replay, and resource review record
+
+All five independent closures are **GO**: native scientific
+`ses_d666b06d9ffeNF59jo4VoCD1rD`, native semantic
+`ses_d666b4d8dffetRbt6NELPUUzd7`, native security
+`ses_d666b2de1ffe0YrWvOWoSCgjD0`, ledger semantic
+`ses_d63ccfa24ffeEUZDWXjzPfgLOY` (final after remediation), and ledger security
+`ses_d63cd3f80ffepROJuXt9XXk3Pi` (final after remediation). Native tests pass
+**83/83**, Wave 26 ledger tests **26/26**, and the existing complete focused ledger
+suite **153/153**. Canonical strict-finite output, stdout/file equality, recursive
+reordering/hash-seed replay, exclusive no-clobber/race/dangling-symlink handling,
+and malformed-input clean exit-2 no-partial-stdout behavior are covered.
+
+All **23 pre-Wave26 artifact/request pins plus 9 pre-Wave26 composed pins** remain
+unchanged. The current inventory is **25 artifact/request pins plus 10 composed
+pins**. No-regenerative composition preserves exact legacy bytes and contains no
+regenerative-repair vocabulary.
+
+Exact Wave 26 demo pins are:
+
+- native artifact `examples/cross_model_safety_ledger/regenerative_repair_empirical.json`:
+  **59,541 bytes**, SHA-256
+  `b10067c0f0e8da21cae5b06b098d963fd3845a5bd06155448575fdfa79bc3bf4`;
+- request `examples/regenerative_repair_empirical_ledger_demo.json`: **2,795
+  bytes**, SHA-256
+  `d0b6c51e917d56629211627c085eac5375fef0fdea2a7da20b0b303b995b710a`; and
+- deterministic composed request stdout, with no composed output file committed:
+  **277,957 bytes**, SHA-256
+  `d699aa60a477db8921be7c7b1d60ac70dfcde7d94a1a67cf137507a41913d84e`.
+
+Complete TEST-ONLY fixture replay references (invented tests, not committed
+biological examples; composed outputs are generated in tests):
+
+- animal: artifact **3,416,870 bytes** SHA-256
+  `556115510e3f88f4f5a4711995a3011d6c603cdf5ebf756c50ee5997e346acd2`;
+  composed **29,724,204 bytes** SHA-256
+  `ecda573def01da98c4776d3fdb0c5f5ab199dee11fd8a88c097efd67243713b4`;
+- observational human: artifact **3,156,612 bytes** SHA-256
+  `2412799e928a866a2b1bb603cdb7248eef7296d0cfef5d959ef352c4424e3ad8`;
+  composed **25,158,548 bytes** SHA-256
+  `70e6879df46a852948d0d3b4dbf6d5b6bd868150d1f6bdcce1c29b718374075b`;
+- interventional human: artifact **3,156,617 bytes** SHA-256
+  `07bec86e2d7f90a1d94d2cf8011de7c71484447323bfee7714e0a2f319a86120`;
+  composed **25,162,253 bytes** SHA-256
+  `eef349e786665d30cf01acb57c296ff439ed62aa62f28989f3bb907276209656`.
+
+No large generated complete report is committed. The focused commands are
+`PYTHONPATH=src python3 -B -m unittest tests.test_regenerative_repair_empirical -v`,
+`PYTHONPATH=src python3 -B -m unittest tests.test_wave26_regenerative_repair_ledger -v`,
+and `PYTHONPATH=src python3 -B -m unittest tests.test_cross_model_safety_ledger -v`.
+
+### Final Wave 26 post-remediation verification — GO
+
+**FINAL TREE VERIFIED AFTER ALL WAVE26 REMEDIATION ROUNDS.**
+
+- `uvx ruff check src tests scripts`: **PASS**.
+- Focused suites: **83/83 native tests** (38.670s), **26/26 Wave 26 ledger tests** (83.228s), and **153/153 existing full ledger tests** (289.314s).
+- `python3 -B scripts/verify_hub.py`: **1,386 tests OK**, `tests_ok:true` (test **1636.709s**; wall **1641.392s**); **13 modalities**, **20 receipts**, **2 vectors**, and **web bundle OK**.
+- `PYTHONPATH=src python3 -B -m baseevidence.cli --version`: `baseevidence 0.9.8`; `baseevidence.__version__` is `0.9.8`.
+- Demo replay verified independently: native artifact **59,541 bytes**, SHA-256 `b10067c0f0e8da21cae5b06b098d963fd3845a5bd06155448575fdfa79bc3bf4`; request **2,795 bytes**, SHA-256 `d0b6c51e917d56629211627c085eac5375fef0fdea2a7da20b0b303b995b710a`; composed stdout **277,957 bytes**, SHA-256 `d699aa60a477db8921be7c7b1d60ac70dfcde7d94a1a67cf137507a41913d84e`.
+- Focused suites verify exclusive no-clobber, stdout/file equality, cross-seed/reorder replay, exact projection/caps, and clean exit-2 malformed-input no-partial-stdout behavior. All **23 pre-Wave26 artifact/request pins plus 9 pre-Wave26 composed pins** remain byte-exact; current inventory is **25 plus 10**.
+- `git diff --check`: clean; changed-documentation local links: **0 missing**.
+- Logs: `/tmp/kilo/wave26-docs-rc/` (`test_regenerative_repair_empirical.log`, `test_wave26_regenerative_repair_ledger.log`, `test_cross_model_safety_ledger.log`, `verify-hub.stdout`, `verify-hub.stderr`, `verify-hub.time`).
+
+The proposed Wave 26 checkpoint remains **not created or pushed** until the
+publication step; proposed branch
+`wave/regenerative-repair-empirical-2026-12-21`, annotated tag
+`checkpoint/wave26-regenerative-repair-empirical-2026-12-21`, and external manifest
+`/workspace/checkpoint-manifest-base-editing-hub-wave26-regenerative-repair-empirical-2026-12-21.json`.
+Publication, remote-state evidence, and any checkpoint decision remain with the
+verification and checkpoint agents. This Wave 26 work adds agent-run research
+accounting only: no real measured dataset, wet-lab work, owner independent source
+review, biological validation, clinical/translational result, or reporting-guideline
+certification.

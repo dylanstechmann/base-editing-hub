@@ -3,8 +3,11 @@
 import argparse
 import http.client
 import json
+import os
 import re
+import stat
 import sys
+import tempfile
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
@@ -118,6 +121,11 @@ from baseevidence.plant_regeneration_generational_empirical import (
 )
 from baseevidence.prime_editing import analyze_prime_site
 from baseevidence.receipts import verification_summary, verify_receipts
+from baseevidence.regenerative_repair_empirical import (
+    assess_regenerative_repair_empirical_input,
+    encode_regenerative_repair_empirical,
+    load_regenerative_repair_empirical_input,
+)
 from baseevidence.reproductive_developmental_empirical import (
     assess_reproductive_developmental_empirical_input,
     encode_reproductive_developmental_empirical,
@@ -226,6 +234,61 @@ def _validate_scan_flags(args) -> None:
         raise ValueError("--verify-index requires --genome-fasta")
     if args.no_verify_source:
         raise ValueError("--no-verify-source requires --genome-fasta")
+
+
+class _NativeOutputContentMismatch(ValueError):
+    pass
+
+
+def _native_identity_matches(parent_fd: int, name: str, identity: tuple[int, int]) -> bool:
+    try:
+        current = os.lstat(name, dir_fd=parent_fd)
+    except FileNotFoundError:
+        return False
+    return stat.S_ISREG(current.st_mode) and (current.st_dev, current.st_ino) == identity
+
+
+def _native_verification_pass(parent_fd: int, created_fd: int, name: str, identity: tuple[int, int], encoded: bytes, expected_metadata: tuple[int, int, int] | None) -> tuple[int, int, int]:
+    before = os.fstat(created_fd)
+    metadata = (before.st_size, before.st_mtime_ns, before.st_ctime_ns)
+    if expected_metadata is not None and metadata != expected_metadata:
+        raise _NativeOutputContentMismatch("native output metadata changed between verification passes")
+    if not stat.S_ISREG(before.st_mode) or not _native_identity_matches(parent_fd, name, identity):
+        raise _NativeOutputContentMismatch("native output path identity changed before verification")
+    os.lseek(created_fd, 0, os.SEEK_SET)
+    offset = 0
+    while offset < len(encoded):
+        chunk = os.read(created_fd, min(1_048_576, len(encoded) - offset))
+        if not chunk or chunk != encoded[offset:offset + len(chunk)]:
+            raise _NativeOutputContentMismatch("native output content changed before verification")
+        offset += len(chunk)
+    if os.read(created_fd, 1):
+        raise _NativeOutputContentMismatch("native output content changed before verification")
+    after = os.fstat(created_fd)
+    after_metadata = (after.st_size, after.st_mtime_ns, after.st_ctime_ns)
+    if after_metadata != metadata or not _native_identity_matches(parent_fd, name, identity):
+        raise _NativeOutputContentMismatch("native output content or metadata changed during verification")
+    return after_metadata
+
+
+def _revalidate_native_output(target: Path, encoded: bytes) -> tuple[int, int, tuple[int, int]]:
+    """Run two full content/identity/metadata verification passes before stdout."""
+    parent_fd = os.open(target.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+    created_fd = None
+    try:
+        created_fd = os.open(target.name, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0), dir_fd=parent_fd)
+        created_stat = os.fstat(created_fd)
+        if not stat.S_ISREG(created_stat.st_mode):
+            raise ValueError("native output is not a regular file")
+        identity = (created_stat.st_dev, created_stat.st_ino)
+        first = _native_verification_pass(parent_fd, created_fd, target.name, identity, encoded, None)
+        _native_verification_pass(parent_fd, created_fd, target.name, identity, encoded, first)
+        return parent_fd, created_fd, identity
+    except BaseException:
+        if created_fd is not None:
+            os.close(created_fd)
+        os.close(parent_fd)
+        raise
 
 
 def main(argv=None):
@@ -422,6 +485,13 @@ def main(argv=None):
     )
     longevity_aging_empirical.add_argument("--dataset", required=True, help="baseevidence-longevity-aging-empirical-input/1 JSON path")
     longevity_aging_empirical.add_argument("--out", default=None, help="Optional exclusive append-only destination JSON file path")
+
+    regenerative_repair_empirical = actions.add_parser(
+        "assess-regenerative-repair-evidence",
+        help="CLI-only declared independent-organism/site regenerative-repair empirical accounting; no regeneration, function, safety, efficacy, or clinical claim",
+    )
+    regenerative_repair_empirical.add_argument("--dataset", required=True, help="baseevidence-regenerative-repair-empirical-input/1 JSON path")
+    regenerative_repair_empirical.add_argument("--out", default=None, help="Optional exclusive append-only destination JSON file path")
 
     plant_regeneration_empirical = actions.add_parser(
         "assess-plant-regeneration-generational-evidence",
@@ -1311,6 +1381,67 @@ def main(argv=None):
                         raise ValueError(f"Output path already exists; longevity/aging empirical reports are append-only: {target}") from error
                     raise
             print(encoded.decode("utf-8"), end="")
+            return 0
+        if args.command == "assess-regenerative-repair-evidence":
+            document = load_regenerative_repair_empirical_input(args.dataset)
+            report = assess_regenerative_repair_empirical_input(document)
+            encoded = encode_regenerative_repair_empirical(report)
+            target = None
+            parent_fd = created_fd = identity = None
+            temporary_directory = temporary_target = None
+            try:
+                if args.out is not None:
+                    target = Path(args.out)
+                    if target.exists() or target.is_symlink():
+                        raise ValueError(f"Output path already exists; regenerative-repair empirical reports are append-only: {target}")
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    temporary_directory = Path(tempfile.mkdtemp(prefix=".wave26-native-", dir=target.parent))
+                    temporary_target = temporary_directory / "report.json"
+                    temporary_relative = Path(temporary_directory.name) / temporary_target.name
+                    try:
+                        _write_exclusive(temporary_target, encoded)
+                    except FileExistsError as error:
+                        raise ValueError(f"Output path already exists; regenerative-repair empirical reports are append-only: {target}") from error
+                    except ValueError as error:
+                        if "exists already" in str(error) or "append-only" in str(error):
+                            raise ValueError(f"Output path already exists; regenerative-repair empirical reports are append-only: {target}") from error
+                        raise
+                    parent_fd = os.open(target.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+                    temporary_fd = os.open(os.fspath(temporary_relative), os.O_RDONLY, dir_fd=parent_fd)
+                    try:
+                        os.fsync(temporary_fd)
+                    finally:
+                        os.close(temporary_fd)
+                    # Atomic no-overwrite publication. Existing destinations and
+                    # racing creators win; the final path is never cleaned up.
+                    os.link(os.fspath(temporary_relative), target.name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
+                    os.fsync(parent_fd)
+                    os.close(parent_fd)
+                    parent_fd = None
+                    parent_fd, created_fd, identity = _revalidate_native_output(target, encoded)
+                sys.stdout.buffer.write(encoded)
+                sys.stdout.buffer.flush()
+            finally:
+                if temporary_target is not None:
+                    try:
+                        if parent_fd is not None:
+                            os.unlink(os.fspath(temporary_relative), dir_fd=parent_fd)
+                        else:
+                            temporary_target.unlink(missing_ok=True)
+                    except FileNotFoundError:
+                        pass
+                if temporary_directory is not None:
+                    try:
+                        if parent_fd is not None:
+                            os.rmdir(temporary_directory.name, dir_fd=parent_fd)
+                        else:
+                            temporary_directory.rmdir()
+                    except FileNotFoundError:
+                        pass
+                if created_fd is not None:
+                    os.close(created_fd)
+                if parent_fd is not None:
+                    os.close(parent_fd)
             return 0
         if args.command == "assess-plant-regeneration-generational-evidence":
             document = load_plant_regeneration_generational_empirical_input(args.dataset)

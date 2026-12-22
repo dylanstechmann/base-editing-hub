@@ -47,7 +47,12 @@ adapter with typed lifecycle selectors. A further separate
 `longevity_aging_empirical.json` and `request_longevity_aging.json` add the
 five-domain longevity/aging adapter with 30 exact selector families, native
 mirrors, and two-phase preflight; all earlier requests and artifacts remain
-unchanged. All IDs, descriptions, and
+unchanged. A further separate `regenerative_repair_empirical.json` and synthetic
+request `examples/regenerative_repair_empirical_ledger_demo.json` (under
+`examples/`, not inside `examples/cross_model_safety_ledger/`) add the
+seven-domain cutaneous regenerative-repair adapter with 73 exact selectors,
+same-context mirrors, and exact full-report projection; all earlier requests and
+artifacts remain byte-exact. All IDs, descriptions, and
 provenance say `SYNTHETIC`; none is an observational or biological record. Tests
 that use **declared measured-looking** fixtures mark them `TEST-ONLY`, synthetic,
 and unverified. A `measured` string in any fixture or report is not
@@ -109,6 +114,15 @@ basehub compose-safety-evidence-ledger \
 basehub compose-safety-evidence-ledger \
   --request examples/cross_model_safety_ledger/request_longevity_aging.json \
   --out artifacts/longevity-aging-safety-ledger.json
+
+# Separate seven-domain cutaneous regenerative-repair composition; earlier pins are untouched.
+basehub compose-safety-evidence-ledger \
+  --request examples/regenerative_repair_empirical_ledger_demo.json
+
+# Also write the regenerative-repair composition to a new append-only output.
+basehub compose-safety-evidence-ledger \
+  --request examples/regenerative_repair_empirical_ledger_demo.json \
+  --out artifacts/regenerative-repair-safety-ledger.json
 ```
 
 The command prints the same JSON to stdout with or without `--out`. It performs
@@ -207,7 +221,18 @@ requirements accept exactly thirty unique selector kinds: `unit_ids`, `arm_ids`,
 kind must match within one native observation, pathology, risk-interval,
 terminal-disposition, or source-aggregate occurrence before qualifying
 occurrences are unioned and deduplicated for requested-ID coverage, as specified
-in the additive Wave 25 section below. Native snapshots also
+in the additive Wave 25 section below. Regenerative-repair empirical requirements
+accept exactly seventy-three unique selector kinds: eleven source-level
+population/design/tissue/intervention selectors (`model_class_ids`,
+`design_class_ids`, `species_ids`, `taxonomic_class_ids`, `target_tissue_ids`,
+`target_region_ids`, `intervention_ids`, `formulation_ids`, `implant_state_ids`,
+`implant_ids`, `implant_removal_event_ids`) plus sixty-two occurrence-level
+cohort/allocation/unit/site/endpoint/assay/QC/time/lifecycle/mirror/provenance/
+flag/analysis selectors. Every nonempty selector must match within one native
+observation, adverse-record, or terminal-disposition occurrence before
+qualifying occurrences are unioned and deduplicated; mirrors additionally bind
+same arm/stratum/cohort or organism/wound-site scope and time horizon, as
+specified in the additive Wave 26 section below. Native snapshots also
 inventory `compartment_ids` and `clone_ids`. A requirement has no scope field:
 it inherits the enclosing claim's exact `scope_id`. Empty or omitted ID arrays
 impose no additional ID restriction. Expressions, unit conversions, arbitrary
@@ -282,8 +307,15 @@ The accepted native domains are:
 - `longevity_aging_empirical.full_survival_and_lifespan`;
 - `longevity_aging_empirical.longitudinal_healthspan_and_frailty`;
 - `longevity_aging_empirical.challenge_specific_resilience_and_recovery`;
-- `longevity_aging_empirical.late_life_pathology_and_cause_of_death`; and
-- `longevity_aging_empirical.post_withdrawal_durability_with_survival_and_pathology`.
+- `longevity_aging_empirical.late_life_pathology_and_cause_of_death`;
+- `longevity_aging_empirical.post_withdrawal_durability_with_survival_and_pathology`;
+- `regenerative_repair_empirical.macroscopic_wound_closure_and_epithelial_coverage`;
+- `regenerative_repair_empirical.reepithelialization_and_tissue_architecture`;
+- `regenerative_repair_empirical.appendage_neogenesis_and_patterning`;
+- `regenerative_repair_empirical.vascular_and_neural_integration`;
+- `regenerative_repair_empirical.tissue_specific_function_and_mechanical_competence`;
+- `regenerative_repair_empirical.scar_fibrosis_contracture_and_adverse_remodeling`; and
+- `regenerative_repair_empirical.post_withdrawal_repair_durability_and_reinjury_response`.
 
 ### Exact supported report versions
 
@@ -302,8 +334,9 @@ Only these source schemas are accepted, with a secondary exact
 - `baseevidence-organismal-exposure-empirical/1`;
 - `baseevidence-immune-pathology-empirical/1`;
 - `baseevidence-reproductive-developmental-empirical/1`;
-- `baseevidence-plant-regeneration-generational-empirical/1`; and
-- `baseevidence-longevity-aging-empirical/1`.
+- `baseevidence-plant-regeneration-generational-empirical/1`;
+- `baseevidence-longevity-aging-empirical/1`; and
+- `baseevidence-regenerative-repair-empirical/1`.
 
 Unknown versions do not degrade into approximate adapters. Consumed native
 IDs, scope inventories, evidence statuses, provenance kinds, gate booleans,
@@ -1873,3 +1906,113 @@ The committed suite checks all 21 preceding artifact/request hashes and all 8 pr
 - Final release-candidate re-audit is **GO after the inclusive D4/D5 late-life lower-bound fix**, with **49 native tests** and **5/5 targeted closure probes**.
 
 The proposed checkpoint remains **not created or pushed** until the publication step; it is **not complete**. Historical Wave 24 full-suite and hub-verification results above remain historical and are not Wave 25 results. No biological validation, survival/lifespan/healthspan/resilience benefit, rejuvenation, ordinary-aging reversal, safety, clinical efficacy/readiness, or intervention authorization is added by this documentation.
+
+## Wave 26 — exact-byte regenerative-repair empirical safety-ledger integration
+
+### Native identity and domain keys
+
+The adapter reparses only `baseevidence-regenerative-repair-empirical/1` with the native exact `Decimal`/integer parsers and accepts only the native analysis `offline_deterministic_regenerative_repair_independent_unit_evidence_accounting` and native `scope_key` `regenerative_repair_empirical`. Its input remains `baseevidence-regenerative-repair-empirical-input/1`. The native minimum report, empty synthetic demo, and adapter make no biological, clinical, safety, efficacy, readiness, regeneration, durability, or authorization claim. The request scope is a declared-unverified label with `scope_authenticated=false` and biological validation status `not_established_by_this_tool`. The native maximum positive claim is exactly `eligible_for_scoped_human_review`.
+
+All seven native domain identities are requestable independently and remain in native D1-D7 order in the composed contribution:
+
+| Native code | Ledger domain |
+| --- | --- |
+| D1 | `regenerative_repair_empirical.macroscopic_wound_closure_and_epithelial_coverage` |
+| D2 | `regenerative_repair_empirical.reepithelialization_and_tissue_architecture` |
+| D3 | `regenerative_repair_empirical.appendage_neogenesis_and_patterning` |
+| D4 | `regenerative_repair_empirical.vascular_and_neural_integration` |
+| D5 | `regenerative_repair_empirical.tissue_specific_function_and_mechanical_competence` |
+| D6 | `regenerative_repair_empirical.scar_fibrosis_contracture_and_adverse_remodeling` |
+| D7 | `regenerative_repair_empirical.post_withdrawal_repair_durability_and_reinjury_response` |
+
+An exact-byte source pin, matching scope, schema/length/frontier checks, and the full native registry/report are privately revalidated by native `_validate_emitted_report` exactly once per source before planning and materialization. No public assessor, simulator, or calibrator is invoked. Native report bytes remain unchanged.
+
+### Bounded selector contract and whole-occurrence semantics
+
+Seventy-three explicit selectors are read only on regenerative-repair empirical requirements; canonical requests retain them as exact unique lists. Source-level population/design/tissue/intervention selectors are additionally bound uniformly to every native occurrence of the source domain while occurrence-specific selectors are matched through whole-occurrence identifier sets and occurrence-specific JSON Pointer overrides. Each native observation, adverse-record, and terminal-disposition occurrence binds its exact domain, population/design, tissue/site, wound/region, intervention/control/comparison, independent unit/component/allocation, cohort/stratum, endpoint/modality/batch/QC/reference, time horizon, survival/terminal disposition, support/withdrawal/implant lifecycle, provenance/scope flags, and post-withdrawal mirror references.
+
+| Selector family | Exact request keys |
+| --- | --- |
+| Population, design, tissue, and intervention | `model_class_ids`, `design_class_ids`, `species_ids`, `taxonomic_class_ids`, `target_tissue_ids`, `target_region_ids`, `intervention_ids`, `formulation_ids`, `implant_state_ids`, `implant_ids`, `implant_removal_event_ids` |
+| Cohort, stratum, arm, and allocation | `stratum_ids`, `sex_ids`, `age_or_stage_ids`, `anatomical_site_ids`, `arm_ids`, `arm_role_ids`, `control_kind_ids`, `design_mode_ids`, `assignment_component_ids`, `injury_component_ids`, `parent_allocation_ids`, `cohort_kind_ids`, `exposure_allocation_class_ids`, `cage_ids`, `litter_ids`, `housing_ids`, `operator_ids`, `injury_run_ids` |
+| Independent unit, wound, region, and terminal disposition | `unit_ids`, `site_ids`, `pair_ids`, `spatial_target_ids`, `wound_boundary_ids`, `technical_artifact_kind_ids`, `organism_disposition_ids`, `wound_disposition_ids`, `disposition_category_ids`, `disposition_event_time_ids` |
+| Endpoint, assay, modality, batch, and QC | `requirement_ids`, `role_ids`, `collection_mode_ids`, `mechanical_endpoint_kind_ids`, `assay_ids`, `assay_kind_ids`, `measurement_target_ids`, `assay_spatial_target_ids`, `qc_profile_ids`, `qc_ids`, `assay_batch_ids`, `imaging_batch_ids`, `pathology_batch_ids`, `mechanics_batch_ids`, `observation_ids`, `adverse_ids`, `adverse_outcome_ids` |
+| Time, durability, lifecycle, and mirrors | `phase_ids`, `timepoint_ids`, `durability_status_ids`, `challenge_kind_ids`, `withdrawal_event_ids`, `support_ids`, `persistent_phase_ids`, `reinjury_challenge_ids`, `mirrors_requirement_ids`, `mirrors_assay_ids`, `mirrors_qc_ids`, `mirrors_observation_ids`, `mirrors_adverse_ids` |
+| Provenance, scope flags, and analysis set | `provenance_kind_ids`, `flag_ids`, `analysis_inclusion_status_ids`, `analysis_status_ids` |
+
+Coverage applies the whole-occurrence field conjunction before deduplicated union. Every requested ID class must co-occur in the same native observation, adverse-record, or terminal-disposition occurrence; registries and sources are never joined across occurrences. Sharing an organism, wound, arm, sex, age, dose, stratum, phase, time, cohort, terminal cohort, control, support, withdrawal/durability mirror, batch, or QC record cannot substitute for whole-occurrence co-occurrence. Population selectors separate `animal`/`animal_in_vivo`, `human`/`human_observational`, `human`/`human_interventional`, and native `ex_vivo_construct` design classes; unsupported populations or selector values fail closed. Selectors that are missing, unknown, duplicate, unbounded, from the wrong domain, or mismatched across records/sources block the domain rather than best-effort passing.
+
+Observation, adverse-record, and terminal-disposition occurrences bind their same-context disposition IDs/categories/event times; terminal dispositions additionally bind withdrawal, support, persistent-phase, implant-removal, reinjury, and context-scoped mirror IDs plus disposition/withdrawal/reinjury timepoints. Terminal mirrors never import a domain-global union: requirement mirrors require the same arm/stratum and compatible cohort; assay/QC/observation/adverse mirrors require the same organism/wound-site scope and mirror time horizon within that domain, preserving pointer attribution to the real target mirror record. Native observation, adverse, and terminal-disposition occurrences are retained once per native occurrence with exact identifier ID lists, a domain-level JSON Pointer table, and sparse occurrence-specific pointer overrides so repeated values such as analysis status, inclusion status, role, provenance, flags, and disposition categories point to the actual selected occurrence rather than the first record carrying that value. The composed coverage expands only requested IDs into per-ID statuses with exact pointers and whole-occurrence identity. Native synthetic, derived/model/QC-only, unknown, conflicting, unevaluable, insufficient, competing, not-assessed, N/A, observed-zero, negative, bounded LOD/LOQ, and measured adverse-present states remain distinct. Missing or all-N/A analysis sets and zero adverse denominators are never zero evidence or complete coverage. Raw native observation and assay records remain source evidence, never ledger empirical provenance.
+
+### Claims, nonclaims, and resource limits
+
+- Research completeness is at most `eligible_for_scoped_human_review`; biological/clinical claims always remain `blocked_biological_or_clinical_nonclaim/false`. All readiness, clinical, efficacy, safety, and authorization flags remain false.
+- No benefit, harm, regeneration, scar, functional, durability, clinical, or safety inference is made from zero, negative, bounded, measured-present adverse, or missing outcomes. Native domains D1-D7 remain separate; no independent-unit/wound/arm/sex/age/dose/stratum/time/survivor/withdrawal/control/durability-mirror or cross-source stitching is performed.
+- Selector/work ceilings added: `regenerative_candidate_scopes=1,000,000`, `regenerative_selector_occurrences=1,000,000`, `regenerative_selector_gap_work=8,000,000`, `regenerative_adapter_status_records=1,000,000`, `regenerative_adapter_status_work=8,000,000`, and `regenerative_adapter_serialized_lower_bound_bytes=32,000,000`. An earliest raw lifecycle-item cap `MAX_REGENERATIVE_RAW_LIFECYCLE_ITEMS=512` and raw lifecycle replication-work cap `MAX_REGENERATIVE_RAW_LIFECYCLE_REPLICATION_WORK=200,000` (raw lifecycle item count × raw observation/adverse/disposition/requirement count plus seven-domain terminal organism/wound-disposition × wound-site replication amplification) reject oversized raw support/withdrawal/implant lifecycle registries before native validation, domain planning, context construction, or occurrence expansion, and support/withdrawal lookup is O(1) through precomputed indexes. Source preflight rejects before occurrence/status materialization when any of these per-source category caps is exceeded: `source_bytes=64,000,000`, `json_nodes=2,000,000`, `json_nesting=128`, `json_string_bytes=32,000,000`, `candidate_scopes=1,000,000`, `occurrences=1,000,000`, `comparisons=4,000,000`, `unit_components=1,000,000`, `sites_wounds=1,000,000`, `cohorts_strata=1,000,000`, `modality_batch_qc=2,000,000`, `schedules_terminal=2,000,000`, `support_withdrawal_episodes=1,000,000`, `mirrors=1,000,000`, `analysis_denominators=2,000,000`, `preflight_status_records=1,000,000`, and `preflight_status_work=8,000,000`. The source preflight serialized charge is a strict non-underestimating calculation matching final `ensure_ascii=True` escaping, two-space indentation, separators, newlines, and all context replication, plus a `512,000`-byte report-scaffolding margin. Before coverage expansion, compose builds a lightweight coverage analysis (no context copies or heavy status materialization) and computes the exact serialized size of the entire report: every materialized/adapted source (legacy or regenerative), compatibility/readiness/limitations/composition scaffold, complete coverage records including echoed requirements, missing maps, gap IDs, blocking reasons, and exact status/context bytes per claim × occurrence × selected unit; conflicts reuse the same exact status-list/context sizing so deep-copied contexts cannot be dropped; claims and resource-usage self-accounting. The exact projected total is checked against the 32,000,000-byte ceiling and reported through `regenerative_projected_coverage_bytes` (exact coverage-section bytes) and `regenerative_projected_serialized_output_bytes` (exact full-report bytes); the final encoder check remains defense in depth. Aggregate preflight sums the same categories plus source bytes, JSON nodes/strings, maximum nesting, candidate scopes, status/work, and strict serialized source bound across regenerative sources before materialization. The generic request 4,000,000-byte, source 64,000,000-byte, aggregate 128,000,000-byte, 16-report, 32-claim, 64-requirements-per-claim, 256-total-requirements, 256-ID/array, 128-nesting, and 32,000,000-byte composed-output caps remain unchanged. Malformed source/request structures and native validator type/shape failures are normalized to clean `ValueError`/CLI exit 2 failures without tracebacks or stdout.
+- Native validation, pointers, occurrence planning, and category counts are cached once per source before any occurrence context or status is materialized. The serialized byte charge is a conservative lower bound from exact native-record sizes, repeated context serialization, and minimum status overhead; it is verified again during materialization to prevent count drift. The composed report mirrors native/regenerative resource usage, including the preflight status/work/lower-bound counters and the compact identifier-pointer representation.
+- Encoding preserves native exact decimal lexemes and strict-finite UTF-8 JSON whenever regenerative repair participates; exact preflight sizing uses the same strict JSON string escaping and indentation rules as the final encoder. Legacy reports, legacy exact bytes, and legacy pins are unchanged, and no-regenerative outputs contain no regenerative-repair vocabulary.
+
+### Committed synthetic example and pin boundary
+
+`examples/cross_model_safety_ledger/regenerative_repair_empirical.json` is generated from `examples/regenerative_repair_empirical_demo.json` by `assess-regenerative-repair-evidence`. The visibly synthetic, empty, failing ledger request `examples/regenerative_repair_empirical_ledger_demo.json` references that artifact and requests all seven domains for both claim kinds with claim-none semantics. Composition yields `blocked_missing/false` for research completeness, `blocked_biological_or_clinical_nonclaim/false` for biological/clinical claims, all coverage `blocked_missing`, and all readiness flags false.
+
+| Artifact or deterministic output | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `regenerative_repair_empirical.json` | 59541 | `b10067c0f0e8da21cae5b06b098d963fd3845a5bd06155448575fdfa79bc3bf4` |
+| `examples/regenerative_repair_empirical_ledger_demo.json` | 2795 | `d0b6c51e917d56629211627c085eac5375fef0fdea2a7da20b0b303b995b710a` |
+| deterministic composed request stdout; no composed file is committed | 277957 | `d699aa60a477db8921be7c7b1d60ac70dfcde7d94a1a67cf137507a41913d84e` |
+
+The focused Wave 26 adversarial suite covers native complete TEST-ONLY animal, observational-human, and interventional-human contributions through the ledger, all selector families positive/unknown/duplicate/wrong-domain paths, exact hashes/bytes, strict-finite JSON, stdout/file equality and append-only no-clobber through the existing ledger CLI, repeated-process `PYTHONHASHSEED=0/1` and recursive request/native-input reordering replay, early raw-lifecycle-cap rejection without native validation/planning, 32-claim expansion projection rejection before coverage expansion, non-ASCII/deep exact serialized-size parity and non-underestimation, malformed top-level/field-type clean failures, observation/adverse/terminal whole-occurrence conjunction and pointer-attribution regressions, preflight/aggregate cap rejection before status materialization, exact full-coverage-record/report projection and mixed legacy+regenerative source accounting before encoding, raw lifecycle replication-work rejection before validation/context construction, terminal mirror arm/stratum/cohort/organism/site context scoping positive/negative matrices, synthetic/unknown/conflicting/observed-zero/negative/bounded/adverse-present states, post-removal and persistent implant/support observations, paired wounds, mirror selectors, duplicate/missing/relabelled/malformed artifacts, wrong schema/hash/request pins, truncation, deep/oversize input, NaN/Infinity rejection, zero/all-N/A denominator handling, and cross-record/cross-source borrowing refusal. Every pre-Wave-26 artifact/request/composed pin remains byte-exact. Wave 26 release documentation updates package version `0.9.8`, README, NEXT, REPORT, the application guide, and the native/ledger guides; no commit, tag, push, branch mutation, or sibling-repository edit is performed.
+
+### Complete TEST-ONLY replay references (not committed biological examples)
+
+These generated fixtures are invented test records with declared
+measured-looking labels, not datasets, biological results, or committed large
+reports:
+
+| TEST-ONLY fixture | Native artifact bytes / SHA-256 | Composed stdout bytes / SHA-256 |
+| --- | --- | --- |
+| Animal | 3,416,870 / `556115510e3f88f4f5a4711995a3011d6c603cdf5ebf756c50ee5997e346acd2` | 29,724,204 / `ecda573def01da98c4776d3fdb0c5f5ab199dee11fd8a88c097efd67243713b4` |
+| Observational human | 3,156,612 / `2412799e928a866a2b1bb603cdb7248eef7296d0cfef5d959ef352c4424e3ad8` | 25,158,548 / `70e6879df46a852948d0d3b4dbf6d5b6bd868150d1f6bdcce1c29b718374075b` |
+| Interventional human | 3,156,617 / `07bec86e2d7f90a1d94d2cf8011de7c71484447323bfee7714e0a2f319a86120` | 25,162,253 / `eef349e786665d30cf01acb57c296ff439ed62aa62f28989f3bb907276209656` |
+
+All **23 pre-Wave26 artifact/request pins plus 9 pre-Wave26 composed pins** remain
+byte-exact; the current inventory is **25 artifact/request pins plus 10 composed
+pins**. The empty synthetic demo pins are recorded above; no composed file is
+committed. The Wave 26 release-candidate documentation records package version
+`0.9.8`.
+
+### Wave 26 independent audits and final verification — GO
+
+- Native scientific audit `ses_d666b06d9ffeNF59jo4VoCD1rD`: **GO**.
+- Native semantic audit `ses_d666b4d8dffetRbt6NELPUUzd7`: **GO**.
+- Native security audit `ses_d666b2de1ffe0YrWvOWoSCgjD0`: **GO**.
+- Ledger semantic audit `ses_d63ccfa24ffeEUZDWXjzPfgLOY`: **final GO**.
+- Ledger security audit `ses_d63cd3f80ffepROJuXt9XXk3Pi`: **final GO**.
+
+Focused commands are:
+
+```sh
+PYTHONPATH=src python3 -B -m unittest tests.test_regenerative_repair_empirical -v
+PYTHONPATH=src python3 -B -m unittest tests.test_wave26_regenerative_repair_ledger -v
+PYTHONPATH=src python3 -B -m unittest tests.test_cross_model_safety_ledger -v
+uvx ruff check src tests scripts
+python3 -B scripts/verify_hub.py
+```
+
+Observed final Wave 26 results: **83/83 native tests** (38.670s), **26/26 Wave 26
+ledger tests** (83.228s), **153/153 full ledger tests** (289.314s), and
+**1,386/1,386 `verify_hub.py` tests OK**, `tests_ok:true` (test **1636.709s**;
+wall **1641.392s**); **13 modalities**, **20 receipts**, **2 vectors**, and **web
+bundle OK**. `uvx ruff check src tests scripts` passed; `baseevidence --version`
+reports `baseevidence 0.9.8`; demo artifact/request/composed pins match exactly;
+all **23 pre-Wave26 artifact/request pins plus 9 pre-Wave26 composed pins** remain
+byte-exact (inventory **25 plus 10**); changed-doc links have **0 missing**;
+`git diff --check` is clean. Logs are in `/tmp/kilo/wave26-docs-rc/`.
+
+The committed synthetic research/biological claims remain `blocked_missing` /
+`blocked_biological_or_clinical_nonclaim`, all readiness flags stay false, and no
+regeneration proof, biological validation, clinical/translational claim,
+ARRIVE 2.0/SYRCLE/WRAHPS certification, or safety/efficacy conclusion is made.
+The proposed checkpoint remains not created or pushed; this worktree is left
+uncommitted for independent final release-candidate review.

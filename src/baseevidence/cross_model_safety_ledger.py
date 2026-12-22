@@ -291,6 +291,30 @@ from baseevidence.plant_regeneration_generational_empirical import (
 from baseevidence.plant_regeneration_generational_empirical import (
     _validate_emitted_report as _validate_plant_regeneration_generational_empirical_report,
 )
+from baseevidence.regenerative_repair_empirical import (
+    ANALYSIS_KIND as REGENERATIVE_REPAIR_EMPIRICAL_ANALYSIS_KIND,
+)
+from baseevidence.regenerative_repair_empirical import D1 as EMPIRICAL_REGENERATIVE_D1
+from baseevidence.regenerative_repair_empirical import D2 as EMPIRICAL_REGENERATIVE_D2
+from baseevidence.regenerative_repair_empirical import D3 as EMPIRICAL_REGENERATIVE_D3
+from baseevidence.regenerative_repair_empirical import D4 as EMPIRICAL_REGENERATIVE_D4
+from baseevidence.regenerative_repair_empirical import D5 as EMPIRICAL_REGENERATIVE_D5
+from baseevidence.regenerative_repair_empirical import D6 as EMPIRICAL_REGENERATIVE_D6
+from baseevidence.regenerative_repair_empirical import D7 as EMPIRICAL_REGENERATIVE_D7
+from baseevidence.regenerative_repair_empirical import (
+    DOMAIN_LEDGER_KEYS as REGENERATIVE_REPAIR_DOMAIN_LEDGER_KEYS,
+)
+from baseevidence.regenerative_repair_empirical import LIMITATIONS as REGENERATIVE_REPAIR_NATIVE_LIMITATIONS
+from baseevidence.regenerative_repair_empirical import NONCLAIMS as REGENERATIVE_REPAIR_EMPIRICAL_NONCLAIMS
+from baseevidence.regenerative_repair_empirical import SCHEMA_ID as REGENERATIVE_REPAIR_EMPIRICAL_SCHEMA
+from baseevidence.regenerative_repair_empirical import SCOPE_KEY as REGENERATIVE_REPAIR_SCOPE_KEY
+from baseevidence.regenerative_repair_empirical import _canonical_json as _canonical_regenerative_json
+from baseevidence.regenerative_repair_empirical import _canonical_number as _canonical_regenerative_number
+from baseevidence.regenerative_repair_empirical import _finite_decimal as _finite_regenerative_decimal
+from baseevidence.regenerative_repair_empirical import _finite_int as _finite_regenerative_int
+from baseevidence.regenerative_repair_empirical import (
+    _validate_emitted_report as _validate_regenerative_repair_empirical_report,
+)
 from baseevidence.reproductive_developmental_empirical import (
     ANALYSIS_KIND as REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL_ANALYSIS_KIND,
 )
@@ -350,6 +374,7 @@ SUPPORTED_SCHEMAS = frozenset({
     REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL_SCHEMA,
     PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_SCHEMA,
     LONGEVITY_AGING_EMPIRICAL_SCHEMA,
+    REGENERATIVE_REPAIR_EMPIRICAL_SCHEMA,
 })
 
 CLONAL_DOMAIN = "clonal_dynamics.model_output"  # SECRETS-GUARD-IGNORE: schema vocabulary, not a credential
@@ -475,6 +500,49 @@ LONGEVITY_SELECTOR_KINDS = (
     "assay_batch_ids", "necropsy_batch_ids", "mirrors_requirement_ids", "mirrors_assay_ids",
     "mirrors_qc_ids", "mirrors_observation_ids", "mirrors_pathology_ids", "mirrors_interval_ids",
 )
+REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS = {
+    "macroscopic_wound_closure_and_epithelial_coverage": EMPIRICAL_REGENERATIVE_D1,
+    "reepithelialization_and_tissue_architecture": EMPIRICAL_REGENERATIVE_D2,
+    "appendage_neogenesis_and_patterning": EMPIRICAL_REGENERATIVE_D3,
+    "vascular_and_neural_integration": EMPIRICAL_REGENERATIVE_D4,
+    "tissue_specific_function_and_mechanical_competence": EMPIRICAL_REGENERATIVE_D5,
+    "scar_fibrosis_contracture_and_adverse_remodeling": EMPIRICAL_REGENERATIVE_D6,
+    "post_withdrawal_repair_durability_and_reinjury_response": EMPIRICAL_REGENERATIVE_D7,
+}
+if REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS != {
+    ledger_key: domain for domain, ledger_key in REGENERATIVE_REPAIR_DOMAIN_LEDGER_KEYS.items()
+} or REGENERATIVE_REPAIR_DOMAIN_LEDGER_KEYS != {
+    domain: ledger_key for ledger_key, domain in REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS.items()
+}:
+    raise RuntimeError("regenerative-repair native domain map and inverse are inconsistent")
+REGENERATIVE_SELECTOR_KINDS = (
+    "model_class_ids", "design_class_ids", "species_ids", "taxonomic_class_ids",
+    "target_tissue_ids", "target_region_ids",
+    "intervention_ids", "formulation_ids", "implant_state_ids", "implant_ids", "implant_removal_event_ids",
+    "stratum_ids", "sex_ids", "age_or_stage_ids", "anatomical_site_ids",
+    "arm_ids", "arm_role_ids", "control_kind_ids", "design_mode_ids",
+    "assignment_component_ids", "injury_component_ids", "parent_allocation_ids",
+    "cohort_kind_ids", "exposure_allocation_class_ids",
+    "cage_ids", "litter_ids", "housing_ids", "operator_ids", "injury_run_ids",
+    "unit_ids", "site_ids", "pair_ids", "spatial_target_ids", "wound_boundary_ids",
+    "technical_artifact_kind_ids", "organism_disposition_ids", "wound_disposition_ids",
+    "disposition_category_ids", "disposition_event_time_ids", "requirement_ids", "role_ids", "collection_mode_ids",
+    "mechanical_endpoint_kind_ids", "assay_ids", "assay_kind_ids", "measurement_target_ids",
+    "assay_spatial_target_ids", "qc_profile_ids", "qc_ids",
+    "assay_batch_ids", "imaging_batch_ids", "pathology_batch_ids", "mechanics_batch_ids",
+    "observation_ids", "adverse_ids", "adverse_outcome_ids",
+    "phase_ids", "timepoint_ids", "durability_status_ids", "challenge_kind_ids",
+    "withdrawal_event_ids", "support_ids", "persistent_phase_ids", "reinjury_challenge_ids",
+    "mirrors_requirement_ids", "mirrors_assay_ids", "mirrors_qc_ids",
+    "mirrors_observation_ids", "mirrors_adverse_ids",
+    "provenance_kind_ids", "flag_ids", "analysis_inclusion_status_ids", "analysis_status_ids",
+)
+
+REGENERATIVE_SOURCE_LEVEL_SELECTOR_KINDS = (
+    "model_class_ids", "design_class_ids", "species_ids", "taxonomic_class_ids",
+    "target_tissue_ids", "target_region_ids", "intervention_ids", "formulation_ids",
+    "implant_state_ids", "implant_ids", "implant_removal_event_ids",
+)
 NATIVE_DOMAINS = frozenset({
     CLONAL_DOMAIN,
     SPATIAL_DOMAIN,
@@ -490,6 +558,7 @@ NATIVE_DOMAINS = frozenset({
     *REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL_DOMAINS.values(),
     *PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_DOMAINS.values(),
     *LONGEVITY_AGING_EMPIRICAL_DOMAINS.values(),
+    *REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS.values(),
 })
 CALIBRATION_GATE_NAMES = {
     "chromatin_longitudinal": "measured_longitudinal_chromatin",
@@ -534,6 +603,30 @@ MAX_LONGEVITY_ADAPTER_STATUS_RECORDS = 1_000_000
 MAX_LONGEVITY_ADAPTER_STATUS_WORK = 8_000_000
 MAX_LONGEVITY_ADAPTER_SERIALIZED_BYTES = MAX_OUTPUT_BYTES
 _LONGEVITY_ADAPTER_MIN_STATUS_BYTES = 256
+MAX_REGENERATIVE_CANDIDATE_SCOPES = 1_000_000
+MAX_REGENERATIVE_SELECTOR_OCCURRENCES = 1_000_000
+MAX_REGENERATIVE_SELECTOR_GAP_WORK = 8_000_000
+MAX_REGENERATIVE_ADAPTER_STATUS_RECORDS = 1_000_000
+MAX_REGENERATIVE_ADAPTER_STATUS_WORK = 8_000_000
+MAX_REGENERATIVE_ADAPTER_SERIALIZED_BYTES = MAX_OUTPUT_BYTES
+_REGENERATIVE_ADAPTER_MIN_STATUS_BYTES = 256
+MAX_REGENERATIVE_SOURCE_BYTES = MAX_REPORT_BYTES
+MAX_REGENERATIVE_JSON_NODES = 2_000_000
+MAX_REGENERATIVE_JSON_NESTING = MAX_JSON_NESTING
+MAX_REGENERATIVE_JSON_STRING_BYTES = 32_000_000
+MAX_REGENERATIVE_OCCURRENCES = 1_000_000
+MAX_REGENERATIVE_COMPARISONS = 4_000_000
+MAX_REGENERATIVE_UNIT_COMPONENTS = 1_000_000
+MAX_REGENERATIVE_SITES_WOUNDS = 1_000_000
+MAX_REGENERATIVE_COHORTS_STRATA = 1_000_000
+MAX_REGENERATIVE_MODALITY_BATCH_QC = 2_000_000
+MAX_REGENERATIVE_SCHEDULE_TERMINAL = 2_000_000
+MAX_REGENERATIVE_SUPPORT_EPISODES = 1_000_000
+MAX_REGENERATIVE_MIRRORS = 1_000_000
+MAX_REGENERATIVE_ANALYSIS_DENOMINATORS = 2_000_000
+MAX_REGENERATIVE_RAW_LIFECYCLE_ITEMS = 512
+MAX_REGENERATIVE_RAW_LIFECYCLE_REPLICATION_WORK = 200_000
+MAX_REGENERATIVE_SERIALIZED_MARGIN_BYTES = 512_000
 MAX_SOURCE_PAIRS = MAX_REPORTS * (MAX_REPORTS - 1) // 2
 READ_CHUNK_BYTES = 1_048_576
 SHA256_RE = re.compile(r"[0-9a-f]{64}\Z")
@@ -627,6 +720,10 @@ PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_LIMITATIONS = (
 LONGEVITY_AGING_EMPIRICAL_LIMITATIONS = (
     *LONGEVITY_AGING_NATIVE_LIMITATIONS,
     "Longevity/aging empirical intake privately revalidates exact native independent-organism allocation, survival/risk, terminal, challenge, pathology/cause, withdrawal mirror, observation, assay/QC, gate, readiness, nonclaim, inference, and resource records without invoking the public assessor; selector coverage uses whole native occurrences only and never stitches units, arms, strata, sites, challenges, phases, times, mirrors, survivors, comparators, sources, or QC-only records into evidence.",
+)
+REGENERATIVE_REPAIR_EMPIRICAL_LIMITATIONS = (
+    *REGENERATIVE_REPAIR_NATIVE_LIMITATIONS,
+    "Regenerative-repair empirical intake privately revalidates exact native identity, strata, arm/component/organism allocation, wound sites, dispositions, withdrawal/reinjury/implant lifecycle, requirements, assays, QC, observations, adverse records, assessments, gates, readiness, nonclaims, inference boundaries, and resource usage without invoking the public assessor; selector coverage uses whole native observation, adverse, and terminal-disposition occurrences only and never stitches independent units, wounds, arms, strata, sex, age, stratum, time, cohorts, terminal cohorts, controls, supports, withdrawal/durability mirrors, records, or sources into evidence.",
 )
 
 STATUS_PRECEDENCE = {
@@ -766,6 +863,7 @@ def _parse_report_json(raw: bytes, name: str) -> Any:
         REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL_SCHEMA: (_finite_reproductive_decimal, _finite_reproductive_int),
         PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_SCHEMA: (_finite_plant_decimal, _finite_plant_int),
         LONGEVITY_AGING_EMPIRICAL_SCHEMA: (_finite_longevity_decimal, _finite_longevity_int),
+        REGENERATIVE_REPAIR_EMPIRICAL_SCHEMA: (_finite_regenerative_decimal, _finite_regenerative_int),
     }
     if not isinstance(schema_id, str) or schema_id not in exact_parsers:
         return inspected
@@ -1714,9 +1812,9 @@ def _adapt_chromatin_multiomic_empirical(source_id: str, document: Mapping[str, 
     report = _validate_chromatin_multiomic_empirical_report(document, source_id=source_id)
     provenance = _mapping(report["dataset_provenance"], f"source {source_id}.dataset_provenance")
     features = report["feature_registry"]
-    observations = {item["observation_id"]: item for item in report["observations"]}
     assessments = report["observation_assessments"]
     unit_assessments = report["independent_unit_assessments"]
+    observations = {item["observation_id"]: item for item in report["observations"]}
     units = {item["unit_id"]: item for item in report["independent_units"]}
     perturbation_units = {item["perturbation_unit_id"]: item for item in report["perturbation_units"]}
     arms = {item["arm_id"]: item for item in report["arms"]}
@@ -4718,6 +4816,1941 @@ def _adapt_longevity_aging_empirical(
     return result
 
 
+def _regenerative_source_result(
+    source_id: str,
+    report: Mapping[str, Any],
+    pin: Mapping[str, Any],
+    scope_id: str,
+    domains: Sequence[Mapping[str, Any]],
+    adapter_resource_usage: Mapping[str, Any],
+    native_inventory: Mapping[str, Any],
+    clone,
+) -> dict[str, Any]:
+    result = _base_source(
+        source_id,
+        REGENERATIVE_REPAIR_EMPIRICAL_SCHEMA,
+        "analysis_kind",
+        REGENERATIVE_REPAIR_EMPIRICAL_ANALYSIS_KIND,
+        pin,
+        scope_id,
+    )
+    result.update({
+        "dataset_id": report["dataset_id"],
+        "scope_key": report["scope_key"],
+        "native_scope_key": report["scope_key"],
+        "species_id": report["species_id"],
+        "taxonomic_class": report["taxonomic_class"],
+        "model_class": report["model_class"],
+        "design_class": report["design_class"],
+        "time_unit": report["time_unit"],
+        "maximum_primary_followup": report["maximum_primary_followup"],
+        "target_scope": clone(report["target_scope"]),
+        "native_scope": clone(report["scope"]),
+        "native_research_scope": clone(report["research_scope"]),
+        "native_target_scope": clone(report["target_scope"]),
+        "native_intervention": clone(report["intervention"]),
+        "native_dataset_provenance": clone(report["dataset_provenance"]),
+        "dataset_provenance": clone(report["dataset_provenance"]),
+        "parameterization_status": report["research_completeness"]["evidence_status"],
+        "native_research_completeness": clone(report["research_completeness"]),
+        "native_input_summary": clone(report["input_summary"]),
+        "native_resource_usage": clone(report["resource_usage"]),
+        "regenerative_adapter_resource_usage": adapter_resource_usage,
+        "native_durability_origins": clone(report["durability_origins"]),
+        "native_analysis_denominator_semantics": report["analysis_denominator_semantics"],
+        "native_design_reporting_inventory": clone(report["design_reporting_inventory"]),
+        "native_allocation_conservation": clone(report["allocation_conservation"]),
+        "native_strata": clone(report["strata"]),
+        "native_arms": clone(report["arms"]),
+        "native_assignment_components": clone(report["assignment_components"]),
+        "native_organisms": clone(report["organisms"]),
+        "native_wound_sites": clone(report["wound_sites"]),
+        "native_organism_dispositions": clone(report["organism_dispositions"]),
+        "native_wound_dispositions": clone(report["wound_dispositions"]),
+        "native_withdrawal_design": clone(report["withdrawal_design"]),
+        "native_reinjury_design": clone(report["reinjury_design"]),
+        "native_requirements": clone(report["requirements"]),
+        "native_assays": clone(report["assays"]),
+        "native_qc_records": clone(report["qc_records"]),
+        "native_observations": clone(report["observations"]),
+        "native_observation_assessments": clone(report["observation_assessments"]),
+        "native_adverse_records": clone(report["adverse_records"]),
+        "native_adverse_assessments": clone(report["adverse_assessments"]),
+        "native_qc_assessments": clone(report["qc_assessments"]),
+        "native_identifier_inventory": native_inventory,
+        "native_comparison_direction": "typed_native_regenerative_repair_whole_occurrence_accounting_no_cross_record_unit_wound_arm_sex_age_stratum_time_cohort_terminal_control_support_withdrawal_or_mirror_stitching",
+        "native_comparison_basis": "Per-domain exact independent-organism, wound-site, stratum, arm, allocation/component, requirement/time, assay/modality/batch/QC, observation, adverse-outcome, terminal disposition, support/withdrawal/implant lifecycle, and post-withdrawal mirror occurrence accounting; no registry, cross-occurrence, cross-phase, cross-cohort, or cross-source substitution.",
+        "native_state_semantics": "Macroscopic closure/coverage, reepithelialization/architecture, appendage neogenesis, vascular/neural integration, function/mechanics, scar/fibrosis/adverse remodeling, and post-withdrawal durability/reinjury remain separate native states; measured negative, observed-zero, bounded, adverse-present, unknown, conflicting, unevaluable, insufficient, competing, not-assessed, and N/A states remain distinct without benefit or harm inference.",
+        "native_domains": domains,
+        "native_claim_gates": clone(report["biological_and_clinical_claim_gates"]),
+        "native_readiness": {**clone(report["readiness"]), **clone(report["inference_boundaries"])},
+        "native_inference_boundaries": clone(report["inference_boundaries"]),
+        "native_nonclaims": clone(report["nonclaims"]),
+        "native_limitations": _string_array(
+            [report["limitations"], *report["method_limitations"]],
+            f"source {source_id}.limitations",
+            maximum_items=64,
+        ),
+    })
+    return result
+
+
+def _sequence_length(document: Mapping[str, Any], key: str) -> int:
+    items = document.get(key)
+    if isinstance(items, Sequence) and not isinstance(items, (str, bytes, bytearray)):
+        return len(items)
+    return 0
+
+
+def _regenerative_raw_structural_lifecycle_count(document: Mapping[str, Any]) -> int:
+    count = 0
+    withdrawal = document.get("withdrawal_design")
+    if isinstance(withdrawal, Mapping):
+        count += 1
+        supports = withdrawal.get("temporary_supports")
+        if isinstance(supports, Sequence) and not isinstance(supports, (str, bytes, bytearray)):
+            count += len(supports)
+        if isinstance(withdrawal.get("persistent_support_durability"), Mapping):
+            count += 1
+        if isinstance(withdrawal.get("implant_removal_event"), Mapping):
+            count += 1
+    if isinstance(document.get("reinjury_design"), Mapping):
+        count += 1
+    intervention = document.get("intervention")
+    if isinstance(intervention, Mapping) and intervention.get("implant_id") is not None:
+        count += 1
+    return count
+
+
+def _regenerative_raw_occurrence_work(document: Mapping[str, Any]) -> int:
+    base_work = sum(
+        _sequence_length(document, key)
+        for key in ("observations", "adverse_records", "organism_dispositions", "wound_dispositions", "requirements")
+    )
+    organism_slots = max(
+        _sequence_length(document, "organisms"),
+        _sequence_length(document, "organism_dispositions"),
+    )
+    site_slots = max(
+        _sequence_length(document, "wound_sites"),
+        _sequence_length(document, "wound_dispositions"),
+    )
+    terminal_replication = 7 * (organism_slots + site_slots)
+    return base_work + terminal_replication
+
+
+def _adapt_regenerative_repair_empirical(
+    source_id: str,
+    document: Mapping[str, Any],
+    pin: Mapping[str, Any],
+    scope_id: str,
+    _preflight_only: bool = False,
+    _cached_plan: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Validate and plan once, then materialize only after aggregate acceptance."""
+    if not _preflight_only and _cached_plan is None:
+        plan = _adapt_regenerative_repair_empirical(
+            source_id, document, pin, scope_id, _preflight_only=True,
+        )
+        return _adapt_regenerative_repair_empirical(
+            source_id, document, pin, scope_id, _cached_plan=plan,
+        )
+    clone = (lambda value: value) if _preflight_only else copy.deepcopy
+    if _cached_plan is not None:
+        report = _cached_plan["native_report"]
+    else:
+        if not isinstance(document, Mapping):
+            raise ValueError(f"source {source_id} report must be a JSON object")
+        raw_lifecycle_count = _regenerative_raw_lifecycle_item_count(
+            document, MAX_REGENERATIVE_RAW_LIFECYCLE_ITEMS,
+        )
+        if raw_lifecycle_count > MAX_REGENERATIVE_RAW_LIFECYCLE_ITEMS:
+            raise ValueError(
+                f"source {source_id} raw regenerative-repair support/withdrawal/implant lifecycle items "
+                f"exceed {MAX_REGENERATIVE_RAW_LIFECYCLE_ITEMS} before native validation"
+            )
+        raw_occurrence_work = _regenerative_raw_occurrence_work(document)
+        raw_structural_count = _regenerative_raw_structural_lifecycle_count(document)
+        if raw_structural_count * raw_occurrence_work > MAX_REGENERATIVE_RAW_LIFECYCLE_REPLICATION_WORK:
+            raise ValueError(
+                f"source {source_id} raw regenerative-repair lifecycle replication work "
+                f"({raw_structural_count} x {raw_occurrence_work}) exceeds "
+                f"{MAX_REGENERATIVE_RAW_LIFECYCLE_REPLICATION_WORK} before native validation"
+            )
+        if document.get("scope_id") != scope_id:
+            raise ValueError(f"source {source_id} scope_id does not match its declared request scope label")
+        if (
+            document.get("analysis_kind") != REGENERATIVE_REPAIR_EMPIRICAL_ANALYSIS_KIND
+            or document.get("scope_key") != REGENERATIVE_REPAIR_SCOPE_KEY
+            or document.get("research_only") is not True
+            or document.get("scope_provenance") != "declared_unverified"
+            or document.get("scope_authenticated") is not False
+            or document.get("biological_validation_status") != "not_established_by_this_tool"
+        ):
+            raise ValueError(f"source {source_id} has inconsistent regenerative-repair empirical identity")
+        try:
+            report = _validate_regenerative_repair_empirical_report(document, source_id=source_id)
+        except (TypeError, AttributeError, KeyError, IndexError, OverflowError) as error:
+            raise ValueError(f"source {source_id} regenerative-repair report is malformed: {error}") from error
+
+    def pointers(registry: str, id_field: str) -> dict[str, str]:
+        return {
+            item[id_field]: f"/{registry}/{index}/{id_field}"
+            for index, item in enumerate(report[registry])
+        }
+
+    def indexes(registry: str, id_field: str) -> dict[str, int]:
+        return {item[id_field]: index for index, item in enumerate(report[registry])}
+
+    strata = {item["stratum_id"]: item for item in report["strata"]}
+    stratum_indexes = indexes("strata", "stratum_id")
+    arms = {item["arm_id"]: item for item in report["arms"]}
+    arm_indexes = indexes("arms", "arm_id")
+    components = {item["component_id"]: item for item in report["assignment_components"]}
+    component_indexes = {item["component_id"]: index for index, item in enumerate(report["assignment_components"])}
+    organisms = {item["organism_id"]: item for item in report["organisms"]}
+    organism_indexes = indexes("organisms", "organism_id")
+    sites = {item["site_id"]: item for item in report["wound_sites"]}
+    site_indexes = indexes("wound_sites", "site_id")
+    organism_sites: dict[str, list[str]] = {}
+    for site in report["wound_sites"]:
+        organism_sites.setdefault(site["organism_id"], []).append(site["site_id"])
+    for values in organism_sites.values():
+        values.sort()
+    organism_dispositions = {item["organism_id"]: item for item in report["organism_dispositions"]}
+    organism_disposition_indexes = indexes("organism_dispositions", "organism_id")
+    wound_dispositions = {item["site_id"]: item for item in report["wound_dispositions"]}
+    wound_disposition_indexes = indexes("wound_dispositions", "site_id")
+    requirements = {item["requirement_id"]: item for item in report["requirements"]}
+    requirement_indexes = indexes("requirements", "requirement_id")
+    assays = {item["assay_id"]: item for item in report["assays"]}
+    assay_indexes = indexes("assays", "assay_id")
+    qc_indexes = indexes("qc_records", "qc_id")
+    qc_pointers = pointers("qc_records", "qc_id")
+    observation_indexes = indexes("observations", "observation_id")
+    observation_pointers = pointers("observations", "observation_id")
+    observation_assessments = {
+        item["observation_id"]: (index, item)
+        for index, item in enumerate(report["observation_assessments"])
+    }
+    adverse_indexes = indexes("adverse_records", "adverse_id")
+    adverse_pointers = pointers("adverse_records", "adverse_id")
+    adverse_assessments = {
+        item["adverse_id"]: (index, item)
+        for index, item in enumerate(report["adverse_assessments"])
+    }
+    qc_by_assay: dict[str, list[Mapping[str, Any]]] = {}
+    qc_assessments_by_assay: dict[str, list[Mapping[str, Any]]] = {}
+    for item in report["qc_records"]:
+        qc_by_assay.setdefault(item["assay_id"], []).append(item)
+    for item in report["qc_assessments"]:
+        qc_assessments_by_assay.setdefault(item["assay_id"], []).append(item)
+    withdrawal_design = report["withdrawal_design"]
+    reinjury_design = report["reinjury_design"]
+    intervention = report["intervention"]
+    target_scope = report["target_scope"]
+    temporary_supports = [] if withdrawal_design is None else withdrawal_design["temporary_supports"]
+    support_by_id = {item["support_id"]: item for item in temporary_supports}
+    support_index_by_id = {item["support_id"]: index for index, item in enumerate(temporary_supports)}
+    unassisted_supports = [item for item in temporary_supports if not item["persistent"]] or temporary_supports
+
+    size_cache: dict[int, int] = {}
+
+    def csize(value: Any) -> int:
+        key = id(value)
+        cached = size_cache.get(key)
+        if cached is None:
+            cached = len(_canonical_regenerative_json(value))
+            size_cache[key] = cached
+        return cached
+
+    source_identifiers: list[tuple[str, Any, str | None]] = [
+        ("model_class_ids", report["model_class"], "/model_class"),
+        ("design_class_ids", report["design_class"], "/design_class"),
+        ("species_ids", report["species_id"], "/species_id"),
+        ("taxonomic_class_ids", report["taxonomic_class"], "/taxonomic_class"),
+        ("target_tissue_ids", target_scope["target_tissue"], "/target_scope/target_tissue"),
+        ("target_region_ids", target_scope["target_region"], "/target_scope/target_region"),
+        ("intervention_ids", intervention["intervention_id"], "/intervention/intervention_id"),
+        ("formulation_ids", intervention["formulation_id"], "/intervention/formulation_id"),
+        ("implant_state_ids", intervention["implant_state"], "/intervention/implant_state"),
+        ("implant_ids", intervention["implant_id"], "/intervention/implant_id"),
+    ]
+    if withdrawal_design is not None and withdrawal_design["implant_removal_event"] is not None:
+        source_identifiers.append((
+            "implant_removal_event_ids",
+            withdrawal_design["implant_removal_event"]["event_id"],
+            "/withdrawal_design/implant_removal_event/event_id",
+        ))
+
+    def stratum_identifiers(stratum_id: str) -> list[tuple[str, Any, str | None]]:
+        index = stratum_indexes[stratum_id]
+        stratum = strata[stratum_id]
+        return [
+            ("stratum_ids", stratum_id, f"/strata/{index}/stratum_id"),
+            ("sex_ids", stratum["sex"], f"/strata/{index}/sex"),
+            ("age_or_stage_ids", stratum["developmental_stage_or_age"], f"/strata/{index}/developmental_stage_or_age"),
+        ]
+
+    def arm_identifiers(arm_id: str) -> list[tuple[str, Any, str | None]]:
+        index = arm_indexes[arm_id]
+        arm = arms[arm_id]
+        return [
+            ("arm_ids", arm_id, f"/arms/{index}/arm_id"),
+            ("arm_role_ids", arm["role"], f"/arms/{index}/role"),
+            ("control_kind_ids", arm["control_kind"], f"/arms/{index}/control_kind"),
+            ("design_mode_ids", arm["design_mode"], f"/arms/{index}/design_mode"),
+        ]
+
+    def site_identifiers(site_id: str) -> list[tuple[str, Any, str | None]]:
+        index = site_indexes[site_id]
+        site = sites[site_id]
+        result: list[tuple[str, Any, str | None]] = [
+            ("site_ids", site_id, f"/wound_sites/{index}/site_id"),
+            ("anatomical_site_ids", site["anatomical_site"], f"/wound_sites/{index}/anatomical_site"),
+        ]
+        if site["pair_id"] is not None:
+            result.append(("pair_ids", site["pair_id"], f"/wound_sites/{index}/pair_id"))
+        geography = site["geography"]
+        for target_index, target in enumerate(geography["spatial_targets"]):
+            result.append((
+                "spatial_target_ids", target,
+                f"/wound_sites/{index}/geography/spatial_targets/{target_index}",
+            ))
+        for field, kind in (
+            ("original_wound_boundary_id", "wound_boundary_ids"),
+            ("current_wound_boundary_id", "wound_boundary_ids"),
+            ("final_wound_boundary_id", "wound_boundary_ids"),
+        ):
+            result.append((kind, geography[field], f"/wound_sites/{index}/geography/{field}"))
+        return result
+
+    def mirror_pointer(kind: str, identifier: str | None, fallback: str) -> str | None:
+        if identifier is None:
+            return None
+        if kind == "mirrors_requirement_ids" and identifier in requirement_indexes:
+            return f"/requirements/{requirement_indexes[identifier]}/requirement_id"
+        if kind == "mirrors_assay_ids" and identifier in assay_indexes:
+            return f"/assays/{assay_indexes[identifier]}/assay_id"
+        if kind == "mirrors_qc_ids" and identifier in qc_indexes:
+            return f"/qc_records/{qc_indexes[identifier]}/qc_id"
+        if kind == "mirrors_observation_ids" and identifier in observation_indexes:
+            return f"/observations/{observation_indexes[identifier]}/observation_id"
+        if kind == "mirrors_adverse_ids" and identifier in adverse_indexes:
+            return f"/adverse_records/{adverse_indexes[identifier]}/adverse_id"
+        return fallback
+
+    def organism_identifiers(
+        organism_id: str, cohort_kind: str, cohort_pointer: str,
+    ) -> list[tuple[str, Any, str | None]]:
+        index = organism_indexes[organism_id]
+        organism = organisms[organism_id]
+        result = [
+            *stratum_identifiers(organism["stratum_id"]),
+            *arm_identifiers(organism["arm_id"]),
+            ("unit_ids", organism_id, f"/organisms/{index}/organism_id"),
+            ("assignment_component_ids", organism["assignment_component_id"], f"/assignment_components/{component_indexes[organism['assignment_component_id']]}/component_id"),
+            ("parent_allocation_ids", organism["parent_allocation_id"], (
+                f"/organisms/{organism_indexes[organism['parent_allocation_id']]}/organism_id"
+                if organism["parent_allocation_id"] in organism_indexes
+                else f"/organisms/{index}/parent_allocation_id"
+            )),
+            ("exposure_allocation_class_ids", organism["exposure_allocation_class"], f"/organisms/{index}/exposure_allocation_class"),
+            ("cohort_kind_ids", cohort_kind, cohort_pointer),
+        ]
+        if organism["injury_component_id"] is not None:
+            result.append((
+                "injury_component_ids", organism["injury_component_id"],
+                f"/assignment_components/{component_indexes[organism['injury_component_id']]}/component_id",
+            ))
+        for field, kind in (
+            ("cage_id", "cage_ids"), ("litter_id", "litter_ids"), ("housing_id", "housing_ids"),
+            ("operator_id", "operator_ids"), ("injury_run_id", "injury_run_ids"),
+        ):
+            if organism[field] is not None:
+                result.append((kind, organism[field], f"/organisms/{index}/{field}"))
+        return result
+
+    def disposition_identifiers(
+        organism_disposition: Mapping[str, Any] | None,
+        wound_disposition: Mapping[str, Any] | None,
+    ) -> list[tuple[str, Any, str | None]]:
+        result: list[tuple[str, Any, str | None]] = []
+        if organism_disposition is not None:
+            organism_id = organism_disposition["organism_id"]
+            index = organism_disposition_indexes[organism_id]
+            result.extend([
+                ("organism_disposition_ids", organism_id, f"/organism_dispositions/{index}/organism_id"),
+                ("disposition_category_ids", organism_disposition["category"], f"/organism_dispositions/{index}/category"),
+            ])
+            if organism_disposition["event_time"] is not None:
+                event_time = _canonical_regenerative_number(organism_disposition["event_time"])
+                result.extend([
+                    ("disposition_event_time_ids", event_time, f"/organism_dispositions/{index}/event_time"),
+                    ("timepoint_ids", event_time, f"/organism_dispositions/{index}/event_time"),
+                ])
+        if wound_disposition is not None:
+            site_id = wound_disposition["site_id"]
+            index = wound_disposition_indexes[site_id]
+            result.extend([
+                ("wound_disposition_ids", site_id, f"/wound_dispositions/{index}/site_id"),
+                ("disposition_category_ids", wound_disposition["category"], f"/wound_dispositions/{index}/category"),
+            ])
+            if wound_disposition["event_time"] is not None:
+                event_time = _canonical_regenerative_number(wound_disposition["event_time"])
+                result.extend([
+                    ("disposition_event_time_ids", event_time, f"/wound_dispositions/{index}/event_time"),
+                    ("timepoint_ids", event_time, f"/wound_dispositions/{index}/event_time"),
+                ])
+        return result
+
+    def terminal_lifecycle_identifiers() -> list[tuple[str, Any, str | None]]:
+        result: list[tuple[str, Any, str | None]] = []
+        if withdrawal_design is not None:
+            result.append((
+                "withdrawal_event_ids", withdrawal_design["withdrawal_event_id"],
+                "/withdrawal_design/withdrawal_event_id",
+            ))
+            for index, support in enumerate(temporary_supports):
+                result.append((
+                    "support_ids", support["support_id"],
+                    f"/withdrawal_design/temporary_supports/{index}/support_id",
+                ))
+                if support["implant_id"] is not None:
+                    result.append((
+                        "implant_ids", support["implant_id"],
+                        f"/withdrawal_design/temporary_supports/{index}/implant_id",
+                    ))
+            persistent = withdrawal_design["persistent_support_durability"]
+            if persistent is not None:
+                result.append((
+                    "persistent_phase_ids", persistent["persistent_phase_id"],
+                    "/withdrawal_design/persistent_support_durability/persistent_phase_id",
+                ))
+            removal = withdrawal_design["implant_removal_event"]
+            if removal is not None:
+                result.append((
+                    "implant_removal_event_ids", removal["event_id"],
+                    "/withdrawal_design/implant_removal_event/event_id",
+                ))
+            time_values = [
+                withdrawal_design["actual_final_administration_time"],
+                withdrawal_design["administration_withdrawal_time"],
+                withdrawal_design["temporary_support_removal_time"],
+                withdrawal_design["final_horizon"],
+                *withdrawal_design["post_withdrawal_times"],
+                *withdrawal_design["post_withdrawal_elapsed_times"],
+            ]
+            for timestamp in time_values:
+                if timestamp is not None:
+                    result.append((
+                        "timepoint_ids", _canonical_regenerative_number(timestamp),
+                        "/withdrawal_design",
+                    ))
+        if reinjury_design is not None:
+            result.append((
+                "reinjury_challenge_ids", reinjury_design["challenge_id"],
+                "/reinjury_design/challenge_id",
+            ))
+            for timestamp in reinjury_design["post_reinjury_times"]:
+                result.append((
+                    "timepoint_ids", _canonical_regenerative_number(timestamp),
+                    "/reinjury_design/post_reinjury_times",
+                ))
+        return result
+
+    def requirement_identifiers(requirement: Mapping[str, Any]) -> list[tuple[str, Any, str | None]]:
+        index = requirement_indexes[requirement["requirement_id"]]
+        result: list[tuple[str, Any, str | None]] = [
+            ("requirement_ids", requirement["requirement_id"], f"/requirements/{index}/requirement_id"),
+            ("role_ids", requirement["role"], f"/requirements/{index}/role"),
+            ("collection_mode_ids", requirement["collection_mode"], f"/requirements/{index}/collection_mode"),
+            ("mechanical_endpoint_kind_ids", requirement["mechanical_endpoint_kind"], f"/requirements/{index}/mechanical_endpoint_kind"),
+            ("challenge_kind_ids", requirement["challenge_kind"], f"/requirements/{index}/challenge_kind"),
+        ]
+        if requirement["mirrors_requirement_id"] is not None:
+            result.append((
+                "mirrors_requirement_ids", requirement["mirrors_requirement_id"],
+                mirror_pointer(
+                    "mirrors_requirement_ids", requirement["mirrors_requirement_id"],
+                    f"/requirements/{index}/mirrors_requirement_id",
+                ),
+            ))
+        if requirement["withdrawal_event_id"] is not None:
+            result.append((
+                "withdrawal_event_ids", requirement["withdrawal_event_id"],
+                f"/requirements/{index}/withdrawal_event_id",
+            ))
+        if requirement["persistent_phase_id"] is not None:
+            result.append((
+                "persistent_phase_ids", requirement["persistent_phase_id"],
+                f"/requirements/{index}/persistent_phase_id",
+            ))
+        return result
+
+    def assay_identifiers(assay: Mapping[str, Any]) -> list[tuple[str, Any, str | None]]:
+        index = assay_indexes[assay["assay_id"]]
+        result: list[tuple[str, Any, str | None]] = [
+            ("assay_ids", assay["assay_id"], f"/assays/{index}/assay_id"),
+            ("assay_kind_ids", assay["kind"], f"/assays/{index}/kind"),
+            ("measurement_target_ids", assay["measurement_target"], f"/assays/{index}/measurement_target"),
+            ("assay_spatial_target_ids", assay["spatial_target"], f"/assays/{index}/spatial_target"),
+            ("qc_profile_ids", assay["qc_profile"], f"/assays/{index}/qc_profile"),
+        ]
+        if assay["mirrors_assay_id"] is not None:
+            result.append((
+                "mirrors_assay_ids", assay["mirrors_assay_id"],
+                mirror_pointer("mirrors_assay_ids", assay["mirrors_assay_id"], f"/assays/{index}/mirrors_assay_id"),
+            ))
+        return result
+
+    def qc_identifiers(assay_id: str) -> list[tuple[str, Any, str | None]]:
+        result: list[tuple[str, Any, str | None]] = []
+        for qc in qc_by_assay.get(assay_id, ()):
+            index = qc_indexes[qc["qc_id"]]
+            result.append(("qc_ids", qc["qc_id"], f"/qc_records/{index}/qc_id"))
+            if qc["mirrors_qc_id"] is not None:
+                result.append((
+                    "mirrors_qc_ids", qc["mirrors_qc_id"],
+                    mirror_pointer("mirrors_qc_ids", qc["mirrors_qc_id"], f"/qc_records/{index}/mirrors_qc_id"),
+                ))
+        return result
+
+    def batch_identifiers(registry: str, index: int, record: Mapping[str, Any]) -> list[tuple[str, Any, str | None]]:
+        result: list[tuple[str, Any, str | None]] = []
+        for field in ("assay_batch_ids", "imaging_batch_ids", "pathology_batch_ids", "mechanics_batch_ids"):
+            for batch_index, identifier in enumerate(record[field]):
+                result.append((field, identifier, f"/{registry}/{index}/{field}/{batch_index}"))
+        return result
+
+    def lifecycle_identifiers(
+        registry: str, index: int, record: Mapping[str, Any], requirement: Mapping[str, Any],
+    ) -> list[tuple[str, Any, str | None]]:
+        result: list[tuple[str, Any, str | None]] = []
+        withdrawal_id = record.get("withdrawal_event_id") or requirement["withdrawal_event_id"]
+        if withdrawal_id is not None:
+            result.append(("withdrawal_event_ids", withdrawal_id, "/withdrawal_design/withdrawal_event_id"))
+            if withdrawal_design is not None:
+                if record.get("persistent_phase_id") is not None or requirement["persistent_phase_id"] is not None:
+                    persistent_ids = set(record.get("persistent_support_ids", ()))
+                    if persistent_ids:
+                        supports = [support_by_id[support_id] for support_id in sorted(persistent_ids) if support_id in support_by_id]
+                    else:
+                        supports = [item for item in temporary_supports if item["persistent"]]
+                else:
+                    supports = unassisted_supports
+                for support in supports:
+                    support_index = support_index_by_id[support["support_id"]]
+                    result.append((
+                        "support_ids", support["support_id"],
+                        f"/withdrawal_design/temporary_supports/{support_index}/support_id",
+                    ))
+                    if support["implant_id"] is not None:
+                        result.append((
+                            "implant_ids", support["implant_id"],
+                            f"/withdrawal_design/temporary_supports/{support_index}/implant_id",
+                        ))
+                removal_event = withdrawal_design["implant_removal_event"]
+                if removal_event is not None and record.get("persistent_phase_id") is None:
+                    result.append((
+                        "implant_removal_event_ids", removal_event["event_id"],
+                        "/withdrawal_design/implant_removal_event/event_id",
+                    ))
+        persistent_phase = record.get("persistent_phase_id") or requirement["persistent_phase_id"]
+        if persistent_phase is not None:
+            result.append((
+                "persistent_phase_ids", persistent_phase,
+                "/withdrawal_design/persistent_support_durability/persistent_phase_id",
+            ))
+        if requirement["challenge_kind"] == "reinjury" and reinjury_design is not None:
+            result.append((
+                "reinjury_challenge_ids", reinjury_design["challenge_id"],
+                "/reinjury_design/challenge_id",
+            ))
+        return result
+
+    def compact_arm(arm: Mapping[str, Any]) -> dict[str, Any]:
+        return {
+            "arm_id": arm["arm_id"], "role": arm["role"], "control_kind": arm["control_kind"],
+            "design_mode": arm["design_mode"], "provenance_kind": provenance_kind(arm),
+        }
+
+    def compact_stratum(stratum: Mapping[str, Any]) -> dict[str, Any]:
+        return {
+            "stratum_id": stratum["stratum_id"], "species_id": stratum["species_id"],
+            "taxonomic_class": stratum["taxonomic_class"], "strain_or_model": stratum["strain_or_model"],
+            "sex": stratum["sex"], "developmental_stage_or_age": stratum["developmental_stage_or_age"],
+            "comorbidity": stratum["comorbidity"], "injury_type": stratum["injury_type"],
+            "injury_depth": stratum["injury_depth"], "injury_size": stratum["injury_size"],
+            "anatomical_site": stratum["anatomical_site"], "regenerative_stage": stratum["regenerative_stage"],
+            "follow_up_context": stratum["follow_up_context"], "provenance_kind": provenance_kind(stratum),
+        }
+
+    def compact_organism(organism: Mapping[str, Any]) -> dict[str, Any]:
+        return {
+            "organism_id": organism["organism_id"], "stratum_id": organism["stratum_id"],
+            "arm_id": organism["arm_id"], "cohort_kind": organism["cohort_kind"],
+            "exposure_allocation_class": organism["exposure_allocation_class"],
+            "design_record_id": organism["design_record_id"],
+            "parent_allocation_id": organism["parent_allocation_id"],
+            "selected_for_terminal_cohort": organism["selected_for_terminal_cohort"],
+            "assignment_component_id": organism["assignment_component_id"],
+            "injury_component_id": organism["injury_component_id"],
+            "cage_id": organism["cage_id"], "litter_id": organism["litter_id"],
+            "housing_id": organism["housing_id"], "operator_id": organism["operator_id"],
+            "injury_run_id": organism["injury_run_id"], "enrolled": organism["enrolled"],
+            "allocated": organism["allocated"], "treated": organism["treated"],
+            "randomized": organism["randomized"], "sham_procedure": organism["sham_procedure"],
+            "research_biopsy": organism["research_biopsy"], "necropsy": organism["necropsy"],
+            "provenance_kind": provenance_kind(organism),
+        }
+
+    def compact_site(site: Mapping[str, Any]) -> dict[str, Any]:
+        return {
+            "site_id": site["site_id"], "organism_id": site["organism_id"],
+            "stratum_id": site["stratum_id"], "arm_id": site["arm_id"],
+            "site_role": site["site_role"], "anatomical_site": site["anatomical_site"],
+            "injury_type": site["injury_type"], "injury_depth": site["injury_depth"],
+            "injury_size": site["injury_size"], "injury_run_id": site["injury_run_id"],
+            "pair_id": site["pair_id"], "paired_site_id": site["paired_site_id"],
+            "geography": clone(site["geography"]), "provenance_kind": provenance_kind(site),
+        }
+
+    def compact_requirement(requirement: Mapping[str, Any]) -> dict[str, Any]:
+        return {
+            "requirement_id": requirement["requirement_id"], "domain": requirement["domain"],
+            "role": requirement["role"], "arm_id": requirement["arm_id"],
+            "stratum_id": requirement["stratum_id"], "cohort_kind": requirement["cohort_kind"],
+            "native_unit": requirement["native_unit"], "collection_mode": requirement["collection_mode"],
+            "mechanical_endpoint_kind": requirement["mechanical_endpoint_kind"],
+            "schedule": clone(requirement["schedule"]),
+            "challenge_kind": requirement["challenge_kind"],
+            "withdrawal_event_id": requirement["withdrawal_event_id"],
+            "persistent_phase_id": requirement["persistent_phase_id"],
+            "mirrors_requirement_id": requirement["mirrors_requirement_id"],
+            "provenance_kind": provenance_kind(requirement),
+        }
+
+    def compact_assay(assay: Mapping[str, Any]) -> dict[str, Any]:
+        return {
+            "assay_id": assay["assay_id"], "domain": assay["domain"], "kind": assay["kind"],
+            "quantitative": assay["quantitative"], "matrix_appropriate": assay["matrix_appropriate"],
+            "measurement_target": assay["measurement_target"], "assay_principle": assay["assay_principle"],
+            "spatial_target": assay["spatial_target"],
+            "host_target_connection": assay["host_target_connection"],
+            "response_or_challenge": assay["response_or_challenge"],
+            "mechanical_endpoint_kind": assay["mechanical_endpoint_kind"],
+            "signal_to_claimed_endpoint_relation": assay["signal_to_claimed_endpoint_relation"],
+            "origin_evidence_modality": assay["origin_evidence_modality"],
+            "qc_profile": assay["qc_profile"], "mirrors_assay_id": assay["mirrors_assay_id"],
+            "provenance_kind": provenance_kind(assay),
+        }
+
+    def provenance_kind(value: Mapping[str, Any] | None) -> str | None:
+        return None if value is None else value["provenance"]["record_kind"]
+
+    def compact_assignment_component(component: Mapping[str, Any] | None) -> dict[str, Any] | None:
+        if component is None:
+            return None
+        return {
+            "component_id": component["component_id"], "arm_id": component["arm_id"],
+            "stratum_id": component["stratum_id"], "component_kind": component["component_kind"],
+            "provenance_kind": provenance_kind(component),
+        }
+
+    def compact_disposition(record: Mapping[str, Any] | None) -> dict[str, Any] | None:
+        if record is None:
+            return None
+        result = {
+            "category": record["category"], "event_time": record["event_time"],
+            "terminal_prescheduled": record["terminal_prescheduled"], "reason": record["reason"],
+            "provenance_kind": provenance_kind(record),
+        }
+        if "organism_id" in record:
+            result["organism_id"] = record["organism_id"]
+        if "site_id" in record:
+            result["site_id"] = record["site_id"]
+        return result
+
+    def compact_withdrawal(design: Mapping[str, Any] | None) -> dict[str, Any] | None:
+        if design is None:
+            return None
+        persistent = design["persistent_support_durability"]
+        removal = design["implant_removal_event"]
+        return {
+            "withdrawal_event_id": design["withdrawal_event_id"],
+            "actual_final_administration_time": design["actual_final_administration_time"],
+            "administration_withdrawal_time": design["administration_withdrawal_time"],
+            "administration_cessation_status": design["administration_cessation_status"],
+            "temporary_support_used": design["temporary_support_used"],
+            "temporary_support_removal_time": design["temporary_support_removal_time"],
+            "persistent_implant": design["persistent_implant"],
+            "temporary_supports": [
+                {
+                    "support_id": item["support_id"], "support_kind": item["support_kind"],
+                    "implant_id": item["implant_id"],
+                    "removal_or_completion_time": item["removal_or_completion_time"],
+                    "persistent": item["persistent"], "provenance_kind": provenance_kind(item),
+                }
+                for item in design["temporary_supports"]
+            ],
+            "persistent_support_durability": None if persistent is None else {
+                "persistent_phase_id": persistent["persistent_phase_id"],
+                "origin_time": persistent["origin_time"],
+                "post_withdrawal_times": persistent["post_withdrawal_times"],
+                "post_withdrawal_elapsed_times": persistent["post_withdrawal_elapsed_times"],
+                "final_horizon": persistent["final_horizon"],
+                "persistent_support_ids": persistent["persistent_support_ids"],
+                "control_scope_ids": persistent["control_scope_ids"],
+                "provenance_kind": provenance_kind(persistent),
+            },
+            "implant_removal_event": None if removal is None else {
+                "event_id": removal["event_id"], "implant_id": removal["implant_id"],
+                "removal_time": removal["removal_time"], "provenance_kind": provenance_kind(removal),
+            },
+            "post_withdrawal_times": design["post_withdrawal_times"],
+            "post_withdrawal_elapsed_times": design["post_withdrawal_elapsed_times"],
+            "final_horizon": design["final_horizon"],
+            "control_scope_ids": design["control_scope_ids"],
+            "provenance_kind": provenance_kind(design),
+        }
+
+    def compact_reinjury(design: Mapping[str, Any] | None) -> dict[str, Any] | None:
+        if design is None:
+            return None
+        return {
+            "challenge_id": design["challenge_id"], "challenge_time": design["challenge_time"],
+            "post_reinjury_times": design["post_reinjury_times"],
+            "control_scope_ids": design["control_scope_ids"],
+            "provenance_kind": provenance_kind(design),
+        }
+
+    def compact_analysis(row: Mapping[str, Any] | None) -> dict[str, Any] | None:
+        if row is None:
+            return None
+        return {
+            "requirement_id": row["requirement_id"], "role": row["role"], "arm_id": row["arm_id"],
+            "stratum_id": row["stratum_id"], "cohort_kind": row["cohort_kind"], "time": row["time"],
+            "allocation_n": row["allocation_n"], "analysis_n": row["analysis_n"],
+            "analysis_independent_component_n": row["analysis_independent_component_n"],
+            "explicitly_excluded_organism_ids": row["explicitly_excluded_organism_ids"],
+            "missing_or_unknown_organism_ids": row["missing_or_unknown_organism_ids"],
+            "support_incompatible_organism_ids": row["support_incompatible_organism_ids"],
+            "analysis_status": row["analysis_status"], "null_semantics": row["null_semantics"],
+        }
+
+    def compact_occurrence_binding(
+        organism: Mapping[str, Any],
+        site: Mapping[str, Any] | None,
+        requirement: Mapping[str, Any],
+        observation: Mapping[str, Any] | None,
+        record: Mapping[str, Any] | None,
+        assessment: Mapping[str, Any] | None,
+        component: Mapping[str, Any] | None,
+        injury_component: Mapping[str, Any] | None,
+        organism_disposition: Mapping[str, Any] | None,
+        wound_disposition: Mapping[str, Any] | None,
+        assay: Mapping[str, Any] | None,
+        qc_assessments: Sequence[Mapping[str, Any]],
+        requirement_time: Mapping[str, Any] | None,
+        analysis_row: Mapping[str, Any] | None,
+    ) -> dict[str, Any]:
+        subject = observation if observation is not None else record
+        assert subject is not None and assessment is not None
+        return {
+            "population_and_design": {
+                "model_class": report["model_class"], "design_class": report["design_class"],
+                "species_id": report["species_id"], "taxonomic_class": report["taxonomic_class"],
+                "target_tissue": target_scope["target_tissue"], "target_region": target_scope["target_region"],
+            },
+            "arm": compact_arm(arms[organism["arm_id"]]),
+            "stratum": compact_stratum(strata[organism["stratum_id"]]),
+            "organism": compact_organism(organism),
+            "wound_site": None if site is None else compact_site(site),
+            "intervention": clone(intervention),
+            "requirement": compact_requirement(requirement),
+            "assay": None if assay is None else compact_assay(assay),
+            "qc_assessments": [
+                {
+                    "qc_id": item["qc_id"], "assay_id": item["assay_id"], "component": item["component"],
+                    "declared_status": item["declared_status"], "record_kind": item["record_kind"],
+                    "direct_empirical": item["direct_empirical"], "direct_measurement": item["direct_measurement"],
+                }
+                for item in qc_assessments
+            ],
+            "requirement_time_accounting": clone(requirement_time),
+            "analysis_denominator": compact_analysis(analysis_row),
+            "assignment_component": compact_assignment_component(component),
+            "injury_component": compact_assignment_component(injury_component),
+            "organism_disposition": compact_disposition(organism_disposition),
+            "wound_disposition": compact_disposition(wound_disposition),
+            "withdrawal_design": compact_withdrawal(withdrawal_design),
+            "reinjury_design": compact_reinjury(reinjury_design),
+            "provenance_kind": provenance_kind(subject),
+            "observation_or_adverse_record": clone(subject),
+            "observation_or_adverse_assessment": clone(assessment),
+        }
+
+    def phase_and_time_identifiers(
+        registry: str, index: int, record: Mapping[str, Any], requirement: Mapping[str, Any],
+    ) -> list[tuple[str, Any, str | None]]:
+        result: list[tuple[str, Any, str | None]] = []
+        if "phase" in record:
+            result.append(("phase_ids", record["phase"], f"/{registry}/{index}/phase"))
+        else:
+            phase = record.get("record_timing")
+            for entry in requirement["schedule"]:
+                if entry["time"] == record["scheduled_time"]:
+                    phase = entry["phase"]
+                    break
+            if phase is not None:
+                result.append(("phase_ids", phase, f"/{registry}/{index}/record_timing"))
+        result.append((
+            "timepoint_ids", _canonical_regenerative_number(record["scheduled_time"]),
+            f"/{registry}/{index}/scheduled_time",
+        ))
+        result.append((
+            "durability_status_ids", record["durability_status"],
+            f"/{registry}/{index}/durability_status",
+        ))
+        result.append((
+            "provenance_kind_ids", record["provenance"]["record_kind"],
+            f"/{registry}/{index}/provenance/record_kind",
+        ))
+        return result
+
+    def domain_inventory_add(
+        identifiers: dict[str, set[str]],
+        backfill_pointers: dict[str, dict[str, str]],
+        kind: str,
+        identifier: Any,
+        pointer: str | None,
+    ) -> None:
+        if identifier is None or pointer is None:
+            return
+        identifiers[kind].add(identifier)
+        backfill_pointers[kind].setdefault(identifier, pointer)
+
+    def provenance_status(record_kind: str, *, measured: bool) -> str:
+        if not measured:
+            return "insufficient"
+        if record_kind == "synthetic":
+            return "synthetic_declared"
+        if record_kind in ("derived", "model", "qc_only"):
+            return "inferred_only"
+        return "measured_declared" if record_kind == "measured" else "insufficient"
+
+    def coverage_fields(native_status: str, eligible: bool, codes: Sequence[str]) -> dict[str, Any]:
+        if eligible and native_status in _NATIVE_MEASURED_IDENTIFIER_STATUSES:
+            coverage_status = "measured_complete"
+        elif native_status == "synthetic_declared":
+            coverage_status = "synthetic"
+        elif native_status == "inferred_only":
+            coverage_status = "inferred"
+        elif native_status == "not_assessed":
+            coverage_status = "not_assessed"
+        else:
+            coverage_status = "insufficient"
+        return _coverage_eligibility_fields(native_status, eligible, codes, coverage_status)
+
+    def json_stats(value: Any) -> tuple[int, int, int]:
+        nodes = 0
+        max_depth = 0
+        string_bytes = 0
+        pending = [(value, 1)]
+        while pending:
+            current, depth = pending.pop()
+            nodes += 1
+            max_depth = max(max_depth, depth)
+            if isinstance(current, str):
+                string_bytes += len(current.encode("utf-8"))
+            elif isinstance(current, Mapping):
+                for key, child in current.items():
+                    if isinstance(key, str):
+                        string_bytes += len(key.encode("utf-8"))
+                    pending.append((child, depth + 1))
+            elif isinstance(current, Sequence) and not isinstance(current, (str, bytes, bytearray)):
+                pending.extend((child, depth + 1) for child in current)
+        return nodes, max_depth, string_bytes
+
+    batch_reference_count = sum(
+        len(record[field])
+        for record in (*report["observations"], *report["adverse_records"])
+        for field in ("assay_batch_ids", "imaging_batch_ids", "pathology_batch_ids", "mechanics_batch_ids")
+    )
+    schedule_entry_count = sum(len(requirement["schedule"]) for requirement in report["requirements"])
+    support_count = 0 if withdrawal_design is None else len(withdrawal_design["temporary_supports"])
+    support_episode_count = support_count + (0 if withdrawal_design is None else 1) + (
+        0 if withdrawal_design is None or withdrawal_design["persistent_support_durability"] is None else 1
+    ) + (0 if withdrawal_design is None or withdrawal_design["implant_removal_event"] is None else 1) + (
+        0 if reinjury_design is None else 1
+    )
+    mirror_count = 0
+    for requirement in report["requirements"]:
+        mirror_count += requirement["mirrors_requirement_id"] is not None
+    for assay in report["assays"]:
+        mirror_count += assay["mirrors_assay_id"] is not None
+    for qc in report["qc_records"]:
+        mirror_count += qc["mirrors_qc_id"] is not None
+    for observation in report["observations"]:
+        mirror_count += observation["mirrors_observation_id"] is not None
+    for adverse in report["adverse_records"]:
+        mirror_count += adverse["mirrors_adverse_id"] is not None
+    comparison_count = sum(
+        len(report["domain_summaries"][domain]["requirement_time_accounting"])
+        for domain in REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS.values()
+    )
+    analysis_denominator_count = sum(
+        len(report["domain_summaries"][domain]["analysis_denominators"])
+        for domain in REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS.values()
+    )
+    json_nodes, json_nesting, json_string_bytes = json_stats(report)
+
+    domain_preflight_plans: dict[str, Any] = {} if _cached_plan is None else _cached_plan["domains"]
+    adapter_resource_usage = None if _cached_plan is None else _cached_plan["resource_usage"]
+    planned_status_records = 0
+    planned_occurrence_total = 0
+    inventory_by_domain: dict[str, dict[str, set[str]]] = {}
+    preview_domains: list[dict[str, Any]] = []
+    domains = []
+
+    for ledger_key, domain in REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS.items():
+        entry = report["evidence_ledger"][ledger_key]
+        gate = report["evidence_gates"][domain]
+        summary = report["domain_summaries"][domain]
+        domain_requirements = [item for item in report["requirements"] if item["domain"] == domain]
+        domain_assays = [item for item in report["assays"] if item["domain"] == domain]
+        domain_observations = [item for item in report["observations"] if item["domain"] == domain]
+        domain_adverse_records = [item for item in report["adverse_records"] if item["domain"] == domain]
+        domain_qc_records = [item for item in report["qc_records"] if assays[item["assay_id"]]["domain"] == domain]
+        domain_qc_assessments = [item for item in report["qc_assessments"] if assays[item["assay_id"]]["domain"] == domain]
+        selected_organism_ids = sorted({
+            organism_id
+            for row in summary["cohort_accounting"]
+            for organism_id in row["organism_ids"]
+        })
+        selected_scopes = sorted({(row["arm_id"], row["stratum_id"]) for row in summary["cohort_accounting"]})
+        identifiers: dict[str, set[str]] = {
+            "region_ids": set(), "locus_ids": set(), "axis_ids": set(),
+            **{kind: set() for kind in REGENERATIVE_SELECTOR_KINDS},
+        }
+        backfill_pointers: dict[str, dict[str, str]] = {kind: {} for kind in REGENERATIVE_SELECTOR_KINDS}
+
+        def inventory_add(kind: str, identifier: Any, pointer: str | None) -> None:
+            domain_inventory_add(identifiers, backfill_pointers, kind, identifier, pointer)
+
+        for kind, identifier, pointer in source_identifiers:
+            inventory_add(kind, identifier, pointer)
+        for requirement in domain_requirements:
+            for kind, identifier, pointer in requirement_identifiers(requirement):
+                inventory_add(kind, identifier, pointer)
+            requirement_index = requirement_indexes[requirement["requirement_id"]]
+            inventory_add("stratum_ids", requirement["stratum_id"], f"/requirements/{requirement_index}/stratum_id")
+            inventory_add("arm_ids", requirement["arm_id"], f"/requirements/{requirement_index}/arm_id")
+            for schedule_index, schedule_entry in enumerate(requirement["schedule"]):
+                inventory_add("phase_ids", schedule_entry["phase"], f"/requirements/{requirement_index}/schedule/{schedule_index}/phase")
+                inventory_add(
+                    "timepoint_ids", _canonical_regenerative_number(schedule_entry["time"]),
+                    f"/requirements/{requirement_index}/schedule/{schedule_index}/time",
+                )
+        for assay in domain_assays:
+            for kind, identifier, pointer in assay_identifiers(assay):
+                inventory_add(kind, identifier, pointer)
+        for qc in domain_qc_records:
+            inventory_add("qc_ids", qc["qc_id"], qc_pointers[qc["qc_id"]])
+            if qc["mirrors_qc_id"] is not None:
+                inventory_add("mirrors_qc_ids", qc["mirrors_qc_id"], f"/qc_records/{qc_indexes[qc['qc_id']]}/mirrors_qc_id")
+        for organism_id in selected_organism_ids:
+            organism = organisms[organism_id]
+            for kind, identifier, pointer in organism_identifiers(
+                organism_id, organism["cohort_kind"], f"/organisms/{organism_indexes[organism_id]}/cohort_kind",
+            ):
+                inventory_add(kind, identifier, pointer)
+            inventory_add(
+                "organism_disposition_ids", organism_id,
+                f"/organism_dispositions/{organism_disposition_indexes[organism_id]}/organism_id",
+            )
+            if organism_id in organism_dispositions:
+                disposition = organism_dispositions[organism_id]
+                inventory_add(
+                    "disposition_category_ids", disposition["category"],
+                    f"/organism_dispositions/{organism_disposition_indexes[organism_id]}/category",
+                )
+            for site_id in organism_sites.get(organism_id, ()):
+                for kind, identifier, pointer in site_identifiers(site_id):
+                    inventory_add(kind, identifier, pointer)
+                if site_id in wound_dispositions:
+                    disposition = wound_dispositions[site_id]
+                    inventory_add(
+                        "wound_disposition_ids", site_id,
+                        f"/wound_dispositions/{wound_disposition_indexes[site_id]}/site_id",
+                    )
+                    inventory_add(
+                        "disposition_category_ids", disposition["category"],
+                        f"/wound_dispositions/{wound_disposition_indexes[site_id]}/category",
+                    )
+        for arm_id, stratum_id in selected_scopes:
+            for kind, identifier, pointer in arm_identifiers(arm_id):
+                inventory_add(kind, identifier, pointer)
+            for kind, identifier, pointer in stratum_identifiers(stratum_id):
+                inventory_add(kind, identifier, pointer)
+        for observation in domain_observations:
+            index = observation_indexes[observation["observation_id"]]
+            requirement = requirements[observation["requirement_id"]]
+            assay = assays[observation["assay_id"]]
+            for kind, identifier, pointer in requirement_identifiers(requirement):
+                inventory_add(kind, identifier, pointer)
+            for kind, identifier, pointer in assay_identifiers(assay):
+                inventory_add(kind, identifier, pointer)
+            for kind, identifier, pointer in qc_identifiers(assay["assay_id"]):
+                inventory_add(kind, identifier, pointer)
+            for kind, identifier, pointer in batch_identifiers("observations", index, observation):
+                inventory_add(kind, identifier, pointer)
+            inventory_add("observation_ids", observation["observation_id"], observation_pointers[observation["observation_id"]])
+            if observation["mirrors_observation_id"] is not None:
+                inventory_add("mirrors_observation_ids", observation["mirrors_observation_id"], f"/observations/{index}/mirrors_observation_id")
+            for kind, identifier, pointer in phase_and_time_identifiers("observations", index, observation, requirement):
+                inventory_add(kind, identifier, pointer)
+            inventory_add("technical_artifact_kind_ids", observation["technical_artifact_kind"], f"/observations/{index}/technical_artifact_kind")
+            for flag_name in sorted(observation["flags"]):
+                if observation["flags"][flag_name]:
+                    inventory_add("flag_ids", flag_name, f"/observations/{index}/flags/{flag_name}")
+        for record in domain_adverse_records:
+            index = adverse_indexes[record["adverse_id"]]
+            requirement = requirements[record["requirement_id"]]
+            assay = assays[record["assay_id"]]
+            for kind, identifier, pointer in requirement_identifiers(requirement):
+                inventory_add(kind, identifier, pointer)
+            for kind, identifier, pointer in assay_identifiers(assay):
+                inventory_add(kind, identifier, pointer)
+            for kind, identifier, pointer in qc_identifiers(assay["assay_id"]):
+                inventory_add(kind, identifier, pointer)
+            for kind, identifier, pointer in batch_identifiers("adverse_records", index, record):
+                inventory_add(kind, identifier, pointer)
+            inventory_add("adverse_ids", record["adverse_id"], adverse_pointers[record["adverse_id"]])
+            if record["mirrors_adverse_id"] is not None:
+                inventory_add("mirrors_adverse_ids", record["mirrors_adverse_id"], f"/adverse_records/{index}/mirrors_adverse_id")
+            for kind, identifier, pointer in phase_and_time_identifiers("adverse_records", index, record, requirement):
+                inventory_add(kind, identifier, pointer)
+            for outcome_index, outcome in enumerate(record["outcomes"]):
+                inventory_add("adverse_outcome_ids", outcome["outcome"], f"/adverse_records/{index}/outcomes/{outcome_index}/outcome")
+        summary_pointer = _pointer_token(domain)
+        for row_index, row in enumerate(summary["requirement_time_accounting"]):
+            if "analysis_inclusion_status" in row:
+                inventory_add(
+                    "analysis_inclusion_status_ids", row["analysis_inclusion_status"],
+                    f"/domain_summaries/{summary_pointer}/requirement_time_accounting/{row_index}/analysis_inclusion_status",
+                )
+        for row_index, row in enumerate(summary["analysis_denominators"]):
+            inventory_add(
+                "analysis_status_ids", row["analysis_status"],
+                f"/domain_summaries/{summary_pointer}/analysis_denominators/{row_index}/analysis_status",
+            )
+        if domain == EMPIRICAL_REGENERATIVE_D7:
+            if withdrawal_design is not None:
+                inventory_add("withdrawal_event_ids", withdrawal_design["withdrawal_event_id"], "/withdrawal_design/withdrawal_event_id")
+                for support_index, support in enumerate(withdrawal_design["temporary_supports"]):
+                    inventory_add("support_ids", support["support_id"], f"/withdrawal_design/temporary_supports/{support_index}/support_id")
+                persistent = withdrawal_design["persistent_support_durability"]
+                if persistent is not None:
+                    inventory_add("persistent_phase_ids", persistent["persistent_phase_id"], "/withdrawal_design/persistent_support_durability/persistent_phase_id")
+                removal = withdrawal_design["implant_removal_event"]
+                if removal is not None:
+                    inventory_add("implant_removal_event_ids", removal["event_id"], "/withdrawal_design/implant_removal_event/event_id")
+            if reinjury_design is not None:
+                inventory_add("reinjury_challenge_ids", reinjury_design["challenge_id"], "/reinjury_design/challenge_id")
+        inventory_by_domain[domain] = identifiers
+
+        for kind, identifiers_map, prefix, id_field in (
+            ("mirrors_requirement_ids", requirement_indexes, "requirements", "requirement_id"),
+            ("mirrors_assay_ids", assay_indexes, "assays", "assay_id"),
+            ("mirrors_qc_ids", qc_indexes, "qc_records", "qc_id"),
+            ("mirrors_observation_ids", observation_indexes, "observations", "observation_id"),
+            ("mirrors_adverse_ids", adverse_indexes, "adverse_records", "adverse_id"),
+            ("arm_ids", arm_indexes, "arms", "arm_id"),
+            ("stratum_ids", stratum_indexes, "strata", "stratum_id"),
+        ):
+            for identifier in list(backfill_pointers[kind]):
+                target_index = identifiers_map.get(identifier)
+                if target_index is not None:
+                    backfill_pointers[kind][identifier] = f"/{prefix}/{target_index}/{id_field}"
+        for identifier in list(backfill_pointers["parent_allocation_ids"]):
+            target_index = organism_indexes.get(identifier)
+            if target_index is not None:
+                backfill_pointers["parent_allocation_ids"][identifier] = f"/organisms/{target_index}/organism_id"
+        if withdrawal_design is not None:
+            withdrawal_pointer = "/withdrawal_design/withdrawal_event_id"
+            for identifier in list(backfill_pointers["withdrawal_event_ids"]):
+                backfill_pointers["withdrawal_event_ids"][identifier] = withdrawal_pointer
+            if withdrawal_design["persistent_support_durability"] is not None:
+                persistent_pointer = "/withdrawal_design/persistent_support_durability/persistent_phase_id"
+                for identifier in list(backfill_pointers["persistent_phase_ids"]):
+                    backfill_pointers["persistent_phase_ids"][identifier] = persistent_pointer
+            if withdrawal_design["implant_removal_event"] is not None:
+                removal_pointer = "/withdrawal_design/implant_removal_event/event_id"
+                for identifier in list(backfill_pointers["implant_removal_event_ids"]):
+                    backfill_pointers["implant_removal_event_ids"][identifier] = removal_pointer
+        if reinjury_design is not None:
+            for identifier in list(backfill_pointers["reinjury_challenge_ids"]):
+                backfill_pointers["reinjury_challenge_ids"][identifier] = "/reinjury_design/challenge_id"
+
+        requirement_time_rows = summary["requirement_time_accounting"]
+        requirement_time_lookup: dict[tuple[str, str, str, Any], tuple[int, Mapping[str, Any]]] = {}
+        for row_index, row in enumerate(requirement_time_rows):
+            requirement_time_lookup[(
+                row["requirement_id"], row["organism_id"], row["site_id"], row["time"],
+            )] = (row_index, row)
+        analysis_lookup: dict[tuple[str, str, str, Any], tuple[int, Mapping[str, Any]]] = {}
+        for row_index, row in enumerate(summary["analysis_denominators"]):
+            analysis_lookup[(
+                row["requirement_id"], row["arm_id"], row["stratum_id"], row["time"],
+            )] = (row_index, row)
+
+        domain_occurrence_plans: list[dict[str, Any]] = []
+        planned_backfill_statuses = 0
+        covered: set[tuple[str, str]] = set()
+        id_statuses: list[dict[str, Any]] = []
+        selector_occurrence_count = 0
+
+        def emit_occurrence(
+            occurrence_id: str,
+            origin: str,
+            native_status: str,
+            record_kind: str,
+            eligible: bool,
+            codes: Sequence[str],
+            context: Any,
+            occurrence_identifiers: Sequence[tuple[str, Any, str | None]],
+            lower_bound: int = 0,
+        ) -> None:
+            nonlocal selector_occurrence_count
+            unique_identifiers = sorted(
+                {
+                    (kind, identifier, pointer)
+                    for kind, identifier, pointer in occurrence_identifiers
+                    if identifier is not None and pointer is not None
+                }
+            )
+            for kind, identifier, pointer in unique_identifiers:
+                inventory_add(kind, identifier, pointer)
+                covered.add((kind[:-1], identifier))
+            if _preflight_only:
+                domain_occurrence_plans.append({
+                    "occurrence_id": occurrence_id,
+                    "identifiers": unique_identifiers,
+                })
+            else:
+                expected_plan = domain_preflight_plans[domain]["occurrences"][selector_occurrence_count]
+                if (
+                    expected_plan["occurrence_id"] != occurrence_id
+                    or expected_plan["identifiers"] != unique_identifiers
+                ):
+                    raise RuntimeError(f"regenerative-repair occurrence plan drift for {occurrence_id}")
+            selector_occurrence_count += 1
+            context_value = context()
+            identifier_ids: dict[str, list[str]] = {}
+            pointer_overrides: dict[str, dict[str, str]] = {}
+            for kind, identifier, pointer in unique_identifiers:
+                identifier_ids.setdefault(kind, [])
+                if identifier not in identifier_ids[kind]:
+                    identifier_ids[kind].append(identifier)
+                canonical_pointer = backfill_pointers[kind].get(identifier)
+                if canonical_pointer is not None and pointer != canonical_pointer:
+                    pointer_overrides.setdefault(kind, {}).setdefault(identifier, pointer)
+            occurrence_record = {
+                "id_kind": "occurrence",
+                "id": occurrence_id,
+                "json_pointer": context_value["native_occurrence_pointer"],
+                "native_occurrence_id": occurrence_id,
+                "occurrence_origin": origin,
+                "status": native_status,
+                "record_kind": record_kind,
+                "native_empirical_status": native_status,
+                "native_blocking_codes": clone(context_value.get("native_blocking_codes", [])),
+                "native_blocking_reasons": clone(context_value.get("native_blocking_reasons", [])),
+                "native_status_reason": context_value.get("native_status_reason"),
+                "native_identifier_ids": {
+                    kind: sorted(identifier_ids[kind])
+                    for kind in sorted(identifier_ids)
+                },
+                "native_occurrence_context": context_value,
+                **coverage_fields(native_status, eligible, codes),
+            }
+            if pointer_overrides:
+                occurrence_record["native_identifier_pointer_overrides"] = {
+                    kind: dict(sorted(pointer_overrides[kind].items()))
+                    for kind in sorted(pointer_overrides)
+                }
+            occurrence_record["native_identifier_status_count"] = len(unique_identifiers)
+            id_statuses.append(occurrence_record)
+
+        for observation in domain_observations:
+            observation_id = observation["observation_id"]
+            index = observation_indexes[observation_id]
+            assessment_index, assessment = observation_assessments[observation_id]
+            requirement = requirements[observation["requirement_id"]]
+            assay = assays[observation["assay_id"]]
+            organism = organisms[observation["organism_id"]]
+            site = sites[observation["site_id"]]
+            stratum = strata[organism["stratum_id"]]
+            arm = arms[organism["arm_id"]]
+            component = components.get(organism["assignment_component_id"])
+            injury_component = components.get(organism["injury_component_id"]) if organism["injury_component_id"] is not None else None
+            organism_disposition = organism_dispositions.get(organism["organism_id"])
+            wound_disposition = wound_dispositions.get(observation["site_id"])
+            key = (
+                observation["requirement_id"], observation["organism_id"],
+                observation["site_id"], observation["scheduled_time"],
+            )
+            row_entry = requirement_time_lookup.get(key)
+            requirement_time = row_entry[1] if row_entry is not None and observation_id in row_entry[1]["record_ids"] else None
+            analysis_entry = analysis_lookup.get((
+                observation["requirement_id"], organism["arm_id"], organism["stratum_id"], observation["scheduled_time"],
+            ))
+            analysis_row = analysis_entry[1] if analysis_entry is not None else None
+            included = (
+                requirement_time is not None
+                and requirement_time["measured"] is True
+                and requirement_time["record_complete"] is True
+                and requirement_time["analysis_inclusion_status"] == "included"
+            )
+            eligible = assessment["empirical_status"] == "measured_eligible" and included
+            detection = observation["detection_status"]
+            if observation["status"] != "measured":
+                native_status = observation["status"]
+            elif assessment["record_kind"] == "synthetic":
+                native_status = "synthetic_declared"
+            elif assessment["record_kind"] in ("derived", "model", "qc_only"):
+                native_status = "inferred_only"
+            elif not eligible:
+                native_status = "insufficient"
+            elif detection in ("below_lod", "below_loq"):
+                native_status = "measured_bound_declared"
+            elif detection == "observed_zero":
+                native_status = "measured_observed_zero_declared"
+            elif detection == "negative":
+                native_status = "measured_negative_declared"
+            else:
+                native_status = provenance_status(assessment["record_kind"], measured=True)
+            if requirement_time is None:
+                codes = ["regenerative_occurrence_not_selected"]
+                if assessment["empirical_status"] != "measured_eligible":
+                    codes.append("regenerative_occurrence_not_measured")
+            elif observation["status"] == "not_assessed":
+                codes = ["regenerative_occurrence_not_assessed"]
+            elif not eligible:
+                codes = ["regenerative_occurrence_not_measured"]
+            else:
+                codes = []
+            occurrence_identifiers: list[tuple[str, Any, str | None]] = [
+                *organism_identifiers(
+                    organism["organism_id"], requirement["cohort_kind"],
+                    f"/requirements/{requirement_indexes[requirement['requirement_id']]}/cohort_kind",
+                ),
+                *site_identifiers(site["site_id"]),
+                *requirement_identifiers(requirement),
+                *assay_identifiers(assay),
+                *qc_identifiers(assay["assay_id"]),
+            ]
+            occurrence_identifiers.extend([
+                ("observation_ids", observation_id, f"/observations/{index}/observation_id"),
+                ("technical_artifact_kind_ids", observation["technical_artifact_kind"], f"/observations/{index}/technical_artifact_kind"),
+            ])
+            occurrence_identifiers.extend(batch_identifiers("observations", index, observation))
+            occurrence_identifiers.extend(phase_and_time_identifiers("observations", index, observation, requirement))
+            occurrence_identifiers.extend(disposition_identifiers(organism_disposition, wound_disposition))
+            occurrence_identifiers.extend(lifecycle_identifiers("observations", index, observation, requirement))
+            if observation["mirrors_observation_id"] is not None:
+                occurrence_identifiers.append((
+                    "mirrors_observation_ids", observation["mirrors_observation_id"],
+                    mirror_pointer(
+                        "mirrors_observation_ids", observation["mirrors_observation_id"],
+                        f"/observations/{index}/mirrors_observation_id",
+                    ),
+                ))
+            for flag_name in sorted(observation["flags"]):
+                if observation["flags"][flag_name]:
+                    occurrence_identifiers.append(("flag_ids", flag_name, f"/observations/{index}/flags/{flag_name}"))
+            if requirement_time is not None and "analysis_inclusion_status" in requirement_time:
+                occurrence_identifiers.append((
+                    "analysis_inclusion_status_ids", requirement_time["analysis_inclusion_status"],
+                    f"/domain_summaries/{summary_pointer}/requirement_time_accounting/{row_entry[0]}/analysis_inclusion_status",
+                ))
+            if analysis_row is not None:
+                occurrence_identifiers.append((
+                    "analysis_status_ids", analysis_row["analysis_status"],
+                    f"/domain_summaries/{summary_pointer}/analysis_denominators/{analysis_entry[0]}/analysis_status",
+                ))
+            def context():
+                binding = compact_occurrence_binding(
+                    organism, site, requirement, observation, None, assessment, component, injury_component,
+                    organism_disposition, wound_disposition, assay,
+                    qc_assessments_by_assay.get(assay["assay_id"], []), requirement_time, analysis_row,
+                )
+                record_value = binding.pop("observation_or_adverse_record")
+                assessment_value = binding.pop("observation_or_adverse_assessment")
+                return {
+                "native_occurrence_pointer": f"/observation_assessments/{assessment_index}",
+                "native_observation": record_value,
+                "native_observation_assessment": assessment_value,
+                "native_organism": binding.pop("organism"),
+                "native_stratum": binding.pop("stratum"),
+                "native_arm": binding.pop("arm"),
+                "native_wound_site": binding.pop("wound_site"),
+                "native_requirement": binding.pop("requirement"),
+                "native_assay": binding.pop("assay"),
+                "native_qc_assessments": binding.pop("qc_assessments"),
+                "native_requirement_time_accounting": binding.pop("requirement_time_accounting"),
+                "native_analysis_denominator": binding.pop("analysis_denominator"),
+                "native_assignment_component": binding.pop("assignment_component"),
+                "native_injury_component": binding.pop("injury_component"),
+                "native_organism_disposition": binding.pop("organism_disposition"),
+                "native_wound_disposition": binding.pop("wound_disposition"),
+                "native_intervention": binding.pop("intervention"),
+                "native_withdrawal_design": binding.pop("withdrawal_design"),
+                "native_reinjury_design": binding.pop("reinjury_design"),
+                "native_occurrence_binding": binding,
+                "scope": {
+                    "model_class": report["model_class"], "design_class": report["design_class"],
+                    "species_id": report["species_id"], "taxonomic_class": report["taxonomic_class"],
+                    "target_tissue": target_scope["target_tissue"], "target_region": target_scope["target_region"],
+                    "arm_id": organism["arm_id"], "stratum_id": organism["stratum_id"],
+                    "organism_id": organism["organism_id"], "site_id": site["site_id"],
+                    "cohort_kind": requirement["cohort_kind"], "phase": observation["phase"],
+                    "scheduled_time": observation["scheduled_time"], "actual_time": observation["actual_time"],
+                    "native_unit": observation["native_unit"], "time_unit": report["time_unit"],
+                    "maximum_primary_followup": report["maximum_primary_followup"],
+                },
+                "native_blocking_codes": clone(assessment["blocking_codes"]),
+                "native_blocking_reasons": clone(assessment["blocking_reasons"]),
+                "native_status_reason": observation["status_reason"],
+                }
+            lower_bound = (
+                csize(observation) + csize(assessment) + csize(organism) + csize(stratum) + csize(arm)
+                + csize(site) + csize(requirement) + csize(assay)
+                + sum(csize(item) for item in qc_assessments_by_assay.get(assay["assay_id"], ()))
+                + csize(intervention) + (0 if withdrawal_design is None else csize(withdrawal_design))
+                + (0 if requirement_time is None else csize(requirement_time))
+                + (0 if analysis_row is None else csize(analysis_row))
+            )
+            emit_occurrence(
+                f"observation:{observation_id}", "native_observation_assessment", native_status,
+                assessment["record_kind"], eligible, codes, context, occurrence_identifiers, lower_bound,
+            )
+
+        for record in domain_adverse_records:
+            adverse_id = record["adverse_id"]
+            index = adverse_indexes[adverse_id]
+            assessment_index, assessment = adverse_assessments[adverse_id]
+            requirement = requirements[record["requirement_id"]]
+            assay = assays[record["assay_id"]]
+            organism = organisms[record["organism_id"]]
+            site = sites[record["site_id"]]
+            stratum = strata[organism["stratum_id"]]
+            arm = arms[organism["arm_id"]]
+            component = components.get(organism["assignment_component_id"])
+            injury_component = components.get(organism["injury_component_id"]) if organism["injury_component_id"] is not None else None
+            organism_disposition = organism_dispositions.get(organism["organism_id"])
+            wound_disposition = wound_dispositions.get(record["site_id"])
+            key = (
+                record["requirement_id"], record["organism_id"],
+                record["site_id"], record["scheduled_time"],
+            )
+            row_entry = requirement_time_lookup.get(key)
+            requirement_time = row_entry[1] if row_entry is not None and adverse_id in row_entry[1]["record_ids"] else None
+            analysis_entry = analysis_lookup.get((
+                record["requirement_id"], organism["arm_id"], organism["stratum_id"], record["scheduled_time"],
+            ))
+            analysis_row = analysis_entry[1] if analysis_entry is not None else None
+            included = (
+                requirement_time is not None
+                and requirement_time["measured"] is True
+                and requirement_time["record_complete"] is True
+                and (
+                    requirement_time.get("analysis_inclusion_status") == "included"
+                    or requirement_time.get("record_timing") == "unscheduled_event"
+                )
+            )
+            eligible = assessment["empirical_status"] == "measured_eligible" and included
+            if record["status"] != "measured":
+                native_status = record["status"]
+            elif assessment["record_kind"] == "synthetic":
+                native_status = "synthetic_declared"
+            elif assessment["record_kind"] in ("derived", "model", "qc_only"):
+                native_status = "inferred_only"
+            elif not eligible:
+                native_status = "insufficient"
+            elif any(outcome["status"] == "measured_present" for outcome in record["outcomes"]):
+                native_status = "measured_adverse_present_declared"
+            else:
+                native_status = provenance_status(assessment["record_kind"], measured=True)
+            if requirement_time is None:
+                codes = ["regenerative_occurrence_not_selected"]
+                if assessment["empirical_status"] != "measured_eligible":
+                    codes.append("regenerative_occurrence_not_measured")
+            elif record["status"] == "not_assessed":
+                codes = ["regenerative_occurrence_not_assessed"]
+            elif not eligible:
+                codes = ["regenerative_occurrence_not_measured"]
+            else:
+                codes = []
+            occurrence_identifiers = [
+                *organism_identifiers(
+                    organism["organism_id"], requirement["cohort_kind"],
+                    f"/requirements/{requirement_indexes[requirement['requirement_id']]}/cohort_kind",
+                ),
+                *site_identifiers(site["site_id"]),
+                *requirement_identifiers(requirement),
+                *assay_identifiers(assay),
+                *qc_identifiers(assay["assay_id"]),
+                ("adverse_ids", adverse_id, f"/adverse_records/{index}/adverse_id"),
+            ]
+            occurrence_identifiers.extend(batch_identifiers("adverse_records", index, record))
+            occurrence_identifiers.extend(phase_and_time_identifiers("adverse_records", index, record, requirement))
+            occurrence_identifiers.extend(disposition_identifiers(organism_disposition, wound_disposition))
+            occurrence_identifiers.extend(lifecycle_identifiers("adverse_records", index, record, requirement))
+            if record["mirrors_adverse_id"] is not None:
+                occurrence_identifiers.append((
+                    "mirrors_adverse_ids", record["mirrors_adverse_id"],
+                    mirror_pointer(
+                        "mirrors_adverse_ids", record["mirrors_adverse_id"],
+                        f"/adverse_records/{index}/mirrors_adverse_id",
+                    ),
+                ))
+            for outcome_index, outcome in enumerate(record["outcomes"]):
+                occurrence_identifiers.append((
+                    "adverse_outcome_ids", outcome["outcome"],
+                    f"/adverse_records/{index}/outcomes/{outcome_index}/outcome",
+                ))
+            if requirement_time is not None and "analysis_inclusion_status" in requirement_time:
+                occurrence_identifiers.append((
+                    "analysis_inclusion_status_ids", requirement_time["analysis_inclusion_status"],
+                    f"/domain_summaries/{summary_pointer}/requirement_time_accounting/{row_entry[0]}/analysis_inclusion_status",
+                ))
+            if analysis_row is not None:
+                occurrence_identifiers.append((
+                    "analysis_status_ids", analysis_row["analysis_status"],
+                    f"/domain_summaries/{summary_pointer}/analysis_denominators/{analysis_entry[0]}/analysis_status",
+                ))
+            def context():
+                binding = compact_occurrence_binding(
+                    organism, site, requirement, None, record, assessment, component, injury_component,
+                    organism_disposition, wound_disposition, assay,
+                    qc_assessments_by_assay.get(assay["assay_id"], []), requirement_time, analysis_row,
+                )
+                record_value = binding.pop("observation_or_adverse_record")
+                assessment_value = binding.pop("observation_or_adverse_assessment")
+                return {
+                "native_occurrence_pointer": f"/adverse_assessments/{assessment_index}",
+                "native_adverse_record": record_value,
+                "native_adverse_assessment": assessment_value,
+                "native_organism": binding.pop("organism"),
+                "native_stratum": binding.pop("stratum"),
+                "native_arm": binding.pop("arm"),
+                "native_wound_site": binding.pop("wound_site"),
+                "native_requirement": binding.pop("requirement"),
+                "native_assay": binding.pop("assay"),
+                "native_qc_assessments": binding.pop("qc_assessments"),
+                "native_requirement_time_accounting": binding.pop("requirement_time_accounting"),
+                "native_analysis_denominator": binding.pop("analysis_denominator"),
+                "native_assignment_component": binding.pop("assignment_component"),
+                "native_injury_component": binding.pop("injury_component"),
+                "native_organism_disposition": binding.pop("organism_disposition"),
+                "native_wound_disposition": binding.pop("wound_disposition"),
+                "native_intervention": binding.pop("intervention"),
+                "native_withdrawal_design": binding.pop("withdrawal_design"),
+                "native_reinjury_design": binding.pop("reinjury_design"),
+                "native_occurrence_binding": binding,
+                "scope": {
+                    "model_class": report["model_class"], "design_class": report["design_class"],
+                    "species_id": report["species_id"], "taxonomic_class": report["taxonomic_class"],
+                    "target_tissue": target_scope["target_tissue"], "target_region": target_scope["target_region"],
+                    "arm_id": organism["arm_id"], "stratum_id": organism["stratum_id"],
+                    "organism_id": organism["organism_id"], "site_id": site["site_id"],
+                    "cohort_kind": requirement["cohort_kind"], "record_timing": record["record_timing"],
+                    "scheduled_time": record["scheduled_time"], "actual_time": record["actual_time"],
+                    "collection_mode": record["collection_mode"], "time_unit": report["time_unit"],
+                    "maximum_primary_followup": report["maximum_primary_followup"],
+                },
+                "native_blocking_codes": clone(assessment["blocking_codes"]),
+                "native_blocking_reasons": clone(assessment["blocking_reasons"]),
+                "native_status_reason": record["status_reason"],
+                }
+            lower_bound = (
+                csize(record) + csize(assessment) + csize(organism) + csize(stratum) + csize(arm)
+                + csize(site) + csize(requirement) + csize(assay)
+                + sum(csize(item) for item in qc_assessments_by_assay.get(assay["assay_id"], ()))
+                + csize(intervention) + (0 if withdrawal_design is None else csize(withdrawal_design))
+                + (0 if requirement_time is None else csize(requirement_time))
+                + (0 if analysis_row is None else csize(analysis_row))
+            )
+            emit_occurrence(
+                f"adverse:{adverse_id}", "native_adverse_assessment", native_status,
+                assessment["record_kind"], eligible, codes, context, occurrence_identifiers, lower_bound,
+            )
+
+        def terminal_mirror_identifiers(
+            organism: Mapping[str, Any], site_id: str | None, horizon: Any,
+        ) -> list[tuple[str, Any, str | None]]:
+            result: list[tuple[str, Any, str | None]] = []
+            linked_assay_ids: set[str] = set()
+            linked_observations: list[tuple[Mapping[str, Any], int]] = []
+            linked_adverse: list[tuple[Mapping[str, Any], int]] = []
+            for observation_item in domain_observations:
+                if observation_item["organism_id"] != organism["organism_id"]:
+                    continue
+                if site_id is None or observation_item["site_id"] != site_id:
+                    continue
+                if horizon is not None and observation_item["scheduled_time"] is not None and observation_item["scheduled_time"] > horizon:
+                    continue
+                linked_observations.append((observation_item, observation_indexes[observation_item["observation_id"]]))
+                linked_assay_ids.add(observation_item["assay_id"])
+            for adverse_item in domain_adverse_records:
+                if adverse_item["organism_id"] != organism["organism_id"]:
+                    continue
+                if site_id is None or adverse_item["site_id"] != site_id:
+                    continue
+                if horizon is not None and adverse_item["scheduled_time"] is not None and adverse_item["scheduled_time"] > horizon:
+                    continue
+                linked_adverse.append((adverse_item, adverse_indexes[adverse_item["adverse_id"]]))
+                linked_assay_ids.add(adverse_item["assay_id"])
+            for requirement_item in domain_requirements:
+                if requirement_item["mirrors_requirement_id"] is None:
+                    continue
+                if requirement_item["arm_id"] != organism["arm_id"]:
+                    continue
+                if requirement_item["stratum_id"] != organism["stratum_id"]:
+                    continue
+                if requirement_item["cohort_kind"] not in (organism["cohort_kind"], "all_allocated"):
+                    continue
+                if horizon is not None and any(
+                    schedule_entry["time"] > horizon for schedule_entry in requirement_item["schedule"]
+                ):
+                    continue
+                index = requirement_indexes[requirement_item["requirement_id"]]
+                result.append((
+                    "mirrors_requirement_ids", requirement_item["mirrors_requirement_id"],
+                    mirror_pointer(
+                        "mirrors_requirement_ids", requirement_item["mirrors_requirement_id"],
+                        f"/requirements/{index}/mirrors_requirement_id",
+                    ),
+                ))
+            linked_assays = [
+                assay_item for assay_item in domain_assays
+                if assay_item["assay_id"] in linked_assay_ids and assay_item["mirrors_assay_id"] is not None
+            ]
+            for assay_item in linked_assays:
+                index = assay_indexes[assay_item["assay_id"]]
+                result.append((
+                    "mirrors_assay_ids", assay_item["mirrors_assay_id"],
+                    mirror_pointer(
+                        "mirrors_assay_ids", assay_item["mirrors_assay_id"],
+                        f"/assays/{index}/mirrors_assay_id",
+                    ),
+                ))
+            for qc_item in domain_qc_records:
+                if qc_item["assay_id"] not in linked_assay_ids or qc_item["mirrors_qc_id"] is None:
+                    continue
+                index = qc_indexes[qc_item["qc_id"]]
+                result.append((
+                    "mirrors_qc_ids", qc_item["mirrors_qc_id"],
+                    mirror_pointer(
+                        "mirrors_qc_ids", qc_item["mirrors_qc_id"],
+                        f"/qc_records/{index}/mirrors_qc_id",
+                    ),
+                ))
+            for observation_item, index in linked_observations:
+                if observation_item["mirrors_observation_id"] is None:
+                    continue
+                result.append((
+                    "mirrors_observation_ids", observation_item["mirrors_observation_id"],
+                    mirror_pointer(
+                        "mirrors_observation_ids", observation_item["mirrors_observation_id"],
+                        f"/observations/{index}/mirrors_observation_id",
+                    ),
+                ))
+            for adverse_item, index in linked_adverse:
+                if adverse_item["mirrors_adverse_id"] is None:
+                    continue
+                result.append((
+                    "mirrors_adverse_ids", adverse_item["mirrors_adverse_id"],
+                    mirror_pointer(
+                        "mirrors_adverse_ids", adverse_item["mirrors_adverse_id"],
+                        f"/adverse_records/{index}/mirrors_adverse_id",
+                    ),
+                ))
+            return result
+
+        gate_passed = gate["gate_passed_for_research_evidence"] is True
+        for organism_id in selected_organism_ids:
+            organism = organisms[organism_id]
+            stratum = strata[organism["stratum_id"]]
+            arm = arms[organism["arm_id"]]
+            component = components.get(organism["assignment_component_id"])
+            injury_component = components.get(organism["injury_component_id"]) if organism["injury_component_id"] is not None else None
+            organism_disposition = organism_dispositions.get(organism_id)
+            site_ids = organism_sites.get(organism_id, []) or [None]
+            for site_id in site_ids:
+                site = None if site_id is None else sites[site_id]
+                wound_disposition = None if site_id is None else wound_dispositions.get(site_id)
+                disposition_records = [
+                    item for item in (organism_disposition, wound_disposition) if item is not None
+                ]
+                if any(item["category"] == "unknown" for item in disposition_records):
+                    native_status = "unknown"
+                    record_kind = "unknown"
+                else:
+                    kinds = {item["provenance"]["record_kind"] for item in disposition_records}
+                    if "synthetic" in kinds:
+                        native_status, record_kind = "synthetic_declared", "synthetic"
+                    elif kinds & {"derived", "model", "qc_only"}:
+                        native_status = "inferred_only"
+                        record_kind = sorted(kinds & {"derived", "model", "qc_only"})[0]
+                    elif kinds == {"measured"} and disposition_records:
+                        native_status, record_kind = "measured_declared", "measured"
+                    else:
+                        record_kind = sorted(kinds)[0] if kinds else "unavailable"
+                        native_status = provenance_status(record_kind, measured=False)
+                measured = bool(disposition_records) and all(
+                    item["category"] != "unknown" and item["provenance"]["record_kind"] == "measured"
+                    for item in disposition_records
+                )
+                eligible = gate_passed and measured
+                codes = [] if eligible else ["regenerative_occurrence_not_measured"]
+                disposition_times = [
+                    item["event_time"] for item in (organism_disposition, wound_disposition)
+                    if item is not None and item["event_time"] is not None
+                ]
+                horizon_candidates = list(disposition_times)
+                if withdrawal_design is not None and withdrawal_design["final_horizon"] is not None:
+                    horizon_candidates.append(withdrawal_design["final_horizon"])
+                if reinjury_design is not None and reinjury_design.get("final_horizon") is not None:
+                    horizon_candidates.append(reinjury_design["final_horizon"])
+                horizon = max(horizon_candidates) if horizon_candidates else report["maximum_primary_followup"]
+                occurrence_identifiers = [
+                    *organism_identifiers(
+                        organism_id, organism["cohort_kind"],
+                        f"/organisms/{organism_indexes[organism_id]}/cohort_kind",
+                    ),
+                ]
+                if site is not None:
+                    occurrence_identifiers.extend(site_identifiers(site["site_id"]))
+                occurrence_identifiers.extend(disposition_identifiers(organism_disposition, wound_disposition))
+                occurrence_identifiers.extend(terminal_lifecycle_identifiers())
+                occurrence_identifiers.extend(terminal_mirror_identifiers(organism, site_id, horizon))
+                if organism_disposition is not None:
+                    occurrence_identifiers.append((
+                        "provenance_kind_ids", organism_disposition["provenance"]["record_kind"],
+                        f"/organism_dispositions/{organism_disposition_indexes[organism_id]}/provenance/record_kind",
+                    ))
+                context = lambda: {  # noqa: E731 - evaluated only after aggregate preflight acceptance
+                    "native_occurrence_pointer": (
+                        f"/organism_dispositions/{organism_disposition_indexes[organism_id]}"
+                        if organism_id in organism_dispositions
+                        else f"/wound_dispositions/{wound_disposition_indexes[site_id]}"
+                    ),
+                    "native_organism": clone(organism),
+                    "native_stratum": clone(stratum),
+                    "native_arm": clone(arm),
+                    "native_wound_site": clone(site),
+                    "native_assignment_component": clone(component),
+                    "native_injury_component": clone(injury_component),
+                    "native_organism_disposition": clone(organism_disposition),
+                    "native_wound_disposition": clone(wound_disposition),
+                    "native_intervention": clone(intervention),
+                    "native_withdrawal_design": clone(withdrawal_design),
+                    "native_reinjury_design": clone(reinjury_design),
+                    "scope": {
+                        "model_class": report["model_class"], "design_class": report["design_class"],
+                        "species_id": report["species_id"], "taxonomic_class": report["taxonomic_class"],
+                        "arm_id": organism["arm_id"], "stratum_id": organism["stratum_id"],
+                        "organism_id": organism_id, "site_id": site_id,
+                        "cohort_kind": organism["cohort_kind"], "time_unit": report["time_unit"],
+                        "maximum_primary_followup": report["maximum_primary_followup"],
+                    },
+                    "native_blocking_codes": clone(gate["blocking_codes"]),
+                    "native_blocking_reasons": clone(gate["blocking_reasons"]),
+                    "native_status_reason": None,
+                }
+                lower_bound = (
+                    csize(organism) + csize(stratum) + csize(arm)
+                    + (0 if site is None else csize(site))
+                    + (0 if organism_disposition is None else csize(organism_disposition))
+                    + (0 if wound_disposition is None else csize(wound_disposition))
+                    + csize(intervention) + (0 if withdrawal_design is None else csize(withdrawal_design))
+                )
+                emit_occurrence(
+                    f"terminal:{domain}:{organism_id}:{site_id if site_id is not None else 'no_site'}",
+                    "native_terminal_disposition", native_status, record_kind, eligible, codes,
+                    context, occurrence_identifiers, lower_bound,
+                )
+
+        qc_only_assay_ids = {qc["assay_id"] for qc in domain_qc_records}
+        backfill_entries: list[tuple[str, str, str, list[str]]] = []
+        for kind in REGENERATIVE_SELECTOR_KINDS:
+            if kind in REGENERATIVE_SOURCE_LEVEL_SELECTOR_KINDS:
+                continue
+            singular = kind[:-1]
+            for identifier in sorted(identifiers[kind]):
+                if (singular, identifier) in covered:
+                    continue
+                pointer = backfill_pointers[kind].get(identifier)
+                if pointer is None:
+                    raise ValueError(f"source {source_id} lacks a deterministic native backfill pointer for {singular} {identifier}")
+                if singular == "assay_id":
+                    codes = [
+                        "assay_qc_only_not_measurement" if identifier in qc_only_assay_ids
+                        else "assay_no_measurement_observation"
+                    ]
+                elif singular == "qc_id":
+                    codes = ["regenerative_qc_only_not_measurement"]
+                elif singular == "unit_id":
+                    codes = ["regenerative_unit_id_not_observed"]
+                else:
+                    codes = [f"regenerative_{singular}_not_observed"]
+                backfill_entries.append((singular, identifier, pointer, codes))
+        planned_backfill_statuses = len(backfill_entries)
+        for singular, identifier, pointer, codes in backfill_entries:
+            id_statuses.append({
+                "id_kind": singular,
+                "id": identifier,
+                "status": "not_assessed",
+                "record_kind": entry["provenance"]["record_kind"],
+                "json_pointer": pointer,
+                "occurrence_origin": "native_registry_backfill",
+                "native_blocking_codes": [],
+                "native_blocking_reasons": [],
+                "native_status_reason": None,
+                **coverage_fields("not_assessed", False, codes),
+            })
+        total_identifier_statuses = sum(
+            item.get("native_identifier_status_count", 1) for item in id_statuses
+        )
+        snapshot = {
+            "summary": summary,
+            "native_observations": domain_observations,
+            "native_observation_assessments": [
+                item for item in report["observation_assessments"] if item["domain"] == domain
+            ],
+            "native_adverse_records": domain_adverse_records,
+            "native_adverse_assessments": [
+                item for item in report["adverse_assessments"] if item["domain"] == domain
+            ],
+            "native_qc_assessments": domain_qc_assessments,
+            "native_requirements": domain_requirements,
+            "native_evidence_ledger": entry,
+        }
+        pointer_table = {
+            kind: dict(sorted(backfill_pointers[kind].items()))
+            for kind in REGENERATIVE_SELECTOR_KINDS
+        }
+        if _preflight_only:
+            occurrence_status_count = sum(len(plan["identifiers"]) for plan in domain_occurrence_plans)
+            planned_domain_plan = {
+                "occurrences": domain_occurrence_plans,
+                "backfill_status_count": planned_backfill_statuses,
+                "status_record_count": occurrence_status_count + planned_backfill_statuses,
+            }
+            domain_preflight_plans[domain] = planned_domain_plan
+            if (
+                selector_occurrence_count != len(planned_domain_plan["occurrences"])
+                or total_identifier_statuses != planned_domain_plan["status_record_count"]
+            ):
+                raise RuntimeError(f"regenerative-repair status plan drift for {domain}")
+            planned_status_records += occurrence_status_count + planned_backfill_statuses
+            planned_occurrence_total += len(domain_occurrence_plans)
+            native_statuses = sorted({
+                f"{item['status']}|record_kind={item['record_kind']}"
+                for item in id_statuses
+            })
+            if not native_statuses:
+                native_statuses = [f"{gate['evidence_status']}|record_kind=unavailable"]
+            preview_domains.append({
+                "domain": domain,
+                "json_pointer": f"/evidence_gates/{_pointer_token(domain)}",
+                "evidence_status": gate["evidence_status"],
+                "native_statuses": native_statuses,
+                "identifier_inventory": {kind: sorted(values) for kind, values in identifiers.items()},
+                "native_identifier_statuses": id_statuses,
+                "native_gate": {
+                    "name": domain,
+                    "json_pointer": f"/evidence_gates/{_pointer_token(domain)}",
+                    "gate_passed": gate["gate_passed_for_research_evidence"],
+                },
+                "native_evidence_snapshot": snapshot,
+                "native_gate_snapshot": gate,
+                "native_selector_occurrence_count": selector_occurrence_count,
+                "native_selector_status_count": total_identifier_statuses,
+                "native_identifier_record_count": len(id_statuses),
+                "native_identifier_pointers": pointer_table,
+            })
+            continue
+
+        expected_domain_plan = domain_preflight_plans[domain]
+        if (
+            selector_occurrence_count != len(expected_domain_plan["occurrences"])
+            or total_identifier_statuses != expected_domain_plan["status_record_count"]
+        ):
+            raise RuntimeError(f"regenerative-repair status plan drift for {domain}")
+        id_statuses.sort(key=lambda item: (item["id_kind"], item["id"], item.get("json_pointer") or ""))
+        domain_record = _empirical_domain(
+            domain,
+            gate,
+            {kind: sorted(values) for kind, values in identifiers.items()},
+            id_statuses,
+            snapshot,
+        )
+        domain_record["native_selector_occurrence_count"] = selector_occurrence_count
+        domain_record["native_selector_status_count"] = total_identifier_statuses
+        domain_record["native_identifier_record_count"] = len(id_statuses)
+        domain_record["native_identifier_pointers"] = pointer_table
+        domains.append(domain_record)
+
+    if _preflight_only:
+        preflight_status_work = planned_status_records + planned_occurrence_total
+        preflight_usage = {
+            "source_bytes": {
+                "used": int(pin["bytes"]),
+                "charged_before_occurrence_materialization": True,
+            },
+            "json_nodes": {
+                "used": json_nodes,
+                "charged_before_occurrence_materialization": True,
+            },
+            "json_nesting": {
+                "used": json_nesting,
+                "charged_before_occurrence_materialization": True,
+            },
+            "json_string_bytes": {
+                "used": json_string_bytes,
+                "charged_before_occurrence_materialization": True,
+            },
+            "candidate_scopes": {
+                "used": report["resource_usage"]["candidate_scopes"]["used"],
+                "charged_before_occurrence_materialization": True,
+            },
+            "occurrences": {
+                "used": planned_occurrence_total,
+                "charged_before_occurrence_materialization": True,
+            },
+            "comparisons": {
+                "used": comparison_count,
+                "charged_before_occurrence_materialization": True,
+            },
+            "unit_components": {
+                "used": len(report["organisms"]) + len(report["assignment_components"]),
+                "charged_before_occurrence_materialization": True,
+            },
+            "sites_wounds": {
+                "used": len(report["wound_sites"]),
+                "charged_before_occurrence_materialization": True,
+            },
+            "cohorts_strata": {
+                "used": len(report["strata"]) + len(report["arms"]),
+                "charged_before_occurrence_materialization": True,
+            },
+            "modality_batch_qc": {
+                "used": len(report["assays"]) + len(report["qc_records"]) + batch_reference_count,
+                "charged_before_occurrence_materialization": True,
+            },
+            "schedules_terminal": {
+                "used": schedule_entry_count + sum(
+                    1 for item in report["organisms"] if item["selected_for_terminal_cohort"]
+                ) + len(report["organism_dispositions"]) + len(report["wound_dispositions"]),
+                "charged_before_occurrence_materialization": True,
+            },
+            "support_withdrawal_episodes": {
+                "used": support_episode_count,
+                "charged_before_occurrence_materialization": True,
+            },
+            "mirrors": {
+                "used": mirror_count,
+                "charged_before_occurrence_materialization": True,
+            },
+            "analysis_denominators": {
+                "used": analysis_denominator_count,
+                "charged_before_occurrence_materialization": True,
+            },
+            "preflight_status_records": {
+                "used": planned_status_records,
+                "charged_before_status_materialization": True,
+            },
+            "preflight_status_work": {
+                "used": preflight_status_work,
+                "charged_before_occurrence_materialization": True,
+            },
+            "serialized_lower_bound_bytes": {
+                "used": 99_999_999,
+                "charged_before_occurrence_materialization": True,
+                "conservative_lower_bound": True,
+                "strict_non_underestimating": True,
+            },
+        }
+        limit_names = (
+            ("source_bytes", "MAX_REGENERATIVE_SOURCE_BYTES"),
+            ("json_nodes", "MAX_REGENERATIVE_JSON_NODES"),
+            ("json_nesting", "MAX_REGENERATIVE_JSON_NESTING"),
+            ("json_string_bytes", "MAX_REGENERATIVE_JSON_STRING_BYTES"),
+            ("candidate_scopes", "MAX_REGENERATIVE_CANDIDATE_SCOPES"),
+            ("occurrences", "MAX_REGENERATIVE_OCCURRENCES"),
+            ("comparisons", "MAX_REGENERATIVE_COMPARISONS"),
+            ("unit_components", "MAX_REGENERATIVE_UNIT_COMPONENTS"),
+            ("sites_wounds", "MAX_REGENERATIVE_SITES_WOUNDS"),
+            ("cohorts_strata", "MAX_REGENERATIVE_COHORTS_STRATA"),
+            ("modality_batch_qc", "MAX_REGENERATIVE_MODALITY_BATCH_QC"),
+            ("schedules_terminal", "MAX_REGENERATIVE_SCHEDULE_TERMINAL"),
+            ("support_withdrawal_episodes", "MAX_REGENERATIVE_SUPPORT_EPISODES"),
+            ("mirrors", "MAX_REGENERATIVE_MIRRORS"),
+            ("analysis_denominators", "MAX_REGENERATIVE_ANALYSIS_DENOMINATORS"),
+            ("preflight_status_records", "MAX_REGENERATIVE_ADAPTER_STATUS_RECORDS"),
+            ("preflight_status_work", "MAX_REGENERATIVE_ADAPTER_STATUS_WORK"),
+            ("serialized_lower_bound_bytes", "MAX_REGENERATIVE_ADAPTER_SERIALIZED_BYTES"),
+        )
+        for usage_key, limit_name in limit_names:
+            limit = globals()[limit_name]
+            preflight_usage[usage_key]["limit"] = limit
+            if usage_key == "serialized_lower_bound_bytes":
+                continue
+            if preflight_usage[usage_key]["used"] > limit:
+                raise ValueError(
+                    f"regenerative-repair adapter {usage_key} exceeds {limit} before occurrence/status materialization"
+                )
+        native_inventory_preview = {
+            kind: sorted(set().union(*(values[kind] for values in inventory_by_domain.values())))
+            for kind in REGENERATIVE_SELECTOR_KINDS
+        }
+        preview_result = _regenerative_source_result(
+            source_id, report, pin, scope_id, preview_domains, preflight_usage,
+            native_inventory_preview, lambda value: value,
+        )
+        exact_preview_bytes = _strict_json_serialized_size(preview_result, 2)
+        strict_bound = exact_preview_bytes + MAX_REGENERATIVE_SERIALIZED_MARGIN_BYTES
+        preflight_usage["serialized_lower_bound_bytes"]["used"] = strict_bound
+        serialized_limit = MAX_REGENERATIVE_ADAPTER_SERIALIZED_BYTES
+        if strict_bound > serialized_limit:
+            raise ValueError(
+                "regenerative-repair adapter serialized lower bound exceeds "
+                f"{serialized_limit} before occurrence/status materialization"
+            )
+        adapter_resource_usage = preflight_usage
+        return {
+            "_regenerative_plan": True,
+            "native_report": report,
+            "pin": pin,
+            "scope_id": scope_id,
+            "domains": domain_preflight_plans,
+            "resource_usage": adapter_resource_usage,
+        }
+
+    native_inventory = {
+        kind: sorted(set().union(*(values[kind] for values in inventory_by_domain.values())))
+        for kind in REGENERATIVE_SELECTOR_KINDS
+    }
+    return _regenerative_source_result(
+        source_id, report, pin, scope_id, domains, adapter_resource_usage, native_inventory, clone,
+    )
+
+
 def _adapt_source(source_id: str, document: Any, pin: Mapping[str, Any], scope_id: str) -> dict[str, Any]:
     report = _mapping(document, f"source {source_id}")
     schema_id = report.get("schema_id")
@@ -4747,6 +6780,8 @@ def _adapt_source(source_id: str, document: Any, pin: Mapping[str, Any], scope_i
         return _adapt_plant_regeneration_generational_empirical(source_id, report, pin, scope_id)
     if schema_id == LONGEVITY_AGING_EMPIRICAL_SCHEMA:
         return _adapt_longevity_aging_empirical(source_id, report, pin, scope_id)
+    if schema_id == REGENERATIVE_REPAIR_EMPIRICAL_SCHEMA:
+        return _adapt_regenerative_repair_empirical(source_id, report, pin, scope_id)
     if schema_id == PIGMENTATION_EMPIRICAL_SCHEMA:
         return _adapt_pigmentation_empirical(source_id, report, pin, scope_id)
     return _adapt_pigmentation(source_id, report, pin, scope_id)
@@ -4869,6 +6904,7 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
                     "assignment_cluster_ids", "lineage_ids", "clonal_cycle_ids", "explant_ids", "propagule_ids",
                     "cross_ids", "seed_ids", "qc_ids",
                     *(kind for kind in LONGEVITY_SELECTOR_KINDS if kind not in {"unit_ids", "assay_ids", "organ_ids", "qc_ids"}),
+                    *(kind for kind in REGENERATIVE_SELECTOR_KINDS if kind not in {"unit_ids", "assay_ids", "organ_ids", "qc_ids"}),
                 },
                 name=f"claims[{claim_index}].requirements[{requirement_index}]",
             )
@@ -4882,6 +6918,7 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
             if (
                 domain not in PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_DOMAINS.values()
                 and domain not in LONGEVITY_AGING_EMPIRICAL_DOMAINS.values()
+                and domain not in REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS.values()
                 and any(key in requirement for key in plant_unique_selectors)
             ):
                 raise ValueError("plant donor/founder/culture/assignment-cluster/lineage/cycle/explant/propagule/cross/seed/QC IDs are supported only for plant regeneration/generational or longevity/aging empirical domains")
@@ -4893,14 +6930,31 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
                 kind for kind in LONGEVITY_SELECTOR_KINDS
                 if kind not in {"unit_ids", "assay_ids", "organ_ids", "qc_ids"}
             )
-            if domain not in LONGEVITY_AGING_EMPIRICAL_DOMAINS.values() and any(
-                key in requirement for key in longevity_unique_selectors
+            if (
+                domain not in LONGEVITY_AGING_EMPIRICAL_DOMAINS.values()
+                and domain not in REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS.values()
+                and any(key in requirement for key in longevity_unique_selectors)
             ):
                 raise ValueError("longevity/aging typed unit/scope/survival/terminal/requirement/observation/challenge/pathology/mirror IDs are supported only for longevity/aging empirical domains")
             if domain in LONGEVITY_AGING_EMPIRICAL_DOMAINS.values() and any(
                 key != "domain" and key not in LONGEVITY_SELECTOR_KINDS for key in requirement
             ):
                 raise ValueError("longevity/aging requirements accept only their native occurrence and post-withdrawal mirror selectors")
+            regenerative_unique_selectors = tuple(
+                kind for kind in REGENERATIVE_SELECTOR_KINDS
+                if kind not in {"unit_ids", "assay_ids", "organ_ids", "qc_ids"}
+            )
+            if (
+                domain not in REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS.values()
+                and domain not in LONGEVITY_AGING_EMPIRICAL_DOMAINS.values()
+                and domain not in PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_DOMAINS.values()
+                and any(key in requirement for key in regenerative_unique_selectors)
+            ):
+                raise ValueError("regenerative-repair typed population/design/tissue/intervention/stratum/unit/wound/region/endpoint/modality/batch/QC/lifecycle/mirror IDs are supported only for regenerative-repair empirical domains")
+            if domain in REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS.values() and any(
+                key != "domain" and key not in REGENERATIVE_SELECTOR_KINDS for key in requirement
+            ):
+                raise ValueError("regenerative-repair requirements accept only their native occurrence and post-withdrawal mirror selectors")
             reproductive_typed_selectors = (
                 "parent_ids", "mating_ids", "pregnancy_ids", "birth_cohort_ids", "conceptus_ids",
                 "offspring_ids", "generation_ids", "support_episode_ids",
@@ -4940,6 +6994,8 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
             elif domain in PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_DOMAINS.values():
                 pass
             elif domain in LONGEVITY_AGING_EMPIRICAL_DOMAINS.values():
+                pass
+            elif domain in REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS.values():
                 pass
             elif domain in PIGMENTATION_EMPIRICAL_DOMAINS.values():
                 if any(key in requirement for key in ("outcome_ids", "organ_ids")):
@@ -4981,6 +7037,9 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
                     canonical[kind] = _id_list(requirement.get(kind, []), f"claims[{claim_index}].requirements[{requirement_index}].{kind}")
             if domain in LONGEVITY_AGING_EMPIRICAL_DOMAINS.values():
                 for kind in LONGEVITY_SELECTOR_KINDS:
+                    canonical[kind] = _id_list(requirement.get(kind, []), f"claims[{claim_index}].requirements[{requirement_index}].{kind}")
+            if domain in REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS.values():
+                for kind in REGENERATIVE_SELECTOR_KINDS:
                     canonical[kind] = _id_list(requirement.get(kind, []), f"claims[{claim_index}].requirements[{requirement_index}].{kind}")
             fingerprint = json.dumps(canonical, sort_keys=True, separators=(",", ":"))
             if fingerprint in canonical_requirements:
@@ -5062,6 +7121,10 @@ def _compatibility(left: Mapping[str, Any], right: Mapping[str, Any]) -> dict[st
         longevity_codes = tuple(sorted(LONGEVITY_AGING_EMPIRICAL_NONCLAIMS))
         codes.extend(longevity_codes)
         reasons.extend(LONGEVITY_AGING_EMPIRICAL_NONCLAIMS[code] for code in longevity_codes)
+    if REGENERATIVE_REPAIR_EMPIRICAL_SCHEMA in schemas:
+        regenerative_codes = tuple(sorted(REGENERATIVE_REPAIR_EMPIRICAL_NONCLAIMS))
+        codes.extend(regenerative_codes)
+        reasons.extend(REGENERATIVE_REPAIR_EMPIRICAL_NONCLAIMS[code] for code in regenerative_codes)
     if PIGMENTATION_EMPIRICAL_SCHEMA in schemas and len(schemas) > 1:
         codes.extend((
             "empirical_pigmentation_not_simulator_or_proxy_substitute",
@@ -5117,12 +7180,12 @@ def _id_gap_strings(requirement: Mapping[str, Any], missing: Mapping[str, list[s
         "clonal_cycle_ids": "clonal_cycle_id", "explant_ids": "explant_id", "propagule_ids": "propagule_id",
         "cross_ids": "cross_id", "seed_ids": "seed_id", "qc_ids": "qc_id",
     }
-    return sorted(
+    return sorted({
         f"{labels.get(kind, kind[:-1])}:{identifier}"
         for kind in kinds
         for identifier in missing[kind]
         if identifier in requirement[kind]
-    )
+    })
 
 
 _NATIVE_MEASURED_IDENTIFIER_STATUSES = frozenset({
@@ -5130,6 +7193,7 @@ _NATIVE_MEASURED_IDENTIFIER_STATUSES = frozenset({
     "measured_bound_declared",
     "measured_negative_declared",
     "measured_observed_zero_declared",
+    "measured_adverse_present_declared",
     "sufficient_for_research_parameterization",
 })
 _NATIVE_IDENTIFIER_BLOCKS = {
@@ -5231,6 +7295,27 @@ _NATIVE_COVERAGE_ELIGIBILITY_REASONS.update({
 })
 
 
+_REGENERATIVE_NOT_ASSESSED_COVERAGE_CODES = frozenset({
+    "regenerative_occurrence_not_assessed",
+    "regenerative_qc_only_not_measurement",
+    *(f"regenerative_{kind[:-1]}_not_observed" for kind in REGENERATIVE_SELECTOR_KINDS),
+})
+_NATIVE_COVERAGE_ELIGIBILITY_REASONS.update({
+    "regenerative_occurrence_not_selected": "A regenerative-repair occurrence is outside its native selected requirement/time, analysis set, or domain scope; another record, registry, or source cannot substitute.",
+    "regenerative_occurrence_not_assessed": "A requested regenerative-repair occurrence is not_assessed; missing evidence is not measured coverage or an observed zero.",
+    "regenerative_occurrence_not_measured": "A requested regenerative-repair occurrence is synthetic, inferred, unknown, conflicting, QC-failing, unselected, analysis-incomplete, or otherwise not eligible direct measured native evidence; its native state remains distinct.",
+    "regenerative_qc_only_not_measurement": "A requested regenerative-repair QC record is not an observation, adverse-outcome, or terminal-disposition measurement occurrence and cannot supply measured coverage.",
+    "regenerative_unit_id_not_observed": "An inventoried independent organism has no native occurrence in this domain; another unit, wound, arm, stratum, cohort, time, terminal cohort, control, support, withdrawal/durability mirror, or source cannot substitute.",
+    **{
+        f"regenerative_{kind[:-1]}_not_observed": (
+            f"An inventoried regenerative-repair {kind[:-1]} has no native occurrence in this domain; independent registries, other occurrences, units, wounds, arms, strata, cohorts, endpoints, modalities, batches, QC, references, times, terminal dispositions, supports, withdrawals, mirrors, and sources cannot be stitched into coverage."
+        )
+        for kind in REGENERATIVE_SELECTOR_KINDS
+        if kind not in {"unit_ids", "qc_ids"}
+    },
+})
+
+
 def _coverage_eligibility_fields(
     native_status: str,
     eligible: bool,
@@ -5289,7 +7374,7 @@ def _native_identifier_blocks(items: Sequence[Mapping[str, Any]]) -> list[tuple[
     return sorted(blocks.values(), key=lambda block: (STATUS_PRECEDENCE[block[0]], block[1]))
 
 
-def _coverage_for_requirement(
+def _analyze_coverage_for_requirement(
     claim: Mapping[str, Any],
     requirement: Mapping[str, Any],
     requirement_id: str,
@@ -5298,14 +7383,26 @@ def _coverage_for_requirement(
     reproductive_work: dict[str, int],
     plant_work: dict[str, int] | None = None,
     longevity_work: dict[str, int] | None = None,
+    regenerative_work: dict[str, int] | None = None,
+    *,
+    lightweight: bool = False,
+    context_size_cache: dict[int, int] | None = None,
+    status_account: dict[str, int] | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any] | None]:
     has_reproductive_selectors = requirement["domain"] in REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL_DOMAINS.values()
     has_plant_selectors = requirement["domain"] in PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_DOMAINS.values()
     has_longevity_selectors = requirement["domain"] in LONGEVITY_AGING_EMPIRICAL_DOMAINS.values()
+    has_regenerative_selectors = requirement["domain"] in REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS.values()
     if plant_work is None:
         plant_work = {"selector_occurrences": 0, "selector_gap_work": 0}
     if longevity_work is None:
         longevity_work = {"selector_occurrences": 0, "selector_gap_work": 0}
+    if regenerative_work is None:
+        regenerative_work = {"selector_occurrences": 0, "selector_gap_work": 0}
+    if context_size_cache is None:
+        context_size_cache = {}
+    if status_account is None:
+        status_account = {"bytes": 0, "count": 0}
     if has_reproductive_selectors and MAX_REPRODUCTIVE_SELECTOR_OCCURRENCES < 1:
         raise ValueError(f"reproductive/developmental selector occurrence work exceeds {MAX_REPRODUCTIVE_SELECTOR_OCCURRENCES}")
     if has_reproductive_selectors and MAX_REPRODUCTIVE_SELECTOR_GAP_WORK < 1:
@@ -5317,7 +7414,7 @@ def _coverage_for_requirement(
                 domain_matches.append((source, domain))
     candidates = [item for item in domain_matches if item[0]["scope_id"] == requirement["scope_id"]]
     mismatches = [item for item in domain_matches if item[0]["scope_id"] != requirement["scope_id"]]
-    id_kinds = tuple(
+    id_kinds = tuple(dict.fromkeys(
         kind
         for kind in (
             "region_ids", "locus_ids", "axis_ids", "feature_ids", "cell_type_ids", "perturbation_ids",
@@ -5328,16 +7425,19 @@ def _coverage_for_requirement(
             "assignment_cluster_ids", "lineage_ids", "clonal_cycle_ids", "explant_ids", "propagule_ids",
             "cross_ids", "seed_ids", "qc_ids",
             *(kind for kind in LONGEVITY_SELECTOR_KINDS if kind not in {"unit_ids", "assay_ids", "organ_ids", "qc_ids"}),
+            *(kind for kind in REGENERATIVE_SELECTOR_KINDS if kind not in {"unit_ids", "assay_ids", "organ_ids", "qc_ids"}),
         )
         if kind in requirement
-    )
+    ))
     scan_id_kinds = tuple(
         kind for kind in REPRODUCTIVE_SELECTOR_KINDS if requirement[kind]
     ) if has_reproductive_selectors else tuple(
         kind for kind in PLANT_SELECTOR_KINDS if requirement[kind]
     ) if has_plant_selectors else tuple(
         kind for kind in LONGEVITY_SELECTOR_KINDS if requirement[kind]
-    ) if has_longevity_selectors else id_kinds
+    ) if has_longevity_selectors else tuple(
+        kind for kind in REGENERATIVE_SELECTOR_KINDS if requirement[kind]
+    ) if has_regenerative_selectors else id_kinds
     selected_kind_count = len(scan_id_kinds) if has_reproductive_selectors else 0
     if selected_kind_count:
         occurrences_per_kind = sum(domain["native_selector_occurrence_count"] for _, domain in candidates)
@@ -5386,6 +7486,24 @@ def _coverage_for_requirement(
             raise ValueError(f"longevity/aging selector/gap work exceeds {MAX_LONGEVITY_SELECTOR_GAP_WORK}")
         longevity_work["selector_occurrences"] += occurrence_work
         longevity_work["selector_gap_work"] += gap_work
+    if has_regenerative_selectors and scan_id_kinds:
+        selected_kind_count = len(scan_id_kinds)
+        occurrences_per_kind = sum(domain["native_selector_occurrence_count"] for _, domain in candidates)
+        status_work = sum(domain["native_selector_status_count"] for _, domain in candidates)
+        inventory_work = sum(
+            len(domain["identifier_inventory"][kind])
+            for _, domain in candidates
+            for kind in scan_id_kinds
+        )
+        requested_id_work = sum(len(requirement[kind]) for kind in scan_id_kinds)
+        occurrence_work = selected_kind_count * occurrences_per_kind
+        gap_work = selected_kind_count * (status_work + occurrences_per_kind + inventory_work) + requested_id_work
+        if regenerative_work["selector_occurrences"] + occurrence_work > MAX_REGENERATIVE_SELECTOR_OCCURRENCES:
+            raise ValueError(f"regenerative-repair selector occurrence work exceeds {MAX_REGENERATIVE_SELECTOR_OCCURRENCES}")
+        if regenerative_work["selector_gap_work"] + gap_work > MAX_REGENERATIVE_SELECTOR_GAP_WORK:
+            raise ValueError(f"regenerative-repair selector/gap work exceeds {MAX_REGENERATIVE_SELECTOR_GAP_WORK}")
+        regenerative_work["selector_occurrences"] += occurrence_work
+        regenerative_work["selector_gap_work"] += gap_work
     missing = {kind: [] for kind in id_kinds}
     for kind in scan_id_kinds:
         available = set().union(*(set(domain["identifier_inventory"][kind]) for _, domain in candidates)) if candidates else set()
@@ -5397,18 +7515,136 @@ def _coverage_for_requirement(
     declarations.sort(key=lambda item: item["source_ref"]["source_id"])
     native_statuses = sorted({domain["evidence_status"] for _, domain in candidates})
     relevant_id_statuses = []
+
+    def account_and_append_status(
+        expanded: dict[str, Any],
+        singular: str,
+        identifier: str,
+        item: Mapping[str, Any],
+        context_value: Mapping[str, Any] | None,
+        *,
+        with_context: bool = False,
+    ) -> None:
+        if lightweight:
+            if with_context and context_value is not None:
+                cache_key = id(context_value)
+                context_size = context_size_cache.get(cache_key)
+                if context_size is None:
+                    context_size = _strict_json_serialized_size(
+                        context_value, 5, _canonical_regenerative_number,
+                    )
+                    context_size_cache[cache_key] = context_size
+                expanded_without_context = {
+                    key: value for key, value in expanded.items()
+                    if key != "native_occurrence_context"
+                }
+                expanded_without_context["native_occurrence_context"] = None
+                size = (
+                    _strict_json_serialized_size(
+                        expanded_without_context, 4, _canonical_regenerative_number,
+                    ) - 4 + context_size
+                )
+            else:
+                size = _strict_json_serialized_size(
+                    expanded, 4, _canonical_regenerative_number,
+                )
+            status_account["bytes"] += size
+            status_account["count"] += 1
+        relevant_id_statuses.append(expanded)
+
     for source, domain in candidates:
         for kind in scan_id_kinds:
+            singular = kind[:-1]
+            requested = set(requirement[kind])
+            if not requested:
+                continue
+            if has_regenerative_selectors and kind in REGENERATIVE_SOURCE_LEVEL_SELECTOR_KINDS:
+                available = set(domain.get("identifier_inventory", {}).get(kind, ()))
+                matched_global_ids = sorted(requested & available)
+                if matched_global_ids:
+                    pointer_map = domain.get("native_identifier_pointers", {}).get(kind, {})
+                    for item in domain["native_identifier_statuses"]:
+                        if "native_identifier_ids" not in item:
+                            continue
+                        existing_ids = set(item["native_identifier_ids"].get(kind, ()))
+                        occurrence_overrides = item.get("native_identifier_pointer_overrides", {}).get(kind, {})
+                        context_value = item.get("native_occurrence_context")
+                        for identifier in matched_global_ids:
+                            if identifier in existing_ids:
+                                continue
+                            expanded = {
+                                key: (value if lightweight else copy.deepcopy(value))
+                                for key, value in item.items()
+                                if key not in {
+                                    "id_kind", "id", "native_identifier_ids",
+                                    "native_identifier_pointer_overrides",
+                                    "native_identifier_status_count", "native_occurrence_context",
+                                }
+                            }
+                            expanded.update({
+                                "id_kind": singular,
+                                "id": identifier,
+                                "json_pointer": occurrence_overrides.get(
+                                    identifier, pointer_map.get(identifier, item.get("json_pointer")),
+                                ),
+                                "source_id": source["source_id"],
+                                "sha256": source["sha256"],
+                            })
+                            if context_value is not None:
+                                expanded["native_occurrence_context_pointer"] = context_value.get("native_occurrence_pointer")
+                            account_and_append_status(
+                                expanded, singular, identifier, item, context_value,
+                            )
             for item in domain["native_identifier_statuses"]:
-                if item["id_kind"] == kind[:-1] and item["id"] in requirement[kind]:
-                    relevant_id_statuses.append({
-                        **copy.deepcopy(item),
+                if "native_identifier_ids" in item:
+                    identifier_ids = item["native_identifier_ids"].get(kind)
+                    if not identifier_ids:
+                        continue
+                    pointer_map = domain.get("native_identifier_pointers", {}).get(kind, {})
+                    for identifier in sorted(requested & set(identifier_ids)):
+                        expanded = {
+                            key: (value if lightweight else copy.deepcopy(value))
+                            for key, value in item.items()
+                            if key not in {
+                                "id_kind", "id", "native_identifier_ids",
+                                "native_identifier_pointer_overrides",
+                                "native_identifier_status_count", "native_occurrence_context",
+                            }
+                        }
+                        override_map = item.get("native_identifier_pointer_overrides", {}).get(kind, {})
+                        expanded.update({
+                            "id_kind": singular,
+                            "id": identifier,
+                            "json_pointer": override_map.get(
+                                identifier, pointer_map.get(identifier, item.get("json_pointer")),
+                            ),
+                            "source_id": source["source_id"],
+                            "sha256": source["sha256"],
+                        })
+                        context_value = item.get("native_occurrence_context")
+                        if singular == "unit_id" and context_value is not None:
+                            expanded["native_occurrence_context"] = (
+                                None if lightweight else copy.deepcopy(context_value)
+                            )
+                            expanded.pop("native_occurrence_context_pointer", None)
+                        elif context_value is not None:
+                            expanded["native_occurrence_context_pointer"] = context_value.get("native_occurrence_pointer")
+                        account_and_append_status(
+                            expanded, singular, identifier, item, context_value,
+                            with_context=singular == "unit_id",
+                        )
+                elif item["id_kind"] == singular and item["id"] in requested:
+                    expanded_backfill = {
+                        **(item if lightweight else copy.deepcopy(item)),
                         "source_id": source["source_id"],
                         "sha256": source["sha256"],
-                    })
+                    }
+                    account_and_append_status(
+                        expanded_backfill, singular, item["id"], item, None,
+                    )
     has_exposure_selectors = requirement["domain"] in ORGANISMAL_EXPOSURE_EMPIRICAL_DOMAINS.values()
     has_immune_selectors = requirement["domain"] in IMMUNE_PATHOLOGY_EMPIRICAL_DOMAINS.values()
-    joint_selector_kinds = tuple(
+    joint_selector_kinds = tuple(dict.fromkeys(
         kind
         for kind in (
             "analyte_ids", "antigen_ids", "matrix_ids", "cell_type_ids", "endpoint_ids",
@@ -5418,24 +7654,25 @@ def _coverage_for_requirement(
             "assignment_cluster_ids", "lineage_ids", "clonal_cycle_ids", "explant_ids", "propagule_ids",
             "cross_ids", "seed_ids", "qc_ids",
             *(kind for kind in LONGEVITY_SELECTOR_KINDS if kind not in {"unit_ids", "assay_ids", "organ_ids", "qc_ids"}),
+            *(kind for kind in REGENERATIVE_SELECTOR_KINDS if kind not in {"unit_ids", "assay_ids", "organ_ids", "qc_ids"}),
         )
         if kind in requirement
-    )
+    ))
     has_joint_selectors = (
         has_exposure_selectors or has_immune_selectors or has_reproductive_selectors
-        or has_plant_selectors or has_longevity_selectors
+        or has_plant_selectors or has_longevity_selectors or has_regenerative_selectors
     ) and any(requirement[kind] for kind in joint_selector_kinds)
     joint_occurrence_gap_ids: list[str] = []
     if has_joint_selectors:
         occurrence_groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
         registry_backfills = []
         for item in relevant_id_statuses:
-            if (has_plant_selectors or has_longevity_selectors) and item.get("occurrence_origin") == "native_registry_backfill":
+            if (has_plant_selectors or has_longevity_selectors or has_regenerative_selectors) and item.get("occurrence_origin") == "native_registry_backfill":
                 registry_backfills.append(item)
                 continue
             if has_plant_selectors:
                 occurrence_identity = item.get("native_observation_id")
-            elif has_longevity_selectors:
+            elif has_longevity_selectors or has_regenerative_selectors:
                 occurrence_identity = item.get("native_occurrence_id")
             else:
                 occurrence_identity = item["json_pointer"]
@@ -5470,7 +7707,7 @@ def _coverage_for_requirement(
         joint_occurrence_gap_ids = _id_gap_strings(requirement, joint_missing, joint_selector_kinds)
         relevant_id_statuses = (
             filtered_id_statuses + registry_backfills
-            if has_plant_selectors or has_longevity_selectors
+            if has_plant_selectors or has_longevity_selectors or has_regenerative_selectors
             else filtered_id_statuses
         )
     if "region_ids" in requirement and any(
@@ -5505,7 +7742,16 @@ def _coverage_for_requirement(
     blocking_codes: list[str] = [block[1] for block in identifier_blocks + coverage_eligibility_blocks]
     blocking_reasons: list[str] = [block[2] for block in identifier_blocks + coverage_eligibility_blocks]
     if joint_occurrence_gap_ids:
-        if has_longevity_selectors:
+        if has_regenerative_selectors:
+            blocking_codes.append("regenerative_repair_joint_occurrence_gap")
+            blocking_reasons.append(
+                "No native regenerative-repair observation, adverse, or terminal-disposition occurrence satisfies the full requested population/design/"
+                "tissue/site/wound/region/intervention/control/comparison/unit/component/allocation/stratum/endpoint/modality/batch/QC/reference/time/terminal/"
+                "support/withdrawal/implant-lifecycle/provenance/scope-flag selector conjunction and represents every requested ID; registries, other occurrences, "
+                "organisms, wounds, arms, strata, cohorts, terminal cohorts, controls, supports, mirrors, and sources cannot be stitched into coverage. "
+                "Missing joint tuple members: " + ", ".join(joint_occurrence_gap_ids)
+            )
+        elif has_longevity_selectors:
             blocking_codes.append("longevity_joint_occurrence_gap")
             blocking_reasons.append(
                 "No native longevity/aging occurrence satisfies the full requested independent-unit/scope/survival/terminal/requirement/assay/QC/"
@@ -5632,6 +7878,8 @@ def _coverage_for_requirement(
                 blocking_reasons.append("One or more exact requested reproductive/developmental typed-subject/generation/endpoint/unit/assay IDs are missing or unknown in this native domain; missing IDs are gaps, not zero or measured evidence.")
             elif requirement["domain"] in LONGEVITY_AGING_EMPIRICAL_DOMAINS.values():
                 blocking_reasons.append("One or more exact requested longevity/aging native occurrence or mirror IDs are missing or unknown in this native domain; missing IDs are gaps, not zero, survival, absence, or measured evidence.")
+            elif requirement["domain"] in REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS.values():
+                blocking_reasons.append("One or more exact requested regenerative-repair population/design/tissue/site/wound/region/intervention/arm/stratum/component/unit/endpoint/modality/batch/QC/time/lifecycle/terminal/mirror IDs are missing or unknown in this native domain; missing IDs are gaps, not zero, absence, benefit, harm, or measured evidence.")
             elif requirement["domain"] in PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_DOMAINS.values():
                 blocking_reasons.append("One or more exact requested plant lifecycle/scope/endpoint/assay/unit/QC IDs are missing or unknown in this native domain; missing IDs are gaps, not zero or measured evidence.")
             else:
@@ -5650,6 +7898,10 @@ def _coverage_for_requirement(
             status = "blocked_missing"
             blocking_codes.append("native_not_applicable")
             blocking_reasons.append("Native longevity/aging evidence is prospectively not_applicable with no selected measured occurrence; N/A is not measured evidence, zero, benefit, or safety.")
+        elif has_regenerative_selectors and native_status == "not_applicable":
+            status = "blocked_missing"
+            blocking_codes.append("native_not_applicable")
+            blocking_reasons.append("Native regenerative-repair evidence is prospectively not_applicable with no selected measured occurrence; N/A is not measured evidence, zero, benefit, harm, or safety.")
         elif native_status == "not_assessed":
             status = "blocked_missing"
             blocking_codes.append("native_not_assessed")
@@ -5676,7 +7928,7 @@ def _coverage_for_requirement(
     if status == "satisfied_measured_complete":
         coverage_status = "measured_complete"
     elif (
-        (has_plant_selectors or has_longevity_selectors) and not gap_ids and relevant_id_statuses
+        (has_plant_selectors or has_longevity_selectors or has_regenerative_selectors) and not gap_ids and relevant_id_statuses
         and all(
             item.get("occurrence_origin") == "native_registry_backfill" and item["status"] == "not_assessed"
             for item in relevant_id_statuses
@@ -5728,6 +7980,7 @@ def _coverage_for_requirement(
         "plant_seed_id_not_observed",
         "plant_endpoint_id_not_observed",
         *_LONGEVITY_NOT_ASSESSED_COVERAGE_CODES,
+        *_REGENERATIVE_NOT_ASSESSED_COVERAGE_CODES,
     } and (
         not identifier_blocks
         or all(block[1] == "native_identifier_not_assessed" for block in identifier_blocks)
@@ -5735,7 +7988,7 @@ def _coverage_for_requirement(
         coverage_status = "not_assessed"
     elif coverage_eligibility_blocks:
         coverage_status = "insufficient"
-    elif native_status == "not_assessed" or has_longevity_selectors and native_status == "not_applicable":
+    elif native_status == "not_assessed" or (has_longevity_selectors or has_regenerative_selectors) and native_status == "not_applicable":
         coverage_status = "not_assessed"
     elif status == "blocked_synthetic":
         coverage_status = "synthetic"
@@ -5756,11 +8009,20 @@ def _coverage_for_requirement(
             "The required native longevity/aging domain exists only under different declared scope IDs; scope mismatch takes precedence over selector and joint-occurrence gaps."
         ]
         coverage_status = "scope_mismatch"
+    if has_regenerative_selectors and status == "blocked_scope_mismatch" and (gap_ids or joint_occurrence_gap_ids):
+        missing = {kind: [] for kind in id_kinds}
+        gap_ids = []
+        joint_occurrence_gap_ids = []
+        blocking_codes = ["scope_mismatch"]
+        blocking_reasons = [
+            "The required native regenerative-repair domain exists only under different declared scope IDs; scope mismatch takes precedence over selector and joint-occurrence gaps."
+        ]
+        coverage_status = "scope_mismatch"
     coverage = {
         "coverage_id": f"coverage:{claim['claim_id']}:{requirement_id}",
         "claim_id": claim["claim_id"],
         "requirement_id": requirement_id,
-        "requirement": copy.deepcopy(requirement),
+        "requirement": requirement if lightweight else copy.deepcopy(requirement),
         "status": status,
         "native_status": native_status,
         "native_statuses": native_statuses,
@@ -5780,11 +8042,12 @@ def _coverage_for_requirement(
         *REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL_DOMAINS.values(),
         *PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_DOMAINS.values(),
         *LONGEVITY_AGING_EMPIRICAL_DOMAINS.values(),
+        *REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS.values(),
     ):
         coverage["coverage_status"] = coverage_status
     if has_joint_selectors:
         coverage["joint_occurrence_gap_ids"] = joint_occurrence_gap_ids
-    if has_longevity_selectors:
+    if has_longevity_selectors or has_regenerative_selectors:
         coverage["gap_accounting"] = {
             "requested_identifier_gap_count": len(gap_ids),
             "retained_requested_identifier_gap_count": len(gap_ids),
@@ -5793,6 +8056,23 @@ def _coverage_for_requirement(
             "gaps_truncated": False,
         }
     return coverage, conflict
+
+
+def _coverage_for_requirement(
+    claim: Mapping[str, Any],
+    requirement: Mapping[str, Any],
+    requirement_id: str,
+    sources: list[dict[str, Any]],
+    immune_work: dict[str, int],
+    reproductive_work: dict[str, int],
+    plant_work: dict[str, int] | None = None,
+    longevity_work: dict[str, int] | None = None,
+    regenerative_work: dict[str, int] | None = None,
+) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    return _analyze_coverage_for_requirement(
+        claim, requirement, requirement_id, sources, immune_work, reproductive_work,
+        plant_work, longevity_work, regenerative_work,
+    )
 
 
 def _nonclaim_records(nonclaims: Mapping[str, str] | None = None) -> list[dict[str, Any]]:
@@ -5808,6 +8088,275 @@ def _nonclaim_records(nonclaims: Mapping[str, str] | None = None) -> list[dict[s
     ]
 
 
+def _composition_record() -> dict[str, Any]:
+    return {
+        "read_only_evidence_juxtaposition": True,
+        "simulations_rerun": False,
+        "simulation_models_rerun": False,
+        "calibration_rerun": False,
+        "public_assessment_entrypoints_invoked": False,
+        "empirical_assessments_recomputed_for_native_validation": True,
+        "parameters_transferred": False,
+        "biological_states_coupled": False,
+        "numerical_metrics_pooled": False,
+        "conflicts_averaged_or_majority_voted": False,
+        "scope_links_authenticated": False,
+        "safety_or_readiness_score_computed": False,
+        "native_vocabularies_preserved": True,
+    }
+
+
+def _readiness_record(active_nonclaims: Mapping[str, str]) -> dict[str, Any]:
+    return {
+        "confirmatory_biological_or_clinical_claim_allowed": False,
+        "clinical_ready": False,
+        "oncogenic_safety_established": False,
+        "human_efficacy_established": False,
+        "nonclaim_codes": sorted(active_nonclaims),
+        "nonclaims": _nonclaim_records(active_nonclaims),
+    }
+
+
+def _list_serialized_size(item_sizes: Sequence[int], level: int) -> int:
+    if not item_sizes:
+        return 2
+    total = 2
+    for index, item_size in enumerate(item_sizes):
+        if index:
+            total += 2
+        total += 2 * (level + 1)
+        total += item_size
+    total += 1 + 2 * level + 1
+    return total
+
+
+def _finalize_claim_record(
+    claim: Mapping[str, Any],
+    claim_coverage: Sequence[Mapping[str, Any]],
+    claim_conflicts: Sequence[Mapping[str, Any]],
+    compatibilities: Sequence[Mapping[str, Any]],
+) -> dict[str, Any]:
+    involved_sources: set[str] = set()
+    for coverage in claim_coverage:
+        involved_sources.update(ref["source_id"] for ref in coverage["source_refs"])
+    relevant_compatibilities = [
+        item
+        for item in compatibilities
+        if len(set(item["source_ids"]) & involved_sources) == 2
+    ]
+    blocking_codes = sorted({
+        code
+        for coverage in claim_coverage
+        for code in coverage["blocking_codes"]
+    } | {
+        code
+        for compatibility in relevant_compatibilities
+        for code in compatibility["incompatibility_codes"]
+    })
+    blocking_reasons = sorted({
+        reason
+        for coverage in claim_coverage
+        for reason in coverage["blocking_reasons"]
+    } | {
+        reason
+        for compatibility in relevant_compatibilities
+        for reason in compatibility["reasons"]
+    })
+    all_complete = all(coverage["status"] == "satisfied_measured_complete" for coverage in claim_coverage)
+    if claim["claim_kind"] == "biological_or_clinical":
+        status = "blocked_biological_or_clinical_nonclaim"
+        supported = False
+        blocking_codes.extend(("biological_or_clinical_claim_not_supported_by_source_schemas", "complete_oncogenic_evidence_is_not_oncogenic_safety"))
+        blocking_reasons.extend((
+            "None of the supported source schemas supplies positive empirical biological or clinical support for this claim kind.",
+            "Even complete measured oncogenic evidence is evidence completeness only and cannot establish oncogenic safety.",
+        ))
+    elif all_complete and not claim_conflicts:
+        status = "eligible_for_scoped_human_review"
+        supported = True
+        blocking_codes = []
+        blocking_reasons = []
+    else:
+        supported = False
+        statuses = {coverage["status"] for coverage in claim_coverage}
+        if claim_conflicts:
+            identifier_statuses = {
+                coverage["status"]
+                for coverage in claim_coverage
+                if any(code.startswith("native_identifier_") for code in coverage["blocking_codes"])
+            }
+            if identifier_statuses:
+                status = min(identifier_statuses, key=lambda item: STATUS_PRECEDENCE[item])
+            else:
+                status = "blocked_contradictory" if any(item["kind"] == "unresolved_evidence_status_conflict" for item in claim_conflicts) else "blocked_ambiguous"
+            if any(item["kind"] == "scope_mismatch" for item in claim_conflicts):
+                status = "blocked_scope_mismatch"
+        else:
+            status = min(statuses, key=lambda item: STATUS_PRECEDENCE[item])
+    return {
+        "claim_id": claim["claim_id"],
+        "claim_kind": claim["claim_kind"],
+        "scope_id": claim["scope_id"],
+        "scope_provenance": "declared_unverified",
+        "status": status,
+        "claim_supported": supported,
+        "human_review_authorization": "eligible_for_scoped_human_review_only" if supported else "not_eligible",
+        "intervention_authorized": False,
+        "requirement_coverage_ids": [item["coverage_id"] for item in claim_coverage],
+        "conflict_ids": sorted(item["conflict_id"] for item in claim_conflicts),
+        "incompatibility_ids": sorted(item["compatibility_id"] for item in relevant_compatibilities),
+        "blocking_codes": sorted(set(blocking_codes)),
+        "blocking_reasons": sorted(set(blocking_reasons)),
+    }
+
+
+def _status_list_serialized_size_from_account(status_bytes_sum: int, status_count: int, list_level: int) -> int:
+    if not status_count:
+        return 2
+    return status_bytes_sum + (2 * list_level + 4) * status_count + (2 * list_level + 2)
+
+
+def _record_with_shared_status_list_size(
+    record: Mapping[str, Any],
+    level: int,
+    status_bytes_sum: int,
+    status_count: int,
+    canonical_number=_canonical_regenerative_number,
+) -> int:
+    if "native_identifier_statuses" not in record:
+        return _strict_json_serialized_size(record, level, canonical_number)
+    skeleton = dict(record)
+    skeleton["native_identifier_statuses"] = []
+    empty_size = _strict_json_serialized_size(skeleton, level, canonical_number)
+    status_list_size = _status_list_serialized_size_from_account(
+        status_bytes_sum, status_count, level + 1,
+    )
+    return empty_size - 2 + status_list_size
+
+
+def _project_composed_report_bytes(
+    claims: Sequence[Mapping[str, Any]],
+    sources: Sequence[Mapping[str, Any]],
+    ledger_id: str,
+    request_bytes: int,
+    aggregate_report_bytes: int,
+    total_requirements: int,
+    active_nonclaims: Mapping[str, str],
+    limitations: Sequence[str],
+    compatibilities: Sequence[Mapping[str, Any]],
+    resource_usage_builder,
+    max_bytes: int,
+) -> tuple[int, int, dict[str, dict[str, int]]]:
+    work = {
+        "immune": {"selector_occurrences": 0, "selector_gap_work": 0},
+        "reproductive": {"selector_occurrences": 0, "selector_gap_work": 0},
+        "plant": {"selector_occurrences": 0, "selector_gap_work": 0},
+        "longevity": {"selector_occurrences": 0, "selector_gap_work": 0},
+        "regenerative": {"selector_occurrences": 0, "selector_gap_work": 0},
+    }
+    report_scaffold = {
+        "schema_id": SCHEMA_ID,
+        "ledger_id": ledger_id,
+        "composition": _composition_record(),
+        "sources": sources,
+        "compatibilities": list(compatibilities),
+        "coverage": [],
+        "conflicts": [],
+        "claims": [],
+        "readiness": _readiness_record(active_nonclaims),
+        "resource_usage": {},
+        "limitations": list(limitations),
+    }
+    fixed_base_size = _strict_json_serialized_size(report_scaffold, 0, _canonical_regenerative_number) + 1
+    if fixed_base_size > max_bytes:
+        raise ValueError(
+            f"projected serialized output exceeds {MAX_OUTPUT_BYTES} bytes before coverage expansion"
+        )
+    context_size_cache: dict[int, int] = {}
+    coverage_sizes_sum = 0
+    coverage_count = 0
+    conflict_sizes_sum = 0
+    conflict_count = 0
+    claim_sizes_sum = 0
+    claim_count = 0
+    for claim in claims:
+        claim_coverage = []
+        claim_conflicts = []
+        for requirement_index, requirement in enumerate(claim["requirements"], start=1):
+            requirement_echo_size = _strict_json_serialized_size(
+                requirement, 3, _canonical_regenerative_number,
+            )
+            if fixed_base_size + requirement_echo_size > max_bytes:
+                raise ValueError(
+                    f"projected serialized output exceeds {MAX_OUTPUT_BYTES} bytes "
+                    "before coverage expansion"
+                )
+            account = {"bytes": 0, "count": 0}
+            coverage, conflict = _analyze_coverage_for_requirement(
+                claim, requirement, f"requirement_{requirement_index:04d}", sources,
+                work["immune"], work["reproductive"], work["plant"], work["longevity"], work["regenerative"],
+                lightweight=True, context_size_cache=context_size_cache, status_account=account,
+            )
+            full_record_size = _record_with_shared_status_list_size(
+                coverage, 2, account["bytes"], account["count"],
+            )
+            coverage_sizes_sum += full_record_size
+            coverage_count += 1
+            projected_coverage_size = (
+                coverage_sizes_sum + 6 * coverage_count + 4 if coverage_count else 2
+            )
+            if fixed_base_size + (projected_coverage_size - 2) > max_bytes:
+                raise ValueError(
+                    f"projected serialized output exceeds {MAX_OUTPUT_BYTES} bytes "
+                    "before coverage expansion"
+                )
+            claim_coverage.append(coverage)
+            if conflict is not None:
+                claim_conflicts.append(conflict)
+                conflict_sizes_sum += _record_with_shared_status_list_size(
+                    conflict, 2, account["bytes"], account["count"],
+                )
+                conflict_count += 1
+        claim_record = _finalize_claim_record(claim, claim_coverage, claim_conflicts, compatibilities)
+        claim_sizes_sum += _strict_json_serialized_size(
+            claim_record, 2, _canonical_regenerative_number,
+        )
+        claim_count += 1
+    coverage_list_size = (
+        coverage_sizes_sum + 6 * coverage_count + 4 if coverage_count else 2
+    )
+    conflict_list_size = (
+        conflict_sizes_sum + 6 * conflict_count + 4 if conflict_count else 2
+    )
+    claim_list_size = (
+        claim_sizes_sum + 6 * claim_count + 4 if claim_count else 2
+    )
+    fixed_with_lists = (
+        fixed_base_size
+        + (coverage_list_size - 2)
+        + (conflict_list_size - 2)
+        + (claim_list_size - 2)
+    )
+    projected_total = 0
+    for _ in range(12):
+        usage = resource_usage_builder(coverage_list_size, projected_total, work)
+        usage_size = _strict_json_serialized_size(
+            usage, 1, _canonical_regenerative_number,
+        )
+        new_total = fixed_with_lists + (usage_size - 2)
+        if new_total == projected_total:
+            break
+        projected_total = new_total
+    else:
+        raise ValueError("projected serialized output size did not converge before coverage expansion")
+    if projected_total > max_bytes:
+        raise ValueError(
+            f"projected serialized output exceeds {MAX_OUTPUT_BYTES} bytes "
+            "before coverage expansion"
+        )
+    return coverage_list_size, projected_total, work
+
+
 def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[str, Any]], request_bytes: int, aggregate_report_bytes: int, total_requirements: int) -> dict[str, Any]:
     sources = sorted(sources, key=lambda item: item["source_id"])
     has_organismal = any(source["schema_id"] == ORGANISMAL_FUNCTION_EMPIRICAL_SCHEMA for source in sources)
@@ -5816,11 +8365,13 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
     has_reproductive = any(source["schema_id"] == REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL_SCHEMA for source in sources)
     has_plant = any(source["schema_id"] == PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_SCHEMA for source in sources)
     has_longevity = any(source["schema_id"] == LONGEVITY_AGING_EMPIRICAL_SCHEMA for source in sources)
+    has_regenerative = any(source["schema_id"] == REGENERATIVE_REPAIR_EMPIRICAL_SCHEMA for source in sources)
     has_pigmentation_empirical = any(source["schema_id"] == PIGMENTATION_EMPIRICAL_SCHEMA for source in sources)
     immune_work = {"selector_occurrences": 0, "selector_gap_work": 0}
     reproductive_work = {"selector_occurrences": 0, "selector_gap_work": 0}
     plant_work = {"selector_occurrences": 0, "selector_gap_work": 0}
     longevity_work = {"selector_occurrences": 0, "selector_gap_work": 0}
+    regenerative_work = {"selector_occurrences": 0, "selector_gap_work": 0}
     immune_candidate_scopes = sum(
         source["native_resource_usage"]["candidate_scopes"]["used"]
         for source in sources
@@ -5868,6 +8419,32 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
         raise ValueError(f"aggregate longevity/aging adapter status work exceeds {MAX_LONGEVITY_ADAPTER_STATUS_WORK}")
     if longevity_adapter_serialized_lower_bound > MAX_LONGEVITY_ADAPTER_SERIALIZED_BYTES:
         raise ValueError(f"aggregate longevity/aging adapter serialized lower bound exceeds {MAX_LONGEVITY_ADAPTER_SERIALIZED_BYTES}")
+    regenerative_candidate_scopes = sum(
+        source["native_resource_usage"]["candidate_scopes"]["used"]
+        for source in sources
+        if source["schema_id"] == REGENERATIVE_REPAIR_EMPIRICAL_SCHEMA
+    )
+    if regenerative_candidate_scopes > MAX_REGENERATIVE_CANDIDATE_SCOPES:
+        raise ValueError(f"aggregate regenerative-repair candidate scopes exceed {MAX_REGENERATIVE_CANDIDATE_SCOPES}")
+    regenerative_adapter_resources = [
+        source["regenerative_adapter_resource_usage"] for source in sources
+        if source["schema_id"] == REGENERATIVE_REPAIR_EMPIRICAL_SCHEMA
+    ]
+    regenerative_adapter_status_records = sum(
+        item["preflight_status_records"]["used"] for item in regenerative_adapter_resources
+    )
+    regenerative_adapter_status_work = sum(
+        item["preflight_status_work"]["used"] for item in regenerative_adapter_resources
+    )
+    regenerative_adapter_serialized_lower_bound = sum(
+        item["serialized_lower_bound_bytes"]["used"] for item in regenerative_adapter_resources
+    )
+    if regenerative_adapter_status_records > MAX_REGENERATIVE_ADAPTER_STATUS_RECORDS:
+        raise ValueError(f"aggregate regenerative-repair adapter status records exceed {MAX_REGENERATIVE_ADAPTER_STATUS_RECORDS}")
+    if regenerative_adapter_status_work > MAX_REGENERATIVE_ADAPTER_STATUS_WORK:
+        raise ValueError(f"aggregate regenerative-repair adapter status work exceeds {MAX_REGENERATIVE_ADAPTER_STATUS_WORK}")
+    if regenerative_adapter_serialized_lower_bound > MAX_REGENERATIVE_ADAPTER_SERIALIZED_BYTES:
+        raise ValueError(f"aggregate regenerative-repair adapter serialized lower bound exceeds {MAX_REGENERATIVE_ADAPTER_SERIALIZED_BYTES}")
     active_nonclaims = dict(NONCLAIMS)
     if has_organismal:
         active_nonclaims.update(ORGANISMAL_NONCLAIMS)
@@ -5881,6 +8458,8 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
         active_nonclaims.update(PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_NONCLAIMS)
     if has_longevity:
         active_nonclaims.update(LONGEVITY_AGING_EMPIRICAL_NONCLAIMS)
+    if has_regenerative:
+        active_nonclaims.update(REGENERATIVE_REPAIR_EMPIRICAL_NONCLAIMS)
     if has_pigmentation_empirical:
         active_nonclaims.update(PIGMENTATION_EMPIRICAL_NONCLAIMS)
     limitations = list(LIMITATIONS)
@@ -5896,6 +8475,8 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
         limitations.extend(PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_LIMITATIONS)
     if has_longevity:
         limitations.extend(LONGEVITY_AGING_EMPIRICAL_LIMITATIONS)
+    if has_regenerative:
+        limitations.extend(REGENERATIVE_REPAIR_EMPIRICAL_LIMITATIONS)
     if has_pigmentation_empirical:
         limitations.extend(PIGMENTATION_EMPIRICAL_LIMITATIONS)
     compatibilities = [
@@ -5907,6 +8488,178 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
     if len(set(compatibility_ids)) != len(compatibility_ids):
         raise ValueError("compatibility ID collision across canonical source pairs")
     compatibilities.sort(key=lambda item: item["compatibility_id"])
+    def build_resource_usage(projected_cov_count, projected_total_count, work):
+        resource_usage = {
+            "request_bytes": {"used": request_bytes, "limit": MAX_REQUEST_BYTES},
+            "source_reports": {"used": len(sources), "limit": MAX_REPORTS},
+            "aggregate_source_bytes": {"used": aggregate_report_bytes, "limit": MAX_AGGREGATE_REPORT_BYTES},
+            "claims": {"used": len(claims), "limit": MAX_CLAIMS},
+            "requirements": {"used": total_requirements, "limit": MAX_TOTAL_REQUIREMENTS},
+            "coverage_records": {"used": total_requirements, "limit": MAX_TOTAL_REQUIREMENTS},
+            "source_pairs": {"used": len(compatibilities), "limit": MAX_SOURCE_PAIRS},
+            "serialized_output_bytes": {"limit": MAX_OUTPUT_BYTES, "checked_at_encoding": True},
+            "json_nesting": {"limit": MAX_JSON_NESTING, "checked_at_ingestion": True},
+        }
+        if has_immune:
+            resource_usage.update({
+                "candidate_scopes": {
+                    "used": immune_candidate_scopes,
+                    "limit": MAX_IMMUNE_CANDIDATE_SCOPES,
+                    "native_usage_mirrored_per_source": True,
+                },
+                "immune_selector_occurrences": {
+                    "used": work["immune"]["selector_occurrences"],
+                    "limit": MAX_IMMUNE_SELECTOR_OCCURRENCES,
+                    "charged_before_occurrence_filtering": True,
+                },
+                "immune_selector_gap_work": {
+                    "used": work["immune"]["selector_gap_work"],
+                    "limit": MAX_IMMUNE_GAP_WORK,
+                    "charged_before_occurrence_filtering": True,
+                },
+            })
+        if has_reproductive:
+            resource_usage.update({
+                "reproductive_candidate_scopes": {
+                    "used": reproductive_candidate_scopes,
+                    "limit": MAX_REPRODUCTIVE_CANDIDATE_SCOPES,
+                    "native_usage_mirrored_per_source": True,
+                },
+                "reproductive_selector_occurrences": {
+                    "used": work["reproductive"]["selector_occurrences"],
+                    "limit": MAX_REPRODUCTIVE_SELECTOR_OCCURRENCES,
+                    "charged_before_occurrence_filtering": True,
+                },
+                "reproductive_selector_gap_work": {
+                    "used": work["reproductive"]["selector_gap_work"],
+                    "limit": MAX_REPRODUCTIVE_SELECTOR_GAP_WORK,
+                    "charged_before_occurrence_filtering": True,
+                },
+            })
+        if has_plant:
+            resource_usage.update({
+                "plant_candidate_scopes": {
+                    "used": plant_candidate_scopes,
+                    "limit": MAX_PLANT_CANDIDATE_SCOPES,
+                    "native_usage_mirrored_per_source": True,
+                },
+                "plant_selector_occurrences": {
+                    "used": work["plant"]["selector_occurrences"],
+                    "limit": MAX_PLANT_SELECTOR_OCCURRENCES,
+                    "charged_before_occurrence_filtering": True,
+                },
+                "plant_selector_gap_work": {
+                    "used": work["plant"]["selector_gap_work"],
+                    "limit": MAX_PLANT_SELECTOR_GAP_WORK,
+                    "charged_before_occurrence_filtering": True,
+                },
+            })
+        if has_longevity:
+            resource_usage.update({
+                "longevity_candidate_scopes": {
+                    "used": longevity_candidate_scopes,
+                    "limit": MAX_LONGEVITY_CANDIDATE_SCOPES,
+                    "native_usage_mirrored_per_source": True,
+                },
+                "longevity_selector_occurrences": {
+                    "used": work["longevity"]["selector_occurrences"],
+                    "limit": MAX_LONGEVITY_SELECTOR_OCCURRENCES,
+                    "charged_before_occurrence_filtering": True,
+                },
+                "longevity_selector_gap_work": {
+                    "used": work["longevity"]["selector_gap_work"],
+                    "limit": MAX_LONGEVITY_SELECTOR_GAP_WORK,
+                    "charged_before_occurrence_filtering": True,
+                },
+                "longevity_adapter_status_records": {
+                    "used": longevity_adapter_status_records,
+                    "limit": MAX_LONGEVITY_ADAPTER_STATUS_RECORDS,
+                    "source_preflight_mirrored": True,
+                },
+                "longevity_adapter_status_work": {
+                    "used": longevity_adapter_status_work,
+                    "limit": MAX_LONGEVITY_ADAPTER_STATUS_WORK,
+                    "source_preflight_mirrored": True,
+                },
+                "longevity_adapter_serialized_lower_bound_bytes": {
+                    "used": longevity_adapter_serialized_lower_bound,
+                    "limit": MAX_LONGEVITY_ADAPTER_SERIALIZED_BYTES,
+                    "source_preflight_mirrored": True,
+                    "conservative_lower_bound": True,
+                },
+            })
+        if has_regenerative:
+            resource_usage.update({
+                "regenerative_candidate_scopes": {
+                    "used": regenerative_candidate_scopes,
+                    "limit": MAX_REGENERATIVE_CANDIDATE_SCOPES,
+                    "native_usage_mirrored_per_source": True,
+                },
+                "regenerative_selector_occurrences": {
+                    "used": work["regenerative"]["selector_occurrences"],
+                    "limit": MAX_REGENERATIVE_SELECTOR_OCCURRENCES,
+                    "charged_before_occurrence_filtering": True,
+                },
+                "regenerative_selector_gap_work": {
+                    "used": work["regenerative"]["selector_gap_work"],
+                    "limit": MAX_REGENERATIVE_SELECTOR_GAP_WORK,
+                    "charged_before_occurrence_filtering": True,
+                },
+                "regenerative_adapter_status_records": {
+                    "used": regenerative_adapter_status_records,
+                    "limit": MAX_REGENERATIVE_ADAPTER_STATUS_RECORDS,
+                    "source_preflight_mirrored": True,
+                },
+                "regenerative_adapter_status_work": {
+                    "used": regenerative_adapter_status_work,
+                    "limit": MAX_REGENERATIVE_ADAPTER_STATUS_WORK,
+                    "source_preflight_mirrored": True,
+                },
+                "regenerative_adapter_serialized_lower_bound_bytes": {
+                    "used": regenerative_adapter_serialized_lower_bound,
+                    "limit": MAX_REGENERATIVE_ADAPTER_SERIALIZED_BYTES,
+                    "source_preflight_mirrored": True,
+                    "conservative_lower_bound": True,
+                },
+                "regenerative_adapter_categories": {
+                    "source_preflight_mirrored": True,
+                    "resource_bound_keys": sorted({
+                        key for item in regenerative_adapter_resources for key in item
+                    }),
+                },
+                "regenerative_projected_coverage_bytes": {
+                    "used": projected_cov_count,
+                    "limit": MAX_OUTPUT_BYTES,
+                    "charged_before_coverage_expansion": True,
+                    "conservative_upper_bound": True,
+                },
+                "regenerative_projected_serialized_output_bytes": {
+                    "used": projected_total_count,
+                    "limit": MAX_OUTPUT_BYTES,
+                    "charged_before_coverage_expansion": True,
+                    "conservative_upper_bound": True,
+                },
+            })
+        return resource_usage
+
+    regenerative_projected_coverage_bytes = 0
+    regenerative_projected_serialized_output_bytes = 0
+    if has_regenerative:
+        regenerative_projected_coverage_bytes, regenerative_projected_serialized_output_bytes, _ = (
+            _project_composed_report_bytes(
+                claims,
+                sources,
+                ledger_id,
+                request_bytes,
+                aggregate_report_bytes,
+                total_requirements,
+                active_nonclaims,
+                limitations,
+                compatibilities,
+                build_resource_usage,
+                MAX_OUTPUT_BYTES,
+            )
+        )
     coverage_records: list[dict[str, Any]] = []
     conflicts: list[dict[str, Any]] = []
     claim_records: list[dict[str, Any]] = []
@@ -5917,215 +8670,38 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
         for requirement_index, requirement in enumerate(claim["requirements"], start=1):
             requirement_id = f"requirement_{requirement_index:04d}"
             coverage, conflict = _coverage_for_requirement(
-                claim, requirement, requirement_id, sources, immune_work, reproductive_work, plant_work, longevity_work,
+                claim, requirement, requirement_id, sources, immune_work, reproductive_work, plant_work, longevity_work, regenerative_work,
             )
             claim_coverage.append(coverage)
             if conflict is not None:
                 claim_conflicts.append(conflict)
             involved_sources.update(ref["source_id"] for ref in coverage["source_refs"])
-        relevant_compatibilities = [
-            item
-            for item in compatibilities
-            if len(set(item["source_ids"]) & involved_sources) == 2
-        ]
-        blocking_codes = sorted({
-            code
-            for coverage in claim_coverage
-            for code in coverage["blocking_codes"]
-        } | {
-            code
-            for compatibility in relevant_compatibilities
-            for code in compatibility["incompatibility_codes"]
-        })
-        blocking_reasons = sorted({
-            reason
-            for coverage in claim_coverage
-            for reason in coverage["blocking_reasons"]
-        } | {
-            reason
-            for compatibility in relevant_compatibilities
-            for reason in compatibility["reasons"]
-        })
-        all_complete = all(coverage["status"] == "satisfied_measured_complete" for coverage in claim_coverage)
-        if claim["claim_kind"] == "biological_or_clinical":
-            status = "blocked_biological_or_clinical_nonclaim"
-            supported = False
-            blocking_codes.extend(("biological_or_clinical_claim_not_supported_by_source_schemas", "complete_oncogenic_evidence_is_not_oncogenic_safety"))
-            blocking_reasons.extend((
-                "None of the supported source schemas supplies positive empirical biological or clinical support for this claim kind.",
-                "Even complete measured oncogenic evidence is evidence completeness only and cannot establish oncogenic safety.",
-            ))
-        elif all_complete and not claim_conflicts:
-            status = "eligible_for_scoped_human_review"
-            supported = True
-            blocking_codes = []
-            blocking_reasons = []
-        else:
-            supported = False
-            statuses = {coverage["status"] for coverage in claim_coverage}
-            if claim_conflicts:
-                identifier_statuses = {
-                    coverage["status"]
-                    for coverage in claim_coverage
-                    if any(code.startswith("native_identifier_") for code in coverage["blocking_codes"])
-                }
-                if identifier_statuses:
-                    status = min(identifier_statuses, key=lambda item: STATUS_PRECEDENCE[item])
-                else:
-                    status = "blocked_contradictory" if any(item["kind"] == "unresolved_evidence_status_conflict" for item in claim_conflicts) else "blocked_ambiguous"
-                if any(item["kind"] == "scope_mismatch" for item in claim_conflicts):
-                    status = "blocked_scope_mismatch"
-            else:
-                status = min(statuses, key=lambda item: STATUS_PRECEDENCE[item])
-        claim_records.append({
-            "claim_id": claim["claim_id"],
-            "claim_kind": claim["claim_kind"],
-            "scope_id": claim["scope_id"],
-            "scope_provenance": "declared_unverified",
-            "status": status,
-            "claim_supported": supported,
-            "human_review_authorization": "eligible_for_scoped_human_review_only" if supported else "not_eligible",
-            "intervention_authorized": False,
-            "requirement_coverage_ids": [item["coverage_id"] for item in claim_coverage],
-            "conflict_ids": sorted(item["conflict_id"] for item in claim_conflicts),
-            "incompatibility_ids": sorted(item["compatibility_id"] for item in relevant_compatibilities),
-            "blocking_codes": sorted(set(blocking_codes)),
-            "blocking_reasons": sorted(set(blocking_reasons)),
-        })
+        claim_records.append(_finalize_claim_record(claim, claim_coverage, claim_conflicts, compatibilities))
         coverage_records.extend(claim_coverage)
         conflicts.extend(claim_conflicts)
     coverage_records.sort(key=lambda item: item["coverage_id"])
     conflicts.sort(key=lambda item: item["conflict_id"])
-    resource_usage = {
-        "request_bytes": {"used": request_bytes, "limit": MAX_REQUEST_BYTES},
-        "source_reports": {"used": len(sources), "limit": MAX_REPORTS},
-        "aggregate_source_bytes": {"used": aggregate_report_bytes, "limit": MAX_AGGREGATE_REPORT_BYTES},
-        "claims": {"used": len(claims), "limit": MAX_CLAIMS},
-        "requirements": {"used": total_requirements, "limit": MAX_TOTAL_REQUIREMENTS},
-        "coverage_records": {"used": len(coverage_records), "limit": MAX_TOTAL_REQUIREMENTS},
-        "source_pairs": {"used": len(compatibilities), "limit": MAX_SOURCE_PAIRS},
-        "serialized_output_bytes": {"limit": MAX_OUTPUT_BYTES, "checked_at_encoding": True},
-        "json_nesting": {"limit": MAX_JSON_NESTING, "checked_at_ingestion": True},
-    }
-    if has_immune:
-        resource_usage.update({
-            "candidate_scopes": {
-                "used": immune_candidate_scopes,
-                "limit": MAX_IMMUNE_CANDIDATE_SCOPES,
-                "native_usage_mirrored_per_source": True,
-            },
-            "immune_selector_occurrences": {
-                "used": immune_work["selector_occurrences"],
-                "limit": MAX_IMMUNE_SELECTOR_OCCURRENCES,
-                "charged_before_occurrence_filtering": True,
-            },
-            "immune_selector_gap_work": {
-                "used": immune_work["selector_gap_work"],
-                "limit": MAX_IMMUNE_GAP_WORK,
-                "charged_before_occurrence_filtering": True,
-            },
-        })
-    if has_reproductive:
-        resource_usage.update({
-            "reproductive_candidate_scopes": {
-                "used": reproductive_candidate_scopes,
-                "limit": MAX_REPRODUCTIVE_CANDIDATE_SCOPES,
-                "native_usage_mirrored_per_source": True,
-            },
-            "reproductive_selector_occurrences": {
-                "used": reproductive_work["selector_occurrences"],
-                "limit": MAX_REPRODUCTIVE_SELECTOR_OCCURRENCES,
-                "charged_before_occurrence_filtering": True,
-            },
-            "reproductive_selector_gap_work": {
-                "used": reproductive_work["selector_gap_work"],
-                "limit": MAX_REPRODUCTIVE_SELECTOR_GAP_WORK,
-                "charged_before_occurrence_filtering": True,
-            },
-        })
-    if has_plant:
-        resource_usage.update({
-            "plant_candidate_scopes": {
-                "used": plant_candidate_scopes,
-                "limit": MAX_PLANT_CANDIDATE_SCOPES,
-                "native_usage_mirrored_per_source": True,
-            },
-            "plant_selector_occurrences": {
-                "used": plant_work["selector_occurrences"],
-                "limit": MAX_PLANT_SELECTOR_OCCURRENCES,
-                "charged_before_occurrence_filtering": True,
-            },
-            "plant_selector_gap_work": {
-                "used": plant_work["selector_gap_work"],
-                "limit": MAX_PLANT_SELECTOR_GAP_WORK,
-                "charged_before_occurrence_filtering": True,
-            },
-        })
-    if has_longevity:
-        resource_usage.update({
-            "longevity_candidate_scopes": {
-                "used": longevity_candidate_scopes,
-                "limit": MAX_LONGEVITY_CANDIDATE_SCOPES,
-                "native_usage_mirrored_per_source": True,
-            },
-            "longevity_selector_occurrences": {
-                "used": longevity_work["selector_occurrences"],
-                "limit": MAX_LONGEVITY_SELECTOR_OCCURRENCES,
-                "charged_before_occurrence_filtering": True,
-            },
-            "longevity_selector_gap_work": {
-                "used": longevity_work["selector_gap_work"],
-                "limit": MAX_LONGEVITY_SELECTOR_GAP_WORK,
-                "charged_before_occurrence_filtering": True,
-            },
-            "longevity_adapter_status_records": {
-                "used": longevity_adapter_status_records,
-                "limit": MAX_LONGEVITY_ADAPTER_STATUS_RECORDS,
-                "source_preflight_mirrored": True,
-            },
-            "longevity_adapter_status_work": {
-                "used": longevity_adapter_status_work,
-                "limit": MAX_LONGEVITY_ADAPTER_STATUS_WORK,
-                "source_preflight_mirrored": True,
-            },
-            "longevity_adapter_serialized_lower_bound_bytes": {
-                "used": longevity_adapter_serialized_lower_bound,
-                "limit": MAX_LONGEVITY_ADAPTER_SERIALIZED_BYTES,
-                "source_preflight_mirrored": True,
-                "conservative_lower_bound": True,
-            },
-        })
+    resource_usage = build_resource_usage(
+        regenerative_projected_coverage_bytes,
+        regenerative_projected_serialized_output_bytes,
+        {
+            "immune": immune_work,
+            "reproductive": reproductive_work,
+            "plant": plant_work,
+            "longevity": longevity_work,
+            "regenerative": regenerative_work,
+        },
+    )
     return {
         "schema_id": SCHEMA_ID,
         "ledger_id": ledger_id,
-        "composition": {
-            "read_only_evidence_juxtaposition": True,
-            "simulations_rerun": False,
-            "simulation_models_rerun": False,
-            "calibration_rerun": False,
-            "public_assessment_entrypoints_invoked": False,
-            "empirical_assessments_recomputed_for_native_validation": True,
-            "parameters_transferred": False,
-            "biological_states_coupled": False,
-            "numerical_metrics_pooled": False,
-            "conflicts_averaged_or_majority_voted": False,
-            "scope_links_authenticated": False,
-            "safety_or_readiness_score_computed": False,
-            "native_vocabularies_preserved": True,
-        },
+        "composition": _composition_record(),
         "sources": sources,
         "compatibilities": compatibilities,
         "coverage": coverage_records,
         "conflicts": conflicts,
         "claims": claim_records,
-        "readiness": {
-            "confirmatory_biological_or_clinical_claim_allowed": False,
-            "clinical_ready": False,
-            "oncogenic_safety_established": False,
-            "human_efficacy_established": False,
-            "nonclaim_codes": sorted(active_nonclaims),
-            "nonclaims": _nonclaim_records(active_nonclaims),
-        },
+        "readiness": _readiness_record(active_nonclaims),
         "resource_usage": resource_usage,
         "limitations": limitations,
     }
@@ -6143,6 +8719,41 @@ def _enforce_longevity_aggregate_preflight(resources: Sequence[Mapping[str, Any]
         raise ValueError(f"aggregate longevity/aging adapter serialized lower bound exceeds {MAX_LONGEVITY_ADAPTER_SERIALIZED_BYTES}")
 
 
+def _enforce_regenerative_aggregate_preflight(resources: Sequence[Mapping[str, Any]]) -> None:
+    status_records = sum(item["preflight_status_records"]["used"] for item in resources)
+    status_work = sum(item["preflight_status_work"]["used"] for item in resources)
+    serialized_lower_bound = sum(item["serialized_lower_bound_bytes"]["used"] for item in resources)
+    if status_records > MAX_REGENERATIVE_ADAPTER_STATUS_RECORDS:
+        raise ValueError(f"aggregate regenerative-repair adapter status records exceed {MAX_REGENERATIVE_ADAPTER_STATUS_RECORDS}")
+    if status_work > MAX_REGENERATIVE_ADAPTER_STATUS_WORK:
+        raise ValueError(f"aggregate regenerative-repair adapter status work exceeds {MAX_REGENERATIVE_ADAPTER_STATUS_WORK}")
+    if serialized_lower_bound > MAX_REGENERATIVE_ADAPTER_SERIALIZED_BYTES:
+        raise ValueError(f"aggregate regenerative-repair adapter serialized lower bound exceeds {MAX_REGENERATIVE_ADAPTER_SERIALIZED_BYTES}")
+    for key, limit_name in (
+        ("source_bytes", "MAX_REGENERATIVE_SOURCE_BYTES"),
+        ("json_nodes", "MAX_REGENERATIVE_JSON_NODES"),
+        ("json_string_bytes", "MAX_REGENERATIVE_JSON_STRING_BYTES"),
+        ("candidate_scopes", "MAX_REGENERATIVE_CANDIDATE_SCOPES"),
+        ("occurrences", "MAX_REGENERATIVE_OCCURRENCES"),
+        ("comparisons", "MAX_REGENERATIVE_COMPARISONS"),
+        ("unit_components", "MAX_REGENERATIVE_UNIT_COMPONENTS"),
+        ("sites_wounds", "MAX_REGENERATIVE_SITES_WOUNDS"),
+        ("cohorts_strata", "MAX_REGENERATIVE_COHORTS_STRATA"),
+        ("modality_batch_qc", "MAX_REGENERATIVE_MODALITY_BATCH_QC"),
+        ("schedules_terminal", "MAX_REGENERATIVE_SCHEDULE_TERMINAL"),
+        ("support_withdrawal_episodes", "MAX_REGENERATIVE_SUPPORT_EPISODES"),
+        ("mirrors", "MAX_REGENERATIVE_MIRRORS"),
+        ("analysis_denominators", "MAX_REGENERATIVE_ANALYSIS_DENOMINATORS"),
+    ):
+        used = sum(item[key]["used"] for item in resources)
+        limit = globals()[limit_name]
+        if used > limit:
+            raise ValueError(f"aggregate regenerative-repair adapter {key} exceeds {limit}")
+    max_nesting = max((item["json_nesting"]["used"] for item in resources), default=0)
+    if max_nesting > MAX_REGENERATIVE_JSON_NESTING:
+        raise ValueError(f"aggregate regenerative-repair adapter json_nesting exceeds {MAX_REGENERATIVE_JSON_NESTING}")
+
+
 def compose_safety_evidence_ledger(request_path: str | Path) -> dict[str, Any]:
     """Load one request and compose a deterministic report without side effects."""
     resolved_request = Path(request_path).resolve(strict=True)
@@ -6152,24 +8763,37 @@ def compose_safety_evidence_ledger(request_path: str | Path) -> dict[str, Any]:
     request_root = resolved_request.parent
     source_items = []
     longevity_plans = []
+    regenerative_plans = []
     aggregate_bytes = 0
     for entry in report_entries:
         raw, pin = _resolve_report(request_root, entry)
         aggregate_bytes += len(raw)
         report_document = _parse_report_json(raw, f"report {entry['source_id']}")
+        if not isinstance(report_document, Mapping):
+            raise ValueError(f"report {entry['source_id']} must be a JSON object")
         if report_document.get("schema_id") == LONGEVITY_AGING_EMPIRICAL_SCHEMA:
             plan = _adapt_longevity_aging_empirical(
                 entry["source_id"], report_document, pin, entry["scope_id"], _preflight_only=True,
             )
             source_items.append((entry, plan))
             longevity_plans.append(plan)
+        elif report_document.get("schema_id") == REGENERATIVE_REPAIR_EMPIRICAL_SCHEMA:
+            plan = _adapt_regenerative_repair_empirical(
+                entry["source_id"], report_document, pin, entry["scope_id"], _preflight_only=True,
+            )
+            source_items.append((entry, plan))
+            regenerative_plans.append(plan)
         else:
             source_items.append((
                 entry, _adapt_source(entry["source_id"], report_document, pin, entry["scope_id"]),
             ))
     _enforce_longevity_aggregate_preflight([plan["resource_usage"] for plan in longevity_plans])
+    _enforce_regenerative_aggregate_preflight([plan["resource_usage"] for plan in regenerative_plans])
     sources = [
-        _adapt_longevity_aging_empirical(
+        _adapt_regenerative_repair_empirical(
+            entry["source_id"], item["native_report"], pin=item["pin"], scope_id=entry["scope_id"],
+            _cached_plan=item,
+        ) if item.get("_regenerative_plan") else _adapt_longevity_aging_empirical(
             entry["source_id"], item["native_report"], pin=item["pin"], scope_id=entry["scope_id"],
             _cached_plan=item,
         ) if item.get("_longevity_plan") else item
@@ -6183,6 +8807,117 @@ def compose_safety_evidence_ledger(request_path: str | Path) -> dict[str, Any]:
         aggregate_bytes,
         total_requirements,
     )
+
+
+def _strict_json_serialized_size(
+    value: Any,
+    level: int = 0,
+    canonical_number=_canonical_regenerative_number,
+) -> int:
+    """Exact UTF-8 byte size of _encode_exposure_aware(value) without the trailing newline."""
+    token_cache: dict[str, int] = {}
+    container_cache: dict[tuple[int, int], int] = {}
+
+    def token_size(text: str) -> int:
+        cached = token_cache.get(text)
+        if cached is None:
+            cached = len(json.dumps(text, allow_nan=False).encode("utf-8"))
+            if len(text) <= 512:
+                token_cache[text] = cached
+        return cached
+
+    def emit_size(item: Any, depth: int) -> int:
+        if item is None:
+            return 4
+        if item is True:
+            return 4
+        if item is False:
+            return 5
+        if isinstance(item, Decimal):
+            return len(canonical_number(item).encode("utf-8"))
+        if type(item) is int:
+            return len(str(item))
+        if type(item) is float:
+            return len(json.dumps(item, allow_nan=False).encode("utf-8"))
+        if isinstance(item, str):
+            return token_size(item)
+        if isinstance(item, Mapping):
+            cache_key = (id(item), depth)
+            cached = container_cache.get(cache_key)
+            if cached is not None:
+                return cached
+            if any(not isinstance(key, str) for key in item):
+                raise ValueError("cross-model safety ledger object keys must be strings")
+            if not item:
+                return 2
+            total = 2
+            for index, key in enumerate(sorted(item)):
+                if index:
+                    total += 2
+                total += 2 * (depth + 1)
+                total += token_size(key)
+                total += 2
+                total += emit_size(item[key], depth + 1)
+            total += 1 + 2 * depth + 1
+            container_cache[cache_key] = total
+            return total
+        if isinstance(item, Sequence) and not isinstance(item, (str, bytes, bytearray)):
+            cache_key = (id(item), depth)
+            cached = container_cache.get(cache_key)
+            if cached is not None:
+                return cached
+            if not item:
+                return 2
+            total = 2
+            for index, child in enumerate(item):
+                if index:
+                    total += 2
+                total += 2 * (depth + 1)
+                total += emit_size(child, depth + 1)
+            total += 1 + 2 * depth + 1
+            container_cache[cache_key] = total
+            return total
+        raise ValueError(f"unsupported cross-model safety ledger value type: {type(item).__name__}")
+
+    return emit_size(value, level)
+
+
+def _regenerative_raw_lifecycle_item_count(document: Mapping[str, Any], limit: int) -> int:
+    count = 0
+    withdrawal = document.get("withdrawal_design")
+    if isinstance(withdrawal, Mapping):
+        count += 1
+        supports = withdrawal.get("temporary_supports")
+        if isinstance(supports, Sequence) and not isinstance(supports, (str, bytes, bytearray)):
+            count += len(supports)
+            if count > limit:
+                return count
+        persistent = withdrawal.get("persistent_support_durability")
+        if isinstance(persistent, Mapping):
+            count += 1
+            support_ids = persistent.get("persistent_support_ids")
+            if isinstance(support_ids, Sequence) and not isinstance(support_ids, (str, bytes, bytearray)):
+                count += len(support_ids)
+                if count > limit:
+                    return count
+        if isinstance(withdrawal.get("implant_removal_event"), Mapping):
+            count += 1
+    if isinstance(document.get("reinjury_design"), Mapping):
+        count += 1
+    intervention = document.get("intervention")
+    if isinstance(intervention, Mapping) and intervention.get("implant_id") is not None:
+        count += 1
+    for registry in ("observations", "adverse_records"):
+        records = document.get(registry)
+        if isinstance(records, Sequence) and not isinstance(records, (str, bytes, bytearray)):
+            for record in records:
+                if isinstance(record, Mapping):
+                    support_ids = record.get("persistent_support_ids")
+                    if isinstance(support_ids, Sequence) and not isinstance(support_ids, (str, bytes, bytearray)):
+                        count += len(support_ids)
+                        if count > limit:
+                            return count
+    return count
 
 
 def _encode_exposure_aware(report: Mapping[str, Any], canonical_number=_canonical_exposure_number) -> bytes:
@@ -6267,6 +9002,12 @@ def encode_safety_evidence_ledger(report: Mapping[str, Any]) -> bytes:
         isinstance(source, Mapping) and source.get("schema_id") == LONGEVITY_AGING_EMPIRICAL_SCHEMA
         for source in sources
     )
+    has_regenerative = isinstance(sources, Sequence) and any(
+        isinstance(source, Mapping) and source.get("schema_id") == REGENERATIVE_REPAIR_EMPIRICAL_SCHEMA
+        for source in sources
+    )
+    if has_regenerative:
+        return _encode_exposure_aware(report, _canonical_regenerative_number)
     if has_longevity:
         return _encode_exposure_aware(report, _canonical_longevity_number)
     if has_plant:

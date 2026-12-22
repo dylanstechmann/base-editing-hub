@@ -79,6 +79,7 @@ basehub assess-immune-pathology-evidence --dataset examples/immune_pathology_emp
 basehub assess-reproductive-developmental-evidence --dataset examples/reproductive_developmental_empirical_demo.json
 basehub assess-pigmentation-evidence --dataset examples/pigmentation_empirical_demo.json
 basehub assess-longevity-aging-evidence --dataset examples/longevity_aging_empirical_demo.json
+basehub assess-regenerative-repair-evidence --dataset examples/regenerative_repair_empirical_demo.json
 basehub compose-safety-evidence-ledger --request examples/cross_model_safety_ledger/request.json
 basehub compose-safety-evidence-ledger --request examples/cross_model_safety_ledger/request_chromatin_multiomic.json
 basehub compose-safety-evidence-ledger --request examples/cross_model_safety_ledger/request_organismal_function.json
@@ -87,6 +88,7 @@ basehub compose-safety-evidence-ledger --request examples/cross_model_safety_led
 basehub compose-safety-evidence-ledger --request examples/cross_model_safety_ledger/request_immune_pathology.json
 basehub compose-safety-evidence-ledger --request examples/cross_model_safety_ledger/request_reproductive_developmental.json
 basehub compose-safety-evidence-ledger --request examples/cross_model_safety_ledger/request_longevity_aging.json
+basehub compose-safety-evidence-ledger --request examples/regenerative_repair_empirical_ledger_demo.json
 ```
 
 - **Declared plant regeneration/generational empirical boundary (Wave 24):**
@@ -166,6 +168,47 @@ basehub compose-safety-evidence-ledger --request examples/cross_model_safety_led
   [`../docs/CROSS_MODEL_SAFETY_LEDGER.md`](../docs/CROSS_MODEL_SAFETY_LEDGER.md)
   for composition selectors, preflight limits, and replay boundaries.
 
+- **Declared cutaneous regenerative-repair empirical boundary (Wave 26):**
+  `basehub assess-regenerative-repair-evidence` accepts
+  `baseevidence-regenerative-repair-empirical-input/1` and emits
+  `baseevidence-regenerative-repair-empirical/1` under analysis kind
+  `offline_deterministic_regenerative_repair_independent_unit_evidence_accounting`
+  for cutaneous in-vivo animal and observational/interventional human records.
+  Seven non-pooled domains ordered D1–D7 separately account macroscopic
+  closure/epithelial coverage, reepithelialization/architecture, appendage
+  neogenesis, vascular/neural integration, direct function/mechanical competence,
+  scar/fibrosis/adverse remodeling, and post-withdrawal durability/reinjury.
+  Organisms/components are independent units (nested wounds/sites/limbs/digits/
+  sections/fields/images/constructs/assays/technical replicates/visits never
+  inflate n); missing/null remains unknown distinct from measured `observed_zero`,
+  below-LOD/LOQ bounds are not zero, all-N/A/empty/zero analysis sets never
+  complete, support/withdrawal/implant lifecycle and same-context mirrors fail
+  closed, and observational/interventional designs remain separate. Resource
+  projection/caps, strict-finite canonical JSON, and atomic no-clobber CLI output
+  are fail-closed.
+
+  ```sh
+  basehub assess-regenerative-repair-evidence --dataset examples/regenerative_repair_empirical_demo.json [--out <PATH>]
+  basehub compose-safety-evidence-ledger --request examples/regenerative_repair_empirical_ledger_demo.json [--out <PATH>]
+  ```
+
+  The ledger adapter uses 73 exact selectors (11 source-level) with
+  whole-occurrence conjunction before deduplicated union, same-context mirrors,
+  exact full-report serialization projection, and once-per-source private native
+  validation without a public assessor, simulator, or calibrator. The committed
+  demo and composition are visibly **SYNTHETIC TEST-ONLY**, empty/failing:
+  research is `blocked_missing/false`, biological/clinical is
+  `blocked_biological_or_clinical_nonclaim/false`, and complete measured-looking
+  fixtures are invented tests, not datasets or results. Maximum positive claim is
+  exactly `eligible_for_scoped_human_review`, meaning research completeness only:
+  never biological/clinical readiness, efficacy, safety, cosmetic benefit,
+  regeneration proof, human translation, or intervention authorization. No
+  ARRIVE 2.0, SYRCLE, or WRAHPS certification or biological validation is claimed.
+  See [`../docs/REGENERATIVE_REPAIR_EMPIRICAL.md`](../docs/REGENERATIVE_REPAIR_EMPIRICAL.md)
+  and
+  [`../docs/CROSS_MODEL_SAFETY_LEDGER.md`](../docs/CROSS_MODEL_SAFETY_LEDGER.md)
+  for exact pins, selectors, resources, audits, and replay boundaries.
+
 ## Final Wave 25 post-remediation verification — GO
 
 **FINAL TREE VERIFIED AFTER THE LATE-LIFE LOWER-BOUND REMEDIATION.**
@@ -181,3 +224,24 @@ basehub compose-safety-evidence-ledger --request examples/cross_model_safety_led
 - Final release-candidate re-audit is **GO after the inclusive D4/D5 late-life lower-bound fix**, with **49 native tests** and **5/5 targeted closure probes**.
 
 The proposed checkpoint remains **not created or pushed** until the publication step; it is **not complete**.
+
+
+## Final Wave 26 post-remediation verification — GO
+
+**FINAL TREE VERIFIED AFTER ALL WAVE26 REMEDIATION ROUNDS.**
+
+- `uvx ruff check src tests scripts`: **PASS**.
+- Focused suites: **83/83 native tests** (38.670s), **26/26 Wave 26 ledger tests** (83.228s), and **153/153 existing full ledger tests** (289.314s).
+- `python3 -B scripts/verify_hub.py`: **1,386 tests OK**, `tests_ok:true` (test **1636.709s**; wall **1641.392s**); **13 modalities**, **20 receipts**, **2 vectors**, and **web bundle OK**.
+- `PYTHONPATH=src python3 -B -m baseevidence.cli --version`: `baseevidence 0.9.8`; `baseevidence.__version__` is `0.9.8`.
+- Demo replay verified independently: native artifact **59,541 bytes**, SHA-256 `b10067c0f0e8da21cae5b06b098d963fd3845a5bd06155448575fdfa79bc3bf4`; request **2,795 bytes**, SHA-256 `d0b6c51e917d56629211627c085eac5375fef0fdea2a7da20b0b303b995b710a`; composed stdout **277,957 bytes**, SHA-256 `d699aa60a477db8921be7c7b1d60ac70dfcde7d94a1a67cf137507a41913d84e`.
+- Focused suites verify exclusive no-clobber, stdout/file equality, cross-seed/reorder replay, exact projection/caps, and clean exit-2 malformed-input no-partial-stdout behavior. All **23 pre-Wave26 artifact/request pins plus 9 pre-Wave26 composed pins** remain byte-exact; current inventory is **25 plus 10**.
+- `git diff --check`: clean; changed-documentation local links: **0 missing**.
+- Logs: `/tmp/kilo/wave26-docs-rc/` (`test_regenerative_repair_empirical.log`, `test_wave26_regenerative_repair_ledger.log`, `test_cross_model_safety_ledger.log`, `verify-hub.stdout`, `verify-hub.stderr`, `verify-hub.time`).
+
+The proposed Wave 26 checkpoint remains **not created or pushed**; this wave
+branch is left uncommitted for independent final release-candidate review. No
+real measured dataset, wet-lab work, owner independent source review, biological
+validation, clinical/translational result, or reporting-guideline certification
+is added by this documentation. Version surfaces record `0.9.8`; all 23
+pre-Wave26 artifact/request pins plus 9 composed pins remain byte-exact.

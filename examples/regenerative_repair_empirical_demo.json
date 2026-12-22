@@ -1,0 +1,131 @@
+{
+  "schema_id": "baseevidence-regenerative-repair-empirical-input/1",
+  "dataset_id": "SYNTHETIC-TEST-ONLY-regenerative-repair-empty-not-biological-evidence",
+  "scope_id": "SYNTHETIC-TEST-ONLY-empty-regenerative-repair-scope",
+  "model_class": "animal",
+  "design_class": "animal_in_vivo",
+  "species_id": "SYNTHETIC-TEST-ONLY-not-a-species",
+  "taxonomic_class": "SYNTHETIC-TEST-ONLY-not-a-taxonomic-class",
+  "target_scope": {
+    "target_tissue": "cutaneous",
+    "target_region": "other_cutaneous",
+    "in_vivo": true,
+    "description": "SYNTHETIC TEST-ONLY cutaneous in-vivo v1 scope; no noncutaneous, ex-vivo, animal, human, wound, or biological record exists."
+  },
+  "intervention": {
+    "intervention_id": "SYNTHETIC-TEST-ONLY-no-intervention",
+    "formulation_id": "SYNTHETIC-TEST-ONLY-no-formulation",
+    "graft_or_flap_present": false,
+    "implant_present": false,
+    "implant_state": "absent",
+    "implant_id": null,
+    "description": "SYNTHETIC TEST-ONLY placeholder; no intervention, organism, wound, exposure, assay, or biological record exists."
+  },
+  "time_unit": "SYNTHETIC-TEST-ONLY-native-time-unit",
+  "maximum_primary_followup": 1,
+  "research_scope": {
+    "description": "SYNTHETIC TEST-ONLY empty failing regenerative-repair scope; no closure, architecture, appendage, integration, function, adverse, durability, or reinjury evidence exists.",
+    "domain_applicability": {
+      "D1": {"applicable": true, "rationale": "SYNTHETIC TEST-ONLY D1 core scope is empty and not_assessed; closure would not equal regeneration.", "arm_ids": [], "stratum_ids": [], "mirrored_domain_codes": []},
+      "D2": {"applicable": true, "rationale": "SYNTHETIC TEST-ONLY D2 core scope is empty and not_assessed; no architecture record exists.", "arm_ids": [], "stratum_ids": [], "mirrored_domain_codes": []},
+      "D3": {"applicable": false, "rationale": "SYNTHETIC TEST-ONLY prospective N/A: no appendage regeneration is targeted or claimed and no populated record exists.", "arm_ids": [], "stratum_ids": [], "mirrored_domain_codes": []},
+      "D4": {"applicable": false, "rationale": "SYNTHETIC TEST-ONLY prospective N/A: no vascular or neural integration is targeted or claimed and no populated record exists.", "arm_ids": [], "stratum_ids": [], "mirrored_domain_codes": []},
+      "D5": {"applicable": true, "rationale": "SYNTHETIC TEST-ONLY D5 core scope is empty and not_assessed; coverage would not equal function or mechanics.", "arm_ids": [], "stratum_ids": [], "mirrored_domain_codes": []},
+      "D6": {"applicable": true, "rationale": "SYNTHETIC TEST-ONLY D6 core scope is empty and not_assessed; missing pathology is unknown, never absence or safety.", "arm_ids": [], "stratum_ids": [], "mirrored_domain_codes": []},
+      "D7": {"applicable": false, "rationale": "SYNTHETIC TEST-ONLY prospective N/A: no durability or reinjury claim, withdrawal design, or populated mirror exists.", "arm_ids": [], "stratum_ids": [], "mirrored_domain_codes": []}
+    },
+    "schedules": {"D1": {}, "D2": {}, "D3": {}, "D4": {}, "D5": {}, "D6": {}},
+    "vascular_neural_subscopes": {
+      "vascular": {"applicable": false, "rationale": "SYNTHETIC TEST-ONLY prospective vascular N/A; no vascular target or record exists."},
+      "neural": {"applicable": false, "response_kinds": [], "rationale": "SYNTHETIC TEST-ONLY prospective neural N/A; no neural target or response record exists."}
+    },
+    "mechanical_endpoint_scope": {
+      "force_deformation_recovery": {"applicable": false, "rationale": "SYNTHETIC TEST-ONLY no mechanical endpoint or record."},
+      "stiffness_elasticity": {"applicable": false, "rationale": "SYNTHETIC TEST-ONLY no stiffness/elasticity endpoint or record."},
+      "max_load_deformation": {"applicable": false, "rationale": "SYNTHETIC TEST-ONLY no maximum load/deformation endpoint or record."},
+      "failure_energy_toughness": {"applicable": false, "rationale": "SYNTHETIC TEST-ONLY no failure-energy/toughness endpoint or record."},
+      "hysteresis_dissipation": {"applicable": false, "rationale": "SYNTHETIC TEST-ONLY no hysteresis/dissipation endpoint or record."},
+      "creep_fatigue": {"applicable": false, "rationale": "SYNTHETIC TEST-ONLY no creep/fatigue endpoint or record."},
+      "interface_failure": {"applicable": false, "rationale": "SYNTHETIC TEST-ONLY no interface-failure endpoint or record."}
+    },
+    "barrier_function_scope": {
+      "epithelial_water_transport": {"applicable": false, "rationale": "SYNTHETIC TEST-ONLY no water-transport endpoint or record."},
+      "epithelial_tracer_transport": {"applicable": false, "rationale": "SYNTHETIC TEST-ONLY no tracer-transport endpoint or record."},
+      "epithelial_electrical_resistance": {"applicable": false, "rationale": "SYNTHETIC TEST-ONLY no electrical-resistance endpoint or record."},
+      "epithelial_microbial_exclusion": {"applicable": false, "rationale": "SYNTHETIC TEST-ONLY no microbial-exclusion endpoint or record."},
+      "other_cutaneous_physiological_function": {"applicable": false, "rationale": "SYNTHETIC TEST-ONLY no other cutaneous function endpoint or record."}
+    },
+    "adverse_outcome_scope": {
+      "scar": {"applicable": false, "rationale": "SYNTHETIC TEST-ONLY empty scope; no scar record exists."},
+      "fibrosis": {"applicable": false, "rationale": "SYNTHETIC TEST-ONLY empty scope; no fibrosis record exists."},
+      "collagen_architecture": {"applicable": false, "rationale": "SYNTHETIC TEST-ONLY empty scope; no collagen record exists."},
+      "contracture": {"applicable": false, "rationale": "SYNTHETIC TEST-ONLY empty scope; no contracture record exists."},
+      "dehiscence": {"applicable": false, "rationale": "SYNTHETIC TEST-ONLY empty scope; no dehiscence record exists."},
+      "reulceration": {"applicable": false, "rationale": "SYNTHETIC TEST-ONLY empty scope; no re-ulceration record exists."},
+      "necrosis": {"applicable": false, "rationale": "SYNTHETIC TEST-ONLY empty scope; no necrosis record exists."},
+      "infection": {"applicable": false, "rationale": "SYNTHETIC TEST-ONLY empty scope; no infection record exists."},
+      "chronic_inflammation": {"applicable": false, "rationale": "SYNTHETIC TEST-ONLY empty scope; no inflammation record exists."},
+      "ectopic_growth": {"applicable": false, "rationale": "SYNTHETIC TEST-ONLY empty scope; no ectopic-growth record exists."},
+      "dysplastic_growth": {"applicable": false, "rationale": "SYNTHETIC TEST-ONLY empty scope; no dysplasia record exists."},
+      "uncontrolled_growth": {"applicable": false, "rationale": "SYNTHETIC TEST-ONLY empty scope; no uncontrolled-growth record exists."},
+      "graft_loss": {"applicable": false, "rationale": "SYNTHETIC TEST-ONLY prospective non-graft N/A; no graft or graft-loss record exists."},
+      "graft_revision": {"applicable": false, "rationale": "SYNTHETIC TEST-ONLY prospective non-graft N/A; no graft or revision record exists."},
+      "local_pain": {"applicable": false, "rationale": "SYNTHETIC TEST-ONLY empty scope; no pain record exists."}
+    },
+    "rationale": "SYNTHETIC TEST-ONLY core scopes are empty and failing; conditional scopes have prospective N/A rationales and no observations."
+  },
+  "provenance": {
+    "record_kind": "synthetic",
+    "source_description": "SYNTHETIC TEST-ONLY software demo; no organism, wound/site, husbandry, assay, observation, pathology, clinical adverse record, QC, or biological evidence exists.",
+    "source_locator": "SYNTHETIC-TEST-ONLY://examples/regenerative_repair_empirical_demo.json; nonbiological and not assessed"
+  },
+  "design_reporting": {
+    "sample_size_rationale_status": "incomplete",
+    "sample_size_rationale": "SYNTHETIC TEST-ONLY no sample-size rationale, organisms, sites, or power claim exists.",
+    "allocation_selection_reporting_status": "incomplete",
+    "allocation_selection_reporting": "SYNTHETIC TEST-ONLY no allocation, terminal selection, blinding, or clinical reporting exists; ARRIVE 2.0 and WRAHPS are not certified.",
+    "stage_blinding_knowledge": {
+      "allocation": {"reporting_status": "incomplete", "knowledge_reporting": "SYNTHETIC TEST-ONLY no allocation-stage blinding knowledge."},
+      "injury": {"reporting_status": "incomplete", "knowledge_reporting": "SYNTHETIC TEST-ONLY no injury-stage blinding knowledge."},
+      "assay": {"reporting_status": "incomplete", "knowledge_reporting": "SYNTHETIC TEST-ONLY no assay-stage blinding knowledge."},
+      "pathology": {"reporting_status": "incomplete", "knowledge_reporting": "SYNTHETIC TEST-ONLY no pathology-stage blinding knowledge."},
+      "mechanics": {"reporting_status": "incomplete", "knowledge_reporting": "SYNTHETIC TEST-ONLY no mechanics-stage blinding knowledge."},
+      "clinical": {"reporting_status": "incomplete", "knowledge_reporting": "SYNTHETIC TEST-ONLY no clinical-stage blinding knowledge."},
+      "durability": {"reporting_status": "incomplete", "knowledge_reporting": "SYNTHETIC TEST-ONLY no durability-stage blinding knowledge."}
+    },
+    "allocation_independent_counts": {
+      "D1": {"independent_organism_n": 0, "independent_component_n": 0, "nested_site_n": 0, "rationale": "SYNTHETIC TEST-ONLY zero independent organisms/components/sites; 0/0 remains undefined."},
+      "D2": {"independent_organism_n": 0, "independent_component_n": 0, "nested_site_n": 0, "rationale": "SYNTHETIC TEST-ONLY zero independent organisms/components/sites; 0/0 remains undefined."},
+      "D3": {"independent_organism_n": 0, "independent_component_n": 0, "nested_site_n": 0, "rationale": "SYNTHETIC TEST-ONLY zero independent organisms/components/sites; 0/0 remains undefined."},
+      "D4": {"independent_organism_n": 0, "independent_component_n": 0, "nested_site_n": 0, "rationale": "SYNTHETIC TEST-ONLY zero independent organisms/components/sites; 0/0 remains undefined."},
+      "D5": {"independent_organism_n": 0, "independent_component_n": 0, "nested_site_n": 0, "rationale": "SYNTHETIC TEST-ONLY zero independent organisms/components/sites; 0/0 remains undefined."},
+      "D6": {"independent_organism_n": 0, "independent_component_n": 0, "nested_site_n": 0, "rationale": "SYNTHETIC TEST-ONLY zero independent organisms/components/sites; 0/0 remains undefined."},
+      "D7": {"independent_organism_n": 0, "independent_component_n": 0, "nested_site_n": 0, "rationale": "SYNTHETIC TEST-ONLY zero independent organisms/components/sites; 0/0 remains undefined."}
+    },
+    "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC TEST-ONLY no design or reporting evidence.", "source_locator": "SYNTHETIC-TEST-ONLY://design-reporting/empty"}
+  },
+  "strata": [],
+  "arms": [],
+  "assignment_components": [],
+  "organisms": [],
+  "wound_sites": [],
+  "organism_dispositions": [],
+  "wound_dispositions": [],
+  "withdrawal_design": null,
+  "reinjury_design": null,
+  "requirements": [],
+  "assays": [],
+  "qc_records": [],
+  "observations": [],
+  "adverse_records": [],
+  "evidence_ledger": {
+    "macroscopic_wound_closure_and_epithelial_coverage": {"status": "not_assessed", "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC TEST-ONLY no D1 record.", "source_locator": "SYNTHETIC-TEST-ONLY://d1/not-assessed"}, "design": {"mode": "parallel_independent", "description": "SYNTHETIC TEST-ONLY no organisms, sites, or allocations."}, "treated_arm_ids": [], "comparator_arm_ids": [], "native_reference_arm_ids": [], "required_requirement_ids": [], "requirements_prespecified": false, "declared_common_completer_organism_ids": [], "limitations": "SYNTHETIC TEST-ONLY D1 empty, failing, not_assessed."},
+    "reepithelialization_and_tissue_architecture": {"status": "not_assessed", "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC TEST-ONLY no D2 record.", "source_locator": "SYNTHETIC-TEST-ONLY://d2/not-assessed"}, "design": {"mode": "parallel_independent", "description": "SYNTHETIC TEST-ONLY no architecture assessment."}, "treated_arm_ids": [], "comparator_arm_ids": [], "native_reference_arm_ids": [], "required_requirement_ids": [], "requirements_prespecified": false, "declared_common_completer_organism_ids": [], "limitations": "SYNTHETIC TEST-ONLY D2 empty, failing, not_assessed."},
+    "appendage_neogenesis_and_patterning": {"status": "not_assessed", "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC TEST-ONLY no D3 record.", "source_locator": "SYNTHETIC-TEST-ONLY://d3/not-assessed"}, "design": {"mode": "parallel_independent", "description": "SYNTHETIC TEST-ONLY no appendage assessment."}, "treated_arm_ids": [], "comparator_arm_ids": [], "native_reference_arm_ids": [], "required_requirement_ids": [], "requirements_prespecified": false, "declared_common_completer_organism_ids": [], "limitations": "SYNTHETIC TEST-ONLY D3 prospective N/A with no populated record."},
+    "vascular_and_neural_integration": {"status": "not_assessed", "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC TEST-ONLY no D4 record.", "source_locator": "SYNTHETIC-TEST-ONLY://d4/not-assessed"}, "design": {"mode": "parallel_independent", "description": "SYNTHETIC TEST-ONLY no integration assessment."}, "treated_arm_ids": [], "comparator_arm_ids": [], "native_reference_arm_ids": [], "required_requirement_ids": [], "requirements_prespecified": false, "declared_common_completer_organism_ids": [], "limitations": "SYNTHETIC TEST-ONLY D4 prospective N/A with no populated record."},
+    "tissue_specific_function_and_mechanical_competence": {"status": "not_assessed", "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC TEST-ONLY no D5 record.", "source_locator": "SYNTHETIC-TEST-ONLY://d5/not-assessed"}, "design": {"mode": "parallel_independent", "description": "SYNTHETIC TEST-ONLY no function or mechanics assessment."}, "treated_arm_ids": [], "comparator_arm_ids": [], "native_reference_arm_ids": [], "required_requirement_ids": [], "requirements_prespecified": false, "declared_common_completer_organism_ids": [], "limitations": "SYNTHETIC TEST-ONLY D5 empty, failing, not_assessed."},
+    "scar_fibrosis_contracture_and_adverse_remodeling": {"status": "not_assessed", "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC TEST-ONLY no D6 record.", "source_locator": "SYNTHETIC-TEST-ONLY://d6/not-assessed"}, "design": {"mode": "parallel_independent", "description": "SYNTHETIC TEST-ONLY no pathology or clinical surveillance."}, "treated_arm_ids": [], "comparator_arm_ids": [], "native_reference_arm_ids": [], "required_requirement_ids": [], "requirements_prespecified": false, "declared_common_completer_organism_ids": [], "limitations": "SYNTHETIC TEST-ONLY D6 empty, failing, not_assessed; unknown is not safety."},
+    "post_withdrawal_repair_durability_and_reinjury_response": {"status": "not_assessed", "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC TEST-ONLY no D7 record.", "source_locator": "SYNTHETIC-TEST-ONLY://d7/not-assessed"}, "design": {"mode": "parallel_independent", "description": "SYNTHETIC TEST-ONLY no withdrawal, durability, or reinjury assessment."}, "treated_arm_ids": [], "comparator_arm_ids": [], "native_reference_arm_ids": [], "required_requirement_ids": [], "requirements_prespecified": false, "declared_common_completer_organism_ids": [], "limitations": "SYNTHETIC TEST-ONLY D7 prospective N/A with no populated mirror."}
+  },
+  "limitations": "ENTIRELY SYNTHETIC TEST-ONLY FAILING SOFTWARE DEMO. Empty registries and observations; core scopes not_assessed; conditional scopes prospectively N/A; maximum claim none. No measured-looking biological result, regeneration, function, durability, safety, efficacy, cosmetic, rejuvenation, human relevance, readiness, or intervention-authorization claim exists."
+}
