@@ -52,11 +52,18 @@ request `examples/regenerative_repair_empirical_ledger_demo.json` (under
 `examples/`, not inside `examples/cross_model_safety_ledger/`) add the
 seven-domain cutaneous regenerative-repair adapter with 73 exact selectors,
 same-context mirrors, and exact full-report projection; all earlier requests and
-artifacts remain byte-exact. All IDs, descriptions, and
-provenance say `SYNTHETIC`; none is an observational or biological record. Tests
-that use **declared measured-looking** fixtures mark them `TEST-ONLY`, synthetic,
-and unverified. A `measured` string in any fixture or report is not
-authentication by this composer.
+artifacts remain byte-exact. A further separate
+`combination_interaction_empirical.json` and synthetic request
+`examples/combination_interaction_empirical_ledger_demo.json` (under `examples/`,
+not inside `examples/cross_model_safety_ledger/`) add the five-domain
+combination-interaction adapter with 61 exact selectors (7 source-level),
+whole-occurrence conjunction before deduplicated union, exact source-digest
+namespacing, once-per-source private native validation, and exact projection/
+resource caps; all earlier requests and artifacts remain byte-exact. All IDs,
+descriptions, and provenance say `SYNTHETIC`; none is an observational or
+biological record. Tests that use **declared measured-looking** fixtures mark
+them `TEST-ONLY`, synthetic, and unverified. A `measured` string in any fixture
+or report is not authentication by this composer.
 
 ```sh
 # Print deterministic strict-finite JSON without writing a file.
@@ -123,6 +130,15 @@ basehub compose-safety-evidence-ledger \
 basehub compose-safety-evidence-ledger \
   --request examples/regenerative_repair_empirical_ledger_demo.json \
   --out artifacts/regenerative-repair-safety-ledger.json
+
+# Separate five-domain combination-interaction empirical composition; earlier pins are untouched.
+basehub compose-safety-evidence-ledger \
+  --request examples/combination_interaction_empirical_ledger_demo.json
+
+# Also write the combination-interaction composition to a new append-only output.
+basehub compose-safety-evidence-ledger \
+  --request examples/combination_interaction_empirical_ledger_demo.json \
+  --out artifacts/combination-interaction-safety-ledger.json
 ```
 
 The command prints the same JSON to stdout with or without `--out`. It performs
@@ -232,11 +248,23 @@ flag/analysis selectors. Every nonempty selector must match within one native
 observation, adverse-record, or terminal-disposition occurrence before
 qualifying occurrences are unioned and deduplicated; mirrors additionally bind
 same arm/stratum/cohort or organism/wound-site scope and time horizon, as
-specified in the additive Wave 26 section below. Native snapshots also
-inventory `compartment_ids` and `clone_ids`. A requirement has no scope field:
-it inherits the enclosing claim's exact `scope_id`. Empty or omitted ID arrays
-impose no additional ID restriction. Expressions, unit conversions, arbitrary
-mapping keys, and caller-defined evidence mappings are not accepted.
+specified in the additive Wave 26 section below. Combination-interaction
+empirical requirements accept exactly sixty-one unique selector kinds: seven
+source-level selectors (`model_class_ids`, `design_class_ids`, `species_ids`,
+`taxonomic_class_ids`, `model_ids`, `population_ids`, `regimen_ids`) plus
+fifty-four occurrence-level regimen/component/component-set/control/arm/stratum/
+cohort/allocation/unit/requirement/role/assay/endpoint/measurement/matrix/
+compartment/QC/observation/adverse/harm/risk/time/dose/exposure-interval/
+cessation/persistence/rechallenge/terminal/mirror/provenance selectors. Every
+nonempty selector must match within one native observation, adverse-record, or
+D5 terminal/mirror occurrence before qualifying occurrences are unioned and
+deduplicated; requesting both component member IDs does not select AB — the
+exact `component_set_ids` selector is required, as specified in the additive
+Wave 27 section below. Native snapshots also inventory `compartment_ids` and
+`clone_ids`. A requirement has no scope field: it inherits the enclosing
+claim's exact `scope_id`. Empty or omitted ID arrays impose no additional ID
+restriction. Expressions, unit conversions, arbitrary mapping keys, and
+caller-defined evidence mappings are not accepted.
 
 The accepted native domains are:
 
@@ -314,8 +342,13 @@ The accepted native domains are:
 - `regenerative_repair_empirical.appendage_neogenesis_and_patterning`;
 - `regenerative_repair_empirical.vascular_and_neural_integration`;
 - `regenerative_repair_empirical.tissue_specific_function_and_mechanical_competence`;
-- `regenerative_repair_empirical.scar_fibrosis_contracture_and_adverse_remodeling`; and
-- `regenerative_repair_empirical.post_withdrawal_repair_durability_and_reinjury_response`.
+- `regenerative_repair_empirical.scar_fibrosis_contracture_and_adverse_remodeling`;
+- `regenerative_repair_empirical.post_withdrawal_repair_durability_and_reinjury_response`;
+- `combination_interaction_empirical.component_resolved_design_allocation_and_exposure_attribution`;
+- `combination_interaction_empirical.component_specific_pharmacology_and_overlap_exposure`;
+- `combination_interaction_empirical.genomic_instability_clonal_expansion_and_neoplasia`;
+- `combination_interaction_empirical.multi_system_adverse_outcomes_and_functional_harm`; and
+- `combination_interaction_empirical.post_cessation_resolution_rechallenge_and_late_onset_surveillance`.
 
 ### Exact supported report versions
 
@@ -335,8 +368,9 @@ Only these source schemas are accepted, with a secondary exact
 - `baseevidence-immune-pathology-empirical/1`;
 - `baseevidence-reproductive-developmental-empirical/1`;
 - `baseevidence-plant-regeneration-generational-empirical/1`;
-- `baseevidence-longevity-aging-empirical/1`; and
-- `baseevidence-regenerative-repair-empirical/1`.
+- `baseevidence-longevity-aging-empirical/1`;
+- `baseevidence-regenerative-repair-empirical/1`; and
+- `baseevidence-combination-interaction-empirical/1`.
 
 Unknown versions do not degrade into approximate adapters. Consumed native
 IDs, scope inventories, evidence statuses, provenance kinds, gate booleans,
@@ -463,6 +497,21 @@ lesions remain visible research accounting and do not establish
 safety/efficacy; contradictory outcomes and missing definitions still block.
 See [`PIGMENTATION_EMPIRICAL.md`](PIGMENTATION_EMPIRICAL.md).
 
+The combination-interaction empirical adapter accepts only the exact
+`baseevidence-combination-interaction-empirical/1` report with analysis kind
+`offline_deterministic_combination_interaction_independent_unit_evidence_accounting`
+and scope key `combination_interaction_empirical`, requires exact scope-label
+equality and byte pins, and privately revalidates the full native report exactly
+once per source. It supports the five ordered noncompensating domains D1–D5 and
+61 exact selectors (7 source-level). Whole-occurrence conjunction precedes
+deduplicated union; exact component-member and A/B/AB/control regimen contexts
+remain distinct; derived dose/exposure-interval IDs are namespaced by exact
+source digest; and native `not_assessed`, `not_applicable`, unknown, observed-zero,
+negative, bounded, adverse-present, persistent context-only, and competing or
+unexpected states remain distinct. No public assessor, simulator, calibrator,
+effect estimate, interaction/synergy score, or safety/readiness claim is
+produced. See the additive Wave 27 section below.
+
 All JSON inputs must be UTF-8 with unique object keys and finite numbers.
 NaN, Infinity, non-JSON values, invalid UTF-8, non-object reports, and excessive
 nesting fail closed. Missing or unknown evidence is never converted to zero.
@@ -563,7 +612,9 @@ array order does not affect output bytes. Every record includes:
   adapter, `feature_ids`, `cell_type_ids`, and `perturbation_ids`, for the
   organismal adapter, `endpoint_ids`, `outcome_ids`, `organ_ids`, `unit_ids`,
   and `assay_ids`, and for the pigmentation-empirical adapter, `endpoint_ids`,
-  `unit_ids`, and `assay_ids` sets plus prefixed `gap_ids`;
+  `unit_ids`, and `assay_ids` sets plus prefixed `gap_ids`; combination-
+  interaction coverage additionally retains missing native selector IDs, prefixed
+  `gap_ids`, and `joint_occurrence_gap_ids`;
 - deterministic `blocking_codes` and human-readable blocking reasons; and
 - any associated conflict IDs.
 
@@ -620,6 +671,24 @@ never chooses a winner:
 Any non-measured requested-ID occurrence in those duplicates also supplies its
 own precise missing/synthetic/unevaluable/insufficient block.
 
+For combination-interaction empirical domains, whole-occurrence conjunction
+precedes deduplicated union across native observation, adverse-record, and D5
+terminal-disposition mirror occurrences; registries, occurrence contexts, arms,
+units, strata, timepoints, assays, QC records, mirrors, and sources are never
+stitched. Each requested selector ID class must co-occur in one native
+occurrence, and requesting both component-member IDs does not select AB — the
+exact `component_set_ids` selector is required. Registry backfill, QC-only
+records, unselected or unexpected/competing records, persistent context-only
+rechallenge context, and terminal or post-discontinuation mirrors do not promote
+scheduled measured coverage; mirror and persistent context-only records remain
+inventoried and carry their native ineligibility codes. Missing joint tuple
+members are retained in `joint_occurrence_gap_ids` and block with
+`combination_interaction_joint_occurrence_gap`; scope mismatch takes precedence
+over selector/joint-occurrence gaps. Missing/null remains unknown, observed-zero
+and negative states remain distinct, below-LOD/LOQ records remain bounded, and
+adverse-present measured outcomes remain complete research evidence, never
+safety.
+
 `conflicts[]` retains all source refs and native declarations. No averaging,
 majority vote, newest/largest/most-favorable selection, or cross-model numeric
 “conflict” is performed. Claims and their requirements are conjunctive: one
@@ -650,7 +719,13 @@ five native domains can satisfy measured research coverage only, never a
   `oncogenic_safety_established`, `human_efficacy_established`, and all native
   readiness flags remain false. Valid measured nonresponse/rebound/loss and
   informative hazard lesions are visible accounting, never safety/efficacy
-  evidence; contradictory outcomes and missing definitions block.
+  evidence; contradictory outcomes and missing definitions block. The five
+  ordered combination-interaction domains share the same upper bound: complete
+  measured-looking combination evidence is at most eligible for scoped human
+  review and never establishes biological/clinical safety, efficacy, interaction,
+  synergy/additivity/antagonism, DDI/PK, readiness, or treatment recommendation;
+  all native claim/readiness flags and every effect estimate remain false or
+  absent.
 
 Anything else is blocked with stable statuses including
 `blocked_missing`, `blocked_unevaluable`, `blocked_insufficient`,
@@ -673,6 +748,12 @@ Every output fixes:
 - `clinical_ready: false`;
 - `oncogenic_safety_established: false`; and
 - `human_efficacy_established: false`.
+
+When combination-interaction empirical sources participate, the composed
+readiness record additionally carries all 14 native combination nonclaim codes
+below; every clinical, efficacy, safety, interaction, synergy/additivity/
+antagonism, DDI, PK, and authorization flag remains false and the maximum
+positive research claim remains `eligible_for_scoped_human_review`.
 
 `readiness.nonclaim_codes` and the corresponding `nonclaims` records are stable
 machine-readable nonclaims, each with `claim_supported: false`:
@@ -717,6 +798,20 @@ machine-readable nonclaims, each with `claim_supported: false`:
 | `functional_effect_direction_threshold_declared_not_clinical` | Declared effect direction and research threshold are inputs, not clinical efficacy or readiness (organismal sources). |
 | `durability_requires_horizon_not_molecular_persistence_or_early_peak` | Post-withdrawal durability requires declared functional times and the final horizon, not persistence or early peaks (organismal sources). |
 | `adverse_outcome_accounting_not_safety` | Complete ITT and multi-organ pathology/cause accounting is not adverse-outcome safety (organismal sources). |
+| `not_recommendation_or_authority` | The combination-interaction assessor never recommends treatment and is not a safety score, interaction model, or clinical authority. |
+| `no_interaction_or_synergy_estimate` | No synergy, additivity, antagonism, DDI score, AUC, half-life, clearance, or fitted PK/interaction estimate is computed. |
+| `no_named_compound_claims` | Component labels/class labels are opaque declarations; no biological claim about any named compound is made. |
+| `component_attribution_floor` | Claim-specific contrasts are required: AB-vs-A can support added-component effect only; component contribution needs A/B/AB/control or a typed justified alternative; interaction departure needs factorial/crossover or explicit direct-effect/dual-control support. No effect or no-interaction declaration is emitted. |
+| `negative_results_retained` | Measured adverse, nonresponse, worse, positive genotoxicity, or tumor findings are complete measured outcomes, not blockers merely for being unfavorable. |
+| `negative_genotoxicity_not_safety` | Negative genotoxicity, absence of detected tumors, or zero counts never establish zero risk or offset clonal, tumor, pathology, or follow-up gaps. |
+| `unknown_null_not_zero` | Missing, null, unknown, unevaluable, conflicting, 0/0, and below-LOD remain distinct from observed zero and never imply absence or safety. |
+| `no_cross_context_transfer` | One report binds one species/model/population/regimen/time origin/unit; no cross-species, disease-to-healthy, animal-to-human, dose, regimen, stratum, arm, visit, assay, or source pooling is inferred. |
+| `no_proxy_substitution` | Surrogates such as hormone levels, body composition, inflammatory markers, pathway markers, editing rates, in-vitro DDI, or non-native models never substitute for native domain endpoints. |
+| `declared_provenance_unverified` | Every provenance and identity declaration is inventoried, not authenticated (combination-interaction sources). |
+| `scoped_review_only` | Complete applicable-domain research accounting permits at most eligible_for_scoped_human_review, meaning scoped human reviewer assessment and never clinical eligibility. |
+| `persistent_exposure_not_cessation` | Persistent editor/vector/depot exposure states remain distinct from administration cessation and never exempt late surveillance. |
+| `persistent_controls_not_na` | Populated domains or adverse categories cannot be marked not_applicable; all five ordered combination-interaction domains are core and noncompensating. |
+| `independent_unit_floor_not_power` | Visits, sites, lesions, samples, assays, cages, litters, runs, and technical repeats never inflate independent n; two independent units/components per required arm/stratum are a completeness floor, never power (combination-interaction sources). |
 
 ## Resource bounds
 
@@ -738,6 +833,27 @@ observation-lookup `limit`/`used`/`by_domain` and charge scope charged before
 every bucket match (`used == match_calls == sum(by_domain)`) beside the
 separate 200,000 required-combination budget and scope. No source is silently
 skipped to fit a budget; any excess is an ingestion error.
+
+For combination-interaction empirical sources, the adapter adds pre-materialization
+selector/work ceilings `combination_candidate_scopes=1,000,000`,
+`combination_selector_occurrences=1,000,000`,
+`combination_selector_gap_work=8,000,000`,
+`combination_adapter_status_records=1,000,000`,
+`combination_adapter_status_work=8,000,000`, and
+`combination_adapter_serialized_lower_bound_bytes=32,000,000`. Source preflight
+before occurrence/status materialization enforces `source_bytes=64,000,000`,
+`json_nodes=1,000,000`, `json_nesting=128` (maximum, not summed),
+`json_string_bytes=32,000,000`, raw registry items 600,000, raw structural work
+8,000,000, `occurrences=1,000,000`, `comparisons=4,000,000`,
+`unit_components=1,000,000`, `arms_strata=1,000,000`,
+`requirements_schedules=2,000,000`, `assay_qc=2,000,000`,
+`observations_adverse=2,000,000`, `mirrors=1,000,000`, a `512,000`-byte
+scaffolding margin, and a strict non-underestimating symbolic serialized lower
+bound. Aggregate preflight sums per-source status records/work, serialized lower
+bounds, and each category against the same full ceilings (distinct complete
+aggregate caps rather than a per-source division); nesting remains a maximum.
+Exact-sum aggregate acceptance and minus-one rejection occur before final domain
+materialization. Oversized inputs fail closed before output creation.
 
 ## Biological limitations retained
 
@@ -799,6 +915,8 @@ PYTHONPATH=src python3 -B -m unittest tests.test_chromatin_multiomic_empirical -
 PYTHONPATH=src python3 -B -m unittest tests.test_organismal_function_empirical -v
 PYTHONPATH=src python3 -B -m unittest tests.test_immune_pathology_empirical -v
 PYTHONPATH=src python3 -B -m unittest tests.test_reproductive_developmental_empirical -v
+PYTHONPATH=src python3 -B -m unittest tests.test_combination_interaction_empirical -v
+PYTHONPATH=src python3 -B -m unittest tests.test_wave27_combination_interaction_ledger -v
 PYTHONPATH=src python3 -B -m unittest tests.test_cross_model_safety_ledger -v
 ruff check src tests
 PYTHONPATH=src python3 -B -m unittest discover -s tests -v
@@ -2016,3 +2134,216 @@ regeneration proof, biological validation, clinical/translational claim,
 ARRIVE 2.0/SYRCLE/WRAHPS certification, or safety/efficacy conclusion is made.
 The proposed checkpoint remains not created or pushed; this worktree is left
 uncommitted for independent final release-candidate review.
+
+## Wave 27 — exact-byte combination-interaction empirical safety-ledger integration
+
+### Native identity and domain keys
+
+The adapter reparses only `baseevidence-combination-interaction-empirical/1` with
+the native exact `Decimal`/integer parsers and accepts only analysis kind
+`offline_deterministic_combination_interaction_independent_unit_evidence_accounting`
+and scope key `combination_interaction_empirical`. Its input remains
+`baseevidence-combination-interaction-empirical-input/1`. The native minimum
+report, empty synthetic demo, and adapter make no biological, clinical, safety,
+efficacy, interaction, synergy/additivity/antagonism, DDI, PK, readiness, or
+treatment-recommendation claim. The request scope is a declared-unverified label
+with `scope_authenticated=false` and biological validation status
+`not_established_by_this_tool`. The native maximum positive claim is exactly
+`eligible_for_scoped_human_review`; all biological/clinical/claim flags remain
+false.
+
+All five native domain identities are requestable independently and remain
+ordered and noncompensating in the composed contribution:
+
+| Native code | Ledger domain |
+| --- | --- |
+| D1 | `combination_interaction_empirical.component_resolved_design_allocation_and_exposure_attribution` |
+| D2 | `combination_interaction_empirical.component_specific_pharmacology_and_overlap_exposure` |
+| D3 | `combination_interaction_empirical.genomic_instability_clonal_expansion_and_neoplasia` |
+| D4 | `combination_interaction_empirical.multi_system_adverse_outcomes_and_functional_harm` |
+| D5 | `combination_interaction_empirical.post_cessation_resolution_rechallenge_and_late_onset_surveillance` |
+
+An exact-byte source pin, matching scope, schema/length/frontier checks, and the
+full native registry/report are privately revalidated by native
+`_validate_emitted_report` exactly once per source before planning and
+materialization. No public assessor, simulator, or calibrator is invoked. Native
+report bytes remain unchanged.
+
+### Bounded selector contract and whole-occurrence semantics
+
+Sixty-one explicit selectors are read only on combination-interaction empirical
+requirements; canonical requests retain them as exact unique lists. Seven
+source-level selectors (`model_class_ids`, `design_class_ids`, `species_ids`,
+`taxonomic_class_ids`, `model_ids`, `population_ids`, `regimen_ids`) bind the
+source population/design/regimen identity, and fifty-four occurrence-level
+selectors cover the rest:
+
+| Selector family | Exact request keys |
+| --- | --- |
+| Source population, design, and regimen | `model_class_ids`, `design_class_ids`, `species_ids`, `taxonomic_class_ids`, `model_ids`, `population_ids`, `regimen_ids` |
+| Components, controls, arms, strata, cohorts, and units | `component_ids`, `component_set_ids`, `control_kind_ids`, `arm_role_ids`, `arm_ids`, `component_key_ids`, `stratum_ids`, `cohort_ids`, `assignment_component_ids`, `unit_ids` |
+| Requirements, roles, assays, measurement, matrix, QC, and provenance | `requirement_ids`, `role_ids`, `assay_ids`, `endpoint_kind_ids`, `measurement_class_ids`, `matrix_ids`, `compartment_ids`, `qc_profile_ids`, `qc_ids`, `qc_component_ids`, `organ_tissue_ids`, `technical_artifact_kind_ids`, `provenance_kind_ids` |
+| Observations, adverse/harm, risk, schedules, doses, and exposure intervals | `observation_ids`, `observation_status_ids`, `detection_status_ids`, `adverse_ids`, `adverse_category_ids`, `adverse_occurrence_kind_ids`, `adverse_endpoint_role_ids`, `harm_outcome_ids`, `adverse_outcome_status_ids`, `risk_context_ids`, `ascertainment_window_ids`, `phase_ids`, `timepoint_ids`, `terminal_timepoint_ids`, `exposure_interval_ids`, `dose_ids`, `dose_unit_ids`, `route_ids`, `native_unit_ids` |
+| Cessation, persistence, rechallenge, and terminal/mirror context | `cessation_event_ids`, `persistence_state_ids`, `rechallenge_evidence_role_ids`, `cessation_timepoint_ids`, `rechallenge_timepoint_ids`, `exposure_state_ids`, `activity_cessation_state_ids`, `edit_persistence_state_ids`, `downstream_persistence_state_ids`, `terminal_disposition_ids`, `terminal_disposition_mirror_ids`, `post_discontinuation_mirror_ids` |
+
+Coverage applies the whole-occurrence field conjunction before deduplicated
+union. Every requested ID class must co-occur in the same native observation,
+adverse-record, or D5 terminal-disposition mirror occurrence; registries and
+sources are never joined across occurrences. Exactly two components keep
+component-member contexts distinct from exact A/B/AB/control regimen contexts:
+requesting both component member IDs does not select AB — the exact
+`component_set_ids` selector is required. Control arms use exact `none` component
+sets and typed control kinds; component IDs, doses, routes, units, exposure
+intervals, arms, strata, cohorts, units, requirements, assays, QC records,
+timepoints, mirrors, and sources cannot be stitched into coverage. Derived
+dose/exposure-interval IDs are namespaced by exact source digest in their
+context-ID preimage, so a whitespace-repinned source produces disjoint derived
+IDs rather than aliasing identical logical contexts. Observation, adverse, and
+D5 terminal/mirror occurrences retain exact whole-occurrence identifier IDs,
+domain pointer tables, and occurrence-specific pointer overrides; mirrors and
+persistent context-only rechallenge records remain inventoried as context only
+and never promote scheduled measured coverage.
+
+The focused Wave 27 ledger suite covers complete TEST-ONLY animal, observational-
+human, and interventional-human coverage and projection; positive/unknown/
+duplicate/conflicting/wrong-domain/scope-mismatch paths; whole-occurrence
+anti-stitching, exact component-set/control semantics, pointer overrides, and D5
+mirror conjunctions; persistent context-only and native-valid `rechallenge=None`
+blocked without a crash; missing/negative/observed-zero/below-LOD/adverse states;
+registry backfill, QC-only, unselected, unexpected, baseline-prevalent, and
+competing-terminal retention; native provenance assertions; strict symbolic
+size/Unicode/Decimal parity with recursive reorder and cross-hash-seed replay;
+constructor-free exact/minus-one cap checks; raw and aggregate preflight caps;
+exact 10-requirement lightweight projection counts before full coverage
+expansion; exact `combination_projected_coverage_bytes` and
+`combination_projected_serialized_output_bytes`; mixed legacy plus combination
+byte-exact replay; and atomic no-clobber/race/dangling-symlink/malformed CLI
+behavior.
+
+### Claims, nonclaims, and resource limits
+
+- Research completeness is at most `eligible_for_scoped_human_review`;
+  biological/clinical claims always remain
+  `blocked_biological_or_clinical_nonclaim/false`. All readiness, clinical,
+  efficacy, safety, interaction, synergy/additivity/antagonism, DDI, PK, and
+  authorization flags remain false.
+- No benefit, harm, interaction, synergy, safety, efficacy, or readiness
+  inference is made from zero, negative, bounded, measured-present adverse,
+  unknown, or missing outcomes. Unknown/null stays distinct from observed zero.
+  The 14 native combination nonclaim codes (`not_recommendation_or_authority`,
+  `no_interaction_or_synergy_estimate`, `no_named_compound_claims`,
+  `component_attribution_floor`, `negative_results_retained`,
+  `negative_genotoxicity_not_safety`, `unknown_null_not_zero`,
+  `no_cross_context_transfer`, `no_proxy_substitution`,
+  `declared_provenance_unverified`, `scoped_review_only`,
+  `persistent_exposure_not_cessation`, `persistent_controls_not_na`,
+  `independent_unit_floor_not_power`) are added to `readiness.nonclaim_codes`
+  and `nonclaims` whenever a combination source participates.
+- Selector/work ceilings: `combination_candidate_scopes=1,000,000`,
+  `combination_selector_occurrences=1,000,000`,
+  `combination_selector_gap_work=8,000,000`,
+  `combination_adapter_status_records=1,000,000`,
+  `combination_adapter_status_work=8,000,000`, and
+  `combination_adapter_serialized_lower_bound_bytes=32,000,000`. Source preflight
+  enforces `source_bytes=64,000,000`, `json_nodes=1,000,000`,
+  `json_nesting=128`, `json_string_bytes=32,000,000`, raw registry items
+  600,000, raw structural work 8,000,000, `occurrences=1,000,000`,
+  `comparisons=4,000,000`, `unit_components=1,000,000`,
+  `arms_strata=1,000,000`, `requirements_schedules=2,000,000`,
+  `assay_qc=2,000,000`, `observations_adverse=2,000,000`,
+  `mirrors=1,000,000`, and a `512,000`-byte serialization margin before
+  occurrence/status materialization. Aggregate preflight sums each category,
+  status record/work, and serialized lower bound across sources against the
+  distinct complete caps (nesting as max); exact-sum acceptance and minus-one
+  rejection occur before final domain materialization.
+- Constructor-free cap paths are verified at the exact boundary and minus one:
+  cap failures occur before score/status/source result construction and before
+  status/context materialization. Encoding preserves native exact decimal
+  lexemes and strict-finite UTF-8 canonical JSON whenever combination
+  participates; symbolic size matches Python `ensure_ascii=True` escaping,
+  Unicode, deep nesting, and exact Decimal lexemes. Legacy reports, legacy exact
+  bytes, and legacy pins are unchanged, and no-combination outputs contain no
+  combination-adapter vocabulary.
+
+### Current in-tree synthetic example and pin boundary
+
+`examples/cross_model_safety_ledger/combination_interaction_empirical.json` is
+generated from `examples/combination_interaction_empirical_demo.json` by
+`assess-combination-interaction-evidence`. The visibly synthetic, empty, failing
+ledger request `examples/combination_interaction_empirical_ledger_demo.json`
+references that artifact and requests all five domains for both claim kinds with
+claim-none semantics. Composition yields `blocked_missing/false` for research
+completeness, `blocked_biological_or_clinical_nonclaim/false` for
+biological/clinical claims, all coverage requirements `blocked_missing`, and all
+readiness flags false.
+
+| Artifact or deterministic output | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `examples/combination_interaction_empirical_demo.json` | 10,697 | `af2aeb57c78d624a1522663dff53fa39f6993f24825d541d693d79bb6db36b91` |
+| `combination_interaction_empirical.json` | 41,063 | `12556494ef0eb42fb1c12c9ea1a6538913aa9ccba58c24a1f022dddd7d9c553f` |
+| `examples/combination_interaction_empirical_ledger_demo.json` | 2,503 | `1be424167c6d04b8392611ee229c772c1bb87b159d3309a420d6ea0004af7652` |
+| Deterministic composed request stdout; no composed file is committed | 202,334 | `804a8cb14541f27081dddf96384ebd677d64723bbbdba45e4b208d32c3b4d344` |
+
+All **25 pre-Wave27 artifact/request pins plus 10 pre-Wave27 composed pins**
+remain byte-exact under mixed legacy plus combination replay and reordering; the
+current inventory is **27 artifact/request pins plus 11 composed pins**. The
+current in-tree demo/request are visibly SYNTHETIC TEST-ONLY empty/failing; complete
+measured-looking fixtures are invented TEST-ONLY test inputs, not datasets,
+biological results, or large in-tree reports. Exa-assisted source discovery
+reviewed **135 sources across three focused research passes**; claims are
+grounded in the primary FDA/EMA/ICH and peer-reviewed methodology sources listed
+in [`COMBINATION_INTERACTION_EMPIRICAL.md`](COMBINATION_INTERACTION_EMPIRICAL.md),
+not search-result authority or owner independent review.
+
+### Focused commands, audits, and final verification
+
+Focused commands are:
+
+```sh
+PYTHONPATH=src python3 -B -m unittest tests.test_combination_interaction_empirical -v
+PYTHONPATH=src python3 -B -m unittest tests.test_wave27_combination_interaction_ledger -v
+PYTHONPATH=src python3 -B -m unittest tests.test_cross_model_safety_ledger -v
+uvx ruff check --no-cache src/baseevidence/combination_interaction_empirical.py \
+  tests/test_combination_interaction_empirical.py src/baseevidence/cli.py
+```
+
+Observed focused Wave 27 results: **41/41 native tests**, **21/21 Wave 27 ledger
+tests**, **153/153 existing full ledger tests**, and focused Ruff clean.
+Independent native semantic/security/documentation audits are **GO**; the
+independent ledger semantic/resource audit is **GO**. The Wave 27 release
+documentation records package version `0.9.9`.
+
+**Final verification — GO.** Evidence is under
+`/tmp/kilo/wave27-final-verification/`: full discovery **1,448 tests OK** in
+**1393.389s** (`02-unittest-full.log`); `scripts/verify_hub.py` **1,448 tests
+OK** in **1397.779s** with **13 modalities**, **20 receipts**, **2 vectors**,
+`tests_ok=true`, and `web_bundle_status=ok` (`03-verify-hub-full.log`);
+stable-copy Ruff reports `All checks passed`. Focused suites remain native
+**41/41**, Wave 27 ledger **21/21**, and existing ledger **153/153**.
+Independent replay **PASS run_count=8** with different `PYTHONHASHSEED` and
+recursive reorder byte-identical and stdout matching `--out`; CLI edge probe
+**PASS 10/10 checks across 12 records** (existing, race, dangling, malformed
+refusal exit 2 + empty stdout, no clobber, nested stdout==file); resource probes
+passed at exact/minus-one boundaries (composed **202,334/202,333**, strict
+adapter **15,310,341/15,310,340**), and `rechallenge=None` is deterministically
+blocked across seeds 0/1/42. All **25/25 artifact/request** and **10/10
+composed** legacy pins are unchanged with no legacy new-vocabulary leakage.
+Package `0.9.9` sdist/wheel built and inspected; install/import/help/native/
+composed smoke passed Python 3.12.3 and 3.15.2 (native **41,063** bytes SHA-256
+`12556494...`; composed **202,334** bytes SHA-256 `804a8cb1...`; stdout==file);
+the setuptools `project.license` deprecation is a nonfatal historical packaging
+warning. Scoped `git diff --check` is clean, **187** local links have **0**
+missing, secret hits were reviewed as descriptive false positives, **16**
+intended paths changed, and `main`/`origin/main` remain
+`4e74ef6ac5e09f4a900bd1d0cf8004ae190bebf8`. Final documentation wording/
+claim-surface audits and independent native/ledger semantic/resource/
+implementation audits are **GO**.
+
+**Checkpoint configuration for publication:**
+`checkpoint/wave27-combination-interaction-empirical-2026-12-23` on existing
+branch `wave/combination-interaction-empirical-2026-12-22`. Publication refs are
+recorded in the external checkpoint manifests. The `origin/main` baseline remains
+`4e74ef6ac5e09f4a900bd1d0cf8004ae190bebf8`. This is agent-run research
+accounting only, with no real measured dataset, wet-lab work, owner independent
+source review, biological validation, clinical result, or treatment
+recommendation.

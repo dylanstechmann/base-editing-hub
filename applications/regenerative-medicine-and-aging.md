@@ -80,6 +80,7 @@ basehub assess-reproductive-developmental-evidence --dataset examples/reproducti
 basehub assess-pigmentation-evidence --dataset examples/pigmentation_empirical_demo.json
 basehub assess-longevity-aging-evidence --dataset examples/longevity_aging_empirical_demo.json
 basehub assess-regenerative-repair-evidence --dataset examples/regenerative_repair_empirical_demo.json
+basehub assess-combination-interaction-evidence --dataset examples/combination_interaction_empirical_demo.json
 basehub compose-safety-evidence-ledger --request examples/cross_model_safety_ledger/request.json
 basehub compose-safety-evidence-ledger --request examples/cross_model_safety_ledger/request_chromatin_multiomic.json
 basehub compose-safety-evidence-ledger --request examples/cross_model_safety_ledger/request_organismal_function.json
@@ -89,6 +90,7 @@ basehub compose-safety-evidence-ledger --request examples/cross_model_safety_led
 basehub compose-safety-evidence-ledger --request examples/cross_model_safety_ledger/request_reproductive_developmental.json
 basehub compose-safety-evidence-ledger --request examples/cross_model_safety_ledger/request_longevity_aging.json
 basehub compose-safety-evidence-ledger --request examples/regenerative_repair_empirical_ledger_demo.json
+basehub compose-safety-evidence-ledger --request examples/combination_interaction_empirical_ledger_demo.json
 ```
 
 - **Declared plant regeneration/generational empirical boundary (Wave 24):**
@@ -245,3 +247,87 @@ real measured dataset, wet-lab work, owner independent source review, biological
 validation, clinical/translational result, or reporting-guideline certification
 is added by this documentation. Version surfaces record `0.9.8`; all 23
 pre-Wave26 artifact/request pins plus 9 composed pins remain byte-exact.
+
+## Wave 27 — research-only combination-interaction safety accounting (2026-12-23)
+
+The Wave 27 addition is bounded, offline research-evidence accounting for exactly
+two declared components, not a therapy recommendation, interaction estimate, or
+commercial claim. `basehub assess-combination-interaction-evidence` accepts
+`baseevidence-combination-interaction-empirical-input/1`, emits
+`baseevidence-combination-interaction-empirical/1`, and records analysis kind
+`offline_deterministic_combination_interaction_independent_unit_evidence_accounting`
+under scope key `combination_interaction_empirical`. `basehub
+compose-safety-evidence-ledger` consumes the exact-byte native artifact through
+the separate Wave 27 adapter with 61 exact selectors (7 source-level),
+whole-occurrence conjunction before deduplicated union, exact source-digest
+namespacing, one private native validation per source, strict symbolic
+size/Unicode/Decimal parity, exact/minus-one cap boundaries, and distinct
+complete aggregate caps.
+
+```sh
+basehub assess-combination-interaction-evidence --dataset examples/combination_interaction_empirical_demo.json [--out <PATH>]
+basehub compose-safety-evidence-ledger --request examples/combination_interaction_empirical_ledger_demo.json [--out <PATH>]
+```
+
+Five ordered noncompensating domains remain separate: D1 component-resolved
+design/allocation/exposure attribution, D2 component-specific PK/PD/overlap
+exposure, D3 genomic instability/clonal expansion/neoplasia, D4 multi-system
+adverse/direct functional harm, and D5 cessation/resolution/rechallenge/late
+surveillance. Exactly two components keep component-member contexts distinct from
+exact A/B/AB/control regimen contexts; animal, human observational, and human
+interventional designs stay separate; independent units, typed claim targets and
+contrast support, first-coexposure/initiation-order clocks, persistent editor/
+vector/edit/downstream states, retained unexpected/competing-terminal records,
+missing versus observed-zero semantics, and bounded below-LOD/LOQ records fail
+closed. Unknown is not zero; adverse outcomes remain measured research
+accounting, not safety.
+
+The maximum positive claim is exactly `eligible_for_scoped_human_review`:
+research evidence completeness eligible for scoped human review only. No
+biological, clinical, safety, efficacy, interaction, synergy/additivity/
+antagonism, DDI, PK, readiness, or treatment-recommendation claim and no effect
+estimation is produced; all such flags stay false. The current in-tree demo and
+ledger request are visibly **SYNTHETIC TEST-ONLY**, empty/failing controls;
+complete measured-looking fixtures exist only as invented tests, not datasets or
+results. Exa-assisted source discovery reviewed **135 sources across three
+focused research passes**; claims are grounded in the primary FDA/EMA/ICH and
+peer-reviewed methodology sources in
+[`../docs/COMBINATION_INTERACTION_EMPIRICAL.md`](../docs/COMBINATION_INTERACTION_EMPIRICAL.md),
+not search-result authority or owner review.
+
+Focused evidence is **41/41 native tests**, **21/21 Wave 27 ledger tests**,
+**153/153 existing full ledger tests**, and focused Ruff clean, with independent
+native semantic/security/documentation audits **GO** and the independent ledger
+semantic/resource audit **GO**. All **25 pre-Wave27 artifact/request pins plus 10
+pre-Wave27 composed pins** remain byte-exact; the current inventory is **27
+artifact/request pins plus 11 composed pins**. Exact pins are in
+[`../docs/COMBINATION_INTERACTION_EMPIRICAL.md`](../docs/COMBINATION_INTERACTION_EMPIRICAL.md)
+and [`../docs/CROSS_MODEL_SAFETY_LEDGER.md`](../docs/CROSS_MODEL_SAFETY_LEDGER.md).
+**Final verification — GO** (evidence under `/tmp/kilo/wave27-final-verification/`):
+full discovery **1,448 tests OK** in **1393.389s** (`02-unittest-full.log`);
+`scripts/verify_hub.py` **1,448 tests OK** in **1397.779s** with **13
+modalities**, **20 receipts**, **2 vectors**, `tests_ok=true`, and
+`web_bundle_status=ok` (`03-verify-hub-full.log`); stable-copy Ruff reports
+`All checks passed`. Independent replay **PASS run_count=8** with different
+`PYTHONHASHSEED` and recursive reorder byte-identical and stdout matching
+`--out`; CLI edge probe **PASS 10/10 checks across 12 records** (existing, race,
+dangling, malformed refusal exit 2 + empty stdout, no clobber, nested
+stdout==file); resource probes passed at exact/minus-one boundaries (composed
+**202,334/202,333**, strict adapter **15,310,341/15,310,340**), and
+`rechallenge=None` is deterministically blocked across seeds 0/1/42. All
+**25/25 artifact/request** and **10/10 composed** legacy pins are unchanged with
+no legacy new-vocabulary leakage. Package `0.9.9` sdist/wheel built and
+inspected; install/import/help/native/composed smoke passed Python 3.12.3 and
+3.15.2 (native **41,063** bytes SHA-256 `12556494...`; composed **202,334**
+bytes SHA-256 `804a8cb1...`; stdout==file); the setuptools `project.license`
+deprecation is a nonfatal historical packaging warning. Scoped `git diff --check`
+is clean, **187** local links have **0** missing, secret hits were reviewed as
+descriptive false positives, **16** intended paths changed, and
+`main`/`origin/main` remain at `4e74ef6ac5e09f4a900bd1d0cf8004ae190bebf8`. Final
+documentation wording/claim-surface audits and independent native/ledger
+semantic/resource/implementation audits are **GO**. **Checkpoint configuration for publication:**
+`checkpoint/wave27-combination-interaction-empirical-2026-12-23` on existing
+branch `wave/combination-interaction-empirical-2026-12-22`. Publication refs are
+recorded in the external checkpoint manifests. The `origin/main` baseline remains
+`4e74ef6ac5e09f4a900bd1d0cf8004ae190bebf8`. This is agent-run research
+accounting only, with no wet-lab work or owner independent review.

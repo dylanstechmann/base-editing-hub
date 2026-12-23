@@ -1,0 +1,205 @@
+{
+  "schema_id": "baseevidence-combination-interaction-empirical-input/1",
+  "dataset_id": "SYNTHETIC-TEST-ONLY-empty-combination-interaction-not-biological-evidence",
+  "scope_id": "SYNTHETIC-TEST-ONLY-empty-combination-interaction-scope",
+  "model_class": "animal",
+  "design_class": "animal_in_vivo",
+  "species_id": "SYNTHETIC-TEST-ONLY-not-a-species",
+  "taxonomic_class": "SYNTHETIC-TEST-ONLY-not-a-taxonomic-class",
+  "model_id": "SYNTHETIC-TEST-ONLY-not-a-model",
+  "population_id": "SYNTHETIC-TEST-ONLY-not-a-population",
+  "population_description": "SYNTHETIC TEST-ONLY placeholder; empty registries, no biological record, no pooling, no human relevance.",
+  "unit_kind": "organism",
+  "time_origin_id": "SYNTHETIC-TEST-ONLY-not-a-time-origin",
+  "time_unit": "SYNTHETIC-TEST-ONLY-not-a-time-unit",
+  "maximum_followup": 1,
+  "design_structure": "factorial_parallel",
+  "claim_target": "interaction_departure",
+  "interaction_scale": "additive",
+  "contrast_support": {
+    "stratum_contrasts": [],
+    "direct_effect_rationale": "SYNTHETIC TEST-ONLY empty demo; no AB or direct-effect comparator arms exist.",
+    "alternative_design_rationale": "SYNTHETIC TEST-ONLY no alternative design or interaction claim.",
+    "pk_comparisons": []
+  },
+  "regimen": {
+    "regimen_id": "SYNTHETIC-TEST-ONLY-no-regimen",
+    "components": {
+      "A": {
+        "component_id": "SYNTHETIC-TEST-ONLY-component-A",
+        "label": "SYNTHETIC TEST-ONLY placeholder component A",
+        "class_label": "SYNTHETIC TEST-ONLY no biological class claim",
+        "formulation_id": "SYNTHETIC-TEST-ONLY-formulation-A",
+        "vehicle_id": "SYNTHETIC-TEST-ONLY-vehicle-A",
+        "coformulation_id": "SYNTHETIC-TEST-ONLY-coformulation-A",
+        "background_id": "SYNTHETIC-TEST-ONLY-background-A",
+        "sequence_id": "SYNTHETIC-TEST-ONLY-sequence-A",
+        "dose": 1,
+        "dose_unit": "SYNTHETIC-TEST-ONLY-dose-unit",
+        "route": "SYNTHETIC-TEST-ONLY-route-A",
+        "schedule": {
+          "first_time": 0,
+          "last_time": 0,
+          "administration_times": [0],
+          "description": "SYNTHETIC TEST-ONLY placeholder schedule; no compound or biological claim."
+        },
+        "provenance": {
+          "record_kind": "synthetic",
+          "source_description": "SYNTHETIC TEST-ONLY placeholder",
+          "source_locator": "SYNTHETIC-TEST-ONLY://demo/component-A"
+        },
+        "description": "SYNTHETIC TEST-ONLY placeholder; no biological claim."
+      },
+      "B": {
+        "component_id": "SYNTHETIC-TEST-ONLY-component-B",
+        "label": "SYNTHETIC TEST-ONLY placeholder component B",
+        "class_label": "SYNTHETIC TEST-ONLY no biological class claim",
+        "formulation_id": "SYNTHETIC-TEST-ONLY-formulation-B",
+        "vehicle_id": "SYNTHETIC-TEST-ONLY-vehicle-B",
+        "coformulation_id": "SYNTHETIC-TEST-ONLY-coformulation-B",
+        "background_id": "SYNTHETIC-TEST-ONLY-background-B",
+        "sequence_id": "SYNTHETIC-TEST-ONLY-sequence-B",
+        "dose": 1,
+        "dose_unit": "SYNTHETIC-TEST-ONLY-dose-unit",
+        "route": "SYNTHETIC-TEST-ONLY-route-B",
+        "schedule": {
+          "first_time": 0,
+          "last_time": 0,
+          "administration_times": [0],
+          "description": "SYNTHETIC TEST-ONLY placeholder schedule; no compound or biological claim."
+        },
+        "provenance": {
+          "record_kind": "synthetic",
+          "source_description": "SYNTHETIC TEST-ONLY placeholder",
+          "source_locator": "SYNTHETIC-TEST-ONLY://demo/component-B"
+        },
+        "description": "SYNTHETIC TEST-ONLY placeholder; no biological claim."
+      }
+    },
+    "overlap": {
+      "relation": "concurrent_full",
+      "A_start_time": 0,
+      "A_end_time": 0,
+      "B_start_time": 0,
+      "B_end_time": 0,
+      "description": "SYNTHETIC TEST-ONLY placeholder exact interval identity.",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC TEST-ONLY placeholder",
+        "source_locator": "SYNTHETIC-TEST-ONLY://demo/overlap"
+      }
+    },
+    "provenance": {
+      "record_kind": "synthetic",
+      "source_description": "SYNTHETIC TEST-ONLY placeholder",
+      "source_locator": "SYNTHETIC-TEST-ONLY://demo/regimen"
+    },
+    "description": "SYNTHETIC TEST-ONLY exactly two placeholder active components; three-plus component regimens are outside this pairwise wave."
+  },
+  "research_scope": {
+    "description": "SYNTHETIC TEST-ONLY empty scope; every registry is empty and no evidence is assessed.",
+    "domain_applicability": {
+      "D1": {"applicable": true, "rationale": "SYNTHETIC TEST-ONLY core domain present but empty.", "arm_ids": [], "stratum_ids": []},
+      "D2": {"applicable": true, "rationale": "SYNTHETIC TEST-ONLY core domain present but empty.", "arm_ids": [], "stratum_ids": []},
+      "D3": {"applicable": true, "rationale": "SYNTHETIC TEST-ONLY core domain present but empty.", "arm_ids": [], "stratum_ids": []},
+      "D4": {"applicable": true, "rationale": "SYNTHETIC TEST-ONLY core domain present but empty.", "arm_ids": [], "stratum_ids": []},
+      "D5": {"applicable": true, "rationale": "SYNTHETIC TEST-ONLY core domain present but empty.", "arm_ids": [], "stratum_ids": []}
+    },
+    "adverse_outcome_scope": {
+      "cardiovascular_thrombotic": {"applicable": true, "rationale": "SYNTHETIC TEST-ONLY empty placeholder scope."},
+      "metabolic": {"applicable": true, "rationale": "SYNTHETIC TEST-ONLY empty placeholder scope."},
+      "hepatic": {"applicable": true, "rationale": "SYNTHETIC TEST-ONLY empty placeholder scope."},
+      "renal": {"applicable": true, "rationale": "SYNTHETIC TEST-ONLY empty placeholder scope."},
+      "immune_hematologic": {"applicable": true, "rationale": "SYNTHETIC TEST-ONLY empty placeholder scope."},
+      "neurologic": {"applicable": true, "rationale": "SYNTHETIC TEST-ONLY empty placeholder scope."},
+      "endocrine_gonadal_reproductive": {"applicable": true, "rationale": "SYNTHETIC TEST-ONLY empty placeholder scope."},
+      "musculoskeletal_soft_tissue": {"applicable": true, "rationale": "SYNTHETIC TEST-ONLY empty placeholder scope."},
+      "direct_function_mortality": {"applicable": true, "rationale": "SYNTHETIC TEST-ONLY empty placeholder scope."}
+    },
+    "pathology_scope": {
+      "organ_tissue_ids": [],
+      "coverage_rationale": "SYNTHETIC TEST-ONLY empty pathology scope; no organ/tissue coverage or neoplasia evidence."
+    },
+    "historical_component_rationale": "SYNTHETIC TEST-ONLY component-only historical rationale is inventory, never direct AB evidence.",
+    "rationale": "SYNTHETIC TEST-ONLY empty failing scope; no biological, clinical, safety, efficacy, interaction, or readiness claim."
+  },
+  "design_reporting": {
+    "sample_size_rationale_status": "incomplete",
+    "sample_size_rationale": "SYNTHETIC TEST-ONLY empty; no units, no power, no completeness floor met.",
+    "allocation_reporting_status": "incomplete",
+    "allocation_reporting": "SYNTHETIC TEST-ONLY empty arms and units.",
+    "blinding_reporting_status": "incomplete",
+    "blinding_reporting": "SYNTHETIC TEST-ONLY no blinding declared.",
+    "independent_unit_floor_rationale": "SYNTHETIC TEST-ONLY two independent units is a completeness floor, never power; none exist.",
+    "provenance": {
+      "record_kind": "synthetic",
+      "source_description": "SYNTHETIC TEST-ONLY placeholder",
+      "source_locator": "SYNTHETIC-TEST-ONLY://demo/design-reporting"
+    }
+  },
+  "observational_design": null,
+  "within_unit_design": null,
+  "cessation_design": null,
+  "provenance": {
+    "record_kind": "synthetic",
+    "source_description": "SYNTHETIC TEST-ONLY empty demo; no real evidence",
+    "source_locator": "SYNTHETIC-TEST-ONLY://demo/dataset"
+  },
+  "strata": [],
+  "arms": [],
+  "assignment_components": [],
+  "units": [],
+  "requirements": [],
+  "assays": [],
+  "qc_records": [],
+  "observations": [],
+  "adverse_records": [],
+  "evidence_ledger": {
+    "component_resolved_design_allocation_and_exposure_attribution": {
+      "status": "not_assessed",
+      "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC TEST-ONLY placeholder", "source_locator": "SYNTHETIC-TEST-ONLY://demo/ledger/d1"},
+      "requirements_prespecified": false,
+      "arm_ids": [],
+      "stratum_ids": [],
+      "required_requirement_ids": [],
+      "limitations": "SYNTHETIC TEST-ONLY empty placeholder; D1 not assessed."
+    },
+    "component_specific_pharmacology_and_overlap_exposure": {
+      "status": "not_assessed",
+      "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC TEST-ONLY placeholder", "source_locator": "SYNTHETIC-TEST-ONLY://demo/ledger/d2"},
+      "requirements_prespecified": false,
+      "arm_ids": [],
+      "stratum_ids": [],
+      "required_requirement_ids": [],
+      "limitations": "SYNTHETIC TEST-ONLY empty placeholder; D2 not assessed."
+    },
+    "genomic_instability_clonal_expansion_and_neoplasia": {
+      "status": "not_assessed",
+      "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC TEST-ONLY placeholder", "source_locator": "SYNTHETIC-TEST-ONLY://demo/ledger/d3"},
+      "requirements_prespecified": false,
+      "arm_ids": [],
+      "stratum_ids": [],
+      "required_requirement_ids": [],
+      "limitations": "SYNTHETIC TEST-ONLY empty placeholder; D3 not assessed."
+    },
+    "multi_system_adverse_outcomes_and_functional_harm": {
+      "status": "not_assessed",
+      "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC TEST-ONLY placeholder", "source_locator": "SYNTHETIC-TEST-ONLY://demo/ledger/d4"},
+      "requirements_prespecified": false,
+      "arm_ids": [],
+      "stratum_ids": [],
+      "required_requirement_ids": [],
+      "limitations": "SYNTHETIC TEST-ONLY empty placeholder; D4 not assessed."
+    },
+    "post_cessation_resolution_rechallenge_and_late_onset_surveillance": {
+      "status": "not_assessed",
+      "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC TEST-ONLY placeholder", "source_locator": "SYNTHETIC-TEST-ONLY://demo/ledger/d5"},
+      "requirements_prespecified": false,
+      "arm_ids": [],
+      "stratum_ids": [],
+      "required_requirement_ids": [],
+      "limitations": "SYNTHETIC TEST-ONLY empty placeholder; D5 not assessed."
+    }
+  },
+  "limitations": "ENTIRELY SYNTHETIC TEST-ONLY empty demo with zero strata/arms/units/requirements/assays/QC/observations/adverse records. Not assessed, failing, maximum positive claim none, no biological/clinical/efficacy/safety/readiness/human-relevance/intervention-authorized claim, and no treatment recommendation."
+}

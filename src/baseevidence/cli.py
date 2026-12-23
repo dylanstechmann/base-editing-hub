@@ -31,6 +31,11 @@ from baseevidence.clonal_spatial_empirical import (
     encode_clonal_spatial_empirical,
     load_clonal_spatial_empirical_input,
 )
+from baseevidence.combination_interaction_empirical import (
+    assess_combination_interaction_empirical_input,
+    encode_combination_interaction_empirical,
+    load_combination_interaction_empirical_input,
+)
 from baseevidence.correction import correction
 from baseevidence.coverage_audit import build_coverage_audit
 from baseevidence.cross_model_safety_ledger import (
@@ -492,6 +497,13 @@ def main(argv=None):
     )
     regenerative_repair_empirical.add_argument("--dataset", required=True, help="baseevidence-regenerative-repair-empirical-input/1 JSON path")
     regenerative_repair_empirical.add_argument("--out", default=None, help="Optional exclusive append-only destination JSON file path")
+
+    combination_interaction = actions.add_parser(
+        "assess-combination-interaction-evidence",
+        help="CLI-only declared pairwise combination-interaction research accounting; no recommendation, safety score, interaction model, or biological/clinical claim",
+    )
+    combination_interaction.add_argument("--dataset", required=True, help="baseevidence-combination-interaction-empirical-input/1 JSON path")
+    combination_interaction.add_argument("--out", default=None, help="Optional exclusive append-only destination JSON file path")
 
     plant_regeneration_empirical = actions.add_parser(
         "assess-plant-regeneration-generational-evidence",
@@ -1414,6 +1426,65 @@ def main(argv=None):
                         os.close(temporary_fd)
                     # Atomic no-overwrite publication. Existing destinations and
                     # racing creators win; the final path is never cleaned up.
+                    os.link(os.fspath(temporary_relative), target.name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
+                    os.fsync(parent_fd)
+                    os.close(parent_fd)
+                    parent_fd = None
+                    parent_fd, created_fd, identity = _revalidate_native_output(target, encoded)
+                sys.stdout.buffer.write(encoded)
+                sys.stdout.buffer.flush()
+            finally:
+                if temporary_target is not None:
+                    try:
+                        if parent_fd is not None:
+                            os.unlink(os.fspath(temporary_relative), dir_fd=parent_fd)
+                        else:
+                            temporary_target.unlink(missing_ok=True)
+                    except FileNotFoundError:
+                        pass
+                if temporary_directory is not None:
+                    try:
+                        if parent_fd is not None:
+                            os.rmdir(temporary_directory.name, dir_fd=parent_fd)
+                        else:
+                            temporary_directory.rmdir()
+                    except FileNotFoundError:
+                        pass
+                if created_fd is not None:
+                    os.close(created_fd)
+                if parent_fd is not None:
+                    os.close(parent_fd)
+            return 0
+        if args.command == "assess-combination-interaction-evidence":
+            document = load_combination_interaction_empirical_input(args.dataset)
+            report = assess_combination_interaction_empirical_input(document)
+            encoded = encode_combination_interaction_empirical(report)
+            target = None
+            parent_fd = created_fd = identity = None
+            temporary_directory = temporary_target = None
+            try:
+                if args.out is not None:
+                    target = Path(args.out)
+                    if target.exists() or target.is_symlink():
+                        raise ValueError(f"Output path already exists; combination-interaction empirical reports are append-only: {target}")
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    temporary_directory = Path(tempfile.mkdtemp(prefix=".wave27-native-", dir=target.parent))
+                    temporary_target = temporary_directory / "report.json"
+                    temporary_relative = Path(temporary_directory.name) / temporary_target.name
+                    try:
+                        _write_exclusive(temporary_target, encoded)
+                    except FileExistsError as error:
+                        raise ValueError(f"Output path already exists; combination-interaction empirical reports are append-only: {target}") from error
+                    except ValueError as error:
+                        if "exists already" in str(error) or "append-only" in str(error):
+                            raise ValueError(f"Output path already exists; combination-interaction empirical reports are append-only: {target}") from error
+                        raise
+                    parent_fd = os.open(target.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+                    temporary_fd = os.open(os.fspath(temporary_relative), os.O_RDONLY, dir_fd=parent_fd)
+                    try:
+                        os.fsync(temporary_fd)
+                    finally:
+                        os.close(temporary_fd)
                     os.link(os.fspath(temporary_relative), target.name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
                     os.fsync(parent_fd)
                     os.close(parent_fd)

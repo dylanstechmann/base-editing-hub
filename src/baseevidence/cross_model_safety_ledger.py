@@ -54,6 +54,34 @@ from baseevidence.clonal_spatial_empirical import (
 from baseevidence.clonal_spatial_empirical import (
     _validate_emitted_report as _validate_clonal_spatial_empirical_report,
 )
+from baseevidence.combination_interaction_empirical import (
+    ANALYSIS_KIND as COMBINATION_INTERACTION_EMPIRICAL_ANALYSIS_KIND,
+)
+from baseevidence.combination_interaction_empirical import D1 as EMPIRICAL_COMBINATION_D1
+from baseevidence.combination_interaction_empirical import D2 as EMPIRICAL_COMBINATION_D2
+from baseevidence.combination_interaction_empirical import D3 as EMPIRICAL_COMBINATION_D3
+from baseevidence.combination_interaction_empirical import D4 as EMPIRICAL_COMBINATION_D4
+from baseevidence.combination_interaction_empirical import D5 as EMPIRICAL_COMBINATION_D5
+from baseevidence.combination_interaction_empirical import (
+    DOMAIN_LEDGER_KEYS as COMBINATION_INTERACTION_DOMAIN_LEDGER_KEYS,
+)
+from baseevidence.combination_interaction_empirical import (
+    LIMITATIONS as COMBINATION_INTERACTION_NATIVE_LIMITATIONS,
+)
+from baseevidence.combination_interaction_empirical import (
+    NONCLAIMS as COMBINATION_INTERACTION_EMPIRICAL_NONCLAIMS,
+)
+from baseevidence.combination_interaction_empirical import (
+    SCHEMA_ID as COMBINATION_INTERACTION_EMPIRICAL_SCHEMA,
+)
+from baseevidence.combination_interaction_empirical import SCOPE_KEY as COMBINATION_INTERACTION_SCOPE_KEY
+from baseevidence.combination_interaction_empirical import _canonical_json as _canonical_combination_json
+from baseevidence.combination_interaction_empirical import _canonical_number as _canonical_combination_number
+from baseevidence.combination_interaction_empirical import _finite_decimal as _finite_combination_decimal
+from baseevidence.combination_interaction_empirical import _finite_int as _finite_combination_int
+from baseevidence.combination_interaction_empirical import (
+    _validate_emitted_report as _validate_combination_interaction_empirical_report,
+)
 from baseevidence.epigenetic_calibration import (
     _biological_claim_gates as _expected_calibration_claim_gates,
 )
@@ -375,6 +403,7 @@ SUPPORTED_SCHEMAS = frozenset({
     PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_SCHEMA,
     LONGEVITY_AGING_EMPIRICAL_SCHEMA,
     REGENERATIVE_REPAIR_EMPIRICAL_SCHEMA,
+    COMBINATION_INTERACTION_EMPIRICAL_SCHEMA,
 })
 
 CLONAL_DOMAIN = "clonal_dynamics.model_output"  # SECRETS-GUARD-IGNORE: schema vocabulary, not a credential
@@ -543,6 +572,38 @@ REGENERATIVE_SOURCE_LEVEL_SELECTOR_KINDS = (
     "target_tissue_ids", "target_region_ids", "intervention_ids", "formulation_ids",
     "implant_state_ids", "implant_ids", "implant_removal_event_ids",
 )
+COMBINATION_INTERACTION_EMPIRICAL_DOMAINS = {
+    "component_resolved_design_allocation_and_exposure_attribution": EMPIRICAL_COMBINATION_D1,
+    "component_specific_pharmacology_and_overlap_exposure": EMPIRICAL_COMBINATION_D2,
+    "genomic_instability_clonal_expansion_and_neoplasia": EMPIRICAL_COMBINATION_D3,
+    "multi_system_adverse_outcomes_and_functional_harm": EMPIRICAL_COMBINATION_D4,
+    "post_cessation_resolution_rechallenge_and_late_onset_surveillance": EMPIRICAL_COMBINATION_D5,
+}
+if COMBINATION_INTERACTION_EMPIRICAL_DOMAINS != {
+    ledger_key: domain for domain, ledger_key in COMBINATION_INTERACTION_DOMAIN_LEDGER_KEYS.items()
+} or COMBINATION_INTERACTION_DOMAIN_LEDGER_KEYS != {
+    domain: ledger_key for ledger_key, domain in COMBINATION_INTERACTION_EMPIRICAL_DOMAINS.items()
+}:
+    raise RuntimeError("combination-interaction native domain map and inverse are inconsistent")
+COMBINATION_SELECTOR_KINDS = (
+    "model_class_ids", "design_class_ids", "species_ids", "taxonomic_class_ids", "model_ids", "population_ids",
+    "regimen_ids", "component_ids", "component_set_ids", "control_kind_ids", "arm_role_ids",
+    "arm_ids", "stratum_ids", "cohort_ids", "assignment_component_ids", "unit_ids",
+    "requirement_ids", "role_ids", "component_key_ids", "assay_ids", "endpoint_kind_ids",
+    "measurement_class_ids", "matrix_ids", "compartment_ids", "qc_profile_ids", "qc_ids", "qc_component_ids",
+    "observation_ids", "observation_status_ids", "detection_status_ids", "adverse_ids", "adverse_category_ids",
+    "adverse_occurrence_kind_ids", "adverse_endpoint_role_ids", "harm_outcome_ids", "adverse_outcome_status_ids",
+    "risk_context_ids", "ascertainment_window_ids", "phase_ids", "timepoint_ids", "terminal_timepoint_ids", "exposure_interval_ids",
+    "dose_ids", "dose_unit_ids", "route_ids", "native_unit_ids", "organ_tissue_ids", "technical_artifact_kind_ids",
+    "provenance_kind_ids", "cessation_event_ids", "persistence_state_ids", "rechallenge_evidence_role_ids",
+    "cessation_timepoint_ids", "rechallenge_timepoint_ids", "exposure_state_ids", "activity_cessation_state_ids",
+    "edit_persistence_state_ids", "downstream_persistence_state_ids",
+    "terminal_disposition_ids", "terminal_disposition_mirror_ids", "post_discontinuation_mirror_ids",
+)
+COMBINATION_SOURCE_LEVEL_SELECTOR_KINDS = (
+    "model_class_ids", "design_class_ids", "species_ids", "taxonomic_class_ids", "model_ids", "population_ids",
+    "regimen_ids",
+)
 NATIVE_DOMAINS = frozenset({
     CLONAL_DOMAIN,
     SPATIAL_DOMAIN,
@@ -559,6 +620,7 @@ NATIVE_DOMAINS = frozenset({
     *PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_DOMAINS.values(),
     *LONGEVITY_AGING_EMPIRICAL_DOMAINS.values(),
     *REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS.values(),
+    *COMBINATION_INTERACTION_EMPIRICAL_DOMAINS.values(),
 })
 CALIBRATION_GATE_NAMES = {
     "chromatin_longitudinal": "measured_longitudinal_chromatin",
@@ -581,6 +643,7 @@ MAX_REQUEST_BYTES = 4_000_000
 MAX_REPORT_BYTES = 64_000_000
 MAX_AGGREGATE_REPORT_BYTES = 128_000_000
 MAX_OUTPUT_BYTES = 32_000_000
+DECLARED_MAX_OUTPUT_BYTES = MAX_OUTPUT_BYTES
 MAX_JSON_NESTING = 128
 MAX_REPORTS = 16
 MAX_CLAIMS = 32
@@ -627,6 +690,27 @@ MAX_REGENERATIVE_ANALYSIS_DENOMINATORS = 2_000_000
 MAX_REGENERATIVE_RAW_LIFECYCLE_ITEMS = 512
 MAX_REGENERATIVE_RAW_LIFECYCLE_REPLICATION_WORK = 200_000
 MAX_REGENERATIVE_SERIALIZED_MARGIN_BYTES = 512_000
+MAX_COMBINATION_CANDIDATE_SCOPES = 1_000_000
+MAX_COMBINATION_SELECTOR_OCCURRENCES = 1_000_000
+MAX_COMBINATION_SELECTOR_GAP_WORK = 8_000_000
+MAX_COMBINATION_ADAPTER_STATUS_RECORDS = 1_000_000
+MAX_COMBINATION_ADAPTER_STATUS_WORK = 8_000_000
+MAX_COMBINATION_ADAPTER_SERIALIZED_BYTES = MAX_OUTPUT_BYTES
+MAX_COMBINATION_SOURCE_BYTES = MAX_REPORT_BYTES
+MAX_COMBINATION_JSON_NODES = 1_000_000
+MAX_COMBINATION_JSON_NESTING = MAX_JSON_NESTING
+MAX_COMBINATION_JSON_STRING_BYTES = 32_000_000
+MAX_COMBINATION_OCCURRENCES = 1_000_000
+MAX_COMBINATION_COMPARISONS = 4_000_000
+MAX_COMBINATION_UNIT_COMPONENTS = 1_000_000
+MAX_COMBINATION_ARMS_STRATA = 1_000_000
+MAX_COMBINATION_REQUIREMENTS_SCHEDULES = 2_000_000
+MAX_COMBINATION_ASSAY_QC = 2_000_000
+MAX_COMBINATION_OBSERVATIONS_ADVERSE = 2_000_000
+MAX_COMBINATION_MIRRORS = 1_000_000
+MAX_COMBINATION_RAW_REGISTRY_ITEMS = 600_000
+MAX_COMBINATION_RAW_STRUCTURE_WORK = 8_000_000
+MAX_COMBINATION_SERIALIZED_MARGIN_BYTES = 512_000
 MAX_SOURCE_PAIRS = MAX_REPORTS * (MAX_REPORTS - 1) // 2
 READ_CHUNK_BYTES = 1_048_576
 SHA256_RE = re.compile(r"[0-9a-f]{64}\Z")
@@ -724,6 +808,10 @@ LONGEVITY_AGING_EMPIRICAL_LIMITATIONS = (
 REGENERATIVE_REPAIR_EMPIRICAL_LIMITATIONS = (
     *REGENERATIVE_REPAIR_NATIVE_LIMITATIONS,
     "Regenerative-repair empirical intake privately revalidates exact native identity, strata, arm/component/organism allocation, wound sites, dispositions, withdrawal/reinjury/implant lifecycle, requirements, assays, QC, observations, adverse records, assessments, gates, readiness, nonclaims, inference boundaries, and resource usage without invoking the public assessor; selector coverage uses whole native observation, adverse, and terminal-disposition occurrences only and never stitches independent units, wounds, arms, strata, sex, age, stratum, time, cohorts, terminal cohorts, controls, supports, withdrawal/durability mirrors, records, or sources into evidence.",
+)
+COMBINATION_INTERACTION_EMPIRICAL_LIMITATIONS = (
+    *COMBINATION_INTERACTION_NATIVE_LIMITATIONS,
+    "Combination-interaction empirical intake privately revalidates exact native pairwise regimen/component-set, arm, stratum, independent-unit, allocation, exposure interval, requirement, assay/QC, observation, adverse, cessation/rechallenge/late mirror, gate, readiness, nonclaim, and resource records without invoking the public assessor; selector coverage uses whole native occurrences only and never stitches components, arms, regimens, units, strata, times, assays, QC, mirrors, or sources into evidence or an interaction/safety/composite score.",
 )
 
 STATUS_PRECEDENCE = {
@@ -853,10 +941,119 @@ def _parse_json(raw: bytes, name: str) -> Any:
     return document
 
 
+def _combination_raw_json_stats(raw: bytes) -> tuple[int, int, int, str | None]:
+    """Lexically identify schema and bound combination JSON before either full tree parse."""
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise ValueError("combination-interaction report must be UTF-8 JSON") from error
+    scanstring = json.decoder.scanstring
+    number_pattern = re.compile(r"-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?")
+    index = 0
+    nodes = 0
+    maximum_depth = 0
+    string_bytes = 0
+    schema_id: str | None = None
+
+    def whitespace() -> None:
+        nonlocal index
+        while index < len(text) and text[index] in " \t\r\n":
+            index += 1
+
+    def string_value() -> str:
+        nonlocal index, string_bytes
+        whitespace()
+        value, index = scanstring(text, index + 1)
+        string_bytes += len(value.encode("utf-8"))
+        if schema_id == COMBINATION_INTERACTION_EMPIRICAL_SCHEMA and string_bytes > MAX_COMBINATION_JSON_STRING_BYTES:
+            raise ValueError(f"combination-interaction raw JSON string bytes exceed {MAX_COMBINATION_JSON_STRING_BYTES}")
+        return value
+
+    def value(depth: int) -> str | None:
+        nonlocal index, nodes, maximum_depth, schema_id
+        whitespace()
+        nodes += 1
+        if schema_id == COMBINATION_INTERACTION_EMPIRICAL_SCHEMA and nodes > MAX_COMBINATION_JSON_NODES:
+            raise ValueError(f"combination-interaction raw JSON nodes exceed {MAX_COMBINATION_JSON_NODES}")
+        maximum_depth = max(maximum_depth, depth)
+        if depth > MAX_COMBINATION_JSON_NESTING:
+            raise ValueError(f"combination-interaction raw JSON nesting exceeds {MAX_COMBINATION_JSON_NESTING}")
+        if index >= len(text):
+            raise ValueError("combination-interaction report must be valid strict JSON")
+        token = text[index]
+        if token == '"':
+            return string_value()
+        if token == "{":
+            index += 1
+            whitespace()
+            if index < len(text) and text[index] == "}":
+                index += 1
+                return
+            while True:
+                whitespace()
+                if index >= len(text) or text[index] != '"':
+                    raise ValueError("combination-interaction object keys must be strings")
+                key = string_value()
+                whitespace()
+                if index >= len(text) or text[index] != ":":
+                    raise ValueError("combination-interaction object entry requires a colon")
+                index += 1
+                child_value = value(depth + 1)
+                if depth == 1 and key == "schema_id" and isinstance(child_value, str):
+                    schema_id = child_value
+                whitespace()
+                if index < len(text) and text[index] == ",":
+                    index += 1
+                    continue
+                if index < len(text) and text[index] == "}":
+                    index += 1
+                    return
+                raise ValueError("combination-interaction object must end with a brace")
+        if token == "[":
+            index += 1
+            whitespace()
+            if index < len(text) and text[index] == "]":
+                index += 1
+                return
+            while True:
+                value(depth + 1)
+                whitespace()
+                if index < len(text) and text[index] == ",":
+                    index += 1
+                    continue
+                if index < len(text) and text[index] == "]":
+                    index += 1
+                    return
+                raise ValueError("combination-interaction array must end with a bracket")
+        match = number_pattern.match(text, index)
+        if match is not None:
+            index = match.end()
+            return
+        for literal in ("true", "false", "null"):
+            if text.startswith(literal, index):
+                index += len(literal)
+                return
+        raise ValueError("combination-interaction report contains an unsupported JSON token")
+
+    try:
+        value(1)
+        whitespace()
+        if index != len(text):
+            raise ValueError("combination-interaction report has trailing non-whitespace JSON content")
+    except (json.JSONDecodeError, UnicodeEncodeError) as error:
+        raise ValueError(f"combination-interaction report must be valid strict Unicode JSON: {error}") from error
+    if schema_id == COMBINATION_INTERACTION_EMPIRICAL_SCHEMA:
+        if nodes > MAX_COMBINATION_JSON_NODES:
+            raise ValueError(f"combination-interaction raw JSON nodes exceed {MAX_COMBINATION_JSON_NODES}")
+        if string_bytes > MAX_COMBINATION_JSON_STRING_BYTES:
+            raise ValueError(f"combination-interaction raw JSON string bytes exceed {MAX_COMBINATION_JSON_STRING_BYTES}")
+    return nodes, maximum_depth, string_bytes, schema_id
+
+
 def _parse_report_json(raw: bytes, name: str) -> Any:
-    """Inspect legacy schema first, then reparse exact-decimal native schemas."""
+    """Lexically identify schema and bound combination JSON before any full tree parse."""
+    _nodes, _depth, _string_bytes, schema_id = _combination_raw_json_stats(raw)
     inspected = _parse_json(raw, name)
-    schema_id = inspected.get("schema_id") if isinstance(inspected, Mapping) else None
     exact_parsers = {
         ORGANISMAL_EXPOSURE_EMPIRICAL_SCHEMA: (_finite_exposure_decimal, _finite_exposure_int),
         IMMUNE_PATHOLOGY_EMPIRICAL_SCHEMA: (_finite_immune_decimal, _finite_immune_int),
@@ -864,6 +1061,7 @@ def _parse_report_json(raw: bytes, name: str) -> Any:
         PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_SCHEMA: (_finite_plant_decimal, _finite_plant_int),
         LONGEVITY_AGING_EMPIRICAL_SCHEMA: (_finite_longevity_decimal, _finite_longevity_int),
         REGENERATIVE_REPAIR_EMPIRICAL_SCHEMA: (_finite_regenerative_decimal, _finite_regenerative_int),
+        COMBINATION_INTERACTION_EMPIRICAL_SCHEMA: (_finite_combination_decimal, _finite_combination_int),
     }
     if not isinstance(schema_id, str) or schema_id not in exact_parsers:
         return inspected
@@ -6751,6 +6949,1167 @@ def _adapt_regenerative_repair_empirical(
     )
 
 
+def _combination_source_fields(
+    source_id: str,
+    report: Mapping[str, Any],
+    domains: Sequence[Mapping[str, Any]],
+    adapter_resource_usage: Mapping[str, Any],
+    native_inventory: Mapping[str, Any],
+    clone,
+) -> dict[str, Any]:
+    return {
+        "dataset_id": report["dataset_id"],
+        "scope_key": report["scope_key"],
+        "native_scope_key": report["scope_key"],
+        "species_id": report["species_id"],
+        "taxonomic_class": report["taxonomic_class"],
+        "model_id": report["model_id"],
+        "population_id": report["population_id"],
+        "model_class": report["model_class"],
+        "design_class": report["design_class"],
+        "unit_kind": report["unit_kind"],
+        "time_origin_id": report["time_origin_id"],
+        "time_unit": report["time_unit"],
+        "maximum_followup": report["maximum_followup"],
+        "design_structure": report["design_structure"],
+        "claim_target": report["claim_target"],
+        "interaction_scale": report["interaction_scale"],
+        "native_scope": clone(report["research_scope"]),
+        "native_research_scope": clone(report["research_scope"]),
+        "native_regimen": clone(report["regimen"]),
+        "native_contrast_support": clone(report["contrast_support"]),
+        "native_design_reporting_inventory": clone(report["design_reporting_inventory"]),
+        "native_observational_design": clone(report["observational_design"]),
+        "native_within_unit_design": clone(report["within_unit_design"]),
+        "native_cessation_design": clone(report["cessation_design"]),
+        "native_cessation_summary": clone(report["cessation_summary"]),
+        "dataset_provenance": clone(report["dataset_provenance"]),
+        "native_dataset_provenance": clone(report["dataset_provenance"]),
+        "parameterization_status": report["research_completeness"]["evidence_status"],
+        "native_research_completeness": clone(report["research_completeness"]),
+        "native_input_summary": clone(report["input_summary"]),
+        "native_resource_usage": clone(report["resource_usage"]),
+        "combination_adapter_resource_usage": adapter_resource_usage,
+        "native_independence_accounting": clone(report["independence_accounting"]),
+        "native_allocation_conservation": clone(report["allocation_conservation"]),
+        "native_strata": clone(report["strata"]),
+        "native_arms": clone(report["arms"]),
+        "native_assignment_components": clone(report["assignment_components"]),
+        "native_units": clone(report["units"]),
+        "native_requirements": clone(report["requirements"]),
+        "native_assays": clone(report["assays"]),
+        "native_qc_records": clone(report["qc_records"]),
+        "native_observations": clone(report["observations"]),
+        "native_observation_assessments": clone(report["observation_assessments"]),
+        "native_adverse_records": clone(report["adverse_records"]),
+        "native_adverse_assessments": clone(report["adverse_assessments"]),
+        "native_qc_assessments": clone(report["qc_assessments"]),
+        "native_identifier_inventory": native_inventory,
+        "native_comparison_direction": "typed_native_combination_interaction_whole_occurrence_accounting_no_cross_component_regimen_arm_unit_stratum_time_assay_qc_mirror_or_source_stitching",
+        "native_comparison_basis": "Per-domain exact A/B/AB/control regimen and component-set, dose/exposure interval, arm/stratum/unit, requirement/time, assay/QC, observation/adverse, cessation/rechallenge/late and terminal-disposition mirror occurrence accounting; no registry or cross-occurrence substitution and no interaction, safety, or composite score.",
+        "native_state_semantics": "D1 design/allocation/exposure attribution, D2 component pharmacology/overlap, D3 genomic/clonal/neoplasia, D4 multi-system harm, and D5 cessation/rechallenge/late surveillance remain separate; negative, observed-zero, bounded, adverse, unknown, conflicting, unevaluable, persistent context-only, and not-assessed states remain distinct.",
+        "native_domains": domains,
+        "native_claim_gates": clone(report["readiness"]),
+        "native_claim_flags": clone(report["claim_flags"]),
+        "native_readiness": clone(report["readiness"]),
+        "native_inference_boundaries": {key: False for key in report["claim_flags"]},
+        "native_nonclaims": clone(report["nonclaims"]),
+        "native_limitations": _string_array(
+            [report["limitations"], *report["method_limitations"]],
+            f"source {source_id}.limitations",
+            maximum_items=64,
+        ),
+    }
+
+
+def _combination_source_sizing_result(
+    source_id: str,
+    report: Mapping[str, Any],
+    pin: Mapping[str, Any],
+    scope_id: str,
+    domains: Sequence[Mapping[str, Any]],
+    adapter_resource_usage: Mapping[str, Any],
+    native_inventory: Mapping[str, Any],
+    clone,
+) -> dict[str, Any]:
+    result = _base_source(
+        source_id,
+        COMBINATION_INTERACTION_EMPIRICAL_SCHEMA,
+        "analysis_kind",
+        COMBINATION_INTERACTION_EMPIRICAL_ANALYSIS_KIND,
+        pin,
+        scope_id,
+    )
+    result.update(_combination_source_fields(
+        source_id, report, domains, adapter_resource_usage, native_inventory, clone,
+    ))
+    return result
+
+
+def _combination_symbolic_object_size(
+    entries: Sequence[tuple[str, Any]], level: int,
+) -> int:
+    """Exact pretty canonical object size without constructing the nested result."""
+    if not entries:
+        return 2
+    total = 2
+    for index, (key, value) in enumerate(sorted(entries, key=lambda item: item[0])):
+        if index:
+            total += 2
+        total += 2 * (level + 1)
+        total += _strict_json_serialized_size(key, 0, _canonical_combination_number)
+        total += 2
+        total += _strict_json_serialized_size(value, level + 1, _canonical_combination_number)
+    return total + 1 + 2 * level + 1
+
+
+def _combination_source_symbolic_size(
+    source_id: str,
+    report: Mapping[str, Any],
+    pin: Mapping[str, Any],
+    scope_id: str,
+    domains: Sequence[Mapping[str, Any]],
+    adapter_resource_usage: Mapping[str, Any],
+    native_inventory: Mapping[str, Any],
+    level: int,
+) -> int:
+    base = _base_source(
+        source_id,
+        COMBINATION_INTERACTION_EMPIRICAL_SCHEMA,
+        "analysis_kind",
+        COMBINATION_INTERACTION_EMPIRICAL_ANALYSIS_KIND,
+        pin,
+        scope_id,
+    )
+    fields = _combination_source_fields(
+        source_id, report, domains, adapter_resource_usage, native_inventory, lambda value: value,
+    )
+    return _combination_symbolic_object_size([*base.items(), *fields.items()], level)
+
+
+def _combination_source_result(
+    source_id: str,
+    report: Mapping[str, Any],
+    pin: Mapping[str, Any],
+    scope_id: str,
+    domains: Sequence[Mapping[str, Any]],
+    adapter_resource_usage: Mapping[str, Any],
+    native_inventory: Mapping[str, Any],
+    clone,
+) -> dict[str, Any]:
+    """Materialize a source only after its sizing-only payload has passed all caps."""
+    return _combination_source_sizing_result(
+        source_id, report, pin, scope_id, domains, adapter_resource_usage, native_inventory, clone,
+    )
+
+
+def _combination_json_stats(value: Any) -> tuple[int, int, int]:
+    nodes = 0
+    max_depth = 0
+    string_bytes = 0
+    pending = [(value, 1)]
+    while pending:
+        current, depth = pending.pop()
+        nodes += 1
+        if nodes > MAX_COMBINATION_JSON_NODES:
+            raise ValueError(f"combination-interaction raw JSON nodes exceed {MAX_COMBINATION_JSON_NODES}")
+        max_depth = max(max_depth, depth)
+        if depth > MAX_COMBINATION_JSON_NESTING:
+            raise ValueError(f"combination-interaction raw JSON nesting exceeds {MAX_COMBINATION_JSON_NESTING}")
+        if isinstance(current, str):
+            string_bytes += len(current.encode("utf-8"))
+            if string_bytes > MAX_COMBINATION_JSON_STRING_BYTES:
+                raise ValueError(
+                    f"combination-interaction raw JSON string bytes exceed {MAX_COMBINATION_JSON_STRING_BYTES}"
+                )
+        elif isinstance(current, Mapping):
+            for key, child in current.items():
+                if isinstance(key, str):
+                    string_bytes += len(key.encode("utf-8"))
+                pending.append((child, depth + 1))
+        elif isinstance(current, Sequence) and not isinstance(current, (str, bytes, bytearray)):
+            pending.extend((child, depth + 1) for child in current)
+    return nodes, max_depth, string_bytes
+
+
+def _combination_raw_structural_work(document: Mapping[str, Any]) -> tuple[int, int]:
+    registry_items = sum(
+        _sequence_length(document, key)
+        for key in (
+            "strata", "arms", "assignment_components", "units", "requirements", "assays",
+            "qc_records", "observations", "adverse_records",
+        )
+    )
+    if registry_items > MAX_COMBINATION_RAW_REGISTRY_ITEMS:
+        raise ValueError(
+            f"combination-interaction raw registry items exceed {MAX_COMBINATION_RAW_REGISTRY_ITEMS} before native validation"
+        )
+    arm_units = {
+        arm.get("arm_id"): _sequence_length(arm, "analyzed_unit_ids")
+        for arm in document.get("arms", ())
+        if isinstance(arm, Mapping)
+    } if isinstance(document.get("arms"), Sequence) else {}
+    schedule_work = 0
+    requirements = document.get("requirements", ())
+    if isinstance(requirements, Sequence) and not isinstance(requirements, (str, bytes, bytearray)):
+        for requirement in requirements:
+            if isinstance(requirement, Mapping):
+                schedule_work += _sequence_length(requirement, "schedule") * max(
+                    1, arm_units.get(requirement.get("arm_id"), 0),
+                )
+    occurrence_work = (
+        _sequence_length(document, "observations") + _sequence_length(document, "adverse_records")
+    ) * (
+        1 + _sequence_length(document, "assays") + _sequence_length(document, "qc_records")
+    ) + schedule_work
+    if occurrence_work > MAX_COMBINATION_RAW_STRUCTURE_WORK:
+        raise ValueError(
+            f"combination-interaction raw structural/work bound exceeds {MAX_COMBINATION_RAW_STRUCTURE_WORK} before native validation"
+        )
+    return registry_items, occurrence_work
+
+
+def _combination_context_id(prefix: str, value: Any, source_sha256: str) -> str:
+    preimage = {"source_sha256": source_sha256, "context": value}
+    return f"{prefix}:{hashlib.sha256(_canonical_combination_json(preimage)).hexdigest()}"
+
+
+def _adapt_combination_interaction_empirical(
+    source_id: str,
+    document: Mapping[str, Any],
+    pin: Mapping[str, Any],
+    scope_id: str,
+    _preflight_only: bool = False,
+    _cached_plan: Mapping[str, Any] | None = None,
+    _accounting_only: bool = False,
+) -> dict[str, Any]:
+    """Account all sources first, then exact-plan, then materialize after aggregate acceptance."""
+    if not _preflight_only and _cached_plan is None:
+        plan = _adapt_combination_interaction_empirical(
+            source_id, document, pin, scope_id, _preflight_only=True,
+        )
+        return _adapt_combination_interaction_empirical(
+            source_id, document, pin, scope_id, _cached_plan=plan,
+        )
+    clone = (lambda value: value) if _preflight_only else copy.deepcopy
+    if _cached_plan is not None:
+        report = _cached_plan["native_report"]
+    else:
+        if not isinstance(document, Mapping):
+            raise ValueError(f"source {source_id} report must be a JSON object")
+        if int(pin["bytes"]) > MAX_COMBINATION_SOURCE_BYTES:
+            raise ValueError(f"combination-interaction adapter source_bytes exceeds {MAX_COMBINATION_SOURCE_BYTES} before native validation")
+        _combination_json_stats(document)
+        _combination_raw_structural_work(document)
+        if document.get("schema_id") != COMBINATION_INTERACTION_EMPIRICAL_SCHEMA:
+            raise ValueError(f"source {source_id} has unsupported combination-interaction empirical schema")
+        if document.get("scope_id") != scope_id:
+            raise ValueError(f"source {source_id} scope_id does not match its declared request scope label")
+        if (
+            document.get("analysis_kind") != COMBINATION_INTERACTION_EMPIRICAL_ANALYSIS_KIND
+            or document.get("scope_key") != COMBINATION_INTERACTION_SCOPE_KEY
+            or document.get("research_only") is not True
+            or document.get("scope_provenance") != "declared_unverified"
+            or document.get("scope_authenticated") is not False
+            or document.get("nonclaims") != COMBINATION_INTERACTION_EMPIRICAL_NONCLAIMS
+        ):
+            raise ValueError(f"source {source_id} has inconsistent combination-interaction empirical identity/nonclaims")
+        completeness = document.get("research_completeness")
+        claim_flags = document.get("claim_flags")
+        if (
+            not isinstance(completeness, Mapping)
+            or completeness.get("maximum_positive_claim") not in ("none", "eligible_for_scoped_human_review")
+            or not isinstance(claim_flags, Mapping)
+            or not claim_flags
+            or any(value is not False for value in claim_flags.values())
+        ):
+            raise ValueError(f"source {source_id} has inconsistent combination-interaction readiness or claim ceilings")
+        try:
+            report = _validate_combination_interaction_empirical_report(document, source_id=source_id)
+        except (TypeError, AttributeError, KeyError, IndexError, OverflowError) as error:
+            raise ValueError(f"source {source_id} combination-interaction report is malformed: {error}") from error
+
+    def indexes(registry: str, id_field: str) -> dict[str, int]:
+        return {item[id_field]: index for index, item in enumerate(report[registry])}
+
+    strata = {item["stratum_id"]: item for item in report["strata"]}
+    stratum_indexes = indexes("strata", "stratum_id")
+    arms = {item["arm_id"]: item for item in report["arms"]}
+    arm_indexes = indexes("arms", "arm_id")
+    units = {item["unit_id"]: item for item in report["units"]}
+    unit_indexes = indexes("units", "unit_id")
+    requirements = {item["requirement_id"]: item for item in report["requirements"]}
+    requirement_indexes = indexes("requirements", "requirement_id")
+    assays = {item["assay_id"]: item for item in report["assays"]}
+    assay_indexes = indexes("assays", "assay_id")
+    qc_indexes = indexes("qc_records", "qc_id")
+    observation_indexes = indexes("observations", "observation_id")
+    adverse_indexes = indexes("adverse_records", "adverse_id")
+    observation_assessments = {
+        item["observation_id"]: (index, item) for index, item in enumerate(report["observation_assessments"])
+    }
+    adverse_assessments = {
+        item["adverse_id"]: (index, item) for index, item in enumerate(report["adverse_assessments"])
+    }
+    qc_by_requirement: dict[str, list[Mapping[str, Any]]] = {}
+    qc_assessments_by_requirement: dict[str, list[Mapping[str, Any]]] = {}
+    for item in report["qc_records"]:
+        qc_by_requirement.setdefault(item["requirement_id"], []).append(item)
+    for item in report["qc_assessments"]:
+        qc_assessments_by_requirement.setdefault(item["requirement_id"], []).append(item)
+    allocation_by_arm = {item["arm_id"]: item for item in report["allocation_conservation"]}
+    independence_by_arm = {item["arm_id"]: item for item in report["independence_accounting"]}
+    regimen = report["regimen"]
+    cessation = report["cessation_design"]
+
+    source_identifiers: list[tuple[str, Any, str | None]] = [
+        ("model_class_ids", report["model_class"], "/model_class"),
+        ("design_class_ids", report["design_class"], "/design_class"),
+        ("species_ids", report["species_id"], "/species_id"),
+        ("taxonomic_class_ids", report["taxonomic_class"], "/taxonomic_class"),
+        ("model_ids", report["model_id"], "/model_id"),
+        ("population_ids", report["population_id"], "/population_id"),
+        ("regimen_ids", regimen["regimen_id"], "/regimen/regimen_id"),
+        ("provenance_kind_ids", report["dataset_provenance"]["record_kind"], "/dataset_provenance/record_kind"),
+    ]
+
+    def compact_arm(arm: Mapping[str, Any]) -> dict[str, Any]:
+        return {
+            "arm_id": arm["arm_id"], "stratum_id": arm["stratum_id"], "cohort_id": arm["cohort_id"],
+            "exposure_group": arm["exposure_group"], "control_kind": arm["control_kind"],
+            "component_keys": clone(arm["component_keys"]), "allocation_basis": arm["allocation_basis"],
+            "randomization_declared": arm["randomization_declared"],
+            "allocation_blinding_declared": arm["allocation_blinding_declared"],
+            "exposure_identity": clone(arm["exposure_identity"]), "exposure_window": clone(arm["exposure_window"]),
+            "period_index": arm["period_index"], "period_start": arm["period_start"], "period_end": arm["period_end"],
+            "provenance": clone(arm["provenance"]), "description": arm["description"],
+        }
+
+    def compact_qc_assessment(item: Mapping[str, Any]) -> dict[str, Any]:
+        return {
+            "qc_id": item["qc_id"], "requirement_id": item["requirement_id"], "assay_id": item["assay_id"],
+            "arm_id": item["arm_id"], "stratum_id": item["stratum_id"], "cohort_id": item["cohort_id"],
+            "component": item["component"], "declared_status": item["declared_status"],
+            "qc_complete": item["qc_complete"], "direct_empirical": item["direct_empirical"],
+            "direct_measurement": item["direct_measurement"], "record_kind": item["provenance"]["record_kind"],
+            "blocking_codes": clone(item["blocking_codes"]), "blocking_reasons": clone(item["blocking_reasons"]),
+        }
+
+    def arm_identifiers(arm_id: str) -> list[tuple[str, Any, str | None]]:
+        arm = arms[arm_id]
+        index = arm_indexes[arm_id]
+        allocation = allocation_by_arm[arm_id]
+        result: list[tuple[str, Any, str | None]] = [
+            ("arm_ids", arm_id, f"/arms/{index}/arm_id"),
+            ("stratum_ids", arm["stratum_id"], f"/strata/{stratum_indexes[arm['stratum_id']]}/stratum_id"),
+            ("cohort_ids", arm["cohort_id"], f"/arms/{index}/cohort_id"),
+            ("component_set_ids", arm["exposure_group"], f"/arms/{index}/exposure_group"),
+            ("control_kind_ids", arm["control_kind"], f"/arms/{index}/control_kind"),
+            ("arm_role_ids", allocation["arm_role"], f"/allocation_conservation/{index}/arm_role"),
+        ]
+        group = arm["exposure_group"]
+        if group in ("A", "B"):
+            result.append(("component_ids", regimen["components"][group]["component_id"], f"/regimen/components/{group}/component_id"))
+        result.extend(("component_key_ids", key, f"/arms/{index}/component_keys") for key in arm["component_keys"])
+        for key, component in arm["exposure_identity"]["components"].items():
+            if component is None:
+                continue
+            dose_identity = {
+                "component_key": key,
+                "dose": component["dose"],
+                "dose_unit": component["dose_unit"],
+                "route": component["route"],
+                "administration_times": component["administration_times"],
+                "formulation_id": component["formulation_id"],
+                "vehicle_id": component["vehicle_id"],
+                "coformulation_id": component["coformulation_id"],
+                "background_id": component["background_id"],
+                "sequence_id": component["sequence_id"],
+            }
+            result.extend([
+                ("dose_ids", _combination_context_id("dose", dose_identity, pin["sha256"]), f"/arms/{index}/exposure_identity/components/{key}"),
+                ("dose_unit_ids", component["dose_unit"], f"/arms/{index}/exposure_identity/components/{key}/dose_unit"),
+                ("route_ids", component["route"], f"/arms/{index}/exposure_identity/components/{key}/route"),
+            ])
+            result.extend(
+                ("timepoint_ids", _canonical_combination_number(timestamp), f"/arms/{index}/exposure_identity/components/{key}/administration_times")
+                for timestamp in component["administration_times"]
+            )
+        interval_identity = {
+            "exposure_group": group,
+            "exposure_window": arm["exposure_window"],
+            "period_start": arm["period_start"],
+            "period_end": arm["period_end"],
+            "component_schedules": {
+                key: None if component is None else component["administration_times"]
+                for key, component in arm["exposure_identity"]["components"].items()
+            },
+            "regimen_overlap": regimen["overlap"],
+        }
+        if group != "none" or arm["exposure_window"] is not None or arm["period_start"] is not None:
+            result.append((
+                "exposure_interval_ids", _combination_context_id("exposure_interval", interval_identity, pin["sha256"]),
+                f"/arms/{index}/exposure_window",
+            ))
+        if arm["exposure_window"] is not None:
+            for field in ("start", "end", "A_initiation_time", "B_initiation_time", "first_component_time", "first_coexposure_time", "followup_start", "contrast_anchor_time"):
+                timestamp = arm["exposure_window"][field]
+                if timestamp is not None:
+                    result.append(("timepoint_ids", _canonical_combination_number(timestamp), f"/arms/{index}/exposure_window/{field}"))
+        for field in ("period_start", "period_end"):
+            if arm[field] is not None:
+                result.append(("timepoint_ids", _canonical_combination_number(arm[field]), f"/arms/{index}/{field}"))
+        return result
+
+    def unit_identifiers(unit_id: str, *, include_terminal: bool = False) -> list[tuple[str, Any, str | None]]:
+        unit = units[unit_id]
+        index = unit_indexes[unit_id]
+        result: list[tuple[str, Any, str | None]] = [
+            ("unit_ids", unit_id, f"/units/{index}/unit_id"),
+            ("cohort_ids", unit["cohort_id"], f"/units/{index}/cohort_id"),
+        ]
+        result.extend(
+            ("assignment_component_ids", component_id, f"/units/{index}/assignment_component_ids")
+            for component_id in unit["assignment_component_ids"]
+        )
+        if include_terminal:
+            result.append(("terminal_disposition_ids", unit_id, f"/units/{index}/terminal_disposition"))
+            if unit["terminal_time"] is not None:
+                result.extend([
+                    ("timepoint_ids", _canonical_combination_number(unit["terminal_time"]), f"/units/{index}/terminal_time"),
+                    ("terminal_timepoint_ids", _canonical_combination_number(unit["terminal_time"]), f"/units/{index}/terminal_time"),
+                ])
+        return result
+
+    def requirement_identifiers(requirement: Mapping[str, Any]) -> list[tuple[str, Any, str | None]]:
+        requirement_id = requirement["requirement_id"]
+        index = requirement_indexes[requirement_id]
+        result: list[tuple[str, Any, str | None]] = [
+            ("requirement_ids", requirement_id, f"/requirements/{index}/requirement_id"),
+            ("role_ids", requirement["role"], f"/requirements/{index}/role"),
+            ("component_key_ids", requirement["component_key"], f"/requirements/{index}/component_key"),
+            ("native_unit_ids", requirement["native_unit"], f"/requirements/{index}/native_unit"),
+            ("provenance_kind_ids", requirement["provenance"]["record_kind"], f"/requirements/{index}/provenance/record_kind"),
+        ]
+        for schedule_index, schedule_entry in enumerate(requirement["schedule"]):
+            result.extend([
+                ("phase_ids", schedule_entry["phase"], f"/requirements/{index}/schedule/{schedule_index}/phase"),
+                ("timepoint_ids", _canonical_combination_number(schedule_entry["time"]), f"/requirements/{index}/schedule/{schedule_index}/time"),
+            ])
+        return result
+
+    def assay_identifiers(assay: Mapping[str, Any]) -> list[tuple[str, Any, str | None]]:
+        assay_id = assay["assay_id"]
+        index = assay_indexes[assay_id]
+        result: list[tuple[str, Any, str | None]] = [
+            ("assay_ids", assay_id, f"/assays/{index}/assay_id"),
+            ("endpoint_kind_ids", assay["endpoint_kind"], f"/assays/{index}/endpoint_kind"),
+            ("measurement_class_ids", assay["measurement_class"], f"/assays/{index}/measurement_class"),
+            ("matrix_ids", assay["matrix"], f"/assays/{index}/matrix"),
+            ("compartment_ids", assay["compartment"], f"/assays/{index}/compartment"),
+            ("qc_profile_ids", assay["qc_profile"], f"/assays/{index}/qc_profile"),
+            ("native_unit_ids", assay["unit"], f"/assays/{index}/unit"),
+            ("provenance_kind_ids", assay["provenance"]["record_kind"], f"/assays/{index}/provenance/record_kind"),
+        ]
+        result.extend(
+            ("organ_tissue_ids", organ_id, f"/assays/{index}/covered_organ_tissue_ids")
+            for organ_id in assay["covered_organ_tissue_ids"]
+        )
+        return result
+
+    def qc_identifiers(requirement_id: str) -> list[tuple[str, Any, str | None]]:
+        result: list[tuple[str, Any, str | None]] = []
+        for qc in qc_by_requirement.get(requirement_id, ()):
+            index = qc_indexes[qc["qc_id"]]
+            result.extend([
+                ("qc_ids", qc["qc_id"], f"/qc_records/{index}/qc_id"),
+                ("qc_component_ids", qc["component"], f"/qc_records/{index}/component"),
+                ("provenance_kind_ids", qc["provenance"]["record_kind"], f"/qc_records/{index}/provenance/record_kind"),
+            ])
+        return result
+
+    def cessation_identifiers(domain: str) -> list[tuple[str, Any, str | None]]:
+        if domain != EMPIRICAL_COMBINATION_D5 or cessation is None:
+            return []
+        result: list[tuple[str, Any, str | None]] = [
+            ("cessation_event_ids", cessation["cessation_event_id"], "/cessation_design/cessation_event_id"),
+            ("persistence_state_ids", cessation["exposure_persistence"]["state"], "/cessation_design/exposure_persistence/state"),
+            ("provenance_kind_ids", cessation["provenance"]["record_kind"], "/cessation_design/provenance/record_kind"),
+        ]
+        result.append(("exposure_state_ids", cessation["exposure_state_dependence"], "/cessation_design/exposure_state_dependence"))
+        for field in ("administration_cessation_time", "washout_time", "post_cessation_horizon", "late_onset_horizon"):
+            if cessation[field] is not None:
+                result.extend([
+                    ("timepoint_ids", _canonical_combination_number(cessation[field]), f"/cessation_design/{field}"),
+                    ("cessation_timepoint_ids", _canonical_combination_number(cessation[field]), f"/cessation_design/{field}"),
+                ])
+        for timestamp in cessation["post_cessation_measurement_times"]:
+            result.extend([
+                ("timepoint_ids", _canonical_combination_number(timestamp), "/cessation_design/post_cessation_measurement_times"),
+                ("cessation_timepoint_ids", _canonical_combination_number(timestamp), "/cessation_design/post_cessation_measurement_times"),
+            ])
+        for component_key, component in cessation["component_administration_cessation"].items():
+            for field in ("last_administration_time", "cessation_time"):
+                if component[field] is not None:
+                    result.extend([
+                        ("timepoint_ids", _canonical_combination_number(component[field]), f"/cessation_design/component_administration_cessation/{component_key}/{field}"),
+                        ("cessation_timepoint_ids", _canonical_combination_number(component[field]), f"/cessation_design/component_administration_cessation/{component_key}/{field}"),
+                    ])
+        for activity_key, activity in cessation["biological_activity_cessation"].items():
+            result.append(("activity_cessation_state_ids", activity["state"], f"/cessation_design/biological_activity_cessation/{activity_key}/state"))
+            if activity["cessation_time"] is not None:
+                result.extend([
+                    ("timepoint_ids", _canonical_combination_number(activity["cessation_time"]), f"/cessation_design/biological_activity_cessation/{activity_key}/cessation_time"),
+                    ("cessation_timepoint_ids", _canonical_combination_number(activity["cessation_time"]), f"/cessation_design/biological_activity_cessation/{activity_key}/cessation_time"),
+                ])
+        result.extend([
+            ("edit_persistence_state_ids", cessation["edit_persistence"]["state"], "/cessation_design/edit_persistence/state"),
+            ("downstream_persistence_state_ids", cessation["downstream_persistence"]["clone_state"], "/cessation_design/downstream_persistence/clone_state"),
+            ("downstream_persistence_state_ids", cessation["downstream_persistence"]["lesion_state"], "/cessation_design/downstream_persistence/lesion_state"),
+        ])
+        rechallenge = cessation["rechallenge"]
+        if rechallenge is not None:
+            for field in ("rechallenge_time", "horizon"):
+                if rechallenge[field] is not None:
+                    result.extend([
+                        ("timepoint_ids", _canonical_combination_number(rechallenge[field]), f"/cessation_design/rechallenge/{field}"),
+                        ("rechallenge_timepoint_ids", _canonical_combination_number(rechallenge[field]), f"/cessation_design/rechallenge/{field}"),
+                    ])
+        return result
+
+    def occurrence_identifiers(record: Mapping[str, Any], registry: str, index: int) -> list[tuple[str, Any, str | None]]:
+        observation = registry == "observations"
+        identifier_field = "observation_id" if observation else "adverse_id"
+        identifier_kind = "observation_ids" if observation else "adverse_ids"
+        record_id = record[identifier_field]
+        requirement = requirements[record["requirement_id"]]
+        assay = assays[record["assay_id"]]
+        result = [
+            *source_identifiers,
+            *arm_identifiers(record["arm_id"]),
+            *unit_identifiers(record["unit_id"], include_terminal=record["domain"] == EMPIRICAL_COMBINATION_D1),
+            *requirement_identifiers(requirement),
+            *assay_identifiers(assay),
+            *qc_identifiers(requirement["requirement_id"]),
+            *cessation_identifiers(record["domain"]),
+            (identifier_kind, record_id, f"/{registry}/{index}/{identifier_field}"),
+            ("phase_ids", record["phase"], f"/{registry}/{index}/phase"),
+            ("timepoint_ids", _canonical_combination_number(record["scheduled_time"]), f"/{registry}/{index}/scheduled_time"),
+            ("timepoint_ids", _canonical_combination_number(record["actual_time"]), f"/{registry}/{index}/actual_time"),
+            ("technical_artifact_kind_ids", record["technical_artifact_kind"], f"/{registry}/{index}/technical_artifact_kind"),
+            ("provenance_kind_ids", record["provenance"]["record_kind"], f"/{registry}/{index}/provenance/record_kind"),
+        ]
+        group = arms[record["arm_id"]]["exposure_group"]
+        if group == "AB" and requirement["component_key"] in ("A", "B"):
+            key = requirement["component_key"]
+            result.append(("component_ids", regimen["components"][key]["component_id"], f"/regimen/components/{key}/component_id"))
+        if observation:
+            result.extend([
+                ("observation_status_ids", record["status"], f"/{registry}/{index}/status"),
+                ("detection_status_ids", record["detection_status"], f"/{registry}/{index}/detection_status"),
+                ("native_unit_ids", record["native_unit"], f"/{registry}/{index}/native_unit"),
+                ("rechallenge_evidence_role_ids", record["rechallenge_evidence_role"], f"/{registry}/{index}/rechallenge_evidence_role"),
+            ])
+            result.extend(
+                ("organ_tissue_ids", organ_id, f"/{registry}/{index}/organ_tissue_ids")
+                for organ_id in record["organ_tissue_ids"]
+            )
+        else:
+            result.extend([
+                ("observation_status_ids", record["status"], f"/{registry}/{index}/status"),
+                ("adverse_category_ids", record["category"], f"/{registry}/{index}/category"),
+                ("adverse_occurrence_kind_ids", record["occurrence_kind"], f"/{registry}/{index}/occurrence_kind"),
+                ("adverse_endpoint_role_ids", record["endpoint_role"], f"/{registry}/{index}/endpoint_role"),
+                ("harm_outcome_ids", record["harm_outcome"], f"/{registry}/{index}/harm_outcome"),
+                ("adverse_outcome_status_ids", record["outcome_status"], f"/{registry}/{index}/outcome_status"),
+                ("risk_context_ids", record["risk_context"], f"/{registry}/{index}/risk_context"),
+                ("ascertainment_window_ids", record["ascertainment_window"], f"/{registry}/{index}/ascertainment_window"),
+            ])
+        return result
+
+    def mirror_occurrence_identifiers(allocation: Mapping[str, Any], unit_id: str) -> list[tuple[str, Any, str | None]]:
+        arm_id = allocation["arm_id"]
+        result = [
+            *source_identifiers,
+            *arm_identifiers(arm_id),
+            *unit_identifiers(unit_id, include_terminal=True),
+            *cessation_identifiers(EMPIRICAL_COMBINATION_D5),
+            ("terminal_disposition_mirror_ids", unit_id, f"/units/{unit_indexes[unit_id]}/terminal_disposition"),
+        ]
+        if cessation is not None and unit_id in set(cessation["post_discontinuation_event_unit_ids"]):
+            result.append(("post_discontinuation_mirror_ids", unit_id, "/cessation_design/post_discontinuation_event_unit_ids"))
+        return result
+
+    def coverage_fields(native_status: str, eligible: bool, codes: Sequence[str]) -> dict[str, Any]:
+        if eligible and native_status in _NATIVE_MEASURED_IDENTIFIER_STATUSES:
+            coverage_status = "measured_complete"
+        elif native_status == "synthetic_declared":
+            coverage_status = "synthetic"
+        elif native_status == "inferred_only":
+            coverage_status = "inferred"
+        elif native_status == "not_assessed":
+            coverage_status = "not_assessed"
+        else:
+            coverage_status = "insufficient"
+        if _preflight_only:
+            return {
+                "native_empirical_status": native_status,
+                "coverage_eligible": bool(eligible),
+                "coverage_status": coverage_status,
+                "coverage_ineligibility_codes": sorted(set(codes)),
+            }
+        return _coverage_eligibility_fields(native_status, eligible, codes, coverage_status)
+
+    json_nodes, json_nesting, json_string_bytes = _combination_json_stats(report)
+    early_status_records = 0
+    early_occurrence_total = 0
+    native_serialized_floor = 0
+    native_mirror_active = (
+        report["evidence_gates"][EMPIRICAL_COMBINATION_D5]["evidence_status"] != "not_applicable"
+        and bool(report["domain_summaries"][EMPIRICAL_COMBINATION_D5]["terminal_disposition_mirror_by_arm"])
+    )
+    if _cached_plan is None or _cached_plan.get("accounting_only"):
+        native_serialized_floor = _strict_json_serialized_size(
+            report, 1, _canonical_combination_number,
+        ) + MAX_COMBINATION_SERIALIZED_MARGIN_BYTES
+        if native_serialized_floor > MAX_COMBINATION_ADAPTER_SERIALIZED_BYTES:
+            raise ValueError(
+                f"combination-interaction adapter serialized lower bound exceeds {MAX_COMBINATION_ADAPTER_SERIALIZED_BYTES} before occurrence/status materialization"
+            )
+        mirror_occurrence_count = sum(
+            len({unit_id for values in allocation["terminal_disposition_ids"].values() for unit_id in values})
+            for allocation in report["allocation_conservation"]
+        ) if native_mirror_active else 0
+        early_occurrence_total = len(report["observations"]) + len(report["adverse_records"]) + mirror_occurrence_count
+        early_native_usage = {
+            "candidate_scopes": (report["resource_usage"]["budget"]["candidate_scopes"], MAX_COMBINATION_CANDIDATE_SCOPES),
+            "occurrences": (early_occurrence_total, MAX_COMBINATION_OCCURRENCES),
+            "comparisons": (report["resource_usage"]["budget"]["required_combinations"], MAX_COMBINATION_COMPARISONS),
+            "unit_components": (len(report["units"]) + len(report["assignment_components"]), MAX_COMBINATION_UNIT_COMPONENTS),
+            "arms_strata": (len(report["arms"]) + len(report["strata"]), MAX_COMBINATION_ARMS_STRATA),
+            "requirements_schedules": (len(report["requirements"]) + sum(len(item["schedule"]) for item in report["requirements"]), MAX_COMBINATION_REQUIREMENTS_SCHEDULES),
+            "assay_qc": (len(report["assays"]) + len(report["qc_records"]), MAX_COMBINATION_ASSAY_QC),
+            "observations_adverse": (len(report["observations"]) + len(report["adverse_records"]), MAX_COMBINATION_OBSERVATIONS_ADVERSE),
+            "mirrors": (mirror_occurrence_count, MAX_COMBINATION_MIRRORS),
+        }
+        for usage_key, (used, limit) in early_native_usage.items():
+            if used > limit:
+                raise ValueError(f"combination-interaction adapter {usage_key} exceeds {limit} before occurrence/status materialization")
+        if _cached_plan is None:
+            for domain in COMBINATION_INTERACTION_EMPIRICAL_DOMAINS.values():
+                all_identifiers = {kind: set() for kind in COMBINATION_SELECTOR_KINDS}
+                covered_identifiers = {kind: set() for kind in COMBINATION_SELECTOR_KINDS}
+
+                def account_early(values: Sequence[tuple[str, Any, str | None]]) -> int:
+                    unique = {
+                        (kind, identifier, pointer)
+                        for kind, identifier, pointer in values
+                        if identifier is not None and pointer is not None
+                    }
+                    for kind, identifier, _pointer in unique:
+                        all_identifiers[kind].add(identifier)
+                        covered_identifiers[kind].add(identifier)
+                    return len(unique)
+
+                def inventory_early(kind: str, identifier: Any, pointer: str | None) -> None:
+                    if identifier is not None and pointer is not None:
+                        all_identifiers[kind].add(identifier)
+
+                domain_requirements = [item for item in report["requirements"] if item["domain"] == domain]
+                for kind, identifier, pointer in source_identifiers:
+                    inventory_early(kind, identifier, pointer)
+                for requirement in domain_requirements:
+                    for kind, identifier, pointer in requirement_identifiers(requirement):
+                        inventory_early(kind, identifier, pointer)
+                    for kind, identifier, pointer in arm_identifiers(requirement["arm_id"]):
+                        inventory_early(kind, identifier, pointer)
+                    for kind, identifier, pointer in assay_identifiers(assays[requirement["assay_id"]]):
+                        inventory_early(kind, identifier, pointer)
+                    for kind, identifier, pointer in qc_identifiers(requirement["requirement_id"]):
+                        inventory_early(kind, identifier, pointer)
+                    for unit_id in arms[requirement["arm_id"]]["analyzed_unit_ids"]:
+                        for kind, identifier, pointer in unit_identifiers(unit_id, include_terminal=domain == EMPIRICAL_COMBINATION_D1):
+                            inventory_early(kind, identifier, pointer)
+                for record in report["observations"]:
+                    if record["domain"] == domain:
+                        early_status_records += account_early(occurrence_identifiers(record, "observations", observation_indexes[record["observation_id"]]))
+                for record in report["adverse_records"]:
+                    if record["domain"] == domain:
+                        early_status_records += account_early(occurrence_identifiers(record, "adverse_records", adverse_indexes[record["adverse_id"]]))
+                if domain == EMPIRICAL_COMBINATION_D5 and native_mirror_active:
+                    for allocation in report["allocation_conservation"]:
+                        for unit_id in sorted({unit_id for values in allocation["terminal_disposition_ids"].values() for unit_id in values}):
+                            early_status_records += account_early(mirror_occurrence_identifiers(allocation, unit_id))
+                early_status_records += sum(
+                    len(all_identifiers[kind] - covered_identifiers[kind])
+                    for kind in COMBINATION_SELECTOR_KINDS
+                    if kind not in COMBINATION_SOURCE_LEVEL_SELECTOR_KINDS
+                )
+            early_status_work = early_status_records + early_occurrence_total
+            if early_status_records > MAX_COMBINATION_ADAPTER_STATUS_RECORDS:
+                raise ValueError(f"combination-interaction adapter preflight_status_records exceeds {MAX_COMBINATION_ADAPTER_STATUS_RECORDS} before occurrence/status materialization")
+            if early_status_work > MAX_COMBINATION_ADAPTER_STATUS_WORK:
+                raise ValueError(f"combination-interaction adapter preflight_status_work exceeds {MAX_COMBINATION_ADAPTER_STATUS_WORK} before occurrence/status materialization")
+        else:
+            early_status_records = _cached_plan["resource_usage"]["preflight_status_records"]["used"]
+            early_status_work = _cached_plan["resource_usage"]["preflight_status_work"]["used"]
+        if _accounting_only:
+            early_usage = {
+                "source_bytes": {"used": int(pin["bytes"]), "limit": MAX_COMBINATION_SOURCE_BYTES, "charged_before_occurrence_materialization": True},
+                "json_nodes": {"used": json_nodes, "limit": MAX_COMBINATION_JSON_NODES, "charged_before_occurrence_materialization": True},
+                "json_nesting": {"used": json_nesting, "limit": MAX_COMBINATION_JSON_NESTING, "charged_before_occurrence_materialization": True},
+                "json_string_bytes": {"used": json_string_bytes, "limit": MAX_COMBINATION_JSON_STRING_BYTES, "charged_before_occurrence_materialization": True},
+                **{
+                    key: {"used": used, "limit": limit, "charged_before_occurrence_materialization": True}
+                    for key, (used, limit) in early_native_usage.items()
+                },
+                "preflight_status_records": {"used": early_status_records, "limit": MAX_COMBINATION_ADAPTER_STATUS_RECORDS, "charged_before_status_materialization": True},
+                "preflight_status_work": {"used": early_status_work, "limit": MAX_COMBINATION_ADAPTER_STATUS_WORK, "charged_before_occurrence_materialization": True},
+                "serialized_lower_bound_bytes": {"used": native_serialized_floor, "limit": MAX_COMBINATION_ADAPTER_SERIALIZED_BYTES, "charged_before_occurrence_materialization": True, "conservative_lower_bound": True, "strict_non_underestimating": True},
+            }
+            return {
+                "_combination_plan": True, "accounting_only": True, "native_report": report,
+                "source_id": source_id, "pin": pin, "scope_id": scope_id, "resource_usage": early_usage,
+            }
+    domain_preflight_plans: dict[str, Any] = {} if _cached_plan is None or _cached_plan.get("accounting_only") else _cached_plan["domains"]
+    adapter_resource_usage = None if _cached_plan is None or _cached_plan.get("accounting_only") else _cached_plan["resource_usage"]
+    planned_status_records = 0
+    planned_occurrence_total = 0
+    inventory_by_domain: dict[str, dict[str, set[str]]] = {}
+    preview_domains: list[dict[str, Any]] = []
+    domains = []
+
+    for ledger_key, domain in COMBINATION_INTERACTION_EMPIRICAL_DOMAINS.items():
+        entry = report["evidence_ledger"][ledger_key]
+        gate = report["evidence_gates"][domain]
+        summary = report["domain_summaries"][domain]
+        domain_requirements = [item for item in report["requirements"] if item["domain"] == domain]
+        domain_observations = [item for item in report["observations"] if item["domain"] == domain]
+        domain_adverse = [item for item in report["adverse_records"] if item["domain"] == domain]
+        domain_qc = [item for item in report["qc_records"] if requirements[item["requirement_id"]]["domain"] == domain]
+        identifiers: dict[str, set[str]] = {
+            "region_ids": set(), "locus_ids": set(), "axis_ids": set(),
+            **{kind: set() for kind in COMBINATION_SELECTOR_KINDS},
+        }
+        backfill_pointers: dict[str, dict[str, str]] = {kind: {} for kind in COMBINATION_SELECTOR_KINDS}
+
+        def inventory_add(kind: str, identifier: Any, pointer: str | None) -> None:
+            if identifier is None or pointer is None:
+                return
+            identifiers[kind].add(identifier)
+            backfill_pointers[kind].setdefault(identifier, pointer)
+
+        for kind, identifier, pointer in source_identifiers:
+            inventory_add(kind, identifier, pointer)
+        for requirement in domain_requirements:
+            for kind, identifier, pointer in requirement_identifiers(requirement):
+                inventory_add(kind, identifier, pointer)
+            for kind, identifier, pointer in arm_identifiers(requirement["arm_id"]):
+                inventory_add(kind, identifier, pointer)
+            for kind, identifier, pointer in assay_identifiers(assays[requirement["assay_id"]]):
+                inventory_add(kind, identifier, pointer)
+            for kind, identifier, pointer in qc_identifiers(requirement["requirement_id"]):
+                inventory_add(kind, identifier, pointer)
+            arm = arms[requirement["arm_id"]]
+            for unit_id in arm["analyzed_unit_ids"]:
+                for kind, identifier, pointer in unit_identifiers(unit_id, include_terminal=domain == EMPIRICAL_COMBINATION_D1):
+                    inventory_add(kind, identifier, pointer)
+        for observation in domain_observations:
+            index = observation_indexes[observation["observation_id"]]
+            for kind, identifier, pointer in occurrence_identifiers(observation, "observations", index):
+                inventory_add(kind, identifier, pointer)
+        for adverse in domain_adverse:
+            index = adverse_indexes[adverse["adverse_id"]]
+            for kind, identifier, pointer in occurrence_identifiers(adverse, "adverse_records", index):
+                inventory_add(kind, identifier, pointer)
+        inventory_by_domain[domain] = identifiers
+
+        requirement_rows = {row["requirement_id"]: row for row in summary["requirement_rows"]}
+        domain_occurrence_plans: list[dict[str, Any]] = []
+        covered: set[tuple[str, str]] = set()
+        id_statuses: list[dict[str, Any]] = []
+        selector_occurrence_count = 0
+
+        def emit_occurrence(
+            occurrence_id: str,
+            origin: str,
+            native_status: str,
+            record_kind: str,
+            eligible: bool,
+            codes: Sequence[str],
+            context: Any,
+            occurrence_identifiers_value: Sequence[tuple[str, Any, str | None]],
+        ) -> None:
+            nonlocal selector_occurrence_count
+            unique_identifiers = sorted({
+                (kind, identifier, pointer)
+                for kind, identifier, pointer in occurrence_identifiers_value
+                if identifier is not None and pointer is not None
+            })
+            for kind, identifier, pointer in unique_identifiers:
+                inventory_add(kind, identifier, pointer)
+                covered.add((kind[:-1], identifier))
+            if _preflight_only:
+                domain_occurrence_plans.append({"occurrence_id": occurrence_id, "identifiers": unique_identifiers})
+            else:
+                expected_plan = domain_preflight_plans[domain]["occurrences"][selector_occurrence_count]
+                if expected_plan["occurrence_id"] != occurrence_id or expected_plan["identifiers"] != unique_identifiers:
+                    raise RuntimeError(f"combination-interaction occurrence plan drift for {occurrence_id}")
+            selector_occurrence_count += 1
+            context_value = context()
+            identifier_ids: dict[str, list[str]] = {}
+            pointer_overrides: dict[str, dict[str, str]] = {}
+            for kind, identifier, pointer in unique_identifiers:
+                identifier_ids.setdefault(kind, [])
+                if identifier not in identifier_ids[kind]:
+                    identifier_ids[kind].append(identifier)
+                canonical_pointer = backfill_pointers[kind].get(identifier)
+                if canonical_pointer is not None and pointer != canonical_pointer:
+                    pointer_overrides.setdefault(kind, {}).setdefault(identifier, pointer)
+            occurrence_record = {
+                "id_kind": "occurrence",
+                "id": occurrence_id,
+                "json_pointer": context_value["native_occurrence_pointer"],
+                "native_occurrence_id": occurrence_id,
+                "occurrence_origin": origin,
+                "status": native_status,
+                "record_kind": record_kind,
+                "native_empirical_status": native_status,
+                "native_blocking_codes": clone(context_value.get("native_blocking_codes", [])),
+                "native_blocking_reasons": clone(context_value.get("native_blocking_reasons", [])),
+                "native_status_reason": context_value.get("native_status_reason"),
+                "native_scheduled_coverage_eligible": bool(context_value["scope"].get("scheduled_coverage_eligible", False)),
+                "native_identifier_ids": {kind: sorted(identifier_ids[kind]) for kind in sorted(identifier_ids)},
+                "native_occurrence_context": context_value,
+                **coverage_fields(native_status, eligible, codes),
+            }
+            if pointer_overrides:
+                occurrence_record["native_identifier_pointer_overrides"] = {
+                    kind: dict(sorted(pointer_overrides[kind].items())) for kind in sorted(pointer_overrides)
+                }
+            occurrence_record["native_identifier_status_count"] = len(unique_identifiers)
+            id_statuses.append(occurrence_record)
+
+        def emit_measurement(record: Mapping[str, Any], registry: str, index: int) -> None:
+            observation = registry == "observations"
+            record_id = record["observation_id" if observation else "adverse_id"]
+            assessment_index, assessment = (
+                observation_assessments[record_id] if observation else adverse_assessments[record_id]
+            )
+            requirement = requirements[record["requirement_id"]]
+            requirement_row = requirement_rows.get(requirement["requirement_id"])
+            time_row = None
+            if requirement_row is not None:
+                time_row = next((
+                    row for row in requirement_row["time_rows"]
+                    if row["scheduled_time"] == record["scheduled_time"]
+                    and record_id in row["included_record_ids"]
+                    and record["unit_id"] in row["included_unit_ids"]
+                ), None)
+            included = (
+                requirement_row is not None and requirement_row["record_complete"] is True
+                and time_row is not None and time_row["analysis_status"] == "complete"
+            )
+            context_only = assessment["empirical_status"] == "measured_context_only_ineligible_for_naive_rechallenge"
+            retained_unscheduled = (
+                not observation and record["occurrence_kind"] in ("unexpected_off_schedule", "additional_same_time")
+            ) or (
+                observation and record["evaluation_context"] == "competing_terminal_event"
+            )
+            scheduled_eligible = assessment["empirical_status"] == "measured_eligible" and included and not context_only
+            retained_eligible = (
+                assessment["empirical_status"] == "measured_eligible" and retained_unscheduled
+                and record["status"] == "measured" and not context_only
+            )
+            eligible = scheduled_eligible or retained_eligible
+            if context_only:
+                native_status = assessment["empirical_status"]
+            elif record["status"] != "measured":
+                native_status = record["status"]
+            elif record["provenance"]["record_kind"] == "synthetic":
+                native_status = "synthetic_declared"
+            elif record["provenance"]["record_kind"] in ("derived", "model", "qc_only"):
+                native_status = "inferred_only"
+            elif not eligible:
+                native_status = "insufficient"
+            elif observation and record["detection_status"] in ("below_lod", "below_loq"):
+                native_status = "measured_bound_declared"
+            elif observation and record["detection_status"] == "observed_zero":
+                native_status = "measured_observed_zero_declared"
+            elif observation and record["detection_status"] == "negative":
+                native_status = "measured_negative_declared"
+            elif not observation and record["harm_outcome"] in ("worse_or_adverse", "nonresponse"):
+                native_status = "measured_adverse_present_declared"
+            else:
+                native_status = "measured_declared"
+            if record["status"] == "not_assessed":
+                codes = ["combination_occurrence_not_assessed"]
+            elif retained_eligible:
+                codes = []
+            elif not included:
+                codes = ["combination_occurrence_not_selected"]
+                if assessment["empirical_status"] != "measured_eligible":
+                    codes.append("combination_occurrence_not_measured")
+            elif not eligible:
+                codes = ["combination_occurrence_not_measured"]
+            else:
+                codes = []
+            if context_only:
+                codes.append("combination_persistent_context_only_not_eligible")
+            unit = units[record["unit_id"]]
+            arm = arms[record["arm_id"]]
+            stratum = strata[record["stratum_id"]]
+            assay = assays[record["assay_id"]]
+            qc_assessments = qc_assessments_by_requirement.get(requirement["requirement_id"], [])
+            allocation = allocation_by_arm[arm["arm_id"]]
+
+            def context():
+                return {
+                    "native_occurrence_pointer": f"/{'observation' if observation else 'adverse'}_assessments/{assessment_index}",
+                    "native_observation" if observation else "native_adverse_record": clone(record),
+                    "native_observation_assessment" if observation else "native_adverse_assessment": clone(assessment),
+                    "native_unit": clone(unit),
+                    "native_arm": compact_arm(arm),
+                    "native_stratum": clone(stratum),
+                    "native_requirement": clone(requirement),
+                    "native_requirement_row": clone(requirement_row),
+                    "native_requirement_time_row": clone(time_row),
+                    "native_assay": clone(assay),
+                    "native_qc_assessments": [compact_qc_assessment(item) for item in qc_assessments],
+                    "native_regimen": clone(regimen),
+                    "native_cessation_design": clone(cessation) if domain == EMPIRICAL_COMBINATION_D5 else None,
+                    "native_allocation_conservation": clone(allocation) if domain in (EMPIRICAL_COMBINATION_D1, EMPIRICAL_COMBINATION_D5) else None,
+                    "native_independence_accounting": clone(independence_by_arm[arm["arm_id"]]) if domain == EMPIRICAL_COMBINATION_D1 else None,
+                    "native_terminal_disposition_mirror": clone(next(
+                        (row for row in summary["terminal_disposition_mirror_by_arm"] if row["arm_id"] == arm["arm_id"]),
+                        None,
+                    )) if domain == EMPIRICAL_COMBINATION_D5 else None,
+                    "scope": {
+                        "scope_key": report["scope_key"], "model_class": report["model_class"], "design_class": report["design_class"],
+                        "species_id": report["species_id"], "taxonomic_class": report["taxonomic_class"], "model_id": report["model_id"],
+                        "population_id": report["population_id"], "arm_id": arm["arm_id"], "arm_role": allocation["arm_role"],
+                        "regimen_id": regimen["regimen_id"], "component_set_id": arm["exposure_group"], "component_keys": clone(arm["component_keys"]),
+                        "control_kind": arm["control_kind"], "unit_id": unit["unit_id"], "stratum_id": stratum["stratum_id"],
+                        "cohort_id": record["cohort_id"], "dose_exposure_identity": clone(arm["exposure_identity"]),
+                        "exposure_window": clone(arm["exposure_window"]), "period_start": arm["period_start"], "period_end": arm["period_end"],
+                        "requirement_id": requirement["requirement_id"], "role": requirement["role"], "component_key": requirement["component_key"],
+                        "assay_id": assay["assay_id"], "qc_ids": [qc["qc_id"] for qc in qc_assessments],
+                        "observation_id" if observation else "adverse_id": record_id, "phase": record["phase"],
+                        "scheduled_time": record["scheduled_time"], "actual_time": record["actual_time"], "native_unit": record.get("native_unit", requirement["native_unit"]),
+                        "time_origin_id": record["time_origin_id"], "time_unit": report["time_unit"],
+                        "persistent_context_only": context_only,
+                        "retained_unscheduled_occurrence": retained_unscheduled,
+                        "scheduled_coverage_eligible": scheduled_eligible,
+                    },
+                    "native_blocking_codes": clone(assessment["blocking_codes"]),
+                    "native_blocking_reasons": clone(assessment["blocking_reasons"]),
+                    "native_status_reason": record["status_reason"],
+                }
+
+            emit_occurrence(
+                f"{'observation' if observation else 'adverse'}:{record_id}",
+                "native_observation_assessment" if observation else "native_adverse_assessment",
+                native_status, record["provenance"]["record_kind"], eligible, codes, context,
+                occurrence_identifiers(record, registry, index),
+            )
+
+        for observation in domain_observations:
+            emit_measurement(observation, "observations", observation_indexes[observation["observation_id"]])
+        for adverse in domain_adverse:
+            emit_measurement(adverse, "adverse_records", adverse_indexes[adverse["adverse_id"]])
+
+        if domain == EMPIRICAL_COMBINATION_D5 and native_mirror_active:
+            for allocation in report["allocation_conservation"]:
+                arm_id = allocation["arm_id"]
+                for unit_id in sorted({unit_id for values in allocation["terminal_disposition_ids"].values() for unit_id in values}):
+                    unit = units[unit_id]
+                    arm = arms[arm_id]
+                    mirror_identifiers = mirror_occurrence_identifiers(allocation, unit_id)
+
+                    def mirror_context():
+                        return {
+                            "native_occurrence_pointer": f"/units/{unit_indexes[unit_id]}/terminal_disposition",
+                            "native_unit": clone(unit), "native_arm": clone(arm), "native_stratum": clone(strata[arm["stratum_id"]]),
+                            "native_allocation_conservation": clone(allocation),
+                            "native_terminal_disposition_mirror": clone(next(
+                                (row for row in summary["terminal_disposition_mirror_by_arm"] if row["arm_id"] == arm_id),
+                                None,
+                            )),
+                            "native_cessation_design": clone(cessation),
+                            "scope": {
+                                "scope_key": report["scope_key"], "arm_id": arm_id, "regimen_id": regimen["regimen_id"],
+                                "component_set_id": arm["exposure_group"], "unit_id": unit_id, "stratum_id": arm["stratum_id"],
+                                "cohort_id": arm["cohort_id"], "terminal_disposition": unit["terminal_disposition"],
+                                "terminal_time": unit["terminal_time"], "post_discontinuation_mirror": cessation is not None and unit_id in set(cessation["post_discontinuation_event_unit_ids"]),
+                                "persistent_context_only": True,
+                            },
+                            "native_blocking_codes": clone(gate["blocking_codes"]),
+                            "native_blocking_reasons": clone(gate["blocking_reasons"]),
+                            "native_status_reason": "Terminal and post-discontinuation mirrors are occurrence-local context and cannot replace eligible measured D5 records.",
+                        }
+
+                    emit_occurrence(
+                        f"terminal_mirror:{arm_id}:{unit_id}", "native_terminal_disposition_mirror",
+                        "unknown" if unit["terminal_disposition"] == "unknown" else "measured_context_only",
+                        unit["provenance"]["record_kind"], False, ["combination_mirror_context_only_not_eligible"],
+                        mirror_context, mirror_identifiers,
+                    )
+
+        backfill_entries: list[tuple[str, str, str, list[str]]] = []
+        for kind in COMBINATION_SELECTOR_KINDS:
+            if kind in COMBINATION_SOURCE_LEVEL_SELECTOR_KINDS:
+                continue
+            singular = kind[:-1]
+            for identifier in sorted(identifiers[kind]):
+                if (singular, identifier) in covered:
+                    continue
+                pointer = backfill_pointers[kind].get(identifier)
+                if pointer is None:
+                    raise ValueError(f"source {source_id} lacks a deterministic native backfill pointer for {singular} {identifier}")
+                if singular == "assay_id":
+                    codes = ["assay_qc_only_not_measurement" if any(qc["assay_id"] == identifier for qc in domain_qc) else "assay_no_measurement_observation"]
+                elif singular == "qc_id":
+                    codes = ["combination_qc_only_not_measurement"]
+                elif singular == "unit_id":
+                    codes = ["combination_unit_id_not_observed"]
+                else:
+                    codes = [f"combination_{singular}_not_observed"]
+                backfill_entries.append((singular, identifier, pointer, codes))
+        for singular, identifier, pointer, codes in backfill_entries:
+            id_statuses.append({
+                "id_kind": singular, "id": identifier, "status": "not_assessed",
+                "record_kind": entry["provenance"]["record_kind"], "json_pointer": pointer,
+                "occurrence_origin": "native_registry_backfill", "native_blocking_codes": [],
+                "native_blocking_reasons": [], "native_status_reason": None,
+                **coverage_fields("not_assessed", False, codes),
+            })
+        total_identifier_statuses = sum(item.get("native_identifier_status_count", 1) for item in id_statuses)
+        snapshot = {
+            "summary": clone(summary),
+            "native_observations": clone(domain_observations),
+            "native_observation_assessments": clone([item for item in report["observation_assessments"] if item["domain"] == domain]),
+            "native_adverse_records": clone(domain_adverse),
+            "native_adverse_assessments": clone([item for item in report["adverse_assessments"] if item["domain"] == domain]),
+            "native_qc_assessments": clone([item for item in report["qc_assessments"] if requirements[item["requirement_id"]]["domain"] == domain]),
+            "native_requirements": clone(domain_requirements),
+            "native_evidence_ledger": clone(entry),
+        }
+        pointer_table = {kind: dict(sorted(backfill_pointers[kind].items())) for kind in COMBINATION_SELECTOR_KINDS}
+        if _preflight_only:
+            occurrence_status_count = sum(len(plan["identifiers"]) for plan in domain_occurrence_plans)
+            domain_preflight_plans[domain] = {
+                "occurrences": domain_occurrence_plans,
+                "backfill_status_count": len(backfill_entries),
+                "status_record_count": occurrence_status_count + len(backfill_entries),
+            }
+            if total_identifier_statuses != occurrence_status_count + len(backfill_entries):
+                raise RuntimeError(f"combination-interaction status plan drift for {domain}")
+            planned_status_records += total_identifier_statuses
+            planned_occurrence_total += len(domain_occurrence_plans)
+            native_statuses = sorted({f"{item['status']}|record_kind={item['record_kind']}" for item in id_statuses})
+            if not native_statuses:
+                native_statuses = [f"{gate['evidence_status']}|record_kind=unavailable"]
+            preview_domains.append({
+                "domain": domain, "json_pointer": f"/evidence_gates/{_pointer_token(domain)}",
+                "evidence_status": gate["evidence_status"], "native_statuses": native_statuses,
+                "identifier_inventory": {kind: sorted(values) for kind, values in identifiers.items()},
+                "native_identifier_statuses": id_statuses,
+                "native_gate": {"name": domain, "json_pointer": f"/evidence_gates/{_pointer_token(domain)}", "gate_passed": gate["gate_passed_for_research_evidence"]},
+                "native_evidence_snapshot": snapshot, "native_gate_snapshot": gate,
+                "native_selector_occurrence_count": selector_occurrence_count,
+                "native_selector_status_count": total_identifier_statuses,
+                "native_identifier_record_count": len(id_statuses),
+                "native_identifier_pointers": pointer_table,
+            })
+            continue
+        expected_domain_plan = domain_preflight_plans[domain]
+        if selector_occurrence_count != len(expected_domain_plan["occurrences"]) or total_identifier_statuses != expected_domain_plan["status_record_count"]:
+            raise RuntimeError(f"combination-interaction status plan drift for {domain}")
+        id_statuses.sort(key=lambda item: (item["id_kind"], item["id"], item.get("json_pointer") or ""))
+        domain_record = _empirical_domain(
+            domain, gate, {kind: sorted(values) for kind, values in identifiers.items()}, id_statuses, snapshot,
+        )
+        domain_record["native_selector_occurrence_count"] = selector_occurrence_count
+        domain_record["native_selector_status_count"] = total_identifier_statuses
+        domain_record["native_identifier_record_count"] = len(id_statuses)
+        domain_record["native_identifier_pointers"] = pointer_table
+        domains.append(domain_record)
+
+    if _preflight_only:
+        if planned_status_records != early_status_records or planned_occurrence_total != early_occurrence_total:
+            raise RuntimeError("combination-interaction early status/work accounting drift")
+        preflight_status_work = planned_status_records + planned_occurrence_total
+        preflight_usage = {
+            "source_bytes": {"used": int(pin["bytes"]), "charged_before_occurrence_materialization": True},
+            "json_nodes": {"used": json_nodes, "charged_before_occurrence_materialization": True},
+            "json_nesting": {"used": json_nesting, "charged_before_occurrence_materialization": True},
+            "json_string_bytes": {"used": json_string_bytes, "charged_before_occurrence_materialization": True},
+            "candidate_scopes": {"used": report["resource_usage"]["budget"]["candidate_scopes"], "charged_before_occurrence_materialization": True},
+            "occurrences": {"used": planned_occurrence_total, "charged_before_occurrence_materialization": True},
+            "comparisons": {"used": report["resource_usage"]["budget"]["required_combinations"], "charged_before_occurrence_materialization": True},
+            "unit_components": {"used": len(report["units"]) + len(report["assignment_components"]), "charged_before_occurrence_materialization": True},
+            "arms_strata": {"used": len(report["arms"]) + len(report["strata"]), "charged_before_occurrence_materialization": True},
+            "requirements_schedules": {"used": len(report["requirements"]) + sum(len(item["schedule"]) for item in report["requirements"]), "charged_before_occurrence_materialization": True},
+            "assay_qc": {"used": len(report["assays"]) + len(report["qc_records"]), "charged_before_occurrence_materialization": True},
+            "observations_adverse": {"used": len(report["observations"]) + len(report["adverse_records"]), "charged_before_occurrence_materialization": True},
+            "mirrors": {"used": mirror_occurrence_count, "charged_before_occurrence_materialization": True},
+            "preflight_status_records": {"used": planned_status_records, "charged_before_status_materialization": True},
+            "preflight_status_work": {"used": preflight_status_work, "charged_before_occurrence_materialization": True},
+            "serialized_lower_bound_bytes": {"used": 0, "charged_before_occurrence_materialization": True, "conservative_lower_bound": True, "strict_non_underestimating": True},
+        }
+        limit_names = (
+            ("source_bytes", "MAX_COMBINATION_SOURCE_BYTES"), ("json_nodes", "MAX_COMBINATION_JSON_NODES"),
+            ("json_nesting", "MAX_COMBINATION_JSON_NESTING"), ("json_string_bytes", "MAX_COMBINATION_JSON_STRING_BYTES"),
+            ("candidate_scopes", "MAX_COMBINATION_CANDIDATE_SCOPES"), ("occurrences", "MAX_COMBINATION_OCCURRENCES"),
+            ("comparisons", "MAX_COMBINATION_COMPARISONS"), ("unit_components", "MAX_COMBINATION_UNIT_COMPONENTS"),
+            ("arms_strata", "MAX_COMBINATION_ARMS_STRATA"), ("requirements_schedules", "MAX_COMBINATION_REQUIREMENTS_SCHEDULES"),
+            ("assay_qc", "MAX_COMBINATION_ASSAY_QC"), ("observations_adverse", "MAX_COMBINATION_OBSERVATIONS_ADVERSE"),
+            ("mirrors", "MAX_COMBINATION_MIRRORS"), ("preflight_status_records", "MAX_COMBINATION_ADAPTER_STATUS_RECORDS"),
+            ("preflight_status_work", "MAX_COMBINATION_ADAPTER_STATUS_WORK"),
+            ("serialized_lower_bound_bytes", "MAX_COMBINATION_ADAPTER_SERIALIZED_BYTES"),
+        )
+        for usage_key, limit_name in limit_names:
+            limit = globals()[limit_name]
+            preflight_usage[usage_key]["limit"] = limit
+            if usage_key != "serialized_lower_bound_bytes" and preflight_usage[usage_key]["used"] > limit:
+                raise ValueError(f"combination-interaction adapter {usage_key} exceeds {limit} before occurrence/status materialization")
+        native_inventory_preview = {
+            kind: sorted(set().union(*(values[kind] for values in inventory_by_domain.values())))
+            for kind in COMBINATION_SELECTOR_KINDS
+        }
+        strict_bound = 0
+        for _iteration in range(8):
+            candidate = _combination_source_symbolic_size(
+                source_id, report, pin, scope_id, preview_domains, preflight_usage, native_inventory_preview, 2,
+            ) + MAX_COMBINATION_SERIALIZED_MARGIN_BYTES
+            preflight_usage["serialized_lower_bound_bytes"]["used"] = candidate
+            if candidate == strict_bound:
+                break
+            strict_bound = candidate
+        else:
+            raise RuntimeError("combination-interaction serialized bound did not converge")
+        if strict_bound > MAX_COMBINATION_ADAPTER_SERIALIZED_BYTES:
+            raise ValueError(
+                f"combination-interaction adapter serialized lower bound exceeds {MAX_COMBINATION_ADAPTER_SERIALIZED_BYTES} before occurrence/status materialization"
+            )
+        final_plan = {
+            "_combination_plan": True, "native_report": report, "pin": pin, "scope_id": scope_id,
+            "domains": domain_preflight_plans, "resource_usage": preflight_usage,
+        }
+        if _cached_plan is not None and _cached_plan.get("accounting_only"):
+            _cached_plan.clear()
+            _cached_plan.update(final_plan)
+            return _cached_plan
+        return final_plan
+    native_inventory = {
+        kind: sorted(set().union(*(values[kind] for values in inventory_by_domain.values())))
+        for kind in COMBINATION_SELECTOR_KINDS
+    }
+    return _combination_source_result(
+        source_id, report, pin, scope_id, domains, adapter_resource_usage, native_inventory, clone,
+    )
+
+
 def _adapt_source(source_id: str, document: Any, pin: Mapping[str, Any], scope_id: str) -> dict[str, Any]:
     report = _mapping(document, f"source {source_id}")
     schema_id = report.get("schema_id")
@@ -6782,6 +8141,8 @@ def _adapt_source(source_id: str, document: Any, pin: Mapping[str, Any], scope_i
         return _adapt_longevity_aging_empirical(source_id, report, pin, scope_id)
     if schema_id == REGENERATIVE_REPAIR_EMPIRICAL_SCHEMA:
         return _adapt_regenerative_repair_empirical(source_id, report, pin, scope_id)
+    if schema_id == COMBINATION_INTERACTION_EMPIRICAL_SCHEMA:
+        return _adapt_combination_interaction_empirical(source_id, report, pin, scope_id)
     if schema_id == PIGMENTATION_EMPIRICAL_SCHEMA:
         return _adapt_pigmentation_empirical(source_id, report, pin, scope_id)
     return _adapt_pigmentation(source_id, report, pin, scope_id)
@@ -6905,6 +8266,7 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
                     "cross_ids", "seed_ids", "qc_ids",
                     *(kind for kind in LONGEVITY_SELECTOR_KINDS if kind not in {"unit_ids", "assay_ids", "organ_ids", "qc_ids"}),
                     *(kind for kind in REGENERATIVE_SELECTOR_KINDS if kind not in {"unit_ids", "assay_ids", "organ_ids", "qc_ids"}),
+                    *(kind for kind in COMBINATION_SELECTOR_KINDS if kind not in {"unit_ids", "assay_ids", "qc_ids", "matrix_ids"}),
                 },
                 name=f"claims[{claim_index}].requirements[{requirement_index}]",
             )
@@ -6919,6 +8281,7 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
                 domain not in PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_DOMAINS.values()
                 and domain not in LONGEVITY_AGING_EMPIRICAL_DOMAINS.values()
                 and domain not in REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS.values()
+                and domain not in COMBINATION_INTERACTION_EMPIRICAL_DOMAINS.values()
                 and any(key in requirement for key in plant_unique_selectors)
             ):
                 raise ValueError("plant donor/founder/culture/assignment-cluster/lineage/cycle/explant/propagule/cross/seed/QC IDs are supported only for plant regeneration/generational or longevity/aging empirical domains")
@@ -6933,6 +8296,7 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
             if (
                 domain not in LONGEVITY_AGING_EMPIRICAL_DOMAINS.values()
                 and domain not in REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS.values()
+                and domain not in COMBINATION_INTERACTION_EMPIRICAL_DOMAINS.values()
                 and any(key in requirement for key in longevity_unique_selectors)
             ):
                 raise ValueError("longevity/aging typed unit/scope/survival/terminal/requirement/observation/challenge/pathology/mirror IDs are supported only for longevity/aging empirical domains")
@@ -6948,6 +8312,7 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
                 domain not in REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS.values()
                 and domain not in LONGEVITY_AGING_EMPIRICAL_DOMAINS.values()
                 and domain not in PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_DOMAINS.values()
+                and domain not in COMBINATION_INTERACTION_EMPIRICAL_DOMAINS.values()
                 and any(key in requirement for key in regenerative_unique_selectors)
             ):
                 raise ValueError("regenerative-repair typed population/design/tissue/intervention/stratum/unit/wound/region/endpoint/modality/batch/QC/lifecycle/mirror IDs are supported only for regenerative-repair empirical domains")
@@ -6955,6 +8320,21 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
                 key != "domain" and key not in REGENERATIVE_SELECTOR_KINDS for key in requirement
             ):
                 raise ValueError("regenerative-repair requirements accept only their native occurrence and post-withdrawal mirror selectors")
+            combination_shared_selectors = {
+                "unit_ids", "assay_ids", "matrix_ids", "qc_ids",
+                *PLANT_SELECTOR_KINDS, *LONGEVITY_SELECTOR_KINDS, *REGENERATIVE_SELECTOR_KINDS,
+            }
+            combination_unique_selectors = tuple(
+                kind for kind in COMBINATION_SELECTOR_KINDS if kind not in combination_shared_selectors
+            )
+            if domain not in COMBINATION_INTERACTION_EMPIRICAL_DOMAINS.values() and any(
+                key in requirement for key in combination_unique_selectors
+            ):
+                raise ValueError("combination-interaction typed regimen/component-set/unit/requirement/assay/QC/observation/adverse/time/mirror IDs are supported only for combination-interaction empirical domains")
+            if domain in COMBINATION_INTERACTION_EMPIRICAL_DOMAINS.values() and any(
+                key != "domain" and key not in COMBINATION_SELECTOR_KINDS for key in requirement
+            ):
+                raise ValueError("combination-interaction requirements accept only their native whole-occurrence and D5 mirror selectors")
             reproductive_typed_selectors = (
                 "parent_ids", "mating_ids", "pregnancy_ids", "birth_cohort_ids", "conceptus_ids",
                 "offspring_ids", "generation_ids", "support_episode_ids",
@@ -6980,7 +8360,7 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
                 raise ValueError("feature/cell_type/perturbation IDs are supported only for chromatin/multi-omic or immune-pathology empirical domains")
             if domain not in ORGANISMAL_EXPOSURE_EMPIRICAL_DOMAINS.values() and "analyte_ids" in requirement:
                 raise ValueError("analyte IDs are supported only for organismal-exposure empirical domains")
-            if domain not in ORGANISMAL_EXPOSURE_EMPIRICAL_DOMAINS.values() and domain not in IMMUNE_PATHOLOGY_EMPIRICAL_DOMAINS.values() and "matrix_ids" in requirement:
+            if domain not in ORGANISMAL_EXPOSURE_EMPIRICAL_DOMAINS.values() and domain not in IMMUNE_PATHOLOGY_EMPIRICAL_DOMAINS.values() and domain not in COMBINATION_INTERACTION_EMPIRICAL_DOMAINS.values() and "matrix_ids" in requirement:
                 raise ValueError("analyte/matrix IDs are supported only for organismal-exposure or immune-pathology empirical domains")
             if domain not in IMMUNE_PATHOLOGY_EMPIRICAL_DOMAINS.values() and "antigen_ids" in requirement:
                 raise ValueError("antigen IDs are supported only for immune-pathology empirical domains")
@@ -6996,6 +8376,8 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
             elif domain in LONGEVITY_AGING_EMPIRICAL_DOMAINS.values():
                 pass
             elif domain in REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS.values():
+                pass
+            elif domain in COMBINATION_INTERACTION_EMPIRICAL_DOMAINS.values():
                 pass
             elif domain in PIGMENTATION_EMPIRICAL_DOMAINS.values():
                 if any(key in requirement for key in ("outcome_ids", "organ_ids")):
@@ -7040,6 +8422,9 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
                     canonical[kind] = _id_list(requirement.get(kind, []), f"claims[{claim_index}].requirements[{requirement_index}].{kind}")
             if domain in REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS.values():
                 for kind in REGENERATIVE_SELECTOR_KINDS:
+                    canonical[kind] = _id_list(requirement.get(kind, []), f"claims[{claim_index}].requirements[{requirement_index}].{kind}")
+            if domain in COMBINATION_INTERACTION_EMPIRICAL_DOMAINS.values():
+                for kind in COMBINATION_SELECTOR_KINDS:
                     canonical[kind] = _id_list(requirement.get(kind, []), f"claims[{claim_index}].requirements[{requirement_index}].{kind}")
             fingerprint = json.dumps(canonical, sort_keys=True, separators=(",", ":"))
             if fingerprint in canonical_requirements:
@@ -7125,6 +8510,10 @@ def _compatibility(left: Mapping[str, Any], right: Mapping[str, Any]) -> dict[st
         regenerative_codes = tuple(sorted(REGENERATIVE_REPAIR_EMPIRICAL_NONCLAIMS))
         codes.extend(regenerative_codes)
         reasons.extend(REGENERATIVE_REPAIR_EMPIRICAL_NONCLAIMS[code] for code in regenerative_codes)
+    if COMBINATION_INTERACTION_EMPIRICAL_SCHEMA in schemas:
+        combination_codes = tuple(sorted(COMBINATION_INTERACTION_EMPIRICAL_NONCLAIMS))
+        codes.extend(combination_codes)
+        reasons.extend(COMBINATION_INTERACTION_EMPIRICAL_NONCLAIMS[code] for code in combination_codes)
     if PIGMENTATION_EMPIRICAL_SCHEMA in schemas and len(schemas) > 1:
         codes.extend((
             "empirical_pigmentation_not_simulator_or_proxy_substitute",
@@ -7197,6 +8586,14 @@ _NATIVE_MEASURED_IDENTIFIER_STATUSES = frozenset({
     "sufficient_for_research_parameterization",
 })
 _NATIVE_IDENTIFIER_BLOCKS = {
+    "measured_context_only_ineligible_for_naive_rechallenge": (
+        "blocked_insufficient", "native_persistent_context_only",
+        "The matching native record is persistent context only and cannot substitute for eligible measured rechallenge evidence.",
+    ),
+    "measured_context_only": (
+        "blocked_insufficient", "native_terminal_mirror_context_only",
+        "The matching D5 terminal or post-discontinuation mirror is context only and cannot substitute for eligible measured evidence.",
+    ),
     "not_assessed": ("blocked_missing", "native_identifier_not_assessed", "A requested native identifier is not_assessed or missing; it is not measured-complete evidence."),
     "missing": ("blocked_missing", "native_identifier_not_assessed", "A requested native identifier is not_assessed or missing; it is not measured-complete evidence."),
     "unevaluable": ("blocked_unevaluable", "native_identifier_unevaluable", "A requested native identifier is explicitly unevaluable; it is not measured-complete evidence."),
@@ -7316,6 +8713,29 @@ _NATIVE_COVERAGE_ELIGIBILITY_REASONS.update({
 })
 
 
+_COMBINATION_NOT_ASSESSED_COVERAGE_CODES = frozenset({
+    "combination_occurrence_not_assessed",
+    "combination_qc_only_not_measurement",
+    *(f"combination_{kind[:-1]}_not_observed" for kind in COMBINATION_SELECTOR_KINDS),
+})
+_NATIVE_COVERAGE_ELIGIBILITY_REASONS.update({
+    "combination_occurrence_not_selected": "A combination-interaction occurrence is outside its exact selected requirement/unit/time analysis set; another component, regimen, arm, unit, stratum, assay, QC record, mirror, or source cannot substitute.",
+    "combination_occurrence_not_assessed": "A requested combination-interaction occurrence is not_assessed; missing evidence is not measured coverage or observed zero.",
+    "combination_occurrence_not_measured": "A requested combination-interaction occurrence is synthetic, inferred, unknown, conflicting, QC-failing, unselected, or otherwise not direct measured eligible evidence.",
+    "combination_persistent_context_only_not_eligible": "A persistent context-only rechallenge record remains occurrence-local and cannot replace eligible naive-rechallenge or other measured evidence.",
+    "combination_mirror_context_only_not_eligible": "D5 terminal and post-discontinuation mirrors are context only and cannot substitute for eligible measured domain occurrences.",
+    "combination_qc_only_not_measurement": "A combination-interaction QC record without a whole measured occurrence is inventory only and cannot supply measured coverage.",
+    "combination_unit_id_not_observed": "An inventoried independent unit has no eligible native occurrence in this domain; another arm, regimen, component set, stratum, time, assay, mirror, or source cannot substitute.",
+    **{
+        f"combination_{kind[:-1]}_not_observed": (
+            f"An inventoried combination-interaction {kind[:-1]} has no whole native occurrence in this domain; component members, exact A/B/AB/control component sets, registries, occurrences, arms, units, strata, times, assays, QC, mirrors, and sources cannot be stitched into coverage."
+        )
+        for kind in COMBINATION_SELECTOR_KINDS
+        if kind not in {"unit_ids", "qc_ids"}
+    },
+})
+
+
 def _coverage_eligibility_fields(
     native_status: str,
     eligible: bool,
@@ -7356,12 +8776,23 @@ def _native_coverage_eligibility_blocks(items: Sequence[Mapping[str, Any]]) -> l
     return sorted(blocks.values(), key=lambda block: (STATUS_PRECEDENCE[block[0]], block[1]))
 
 
-def _native_identifier_blocks(items: Sequence[Mapping[str, Any]]) -> list[tuple[str, str, str]]:
-    """Return fail-closed blocks for every non-measured requested-ID occurrence."""
+def _native_identifier_blocks(
+    items: Sequence[Mapping[str, Any]], *, eligible_over_context: bool = False,
+) -> list[tuple[str, str, str]]:
+    """Return fail-closed blocks without letting context-only mirrors poison an eligible occurrence."""
     blocks: dict[str, tuple[str, str, str]] = {}
+    eligible_ids = {
+        (item["id_kind"], item["id"])
+        for item in items
+        if eligible_over_context
+        and item.get("coverage_eligible") is True
+        and item.get("native_empirical_status") in _NATIVE_MEASURED_IDENTIFIER_STATUSES
+    }
     for item in items:
         native_status = item["status"]
         if native_status in _NATIVE_MEASURED_IDENTIFIER_STATUSES:
+            continue
+        if eligible_over_context and (item["id_kind"], item["id"]) in eligible_ids:
             continue
         block = _NATIVE_IDENTIFIER_BLOCKS.get(native_status)
         if block is None:
@@ -7384,6 +8815,7 @@ def _analyze_coverage_for_requirement(
     plant_work: dict[str, int] | None = None,
     longevity_work: dict[str, int] | None = None,
     regenerative_work: dict[str, int] | None = None,
+    combination_work: dict[str, int] | None = None,
     *,
     lightweight: bool = False,
     context_size_cache: dict[int, int] | None = None,
@@ -7393,12 +8825,15 @@ def _analyze_coverage_for_requirement(
     has_plant_selectors = requirement["domain"] in PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_DOMAINS.values()
     has_longevity_selectors = requirement["domain"] in LONGEVITY_AGING_EMPIRICAL_DOMAINS.values()
     has_regenerative_selectors = requirement["domain"] in REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS.values()
+    has_combination_selectors = requirement["domain"] in COMBINATION_INTERACTION_EMPIRICAL_DOMAINS.values()
     if plant_work is None:
         plant_work = {"selector_occurrences": 0, "selector_gap_work": 0}
     if longevity_work is None:
         longevity_work = {"selector_occurrences": 0, "selector_gap_work": 0}
     if regenerative_work is None:
         regenerative_work = {"selector_occurrences": 0, "selector_gap_work": 0}
+    if combination_work is None:
+        combination_work = {"selector_occurrences": 0, "selector_gap_work": 0}
     if context_size_cache is None:
         context_size_cache = {}
     if status_account is None:
@@ -7426,6 +8861,7 @@ def _analyze_coverage_for_requirement(
             "cross_ids", "seed_ids", "qc_ids",
             *(kind for kind in LONGEVITY_SELECTOR_KINDS if kind not in {"unit_ids", "assay_ids", "organ_ids", "qc_ids"}),
             *(kind for kind in REGENERATIVE_SELECTOR_KINDS if kind not in {"unit_ids", "assay_ids", "organ_ids", "qc_ids"}),
+            *(kind for kind in COMBINATION_SELECTOR_KINDS if kind not in {"unit_ids", "assay_ids", "qc_ids", "matrix_ids"}),
         )
         if kind in requirement
     ))
@@ -7437,7 +8873,9 @@ def _analyze_coverage_for_requirement(
         kind for kind in LONGEVITY_SELECTOR_KINDS if requirement[kind]
     ) if has_longevity_selectors else tuple(
         kind for kind in REGENERATIVE_SELECTOR_KINDS if requirement[kind]
-    ) if has_regenerative_selectors else id_kinds
+    ) if has_regenerative_selectors else tuple(
+        kind for kind in COMBINATION_SELECTOR_KINDS if requirement[kind]
+    ) if has_combination_selectors else id_kinds
     selected_kind_count = len(scan_id_kinds) if has_reproductive_selectors else 0
     if selected_kind_count:
         occurrences_per_kind = sum(domain["native_selector_occurrence_count"] for _, domain in candidates)
@@ -7504,6 +8942,24 @@ def _analyze_coverage_for_requirement(
             raise ValueError(f"regenerative-repair selector/gap work exceeds {MAX_REGENERATIVE_SELECTOR_GAP_WORK}")
         regenerative_work["selector_occurrences"] += occurrence_work
         regenerative_work["selector_gap_work"] += gap_work
+    if has_combination_selectors and scan_id_kinds:
+        selected_kind_count = len(scan_id_kinds)
+        occurrences_per_kind = sum(domain["native_selector_occurrence_count"] for _, domain in candidates)
+        status_work = sum(domain["native_selector_status_count"] for _, domain in candidates)
+        inventory_work = sum(
+            len(domain["identifier_inventory"][kind])
+            for _, domain in candidates
+            for kind in scan_id_kinds
+        )
+        requested_id_work = sum(len(requirement[kind]) for kind in scan_id_kinds)
+        occurrence_work = selected_kind_count * occurrences_per_kind
+        gap_work = selected_kind_count * (status_work + occurrences_per_kind + inventory_work) + requested_id_work
+        if combination_work["selector_occurrences"] + occurrence_work > MAX_COMBINATION_SELECTOR_OCCURRENCES:
+            raise ValueError(f"combination-interaction selector occurrence work exceeds {MAX_COMBINATION_SELECTOR_OCCURRENCES}")
+        if combination_work["selector_gap_work"] + gap_work > MAX_COMBINATION_SELECTOR_GAP_WORK:
+            raise ValueError(f"combination-interaction selector/gap work exceeds {MAX_COMBINATION_SELECTOR_GAP_WORK}")
+        combination_work["selector_occurrences"] += occurrence_work
+        combination_work["selector_gap_work"] += gap_work
     missing = {kind: [] for kind in id_kinds}
     for kind in scan_id_kinds:
         available = set().union(*(set(domain["identifier_inventory"][kind]) for _, domain in candidates)) if candidates else set()
@@ -7655,24 +9111,25 @@ def _analyze_coverage_for_requirement(
             "cross_ids", "seed_ids", "qc_ids",
             *(kind for kind in LONGEVITY_SELECTOR_KINDS if kind not in {"unit_ids", "assay_ids", "organ_ids", "qc_ids"}),
             *(kind for kind in REGENERATIVE_SELECTOR_KINDS if kind not in {"unit_ids", "assay_ids", "organ_ids", "qc_ids"}),
+            *(kind for kind in COMBINATION_SELECTOR_KINDS if kind not in {"unit_ids", "assay_ids", "qc_ids", "matrix_ids"}),
         )
         if kind in requirement
     ))
     has_joint_selectors = (
         has_exposure_selectors or has_immune_selectors or has_reproductive_selectors
-        or has_plant_selectors or has_longevity_selectors or has_regenerative_selectors
+        or has_plant_selectors or has_longevity_selectors or has_regenerative_selectors or has_combination_selectors
     ) and any(requirement[kind] for kind in joint_selector_kinds)
     joint_occurrence_gap_ids: list[str] = []
     if has_joint_selectors:
         occurrence_groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
         registry_backfills = []
         for item in relevant_id_statuses:
-            if (has_plant_selectors or has_longevity_selectors or has_regenerative_selectors) and item.get("occurrence_origin") == "native_registry_backfill":
+            if (has_plant_selectors or has_longevity_selectors or has_regenerative_selectors or has_combination_selectors) and item.get("occurrence_origin") == "native_registry_backfill":
                 registry_backfills.append(item)
                 continue
             if has_plant_selectors:
                 occurrence_identity = item.get("native_observation_id")
-            elif has_longevity_selectors or has_regenerative_selectors:
+            elif has_longevity_selectors or has_regenerative_selectors or has_combination_selectors:
                 occurrence_identity = item.get("native_occurrence_id")
             else:
                 occurrence_identity = item["json_pointer"]
@@ -7690,11 +9147,25 @@ def _analyze_coverage_for_requirement(
             immune_work["selector_gap_work"] += gap_work
         filtered_id_statuses = []
         for entries in occurrence_groups.values():
-            if all(
-                not requirement[kind]
-                or any(item["id_kind"] == kind[:-1] and item["id"] in requirement[kind] for item in entries)
-                for kind in joint_selector_kinds
-            ):
+            if has_combination_selectors:
+                complete_occurrence = all(
+                    not requirement[kind]
+                    or set(requirement[kind]) <= {
+                        item["id"] for item in entries if item["id_kind"] == kind[:-1]
+                    }
+                    for kind in joint_selector_kinds
+                )
+                if any(requirement[kind] for kind in ("requirement_ids", "role_ids")) and any(
+                    item.get("native_scheduled_coverage_eligible") is not True for item in entries
+                ):
+                    complete_occurrence = False
+            else:
+                complete_occurrence = all(
+                    not requirement[kind]
+                    or any(item["id_kind"] == kind[:-1] and item["id"] in requirement[kind] for item in entries)
+                    for kind in joint_selector_kinds
+                )
+            if complete_occurrence:
                 filtered_id_statuses.extend(entries)
         joint_missing = {
             kind: sorted(
@@ -7707,7 +9178,7 @@ def _analyze_coverage_for_requirement(
         joint_occurrence_gap_ids = _id_gap_strings(requirement, joint_missing, joint_selector_kinds)
         relevant_id_statuses = (
             filtered_id_statuses + registry_backfills
-            if has_plant_selectors or has_longevity_selectors or has_regenerative_selectors
+            if has_plant_selectors or has_longevity_selectors or has_regenerative_selectors or has_combination_selectors
             else filtered_id_statuses
         )
     if "region_ids" in requirement and any(
@@ -7737,12 +9208,19 @@ def _analyze_coverage_for_requirement(
                     ),
                 })
     relevant_id_statuses.sort(key=lambda item: (item["source_id"], item["id_kind"], item["id"], item["json_pointer"]))
-    identifier_blocks = _native_identifier_blocks(relevant_id_statuses)
+    identifier_blocks = _native_identifier_blocks(
+        relevant_id_statuses, eligible_over_context=has_combination_selectors,
+    )
     coverage_eligibility_blocks = _native_coverage_eligibility_blocks(relevant_id_statuses)
     blocking_codes: list[str] = [block[1] for block in identifier_blocks + coverage_eligibility_blocks]
     blocking_reasons: list[str] = [block[2] for block in identifier_blocks + coverage_eligibility_blocks]
     if joint_occurrence_gap_ids:
-        if has_regenerative_selectors:
+        if has_combination_selectors:
+            blocking_codes.append("combination_interaction_joint_occurrence_gap")
+            blocking_reasons.append(
+                "No native combination-interaction observation, adverse, or D5 mirror occurrence satisfies the full requested scope/regimen/component/component-set/arm/unit/stratum/dose/exposure-interval/time/requirement/assay/QC/observation/adverse/mirror selector conjunction and represents every requested ID; registries, other occurrences, component members, controls, mirrors, and sources cannot be stitched into coverage. Requesting both component member IDs does not select AB; the exact AB component-set selector is required. Missing joint tuple members: " + ", ".join(joint_occurrence_gap_ids)
+            )
+        elif has_regenerative_selectors:
             blocking_codes.append("regenerative_repair_joint_occurrence_gap")
             blocking_reasons.append(
                 "No native regenerative-repair observation, adverse, or terminal-disposition occurrence satisfies the full requested population/design/"
@@ -7878,6 +9356,8 @@ def _analyze_coverage_for_requirement(
                 blocking_reasons.append("One or more exact requested reproductive/developmental typed-subject/generation/endpoint/unit/assay IDs are missing or unknown in this native domain; missing IDs are gaps, not zero or measured evidence.")
             elif requirement["domain"] in LONGEVITY_AGING_EMPIRICAL_DOMAINS.values():
                 blocking_reasons.append("One or more exact requested longevity/aging native occurrence or mirror IDs are missing or unknown in this native domain; missing IDs are gaps, not zero, survival, absence, or measured evidence.")
+            elif requirement["domain"] in COMBINATION_INTERACTION_EMPIRICAL_DOMAINS.values():
+                blocking_reasons.append("One or more exact requested combination-interaction regimen/component/component-set/arm/unit/stratum/dose/exposure-interval/time/requirement/assay/QC/observation/adverse/mirror IDs are missing or unknown; missing IDs are gaps, not zero, absence, interaction, safety, or measured evidence.")
             elif requirement["domain"] in REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS.values():
                 blocking_reasons.append("One or more exact requested regenerative-repair population/design/tissue/site/wound/region/intervention/arm/stratum/component/unit/endpoint/modality/batch/QC/time/lifecycle/terminal/mirror IDs are missing or unknown in this native domain; missing IDs are gaps, not zero, absence, benefit, harm, or measured evidence.")
             elif requirement["domain"] in PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_DOMAINS.values():
@@ -7902,6 +9382,10 @@ def _analyze_coverage_for_requirement(
             status = "blocked_missing"
             blocking_codes.append("native_not_applicable")
             blocking_reasons.append("Native regenerative-repair evidence is prospectively not_applicable with no selected measured occurrence; N/A is not measured evidence, zero, benefit, harm, or safety.")
+        elif has_combination_selectors and native_status == "not_applicable":
+            status = "blocked_missing"
+            blocking_codes.append("native_not_applicable")
+            blocking_reasons.append("Native combination-interaction evidence is not_applicable with no selected measured occurrence; N/A is not measured evidence, zero, interaction, or safety.")
         elif native_status == "not_assessed":
             status = "blocked_missing"
             blocking_codes.append("native_not_assessed")
@@ -7928,7 +9412,7 @@ def _analyze_coverage_for_requirement(
     if status == "satisfied_measured_complete":
         coverage_status = "measured_complete"
     elif (
-        (has_plant_selectors or has_longevity_selectors or has_regenerative_selectors) and not gap_ids and relevant_id_statuses
+        (has_plant_selectors or has_longevity_selectors or has_regenerative_selectors or has_combination_selectors) and not gap_ids and relevant_id_statuses
         and all(
             item.get("occurrence_origin") == "native_registry_backfill" and item["status"] == "not_assessed"
             for item in relevant_id_statuses
@@ -7981,6 +9465,7 @@ def _analyze_coverage_for_requirement(
         "plant_endpoint_id_not_observed",
         *_LONGEVITY_NOT_ASSESSED_COVERAGE_CODES,
         *_REGENERATIVE_NOT_ASSESSED_COVERAGE_CODES,
+        *_COMBINATION_NOT_ASSESSED_COVERAGE_CODES,
     } and (
         not identifier_blocks
         or all(block[1] == "native_identifier_not_assessed" for block in identifier_blocks)
@@ -7988,7 +9473,7 @@ def _analyze_coverage_for_requirement(
         coverage_status = "not_assessed"
     elif coverage_eligibility_blocks:
         coverage_status = "insufficient"
-    elif native_status == "not_assessed" or (has_longevity_selectors or has_regenerative_selectors) and native_status == "not_applicable":
+    elif native_status == "not_assessed" or (has_longevity_selectors or has_regenerative_selectors or has_combination_selectors) and native_status == "not_applicable":
         coverage_status = "not_assessed"
     elif status == "blocked_synthetic":
         coverage_status = "synthetic"
@@ -8018,6 +9503,15 @@ def _analyze_coverage_for_requirement(
             "The required native regenerative-repair domain exists only under different declared scope IDs; scope mismatch takes precedence over selector and joint-occurrence gaps."
         ]
         coverage_status = "scope_mismatch"
+    if has_combination_selectors and status == "blocked_scope_mismatch" and (gap_ids or joint_occurrence_gap_ids):
+        missing = {kind: [] for kind in id_kinds}
+        gap_ids = []
+        joint_occurrence_gap_ids = []
+        blocking_codes = ["scope_mismatch"]
+        blocking_reasons = [
+            "The required native combination-interaction domain exists only under different declared scope IDs; scope mismatch takes precedence over selector and joint-occurrence gaps."
+        ]
+        coverage_status = "scope_mismatch"
     coverage = {
         "coverage_id": f"coverage:{claim['claim_id']}:{requirement_id}",
         "claim_id": claim["claim_id"],
@@ -8043,11 +9537,12 @@ def _analyze_coverage_for_requirement(
         *PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_DOMAINS.values(),
         *LONGEVITY_AGING_EMPIRICAL_DOMAINS.values(),
         *REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS.values(),
+        *COMBINATION_INTERACTION_EMPIRICAL_DOMAINS.values(),
     ):
         coverage["coverage_status"] = coverage_status
     if has_joint_selectors:
         coverage["joint_occurrence_gap_ids"] = joint_occurrence_gap_ids
-    if has_longevity_selectors or has_regenerative_selectors:
+    if has_longevity_selectors or has_regenerative_selectors or has_combination_selectors:
         coverage["gap_accounting"] = {
             "requested_identifier_gap_count": len(gap_ids),
             "retained_requested_identifier_gap_count": len(gap_ids),
@@ -8068,10 +9563,11 @@ def _coverage_for_requirement(
     plant_work: dict[str, int] | None = None,
     longevity_work: dict[str, int] | None = None,
     regenerative_work: dict[str, int] | None = None,
+    combination_work: dict[str, int] | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any] | None]:
     return _analyze_coverage_for_requirement(
         claim, requirement, requirement_id, sources, immune_work, reproductive_work,
-        plant_work, longevity_work, regenerative_work,
+        plant_work, longevity_work, regenerative_work, combination_work,
     )
 
 
@@ -8253,6 +9749,7 @@ def _project_composed_report_bytes(
         "plant": {"selector_occurrences": 0, "selector_gap_work": 0},
         "longevity": {"selector_occurrences": 0, "selector_gap_work": 0},
         "regenerative": {"selector_occurrences": 0, "selector_gap_work": 0},
+        "combination": {"selector_occurrences": 0, "selector_gap_work": 0},
     }
     report_scaffold = {
         "schema_id": SCHEMA_ID,
@@ -8294,7 +9791,7 @@ def _project_composed_report_bytes(
             account = {"bytes": 0, "count": 0}
             coverage, conflict = _analyze_coverage_for_requirement(
                 claim, requirement, f"requirement_{requirement_index:04d}", sources,
-                work["immune"], work["reproductive"], work["plant"], work["longevity"], work["regenerative"],
+                work["immune"], work["reproductive"], work["plant"], work["longevity"], work["regenerative"], work["combination"],
                 lightweight=True, context_size_cache=context_size_cache, status_account=account,
             )
             full_record_size = _record_with_shared_status_list_size(
@@ -8366,12 +9863,14 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
     has_plant = any(source["schema_id"] == PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_SCHEMA for source in sources)
     has_longevity = any(source["schema_id"] == LONGEVITY_AGING_EMPIRICAL_SCHEMA for source in sources)
     has_regenerative = any(source["schema_id"] == REGENERATIVE_REPAIR_EMPIRICAL_SCHEMA for source in sources)
+    has_combination = any(source["schema_id"] == COMBINATION_INTERACTION_EMPIRICAL_SCHEMA for source in sources)
     has_pigmentation_empirical = any(source["schema_id"] == PIGMENTATION_EMPIRICAL_SCHEMA for source in sources)
     immune_work = {"selector_occurrences": 0, "selector_gap_work": 0}
     reproductive_work = {"selector_occurrences": 0, "selector_gap_work": 0}
     plant_work = {"selector_occurrences": 0, "selector_gap_work": 0}
     longevity_work = {"selector_occurrences": 0, "selector_gap_work": 0}
     regenerative_work = {"selector_occurrences": 0, "selector_gap_work": 0}
+    combination_work = {"selector_occurrences": 0, "selector_gap_work": 0}
     immune_candidate_scopes = sum(
         source["native_resource_usage"]["candidate_scopes"]["used"]
         for source in sources
@@ -8445,6 +9944,32 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
         raise ValueError(f"aggregate regenerative-repair adapter status work exceeds {MAX_REGENERATIVE_ADAPTER_STATUS_WORK}")
     if regenerative_adapter_serialized_lower_bound > MAX_REGENERATIVE_ADAPTER_SERIALIZED_BYTES:
         raise ValueError(f"aggregate regenerative-repair adapter serialized lower bound exceeds {MAX_REGENERATIVE_ADAPTER_SERIALIZED_BYTES}")
+    combination_candidate_scopes = sum(
+        source["native_resource_usage"]["budget"]["candidate_scopes"]
+        for source in sources
+        if source["schema_id"] == COMBINATION_INTERACTION_EMPIRICAL_SCHEMA
+    )
+    if combination_candidate_scopes > MAX_COMBINATION_CANDIDATE_SCOPES:
+        raise ValueError(f"aggregate combination-interaction candidate scopes exceed {MAX_COMBINATION_CANDIDATE_SCOPES}")
+    combination_adapter_resources = [
+        source["combination_adapter_resource_usage"] for source in sources
+        if source["schema_id"] == COMBINATION_INTERACTION_EMPIRICAL_SCHEMA
+    ]
+    combination_adapter_status_records = sum(
+        item["preflight_status_records"]["used"] for item in combination_adapter_resources
+    )
+    combination_adapter_status_work = sum(
+        item["preflight_status_work"]["used"] for item in combination_adapter_resources
+    )
+    combination_adapter_serialized_lower_bound = sum(
+        item["serialized_lower_bound_bytes"]["used"] for item in combination_adapter_resources
+    )
+    if combination_adapter_status_records > MAX_COMBINATION_ADAPTER_STATUS_RECORDS:
+        raise ValueError(f"aggregate combination-interaction adapter status records exceed {MAX_COMBINATION_ADAPTER_STATUS_RECORDS}")
+    if combination_adapter_status_work > MAX_COMBINATION_ADAPTER_STATUS_WORK:
+        raise ValueError(f"aggregate combination-interaction adapter status work exceeds {MAX_COMBINATION_ADAPTER_STATUS_WORK}")
+    if combination_adapter_serialized_lower_bound > MAX_COMBINATION_ADAPTER_SERIALIZED_BYTES:
+        raise ValueError(f"aggregate combination-interaction adapter serialized lower bound exceeds {MAX_COMBINATION_ADAPTER_SERIALIZED_BYTES}")
     active_nonclaims = dict(NONCLAIMS)
     if has_organismal:
         active_nonclaims.update(ORGANISMAL_NONCLAIMS)
@@ -8460,6 +9985,8 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
         active_nonclaims.update(LONGEVITY_AGING_EMPIRICAL_NONCLAIMS)
     if has_regenerative:
         active_nonclaims.update(REGENERATIVE_REPAIR_EMPIRICAL_NONCLAIMS)
+    if has_combination:
+        active_nonclaims.update(COMBINATION_INTERACTION_EMPIRICAL_NONCLAIMS)
     if has_pigmentation_empirical:
         active_nonclaims.update(PIGMENTATION_EMPIRICAL_NONCLAIMS)
     limitations = list(LIMITATIONS)
@@ -8477,6 +10004,8 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
         limitations.extend(LONGEVITY_AGING_EMPIRICAL_LIMITATIONS)
     if has_regenerative:
         limitations.extend(REGENERATIVE_REPAIR_EMPIRICAL_LIMITATIONS)
+    if has_combination:
+        limitations.extend(COMBINATION_INTERACTION_EMPIRICAL_LIMITATIONS)
     if has_pigmentation_empirical:
         limitations.extend(PIGMENTATION_EMPIRICAL_LIMITATIONS)
     compatibilities = [
@@ -8497,7 +10026,7 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
             "requirements": {"used": total_requirements, "limit": MAX_TOTAL_REQUIREMENTS},
             "coverage_records": {"used": total_requirements, "limit": MAX_TOTAL_REQUIREMENTS},
             "source_pairs": {"used": len(compatibilities), "limit": MAX_SOURCE_PAIRS},
-            "serialized_output_bytes": {"limit": MAX_OUTPUT_BYTES, "checked_at_encoding": True},
+            "serialized_output_bytes": {"limit": DECLARED_MAX_OUTPUT_BYTES, "checked_at_encoding": True},
             "json_nesting": {"limit": MAX_JSON_NESTING, "checked_at_ingestion": True},
         }
         if has_immune:
@@ -8629,13 +10158,65 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
                 },
                 "regenerative_projected_coverage_bytes": {
                     "used": projected_cov_count,
-                    "limit": MAX_OUTPUT_BYTES,
+                    "limit": DECLARED_MAX_OUTPUT_BYTES,
                     "charged_before_coverage_expansion": True,
                     "conservative_upper_bound": True,
                 },
                 "regenerative_projected_serialized_output_bytes": {
                     "used": projected_total_count,
-                    "limit": MAX_OUTPUT_BYTES,
+                    "limit": DECLARED_MAX_OUTPUT_BYTES,
+                    "charged_before_coverage_expansion": True,
+                    "conservative_upper_bound": True,
+                },
+            })
+        if has_combination:
+            resource_usage.update({
+                "combination_candidate_scopes": {
+                    "used": combination_candidate_scopes,
+                    "limit": MAX_COMBINATION_CANDIDATE_SCOPES,
+                    "native_usage_mirrored_per_source": True,
+                },
+                "combination_selector_occurrences": {
+                    "used": work["combination"]["selector_occurrences"],
+                    "limit": MAX_COMBINATION_SELECTOR_OCCURRENCES,
+                    "charged_before_occurrence_filtering": True,
+                },
+                "combination_selector_gap_work": {
+                    "used": work["combination"]["selector_gap_work"],
+                    "limit": MAX_COMBINATION_SELECTOR_GAP_WORK,
+                    "charged_before_occurrence_filtering": True,
+                },
+                "combination_adapter_status_records": {
+                    "used": combination_adapter_status_records,
+                    "limit": MAX_COMBINATION_ADAPTER_STATUS_RECORDS,
+                    "source_preflight_mirrored": True,
+                },
+                "combination_adapter_status_work": {
+                    "used": combination_adapter_status_work,
+                    "limit": MAX_COMBINATION_ADAPTER_STATUS_WORK,
+                    "source_preflight_mirrored": True,
+                },
+                "combination_adapter_serialized_lower_bound_bytes": {
+                    "used": combination_adapter_serialized_lower_bound,
+                    "limit": MAX_COMBINATION_ADAPTER_SERIALIZED_BYTES,
+                    "source_preflight_mirrored": True,
+                    "conservative_lower_bound": True,
+                },
+                "combination_adapter_categories": {
+                    "source_preflight_mirrored": True,
+                    "resource_bound_keys": sorted({
+                        key for item in combination_adapter_resources for key in item
+                    }),
+                },
+                "combination_projected_coverage_bytes": {
+                    "used": projected_cov_count,
+                    "limit": DECLARED_MAX_OUTPUT_BYTES,
+                    "charged_before_coverage_expansion": True,
+                    "conservative_upper_bound": True,
+                },
+                "combination_projected_serialized_output_bytes": {
+                    "used": projected_total_count,
+                    "limit": DECLARED_MAX_OUTPUT_BYTES,
                     "charged_before_coverage_expansion": True,
                     "conservative_upper_bound": True,
                 },
@@ -8644,8 +10225,10 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
 
     regenerative_projected_coverage_bytes = 0
     regenerative_projected_serialized_output_bytes = 0
-    if has_regenerative:
-        regenerative_projected_coverage_bytes, regenerative_projected_serialized_output_bytes, _ = (
+    combination_projected_coverage_bytes = 0
+    combination_projected_serialized_output_bytes = 0
+    if has_regenerative or has_combination:
+        projected_coverage_bytes, projected_serialized_output_bytes, _ = (
             _project_composed_report_bytes(
                 claims,
                 sources,
@@ -8660,6 +10243,12 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
                 MAX_OUTPUT_BYTES,
             )
         )
+        if has_regenerative:
+            regenerative_projected_coverage_bytes = projected_coverage_bytes
+            regenerative_projected_serialized_output_bytes = projected_serialized_output_bytes
+        if has_combination:
+            combination_projected_coverage_bytes = projected_coverage_bytes
+            combination_projected_serialized_output_bytes = projected_serialized_output_bytes
     coverage_records: list[dict[str, Any]] = []
     conflicts: list[dict[str, Any]] = []
     claim_records: list[dict[str, Any]] = []
@@ -8670,7 +10259,7 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
         for requirement_index, requirement in enumerate(claim["requirements"], start=1):
             requirement_id = f"requirement_{requirement_index:04d}"
             coverage, conflict = _coverage_for_requirement(
-                claim, requirement, requirement_id, sources, immune_work, reproductive_work, plant_work, longevity_work, regenerative_work,
+                claim, requirement, requirement_id, sources, immune_work, reproductive_work, plant_work, longevity_work, regenerative_work, combination_work,
             )
             claim_coverage.append(coverage)
             if conflict is not None:
@@ -8682,14 +10271,15 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
     coverage_records.sort(key=lambda item: item["coverage_id"])
     conflicts.sort(key=lambda item: item["conflict_id"])
     resource_usage = build_resource_usage(
-        regenerative_projected_coverage_bytes,
-        regenerative_projected_serialized_output_bytes,
+        combination_projected_coverage_bytes if has_combination else regenerative_projected_coverage_bytes,
+        combination_projected_serialized_output_bytes if has_combination else regenerative_projected_serialized_output_bytes,
         {
             "immune": immune_work,
             "reproductive": reproductive_work,
             "plant": plant_work,
             "longevity": longevity_work,
             "regenerative": regenerative_work,
+            "combination": combination_work,
         },
     )
     return {
@@ -8754,6 +10344,39 @@ def _enforce_regenerative_aggregate_preflight(resources: Sequence[Mapping[str, A
         raise ValueError(f"aggregate regenerative-repair adapter json_nesting exceeds {MAX_REGENERATIVE_JSON_NESTING}")
 
 
+def _enforce_combination_aggregate_preflight(resources: Sequence[Mapping[str, Any]]) -> None:
+    status_records = sum(item["preflight_status_records"]["used"] for item in resources)
+    status_work = sum(item["preflight_status_work"]["used"] for item in resources)
+    serialized_lower_bound = sum(item["serialized_lower_bound_bytes"]["used"] for item in resources)
+    if status_records > MAX_COMBINATION_ADAPTER_STATUS_RECORDS:
+        raise ValueError(f"aggregate combination-interaction adapter status records exceed {MAX_COMBINATION_ADAPTER_STATUS_RECORDS}")
+    if status_work > MAX_COMBINATION_ADAPTER_STATUS_WORK:
+        raise ValueError(f"aggregate combination-interaction adapter status work exceeds {MAX_COMBINATION_ADAPTER_STATUS_WORK}")
+    if serialized_lower_bound > MAX_COMBINATION_ADAPTER_SERIALIZED_BYTES:
+        raise ValueError(f"aggregate combination-interaction adapter serialized lower bound exceeds {MAX_COMBINATION_ADAPTER_SERIALIZED_BYTES}")
+    for key, limit_name in (
+        ("source_bytes", "MAX_COMBINATION_SOURCE_BYTES"),
+        ("json_nodes", "MAX_COMBINATION_JSON_NODES"),
+        ("json_string_bytes", "MAX_COMBINATION_JSON_STRING_BYTES"),
+        ("candidate_scopes", "MAX_COMBINATION_CANDIDATE_SCOPES"),
+        ("occurrences", "MAX_COMBINATION_OCCURRENCES"),
+        ("comparisons", "MAX_COMBINATION_COMPARISONS"),
+        ("unit_components", "MAX_COMBINATION_UNIT_COMPONENTS"),
+        ("arms_strata", "MAX_COMBINATION_ARMS_STRATA"),
+        ("requirements_schedules", "MAX_COMBINATION_REQUIREMENTS_SCHEDULES"),
+        ("assay_qc", "MAX_COMBINATION_ASSAY_QC"),
+        ("observations_adverse", "MAX_COMBINATION_OBSERVATIONS_ADVERSE"),
+        ("mirrors", "MAX_COMBINATION_MIRRORS"),
+    ):
+        used = sum(item[key]["used"] for item in resources)
+        limit = globals()[limit_name]
+        if used > limit:
+            raise ValueError(f"aggregate combination-interaction adapter {key} exceeds {limit}")
+    max_nesting = max((item["json_nesting"]["used"] for item in resources), default=0)
+    if max_nesting > MAX_COMBINATION_JSON_NESTING:
+        raise ValueError(f"aggregate combination-interaction adapter json_nesting exceeds {MAX_COMBINATION_JSON_NESTING}")
+
+
 def compose_safety_evidence_ledger(request_path: str | Path) -> dict[str, Any]:
     """Load one request and compose a deterministic report without side effects."""
     resolved_request = Path(request_path).resolve(strict=True)
@@ -8764,6 +10387,7 @@ def compose_safety_evidence_ledger(request_path: str | Path) -> dict[str, Any]:
     source_items = []
     longevity_plans = []
     regenerative_plans = []
+    combination_plans = []
     aggregate_bytes = 0
     for entry in report_entries:
         raw, pin = _resolve_report(request_root, entry)
@@ -8783,14 +10407,31 @@ def compose_safety_evidence_ledger(request_path: str | Path) -> dict[str, Any]:
             )
             source_items.append((entry, plan))
             regenerative_plans.append(plan)
+        elif report_document.get("schema_id") == COMBINATION_INTERACTION_EMPIRICAL_SCHEMA:
+            plan = _adapt_combination_interaction_empirical(
+                entry["source_id"], report_document, pin, entry["scope_id"],
+                _preflight_only=True, _accounting_only=True,
+            )
+            source_items.append((entry, plan))
+            combination_plans.append(plan)
         else:
             source_items.append((
                 entry, _adapt_source(entry["source_id"], report_document, pin, entry["scope_id"]),
             ))
     _enforce_longevity_aggregate_preflight([plan["resource_usage"] for plan in longevity_plans])
     _enforce_regenerative_aggregate_preflight([plan["resource_usage"] for plan in regenerative_plans])
+    _enforce_combination_aggregate_preflight([plan["resource_usage"] for plan in combination_plans])
+    for plan in combination_plans:
+        _adapt_combination_interaction_empirical(
+            plan["source_id"], plan["native_report"], pin=plan["pin"],
+            scope_id=plan["scope_id"], _preflight_only=True, _cached_plan=plan,
+        )
+    _enforce_combination_aggregate_preflight([plan["resource_usage"] for plan in combination_plans])
     sources = [
-        _adapt_regenerative_repair_empirical(
+        _adapt_combination_interaction_empirical(
+            entry["source_id"], item["native_report"], pin=item["pin"], scope_id=entry["scope_id"],
+            _cached_plan=item,
+        ) if item.get("_combination_plan") else _adapt_regenerative_repair_empirical(
             entry["source_id"], item["native_report"], pin=item["pin"], scope_id=entry["scope_id"],
             _cached_plan=item,
         ) if item.get("_regenerative_plan") else _adapt_longevity_aging_empirical(
@@ -9006,6 +10647,12 @@ def encode_safety_evidence_ledger(report: Mapping[str, Any]) -> bytes:
         isinstance(source, Mapping) and source.get("schema_id") == REGENERATIVE_REPAIR_EMPIRICAL_SCHEMA
         for source in sources
     )
+    has_combination = isinstance(sources, Sequence) and any(
+        isinstance(source, Mapping) and source.get("schema_id") == COMBINATION_INTERACTION_EMPIRICAL_SCHEMA
+        for source in sources
+    )
+    if has_combination:
+        return _encode_exposure_aware(report, _canonical_combination_number)
     if has_regenerative:
         return _encode_exposure_aware(report, _canonical_regenerative_number)
     if has_longevity:

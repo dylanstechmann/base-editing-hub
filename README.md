@@ -2,7 +2,9 @@
 
 > **Repository name:** `base-editing-hub` (forked and refocused on 2026-12-06 from `base-editing-evidence`). Versioned schema IDs, SHA-256 provenance receipts, cross-repository settlement contracts (`settlement-001`..`settlement-007`), and the `baseevidence` CLI/package entry point intentionally keep their legacy `base-editing-evidence` / `baseevidence` identifiers so pinned digests and sibling checks remain intact.
 
-**Release `v0.9.8` + Wave 26 regenerative-repair empirical accounting (on wave branch, uncommitted release-candidate documentation)** — adds the offline native `assess-regenerative-repair-evidence` contract and separate exact-byte safety-ledger composition for seven non-pooled cutaneous in-vivo animal and observational/interventional human domains ordered D1–D7: macroscopic closure/epithelial coverage, reepithelialization/architecture, appendage neogenesis, vascular/neural integration, direct function/mechanical competence, scar/fibrosis/adverse remodeling, and post-withdrawal durability/reinjury. Independent organism/component accounting, missing/null versus measured-zero and all-N/A/zero analysis-set rules, no wound/image/visit inflation, whole-occurrence conjunction and same-context mirrors, observational/interventional separation, support/withdrawal/implant lifecycle, exact resource projection/caps, strict-finite canonical JSON, and atomic no-clobber CLI behavior are fail-closed. Maximum positive claim is exactly `eligible_for_scoped_human_review`: research evidence completeness only, never biological/clinical readiness, efficacy, safety, cosmetic benefit, regeneration proof, human translation, or ARRIVE/SYRCLE/WRAHPS certification. The committed examples are visibly SYNTHETIC TEST-ONLY empty/failing controls; complete animal/human fixtures are invented tests, not datasets or results. See the Wave 26 section below for exact pins, audit session IDs, legacy preservation, and final verification.
+**Release `v0.9.9` + Wave 27 combination-interaction empirical accounting (on wave branch, release-candidate documentation)** — adds the offline native `assess-combination-interaction-evidence` contract and separate exact-byte safety-ledger composition for five ordered noncompensating domains D1–D5: component-resolved design/allocation/exposure attribution, component-specific PK/PD/overlap exposure, genomic instability/clonal expansion/neoplasia, multi-system adverse/direct functional harm, and cessation/resolution/rechallenge/late surveillance. Exactly two components remain distinct across component-member and exact A/B/AB/control regimen contexts, animal/human observational/human interventional designs, independent units, typed claim targets and contrast support, first-coexposure/initiation-order clocks, persistent editor/vector/edit/downstream states, and retained unexpected/competing-terminal records without scheduled-coverage substitution. The 61-selector ledger adapter uses whole-occurrence conjunction before deduplicated union, exact source-digest namespacing, one private native validation per source, strict symbolic size/Unicode/Decimal parity, constructor-free exact/minus-one caps, distinct complete aggregate caps, exact projection counts, mixed legacy replay, and native-valid `rechallenge=None` blocked without a crash. Maximum positive claim is exactly `eligible_for_scoped_human_review`: research evidence completeness only, never biological/clinical/safety/efficacy/interaction/synergy/readiness recommendation or effect estimation. The current in-tree examples are visibly SYNTHETIC TEST-ONLY empty/failing controls; complete measured-looking fixtures are invented tests only. Unknown is not zero; adverse outcomes are not safety. See the Wave 27 section below for exact pins, audits, legacy preservation, and final verification.
+
+**Historical release `v0.9.8` + Wave 26 regenerative-repair empirical accounting (on wave branch, uncommitted release-candidate documentation)** — adds the offline native `assess-regenerative-repair-evidence` contract and separate exact-byte safety-ledger composition for seven non-pooled cutaneous in-vivo animal and observational/interventional human domains ordered D1–D7: macroscopic closure/epithelial coverage, reepithelialization/architecture, appendage neogenesis, vascular/neural integration, direct function/mechanical competence, scar/fibrosis/adverse remodeling, and post-withdrawal durability/reinjury. Independent organism/component accounting, missing/null versus measured-zero and all-N/A/zero analysis-set rules, no wound/image/visit inflation, whole-occurrence conjunction and same-context mirrors, observational/interventional separation, support/withdrawal/implant lifecycle, exact resource projection/caps, strict-finite canonical JSON, and atomic no-clobber CLI behavior are fail-closed. Maximum positive claim is exactly `eligible_for_scoped_human_review`: research evidence completeness only, never biological/clinical readiness, efficacy, safety, cosmetic benefit, regeneration proof, human translation, or ARRIVE/SYRCLE/WRAHPS certification. The committed examples are visibly SYNTHETIC TEST-ONLY empty/failing controls; complete animal/human fixtures are invented tests, not datasets or results. See the Wave 26 section below for exact pins, audit session IDs, legacy preservation, and final verification.
 
 **Historical release `v0.9.7` + Wave 25 longevity/aging empirical accounting (on wave branch)** — adds the offline native `assess-longevity-aging-evidence` contract and separate exact-byte safety-ledger composition for five non-pooled survival/lifespan, healthspan/frailty, challenge recovery, late-life pathology/cause-of-death, and post-withdrawal durability domains. The committed examples are synthetic, empty/failing research-accounting controls; no survival, lifespan, healthspan, rejuvenation, resilience, safety, efficacy, clinical-readiness, or intervention claim is made. See the Wave 25 section below for exact pins, focused audits, legacy preservation, and the final post-remediation verification record.
 
@@ -29,6 +31,7 @@ This is a personal hobby and learning project developed with substantial AI codi
 | [`docs/PLANT_REGENERATION_GENERATIONAL_EMPIRICAL.md`](docs/PLANT_REGENERATION_GENERATIONAL_EMPIRICAL.md) | **Plant regeneration/generational empirical intake:** seven non-pooled native domains for direct/callus-mediated regeneration, rooting/acclimatization/establishment, somaclonal genomic/epigenomic instability, regenerated-plant phenotype/function, reproduction/fertility, clonal-cycle stability, and sexual/apomictic generational outcomes. Typed lifecycle/lineage, conserved native transitions, independent process components distinct from molecular event IDs, exact per-scope controls/QC/provenance, destructive-sampling/off-type retention, polyploid sector/homeolog/haplotype/dosage resolution, ongoing editor/vector persistence, and functional reproductive controls fail closed. Two components is a completeness floor, never power. The visibly synthetic demo is empty/failing/`not_assessed` with maximum `none`; complete measured-looking custom records reach only `eligible_for_scoped_human_review`, with every biological/agronomic/ecological/clinical/readiness flag false. Wave 21 exposure/persistence/release and Wave 23 human/animal reproductive scopes remain separate. |
 | [`docs/LONGEVITY_AGING_EMPIRICAL.md`](docs/LONGEVITY_AGING_EMPIRICAL.md) | **Longevity/aging empirical intake:** five non-pooled native domains for full survival/lifespan, longitudinal healthspan/frailty, challenge-specific resilience/recovery, late-life pathology/cause of death, and post-withdrawal durability with survival/pathology mirrors. Exact independent-organism, allocation, risk/terminal, schedule, QC, native-value, and resource accounting fails closed. The visibly synthetic demo is empty/failing/`not_assessed`; complete measured-looking records reach only `eligible_for_scoped_human_review`, with no survival benefit, lifespan/healthspan extension, rejuvenation, ordinary-aging reversal, resilience benefit, safety, efficacy, clinical readiness, or intervention authorization. The separate ledger adapter uses 30 selector families with whole-occurrence conjunction before union. |
 | [`docs/REGENERATIVE_REPAIR_EMPIRICAL.md`](docs/REGENERATIVE_REPAIR_EMPIRICAL.md) | **Regenerative-repair empirical intake:** seven non-pooled cutaneous in-vivo domains ordered D1–D7 for macroscopic closure/epithelial coverage, reepithelialization/architecture, appendage neogenesis, vascular/neural integration, direct function/mechanical competence, scar/fibrosis/adverse remodeling, and post-withdrawal durability/reinjury. Independent organism/component accounting refuses wound/image/visit inflation; missing/null remains unknown distinct from measured `observed_zero`, all-N/A/empty/zero analysis sets never complete, and observational/interventional designs, support/withdrawal/implant lifecycle, whole-occurrence conjunction, same-context mirrors, resource projection/caps, canonical strict-finite JSON, and atomic no-clobber CLI output are fail-closed. The visibly synthetic demo is empty/failing; complete animal/observational/interventional human fixtures are invented TEST-ONLY tests, not datasets or results. Maximum claim is `eligible_for_scoped_human_review` only, with every biological/clinical/readiness flag false; no ARRIVE/SYRCLE/WRAHPS certification is claimed. The separate ledger adapter uses 73 exact selectors (11 source-level) with whole-occurrence conjunction, same-context mirrors, and exact full-report projection. |
+| [`docs/COMBINATION_INTERACTION_EMPIRICAL.md`](docs/COMBINATION_INTERACTION_EMPIRICAL.md) | **Combination-interaction empirical intake:** five non-pooled ordered noncompensating domains D1–D5 for component-resolved design/allocation/exposure attribution, component-specific PK/PD/overlap exposure, genomic instability/clonal expansion/neoplasia, multi-system adverse/direct functional harm, and cessation/resolution/rechallenge/late surveillance. Exactly two components keep component-member and exact A/B/AB/control regimen contexts distinct; animal/human observational/human interventional designs, independent units, typed claim targets/contrast support, first-coexposure/initiation-order clocks, persistent editor/vector/edit/downstream states, and retained unexpected/competing-terminal records fail closed. The visibly synthetic demo is empty/failing; complete measured-looking fixtures are invented TEST-ONLY tests, not datasets or results. Maximum claim is `eligible_for_scoped_human_review` only, never biological/clinical/safety/efficacy/interaction/synergy/readiness recommendation or effect estimation. The separate ledger adapter uses 61 exact selectors (7 source-level) with whole-occurrence conjunction, exact source-digest namespacing, one private native validation per source, and exact projection/resource caps. |
 | [`applications/`](applications/) | Cross-repository application guides connecting base/CRISPR/RNA editing to sibling projects: [iris color change](applications/iris-color-change.md), [balding & hair follicles](applications/balding-and-hair-follicles.md), [regenerative medicine & aging](applications/regenerative-medicine-and-aging.md), [artificial wombs & IVF](applications/artificial-wombs-and-ivf.md), and [crops & controlled habitats](applications/crops-and-habitats.md) |
 | [`case-studies/`](case-studies/README.md) | Sixteen open-access full-text literature reviews (18 catalog review links) (`CBE/ABE/Prime`, `CBE fidelity`, `ABE8e-Y149V`, `epegRNAs` Nelson 2022, `PE4/PE5/PEmax` Chen 2021, `OPTI-CGBE` Yuan 2021, `twinPE/Bxb1` Anzalone 2022, `multiplex T-cell BE` Webber 2019, `eVLPs` Banskota 2022, `COL7A1`, `KCNJ13`, `LMNA` progeria, `PCSK9` macaques, `CAR-T PIK3CD`, `eePASSIGE/eeBxb1` Pandey 2024, `ABE8e` Richter 2020) |
 | [`EDITOR_PRECISION_FUNCTION_COMPARISON.md`](EDITOR_PRECISION_FUNCTION_COMPARISON.md) & [`CORRECTION_SCOPE.md`](CORRECTION_SCOPE.md) | Precision-vs-function readout comparison and legacy byte-pinned scope file retained for `settlement-006` digest verification (see [`reference/correction-scope.md`](reference/correction-scope.md) for the updated hub guide) |
@@ -303,6 +306,16 @@ basehub assess-longevity-aging-evidence --dataset examples/longevity_aging_empir
 # Schema, selectors, resources, pins, and nonclaims: docs/REGENERATIVE_REPAIR_EMPIRICAL.md
 basehub assess-regenerative-repair-evidence --dataset examples/regenerative_repair_empirical_demo.json
 
+# Declared two-component combination-interaction empirical accounting (CLI-only, offline, standard library).
+# Five ordered noncompensating domains D1-D5 cover design/allocation/exposure attribution, component-specific
+# PK/PD/overlap exposure, genomic instability/clonal expansion/neoplasia, multi-system adverse/direct harm,
+# and cessation/resolution/rechallenge/late surveillance.
+# Exactly two components keep component-member and exact A/B/AB/control regimen contexts distinct.
+# The demo is SYNTHETIC TEST-ONLY, empty/failing; complete measured-looking fixtures are invented tests only.
+# Maximum claim is eligible_for_scoped_human_review only; no interaction/synergy/safety/efficacy/readiness recommendation.
+# Schema, selectors, resources, pins, and nonclaims: docs/COMBINATION_INTERACTION_EMPIRICAL.md
+basehub assess-combination-interaction-evidence --dataset examples/combination_interaction_empirical_demo.json
+
 # Regional normalized skin-pigmentation state arithmetic (CLI-only, offline).
 # Separate old/new pool indices, exact relaxation/AUC, UV input and withdrawal, and independent signaling interventions.
 # Static direct-cell/bulk edit fractions have no genotype-signaling edge; ranges retain regional mosaicism without a mean.
@@ -365,6 +378,14 @@ basehub compose-safety-evidence-ledger --request examples/cross_model_safety_led
 # blocked_biological_or_clinical_nonclaim; all readiness flags stay false.
 # Schema and exact pins: docs/REGENERATIVE_REPAIR_EMPIRICAL.md and docs/CROSS_MODEL_SAFETY_LEDGER.md
 basehub compose-safety-evidence-ledger --request examples/regenerative_repair_empirical_ledger_demo.json
+
+# Separate byte-pinned combination-interaction adapter: five ordered noncompensating domains, 61 exact selectors
+# (7 source-level), whole-occurrence conjunction before deduplicated union, exact source-digest namespacing,
+# once-per-source private native validation, strict symbolic size/Unicode/Decimal parity, and exact projection caps.
+# The demo is SYNTHETIC TEST-ONLY, empty/failing: research is blocked_missing and biological/clinical is
+# blocked_biological_or_clinical_nonclaim; all readiness flags stay false.
+# Schema and exact pins: docs/COMBINATION_INTERACTION_EMPIRICAL.md and docs/CROSS_MODEL_SAFETY_LEDGER.md
+basehub compose-safety-evidence-ledger --request examples/combination_interaction_empirical_ledger_demo.json
 
 # Multiplexed Graft Yield & Cas9 DSB Translocation Comparator (e.g., B2M + CIITA + TRAC hypoimmune KO)
 basehub simulate-multiplex --loci 3 --efficiency 0.8 0.75 0.7 --purity 0.9 --confidence 0.95
@@ -848,6 +869,129 @@ native/ledger contract details are in
 [`docs/REGENERATIVE_REPAIR_EMPIRICAL.md`](docs/REGENERATIVE_REPAIR_EMPIRICAL.md)
 and
 [`docs/CROSS_MODEL_SAFETY_LEDGER.md`](docs/CROSS_MODEL_SAFETY_LEDGER.md).
+
+---
+
+## Wave 27 — combination-interaction empirical accounting and safety-ledger integration (2026-12-23, agent-run)
+
+### Scope, version, and non-claims
+
+`basehub assess-combination-interaction-evidence` accepts
+`baseevidence-combination-interaction-empirical-input/1`, emits
+`baseevidence-combination-interaction-empirical/1`, records analysis kind
+`offline_deterministic_combination_interaction_independent_unit_evidence_accounting`,
+and uses scope key `combination_interaction_empirical`. The guide is
+[`docs/COMBINATION_INTERACTION_EMPIRICAL.md`](docs/COMBINATION_INTERACTION_EMPIRICAL.md);
+the separate read-only ledger contract is
+[`docs/CROSS_MODEL_SAFETY_LEDGER.md`](docs/CROSS_MODEL_SAFETY_LEDGER.md).
+Package/version surfaces are `pyproject.toml` and
+`src/baseevidence/__init__.py` at version **`0.9.9`** (historical releases
+preserve `0.9.8` and earlier). The existing branch is
+`wave/combination-interaction-empirical-2026-12-22`.
+
+The five ordered noncompensating domains are:
+
+1. D1 `combination_interaction_empirical.component_resolved_design_allocation_and_exposure_attribution`
+2. D2 `combination_interaction_empirical.component_specific_pharmacology_and_overlap_exposure`
+3. D3 `combination_interaction_empirical.genomic_instability_clonal_expansion_and_neoplasia`
+4. D4 `combination_interaction_empirical.multi_system_adverse_outcomes_and_functional_harm`
+5. D5 `combination_interaction_empirical.post_cessation_resolution_rechallenge_and_late_onset_surveillance`
+
+Exactly two components remain distinct across component-member contexts and exact
+A/B/AB/control regimen contexts. Animal, human observational, and human
+interventional designs stay separate; independent units bind allocation and
+terminal conservation; typed claim targets and contrast support govern what a
+contrast can assert; initiation, first-coexposure, and follow-up clocks stay
+aligned; persistent editor/vector/edit/downstream states remain distinct; and
+unexpected or competing-terminal records remain retained measured inventory
+without substituting for scheduled coverage. Missing/null stays unknown, not
+zero; below-LOD/LOQ bounds are not zero; adverse outcomes remain research
+accounting, not safety.
+
+The maximum positive claim is exactly `eligible_for_scoped_human_review`:
+research evidence completeness eligible for scoped human review only. No
+biological, clinical, safety, efficacy, interaction, synergy/additivity/
+antagonism, DDI, PK, readiness, or treatment-recommendation claim and no effect
+estimation is produced; all such claim/readiness flags remain false.
+
+The current in-tree examples are visibly **SYNTHETIC TEST-ONLY**, empty, failing, and
+nonbiological. Complete measured-looking fixtures are invented tests only, not
+datasets, biological results, or owner-performed experiments. Exa-assisted
+source discovery reviewed **135 sources across three focused research passes**;
+the contract grounds its claims in the primary FDA/EMA/ICH and peer-reviewed
+methodology sources listed in the native guide, not search-result authority or
+owner independent review.
+
+### Ledger integration
+
+The separate ledger request is
+`examples/combination_interaction_empirical_ledger_demo.json`. It accepts 61
+exact selectors (7 source-level) with whole-occurrence conjunction before
+deduplicated union, exact source-digest namespacing for derived dose/exposure
+interval IDs, one private native validation per source, strict symbolic
+size/Unicode/Decimal parity, constructor-free exact and minus-one cap checks,
+distinct complete aggregate caps, and exact projection counts. Mixed legacy plus
+combination replay is byte-exact; a native-valid `rechallenge=None` input is
+blocked at D5 with `rechallenge_not_declared` rather than crashing. All
+readiness flags stay false and the complete report remains nonclinical.
+
+```sh
+basehub assess-combination-interaction-evidence \
+  --dataset examples/combination_interaction_empirical_demo.json [--out <PATH>]
+
+basehub compose-safety-evidence-ledger \
+  --request examples/combination_interaction_empirical_ledger_demo.json [--out <PATH>]
+```
+
+### Exact pins
+
+| Artifact or deterministic output | Bytes | SHA-256 |
+| --- | ---: | --- |
+| Input `examples/combination_interaction_empirical_demo.json` | 10,697 | `af2aeb57c78d624a1522663dff53fa39f6993f24825d541d693d79bb6db36b91` |
+| Native artifact `examples/cross_model_safety_ledger/combination_interaction_empirical.json` | 41,063 | `12556494ef0eb42fb1c12c9ea1a6538913aa9ccba58c24a1f022dddd7d9c553f` |
+| Ledger request `examples/combination_interaction_empirical_ledger_demo.json` | 2,503 | `1be424167c6d04b8392611ee229c772c1bb87b159d3309a420d6ea0004af7652` |
+| Deterministic composed request stdout; no composed output file is committed | 202,334 | `804a8cb14541f27081dddf96384ebd677d64723bbbdba45e4b208d32c3b4d344` |
+
+### Focused evidence, audits, and final verification
+
+- Focused results: **41/41 native tests**, **21/21 Wave 27 ledger tests**, and
+  **153/153 existing `tests.test_cross_model_safety_ledger` tests**; focused
+  Ruff is clean.
+- Independent native semantic/security/documentation audits are **GO**; the
+  independent ledger semantic/resource audit is **GO**.
+- Legacy preservation: all **25 pre-Wave27 artifact/request pins plus 10
+  pre-Wave27 composed pins** remain unchanged. New inventory is **27
+  artifact/request pins plus 11 composed pins**.
+- **Final verification — GO** (evidence under `/tmp/kilo/wave27-final-verification/`):
+  full discovery **1,448 tests OK** in **1393.389s** (`02-unittest-full.log`);
+  `scripts/verify_hub.py` **1,448 tests OK** in **1397.779s** with **13
+  modalities**, **20 receipts**, **2 vectors**, `tests_ok=true`, and
+  `web_bundle_status=ok` (`03-verify-hub-full.log`); stable-copy Ruff reports
+  `All checks passed`. Independent replay **PASS run_count=8** with different
+  `PYTHONHASHSEED` and recursive reorder byte-identical and stdout matching
+  `--out`; CLI edge probe **PASS 10/10 checks across 12 records** (existing,
+  race, dangling, and malformed refusal exit 2 + empty stdout, no clobber,
+  nested stdout==file). Resource probes passed: composed exact **202,334**
+  accepted and **202,333** rejected before coverage expansion; strict adapter
+  exact **15,310,341** accepted and **15,310,340** rejected before constructors;
+  `rechallenge=None` deterministically blocked across seeds 0/1/42. All
+  **25/25 artifact/request** and **10/10 composed** legacy pins are unchanged
+  with no legacy new-vocabulary leakage. Package `0.9.9` sdist/wheel built and
+  inspected; install/import/help/native/composed smoke passed Python 3.12.3 and
+  3.15.2 with native **41,063** bytes SHA-256 `12556494...` and composed
+  **202,334** bytes SHA-256 `804a8cb1...`, stdout==file. The setuptools
+  `project.license` deprecation is a nonfatal historical packaging warning.
+  Scoped checks: `git diff --check` clean, **187** local links and **0** missing,
+  secret hits reviewed as descriptive false positives, **16** intended changed
+  paths, `main`/`origin/main` unchanged at
+  `4e74ef6ac5e09f4a900bd1d0cf8004ae190bebf8`. Final documentation wording/
+  claim-surface audits and independent native/ledger semantic/resource/
+  implementation audits are **GO**.
+- **Checkpoint configuration for publication:**
+  `checkpoint/wave27-combination-interaction-empirical-2026-12-23` on existing
+  branch `wave/combination-interaction-empirical-2026-12-22`. Publication refs
+  are recorded in the external checkpoint manifests. The `origin/main` baseline
+  remains `4e74ef6ac5e09f4a900bd1d0cf8004ae190bebf8`.
 
 ---
 

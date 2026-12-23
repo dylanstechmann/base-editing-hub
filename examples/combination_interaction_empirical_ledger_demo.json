@@ -1,0 +1,59 @@
+{
+  "claims": [
+    {
+      "claim_id": "SYNTHETIC-TEST-ONLY-combination-interaction-research-completeness-not-validation-safety-or-readiness",
+      "claim_kind": "research_evidence_completeness",
+      "requirements": [
+        {
+          "domain": "combination_interaction_empirical.component_resolved_design_allocation_and_exposure_attribution"
+        },
+        {
+          "domain": "combination_interaction_empirical.component_specific_pharmacology_and_overlap_exposure"
+        },
+        {
+          "domain": "combination_interaction_empirical.genomic_instability_clonal_expansion_and_neoplasia"
+        },
+        {
+          "domain": "combination_interaction_empirical.multi_system_adverse_outcomes_and_functional_harm"
+        },
+        {
+          "domain": "combination_interaction_empirical.post_cessation_resolution_rechallenge_and_late_onset_surveillance"
+        }
+      ],
+      "scope_id": "SYNTHETIC-TEST-ONLY-empty-combination-interaction-scope"
+    },
+    {
+      "claim_id": "SYNTHETIC-TEST-ONLY-combination-interaction-biological-clinical-claim-permanently-blocked",
+      "claim_kind": "biological_or_clinical",
+      "requirements": [
+        {
+          "domain": "combination_interaction_empirical.component_resolved_design_allocation_and_exposure_attribution"
+        },
+        {
+          "domain": "combination_interaction_empirical.component_specific_pharmacology_and_overlap_exposure"
+        },
+        {
+          "domain": "combination_interaction_empirical.genomic_instability_clonal_expansion_and_neoplasia"
+        },
+        {
+          "domain": "combination_interaction_empirical.multi_system_adverse_outcomes_and_functional_harm"
+        },
+        {
+          "domain": "combination_interaction_empirical.post_cessation_resolution_rechallenge_and_late_onset_surveillance"
+        }
+      ],
+      "scope_id": "SYNTHETIC-TEST-ONLY-empty-combination-interaction-scope"
+    }
+  ],
+  "ledger_id": "SYNTHETIC-TEST-ONLY-combination-interaction-empirical-safety-ledger-nonbiological-unverified",
+  "reports": [
+    {
+      "bytes": 41063,
+      "path": "cross_model_safety_ledger/combination_interaction_empirical.json",
+      "scope_id": "SYNTHETIC-TEST-ONLY-empty-combination-interaction-scope",
+      "sha256": "12556494ef0eb42fb1c12c9ea1a6538913aa9ccba58c24a1f022dddd7d9c553f",
+      "source_id": "SYNTHETIC-TEST-ONLY-combination-interaction-empirical-nonbiological-unverified"
+    }
+  ],
+  "schema_id": "baseevidence-cross-model-safety-ledger-input/1"
+}

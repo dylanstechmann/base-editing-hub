@@ -2651,3 +2651,114 @@ The proposed checkpoint remains **not created or pushed** until the publication 
 - Focused suites verify exclusive no-clobber, stdout/file equality, cross-seed/reorder replay, exact projection/caps, and clean exit-2 malformed-input no-partial-stdout behavior. All **23 pre-Wave26 artifact/request pins plus 9 pre-Wave26 composed pins** remain byte-exact; current inventory is **25 plus 10**.
 - `git diff --check`: clean; changed-documentation local links: **0 missing**.
 - Logs: `/tmp/kilo/wave26-docs-rc/` (`test_regenerative_repair_empirical.log`, `test_wave26_regenerative_repair_ledger.log`, `test_cross_model_safety_ledger.log`, `verify-hub.stdout`, `verify-hub.stderr`, `verify-hub.time`).
+
+## 2026-12-23 wave 27: combination-interaction empirical accounting, ledger integration, and release documentation (agent-run)
+
+- **Release scope and branch.** This additive Wave 27 release-candidate record
+  adds the native `assess-combination-interaction-evidence` assessor, separate
+  exact-byte `compose-safety-evidence-ledger` integration, and version `0.9.9`
+  release documentation on the existing branch
+  `wave/combination-interaction-empirical-2026-12-22`. It preserves Wave 26 and
+  all earlier text, schemas, and pins; publication refs are recorded in the
+  external checkpoint manifests. Native guide:
+  [`docs/COMBINATION_INTERACTION_EMPIRICAL.md`](docs/COMBINATION_INTERACTION_EMPIRICAL.md);
+  ledger contract: [`docs/CROSS_MODEL_SAFETY_LEDGER.md`](docs/CROSS_MODEL_SAFETY_LEDGER.md).
+  Only documentation/version files (`README.md`, `NEXT.md`, `REPORT.md`,
+  `docs/CROSS_MODEL_SAFETY_LEDGER.md`, `docs/COMBINATION_INTERACTION_EMPIRICAL.md`,
+  `applications/regenerative-medicine-and-aging.md`, `pyproject.toml`, and
+  `src/baseevidence/__init__.py`) are edited by this slice; implementation,
+  tests, examples, data, web bundle, and sibling repositories are untouched.
+- **Exact native and composition contracts.** `basehub
+  assess-combination-interaction-evidence --dataset JSON [--out PATH]` accepts
+  `baseevidence-combination-interaction-empirical-input/1` and emits
+  `baseevidence-combination-interaction-empirical/1` with analysis kind
+  `offline_deterministic_combination_interaction_independent_unit_evidence_accounting`
+  and scope key `combination_interaction_empirical`. The separate composition is
+  `basehub compose-safety-evidence-ledger --request
+  examples/combination_interaction_empirical_ledger_demo.json [--out PATH]`.
+  Both are pure-standard-library, offline, deterministic declared-record
+  accounting. The adapter privately revalidates each native source through native
+  `_validate_emitted_report` exactly once per source; it invokes no public
+  assessor, simulator, or calibrator and creates no biological evidence.
+- **Five ordered noncompensating domains (D1-D5).** D1
+  `combination_interaction_empirical.component_resolved_design_allocation_and_exposure_attribution`;
+  D2 `combination_interaction_empirical.component_specific_pharmacology_and_overlap_exposure`;
+  D3 `combination_interaction_empirical.genomic_instability_clonal_expansion_and_neoplasia`;
+  D4 `combination_interaction_empirical.multi_system_adverse_outcomes_and_functional_harm`;
+  D5 `combination_interaction_empirical.post_cessation_resolution_rechallenge_and_late_onset_surveillance`.
+  Exactly two components remain distinct across component-member and exact
+  A/B/AB/control regimen contexts; animal, human observational, and human
+  interventional designs stay separate; independent units, typed claim targets
+  and contrast support, first-coexposure/initiation-order clocks, persistent
+  editor/vector/edit/downstream states, and unexpected/competing-terminal records
+  retained without scheduled-coverage substitution fail closed.
+- **Maximum claim and nonclaims.** The maximum positive claim is exactly
+  `eligible_for_scoped_human_review` (research evidence completeness only).
+  No biological, clinical, safety, efficacy, interaction, synergy/additivity/
+  antagonism, DDI, PK, readiness, or treatment-recommendation claim and no effect
+  estimation is produced; all such flags stay false. Unknown is not zero; below-
+  LOD/LOQ bounds are not zero; adverse outcomes remain measured research
+  accounting, not safety. The current in-tree examples are visibly SYNTHETIC TEST-ONLY
+  empty/failing; complete measured-looking fixtures are invented tests only, not
+  datasets or results.
+- **Exa-assisted source discovery.** Exa-assisted source discovery reviewed
+  **135 sources across three focused research passes**. Ground claims in the
+  primary FDA/EMA/ICH and peer-reviewed methodology sources listed in the native
+  guide; search results are not authority and this is not owner review.
+- **Ledger semantics.** The adapter uses 61 exact selectors (7 source-level) with
+  whole-occurrence conjunction before deduplicated union, exact source-digest
+  namespacing, one private native validation per source, strict symbolic
+  size/Unicode/Decimal parity, constructor-free exact/minus-one caps, distinct
+  complete aggregate caps, and exact projection counts. Mixed legacy plus
+  combination replay is byte-exact, and a native-valid `rechallenge=None` input
+  is blocked at D5 with `rechallenge_not_declared` without crashing.
+- **Focused verification and audits.** Observed focused evidence: native
+  **41/41** tests, Wave 27 ledger **21/21** tests, existing full
+  `tests.test_cross_model_safety_ledger` **153/153** tests, and focused Ruff
+  clean. Independent native semantic/security/documentation audits are **GO**;
+  the independent ledger semantic/resource audit is **GO**.
+- **Legacy preservation and exact pins.** All **25 pre-Wave27 artifact/request
+  pins plus 10 pre-Wave27 composed pins** remain unchanged; current inventory is
+  **27 artifact/request pins plus 11 composed pins**. Exact Wave 27 pins: native
+  demo input `examples/combination_interaction_empirical_demo.json` **10,697
+  bytes**, SHA-256
+  `af2aeb57c78d624a1522663dff53fa39f6993f24825d541d693d79bb6db36b91`; native
+  artifact `examples/cross_model_safety_ledger/combination_interaction_empirical.json`
+  **41,063 bytes**, SHA-256
+  `12556494ef0eb42fb1c12c9ea1a6538913aa9ccba58c24a1f022dddd7d9c553f`; ledger
+  request `examples/combination_interaction_empirical_ledger_demo.json` **2,503
+  bytes**, SHA-256
+  `1be424167c6d04b8392611ee229c772c1bb87b159d3309a420d6ea0004af7652`; and
+  deterministic composed request stdout **202,334 bytes**, SHA-256
+  `804a8cb14541f27081dddf96384ebd677d64723bbbdba45e4b208d32c3b4d344` (no
+  composed output file is committed).
+- **Final verification — GO.** Evidence is under
+  `/tmp/kilo/wave27-final-verification/`: full discovery **1,448 tests OK** in
+  **1393.389s** (`02-unittest-full.log`); `scripts/verify_hub.py` **1,448 tests
+  OK** in **1397.779s** with **13 modalities**, **20 receipts**, **2 vectors**,
+  `tests_ok=true`, and `web_bundle_status=ok` (`03-verify-hub-full.log`);
+  stable-copy Ruff reports `All checks passed`. Focused suites remain native
+  **41/41**, Wave 27 ledger **21/21**, and existing ledger **153/153**.
+  Independent replay **PASS run_count=8** with different `PYTHONHASHSEED` and
+  recursive reorder byte-identical and stdout matching `--out`; CLI edge probe
+  **PASS 10/10 checks across 12 records** (existing, race, dangling, malformed
+  refusal exit 2 + empty stdout, no clobber, nested stdout==file); resource
+  probes passed at exact/minus-one boundaries (composed **202,334/202,333**,
+  strict adapter **15,310,341/15,310,340**), and `rechallenge=None` is
+  deterministically blocked across seeds 0/1/42. All **25/25 artifact/request**
+  and **10/10 composed** legacy pins are unchanged with no legacy new-vocabulary
+  leakage. Package `0.9.9` sdist/wheel built and inspected; install/import/help/
+  native/composed smoke passed Python 3.12.3 and 3.15.2 (native **41,063** bytes
+  SHA-256 `12556494...`; composed **202,334** bytes SHA-256 `804a8cb1...`;
+  stdout==file); the setuptools `project.license` deprecation is a nonfatal
+  historical packaging warning. Scoped `git diff --check` is clean, **187**
+  local links have **0** missing, secret hits were reviewed as descriptive false
+  positives, **16** intended paths changed, and `main`/`origin/main` remain
+  `4e74ef6ac5e09f4a900bd1d0cf8004ae190bebf8`. Final documentation wording/
+  claim-surface audits and independent native/ledger semantic/resource/
+  implementation audits are **GO**.
+- **Checkpoint configuration for publication:**
+  `checkpoint/wave27-combination-interaction-empirical-2026-12-23` on existing
+  branch `wave/combination-interaction-empirical-2026-12-22`. Publication refs
+  are recorded in the external checkpoint manifests. The `origin/main` baseline
+  remains `4e74ef6ac5e09f4a900bd1d0cf8004ae190bebf8`.
