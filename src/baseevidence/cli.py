@@ -309,6 +309,80 @@ def _revalidate_native_output(target: Path, encoded: bytes) -> tuple[int, int, t
         raise
 
 
+def _publish_native_output(
+    target: Path,
+    encoded: bytes,
+    *,
+    label: str,
+    temporary_prefix: str,
+) -> None:
+    message = f"Output path already exists; {label} are append-only: {target}"
+    if target.exists() or target.is_symlink():
+        raise ValueError(message)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    parent_fd = created_fd = None
+    temporary_directory = temporary_target = temporary_relative = None
+    destination_identity = None
+    try:
+        temporary_directory = Path(tempfile.mkdtemp(prefix=temporary_prefix, dir=target.parent))
+        temporary_target = temporary_directory / "report.json"
+        temporary_relative = Path(temporary_directory.name) / temporary_target.name
+        try:
+            _write_exclusive(temporary_target, encoded)
+        except FileExistsError as error:
+            raise ValueError(message) from error
+        except ValueError as error:
+            if "exists already" in str(error) or "append-only" in str(error):
+                raise ValueError(message) from error
+            raise
+        parent_fd = os.open(target.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+        temporary_fd = os.open(os.fspath(temporary_relative), os.O_RDONLY, dir_fd=parent_fd)
+        try:
+            os.fsync(temporary_fd)
+            temporary_stat = os.fstat(temporary_fd)
+            destination_identity = (temporary_stat.st_dev, temporary_stat.st_ino)
+        finally:
+            os.close(temporary_fd)
+        try:
+            os.link(
+                os.fspath(temporary_relative),
+                target.name,
+                src_dir_fd=parent_fd,
+                dst_dir_fd=parent_fd,
+            )
+        except FileExistsError as error:
+            raise ValueError(message) from error
+        try:
+            os.fsync(parent_fd)
+            revalidated_parent_fd, created_fd, _ = _revalidate_native_output(target, encoded)
+            os.close(revalidated_parent_fd)
+        except BaseException:
+            if destination_identity is not None:
+                _cleanup_published_native_output(parent_fd, target.name, destination_identity)
+            raise
+    finally:
+        if temporary_target is not None:
+            try:
+                if parent_fd is not None:
+                    os.unlink(os.fspath(temporary_relative), dir_fd=parent_fd)
+                else:
+                    temporary_target.unlink(missing_ok=True)
+            except FileNotFoundError:
+                pass
+        if temporary_directory is not None:
+            try:
+                if parent_fd is not None:
+                    os.rmdir(temporary_directory.name, dir_fd=parent_fd)
+                else:
+                    temporary_directory.rmdir()
+            except FileNotFoundError:
+                pass
+        if created_fd is not None:
+            os.close(created_fd)
+        if parent_fd is not None:
+            os.close(parent_fd)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--version", action="version", version=f"baseevidence {__version__}")
@@ -1418,187 +1492,43 @@ def main(argv=None):
             document = load_regenerative_repair_empirical_input(args.dataset)
             report = assess_regenerative_repair_empirical_input(document)
             encoded = encode_regenerative_repair_empirical(report)
-            target = None
-            parent_fd = created_fd = identity = None
-            temporary_directory = temporary_target = None
-            try:
-                if args.out is not None:
-                    target = Path(args.out)
-                    if target.exists() or target.is_symlink():
-                        raise ValueError(f"Output path already exists; regenerative-repair empirical reports are append-only: {target}")
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    temporary_directory = Path(tempfile.mkdtemp(prefix=".wave26-native-", dir=target.parent))
-                    temporary_target = temporary_directory / "report.json"
-                    temporary_relative = Path(temporary_directory.name) / temporary_target.name
-                    try:
-                        _write_exclusive(temporary_target, encoded)
-                    except FileExistsError as error:
-                        raise ValueError(f"Output path already exists; regenerative-repair empirical reports are append-only: {target}") from error
-                    except ValueError as error:
-                        if "exists already" in str(error) or "append-only" in str(error):
-                            raise ValueError(f"Output path already exists; regenerative-repair empirical reports are append-only: {target}") from error
-                        raise
-                    parent_fd = os.open(target.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
-                    temporary_fd = os.open(os.fspath(temporary_relative), os.O_RDONLY, dir_fd=parent_fd)
-                    try:
-                        os.fsync(temporary_fd)
-                    finally:
-                        os.close(temporary_fd)
-                    # Atomic no-overwrite publication. Existing destinations and
-                    # racing creators win; the final path is never cleaned up.
-                    os.link(os.fspath(temporary_relative), target.name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
-                    os.fsync(parent_fd)
-                    os.close(parent_fd)
-                    parent_fd = None
-                    parent_fd, created_fd, identity = _revalidate_native_output(target, encoded)
-                sys.stdout.buffer.write(encoded)
-                sys.stdout.buffer.flush()
-            finally:
-                if temporary_target is not None:
-                    try:
-                        if parent_fd is not None:
-                            os.unlink(os.fspath(temporary_relative), dir_fd=parent_fd)
-                        else:
-                            temporary_target.unlink(missing_ok=True)
-                    except FileNotFoundError:
-                        pass
-                if temporary_directory is not None:
-                    try:
-                        if parent_fd is not None:
-                            os.rmdir(temporary_directory.name, dir_fd=parent_fd)
-                        else:
-                            temporary_directory.rmdir()
-                    except FileNotFoundError:
-                        pass
-                if created_fd is not None:
-                    os.close(created_fd)
-                if parent_fd is not None:
-                    os.close(parent_fd)
+            if args.out is not None:
+                _publish_native_output(
+                    Path(args.out),
+                    encoded,
+                    label="regenerative-repair empirical reports",
+                    temporary_prefix=".wave26-native-",
+                )
+            sys.stdout.buffer.write(encoded)
+            sys.stdout.buffer.flush()
             return 0
         if args.command == "assess-combination-interaction-evidence":
             document = load_combination_interaction_empirical_input(args.dataset)
             report = assess_combination_interaction_empirical_input(document)
             encoded = encode_combination_interaction_empirical(report)
-            target = None
-            parent_fd = created_fd = identity = None
-            temporary_directory = temporary_target = None
-            try:
-                if args.out is not None:
-                    target = Path(args.out)
-                    if target.exists() or target.is_symlink():
-                        raise ValueError(f"Output path already exists; combination-interaction empirical reports are append-only: {target}")
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    temporary_directory = Path(tempfile.mkdtemp(prefix=".wave27-native-", dir=target.parent))
-                    temporary_target = temporary_directory / "report.json"
-                    temporary_relative = Path(temporary_directory.name) / temporary_target.name
-                    try:
-                        _write_exclusive(temporary_target, encoded)
-                    except FileExistsError as error:
-                        raise ValueError(f"Output path already exists; combination-interaction empirical reports are append-only: {target}") from error
-                    except ValueError as error:
-                        if "exists already" in str(error) or "append-only" in str(error):
-                            raise ValueError(f"Output path already exists; combination-interaction empirical reports are append-only: {target}") from error
-                        raise
-                    parent_fd = os.open(target.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
-                    temporary_fd = os.open(os.fspath(temporary_relative), os.O_RDONLY, dir_fd=parent_fd)
-                    try:
-                        os.fsync(temporary_fd)
-                    finally:
-                        os.close(temporary_fd)
-                    os.link(os.fspath(temporary_relative), target.name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
-                    os.fsync(parent_fd)
-                    os.close(parent_fd)
-                    parent_fd = None
-                    parent_fd, created_fd, identity = _revalidate_native_output(target, encoded)
-                sys.stdout.buffer.write(encoded)
-                sys.stdout.buffer.flush()
-            finally:
-                if temporary_target is not None:
-                    try:
-                        if parent_fd is not None:
-                            os.unlink(os.fspath(temporary_relative), dir_fd=parent_fd)
-                        else:
-                            temporary_target.unlink(missing_ok=True)
-                    except FileNotFoundError:
-                        pass
-                if temporary_directory is not None:
-                    try:
-                        if parent_fd is not None:
-                            os.rmdir(temporary_directory.name, dir_fd=parent_fd)
-                        else:
-                            temporary_directory.rmdir()
-                    except FileNotFoundError:
-                        pass
-                if created_fd is not None:
-                    os.close(created_fd)
-                if parent_fd is not None:
-                    os.close(parent_fd)
+            if args.out is not None:
+                _publish_native_output(
+                    Path(args.out),
+                    encoded,
+                    label="combination-interaction empirical reports",
+                    temporary_prefix=".wave27-native-",
+                )
+            sys.stdout.buffer.write(encoded)
+            sys.stdout.buffer.flush()
             return 0
         if args.command == "assess-genomic-instability-oncogenic-evidence":
             document = load_genomic_instability_oncogenic_empirical_input(args.dataset)
             report = assess_genomic_instability_oncogenic_empirical_input(document)
             encoded = encode_genomic_instability_oncogenic_empirical(report)
-            target = None
-            parent_fd = created_fd = identity = None
-            temporary_directory = temporary_target = None
-            destination_identity = None
-            try:
-                if args.out is not None:
-                    target = Path(args.out)
-                    if target.exists() or target.is_symlink():
-                        raise ValueError(f"Output path already exists; genomic-instability oncogenic empirical reports are append-only: {target}")
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    temporary_directory = Path(tempfile.mkdtemp(prefix=".wave28-native-", dir=target.parent))
-                    temporary_target = temporary_directory / "report.json"
-                    temporary_relative = Path(temporary_directory.name) / temporary_target.name
-                    try:
-                        _write_exclusive(temporary_target, encoded)
-                    except FileExistsError as error:
-                        raise ValueError(f"Output path already exists; genomic-instability oncogenic empirical reports are append-only: {target}") from error
-                    except ValueError as error:
-                        if "exists already" in str(error) or "append-only" in str(error):
-                            raise ValueError(f"Output path already exists; genomic-instability oncogenic empirical reports are append-only: {target}") from error
-                        raise
-                    parent_fd = os.open(target.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
-                    temporary_fd = os.open(os.fspath(temporary_relative), os.O_RDONLY, dir_fd=parent_fd)
-                    try:
-                        os.fsync(temporary_fd)
-                        temporary_stat = os.fstat(temporary_fd)
-                        destination_identity = (temporary_stat.st_dev, temporary_stat.st_ino)
-                    finally:
-                        os.close(temporary_fd)
-                    os.link(os.fspath(temporary_relative), target.name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
-                    try:
-                        os.fsync(parent_fd)
-                        revalidated_parent_fd, created_fd, identity = _revalidate_native_output(target, encoded)
-                    except BaseException:
-                        if destination_identity is not None and parent_fd is not None:
-                            _cleanup_published_native_output(parent_fd, target.name, destination_identity)
-                        raise
-                    os.close(revalidated_parent_fd)
-                sys.stdout.buffer.write(encoded)
-                sys.stdout.buffer.flush()
-            finally:
-                if temporary_target is not None:
-                    try:
-                        if parent_fd is not None:
-                            os.unlink(os.fspath(temporary_relative), dir_fd=parent_fd)
-                        else:
-                            temporary_target.unlink(missing_ok=True)
-                    except FileNotFoundError:
-                        pass
-                if temporary_directory is not None:
-                    try:
-                        if parent_fd is not None:
-                            os.rmdir(temporary_directory.name, dir_fd=parent_fd)
-                        else:
-                            temporary_directory.rmdir()
-                    except FileNotFoundError:
-                        pass
-                if created_fd is not None:
-                    os.close(created_fd)
-                if parent_fd is not None:
-                    os.close(parent_fd)
+            if args.out is not None:
+                _publish_native_output(
+                    Path(args.out),
+                    encoded,
+                    label="genomic-instability oncogenic empirical reports",
+                    temporary_prefix=".wave28-native-",
+                )
+            sys.stdout.buffer.write(encoded)
+            sys.stdout.buffer.flush()
             return 0
         if args.command == "assess-plant-regeneration-generational-evidence":
             document = load_plant_regeneration_generational_empirical_input(args.dataset)

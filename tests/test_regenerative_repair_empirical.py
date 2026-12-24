@@ -29,6 +29,7 @@ from baseevidence.regenerative_repair_empirical import (
     encode_regenerative_repair_empirical,
     load_regenerative_repair_empirical_input,
 )
+from tests.test_cli_wiring import NativeOutputPublicationRegressionMixin
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE_PATH = REPO_ROOT / "examples" / "regenerative_repair_empirical_demo.json"
@@ -2079,23 +2080,28 @@ class Wave26ThirdReauditTests(unittest.TestCase):
                     main(["assess-regenerative-repair-evidence", "--dataset", str(EXAMPLE_PATH), "--out", str(target)])
             except SystemExit as error:
                 self.assertEqual(2, error.code)
-            self.assertEqual(b"POST-SUCCESS-TAMPER\n", target.read_bytes())
+            self.assertFalse(target.exists())
             self.assertEqual(b"", raw.getvalue())
+            self.assertFalse(any(temporary.name.startswith(".wave26-native-") for temporary in target.parent.iterdir()))
             raced = Path(directory) / "raced.json"
             broken = mock.Mock()
             broken.buffer.write.side_effect = BrokenPipeError("TEST closed pipe")
 
+            replaced = []
+
             def replacing_writer(path, data):
                 real_write(path, data)
                 Path(path).unlink()
-                Path(path).write_bytes(b"RACING-REPLACEMENT\n")
+                Path(path).write_bytes(data)
+                replaced.append(data)
 
             try:
                 with mock.patch.object(cli_module, "_write_exclusive", side_effect=replacing_writer), mock.patch.object(cli_module.sys, "stdout", broken), mock.patch.object(cli_module.sys, "stderr", stderr):
                     main(["assess-regenerative-repair-evidence", "--dataset", str(EXAMPLE_PATH), "--out", str(raced)])
             except SystemExit as error:
                 self.assertEqual(2, error.code)
-            self.assertEqual(b"RACING-REPLACEMENT\n", raced.read_bytes())
+            self.assertEqual(replaced[0], raced.read_bytes())
+            self.assertFalse(any(temporary.name.startswith(".wave26-native-") for temporary in target.parent.iterdir()))
 
 
 class Wave26FinalAuditTests(unittest.TestCase):
@@ -2146,7 +2152,7 @@ class Wave26FinalAuditTests(unittest.TestCase):
             except SystemExit as error:
                 self.assertEqual(2, error.code)
             self.assertEqual(b"", raw.getvalue())
-            self.assertTrue(target.read_bytes().startswith(b"X"))
+            self.assertFalse(target.exists())
             self.assertFalse(any(temporary.name.startswith(".wave26-native-") for temporary in target.parent.iterdir()))
 
     def test_final_absent_boolean_and_removed_identity_contradictions(self):
@@ -2184,3 +2190,9 @@ class Wave26FinalAuditTests(unittest.TestCase):
                         self.assertIn("implant_lifecycle_observation_after_removal", codes)
 
 
+class RegenerativeRepairNativeOutputPublicationTests(
+    NativeOutputPublicationRegressionMixin, unittest.TestCase
+):
+    native_command = "assess-regenerative-repair-evidence"
+    native_dataset = EXAMPLE_PATH
+    native_temporary_prefix = ".wave26-native-"

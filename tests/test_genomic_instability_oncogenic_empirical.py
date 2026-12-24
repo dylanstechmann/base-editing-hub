@@ -42,6 +42,7 @@ from baseevidence.genomic_instability_oncogenic_empirical import (
     encode_genomic_instability_oncogenic_empirical,
     load_genomic_instability_oncogenic_empirical_input,
 )
+from tests.test_cli_wiring import NativeOutputPublicationRegressionMixin
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE_PATH = REPO_ROOT / "examples" / "genomic_instability_oncogenic_empirical_demo.json"
@@ -5255,6 +5256,14 @@ class GenomicInstabilityWave28ReviewRemediationTests(unittest.TestCase):
             self.assertLess(len(reason), 1000)
             self.assertIn("missing_n=63", reason)
             self.assertIn("extra_n=0", reason)
+
+
+class GenomicInstabilityNativeOutputPublicationTests(
+    NativeOutputPublicationRegressionMixin, unittest.TestCase
+):
+    native_command = "assess-genomic-instability-oncogenic-evidence"
+    native_dataset = EXAMPLE_PATH
+    native_temporary_prefix = ".wave28-native-"
 
 
 if __name__ == "__main__":

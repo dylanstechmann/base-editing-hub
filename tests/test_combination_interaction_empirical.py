@@ -29,6 +29,7 @@ from baseevidence.combination_interaction_empirical import (
     encode_combination_interaction_empirical,
     load_combination_interaction_empirical_input,
 )
+from tests.test_cli_wiring import NativeOutputPublicationRegressionMixin
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE_PATH = REPO_ROOT / "examples" / "combination_interaction_empirical_demo.json"
@@ -2514,6 +2515,14 @@ class CombinationInteractionRobustnessTests(unittest.TestCase):
                     self.assertEqual(expected, target.read_bytes())
                     target.unlink()
                     self.assertFalse(target.exists())
+
+
+class CombinationInteractionNativeOutputPublicationTests(
+    NativeOutputPublicationRegressionMixin, unittest.TestCase
+):
+    native_command = "assess-combination-interaction-evidence"
+    native_dataset = EXAMPLE_PATH
+    native_temporary_prefix = ".wave27-native-"
 
 
 if __name__ == "__main__":

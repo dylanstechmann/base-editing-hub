@@ -1,15 +1,139 @@
 import io
+import stat
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
+from baseevidence import cli as cli_module
 from baseevidence.cli import _data_root, main
 
 
 def receipt(name="be-datahive"):
     return {"kind": "dataset", "dataset": name, "row_count": 1}
+
+
+class NativeOutputPublicationRegressionMixin:
+    native_command = ""
+    native_dataset = Path()
+    native_temporary_prefix = ""
+
+    def run_native_command(self, target):
+        raw_stdout = io.BytesIO()
+        stdout = io.TextIOWrapper(raw_stdout, encoding="utf-8")
+        stderr = io.StringIO()
+        try:
+            with mock.patch.object(cli_module.sys, "stdout", stdout), \
+                    mock.patch.object(cli_module.sys, "stderr", stderr):
+                try:
+                    main([self.native_command, "--dataset", str(self.native_dataset), "--out", str(target)])
+                except SystemExit as error:
+                    code = error.code
+                else:
+                    code = 0
+        finally:
+            stdout.flush()
+        return code, raw_stdout.getvalue(), stderr.getvalue()
+
+    def test_cli_post_link_revalidation_failure_removes_only_published_inode(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "revalidation-failure.json"
+            real_pass = cli_module._native_verification_pass
+            calls = {"n": 0}
+
+            def corrupting_pass(*args, **kwargs):
+                result = real_pass(*args, **kwargs)
+                calls["n"] += 1
+                if calls["n"] == 1:
+                    target.write_bytes(b"SYNTHETIC TEST-ONLY post-link corruption")
+                return result
+
+            with mock.patch.object(cli_module, "_native_verification_pass", side_effect=corrupting_pass):
+                code, stdout, stderr = self.run_native_command(target)
+            self.assertEqual(2, code)
+            self.assertEqual(b"", stdout)
+            self.assertNotIn("Traceback", stderr)
+            self.assertFalse(target.exists())
+            self.assertFalse(any(item.name.startswith(self.native_temporary_prefix) for item in root.iterdir()))
+
+    def test_cli_post_link_fsync_failure_removes_only_published_inode(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "fsync-failure.json"
+            real_fsync = cli_module.os.fsync
+
+            def failing_parent_fsync(fd):
+                if stat.S_ISDIR(cli_module.os.fstat(fd).st_mode):
+                    raise OSError("SYNTHETIC TEST-ONLY parent fsync failure")
+                return real_fsync(fd)
+
+            with mock.patch.object(cli_module.os, "fsync", side_effect=failing_parent_fsync):
+                code, stdout, stderr = self.run_native_command(target)
+            self.assertEqual(2, code)
+            self.assertEqual(b"", stdout)
+            self.assertNotIn("Traceback", stderr)
+            self.assertFalse(target.exists())
+            self.assertFalse(any(item.name.startswith(self.native_temporary_prefix) for item in root.iterdir()))
+
+    def test_cli_post_link_revalidation_failure_preserves_racing_replacement(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "racer-replacement.json"
+            winner = b"SYNTHETIC TEST-ONLY racer replacement after link"
+            real_pass = cli_module._native_verification_pass
+            calls = {"n": 0}
+
+            def racing_pass(*args, **kwargs):
+                result = real_pass(*args, **kwargs)
+                calls["n"] += 1
+                if calls["n"] == 1:
+                    target.unlink()
+                    target.write_bytes(winner)
+                return result
+
+            with mock.patch.object(cli_module, "_native_verification_pass", side_effect=racing_pass):
+                code, stdout, stderr = self.run_native_command(target)
+            self.assertEqual(2, code)
+            self.assertEqual(b"", stdout)
+            self.assertNotIn("Traceback", stderr)
+            self.assertEqual(winner, target.read_bytes())
+            self.assertFalse(any(item.name.startswith(self.native_temporary_prefix) for item in root.iterdir()))
+
+    def test_cli_pre_existing_destination_is_preserved(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "existing.json"
+            sentinel = b"SYNTHETIC TEST-ONLY existing output sentinel"
+            target.write_bytes(sentinel)
+            code, stdout, stderr = self.run_native_command(target)
+            self.assertEqual(2, code)
+            self.assertEqual(b"", stdout)
+            self.assertNotIn("Traceback", stderr)
+            self.assertIn("append-only", stderr)
+            self.assertEqual(sentinel, target.read_bytes())
+            self.assertFalse(any(item.name.startswith(self.native_temporary_prefix) for item in root.iterdir()))
+
+    def test_cli_link_race_preserves_racing_destination(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "raced.json"
+            winner = b"SYNTHETIC TEST-ONLY concurrent race winner"
+            real_write = cli_module._write_exclusive
+
+            def racing_write(path, data):
+                real_write(path, data)
+                target.write_bytes(winner)
+
+            with mock.patch.object(cli_module, "_write_exclusive", side_effect=racing_write):
+                code, stdout, stderr = self.run_native_command(target)
+            self.assertEqual(2, code)
+            self.assertEqual(b"", stdout)
+            self.assertNotIn("Traceback", stderr)
+            self.assertIn("append-only", stderr)
+            self.assertEqual(winner, target.read_bytes())
+            self.assertFalse(any(item.name.startswith(self.native_temporary_prefix) for item in root.iterdir()))
 
 
 class PagedForceChecks(unittest.TestCase):

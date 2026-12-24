@@ -319,6 +319,16 @@ basehub assess-regenerative-repair-evidence --dataset examples/regenerative_repa
 # Schema, selectors, resources, pins, and nonclaims: docs/COMBINATION_INTERACTION_EMPIRICAL.md
 basehub assess-combination-interaction-evidence --dataset examples/combination_interaction_empirical_demo.json
 
+# Declared genomic-instability/oncogenic empirical accounting (CLI-only, offline, standard library).
+# Six ordered noncompensating domains D1-D6 cover exposure/persistence/baseline, chromosomal/structural instability,
+# somatic sequence mutation/off-target editing, clonal selection/expansion, pathology-confirmed neoplasia/tissue incidence,
+# and post-cessation latency/late surveillance.
+# The demo is SYNTHETIC TEST-ONLY, empty/failing; complete measured-looking fixtures are invented tests only.
+# Maximum claim is eligible_for_scoped_human_review only: research completeness, never mutation-rate/effect,
+# causal/oncogenic-safety, efficacy/safety/readiness, or treatment recommendation.
+# Schema, selectors, resources, pins, and nonclaims: docs/GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL.md
+basehub assess-genomic-instability-oncogenic-evidence --dataset examples/genomic_instability_oncogenic_empirical_demo.json
+
 # Regional normalized skin-pigmentation state arithmetic (CLI-only, offline).
 # Separate old/new pool indices, exact relaxation/AUC, UV input and withdrawal, and independent signaling interventions.
 # Static direct-cell/bulk edit fractions have no genotype-signaling edge; ranges retain regional mosaicism without a mean.
