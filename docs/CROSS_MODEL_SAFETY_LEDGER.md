@@ -59,7 +59,15 @@ not inside `examples/cross_model_safety_ledger/`) add the five-domain
 combination-interaction adapter with 61 exact selectors (7 source-level),
 whole-occurrence conjunction before deduplicated union, exact source-digest
 namespacing, once-per-source private native validation, and exact projection/
-resource caps; all earlier requests and artifacts remain byte-exact. All IDs,
+resource caps; all earlier requests and artifacts remain byte-exact. A further
+separate `genomic_instability_oncogenic_empirical.json` and synthetic request
+`examples/genomic_instability_oncogenic_empirical_ledger_demo.json` (under
+`examples/`, not inside `examples/cross_model_safety_ledger/`) add the six-domain
+genomic-instability/oncogenic adapter with 99 exact selectors (16 source-level),
+whole-occurrence conjunction including locus/region selectors, exact source-
+digest namespacing, once-per-source private native validation, source and
+aggregate preflight with symbolic sizing, and exact output projection; all
+earlier requests and artifacts remain byte-exact. All IDs,
 descriptions, and provenance say `SYNTHETIC`; none is an observational or
 biological record. Tests that use **declared measured-looking** fixtures mark
 them `TEST-ONLY`, synthetic, and unverified. A `measured` string in any fixture
@@ -139,6 +147,15 @@ basehub compose-safety-evidence-ledger \
 basehub compose-safety-evidence-ledger \
   --request examples/combination_interaction_empirical_ledger_demo.json \
   --out artifacts/combination-interaction-safety-ledger.json
+
+# Separate six-domain genomic-instability/oncogenic empirical composition; earlier pins are untouched.
+basehub compose-safety-evidence-ledger \
+  --request examples/genomic_instability_oncogenic_empirical_ledger_demo.json
+
+# Also write the genomic-instability/oncogenic composition to a new append-only output.
+basehub compose-safety-evidence-ledger \
+  --request examples/genomic_instability_oncogenic_empirical_ledger_demo.json \
+  --out artifacts/genomic-instability-safety-ledger.json
 ```
 
 The command prints the same JSON to stdout with or without `--out`. It performs
@@ -2347,3 +2364,173 @@ recorded in the external checkpoint manifests. The `origin/main` baseline remain
 accounting only, with no real measured dataset, wet-lab work, owner independent
 source review, biological validation, clinical result, or treatment
 recommendation.
+
+## Wave 28 — genomic-instability/oncogenic empirical adapter
+
+The separate Wave 28 adapter composes
+`examples/cross_model_safety_ledger/genomic_instability_oncogenic_empirical.json`
+from the visibly synthetic Wave 28 demo. The native guide is
+[`GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL.md`](GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL.md).
+It exposes six ordered noncompensating domains D1–D6 and never invokes the
+public native assessor, a simulator, or a calibrator; it privately revalidates
+each source through the native `_validate_emitted_report` exactly once per
+source (preflight, accounting, and materialization reuse that single validation;
+the test suite asserts the call count for one and two sources). Its native
+adapter never emits a mutation rate, effect estimate, risk score, causal
+attribution, oncogenic-safety conclusion, clinical claim, or treatment
+recommendation, and all biological/clinical/readiness flags remain false.
+
+```sh
+basehub compose-safety-evidence-ledger \
+  --request examples/genomic_instability_oncogenic_empirical_ledger_demo.json [--out <PATH>]
+```
+
+### Source bytes, selectors, and whole-occurrence conjunction
+
+The adapter requires the exact byte-pinned source and validates its expected
+byte count and SHA-256 through the common bounded reader before any native
+revalidation. It uses **99 exact selectors (16 source-level)**: source/model/
+design/species/taxonomic/population/unit/tissue/exposure/version/product-mode/
+modality/target-locus/component identities, and occurrence-level arm/role/
+control/allocation/stratum/cohort/site/assignment/unit/organ/domain/requirement/
+assay/endpoint/measurement/matrix/method/target/scope/resolution/taxonomy/QC/
+native-unit/technical-artifact/provenance/observation/status/detection/phase/
+time/cessation/persistence/activity/structural-event/lesion/mutation/origin/
+basis/nomination/confirmation/locus/off-target-locus/region/clone/lineage/
+selection/pathology/incidence/temporality/prevalence/late-event/risk/linkage/
+terminal/mirror/risk-set selectors, including `locus_ids` and `region_ids`.
+Every requested selector must co-occur within one native observation occurrence
+or one D6 terminal/post-discontinuation context mirror before deduplicated
+union. Registries, other occurrences, units, arms, strata, tissues, assays,
+times, clones, lesions, pathology records, terminals, mirrors, and sources are
+never stitched into coverage; a missing conjunction member blocks with a
+`genomic_instability_oncogenic_joint_occurrence_gap`. Source-level selectors use
+report identity only where the native schema explicitly exposes that identity.
+
+Derived identifiers are namespaced by the exact source digest, including
+synthetic lineage IDs, late risk-set IDs, terminal and post-discontinuation
+mirror IDs, and D6 mirror occurrence IDs. Two byte-identical sources still
+validate separately; two sources with different bytes cannot collide on derived
+IDs.
+
+### State visibility, mirrors, and backfill
+
+Coverage and identifier records expose both native state and coverage state:
+`native_empirical_status`, `coverage_eligible`, `coverage_status`,
+`native_blocking_codes`/`native_blocking_reasons`, `native_status_reason`, and
+sorted `coverage_ineligibility_codes`. Measured positive, negative,
+observed-zero, below-LOD, below-LOQ, and assessed declarations remain distinct
+from missing, unknown, not-assessed, unevaluable, conflicting, synthetic,
+derived, model-only, proxy-only, QC-only, inferred, insufficient, and
+context-only states. Positive measured outcomes are eligible measured evidence,
+not safety or risk conclusions. Every occurrence carries its full native
+occurrence context and scope snapshot.
+
+D6 terminal and post-discontinuation mirrors are `occurrence_origin:
+"native_genomic_d6_mirror"` with `status: "measured_context_only_genomic_mirror"`
+and `coverage_eligible: false`; they are occurrence-local context only and
+never substitute for eligible D5/D6 measured coverage. Context-only mirror
+records do not poison an otherwise eligible occurrence.
+
+Registry declarations without an eligible native observation are retained as
+`native_registry_backfill` statuses with `status: "not_assessed"` and explicit
+codes (for example `genomic_assay_qc_only_not_measurement`,
+`genomic_assay_no_measurement_observation`, `genomic_qc_only_not_measurement`,
+`genomic_unit_id_not_observed`, and per-identifier `*_not_observed` codes).
+QC-only assays/records, unobserved units, and declared but unmeasured loci,
+organs, regions, clones, and pathology identifiers therefore remain visible as
+inventory gaps, not measured coverage, zero, or absence. A request whose
+selected IDs are all such backfills reports `coverage_status: "not_assessed"`
+rather than measured complete.
+
+### Source and aggregate preflight, symbolic sizing, and output projection
+
+Before native validation the adapter bounds raw source bytes, JSON nodes,
+nesting, string bytes, registry item counts (600,000), and raw structural work
+(8,000,000). It then charges native budget categories before occurrence/status
+materialization: candidate scopes, occurrences, required comparisons, clone and
+lesion work, unit/assignment counts, arms/strata, requirements/schedules,
+assay/QC, observations, and mirrors (for example 1,000,000 occurrences,
+4,000,000 comparisons, 2,000,000 clone/lesion/requirements/assay-QC limits,
+1,000,000 units/assignments and mirrors, 600,000 raw registry items). Early
+status records and status work are charged before status materialization, with
+1,000,000 status records and 8,000,000 status-work limits.
+
+The adapter computes an exact non-underestimating serialized lower bound for the
+complete projected source result, including full coverage records, nested
+native contexts, conflicts, mirrors, and self-accounting, using the same
+strict canonical sizing rules as encoding (sorted keys, UTF-8/Unicode escaping,
+exact Decimal lexemes). It converges the symbolic bound with a 512,000-byte
+margin and rejects a bound above the 32,000,000-byte composed-output cap before
+occurrence/status materialization. Source preflight sums each category, status
+record/work, and serialized lower bound across sources against distinct complete
+aggregate caps (64,000,000 source bytes, 1,000,000 status records, 8,000,000
+status work, 32,000,000 serialized lower bound; nesting as max), with exact-sum
+acceptance and minus-one rejection tests. Output projection counts for selector
+occurrences, status records, and identifier records are checked against the
+preflight plan.
+
+Resolved coverage records are charged during materialization against the same
+distinct output and selector/work caps; output encoding enforces the composed
+32,000,000-byte bound and exact projection counts. Constructor-free cap checks
+fail before materializing status/context/report structures.
+
+### No-clobber, replay, pins, and legacy isolation
+
+Composition accepts only byte-exact sources, sorts deterministic output, and
+supports recursive input reordering and hash-seed replay. `--out` uses the
+common append-only exclusive writer: a same-directory temporary file, fsync,
+exclusive hard link without replacement, and cleanup of an unpublished inode on
+failure; existing files, dangling symlinks, and race winners are never
+overwritten, and malformed/refused inputs exit 2 without partial stdout.
+`stdout` bytes equal `--out` bytes, and mixed legacy plus Wave 28 requests replay
+byte-exactly. Requests without genomic-instability sources produce no genomic
+adapter vocabulary (no legacy vocabulary leakage), and all pre-Wave 28 pins
+remain byte-exact.
+
+Current inventory is **29 artifact/request pins** (25 pre-Wave27 + 2 Wave27 + 2
+Wave28) and **12 composed pins** (10 pre-Wave27 + 1 Wave27 + 1 Wave28). All 27
+pre-Wave28 artifact/request pins and 11 pre-Wave28 composed pins remain
+byte-exact. Exact Wave 28 pins:
+
+| Artifact or deterministic output | Bytes | SHA-256 |
+| --- | ---: | --- |
+| Input `examples/genomic_instability_oncogenic_empirical_demo.json` | 11,250 | `a3b20feebec186a22406e2e2e391611b75386230243a5bce25859455ccaecac0` |
+| Native artifact `examples/cross_model_safety_ledger/genomic_instability_oncogenic_empirical.json` | 43,279 | `b680d4366f73bb87e761e518639be8a211049ad67419efeb310c595e6708c5d1` |
+| Ledger request `examples/genomic_instability_oncogenic_empirical_ledger_demo.json` | 2,722 | `c2eaabc53ab660038f46d0d1f3737fec38a3a805034b988a07cdcc012f3e04b0` |
+| Deterministic composed request stdout; no composed file is committed | 320,328 | `fff037e93c23718d8bbf8dcd6afb75012fe849b1f4f2e774619257a1e0778224` |
+
+The current in-tree demo/request are visibly SYNTHETIC TEST-ONLY, empty, and
+failing; complete measured-looking fixtures are invented TEST-ONLY tests, not
+committed biological examples or results. Three delegated Exa passes reviewed
+477 returned search results with direct primary-source follow-up; the primary
+sources in the native guide motivate gates only and are not software or
+biological validation.
+
+Final verification is **GO** (evidence:
+`/tmp/kilo/wave28-final-verification/verification-result.json` and logs; no
+blockers). Full `unittest discover` ran **1526 tests OK**; `scripts/verify_hub.py`
+ran **1526 tests OK** with **13 modalities**, **20 receipts**, **2 vectors**, and
+**web bundle OK**. Ruff is clean and **42 focused schema/CLI/web-parity/bundle
+tests** passed. Wheel and sdist were built and inspected for the new native
+module and metadata. Isolated wheel import/CLI/native/composed smoke passed on
+Python **3.12.3** and **3.15.2** with exact native/composed pins; the sdist was
+installed and tested on **3.12.3**, and the wheel rebuilt from the sdist has
+byte-identical member contents. Full tests, `verify_hub.py`, and builds ran in a
+byte-identical `/tmp` copy with **481/481 files matched** and no EIO. `git diff
+--check` is clean, exactly **16 intended paths** changed, and secrets checks
+found no credentials (flagged descriptive constants/tokens were reviewed as
+false positives). Focused suites remain native **59/59**, Wave 28 ledger
+**19/19**, existing cross-model ledger **153/153**, Wave 27 ledger **21/21**,
+regenerative native **83/83**, and combination native **41/41**. Independent
+native scientific/security and ledger semantic/resource/documentation audits
+are **GO after remediation** with no outstanding blockers; the remediation
+summary covers all accepted audit and verification findings, including the final
+documentation corrections. The exact **29 artifact/request + 12 composed**
+inventory and hashes are preserved, and no composed output file is committed.
+**Checkpoint configuration for publication:**
+`checkpoint/wave28-genomic-instability-oncogenic-empirical-2026-12-24` on
+existing branch `wave/genomic-instability-oncogenic-empirical-2026-12-23`.
+Publication refs are recorded in the external checkpoint manifests, and the
+`origin/main` baseline remains
+`4e74ef6ac5e09f4a900bd1d0cf8004ae190bebf8`.

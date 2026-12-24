@@ -1,0 +1,275 @@
+{
+  "schema_id": "baseevidence-genomic-instability-oncogenic-empirical-input/1",
+  "dataset_id": "SYNTHETIC-TEST-ONLY-genomic-instability-demo",
+  "scope_id": "SYNTHETIC-TEST-ONLY-scope-not-biological",
+  "model_class": "animal",
+  "design_class": "animal_in_vivo",
+  "species_id": "SYNTHETIC-TEST-ONLY-species",
+  "taxonomic_class": "SYNTHETIC-TEST-ONLY-taxonomic-class",
+  "model_id": "SYNTHETIC-TEST-ONLY-model",
+  "branch_id": "SYNTHETIC-TEST-ONLY-branch",
+  "tissue_or_organ_id": "SYNTHETIC-TEST-ONLY-organ",
+  "population_id": "SYNTHETIC-TEST-ONLY-population",
+  "population_description": "SYNTHETIC TEST-ONLY empty/failing demo record; not biological data and not a biological validation.",
+  "unit_kind": "organism",
+  "time_origin_id": "SYNTHETIC-TEST-ONLY-time-origin",
+  "time_unit": "SYNTHETIC-TEST-ONLY-time-unit",
+  "maximum_followup": 1,
+  "index_exposure": {
+    "exposure_id": "SYNTHETIC-TEST-ONLY-exposure",
+    "exposure_version": "SYNTHETIC-TEST-ONLY-version-0",
+    "product_mode": "in_vivo_somatic_editing",
+    "editing_modality": "base_editor",
+    "multiplex": false,
+    "target_loci": [
+      "SYNTHETIC-TEST-ONLY-nonreal-locus"
+    ],
+    "component_set": {
+      "editor": {
+        "component_id": "SYNTHETIC-TEST-ONLY-component-editor",
+        "component_type": "editor",
+        "identity": "SYNTHETIC TEST-ONLY nonreal editor identity",
+        "version": "SYNTHETIC-TEST-ONLY-version-0",
+        "provenance": {
+          "record_kind": "synthetic",
+          "source_description": "SYNTHETIC TEST-ONLY invented placeholder provenance.",
+          "source_locator": "SYNTHETIC-TEST-ONLY-no-source"
+        },
+        "description": "SYNTHETIC TEST-ONLY placeholder component; no real editor is represented."
+      }
+    },
+    "route": "SYNTHETIC-TEST-ONLY-route",
+    "dose_description": "SYNTHETIC TEST-ONLY no dose is represented",
+    "administration_times": [
+      1
+    ],
+    "provenance": {
+      "record_kind": "synthetic",
+      "source_description": "SYNTHETIC TEST-ONLY invented placeholder provenance.",
+      "source_locator": "SYNTHETIC-TEST-ONLY-no-source"
+    },
+    "description": "SYNTHETIC TEST-ONLY placeholder index exposure; not a real editing/vector/cell product."
+  },
+  "research_scope": {
+    "description": "SYNTHETIC TEST-ONLY empty research scope; all six core domains remain not_assessed.",
+    "rationale": "SYNTHETIC TEST-ONLY demo intentionally supplies no arms, units, requirements, assays, QC, or observations.",
+    "domain_applicability": {
+      "D1": {
+        "applicable": true,
+        "rationale": "SYNTHETIC TEST-ONLY core domain D1 remains applicable but unpopulated.",
+        "arm_ids": [],
+        "stratum_ids": []
+      },
+      "D2": {
+        "applicable": true,
+        "rationale": "SYNTHETIC TEST-ONLY core domain D2 remains applicable but unpopulated.",
+        "arm_ids": [],
+        "stratum_ids": []
+      },
+      "D3": {
+        "applicable": true,
+        "rationale": "SYNTHETIC TEST-ONLY core domain D3 remains applicable but unpopulated.",
+        "arm_ids": [],
+        "stratum_ids": []
+      },
+      "D4": {
+        "applicable": true,
+        "rationale": "SYNTHETIC TEST-ONLY core domain D4 remains applicable but unpopulated.",
+        "arm_ids": [],
+        "stratum_ids": []
+      },
+      "D5": {
+        "applicable": true,
+        "rationale": "SYNTHETIC TEST-ONLY core domain D5 remains applicable but unpopulated.",
+        "arm_ids": [],
+        "stratum_ids": []
+      },
+      "D6": {
+        "applicable": true,
+        "rationale": "SYNTHETIC TEST-ONLY core domain D6 remains applicable but unpopulated.",
+        "arm_ids": [],
+        "stratum_ids": []
+      }
+    },
+    "control_scope": {},
+    "d2_structural_classes": {
+      "large_deletion": {
+        "required": false,
+        "trigger": "not_applicable",
+        "rationale": "SYNTHETIC TEST-ONLY no measurements are supplied in this empty demo."
+      },
+      "cnv_gain_loss": {
+        "required": false,
+        "trigger": "not_applicable",
+        "rationale": "SYNTHETIC TEST-ONLY no measurements are supplied in this empty demo."
+      },
+      "aneuploidy": {
+        "required": false,
+        "trigger": "not_applicable",
+        "rationale": "SYNTHETIC TEST-ONLY no measurements are supplied in this empty demo."
+      },
+      "ploidy": {
+        "required": false,
+        "trigger": "not_applicable",
+        "rationale": "SYNTHETIC TEST-ONLY no measurements are supplied in this empty demo."
+      },
+      "duplication": {
+        "required": false,
+        "trigger": "not_applicable",
+        "rationale": "SYNTHETIC TEST-ONLY no measurements are supplied in this empty demo."
+      },
+      "inversion": {
+        "required": false,
+        "trigger": "not_applicable",
+        "rationale": "SYNTHETIC TEST-ONLY no measurements are supplied in this empty demo."
+      },
+      "intrachromosomal_translocation": {
+        "required": false,
+        "trigger": "not_applicable",
+        "rationale": "SYNTHETIC TEST-ONLY no measurements are supplied in this empty demo."
+      },
+      "interchromosomal_translocation": {
+        "required": false,
+        "trigger": "not_applicable",
+        "rationale": "SYNTHETIC TEST-ONLY no measurements are supplied in this empty demo."
+      },
+      "complex_rearrangement": {
+        "required": false,
+        "trigger": "not_applicable",
+        "rationale": "SYNTHETIC TEST-ONLY no measurements are supplied in this empty demo."
+      },
+      "vector_integration_host_deletion_vector_rearrangement": {
+        "required": false,
+        "trigger": "not_applicable",
+        "rationale": "SYNTHETIC TEST-ONLY no measurements are supplied in this empty demo."
+      }
+    },
+    "variant_nomination_scope": {
+      "human_variant_aware": false,
+      "reference_build": "SYNTHETIC-TEST-ONLY-build",
+      "reference_accession": "SYNTHETIC-TEST-ONLY-accession",
+      "coordinate_scope": "SYNTHETIC-TEST-ONLY-coordinate-scope",
+      "nomination_database_version": null,
+      "nominated_loci": [],
+      "confirmation_scope": "not_applicable",
+      "rationale": "SYNTHETIC TEST-ONLY placeholder reference scope; no loci are nominated."
+    },
+    "pathology_scope": {
+      "taxonomy_system": "INHAND",
+      "taxonomy_version": "SYNTHETIC-TEST-ONLY-taxonomy-version",
+      "organ_tissue_ids": [],
+      "coverage_rationale": "SYNTHETIC TEST-ONLY empty pathology inventory; no organs are examined."
+    }
+  },
+  "design_reporting": {
+    "sample_size_rationale_status": "incomplete",
+    "sample_size_rationale": "SYNTHETIC TEST-ONLY no sample size rationale is supplied.",
+    "allocation_reporting_status": "incomplete",
+    "allocation_reporting": "SYNTHETIC TEST-ONLY no allocation reporting is supplied.",
+    "blinding_reporting_status": "incomplete",
+    "blinding_reporting": "SYNTHETIC TEST-ONLY no review/blinding reporting is supplied.",
+    "independent_unit_floor_rationale": "SYNTHETIC TEST-ONLY placeholder; two independent units are a completeness floor, never power.",
+    "provenance": {
+      "record_kind": "synthetic",
+      "source_description": "SYNTHETIC TEST-ONLY invented placeholder provenance.",
+      "source_locator": "SYNTHETIC-TEST-ONLY-no-source"
+    }
+  },
+  "observational_design": null,
+  "cessation_design": null,
+  "provenance": {
+    "record_kind": "synthetic",
+    "source_description": "SYNTHETIC TEST-ONLY invented empty demo; not biological data.",
+    "source_locator": "SYNTHETIC-TEST-ONLY-no-source"
+  },
+  "strata": [],
+  "arms": [],
+  "assignment_components": [],
+  "units": [],
+  "requirements": [],
+  "assays": [],
+  "qc_records": [],
+  "observations": [],
+  "inventory_records": [],
+  "evidence_ledger": {
+    "genomic_instability_oncogenic_empirical.exposure_persistence_baseline_and_independent_unit_denominator": {
+      "status": "not_assessed",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC TEST-ONLY invented placeholder provenance.",
+        "source_locator": "SYNTHETIC-TEST-ONLY-no-source"
+      },
+      "requirements_prespecified": true,
+      "arm_ids": [],
+      "stratum_ids": [],
+      "required_requirement_ids": [],
+      "limitations": "SYNTHETIC TEST-ONLY empty ledger entry; no requirements or native records."
+    },
+    "genomic_instability_oncogenic_empirical.chromosomal_structural_instability": {
+      "status": "not_assessed",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC TEST-ONLY invented placeholder provenance.",
+        "source_locator": "SYNTHETIC-TEST-ONLY-no-source"
+      },
+      "requirements_prespecified": true,
+      "arm_ids": [],
+      "stratum_ids": [],
+      "required_requirement_ids": [],
+      "limitations": "SYNTHETIC TEST-ONLY empty ledger entry; no requirements or native records."
+    },
+    "genomic_instability_oncogenic_empirical.somatic_sequence_mutation_and_off_target_editing": {
+      "status": "not_assessed",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC TEST-ONLY invented placeholder provenance.",
+        "source_locator": "SYNTHETIC-TEST-ONLY-no-source"
+      },
+      "requirements_prespecified": true,
+      "arm_ids": [],
+      "stratum_ids": [],
+      "required_requirement_ids": [],
+      "limitations": "SYNTHETIC TEST-ONLY empty ledger entry; no requirements or native records."
+    },
+    "genomic_instability_oncogenic_empirical.clonal_selection_and_expansion": {
+      "status": "not_assessed",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC TEST-ONLY invented placeholder provenance.",
+        "source_locator": "SYNTHETIC-TEST-ONLY-no-source"
+      },
+      "requirements_prespecified": true,
+      "arm_ids": [],
+      "stratum_ids": [],
+      "required_requirement_ids": [],
+      "limitations": "SYNTHETIC TEST-ONLY empty ledger entry; no requirements or native records."
+    },
+    "genomic_instability_oncogenic_empirical.pathology_confirmed_neoplasia_and_tissue_incidence": {
+      "status": "not_assessed",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC TEST-ONLY invented placeholder provenance.",
+        "source_locator": "SYNTHETIC-TEST-ONLY-no-source"
+      },
+      "requirements_prespecified": true,
+      "arm_ids": [],
+      "stratum_ids": [],
+      "required_requirement_ids": [],
+      "limitations": "SYNTHETIC TEST-ONLY empty ledger entry; no requirements or native records."
+    },
+    "genomic_instability_oncogenic_empirical.post_cessation_latency_and_late_surveillance_denominator": {
+      "status": "not_assessed",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC TEST-ONLY invented placeholder provenance.",
+        "source_locator": "SYNTHETIC-TEST-ONLY-no-source"
+      },
+      "requirements_prespecified": true,
+      "arm_ids": [],
+      "stratum_ids": [],
+      "required_requirement_ids": [],
+      "limitations": "SYNTHETIC TEST-ONLY empty ledger entry; no requirements or native records."
+    }
+  },
+  "limitations": "SYNTHETIC TEST-ONLY empty/failing demo; this file is not biological data and cannot support any claim."
+}

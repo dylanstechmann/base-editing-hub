@@ -1,0 +1,65 @@
+{
+  "claims": [
+    {
+      "claim_id": "SYNTHETIC-TEST-ONLY-genomic-instability-oncogenic-research-completeness-not-validation-safety-or-readiness",
+      "claim_kind": "research_evidence_completeness",
+      "requirements": [
+        {
+          "domain": "genomic_instability_oncogenic_empirical.exposure_persistence_baseline_and_independent_unit_denominator"
+        },
+        {
+          "domain": "genomic_instability_oncogenic_empirical.chromosomal_structural_instability"
+        },
+        {
+          "domain": "genomic_instability_oncogenic_empirical.somatic_sequence_mutation_and_off_target_editing"
+        },
+        {
+          "domain": "genomic_instability_oncogenic_empirical.clonal_selection_and_expansion"
+        },
+        {
+          "domain": "genomic_instability_oncogenic_empirical.pathology_confirmed_neoplasia_and_tissue_incidence"
+        },
+        {
+          "domain": "genomic_instability_oncogenic_empirical.post_cessation_latency_and_late_surveillance_denominator"
+        }
+      ],
+      "scope_id": "SYNTHETIC-TEST-ONLY-scope-not-biological"
+    },
+    {
+      "claim_id": "SYNTHETIC-TEST-ONLY-genomic-instability-oncogenic-biological-clinical-claim-permanently-blocked",
+      "claim_kind": "biological_or_clinical",
+      "requirements": [
+        {
+          "domain": "genomic_instability_oncogenic_empirical.exposure_persistence_baseline_and_independent_unit_denominator"
+        },
+        {
+          "domain": "genomic_instability_oncogenic_empirical.chromosomal_structural_instability"
+        },
+        {
+          "domain": "genomic_instability_oncogenic_empirical.somatic_sequence_mutation_and_off_target_editing"
+        },
+        {
+          "domain": "genomic_instability_oncogenic_empirical.clonal_selection_and_expansion"
+        },
+        {
+          "domain": "genomic_instability_oncogenic_empirical.pathology_confirmed_neoplasia_and_tissue_incidence"
+        },
+        {
+          "domain": "genomic_instability_oncogenic_empirical.post_cessation_latency_and_late_surveillance_denominator"
+        }
+      ],
+      "scope_id": "SYNTHETIC-TEST-ONLY-scope-not-biological"
+    }
+  ],
+  "ledger_id": "SYNTHETIC-TEST-ONLY-genomic-instability-oncogenic-empirical-safety-ledger-nonbiological-unverified",
+  "reports": [
+    {
+      "bytes": 43279,
+      "path": "cross_model_safety_ledger/genomic_instability_oncogenic_empirical.json",
+      "scope_id": "SYNTHETIC-TEST-ONLY-scope-not-biological",
+      "sha256": "b680d4366f73bb87e761e518639be8a211049ad67419efeb310c595e6708c5d1",
+      "source_id": "SYNTHETIC-TEST-ONLY-genomic-instability-oncogenic-empirical-nonbiological-unverified"
+    }
+  ],
+  "schema_id": "baseevidence-cross-model-safety-ledger-input/1"
+}

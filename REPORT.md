@@ -1275,3 +1275,159 @@ recorded in the external checkpoint manifests. The `origin/main` baseline remain
 research accounting only: no real measured dataset, wet-lab work, owner
 independent source review, biological validation, or clinical/translational
 result.
+
+## 2026-12-24 Wave 28 release — genomic-instability/oncogenic empirical accounting (agent-run; final verification GO, checkpoint configured)
+
+### Scope, version, and non-claims
+
+Version **`0.10.0`** adds the offline native
+`basehub assess-genomic-instability-oncogenic-evidence --dataset JSON [--out PATH]`
+assessor and its separate exact-byte safety-ledger integration on branch
+`wave/genomic-instability-oncogenic-empirical-2026-12-23`. The native guide is
+[`docs/GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL.md`](docs/GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL.md),
+and the adapter contract is in
+[`docs/CROSS_MODEL_SAFETY_LEDGER.md`](docs/CROSS_MODEL_SAFETY_LEDGER.md). This
+documentation slice edits only the native guide, ledger guide, `README.md`,
+`NEXT.md`, `REPORT.md`,
+`applications/regenerative-medicine-and-aging.md`, `pyproject.toml`, and
+`src/baseevidence/__init__.py`; production code, tests, examples, data, web
+bundle, and sibling repositories are untouched by the slice; publication refs
+are recorded in the external checkpoint manifests.
+
+`assess-genomic-instability-oncogenic-evidence` accepts
+`baseevidence-genomic-instability-oncogenic-empirical-input/1`, emits
+`baseevidence-genomic-instability-oncogenic-empirical/1`, records analysis kind
+`offline_deterministic_genomic_instability_somatic_mutation_oncogenic_independent_unit_evidence_accounting`,
+and uses scope key `genomic_instability_oncogenic_empirical`. The six ordered
+noncompensating domains are D1 exposure/persistence/baseline and independent-unit
+denominator; D2 chromosomal/structural instability; D3 somatic sequence mutation
+and off-target editing; D4 clonal selection/expansion; D5 pathology-confirmed
+neoplasia and tissue incidence; and D6 post-cessation latency and late
+surveillance.
+
+One versioned index exposure is tracked, including multiplex and ex-vivo
+modified-cell recipient boundaries. Human observational, human interventional,
+and animal branches stay separate. Baseline/incident, lesion class/origin, assay
+callability/scope/LOD/reference/genome-build, VAF versus CCF, clone identity,
+versioned pathology taxonomy/review, organ/organism incidence, multi-organ mixed
+outcomes, persistence/cessation, and late risk-set denominators fail closed.
+Independent units/clusters and denominator conservation are enforced; two
+independent units/components are a completeness floor, not power. Missing,
+unknown, bounded, synthetic, derived, model, proxy, QC-only, and inferred states
+remain distinct and visible. All six core domains are required and an all-N/A,
+empty, or inventory-only input cannot pass. No universal 15-year, nine-organ,
+sham, necropsy, masked-review, hazard-model, or WGS requirement is imposed.
+
+The maximum positive claim is exactly `eligible_for_scoped_human_review`
+(research evidence completeness eligible for scoped human review only); a
+blocked report records `maximum_positive_claim: "none"`. No mutation rate,
+effect estimate, risk score, causal attribution, oncogenic-safety conclusion,
+biological/clinical efficacy, safety, readiness, or treatment claim is made; all
+such flags remain false. Positive measured mutation, clone, or neoplasia
+findings are complete measured evidence, not risk or safety conclusions. The
+committed demo and ledger request are visibly **SYNTHETIC TEST-ONLY**, empty,
+failing controls; complete animal, observational-human, and interventional-human
+fixtures exist only as invented TEST-ONLY tests, not datasets or biological
+results. Provenance is inventoried, not authenticated.
+
+Three delegated Exa research passes reviewed **477 returned search results** with
+direct primary-source follow-up. The native guide contains a selective
+primary-source table whose citations motivate gates only and do not establish a
+universal assay/follow-up design, software validation, or biological validation.
+
+### Ledger and focused verification record
+
+The Wave 28 adapter uses 99 exact selectors (16 source-level), whole-occurrence
+conjunction including locus/region selectors, exact source-digest namespacing,
+one private native validation per source with no public assessor invocation, no
+cross-unit/arm/stratum/tissue/assay/time/clone/lesion/pathology/terminal/source
+stitching, missing/QC-only/context-only backfill, state visibility, source and
+aggregate preflight with symbolic sizing, exact output projection, no-clobber
+publication, replay, and legacy vocabulary isolation. The native assessor uses a
+strict bounded parser, exact Decimal arithmetic, resource caps,
+private revalidation, and atomic no-clobber CLI publication.
+
+Final verification is **GO** (evidence:
+`/tmp/kilo/wave28-final-verification/verification-result.json` and logs;
+`overall_status: "GO"`, `blockers: []`). Full `unittest discover` ran **1526
+tests OK**; `scripts/verify_hub.py` ran **1526 tests OK** with **13 modalities**,
+**20 receipts**, **2 vectors**, and **web bundle OK**. Ruff is clean and **42
+focused schema/CLI/web-parity/bundle tests** passed. Wheel and sdist were built
+and inspected for the new native module and metadata. Isolated wheel import/CLI/
+native/composed smoke passed on Python **3.12.3** and **3.15.2** with exact
+native/composed pins; the sdist was installed and tested on **3.12.3**, and the
+wheel rebuilt from the sdist has byte-identical member contents. Full tests,
+`verify_hub.py`, and builds ran in a byte-identical `/tmp` copy with **481/481
+files matched** and no EIO. `git diff --check` is clean, exactly **16 intended
+paths** changed, and secrets checks found no credentials (flagged descriptive
+constants/tokens were reviewed as false positives). Focused suites remain native
+**59/59**, Wave 28 ledger **19/19**, existing cross-model ledger **153/153**,
+Wave 27 ledger **21/21**, regenerative native **83/83**, and combination native
+**41/41**. Independent native scientific/security and ledger
+semantic/resource/documentation audits are **GO after remediation** with no
+outstanding blockers; the remediation summary covers all accepted audit and
+verification findings, including the final documentation corrections (29/12
+inventory, D2/D3 boundary, detection/missing-organ/arm-cluster/D6-linkage/
+assay-context rules, and FDA titles).
+
+Legacy preservation: all **27 pre-Wave28 artifact/request pins** and **11
+pre-Wave28 composed pins** remain byte-exact. Current inventory is **29
+artifact/request pins** (25 pre-Wave27 + 2 Wave27 + 2 Wave28) and **12 composed
+pins** (10 pre-Wave27 + 1 Wave27 + 1 Wave28). Exact Wave 28 pins:
+
+- native demo input `examples/genomic_instability_oncogenic_empirical_demo.json`:
+  **11,250 bytes**, SHA-256
+  `a3b20feebec186a22406e2e2e391611b75386230243a5bce25859455ccaecac0`;
+- native artifact `examples/cross_model_safety_ledger/genomic_instability_oncogenic_empirical.json`:
+  **43,279 bytes**, SHA-256
+  `b680d4366f73bb87e761e518639be8a211049ad67419efeb310c595e6708c5d1`;
+- ledger request `examples/genomic_instability_oncogenic_empirical_ledger_demo.json`:
+  **2,722 bytes**, SHA-256
+  `c2eaabc53ab660038f46d0d1f3737fec38a3a805034b988a07cdcc012f3e04b0`;
+- deterministic composed request stdout, no composed file committed: **320,328
+  bytes**, SHA-256
+  `fff037e93c23718d8bbf8dcd6afb75012fe849b1f4f2e774619257a1e0778224`.
+
+Focused commands are:
+
+```sh
+PYTHONPATH=src python3 -B -m unittest tests.test_genomic_instability_oncogenic_empirical -v
+PYTHONPATH=src python3 -B -m unittest tests.test_wave28_genomic_instability_oncogenic_ledger -v
+PYTHONPATH=src python3 -B -m unittest tests.test_cross_model_safety_ledger -v
+PYTHONPATH=src python3 -B -m unittest tests.test_wave27_combination_interaction_ledger -v
+PYTHONPATH=src python3 -B -m unittest tests.test_regenerative_repair_empirical -v
+PYTHONPATH=src python3 -B -m unittest tests.test_combination_interaction_empirical -v
+uvx ruff check --no-cache src tests scripts
+```
+
+Scoped checks after documentation/version edits are recorded in the handoff:
+`git diff --check` clean, changed-documentation local links resolve with **0
+missing**, and version surfaces (`pyproject.toml`, `baseevidence.__version__`,
+`baseevidence --version`) agree on `0.10.0`.
+
+### Final verification — GO; checkpoint configuration
+
+The final verification evidence under `/tmp/kilo/wave28-final-verification/`
+records **1526 full tests OK**, **1526 `verify_hub.py` tests OK** (13
+modalities, 20 receipts, 2 vectors, web bundle OK), Ruff clean, **42 focused
+schema/CLI/web-parity/bundle tests**, wheel/sdist build and metadata inspection,
+isolated wheel smoke on Python **3.12.3** and **3.15.2** with exact pins, sdist
+install/test on **3.12.3**, wheel rebuilt from sdist with byte-identical member
+contents, **481/481** byte-identical `/tmp` copy files with no EIO, and **16
+intended paths** with clean diff/secrets checks. Version remains `0.10.0`; the
+exact **29 artifact/request + 12 composed** inventory and hashes are preserved,
+and no composed output file is committed. Independent native scientific/security
+and ledger semantic/resource/documentation audits are **GO after remediation**.
+
+**Checkpoint configuration for publication:**
+`checkpoint/wave28-genomic-instability-oncogenic-empirical-2026-12-24` on
+existing branch `wave/genomic-instability-oncogenic-empirical-2026-12-23`.
+Publication refs are recorded in the external checkpoint manifests, and the
+`origin/main` baseline remains
+`4e74ef6ac5e09f4a900bd1d0cf8004ae190bebf8`. Full native/ledger contract details
+are in
+[`docs/GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL.md`](docs/GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL.md)
+and [`docs/CROSS_MODEL_SAFETY_LEDGER.md`](docs/CROSS_MODEL_SAFETY_LEDGER.md).
+This Wave 28 work adds agent-run research accounting only: no real measured
+dataset, wet-lab work, owner independent source review, biological validation, or
+clinical result.

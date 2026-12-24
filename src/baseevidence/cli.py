@@ -66,6 +66,11 @@ from baseevidence.epigenetic_dynamics import (
     simulate_epigenetic_dynamics_input,
 )
 from baseevidence.fetch import write_receipt
+from baseevidence.genomic_instability_oncogenic_empirical import (
+    assess_genomic_instability_oncogenic_empirical_input,
+    encode_genomic_instability_oncogenic_empirical,
+    load_genomic_instability_oncogenic_empirical_input,
+)
 from baseevidence.immune_pathology_empirical import (
     assess_immune_pathology_empirical_input,
     encode_immune_pathology_empirical,
@@ -274,6 +279,14 @@ def _native_verification_pass(parent_fd: int, created_fd: int, name: str, identi
     if after_metadata != metadata or not _native_identity_matches(parent_fd, name, identity):
         raise _NativeOutputContentMismatch("native output content or metadata changed during verification")
     return after_metadata
+
+
+def _cleanup_published_native_output(parent_fd: int, name: str, identity: tuple[int, int]) -> None:
+    try:
+        if _native_identity_matches(parent_fd, name, identity):
+            os.unlink(name, dir_fd=parent_fd)
+    except FileNotFoundError:
+        pass
 
 
 def _revalidate_native_output(target: Path, encoded: bytes) -> tuple[int, int, tuple[int, int]]:
@@ -504,6 +517,13 @@ def main(argv=None):
     )
     combination_interaction.add_argument("--dataset", required=True, help="baseevidence-combination-interaction-empirical-input/1 JSON path")
     combination_interaction.add_argument("--out", default=None, help="Optional exclusive append-only destination JSON file path")
+
+    genomic_instability_empirical = actions.add_parser(
+        "assess-genomic-instability-oncogenic-evidence",
+        help="CLI-only declared independent-unit genomic-instability/oncogenic empirical accounting; no mutation burden, neoplasia, safety, efficacy, risk, or readiness claim",
+    )
+    genomic_instability_empirical.add_argument("--dataset", required=True, help="baseevidence-genomic-instability-oncogenic-empirical-input/1 JSON path")
+    genomic_instability_empirical.add_argument("--out", default=None, help="Optional exclusive append-only destination JSON file path")
 
     plant_regeneration_empirical = actions.add_parser(
         "assess-plant-regeneration-generational-evidence",
@@ -1490,6 +1510,72 @@ def main(argv=None):
                     os.close(parent_fd)
                     parent_fd = None
                     parent_fd, created_fd, identity = _revalidate_native_output(target, encoded)
+                sys.stdout.buffer.write(encoded)
+                sys.stdout.buffer.flush()
+            finally:
+                if temporary_target is not None:
+                    try:
+                        if parent_fd is not None:
+                            os.unlink(os.fspath(temporary_relative), dir_fd=parent_fd)
+                        else:
+                            temporary_target.unlink(missing_ok=True)
+                    except FileNotFoundError:
+                        pass
+                if temporary_directory is not None:
+                    try:
+                        if parent_fd is not None:
+                            os.rmdir(temporary_directory.name, dir_fd=parent_fd)
+                        else:
+                            temporary_directory.rmdir()
+                    except FileNotFoundError:
+                        pass
+                if created_fd is not None:
+                    os.close(created_fd)
+                if parent_fd is not None:
+                    os.close(parent_fd)
+            return 0
+        if args.command == "assess-genomic-instability-oncogenic-evidence":
+            document = load_genomic_instability_oncogenic_empirical_input(args.dataset)
+            report = assess_genomic_instability_oncogenic_empirical_input(document)
+            encoded = encode_genomic_instability_oncogenic_empirical(report)
+            target = None
+            parent_fd = created_fd = identity = None
+            temporary_directory = temporary_target = None
+            destination_identity = None
+            try:
+                if args.out is not None:
+                    target = Path(args.out)
+                    if target.exists() or target.is_symlink():
+                        raise ValueError(f"Output path already exists; genomic-instability oncogenic empirical reports are append-only: {target}")
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    temporary_directory = Path(tempfile.mkdtemp(prefix=".wave28-native-", dir=target.parent))
+                    temporary_target = temporary_directory / "report.json"
+                    temporary_relative = Path(temporary_directory.name) / temporary_target.name
+                    try:
+                        _write_exclusive(temporary_target, encoded)
+                    except FileExistsError as error:
+                        raise ValueError(f"Output path already exists; genomic-instability oncogenic empirical reports are append-only: {target}") from error
+                    except ValueError as error:
+                        if "exists already" in str(error) or "append-only" in str(error):
+                            raise ValueError(f"Output path already exists; genomic-instability oncogenic empirical reports are append-only: {target}") from error
+                        raise
+                    parent_fd = os.open(target.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+                    temporary_fd = os.open(os.fspath(temporary_relative), os.O_RDONLY, dir_fd=parent_fd)
+                    try:
+                        os.fsync(temporary_fd)
+                        temporary_stat = os.fstat(temporary_fd)
+                        destination_identity = (temporary_stat.st_dev, temporary_stat.st_ino)
+                    finally:
+                        os.close(temporary_fd)
+                    os.link(os.fspath(temporary_relative), target.name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
+                    try:
+                        os.fsync(parent_fd)
+                        revalidated_parent_fd, created_fd, identity = _revalidate_native_output(target, encoded)
+                    except BaseException:
+                        if destination_identity is not None and parent_fd is not None:
+                            _cleanup_published_native_output(parent_fd, target.name, destination_identity)
+                        raise
+                    os.close(revalidated_parent_fd)
                 sys.stdout.buffer.write(encoded)
                 sys.stdout.buffer.flush()
             finally:
