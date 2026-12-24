@@ -667,22 +667,15 @@ GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_DOMAINS = {
     "pathology_confirmed_neoplasia_and_tissue_incidence": EMPIRICAL_GENOMIC_D5,
     "post_cessation_latency_and_late_surveillance_denominator": EMPIRICAL_GENOMIC_D6,
 }
-GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_DOMAIN_LEDGER_KEYS = {
-    domain: ledger_key for ledger_key, domain in GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_DOMAINS.items()
-}
 if (
     tuple(GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_DOMAINS.values())
     != tuple(GENOMIC_INSTABILITY_ONCOGENIC_NATIVE_DOMAINS)
     or set(GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_DOMAINS.values())
     != set(GENOMIC_INSTABILITY_ONCOGENIC_NATIVE_DOMAINS)
     or len(GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_DOMAINS) != 6
-    or GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_DOMAIN_LEDGER_KEYS != {
-        domain: ledger_key
-        for ledger_key, domain in GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_DOMAINS.items()
-    }
     or any(not ledger_key for ledger_key in GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_DOMAINS)
 ):
-    raise RuntimeError("genomic-instability oncogenic native domain map and inverse are inconsistent")
+    raise RuntimeError("genomic-instability oncogenic native domain map is inconsistent")
 GENOMIC_SELECTOR_KINDS = (
     "model_class_ids", "design_class_ids", "species_ids", "taxonomic_class_ids", "model_ids",
     "branch_ids", "population_ids", "unit_kind_ids", "tissue_or_organ_ids",
@@ -710,8 +703,8 @@ GENOMIC_SELECTOR_KINDS = (
     "organism_incidence_status_ids", "disease_temporality_ids", "baseline_prevalence_status_ids",
     "baseline_origin_status_ids", "persistence_evidence_basis_ids", "ascertainment_source_ids",
     "genome_build_ids", "reference_accession_ids",
-    "late_event_type_ids", "late_unit_risk_status_ids", "index_linkage_status_ids",
-    "terminal_disposition_ids", "terminal_disposition_mirror_ids",
+    "late_event_type_ids", "late_unit_risk_status_ids", "late_unit_risk_bucket_status_ids",
+    "index_linkage_status_ids", "terminal_disposition_ids", "terminal_disposition_mirror_ids",
     "post_discontinuation_mirror_ids", "late_risk_set_ids",
 )
 GENOMIC_SOURCE_LEVEL_SELECTOR_KINDS = (
@@ -1060,13 +1053,94 @@ def _finite_float(value: str) -> float:
     return number
 
 
-def _parse_json(raw: bytes, name: str) -> Any:
+_COMBINATION_SCHEMA_CONFIG = {
+    "raw_label": "combination-interaction",
+    "aggregate_label": "combination-interaction",
+    "json_nodes": "MAX_COMBINATION_JSON_NODES",
+    "json_nesting": "MAX_COMBINATION_JSON_NESTING",
+    "json_string_bytes": "MAX_COMBINATION_JSON_STRING_BYTES",
+    "raw_registry_items": "MAX_COMBINATION_RAW_REGISTRY_ITEMS",
+    "raw_structure_work": "MAX_COMBINATION_RAW_STRUCTURE_WORK",
+    "status_records": "MAX_COMBINATION_ADAPTER_STATUS_RECORDS",
+    "status_work": "MAX_COMBINATION_ADAPTER_STATUS_WORK",
+    "serialized_bound": "MAX_COMBINATION_ADAPTER_SERIALIZED_BYTES",
+    "aggregate_resource_limits": {
+        "source_bytes": "MAX_COMBINATION_SOURCE_BYTES",
+        "json_nodes": "MAX_COMBINATION_JSON_NODES",
+        "json_string_bytes": "MAX_COMBINATION_JSON_STRING_BYTES",
+        "candidate_scopes": "MAX_COMBINATION_CANDIDATE_SCOPES",
+        "occurrences": "MAX_COMBINATION_OCCURRENCES",
+        "comparisons": "MAX_COMBINATION_COMPARISONS",
+        "unit_components": "MAX_COMBINATION_UNIT_COMPONENTS",
+        "arms_strata": "MAX_COMBINATION_ARMS_STRATA",
+        "requirements_schedules": "MAX_COMBINATION_REQUIREMENTS_SCHEDULES",
+        "assay_qc": "MAX_COMBINATION_ASSAY_QC",
+        "observations_adverse": "MAX_COMBINATION_OBSERVATIONS_ADVERSE",
+        "mirrors": "MAX_COMBINATION_MIRRORS",
+    },
+    "raw_registry_keys": (
+        "strata", "arms", "assignment_components", "units", "requirements", "assays",
+        "qc_records", "observations", "adverse_records",
+    ),
+    "raw_occurrence_keys": ("observations", "adverse_records"),
+    "raw_validate_arm_ids": False,
+}
+_GENOMIC_SCHEMA_CONFIG = {
+    "raw_label": "genomic-instability",
+    "aggregate_label": "genomic-instability/oncogenic",
+    "json_nodes": "MAX_GENOMIC_JSON_NODES",
+    "json_nesting": "MAX_GENOMIC_JSON_NESTING",
+    "json_string_bytes": "MAX_GENOMIC_JSON_STRING_BYTES",
+    "raw_registry_items": "MAX_GENOMIC_RAW_REGISTRY_ITEMS",
+    "raw_structure_work": "MAX_GENOMIC_RAW_STRUCTURE_WORK",
+    "status_records": "MAX_GENOMIC_ADAPTER_STATUS_RECORDS",
+    "status_work": "MAX_GENOMIC_ADAPTER_STATUS_WORK",
+    "serialized_bound": "MAX_GENOMIC_ADAPTER_SERIALIZED_BYTES",
+    "aggregate_resource_limits": {
+        "source_bytes": "MAX_GENOMIC_SOURCE_BYTES",
+        "json_nodes": "MAX_GENOMIC_JSON_NODES",
+        "json_string_bytes": "MAX_GENOMIC_JSON_STRING_BYTES",
+        "raw_registry_items": "MAX_GENOMIC_RAW_REGISTRY_ITEMS",
+        "raw_structure_work": "MAX_GENOMIC_RAW_STRUCTURE_WORK",
+        "candidate_scopes": "MAX_GENOMIC_CANDIDATE_SCOPES",
+        "occurrences": "MAX_GENOMIC_OCCURRENCES",
+        "comparisons": "MAX_GENOMIC_COMPARISONS",
+        "clone_work": "MAX_GENOMIC_CLONE_WORK",
+        "lesion_work": "MAX_GENOMIC_LESION_WORK",
+        "units_assignments": "MAX_GENOMIC_UNITS_ASSIGNMENTS",
+        "arms_strata": "MAX_GENOMIC_ARMS_STRATA",
+        "requirements_schedules": "MAX_GENOMIC_REQUIREMENTS_SCHEDULES",
+        "assay_qc": "MAX_GENOMIC_ASSAY_QC",
+        "observations": "MAX_GENOMIC_OBSERVATIONS",
+        "mirrors": "MAX_GENOMIC_MIRRORS",
+    },
+    "raw_registry_keys": (
+        "strata", "arms", "assignment_components", "units", "requirements", "assays",
+        "qc_records", "observations", "inventory_records",
+    ),
+    "raw_occurrence_keys": ("observations", "inventory_records"),
+    "raw_validate_arm_ids": True,
+}
+
+
+def _limit_value(name: str) -> int:
+    return globals()[name]
+
+
+def _loads_strict_json(
+    raw: bytes,
+    name: str,
+    *,
+    parse_float,
+    parse_int=None,
+) -> Any:
     try:
-        document = json.loads(
+        return json.loads(
             raw.decode("utf-8"),
             object_pairs_hook=_unique_object,
             parse_constant=_reject_constant,
-            parse_float=_finite_float,
+            parse_float=parse_float,
+            parse_int=parse_int,
         )
     except UnicodeDecodeError as error:
         raise ValueError(f"{name} must be UTF-8 JSON") from error
@@ -1074,6 +1148,9 @@ def _parse_json(raw: bytes, name: str) -> Any:
         raise ValueError(f"{name} must be valid strict JSON: {error.msg}") from error
     except RecursionError as error:
         raise ValueError(f"{name} JSON nesting is too deep") from error
+
+
+def _check_json_nesting(document: Any, name: str) -> None:
     pending = [(document, 1)]
     while pending:
         value, depth = pending.pop()
@@ -1083,11 +1160,16 @@ def _parse_json(raw: bytes, name: str) -> Any:
             pending.extend((child, depth + 1) for child in value.values())
         elif isinstance(value, list):
             pending.extend((child, depth + 1) for child in value)
+
+
+def _parse_json(raw: bytes, name: str) -> Any:
+    document = _loads_strict_json(raw, name, parse_float=_finite_float)
+    _check_json_nesting(document, name)
     return document
 
 
 def _combination_raw_json_stats(raw: bytes) -> tuple[int, int, int, str | None]:
-    """Lexically identify schema and bound combination JSON before either full tree parse."""
+    """Lexically identify schema and bound combination/genomic JSON before either full tree parse."""
     try:
         text = raw.decode("utf-8")
     except UnicodeDecodeError as error:
@@ -1100,6 +1182,38 @@ def _combination_raw_json_stats(raw: bytes) -> tuple[int, int, int, str | None]:
     string_bytes = 0
     schema_id: str | None = None
 
+    def current_config() -> dict[str, Any] | None:
+        if schema_id == GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_SCHEMA:
+            return _GENOMIC_SCHEMA_CONFIG
+        if schema_id == COMBINATION_INTERACTION_EMPIRICAL_SCHEMA:
+            return _COMBINATION_SCHEMA_CONFIG
+        return None
+
+    def current_label() -> str:
+        config = current_config()
+        return "combination-interaction" if config is None else config["raw_label"]
+
+    def enforce_limits() -> None:
+        config = current_config()
+        if config is not None:
+            label = config["raw_label"]
+            nodes_limit = _limit_value(config["json_nodes"])
+            if nodes > nodes_limit:
+                raise ValueError(f"{label} raw JSON nodes exceed {nodes_limit}")
+            nesting_limit = _limit_value(config["json_nesting"])
+            if maximum_depth > nesting_limit:
+                raise ValueError(f"{label} raw JSON nesting exceeds {nesting_limit}")
+            string_limit = _limit_value(config["json_string_bytes"])
+            if string_bytes > string_limit:
+                raise ValueError(f"{label} raw JSON string bytes exceed {string_limit}")
+            return
+        if schema_id is not None or index >= len(text):
+            nesting_limit = MAX_COMBINATION_JSON_NESTING
+            if maximum_depth > nesting_limit:
+                raise ValueError(
+                    f"combination-interaction raw JSON nesting exceeds {nesting_limit}"
+                )
+
     def whitespace() -> None:
         nonlocal index
         while index < len(text) and text[index] in " \t\r\n":
@@ -1110,27 +1224,79 @@ def _combination_raw_json_stats(raw: bytes) -> tuple[int, int, int, str | None]:
         whitespace()
         value, index = scanstring(text, index + 1)
         string_bytes += len(value.encode("utf-8"))
-        if schema_id == COMBINATION_INTERACTION_EMPIRICAL_SCHEMA and string_bytes > MAX_COMBINATION_JSON_STRING_BYTES:
-            raise ValueError(f"combination-interaction raw JSON string bytes exceed {MAX_COMBINATION_JSON_STRING_BYTES}")
-        if schema_id == GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_SCHEMA and string_bytes > MAX_GENOMIC_JSON_STRING_BYTES:
-            raise ValueError(f"genomic-instability raw JSON string bytes exceed {MAX_GENOMIC_JSON_STRING_BYTES}")
+        if schema_id is not None:
+            enforce_limits()
         return value
+
+    def skip_deep_value(start_depth: int) -> None:
+        nonlocal index, maximum_depth
+        container_depth = 0
+        local_maximum = start_depth
+        if index >= len(text):
+            return
+        token = text[index]
+        if token == '"':
+            _value, index = scanstring(text, index + 1)
+            return
+        if token not in "[{":
+            match = number_pattern.match(text, index)
+            if match is not None:
+                index = match.end()
+                return
+            for literal in ("true", "false", "null"):
+                if text.startswith(literal, index):
+                    index += len(literal)
+                    return
+            index += 1
+            return
+        while index < len(text):
+            token = text[index]
+            if token == '"':
+                _value, index = scanstring(text, index + 1)
+                continue
+            if token in "[{":
+                container_depth += 1
+                local_maximum = max(local_maximum, start_depth + container_depth)
+                index += 1
+                continue
+            if token in "]}":
+                container_depth -= 1
+                index += 1
+                if container_depth == 0:
+                    maximum_depth = max(maximum_depth, local_maximum)
+                    return
+                continue
+            if token in " \t\r\n":
+                index += 1
+                continue
+            match = number_pattern.match(text, index)
+            if match is not None:
+                index = match.end()
+                continue
+            matched = False
+            for literal in ("true", "false", "null"):
+                if text.startswith(literal, index):
+                    index += len(literal)
+                    matched = True
+                    break
+            if not matched:
+                index += 1
 
     def value(depth: int) -> str | None:
         nonlocal index, nodes, maximum_depth, schema_id
         whitespace()
         nodes += 1
-        if schema_id == COMBINATION_INTERACTION_EMPIRICAL_SCHEMA and nodes > MAX_COMBINATION_JSON_NODES:
-            raise ValueError(f"combination-interaction raw JSON nodes exceed {MAX_COMBINATION_JSON_NODES}")
-        if schema_id == GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_SCHEMA and nodes > MAX_GENOMIC_JSON_NODES:
-            raise ValueError(f"genomic-instability raw JSON nodes exceed {MAX_GENOMIC_JSON_NODES}")
         maximum_depth = max(maximum_depth, depth)
-        if depth > MAX_COMBINATION_JSON_NESTING:
-            raise ValueError(f"combination-interaction raw JSON nesting exceeds {MAX_COMBINATION_JSON_NESTING}")
-        if schema_id == GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_SCHEMA and depth > MAX_GENOMIC_JSON_NESTING:
-            raise ValueError(f"genomic-instability raw JSON nesting exceeds {MAX_GENOMIC_JSON_NESTING}")
+        if schema_id is None and depth > max(
+            MAX_COMBINATION_JSON_NESTING, MAX_GENOMIC_JSON_NESTING,
+        ):
+            skip_deep_value(depth)
+            return
+        if schema_id is not None:
+            enforce_limits()
+        label = current_label()
         if index >= len(text):
-            raise ValueError("combination-interaction report must be valid strict JSON")
+            raise ValueError(f"{label} report must be valid strict JSON")
         token = text[index]
         if token == '"':
             return string_value()
@@ -1143,15 +1309,16 @@ def _combination_raw_json_stats(raw: bytes) -> tuple[int, int, int, str | None]:
             while True:
                 whitespace()
                 if index >= len(text) or text[index] != '"':
-                    raise ValueError("combination-interaction object keys must be strings")
+                    raise ValueError(f"{label} object keys must be strings")
                 key = string_value()
                 whitespace()
                 if index >= len(text) or text[index] != ":":
-                    raise ValueError("combination-interaction object entry requires a colon")
+                    raise ValueError(f"{label} object entry requires a colon")
                 index += 1
                 child_value = value(depth + 1)
                 if depth == 1 and key == "schema_id" and isinstance(child_value, str):
                     schema_id = child_value
+                    enforce_limits()
                 whitespace()
                 if index < len(text) and text[index] == ",":
                     index += 1
@@ -1159,7 +1326,7 @@ def _combination_raw_json_stats(raw: bytes) -> tuple[int, int, int, str | None]:
                 if index < len(text) and text[index] == "}":
                     index += 1
                     return
-                raise ValueError("combination-interaction object must end with a brace")
+                raise ValueError(f"{current_label()} object must end with a brace")
         if token == "[":
             index += 1
             whitespace()
@@ -1175,7 +1342,7 @@ def _combination_raw_json_stats(raw: bytes) -> tuple[int, int, int, str | None]:
                 if index < len(text) and text[index] == "]":
                     index += 1
                     return
-                raise ValueError("combination-interaction array must end with a bracket")
+                raise ValueError(f"{current_label()} array must end with a bracket")
         match = number_pattern.match(text, index)
         if match is not None:
             index = match.end()
@@ -1184,34 +1351,35 @@ def _combination_raw_json_stats(raw: bytes) -> tuple[int, int, int, str | None]:
             if text.startswith(literal, index):
                 index += len(literal)
                 return
-        raise ValueError("combination-interaction report contains an unsupported JSON token")
+        raise ValueError(f"{label} report contains an unsupported JSON token")
 
     try:
         value(1)
         whitespace()
         if index != len(text):
-            raise ValueError("combination-interaction report has trailing non-whitespace JSON content")
+            raise ValueError(
+                f"{current_label()} report has trailing non-whitespace JSON content"
+            )
     except (json.JSONDecodeError, UnicodeEncodeError) as error:
-        raise ValueError(f"combination-interaction report must be valid strict Unicode JSON: {error}") from error
-    if schema_id == COMBINATION_INTERACTION_EMPIRICAL_SCHEMA:
-        if nodes > MAX_COMBINATION_JSON_NODES:
-            raise ValueError(f"combination-interaction raw JSON nodes exceed {MAX_COMBINATION_JSON_NODES}")
-        if string_bytes > MAX_COMBINATION_JSON_STRING_BYTES:
-            raise ValueError(f"combination-interaction raw JSON string bytes exceed {MAX_COMBINATION_JSON_STRING_BYTES}")
-    if schema_id == GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_SCHEMA:
-        if nodes > MAX_GENOMIC_JSON_NODES:
-            raise ValueError(f"genomic-instability raw JSON nodes exceed {MAX_GENOMIC_JSON_NODES}")
-        if maximum_depth > MAX_GENOMIC_JSON_NESTING:
-            raise ValueError(f"genomic-instability raw JSON nesting exceeds {MAX_GENOMIC_JSON_NESTING}")
-        if string_bytes > MAX_GENOMIC_JSON_STRING_BYTES:
-            raise ValueError(f"genomic-instability raw JSON string bytes exceed {MAX_GENOMIC_JSON_STRING_BYTES}")
+        raise ValueError(
+            f"{current_label()} report must be valid strict Unicode JSON: {error}"
+        ) from error
+    except RecursionError as error:
+        label = current_label()
+        raise ValueError(f"{label} raw JSON nesting is too deep") from error
+    if schema_id is None:
+        nesting_limit = MAX_COMBINATION_JSON_NESTING
+        if maximum_depth > nesting_limit:
+            raise ValueError(
+                f"combination-interaction raw JSON nesting exceeds {nesting_limit}"
+            )
+    enforce_limits()
     return nodes, maximum_depth, string_bytes, schema_id
 
 
 def _parse_report_json(raw: bytes, name: str) -> Any:
-    """Lexically identify schema and bound combination JSON before any full tree parse."""
+    """Lexically identify schema and parse exact schemas directly without a generic tree."""
     _nodes, _depth, _string_bytes, schema_id = _combination_raw_json_stats(raw)
-    inspected = _parse_json(raw, name)
     exact_parsers = {
         ORGANISMAL_EXPOSURE_EMPIRICAL_SCHEMA: (_finite_exposure_decimal, _finite_exposure_int),
         IMMUNE_PATHOLOGY_EMPIRICAL_SCHEMA: (_finite_immune_decimal, _finite_immune_int),
@@ -1223,31 +1391,12 @@ def _parse_report_json(raw: bytes, name: str) -> Any:
         GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_SCHEMA: (_finite_genomic_decimal, _finite_genomic_int),
     }
     if not isinstance(schema_id, str) or schema_id not in exact_parsers:
-        return inspected
+        return _parse_json(raw, name)
     decimal_parser, integer_parser = exact_parsers[schema_id]
-    try:
-        document = json.loads(
-            raw.decode("utf-8"),
-            object_pairs_hook=_unique_object,
-            parse_constant=_reject_constant,
-            parse_float=decimal_parser,
-            parse_int=integer_parser,
-        )
-    except UnicodeDecodeError as error:
-        raise ValueError(f"{name} must be UTF-8 JSON") from error
-    except json.JSONDecodeError as error:
-        raise ValueError(f"{name} must be valid strict JSON: {error.msg}") from error
-    except RecursionError as error:
-        raise ValueError(f"{name} JSON nesting is too deep") from error
-    pending = [(document, 1)]
-    while pending:
-        value, depth = pending.pop()
-        if depth > MAX_JSON_NESTING:
-            raise ValueError(f"{name} JSON nesting exceeds {MAX_JSON_NESTING}")
-        if isinstance(value, dict):
-            pending.extend((child, depth + 1) for child in value.values())
-        elif isinstance(value, list):
-            pending.extend((child, depth + 1) for child in value)
+    document = _loads_strict_json(
+        raw, name, parse_float=decimal_parser, parse_int=integer_parser,
+    )
+    _check_json_nesting(document, name)
     return document
 
 
@@ -7181,6 +7330,157 @@ def _combination_source_fields(
     }
 
 
+def _schema_source_parts(
+    source_id: str,
+    schema_id: str,
+    analysis_kind_field: str,
+    analysis_kind: str,
+    pin: Mapping[str, Any],
+    scope_id: str,
+    fields: Mapping[str, Any],
+) -> tuple[dict[str, Any], Mapping[str, Any]]:
+    base = _base_source(
+        source_id, schema_id, analysis_kind_field, analysis_kind, pin, scope_id,
+    )
+    return base, fields
+
+
+def _schema_source_result(
+    base: Mapping[str, Any], fields: Mapping[str, Any],
+) -> dict[str, Any]:
+    result = dict(base)
+    result.update(fields)
+    return result
+
+
+def _schema_symbolic_object_size(
+    entries: Sequence[tuple[str, Any]], level: int, canonical_number,
+) -> int:
+    """Exact pretty canonical object size without constructing the nested result."""
+    if not entries:
+        return 2
+    total = 2
+    for index, (key, value) in enumerate(sorted(entries, key=lambda item: item[0])):
+        if index:
+            total += 2
+        total += 2 * (level + 1)
+        total += _strict_json_serialized_size(key, 0, canonical_number)
+        total += 2
+        total += _strict_json_serialized_size(value, level + 1, canonical_number)
+    return total + 1 + 2 * level + 1
+
+
+def _schema_json_stats(value: Any, config: Mapping[str, Any]) -> tuple[int, int, int]:
+    label = config["raw_label"]
+    node_limit = _limit_value(config["json_nodes"])
+    nesting_limit = _limit_value(config["json_nesting"])
+    string_limit = _limit_value(config["json_string_bytes"])
+    nodes = 0
+    max_depth = 0
+    string_bytes = 0
+    pending = [(value, 1)]
+    while pending:
+        current, depth = pending.pop()
+        nodes += 1
+        if nodes > node_limit:
+            raise ValueError(f"{label} raw JSON nodes exceed {node_limit}")
+        max_depth = max(max_depth, depth)
+        if depth > nesting_limit:
+            raise ValueError(f"{label} raw JSON nesting exceeds {nesting_limit}")
+        if isinstance(current, str):
+            string_bytes += len(current.encode("utf-8"))
+            if string_bytes > string_limit:
+                raise ValueError(f"{label} raw JSON string bytes exceed {string_limit}")
+        elif isinstance(current, Mapping):
+            for key, child in current.items():
+                if isinstance(key, str):
+                    string_bytes += len(key.encode("utf-8"))
+                    if string_bytes > string_limit:
+                        raise ValueError(f"{label} raw JSON string bytes exceed {string_limit}")
+                pending.append((child, depth + 1))
+        elif isinstance(current, Sequence) and not isinstance(current, (str, bytes, bytearray)):
+            pending.extend((child, depth + 1) for child in current)
+    return nodes, max_depth, string_bytes
+
+
+def _raw_structural_work(document: Mapping[str, Any], config: Mapping[str, Any]) -> tuple[int, int]:
+    label = config["raw_label"]
+    registry_items = sum(
+        _sequence_length(document, key) for key in config["raw_registry_keys"]
+    )
+    registry_limit = _limit_value(config["raw_registry_items"])
+    if registry_items > registry_limit:
+        raise ValueError(
+            f"{label} raw registry items exceed {registry_limit} before native validation"
+        )
+    arms = document.get("arms", ())
+    arm_units: dict[Any, int] = {}
+    if isinstance(arms, Sequence) and not isinstance(arms, (str, bytes, bytearray)):
+        for arm in arms:
+            if not isinstance(arm, Mapping):
+                continue
+            arm_id = arm.get("arm_id")
+            if config["raw_validate_arm_ids"] and arm_id is not None and not isinstance(arm_id, str):
+                raise ValueError(f"{label} raw arm_id must be a string")
+            arm_units[arm_id] = _sequence_length(arm, "analyzed_unit_ids")
+    schedule_work = 0
+    requirements = document.get("requirements", ())
+    if isinstance(requirements, Sequence) and not isinstance(requirements, (str, bytes, bytearray)):
+        for requirement in requirements:
+            if isinstance(requirement, Mapping):
+                requirement_arm_id = requirement.get("arm_id")
+                if (
+                    config["raw_validate_arm_ids"]
+                    and requirement_arm_id is not None
+                    and not isinstance(requirement_arm_id, str)
+                ):
+                    raise ValueError(f"{label} raw requirement arm_id must be a string")
+                schedule_work += _sequence_length(requirement, "schedule") * max(
+                    1, arm_units.get(requirement_arm_id, 0),
+                )
+    occurrence_work = sum(
+        _sequence_length(document, key) for key in config["raw_occurrence_keys"]
+    ) * (
+        1 + _sequence_length(document, "assays") + _sequence_length(document, "qc_records")
+    ) + schedule_work
+    structure_limit = _limit_value(config["raw_structure_work"])
+    if occurrence_work > structure_limit:
+        raise ValueError(
+            f"{label} raw structural/work bound exceeds {structure_limit} before native validation"
+        )
+    return registry_items, occurrence_work
+
+
+def _schema_context_id(
+    prefix: str, value: Any, source_sha256: str, canonical_json,
+) -> str:
+    preimage = {"source_sha256": source_sha256, "context": value}
+    return f"{prefix}:{hashlib.sha256(canonical_json(preimage)).hexdigest()}"
+
+
+def _combination_source_parts(
+    source_id: str,
+    report: Mapping[str, Any],
+    pin: Mapping[str, Any],
+    scope_id: str,
+    domains: Sequence[Mapping[str, Any]],
+    adapter_resource_usage: Mapping[str, Any],
+    native_inventory: Mapping[str, Any],
+    clone,
+) -> tuple[dict[str, Any], Mapping[str, Any]]:
+    return _schema_source_parts(
+        source_id,
+        COMBINATION_INTERACTION_EMPIRICAL_SCHEMA,
+        "analysis_kind",
+        COMBINATION_INTERACTION_EMPIRICAL_ANALYSIS_KIND,
+        pin,
+        scope_id,
+        _combination_source_fields(
+            source_id, report, domains, adapter_resource_usage, native_inventory, clone,
+        ),
+    )
+
+
 def _combination_source_sizing_result(
     source_id: str,
     report: Mapping[str, Any],
@@ -7191,35 +7491,16 @@ def _combination_source_sizing_result(
     native_inventory: Mapping[str, Any],
     clone,
 ) -> dict[str, Any]:
-    result = _base_source(
-        source_id,
-        COMBINATION_INTERACTION_EMPIRICAL_SCHEMA,
-        "analysis_kind",
-        COMBINATION_INTERACTION_EMPIRICAL_ANALYSIS_KIND,
-        pin,
-        scope_id,
+    base, fields = _combination_source_parts(
+        source_id, report, pin, scope_id, domains, adapter_resource_usage, native_inventory, clone,
     )
-    result.update(_combination_source_fields(
-        source_id, report, domains, adapter_resource_usage, native_inventory, clone,
-    ))
-    return result
+    return _schema_source_result(base, fields)
 
 
 def _combination_symbolic_object_size(
     entries: Sequence[tuple[str, Any]], level: int,
 ) -> int:
-    """Exact pretty canonical object size without constructing the nested result."""
-    if not entries:
-        return 2
-    total = 2
-    for index, (key, value) in enumerate(sorted(entries, key=lambda item: item[0])):
-        if index:
-            total += 2
-        total += 2 * (level + 1)
-        total += _strict_json_serialized_size(key, 0, _canonical_combination_number)
-        total += 2
-        total += _strict_json_serialized_size(value, level + 1, _canonical_combination_number)
-    return total + 1 + 2 * level + 1
+    return _schema_symbolic_object_size(entries, level, _canonical_combination_number)
 
 
 def _combination_source_symbolic_size(
@@ -7232,16 +7513,9 @@ def _combination_source_symbolic_size(
     native_inventory: Mapping[str, Any],
     level: int,
 ) -> int:
-    base = _base_source(
-        source_id,
-        COMBINATION_INTERACTION_EMPIRICAL_SCHEMA,
-        "analysis_kind",
-        COMBINATION_INTERACTION_EMPIRICAL_ANALYSIS_KIND,
-        pin,
-        scope_id,
-    )
-    fields = _combination_source_fields(
-        source_id, report, domains, adapter_resource_usage, native_inventory, lambda value: value,
+    base, fields = _combination_source_parts(
+        source_id, report, pin, scope_id, domains, adapter_resource_usage,
+        native_inventory, lambda value: value,
     )
     return _combination_symbolic_object_size([*base.items(), *fields.items()], level)
 
@@ -7263,74 +7537,15 @@ def _combination_source_result(
 
 
 def _combination_json_stats(value: Any) -> tuple[int, int, int]:
-    nodes = 0
-    max_depth = 0
-    string_bytes = 0
-    pending = [(value, 1)]
-    while pending:
-        current, depth = pending.pop()
-        nodes += 1
-        if nodes > MAX_COMBINATION_JSON_NODES:
-            raise ValueError(f"combination-interaction raw JSON nodes exceed {MAX_COMBINATION_JSON_NODES}")
-        max_depth = max(max_depth, depth)
-        if depth > MAX_COMBINATION_JSON_NESTING:
-            raise ValueError(f"combination-interaction raw JSON nesting exceeds {MAX_COMBINATION_JSON_NESTING}")
-        if isinstance(current, str):
-            string_bytes += len(current.encode("utf-8"))
-            if string_bytes > MAX_COMBINATION_JSON_STRING_BYTES:
-                raise ValueError(
-                    f"combination-interaction raw JSON string bytes exceed {MAX_COMBINATION_JSON_STRING_BYTES}"
-                )
-        elif isinstance(current, Mapping):
-            for key, child in current.items():
-                if isinstance(key, str):
-                    string_bytes += len(key.encode("utf-8"))
-                pending.append((child, depth + 1))
-        elif isinstance(current, Sequence) and not isinstance(current, (str, bytes, bytearray)):
-            pending.extend((child, depth + 1) for child in current)
-    return nodes, max_depth, string_bytes
+    return _schema_json_stats(value, _COMBINATION_SCHEMA_CONFIG)
 
 
 def _combination_raw_structural_work(document: Mapping[str, Any]) -> tuple[int, int]:
-    registry_items = sum(
-        _sequence_length(document, key)
-        for key in (
-            "strata", "arms", "assignment_components", "units", "requirements", "assays",
-            "qc_records", "observations", "adverse_records",
-        )
-    )
-    if registry_items > MAX_COMBINATION_RAW_REGISTRY_ITEMS:
-        raise ValueError(
-            f"combination-interaction raw registry items exceed {MAX_COMBINATION_RAW_REGISTRY_ITEMS} before native validation"
-        )
-    arm_units = {
-        arm.get("arm_id"): _sequence_length(arm, "analyzed_unit_ids")
-        for arm in document.get("arms", ())
-        if isinstance(arm, Mapping)
-    } if isinstance(document.get("arms"), Sequence) else {}
-    schedule_work = 0
-    requirements = document.get("requirements", ())
-    if isinstance(requirements, Sequence) and not isinstance(requirements, (str, bytes, bytearray)):
-        for requirement in requirements:
-            if isinstance(requirement, Mapping):
-                schedule_work += _sequence_length(requirement, "schedule") * max(
-                    1, arm_units.get(requirement.get("arm_id"), 0),
-                )
-    occurrence_work = (
-        _sequence_length(document, "observations") + _sequence_length(document, "adverse_records")
-    ) * (
-        1 + _sequence_length(document, "assays") + _sequence_length(document, "qc_records")
-    ) + schedule_work
-    if occurrence_work > MAX_COMBINATION_RAW_STRUCTURE_WORK:
-        raise ValueError(
-            f"combination-interaction raw structural/work bound exceeds {MAX_COMBINATION_RAW_STRUCTURE_WORK} before native validation"
-        )
-    return registry_items, occurrence_work
+    return _raw_structural_work(document, _COMBINATION_SCHEMA_CONFIG)
 
 
 def _combination_context_id(prefix: str, value: Any, source_sha256: str) -> str:
-    preimage = {"source_sha256": source_sha256, "context": value}
-    return f"{prefix}:{hashlib.sha256(_canonical_combination_json(preimage)).hexdigest()}"
+    return _schema_context_id(prefix, value, source_sha256, _canonical_combination_json)
 
 
 def _adapt_combination_interaction_empirical(
@@ -8144,14 +8359,21 @@ def _adapt_combination_interaction_empirical(
             })
         total_identifier_statuses = sum(item.get("native_identifier_status_count", 1) for item in id_statuses)
         snapshot = {
-            "summary": clone(summary),
-            "native_observations": clone(domain_observations),
-            "native_observation_assessments": clone([item for item in report["observation_assessments"] if item["domain"] == domain]),
-            "native_adverse_records": clone(domain_adverse),
-            "native_adverse_assessments": clone([item for item in report["adverse_assessments"] if item["domain"] == domain]),
-            "native_qc_assessments": clone([item for item in report["qc_assessments"] if requirements[item["requirement_id"]]["domain"] == domain]),
-            "native_requirements": clone(domain_requirements),
-            "native_evidence_ledger": clone(entry),
+            "summary": summary,
+            "native_observations": domain_observations,
+            "native_observation_assessments": [
+                item for item in report["observation_assessments"] if item["domain"] == domain
+            ],
+            "native_adverse_records": domain_adverse,
+            "native_adverse_assessments": [
+                item for item in report["adverse_assessments"] if item["domain"] == domain
+            ],
+            "native_qc_assessments": [
+                item for item in report["qc_assessments"]
+                if requirements[item["requirement_id"]]["domain"] == domain
+            ],
+            "native_requirements": domain_requirements,
+            "native_evidence_ledger": entry,
         }
         pointer_table = {kind: dict(sorted(backfill_pointers[kind].items())) for kind in COMBINATION_SELECTOR_KINDS}
         if _preflight_only:
@@ -8270,86 +8492,15 @@ def _adapt_combination_interaction_empirical(
 
 
 def _genomic_json_stats(value: Any) -> tuple[int, int, int]:
-    nodes = 0
-    max_depth = 0
-    string_bytes = 0
-    pending = [(value, 1)]
-    while pending:
-        current, depth = pending.pop()
-        nodes += 1
-        if nodes > MAX_GENOMIC_JSON_NODES:
-            raise ValueError(f"genomic-instability raw JSON nodes exceed {MAX_GENOMIC_JSON_NODES}")
-        max_depth = max(max_depth, depth)
-        if depth > MAX_GENOMIC_JSON_NESTING:
-            raise ValueError(f"genomic-instability raw JSON nesting exceeds {MAX_GENOMIC_JSON_NESTING}")
-        if isinstance(current, str):
-            string_bytes += len(current.encode("utf-8"))
-            if string_bytes > MAX_GENOMIC_JSON_STRING_BYTES:
-                raise ValueError(
-                    f"genomic-instability raw JSON string bytes exceed {MAX_GENOMIC_JSON_STRING_BYTES}"
-                )
-        elif isinstance(current, Mapping):
-            for key, child in current.items():
-                if isinstance(key, str):
-                    string_bytes += len(key.encode("utf-8"))
-                    if string_bytes > MAX_GENOMIC_JSON_STRING_BYTES:
-                        raise ValueError(
-                            f"genomic-instability raw JSON string bytes exceed {MAX_GENOMIC_JSON_STRING_BYTES}"
-                        )
-                pending.append((child, depth + 1))
-        elif isinstance(current, Sequence) and not isinstance(current, (str, bytes, bytearray)):
-            pending.extend((child, depth + 1) for child in current)
-    return nodes, max_depth, string_bytes
+    return _schema_json_stats(value, _GENOMIC_SCHEMA_CONFIG)
 
 
 def _genomic_raw_structural_work(document: Mapping[str, Any]) -> tuple[int, int]:
-    registry_items = sum(
-        _sequence_length(document, key)
-        for key in (
-            "strata", "arms", "assignment_components", "units", "requirements", "assays",
-            "qc_records", "observations", "inventory_records",
-        )
-    )
-    if registry_items > MAX_GENOMIC_RAW_REGISTRY_ITEMS:
-        raise ValueError(
-            f"genomic-instability raw registry items exceed {MAX_GENOMIC_RAW_REGISTRY_ITEMS} before native validation"
-        )
-    arms = document.get("arms", ())
-    arm_units: dict[str | None, int] = {}
-    if isinstance(arms, Sequence) and not isinstance(arms, (str, bytes, bytearray)):
-        for arm in arms:
-            if not isinstance(arm, Mapping):
-                continue
-            arm_id = arm.get("arm_id")
-            if arm_id is not None and not isinstance(arm_id, str):
-                raise ValueError("genomic-instability raw arm_id must be a string")
-            arm_units[arm_id] = _sequence_length(arm, "analyzed_unit_ids")
-    schedule_work = 0
-    requirements = document.get("requirements", ())
-    if isinstance(requirements, Sequence) and not isinstance(requirements, (str, bytes, bytearray)):
-        for requirement in requirements:
-            if isinstance(requirement, Mapping):
-                requirement_arm_id = requirement.get("arm_id")
-                if requirement_arm_id is not None and not isinstance(requirement_arm_id, str):
-                    raise ValueError("genomic-instability raw requirement arm_id must be a string")
-                schedule_work += _sequence_length(requirement, "schedule") * max(
-                    1, arm_units.get(requirement_arm_id, 0),
-                )
-    occurrence_work = (
-        _sequence_length(document, "observations") + _sequence_length(document, "inventory_records")
-    ) * (
-        1 + _sequence_length(document, "assays") + _sequence_length(document, "qc_records")
-    ) + schedule_work
-    if occurrence_work > MAX_GENOMIC_RAW_STRUCTURE_WORK:
-        raise ValueError(
-            f"genomic-instability raw structural/work bound exceeds {MAX_GENOMIC_RAW_STRUCTURE_WORK} before native validation"
-        )
-    return registry_items, occurrence_work
+    return _raw_structural_work(document, _GENOMIC_SCHEMA_CONFIG)
 
 
 def _genomic_context_id(prefix: str, value: Any, source_sha256: str) -> str:
-    preimage = {"source_sha256": source_sha256, "context": value}
-    return f"{prefix}:{hashlib.sha256(_canonical_genomic_json(preimage)).hexdigest()}"
+    return _schema_context_id(prefix, value, source_sha256, _canonical_genomic_json)
 
 
 def _genomic_source_fields(
@@ -8425,19 +8576,31 @@ def _genomic_source_fields(
     }
 
 
+def _genomic_source_parts(
+    source_id: str,
+    report: Mapping[str, Any],
+    pin: Mapping[str, Any],
+    scope_id: str,
+    domains: Sequence[Mapping[str, Any]],
+    adapter_resource_usage: Mapping[str, Any],
+    native_inventory: Mapping[str, Any],
+    clone,
+) -> tuple[dict[str, Any], Mapping[str, Any]]:
+    return _schema_source_parts(
+        source_id,
+        GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_SCHEMA,
+        "analysis_kind",
+        GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_ANALYSIS_KIND,
+        pin,
+        scope_id,
+        _genomic_source_fields(
+            source_id, report, domains, adapter_resource_usage, native_inventory, clone,
+        ),
+    )
+
+
 def _genomic_symbolic_object_size(entries: Sequence[tuple[str, Any]], level: int) -> int:
-    """Exact pretty canonical object size without constructing the nested result."""
-    if not entries:
-        return 2
-    total = 2
-    for index, (key, value) in enumerate(sorted(entries, key=lambda item: item[0])):
-        if index:
-            total += 2
-        total += 2 * (level + 1)
-        total += _strict_json_serialized_size(key, 0, _canonical_genomic_number)
-        total += 2
-        total += _strict_json_serialized_size(value, level + 1, _canonical_genomic_number)
-    return total + 1 + 2 * level + 1
+    return _schema_symbolic_object_size(entries, level, _canonical_genomic_number)
 
 
 def _genomic_source_symbolic_size(
@@ -8450,16 +8613,9 @@ def _genomic_source_symbolic_size(
     native_inventory: Mapping[str, Any],
     level: int,
 ) -> int:
-    base = _base_source(
-        source_id,
-        GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_SCHEMA,
-        "analysis_kind",
-        GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_ANALYSIS_KIND,
-        pin,
-        scope_id,
-    )
-    fields = _genomic_source_fields(
-        source_id, report, domains, adapter_resource_usage, native_inventory, lambda value: value,
+    base, fields = _genomic_source_parts(
+        source_id, report, pin, scope_id, domains, adapter_resource_usage,
+        native_inventory, lambda value: value,
     )
     return _genomic_symbolic_object_size([*base.items(), *fields.items()], level)
 
@@ -8474,18 +8630,10 @@ def _genomic_source_result(
     native_inventory: Mapping[str, Any],
     clone,
 ) -> dict[str, Any]:
-    result = _base_source(
-        source_id,
-        GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_SCHEMA,
-        "analysis_kind",
-        GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_ANALYSIS_KIND,
-        pin,
-        scope_id,
+    base, fields = _genomic_source_parts(
+        source_id, report, pin, scope_id, domains, adapter_resource_usage, native_inventory, clone,
     )
-    result.update(_genomic_source_fields(
-        source_id, report, domains, adapter_resource_usage, native_inventory, clone,
-    ))
-    return result
+    return _schema_source_result(base, fields)
 
 def _adapt_genomic_instability_oncogenic_empirical(
     source_id: str,
@@ -8609,6 +8757,22 @@ def _adapt_genomic_instability_oncogenic_empirical(
         for index, risk_set in enumerate(cessation["late_surveillance"]["late_risk_sets"]):
             risk_sets_by_arm[risk_set["arm_id"]] = (index, risk_set)
     index_exposure = report["index_exposure"]
+    late_risk_bucket_statuses = (
+        ("at_risk_through_final_unit_ids", "at_risk"),
+        ("death_before_late_unit_ids", "death_before_late"),
+        ("death_during_late_unit_ids", "death_during_late"),
+        ("lost_to_followup_unit_ids", "lost_to_followup"),
+        ("withdrawn_unit_ids", "withdrawn"),
+        ("competing_event_unit_ids", "competing_event"),
+        ("unknown_late_status_unit_ids", "unknown"),
+    )
+    risk_status_by_arm: dict[str, dict[str, str]] = {}
+    for arm_id, (_risk_index, risk_set) in risk_sets_by_arm.items():
+        statuses: dict[str, str] = {}
+        for bucket, status in late_risk_bucket_statuses:
+            for unit_id in risk_set.get(bucket, ()):
+                statuses.setdefault(unit_id, status)
+        risk_status_by_arm[arm_id] = statuses
 
     late_risk_set_id_cache: dict[str, str] = {}
 
@@ -8626,22 +8790,7 @@ def _adapt_genomic_instability_oncogenic_empirical(
         return cached
 
     def late_unit_risk_status(arm_id: str, unit_id: str) -> str | None:
-        entry = risk_sets_by_arm.get(arm_id)
-        if entry is None:
-            return None
-        risk_set = entry[1]
-        for bucket, status in (
-            ("at_risk_through_final_unit_ids", "at_risk"),
-            ("death_before_late_unit_ids", "death_before_late"),
-            ("death_during_late_unit_ids", "death_during_late"),
-            ("lost_to_followup_unit_ids", "lost_to_followup"),
-            ("withdrawn_unit_ids", "withdrawn"),
-            ("competing_event_unit_ids", "competing_event"),
-            ("unknown_late_status_unit_ids", "unknown"),
-        ):
-            if unit_id in risk_set.get(bucket, ()):
-                return status
-        return None
+        return risk_status_by_arm.get(arm_id, {}).get(unit_id)
 
     source_identifiers: list[tuple[str, Any, str | None]] = [
         ("model_class_ids", report["model_class"], "/model_class"),
@@ -8683,10 +8832,23 @@ def _adapt_genomic_instability_oncogenic_empirical(
             ("provenance_kind_ids", component["provenance"]["record_kind"], f"{component_pointer}/provenance/record_kind"),
         ])
 
+    stratum_identifier_cache: dict[str, list[tuple[str, Any, str | None]]] = {}
+    arm_identifier_cache: dict[str, list[tuple[str, Any, str | None]]] = {}
+    unit_identifier_cache: dict[tuple[str, bool], list[tuple[str, Any, str | None]]] = {}
+    requirement_identifier_cache: dict[tuple[str, bool], list[tuple[str, Any, str | None]]] = {}
+    assay_identifier_cache: dict[str, list[tuple[str, Any, str | None]]] = {}
+    qc_identifier_cache: dict[str, list[tuple[str, Any, str | None]]] = {}
+    cessation_identifier_cache: dict[tuple[str, str | None, str | None], list[tuple[str, Any, str | None]]] = {}
+    mirror_identifier_cache: dict[tuple[str, str], list[tuple[str, Any, str | None]]] = {}
+    arm_analyzed_units_cache: dict[str, tuple[str, ...]] = {}
+
     def stratum_identifiers(stratum_id: str) -> list[tuple[str, Any, str | None]]:
+        cached = stratum_identifier_cache.get(stratum_id)
+        if cached is not None:
+            return cached
         index = stratum_indexes[stratum_id]
         stratum = strata[stratum_id]
-        return [
+        cached = [
             ("stratum_ids", stratum_id, f"/strata/{index}/stratum_id"),
             ("cohort_ids", stratum["cohort_id"], f"/strata/{index}/cohort_id"),
             ("species_ids", stratum["species_id"], f"/strata/{index}/species_id"),
@@ -8694,8 +8856,13 @@ def _adapt_genomic_instability_oncogenic_empirical(
             ("branch_ids", stratum["branch_id"], f"/strata/{index}/branch_id"),
             ("tissue_or_organ_ids", stratum["tissue_or_organ_id"], f"/strata/{index}/tissue_or_organ_id"),
         ]
+        stratum_identifier_cache[stratum_id] = cached
+        return cached
 
     def arm_identifiers(arm_id: str) -> list[tuple[str, Any, str | None]]:
+        cached = arm_identifier_cache.get(arm_id)
+        if cached is not None:
+            return cached
         index = arm_indexes[arm_id]
         arm = arms[arm_id]
         result: list[tuple[str, Any, str | None]] = [
@@ -8707,9 +8874,14 @@ def _adapt_genomic_instability_oncogenic_empirical(
         ]
         if arm["control_kind"] is not None:
             result.append(("control_kind_ids", arm["control_kind"], f"/arms/{index}/control_kind"))
+        arm_identifier_cache[arm_id] = result
         return result
 
     def unit_identifiers(unit_id: str, *, include_terminal: bool = False) -> list[tuple[str, Any, str | None]]:
+        cache_key = (unit_id, include_terminal)
+        cached = unit_identifier_cache.get(cache_key)
+        if cached is not None:
+            return cached
         index = unit_indexes[unit_id]
         unit = units[unit_id]
         result: list[tuple[str, Any, str | None]] = [
@@ -8735,12 +8907,17 @@ def _adapt_genomic_instability_oncogenic_empirical(
                     "timepoint_ids", _canonical_genomic_number(unit["terminal_time"]),
                     f"/units/{index}/terminal_time",
                 ))
+        unit_identifier_cache[cache_key] = result
         return result
 
     def requirement_identifiers(
         requirement: Mapping[str, Any], *, include_schedule: bool = False,
     ) -> list[tuple[str, Any, str | None]]:
         requirement_id = requirement["requirement_id"]
+        cache_key = (requirement_id, include_schedule)
+        cached = requirement_identifier_cache.get(cache_key)
+        if cached is not None:
+            return cached
         index = requirement_indexes[requirement_id]
         result: list[tuple[str, Any, str | None]] = [
             ("requirement_ids", requirement_id, f"/requirements/{index}/requirement_id"),
@@ -8772,10 +8949,14 @@ def _adapt_genomic_instability_oncogenic_empirical(
                             "late_surveillance_timepoint_ids", timestamp,
                             f"/requirements/{index}/schedule/{schedule_index}/time",
                         ))
+        requirement_identifier_cache[cache_key] = result
         return result
 
     def assay_identifiers(assay: Mapping[str, Any]) -> list[tuple[str, Any, str | None]]:
         assay_id = assay["assay_id"]
+        cached = assay_identifier_cache.get(assay_id)
+        if cached is not None:
+            return cached
         index = assay_indexes[assay_id]
         result: list[tuple[str, Any, str | None]] = [
             ("assay_ids", assay_id, f"/assays/{index}/assay_id"),
@@ -8796,9 +8977,13 @@ def _adapt_genomic_instability_oncogenic_empirical(
             value = assay[field]
             if value not in (None, "not_applicable"):
                 result.append((kind, value, f"/assays/{index}/{field}"))
+        assay_identifier_cache[assay_id] = result
         return result
 
     def qc_identifiers(requirement_id: str) -> list[tuple[str, Any, str | None]]:
+        cached = qc_identifier_cache.get(requirement_id)
+        if cached is not None:
+            return cached
         result: list[tuple[str, Any, str | None]] = []
         for qc in qc_by_requirement.get(requirement_id, ()):
             index = qc_indexes[qc["qc_id"]]
@@ -8808,12 +8993,18 @@ def _adapt_genomic_instability_oncogenic_empirical(
                 ("qc_status_ids", qc["status"], f"/qc_records/{index}/status"),
                 ("provenance_kind_ids", qc["provenance"]["record_kind"], f"/qc_records/{index}/provenance/record_kind"),
             ])
+        qc_identifier_cache[requirement_id] = result
         return result
 
     def cessation_identifiers(
         domain: str, arm_id: str | None = None, unit_id: str | None = None,
     ) -> list[tuple[str, Any, str | None]]:
+        cache_key = (domain, arm_id, unit_id)
+        cached = cessation_identifier_cache.get(cache_key)
+        if cached is not None:
+            return cached
         if domain != EMPIRICAL_GENOMIC_D6 or cessation is None:
+            cessation_identifier_cache[cache_key] = []
             return []
         result: list[tuple[str, Any, str | None]] = [
             ("cessation_event_ids", cessation["cessation_event_id"], "/cessation_design/cessation_event_id"),
@@ -8880,9 +9071,10 @@ def _adapt_genomic_instability_oncogenic_empirical(
                 if status is not None:
                     risk_index = risk_sets_by_arm[arm_id][0]
                     result.append((
-                        "late_unit_risk_status_ids", status,
+                        "late_unit_risk_bucket_status_ids", status,
                         f"/cessation_design/late_surveillance/late_risk_sets/{risk_index}",
                     ))
+        cessation_identifier_cache[cache_key] = result
         return result
 
     def synthetic_lineage_id(record: Mapping[str, Any]) -> str | None:
@@ -8898,7 +9090,7 @@ def _adapt_genomic_instability_oncogenic_empirical(
         return _genomic_context_id("lineage", context, pin["sha256"])
 
     def observation_identifiers(
-        record: Mapping[str, Any], assessment_index: int,
+        record: Mapping[str, Any],
     ) -> list[tuple[str, Any, str | None]]:
         record_id = record["observation_id"]
         record_index = observation_indexes[record_id]
@@ -9009,6 +9201,10 @@ def _adapt_genomic_instability_oncogenic_empirical(
         return result
 
     def mirror_occurrence_identifiers(arm_id: str, unit_id: str) -> list[tuple[str, Any, str | None]]:
+        cache_key = (arm_id, unit_id)
+        cached = mirror_identifier_cache.get(cache_key)
+        if cached is not None:
+            return cached
         unit_index = unit_indexes[unit_id]
         unit = units[unit_id]
         risk_id = late_risk_set_id(arm_id)
@@ -9026,7 +9222,7 @@ def _adapt_genomic_instability_oncogenic_empirical(
         }
         terminal_mirror_id = _genomic_context_id("terminal_mirror", terminal_context, pin["sha256"])
         post_mirror_id = _genomic_context_id("post_discontinuation_mirror", post_context, pin["sha256"])
-        return [
+        cached = [
             *source_identifiers,
             *arm_identifiers(arm_id),
             *unit_identifiers(unit_id, include_terminal=True),
@@ -9034,6 +9230,8 @@ def _adapt_genomic_instability_oncogenic_empirical(
             ("terminal_disposition_mirror_ids", terminal_mirror_id, f"/units/{unit_index}/terminal_disposition"),
             ("post_discontinuation_mirror_ids", post_mirror_id, f"/units/{unit_index}/terminal_disposition"),
         ]
+        mirror_identifier_cache[cache_key] = cached
+        return cached
 
     def compact_arm(arm: Mapping[str, Any]) -> dict[str, Any]:
         return {
@@ -9062,28 +9260,55 @@ def _adapt_genomic_instability_oncogenic_empirical(
     native_mirror_active = cessation is not None and bool(mirror_unit_ids)
     mirror_occurrence_count = len(mirror_unit_ids) if native_mirror_active else 0
 
+    def arm_analyzed_units(arm_id: str) -> tuple[str, ...]:
+        cached = arm_analyzed_units_cache.get(arm_id)
+        if cached is not None:
+            return cached
+        ordered: list[str] = []
+        seen: set[str] = set()
+        for unit_id in arms[arm_id]["analyzed_unit_ids"]:
+            if unit_id not in seen:
+                seen.add(unit_id)
+                ordered.append(unit_id)
+        cached = tuple(ordered)
+        arm_analyzed_units_cache[arm_id] = cached
+        return cached
+
     def inventory_domain_identifiers(domain: str, add) -> None:
         for kind, identifier, pointer in source_identifiers:
             add(kind, identifier, pointer)
         domain_requirements = [item for item in report["requirements"] if item["domain"] == domain]
+        include_terminal = domain in (EMPIRICAL_GENOMIC_D5, EMPIRICAL_GENOMIC_D6)
+        inventoried_arms: set[str] = set()
+        inventoried_units: set[str] = set()
         for requirement in domain_requirements:
             for kind, identifier, pointer in requirement_identifiers(requirement, include_schedule=True):
                 add(kind, identifier, pointer)
-            for kind, identifier, pointer in arm_identifiers(requirement["arm_id"]):
-                add(kind, identifier, pointer)
+            arm_id = requirement["arm_id"]
+            first_arm = arm_id not in inventoried_arms
+            if first_arm:
+                inventoried_arms.add(arm_id)
+                for kind, identifier, pointer in arm_identifiers(arm_id):
+                    add(kind, identifier, pointer)
             for kind, identifier, pointer in assay_identifiers(assays[requirement["assay_id"]]):
                 add(kind, identifier, pointer)
             for kind, identifier, pointer in qc_identifiers(requirement["requirement_id"]):
                 add(kind, identifier, pointer)
-            arm = arms[requirement["arm_id"]]
-            for unit_id in arm["analyzed_unit_ids"]:
-                for kind, identifier, pointer in unit_identifiers(
-                    unit_id, include_terminal=domain in (EMPIRICAL_GENOMIC_D5, EMPIRICAL_GENOMIC_D6),
-                ):
-                    add(kind, identifier, pointer)
+            if first_arm:
+                for unit_id in arm_analyzed_units(arm_id):
+                    if unit_id in inventoried_units:
+                        continue
+                    inventoried_units.add(unit_id)
+                    for kind, identifier, pointer in unit_identifiers(
+                        unit_id, include_terminal=include_terminal,
+                    ):
+                        add(kind, identifier, pointer)
         for unit_id in unallocated_unit_ids:
+            if unit_id in inventoried_units:
+                continue
+            inventoried_units.add(unit_id)
             for kind, identifier, pointer in unit_identifiers(
-                unit_id, include_terminal=domain in (EMPIRICAL_GENOMIC_D5, EMPIRICAL_GENOMIC_D6),
+                unit_id, include_terminal=include_terminal,
             ):
                 add(kind, identifier, pointer)
         if domain == EMPIRICAL_GENOMIC_D6:
@@ -9093,8 +9318,13 @@ def _adapt_genomic_instability_oncogenic_empirical(
             if native_mirror_active:
                 for unit_id in mirror_unit_ids:
                     arm_id = unit_arm[unit_id]
-                    for kind, identifier, pointer in arm_identifiers(arm_id):
-                        add(kind, identifier, pointer)
+                    if arm_id not in inventoried_arms:
+                        inventoried_arms.add(arm_id)
+                        for kind, identifier, pointer in arm_identifiers(arm_id):
+                            add(kind, identifier, pointer)
+                    if unit_id in inventoried_units:
+                        continue
+                    inventoried_units.add(unit_id)
                     for kind, identifier, pointer in unit_identifiers(unit_id, include_terminal=True):
                         add(kind, identifier, pointer)
         if domain == EMPIRICAL_GENOMIC_D5:
@@ -9193,9 +9423,8 @@ def _adapt_genomic_instability_oncogenic_empirical(
                 inventory_domain_identifiers(domain, inventory_early)
                 for record in report["observations"]:
                     if record["domain"] == domain:
-                        assessment_index = observation_assessments[record["observation_id"]][0]
                         early_status_records += account_early(
-                            observation_identifiers(record, assessment_index)
+                            observation_identifiers(record)
                         )
                 if domain == EMPIRICAL_GENOMIC_D6 and native_mirror_active:
                     for unit_id in mirror_unit_ids:
@@ -9250,7 +9479,7 @@ def _adapt_genomic_instability_oncogenic_empirical(
     preview_domains: list[dict[str, Any]] = []
     domains: list[dict[str, Any]] = []
 
-    for ledger_key, domain in GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_DOMAINS.items():
+    for domain in GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_DOMAINS.values():
         entry = report["evidence_ledger"][domain]
         gate = report["evidence_gates"][domain]
         summary = report["domain_summaries"][domain]
@@ -9536,7 +9765,7 @@ def _adapt_genomic_instability_oncogenic_empirical(
                 eligible,
                 codes,
                 context,
-                observation_identifiers(record, assessment_index),
+                observation_identifiers(record),
             )
 
         for record in domain_observations:
@@ -9548,14 +9777,15 @@ def _adapt_genomic_instability_oncogenic_empirical(
                 arm_id = unit_arm[unit_id]
                 unit = units[unit_id]
                 risk_entry = risk_sets_by_arm.get(arm_id)
-                risk_status = late_unit_risk_status(arm_id, unit_id)
+                risk_status = risk_status_by_arm.get(arm_id, {}).get(unit_id)
                 mirror_occurrence_id = f"d6_mirror:{_genomic_context_id('mirror_occurrence', {'arm_id': arm_id, 'unit_id': unit_id}, pin['sha256'])}"
+                mirror_identifiers = mirror_occurrence_identifiers(arm_id, unit_id)
                 terminal_mirror_id = next(
-                    identifier for kind, identifier, _pointer in mirror_occurrence_identifiers(arm_id, unit_id)
+                    identifier for kind, identifier, _pointer in mirror_identifiers
                     if kind == "terminal_disposition_mirror_ids"
                 )
                 post_mirror_id = next(
-                    identifier for kind, identifier, _pointer in mirror_occurrence_identifiers(arm_id, unit_id)
+                    identifier for kind, identifier, _pointer in mirror_identifiers
                     if kind == "post_discontinuation_mirror_ids"
                 )
 
@@ -9613,7 +9843,7 @@ def _adapt_genomic_instability_oncogenic_empirical(
                     False,
                     ["genomic_mirror_context_only_not_eligible"],
                     mirror_context,
-                    mirror_occurrence_identifiers(arm_id, unit_id),
+                    mirror_identifiers,
                 )
 
         backfill_entries: list[dict[str, Any]] = []
@@ -9662,16 +9892,16 @@ def _adapt_genomic_instability_oncogenic_empirical(
         identifiers_sorted = {kind: sorted(identifiers[kind]) for kind in GENOMIC_SELECTOR_KINDS}
         total_identifier_statuses = sum(item.get("native_identifier_status_count", 1) for item in id_statuses)
         snapshot = {
-            "summary": clone(summary),
-            "native_requirements": clone(domain_requirements),
-            "native_assays": clone(domain_assays),
-            "native_qc_records": clone(domain_qc),
-            "native_qc_assessments": clone(domain_qc_assessments),
-            "native_observations": clone(domain_observations),
-            "native_observation_assessments": clone(domain_observation_assessments),
-            "native_evidence_ledger": clone(entry),
-            "native_cessation_design": clone(cessation) if domain == EMPIRICAL_GENOMIC_D6 else None,
-            "native_cessation_summary": clone(cessation_summary) if domain == EMPIRICAL_GENOMIC_D6 else None,
+            "summary": summary,
+            "native_requirements": domain_requirements,
+            "native_assays": domain_assays,
+            "native_qc_records": domain_qc,
+            "native_qc_assessments": domain_qc_assessments,
+            "native_observations": domain_observations,
+            "native_observation_assessments": domain_observation_assessments,
+            "native_evidence_ledger": entry,
+            "native_cessation_design": cessation if domain == EMPIRICAL_GENOMIC_D6 else None,
+            "native_cessation_summary": cessation_summary if domain == EMPIRICAL_GENOMIC_D6 else None,
         }
         native_statuses = sorted({f"{item['status']}|record_kind={item['record_kind']}" for item in id_statuses})
         if not native_statuses:
@@ -9977,7 +10207,7 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
                 requirement,
                 required={"domain"},
                 optional={
-                    "region_ids", "locus_ids", "axis_ids", "feature_ids", "cell_type_ids", "perturbation_ids",
+                    "scope_id", "region_ids", "locus_ids", "axis_ids", "feature_ids", "cell_type_ids", "perturbation_ids",
                     "endpoint_ids", "outcome_ids", "unit_ids", "assay_ids", "organ_ids",
                     "analyte_ids", "antigen_ids", "matrix_ids", "parent_ids", "mating_ids",
                     "pregnancy_ids", "birth_cohort_ids", "conceptus_ids", "offspring_ids",
@@ -9994,6 +10224,15 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
             domain = requirement["domain"]
             if not isinstance(domain, str) or domain not in NATIVE_DOMAINS:
                 raise ValueError(f"unsupported native domain: {domain!r}")
+            if "scope_id" in requirement:
+                requirement_scope_id = _text(
+                    requirement["scope_id"],
+                    f"claims[{claim_index}].requirements[{requirement_index}].scope_id",
+                )
+                if requirement_scope_id != scope_id:
+                    raise ValueError(
+                        f"claims[{claim_index}].requirements[{requirement_index}].scope_id does not match claim scope_id"
+                    )
             plant_unique_selectors = tuple(
                 kind for kind in PLANT_SELECTOR_KINDS
                 if kind not in {"generation_ids", "endpoint_ids", "assay_ids", "unit_ids"}
@@ -10008,7 +10247,7 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
             ):
                 raise ValueError("plant donor/founder/culture/assignment-cluster/lineage/cycle/explant/propagule/cross/seed/QC IDs are supported only for plant regeneration/generational or longevity/aging empirical domains")
             if domain in PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_DOMAINS.values() and any(
-                key != "domain" and key not in PLANT_SELECTOR_KINDS for key in requirement
+                key not in {"domain", "scope_id"} and key not in PLANT_SELECTOR_KINDS for key in requirement
             ):
                 raise ValueError("plant regeneration/generational requirements accept only their fifteen typed lifecycle/endpoint/assay/unit/QC selectors")
             longevity_unique_selectors = tuple(
@@ -10024,7 +10263,7 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
             ):
                 raise ValueError("longevity/aging typed unit/scope/survival/terminal/requirement/observation/challenge/pathology/mirror IDs are supported only for longevity/aging empirical domains")
             if domain in LONGEVITY_AGING_EMPIRICAL_DOMAINS.values() and any(
-                key != "domain" and key not in LONGEVITY_SELECTOR_KINDS for key in requirement
+                key not in {"domain", "scope_id"} and key not in LONGEVITY_SELECTOR_KINDS for key in requirement
             ):
                 raise ValueError("longevity/aging requirements accept only their native occurrence and post-withdrawal mirror selectors")
             regenerative_unique_selectors = tuple(
@@ -10041,7 +10280,7 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
             ):
                 raise ValueError("regenerative-repair typed population/design/tissue/intervention/stratum/unit/wound/region/endpoint/modality/batch/QC/lifecycle/mirror IDs are supported only for regenerative-repair empirical domains")
             if domain in REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS.values() and any(
-                key != "domain" and key not in REGENERATIVE_SELECTOR_KINDS for key in requirement
+                key not in {"domain", "scope_id"} and key not in REGENERATIVE_SELECTOR_KINDS for key in requirement
             ):
                 raise ValueError("regenerative-repair requirements accept only their native occurrence and post-withdrawal mirror selectors")
             combination_shared_selectors = {
@@ -10056,7 +10295,7 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
             ):
                 raise ValueError("combination-interaction typed regimen/component-set/unit/requirement/assay/QC/observation/adverse/time/mirror IDs are supported only for combination-interaction empirical domains")
             if domain in COMBINATION_INTERACTION_EMPIRICAL_DOMAINS.values() and any(
-                key != "domain" and key not in COMBINATION_SELECTOR_KINDS for key in requirement
+                key not in {"domain", "scope_id"} and key not in COMBINATION_SELECTOR_KINDS for key in requirement
             ):
                 raise ValueError("combination-interaction requirements accept only their native whole-occurrence and D5 mirror selectors")
             genomic_shared_selectors = {
@@ -10077,9 +10316,19 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
             ):
                 raise ValueError("genomic-instability/oncogenic typed source/model/design/species/population/exposure/stratum/cohort/site/assignment/unit/tissue/organ/requirement/assay/QC/time/cessation/structural/mutation/off-target/locus/region/clone/lineage/selection/lesion/pathology/incidence/terminal/mirror IDs are supported only for genomic-instability/oncogenic empirical domains")
             if domain in GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_DOMAINS.values() and any(
-                key != "domain" and key not in GENOMIC_SELECTOR_KINDS for key in requirement
+                key not in {"domain", "scope_id", "axis_ids"} and key not in GENOMIC_SELECTOR_KINDS
+                for key in requirement
             ):
                 raise ValueError("genomic-instability/oncogenic requirements accept only their native whole-occurrence and D6 terminal/post-discontinuation mirror selectors")
+            if domain in GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_DOMAINS.values() and "axis_ids" in requirement:
+                axis_ids = _id_list(
+                    requirement["axis_ids"],
+                    f"claims[{claim_index}].requirements[{requirement_index}].axis_ids",
+                )
+                if axis_ids:
+                    raise ValueError(
+                        "genomic-instability/oncogenic requirements support only an empty axis_ids list"
+                    )
             reproductive_typed_selectors = (
                 "parent_ids", "mating_ids", "pregnancy_ids", "birth_cohort_ids", "conceptus_ids",
                 "offspring_ids", "generation_ids", "support_episode_ids",
@@ -12296,74 +12545,39 @@ def _enforce_regenerative_aggregate_preflight(resources: Sequence[Mapping[str, A
         raise ValueError(f"aggregate regenerative-repair adapter json_nesting exceeds {MAX_REGENERATIVE_JSON_NESTING}")
 
 
-def _enforce_combination_aggregate_preflight(resources: Sequence[Mapping[str, Any]]) -> None:
+def _enforce_schema_aggregate_preflight(
+    resources: Sequence[Mapping[str, Any]], config: Mapping[str, Any],
+) -> None:
+    label = config["aggregate_label"]
+    status_limit = _limit_value(config["status_records"])
     status_records = sum(item["preflight_status_records"]["used"] for item in resources)
+    if status_records > status_limit:
+        raise ValueError(f"aggregate {label} adapter status records exceed {status_limit}")
+    work_limit = _limit_value(config["status_work"])
     status_work = sum(item["preflight_status_work"]["used"] for item in resources)
+    if status_work > work_limit:
+        raise ValueError(f"aggregate {label} adapter status work exceeds {work_limit}")
+    serialized_limit = _limit_value(config["serialized_bound"])
     serialized_lower_bound = sum(item["serialized_lower_bound_bytes"]["used"] for item in resources)
-    if status_records > MAX_COMBINATION_ADAPTER_STATUS_RECORDS:
-        raise ValueError(f"aggregate combination-interaction adapter status records exceed {MAX_COMBINATION_ADAPTER_STATUS_RECORDS}")
-    if status_work > MAX_COMBINATION_ADAPTER_STATUS_WORK:
-        raise ValueError(f"aggregate combination-interaction adapter status work exceeds {MAX_COMBINATION_ADAPTER_STATUS_WORK}")
-    if serialized_lower_bound > MAX_COMBINATION_ADAPTER_SERIALIZED_BYTES:
-        raise ValueError(f"aggregate combination-interaction adapter serialized lower bound exceeds {MAX_COMBINATION_ADAPTER_SERIALIZED_BYTES}")
-    for key, limit_name in (
-        ("source_bytes", "MAX_COMBINATION_SOURCE_BYTES"),
-        ("json_nodes", "MAX_COMBINATION_JSON_NODES"),
-        ("json_string_bytes", "MAX_COMBINATION_JSON_STRING_BYTES"),
-        ("candidate_scopes", "MAX_COMBINATION_CANDIDATE_SCOPES"),
-        ("occurrences", "MAX_COMBINATION_OCCURRENCES"),
-        ("comparisons", "MAX_COMBINATION_COMPARISONS"),
-        ("unit_components", "MAX_COMBINATION_UNIT_COMPONENTS"),
-        ("arms_strata", "MAX_COMBINATION_ARMS_STRATA"),
-        ("requirements_schedules", "MAX_COMBINATION_REQUIREMENTS_SCHEDULES"),
-        ("assay_qc", "MAX_COMBINATION_ASSAY_QC"),
-        ("observations_adverse", "MAX_COMBINATION_OBSERVATIONS_ADVERSE"),
-        ("mirrors", "MAX_COMBINATION_MIRRORS"),
-    ):
+    if serialized_lower_bound > serialized_limit:
+        raise ValueError(f"aggregate {label} adapter serialized lower bound exceeds {serialized_limit}")
+    for key, limit_name in config["aggregate_resource_limits"].items():
         used = sum(item[key]["used"] for item in resources)
-        limit = globals()[limit_name]
+        limit = _limit_value(limit_name)
         if used > limit:
-            raise ValueError(f"aggregate combination-interaction adapter {key} exceeds {limit}")
+            raise ValueError(f"aggregate {label} adapter {key} exceeds {limit}")
+    nesting_limit = _limit_value(config["json_nesting"])
     max_nesting = max((item["json_nesting"]["used"] for item in resources), default=0)
-    if max_nesting > MAX_COMBINATION_JSON_NESTING:
-        raise ValueError(f"aggregate combination-interaction adapter json_nesting exceeds {MAX_COMBINATION_JSON_NESTING}")
+    if max_nesting > nesting_limit:
+        raise ValueError(f"aggregate {label} adapter json_nesting exceeds {nesting_limit}")
+
+
+def _enforce_combination_aggregate_preflight(resources: Sequence[Mapping[str, Any]]) -> None:
+    _enforce_schema_aggregate_preflight(resources, _COMBINATION_SCHEMA_CONFIG)
 
 
 def _enforce_genomic_aggregate_preflight(resources: Sequence[Mapping[str, Any]]) -> None:
-    status_records = sum(item["preflight_status_records"]["used"] for item in resources)
-    status_work = sum(item["preflight_status_work"]["used"] for item in resources)
-    serialized_lower_bound = sum(item["serialized_lower_bound_bytes"]["used"] for item in resources)
-    if status_records > MAX_GENOMIC_ADAPTER_STATUS_RECORDS:
-        raise ValueError(f"aggregate genomic-instability/oncogenic adapter status records exceed {MAX_GENOMIC_ADAPTER_STATUS_RECORDS}")
-    if status_work > MAX_GENOMIC_ADAPTER_STATUS_WORK:
-        raise ValueError(f"aggregate genomic-instability/oncogenic adapter status work exceed {MAX_GENOMIC_ADAPTER_STATUS_WORK}")
-    if serialized_lower_bound > MAX_GENOMIC_ADAPTER_SERIALIZED_BYTES:
-        raise ValueError(f"aggregate genomic-instability/oncogenic adapter serialized lower bound exceeds {MAX_GENOMIC_ADAPTER_SERIALIZED_BYTES}")
-    for key, limit_name in (
-        ("source_bytes", "MAX_GENOMIC_SOURCE_BYTES"),
-        ("json_nodes", "MAX_GENOMIC_JSON_NODES"),
-        ("json_string_bytes", "MAX_GENOMIC_JSON_STRING_BYTES"),
-        ("raw_registry_items", "MAX_GENOMIC_RAW_REGISTRY_ITEMS"),
-        ("raw_structure_work", "MAX_GENOMIC_RAW_STRUCTURE_WORK"),
-        ("candidate_scopes", "MAX_GENOMIC_CANDIDATE_SCOPES"),
-        ("occurrences", "MAX_GENOMIC_OCCURRENCES"),
-        ("comparisons", "MAX_GENOMIC_COMPARISONS"),
-        ("clone_work", "MAX_GENOMIC_CLONE_WORK"),
-        ("lesion_work", "MAX_GENOMIC_LESION_WORK"),
-        ("units_assignments", "MAX_GENOMIC_UNITS_ASSIGNMENTS"),
-        ("arms_strata", "MAX_GENOMIC_ARMS_STRATA"),
-        ("requirements_schedules", "MAX_GENOMIC_REQUIREMENTS_SCHEDULES"),
-        ("assay_qc", "MAX_GENOMIC_ASSAY_QC"),
-        ("observations", "MAX_GENOMIC_OBSERVATIONS"),
-        ("mirrors", "MAX_GENOMIC_MIRRORS"),
-    ):
-        used = sum(item[key]["used"] for item in resources)
-        limit = globals()[limit_name]
-        if used > limit:
-            raise ValueError(f"aggregate genomic-instability/oncogenic adapter {key} exceeds {limit}")
-    max_nesting = max((item["json_nesting"]["used"] for item in resources), default=0)
-    if max_nesting > MAX_GENOMIC_JSON_NESTING:
-        raise ValueError(f"aggregate genomic-instability/oncogenic adapter json_nesting exceeds {MAX_GENOMIC_JSON_NESTING}")
+    _enforce_schema_aggregate_preflight(resources, _GENOMIC_SCHEMA_CONFIG)
 
 
 def compose_safety_evidence_ledger(request_path: str | Path) -> dict[str, Any]:

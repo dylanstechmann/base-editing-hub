@@ -250,10 +250,6 @@ class Wave28GenomicInstabilityOncogenicLedgerBasicChecks(unittest.TestCase):
         ]
         self.assertEqual(list(ledger_module.GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_DOMAINS), expected_domains)
         self.assertEqual(tuple(ledger_module.GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_DOMAINS.values()), tuple(empirical.EMPIRICAL_DOMAINS))
-        self.assertEqual(
-            ledger_module.GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_DOMAIN_LEDGER_KEYS,
-            {domain: key for key, domain in ledger_module.GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_DOMAINS.items()},
-        )
         self.assertEqual(empirical.DOMAIN_LEDGER_KEYS, {domain: domain for domain in empirical.EMPIRICAL_DOMAINS})
         self.assertEqual(ledger_module.GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_SCHEMA, "baseevidence-genomic-instability-oncogenic-empirical/1")
         self.assertEqual(ledger_module.GENOMIC_INSTABILITY_ONCOGENIC_SCOPE_KEY, "genomic_instability_oncogenic_empirical")
@@ -268,8 +264,10 @@ class Wave28GenomicInstabilityOncogenicLedgerBasicChecks(unittest.TestCase):
             "observation_ids", "observation_status_ids", "detection_status_ids", "phase_ids", "timepoint_ids", "cessation_event_ids",
             "structural_event_class_ids", "mutation_class_ids", "off_target_locus_ids", "locus_ids", "region_ids", "clone_ids",
             "lineage_ids", "selection_scope_ids", "lesion_class_ids", "lesion_behaviour_ids", "pathology_confirmation_status_ids",
-            "organism_incidence_status_ids", "disease_temporality_ids", "late_event_type_ids", "terminal_disposition_ids",
-            "terminal_disposition_mirror_ids", "post_discontinuation_mirror_ids", "late_risk_set_ids",
+            "organism_incidence_status_ids", "disease_temporality_ids", "late_event_type_ids",
+            "late_unit_risk_status_ids", "late_unit_risk_bucket_status_ids",
+            "terminal_disposition_ids", "terminal_disposition_mirror_ids",
+            "post_discontinuation_mirror_ids", "late_risk_set_ids",
         ):
             self.assertIn(selector, SELECTORS)
         for combination_only in ("component_ids", "component_set_ids", "regimen_ids"):
@@ -299,8 +297,8 @@ class Wave28GenomicInstabilityOncogenicLedgerBasicChecks(unittest.TestCase):
         self.assertEqual(code1, 0, stderr1)
         self.assertEqual(code2, 0, stderr2)
         self.assertEqual(stdout1, stdout2)
-        self.assertEqual(len(stdout1), 320328)
-        self.assertEqual(hashlib.sha256(stdout1).hexdigest(), "fff037e93c23718d8bbf8dcd6afb75012fe849b1f4f2e774619257a1e0778224")
+        self.assertEqual(len(stdout1), 322224)
+        self.assertEqual(hashlib.sha256(stdout1).hexdigest(), "8bfdc34f183beaab821a6d24613b2f1d51c22b2603c4249d2157ae00092d4109")
         self.assertTrue(stdout1.endswith(b"\n"))
         report = json.loads(stdout1)
         self.assertEqual(len(report["sources"]), 1)
@@ -382,8 +380,8 @@ class Wave28GenomicInstabilityOncogenicLedgerBasicChecks(unittest.TestCase):
             report = ledger_module.compose_safety_evidence_ledger(NEW_REQUEST)
             self.assertEqual(validator.call_count, 1)
             encoded = ledger_module.encode_safety_evidence_ledger(report)
-            self.assertEqual(len(encoded), 320328)
-            self.assertEqual(hashlib.sha256(encoded).hexdigest(), "fff037e93c23718d8bbf8dcd6afb75012fe849b1f4f2e774619257a1e0778224")
+            self.assertEqual(len(encoded), 322224)
+            self.assertEqual(hashlib.sha256(encoded).hexdigest(), "8bfdc34f183beaab821a6d24613b2f1d51c22b2603c4249d2157ae00092d4109")
         document = NATIVE["measured_animal_document"]()
         report, raw = native_report(document)
         self.assertEqual(report["research_completeness"]["maximum_positive_claim"], empirical.MAXIMUM_POSITIVE_CLAIM)
@@ -585,7 +583,7 @@ class Wave28GenomicInstabilityOncogenicLedgerBasicChecks(unittest.TestCase):
             "regenerative_repair_empirical_ledger_demo.json": "d699aa60a477db8921be7c7b1d60ac70dfcde7d94a1a67cf137507a41913d84e",
         }
         wave28_composed_pins = {
-            "genomic_instability_oncogenic_empirical_ledger_demo.json": "fff037e93c23718d8bbf8dcd6afb75012fe849b1f4f2e774619257a1e0778224",
+            "genomic_instability_oncogenic_empirical_ledger_demo.json": "8bfdc34f183beaab821a6d24613b2f1d51c22b2603c4249d2157ae00092d4109",
         }
         self.assertEqual(len(pre_wave28_composed_pins), 11)
         self.assertEqual(len(wave28_composed_pins), 1)
@@ -623,7 +621,7 @@ class Wave28GenomicInstabilityOncogenicLedgerBasicChecks(unittest.TestCase):
             request_path.write_bytes(NEW_REQUEST.read_bytes())
             code, expected, stderr = invoke_cli(["compose-safety-evidence-ledger", "--request", str(request_path)])
             self.assertEqual(code, 0, stderr)
-            self.assertEqual(len(expected), 320328)
+            self.assertEqual(len(expected), 322224)
             output = root / "out.json"
             code, printed, stderr = invoke_cli(["compose-safety-evidence-ledger", "--request", str(request_path), "--out", str(output)])
             self.assertEqual(code, 0, stderr)
@@ -692,7 +690,8 @@ class Wave28GenomicInstabilityOncogenicLedgerBasicChecks(unittest.TestCase):
         }
         derived_kinds = {
             "lineage_ids", "late_risk_set_ids", "late_unit_risk_status_ids",
-            "terminal_disposition_mirror_ids", "post_discontinuation_mirror_ids",
+            "late_unit_risk_bucket_status_ids", "terminal_disposition_mirror_ids",
+            "post_discontinuation_mirror_ids",
         }
         for label in ("animal", "human_observational", "human_interventional"):
             report, raw, composed, _document = self.complete[label]
@@ -1382,7 +1381,7 @@ class Wave28GenomicInstabilityOncogenicLedgerBasicChecks(unittest.TestCase):
             ledger_module._enforce_genomic_aggregate_preflight([usage, usage])
         aggregate_messages = {
             "preflight_status_records": "aggregate genomic-instability/oncogenic adapter status records exceed",
-            "preflight_status_work": "aggregate genomic-instability/oncogenic adapter status work exceed",
+            "preflight_status_work": "aggregate genomic-instability/oncogenic adapter status work exceeds",
             "serialized_lower_bound_bytes": "aggregate genomic-instability/oncogenic adapter serialized lower bound exceeds",
             "json_nesting": "aggregate genomic-instability/oncogenic adapter json_nesting exceeds",
         }
@@ -1641,10 +1640,10 @@ class Wave28GenomicInstabilityOncogenicLedgerBasicChecks(unittest.TestCase):
         expected = ledger_module.encode_safety_evidence_ledger(
             ledger_module.compose_safety_evidence_ledger(NEW_REQUEST)
         )
-        self.assertEqual(len(expected), 320328)
+        self.assertEqual(len(expected), 322224)
         self.assertEqual(
             hashlib.sha256(expected).hexdigest(),
-            "fff037e93c23718d8bbf8dcd6afb75012fe849b1f4f2e774619257a1e0778224",
+            "8bfdc34f183beaab821a6d24613b2f1d51c22b2603c4249d2157ae00092d4109",
         )
         normal_number = ledger_module._canonical_genomic_number(Decimal("1.2500"))
         normal_complete = ledger_module.encode_safety_evidence_ledger(self.complete["animal"][2])
@@ -1783,10 +1782,10 @@ class Wave28GenomicInstabilityOncogenicLedgerBasicChecks(unittest.TestCase):
             request_path.write_bytes(NEW_REQUEST.read_bytes())
             code, expected, stderr = invoke_cli(["compose-safety-evidence-ledger", "--request", str(request_path)])
             self.assertEqual(code, 0, stderr)
-            self.assertEqual(len(expected), 320328)
+            self.assertEqual(len(expected), 322224)
             self.assertEqual(
                 hashlib.sha256(expected).hexdigest(),
-                "fff037e93c23718d8bbf8dcd6afb75012fe849b1f4f2e774619257a1e0778224",
+                "8bfdc34f183beaab821a6d24613b2f1d51c22b2603c4249d2157ae00092d4109",
             )
             self.assertNotIn("Traceback", stderr)
             output = root / "out.json"
@@ -2086,6 +2085,272 @@ class Wave28GenomicInstabilityOncogenicLedgerBasicChecks(unittest.TestCase):
                     self.assertNotIn("Traceback", stderr)
                     self.assertIn("arm_id must be a string", stderr)
                     self.assertFalse(output_path.exists())
+
+
+    def test_exact_parser_skips_generic_for_every_exact_schema_and_keeps_genomic_semantics(self):
+        exact_schemas = (
+            ledger_module.ORGANISMAL_EXPOSURE_EMPIRICAL_SCHEMA,
+            ledger_module.IMMUNE_PATHOLOGY_EMPIRICAL_SCHEMA,
+            ledger_module.REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL_SCHEMA,
+            ledger_module.PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_SCHEMA,
+            ledger_module.LONGEVITY_AGING_EMPIRICAL_SCHEMA,
+            ledger_module.REGENERATIVE_REPAIR_EMPIRICAL_SCHEMA,
+            ledger_module.COMBINATION_INTERACTION_EMPIRICAL_SCHEMA,
+            ledger_module.GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_SCHEMA,
+        )
+        with mock.patch.object(
+            ledger_module, "_parse_json", side_effect=AssertionError("generic parser invoked"),
+        ):
+            for schema in exact_schemas:
+                raw = b'{"schema_id":"' + schema.encode("ascii") + b'"}'
+                self.assertEqual(
+                    ledger_module._parse_report_json(raw, "TEST-WAVE28-EXACT-" + schema),
+                    {"schema_id": schema},
+                )
+            parsed = ledger_module._parse_report_json(self.demo_raw, "TEST-WAVE28-EXACT-DEMO")
+            self.assertEqual(parsed["schema_id"], ledger_module.GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_SCHEMA)
+            decimal_raw = (
+                b'{"schema_id":"'
+                + ledger_module.GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_SCHEMA.encode("ascii")
+                + b'","a":1.2500,"b":-0.0,"c":7,"d":1e2}'
+            )
+            decimal_parsed = ledger_module._parse_report_json(decimal_raw, "TEST-WAVE28-EXACT-DECIMAL")
+            self.assertIsInstance(decimal_parsed["a"], Decimal)
+            self.assertEqual(decimal_parsed["a"], Decimal("1.2500"))
+            self.assertIsInstance(decimal_parsed["c"], int)
+            self.assertEqual(decimal_parsed["c"], 7)
+            duplicate_raw = (
+                b'{"schema_id":"'
+                + ledger_module.GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_SCHEMA.encode("ascii")
+                + b'","a":1,"a":2}'
+            )
+            with self.assertRaisesRegex(ValueError, "duplicate JSON object key"):
+                ledger_module._parse_report_json(duplicate_raw, "TEST-WAVE28-EXACT-DUPLICATE")
+
+    def test_default_raw_nesting_limit_names_genomic_and_combination(self):
+        limit = ledger_module.MAX_GENOMIC_JSON_NESTING
+        self.assertEqual(limit, ledger_module.MAX_COMBINATION_JSON_NESTING)
+        nested = b"[" * limit + b"0" + b"]" * limit
+        genomic = ledger_module.GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_SCHEMA.encode("ascii")
+        combination = ledger_module.COMBINATION_INTERACTION_EMPIRICAL_SCHEMA.encode("ascii")
+        cases = (
+            (
+                b'{"schema_id":"' + genomic + b'","padding":' + nested + b"}",
+                f"genomic-instability raw JSON nesting exceeds {limit}",
+            ),
+            (
+                b'{"padding":' + nested + b',"schema_id":"' + genomic + b'"}',
+                f"genomic-instability raw JSON nesting exceeds {limit}",
+            ),
+            (
+                b'{"schema_id":"' + combination + b'","padding":' + nested + b"}",
+                f"combination-interaction raw JSON nesting exceeds {limit}",
+            ),
+        )
+        for raw, message in cases:
+            with self.subTest(message=message), mock.patch.object(
+                ledger_module, "_parse_json", side_effect=AssertionError("generic tree materialized"),
+            ):
+                with self.assertRaisesRegex(ValueError, message):
+                    ledger_module._parse_report_json(raw, "TEST-WAVE28-DEFAULT-NESTING")
+
+    def test_late_unit_risk_bucket_selector_ownership_and_mismatch(self):
+        _animal_report, _animal_raw, animal_composed, _document = self.complete["animal"]
+        source = animal_composed["sources"][0]
+        scope = source["scope_id"]
+        occurrence = next(
+            item for domain_name, item in self.eligible_occurrences(source)
+            if domain_name == empirical.D6
+            and item["native_occurrence_context"]["scope"].get("late_unit_risk_status") == "not_applicable"
+            and item["native_identifier_ids"].get("late_unit_risk_bucket_status_ids")
+        )
+        observation_id = occurrence["native_identifier_ids"]["observation_ids"][0]
+        bucket_status = occurrence["native_identifier_ids"]["late_unit_risk_bucket_status_ids"][0]
+        self.assertNotIn("late_unit_risk_status_ids", occurrence["native_identifier_ids"])
+        bucket_requirement = canonical_requirement(empirical.D6, scope, observation_ids=[observation_id])
+        old_selector = canonical_requirement(
+            empirical.D6, scope, observation_ids=[observation_id],
+            late_unit_risk_status_ids=[bucket_status],
+        )
+        old_coverage = coverage_for([source], old_selector)
+        self.assertEqual(old_coverage["status"], "blocked_missing")
+        self.assertEqual(old_coverage["missing_late_unit_risk_status_ids"], [])
+        self.assertIn("genomic_instability_oncogenic_joint_occurrence_gap", old_coverage["blocking_codes"])
+        self.assertTrue(old_coverage["joint_occurrence_gap_ids"])
+        self.assertNotEqual(old_coverage["status"], "satisfied_measured_complete")
+        new_selector = canonical_requirement(
+            empirical.D6, scope, observation_ids=[observation_id],
+            late_unit_risk_bucket_status_ids=[bucket_status],
+        )
+        new_coverage = coverage_for([source], new_selector)
+        self.assertEqual(new_coverage["status"], "satisfied_measured_complete")
+        self.assertEqual(new_coverage["missing_late_unit_risk_bucket_status_ids"], [])
+        self.assertEqual(new_coverage["joint_occurrence_gap_ids"], [])
+        self.assertEqual(coverage_for([source], bucket_requirement)["status"], "satisfied_measured_complete")
+        d6_domain = next(item for item in source["native_domains"] if item["domain"] == empirical.D6)
+        old_pointer = d6_domain["native_identifier_pointers"]["late_unit_risk_status_ids"][bucket_status]
+        bucket_pointer = d6_domain["native_identifier_pointers"]["late_unit_risk_bucket_status_ids"][bucket_status]
+        self.assertTrue(old_pointer.startswith("/observations/"), old_pointer)
+        self.assertTrue(old_pointer.endswith("/late_unit_risk_status"), old_pointer)
+        self.assertTrue(
+            bucket_pointer.startswith("/cessation_design/late_surveillance/late_risk_sets/"),
+            bucket_pointer,
+        )
+        mirror = next(item for _domain, item in self.mirror_occurrences(source))
+        mirror_ids = mirror["native_identifier_ids"]
+        self.assertIn(bucket_status, mirror_ids["late_unit_risk_bucket_status_ids"])
+        self.assertNotIn("late_unit_risk_status_ids", mirror_ids)
+        self.assertEqual(mirror["native_occurrence_context"]["scope"]["late_unit_risk_bucket_status"], bucket_status)
+        mirror_selector = canonical_requirement(
+            empirical.D6, scope, terminal_disposition_mirror_ids=mirror_ids["terminal_disposition_mirror_ids"],
+            late_unit_risk_bucket_status_ids=[bucket_status],
+        )
+        mirror_coverage = coverage_for([source], mirror_selector)
+        self.assertEqual(mirror_coverage["status"], "blocked_insufficient")
+        self.assertEqual(mirror_coverage["missing_late_unit_risk_bucket_status_ids"], [])
+        self.assertNotIn("genomic_instability_oncogenic_joint_occurrence_gap", mirror_coverage["blocking_codes"])
+
+    def test_genomic_axis_ids_empty_accepted_nonempty_rejected_and_canonical_roundtrip(self):
+        domain = DOMAINS[-1]
+        empty_request = request_for("TEST-WAVE28-AXIS", "report.json", b"{}", SCOPE, [{"domain": domain, "axis_ids": []}])
+        canonical_empty = ledger_module._canonical_request(empty_request)
+        canonical_requirement_record = canonical_empty[2][0]["requirements"][0]
+        self.assertEqual(canonical_requirement_record["axis_ids"], [])
+        echo_request = request_for(
+            "TEST-WAVE28-AXIS", "report.json", b"{}", SCOPE, [copy.deepcopy(canonical_requirement_record)],
+        )
+        self.assertEqual(
+            ledger_module._canonical_request(echo_request)[2][0]["requirements"][0],
+            canonical_requirement_record,
+        )
+        helper_request = request_for(
+            "TEST-WAVE28-AXIS", "report.json", b"{}", SCOPE,
+            [canonical_requirement(domain, SCOPE)],
+        )
+        self.assertEqual(
+            ledger_module._canonical_request(helper_request)[2][0]["requirements"][0],
+            canonical_requirement_record,
+        )
+        nonempty_request = request_for(
+            "TEST-WAVE28-AXIS", "report.json", b"{}", SCOPE,
+            [{"domain": domain, "axis_ids": ["TEST-WAVE28-AXIS-ID"]}],
+        )
+        with self.assertRaisesRegex(ValueError, "axis_ids"):
+            ledger_module._canonical_request(nonempty_request)
+        mismatched_scope = copy.deepcopy(canonical_requirement_record)
+        mismatched_scope["scope_id"] = "TEST-WAVE28-OTHER-SCOPE"
+        with self.assertRaisesRegex(ValueError, "scope_id"):
+            ledger_module._canonical_request(
+                request_for("TEST-WAVE28-AXIS", "report.json", b"{}", SCOPE, [mismatched_scope])
+            )
+
+    def test_inventory_memoization_does_not_expand_repeated_components_per_requirement(self):
+        animal_report, animal_raw, animal_composed, _document = self.complete["animal"]
+        parsed = ledger_module._parse_report_json(animal_raw, "TEST-WAVE28-INVENTORY")
+        pin = {"path": "animal.json", "bytes": len(animal_raw), "sha256": hashlib.sha256(animal_raw).hexdigest()}
+        report = copy.deepcopy(parsed)
+
+        class CountingList(list):
+            def __init__(self, values):
+                super().__init__(values)
+                self.iterations = 0
+
+            def __iter__(self):
+                self.iterations += 1
+                return super().__iter__()
+
+        target_arm = report["arms"][0]
+        repeated_units = CountingList(target_arm["analyzed_unit_ids"] * 1024)
+        target_arm["analyzed_unit_ids"] = repeated_units
+        base_requirement = next(
+            item for item in report["requirements"] if item["arm_id"] == target_arm["arm_id"]
+        )
+        for index in range(256):
+            duplicate = copy.deepcopy(base_requirement)
+            duplicate["requirement_id"] = f"TEST-WAVE28-INVENTORY-DUPLICATE-{index:04d}"
+            report["requirements"].append(duplicate)
+        with mock.patch.object(
+            ledger_module, "_validate_genomic_instability_oncogenic_empirical_report",
+            return_value=report,
+        ):
+            accounting = ledger_module._adapt_genomic_instability_oncogenic_empirical(
+                "TEST-WAVE28-INVENTORY", parsed, pin, animal_composed["sources"][0]["scope_id"],
+                _preflight_only=True, _accounting_only=True,
+            )
+        self.assertLessEqual(
+            repeated_units.iterations, 2,
+            f"arm analyzed_unit_ids iterated {repeated_units.iterations} times with repeated requirements",
+        )
+        self.assertGreater(len(report["requirements"]), 256)
+        self.assertGreater(accounting["resource_usage"]["preflight_status_records"]["used"], 0)
+        self.assertLessEqual(
+            accounting["resource_usage"]["preflight_status_records"]["used"],
+            ledger_module.MAX_GENOMIC_ADAPTER_STATUS_RECORDS,
+        )
+
+    def test_d6_mirror_work_reuses_mirror_ids_and_snapshot_has_single_copy_isolation(self):
+        _animal_report, animal_raw, animal_composed, _document = self.complete["animal"]
+        parsed = ledger_module._parse_report_json(animal_raw, "TEST-WAVE28-MIRROR-WORK")
+        pin = {"path": "animal.json", "bytes": len(animal_raw), "sha256": hashlib.sha256(animal_raw).hexdigest()}
+        scope = animal_composed["sources"][0]["scope_id"]
+        with mock.patch.object(
+            ledger_module, "_validate_genomic_instability_oncogenic_empirical_report",
+            return_value=parsed,
+        ):
+            accounting = ledger_module._adapt_genomic_instability_oncogenic_empirical(
+                "TEST-WAVE28-MIRROR-WORK", parsed, pin, scope,
+                _preflight_only=True, _accounting_only=True,
+            )
+            ledger_module._adapt_genomic_instability_oncogenic_empirical(
+                "TEST-WAVE28-MIRROR-WORK", parsed, pin, scope,
+                _preflight_only=True, _cached_plan=accounting,
+            )
+        context_calls = {"mirror_occurrence": 0, "terminal_mirror": 0, "post_discontinuation_mirror": 0}
+        original_context_id = ledger_module._genomic_context_id
+        original_empirical_domain = ledger_module._empirical_domain
+        snapshot_checks = []
+
+        def counting_context_id(prefix, value, source_sha256):
+            if prefix in context_calls:
+                context_calls[prefix] += 1
+            return original_context_id(prefix, value, source_sha256)
+
+        def checking_empirical_domain(domain, gate, identifiers, id_statuses, evidence_snapshot):
+            if domain == empirical.D6:
+                snapshot_checks.append((
+                    evidence_snapshot["summary"] is parsed["domain_summaries"][domain],
+                    evidence_snapshot["native_evidence_ledger"] is parsed["evidence_ledger"][domain],
+                    evidence_snapshot["native_cessation_design"] is parsed["cessation_design"],
+                ))
+            return original_empirical_domain(domain, gate, identifiers, id_statuses, evidence_snapshot)
+
+        with (
+            mock.patch.object(ledger_module, "_genomic_context_id", side_effect=counting_context_id),
+            mock.patch.object(ledger_module, "_empirical_domain", side_effect=checking_empirical_domain),
+        ):
+            materialized = ledger_module._adapt_genomic_instability_oncogenic_empirical(
+                "TEST-WAVE28-MIRROR-WORK", parsed, pin, scope, _cached_plan=accounting,
+            )
+        mirror_count = sum(
+            1 for _domain, _item in self.mirror_occurrences(materialized)
+        )
+        self.assertEqual(mirror_count, 4)
+        for prefix in context_calls:
+            self.assertEqual(context_calls[prefix], mirror_count, prefix)
+        self.assertTrue(snapshot_checks)
+        self.assertTrue(all(all(flags) for flags in snapshot_checks), snapshot_checks)
+        d6_record = next(item for item in materialized["native_domains"] if item["domain"] == empirical.D6)
+        self.assertEqual(
+            d6_record["native_evidence_snapshot"]["summary"],
+            parsed["domain_summaries"][empirical.D6],
+        )
+        self.assertIsNot(
+            d6_record["native_evidence_snapshot"]["summary"],
+            parsed["domain_summaries"][empirical.D6],
+        )
+        before = copy.deepcopy(parsed["domain_summaries"][empirical.D6])
+        d6_record["native_evidence_snapshot"]["summary"]["sentinel"] = "isolated"
+        self.assertEqual(parsed["domain_summaries"][empirical.D6], before)
 
 
 if __name__ == "__main__":
