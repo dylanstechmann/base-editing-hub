@@ -2765,8 +2765,8 @@ The proposed checkpoint remains **not created or pushed** until the publication 
 
 ## 2026-12-24 wave 28: genomic-instability/oncogenic empirical accounting, ledger integration, and release documentation (agent-run)
 
-- **Release scope and branch.** This additive Wave 28 release record (final
-  verification GO; annotated tag
+- **Release scope and branch.** This additive Wave 28 release record
+  (review-remediation final verification GO; annotated tag
   `checkpoint/wave28-genomic-instability-oncogenic-empirical-2026-12-24`) adds
   the native
   `assess-genomic-instability-oncogenic-evidence` assessor,
@@ -2842,28 +2842,42 @@ The proposed checkpoint remains **not created or pushed** until the publication 
   state visibility, source and aggregate preflight with symbolic sizing, and
   exact output projection. No-clobber publication, mixed legacy replay, and
   legacy vocabulary isolation are preserved.
-- **Final verification — GO; checkpoint configuration.** Evidence is in
-  `/tmp/kilo/wave28-final-verification/verification-result.json` and logs.
-  Full `unittest discover` ran **1526 tests OK**; `scripts/verify_hub.py` ran
-  **1526 tests OK** with **13 modalities**, **20 receipts**, **2 vectors**, and
-  **web bundle OK**. Ruff is clean and **42 focused schema/CLI/web-parity/bundle
-  tests** passed. Wheel and sdist were built and inspected for the new native
-  module and metadata. Isolated wheel import/CLI/native/composed smoke passed on
-  Python **3.12.3** and **3.15.2** with exact native/composed pins; the sdist was
-  installed and tested on **3.12.3**, and the wheel rebuilt from the sdist has
-  byte-identical member contents. Full tests, `verify_hub.py`, and builds ran in
-  a byte-identical `/tmp` copy with **481/481 files matched** and no EIO.
-  `git diff --check` is clean, exactly **16 intended paths** changed, and secrets
-  checks found no credentials (descriptive constant/token hits were reviewed as
-  false positives). Independent native scientific/security and ledger
-  semantic/resource/documentation audits are **GO after remediation** with no
-  outstanding blockers; the remediation summary covers all accepted audit and
-  verification findings, including the final documentation corrections
-  (29/12 inventory, D2/D3 boundary, detection/missing-organ/arm-cluster/D6
-  linkage/assay-context rules, and FDA titles). Focused suites remain native
-  **59/59**, Wave 28 ledger **19/19**, existing ledger **153/153**, Wave 27
-  ledger **21/21**, regenerative native **83/83**, and combination native
-  **41/41**.
+- **Review-remediation final verification — GO.** Evidence is in
+  `/tmp/kilo/wave28-review-remediation/` (logs and JSON records); remediation
+  commits are native `a61fb4d`, ledger `c39d12e`, unified CLI publication
+  `5857f2a`, and the standalone-discovery fix in `scripts/verify_hub.py`. Full
+  `PYTHONPATH=src python3 -B -m unittest discover -s tests -v` ran **1553 tests
+  OK** (**1446.474s** rerun); `PYTHONPATH=src python3 -B scripts/verify_hub.py`
+  ran **1553 tests OK**, `tests_ok: true` (**1430.196s**) with **13
+  modalities**, **20 receipts**, **2 vectors**, and **web bundle OK**. Ruff is
+  clean (including the changed script), and **42 focused
+  schema/CLI/web-parity/bundle tests** passed (CLI wiring alone **16/16**).
+  Focused suites passed native **70/70**, Wave 28 ledger **25/25**, existing
+  ledger **153/153**, Wave 27 ledger **21/21**, regenerative native **88/88**,
+  and combination native **46/46**. Deterministic native and composed replay
+  under `PYTHONHASHSEED=0` and `1` matched stdout=file with no-clobber
+  preservation; all **29 artifact/request** and **12 composed** pins (**27/11
+  pre-Wave28**) matched. Wheel and sdist were built offline from `5857f2a`
+  before the standalone-discovery fix and documentation commit; isolated wheel
+  smoke passed on Python **3.12.3** and **3.15.2**, and sdist install/smoke
+  passed on **3.12.3**, all reproducing exact native/composed pins at version
+  `0.10.0`. `git diff --check` is clean; `scripts/verify_hub.py` now places the
+  repository root and `src` on `sys.path` before discovery, matching
+  repository-root unittest discovery, and the final Wave 28
+  remediation/documentation diff since `527a996` touches **14 intended paths**
+  (three implementation modules, five test modules, `scripts/verify_hub.py`,
+  and five documentation files). Review remediation closed correctness gates
+  (enrollment/allocation conservation, D4 edited/unmodified state,
+  required-organ/detection semantics, D5/D6 linkage and persistence, D2/D3
+  boundary/identity), made Wave 28 selector ownership explicit
+  (`late_unit_risk_bucket_status_ids` and pointer ownership separation),
+  tightened bounded parser/resource pre-materialization caps, and unified
+  native CLI no-clobber/fsync/revalidation publication. Independent native
+  scientific/security and ledger semantic/resource/documentation audits are
+  **GO after remediation**; retained research-only nonclaims remain
+  `eligible_for_scoped_human_review` only, with no biological validation,
+  mutation-rate/effect/risk attribution, oncogenic safety, or clinical
+  efficacy/safety/readiness claim.
 - **Legacy preservation and exact pins.** All **27 pre-Wave28 artifact/request
   pins** and **11 pre-Wave28 composed pins** remain byte-exact; current
   inventory is **29 artifact/request pins** (25 pre-Wave27 + 2 Wave27 + 2
@@ -2878,8 +2892,8 @@ The proposed checkpoint remains **not created or pushed** until the publication 
   - ledger request `examples/genomic_instability_oncogenic_empirical_ledger_demo.json`:
     **2,722 bytes**, SHA-256
     `c2eaabc53ab660038f46d0d1f3737fec38a3a805034b988a07cdcc012f3e04b0`;
-  - deterministic composed request stdout: **320,328 bytes**, SHA-256
-    `fff037e93c23718d8bbf8dcd6afb75012fe849b1f4f2e774619257a1e0778224`
+  - deterministic composed request stdout: **322,224 bytes**, SHA-256
+    `8bfdc34f183beaab821a6d24613b2f1d51c22b2603c4249d2157ae00092d4109`
     (no composed output file is committed).
 - **Checkpoint configuration for publication.**
   `checkpoint/wave28-genomic-instability-oncogenic-empirical-2026-12-24` on
