@@ -5090,5 +5090,172 @@ class GenomicInstabilityThirdReauditTests(unittest.TestCase):
         self.assert_eligible(morbid_document(True, True))
 
 
+class GenomicInstabilityWave28ReviewRemediationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.animal = measured_animal_document()
+        cls.persistent = measured_animal_document(exposures_persistent=True)
+
+    def assert_eligible(self, document):
+        report = assess_genomic_instability_oncogenic_empirical_input(document)
+        self.assertEqual(MAXIMUM_POSITIVE_CLAIM, report["research_completeness"]["maximum_positive_claim"])
+        self.assertEqual("measured_complete_for_research_evidence", report["research_completeness"]["evidence_status"])
+        for domain in EMPIRICAL_DOMAINS:
+            self.assertTrue(report["evidence_gates"][domain]["gate_passed_for_research_evidence"], domain)
+        return report
+
+    def assert_domain_blocked(self, document, domain, code):
+        report = assess_genomic_instability_oncogenic_empirical_input(document)
+        self.assertEqual("none", report["research_completeness"]["maximum_positive_claim"])
+        self.assertEqual("insufficient", report["research_completeness"]["evidence_status"])
+        gate = report["evidence_gates"][domain]
+        self.assertEqual("insufficient", gate["evidence_status"], domain)
+        self.assertFalse(gate["gate_passed_for_research_evidence"], domain)
+        self.assertIn(code, gate["blocking_codes"], gate["blocking_codes"])
+        return report
+
+    @staticmethod
+    def observation(document, domain, role, arm_id=None, unit_id=None, time=None):
+        return next(
+            item for item in document["observations"]
+            if item["domain"] == domain and item["role"] == role
+            and (arm_id is None or item["arm_id"] == arm_id)
+            and (unit_id is None or item["unit_id"] == unit_id)
+            and (time is None or item["scheduled_time"] == Decimal(time))
+        )
+
+    def test_enrollment_allocation_conservation_blocks_allocated_not_enrolled(self):
+        self.assert_eligible(copy.deepcopy(self.animal))
+        document = copy.deepcopy(self.animal)
+        extra_id = "TEST-U-IDX-EXTRA"
+        component_id = f"TEST-CMP-{extra_id}"
+        document["assignment_components"].append({
+            "component_id": component_id,
+            "component_kind": "cage",
+            "clusters_units": True,
+            "provenance": measured_provenance(f"component-{component_id}"),
+            "description": f"{TEST_ONLY} extra declared component for allocation conservation regression.",
+        })
+        document["units"].append({
+            "unit_id": extra_id,
+            "stratum_id": "TEST-S1",
+            "cohort_id": "TEST-C1",
+            "time_origin_id": "TEST-T0",
+            "assignment_component_ids": [component_id],
+            "terminal_disposition": "survived_to_horizon",
+            "terminal_time": Decimal(8),
+            "necropsied": True,
+            "provenance": measured_provenance(f"unit-{extra_id}"),
+            "description": f"{TEST_ONLY} declared allocated-but-not-enrolled unit for conservation regression.",
+        })
+        index_arm = next(item for item in document["arms"] if item["arm_id"] == "TEST-ARM-IDX")
+        index_arm["allocated_unit_ids"].append(extra_id)
+        index_arm["exclusions"].append({
+            "unit_id": extra_id,
+            "reason": f"{TEST_ONLY} excluded declared allocated-but-not-enrolled unit.",
+        })
+        report = self.assert_domain_blocked(document, D1, "enrollment_allocation_conservation")
+        allocation = next(
+            row for row in report["allocation_conservation"] if row["arm_id"] == "TEST-ARM-IDX"
+        )
+        self.assertEqual(0, allocation["not_allocated_n"])
+        self.assertFalse(allocation["enrollment_allocation_conservation"])
+        self.assertNotIn(extra_id, allocation["enrolled_unit_ids"])
+        self.assertIn(extra_id, allocation["allocated_unit_ids"])
+        self.assertNotIn("enrolled_not_allocated", report["evidence_gates"][D1]["blocking_codes"])
+
+    def test_d4_edited_unmodified_fraction_sum_enforced_on_all_roles(self):
+        document = copy.deepcopy(self.animal)
+        observation = self.observation(document, D4, "variant_allele_fraction", arm_id="TEST-ARM-IDX")
+        observation["edited_population_fraction"] = Decimal("0.9")
+        observation["unmodified_population_fraction"] = Decimal("0.9")
+        self.assert_domain_blocked(document, D4, "d4_edited_unmodified_sum_invalid")
+
+        document = copy.deepcopy(self.animal)
+        observation = self.observation(document, D4, "variant_allele_fraction", arm_id="TEST-ARM-IDX")
+        observation["edited_population_fraction"] = Decimal("0.9")
+        observation["unmodified_population_fraction"] = Decimal("0.1")
+        self.assert_eligible(document)
+
+    def test_d6_persistent_unit_ids_must_be_declared_and_allocated(self):
+        self.assert_eligible(copy.deepcopy(self.persistent))
+        for field in ("vector_persistence", "edit_persistence", "lesion_clone_persistence"):
+            with self.subTest(field=field, case="ghost"):
+                document = copy.deepcopy(self.persistent)
+                document["cessation_design"][field]["persistent_unit_ids"].append("TEST-U-GHOST")
+                report = self.assert_domain_blocked(document, D6, "persistent_unit_identity_invalid")
+                self.assertIn("TEST-U-GHOST", " ".join(report["evidence_gates"][D6]["blocking_reasons"]))
+        for field in ("vector_persistence", "edit_persistence", "lesion_clone_persistence"):
+            with self.subTest(field=field, case="unallocated-cross-scope"):
+                document = copy.deepcopy(self.persistent)
+                extra_id = "TEST-U-UNALLOCATED"
+                component_id = f"TEST-CMP-{extra_id}"
+                document["assignment_components"].append({
+                    "component_id": component_id,
+                    "component_kind": "cage",
+                    "clusters_units": True,
+                    "provenance": measured_provenance(f"component-{component_id}"),
+                    "description": f"{TEST_ONLY} declared component for unallocated unit regression.",
+                })
+                document["units"].append({
+                    "unit_id": extra_id,
+                    "stratum_id": "TEST-S1",
+                    "cohort_id": "TEST-C1",
+                    "time_origin_id": "TEST-T0",
+                    "assignment_component_ids": [component_id],
+                    "terminal_disposition": "survived_to_horizon",
+                    "terminal_time": Decimal(8),
+                    "necropsied": True,
+                    "provenance": measured_provenance(f"unit-{extra_id}"),
+                    "description": f"{TEST_ONLY} declared but unallocated unit for persistent identity regression.",
+                })
+                document["cessation_design"][field]["persistent_unit_ids"].append(extra_id)
+                report = self.assert_domain_blocked(document, D6, "persistent_unit_identity_invalid")
+                self.assertIn(extra_id, " ".join(report["evidence_gates"][D6]["blocking_reasons"]))
+
+    def test_d3_unknown_origin_requires_unknown_lesion_origin(self):
+        self.assert_eligible(copy.deepcopy(self.animal))
+        for origin in ("somatic", "germline"):
+            with self.subTest(origin=origin):
+                document = copy.deepcopy(self.animal)
+                observation = self.observation(document, D3, "unknown_origin", arm_id="TEST-ARM-IDX")
+                observation["lesion_origin"] = origin
+                self.assert_domain_blocked(document, D3, "d3_unknown_origin_origin_invalid")
+
+    def test_encoder_malformed_unhashable_arm_ids_raise_value_error(self):
+        report = self.assert_eligible(copy.deepcopy(self.animal))
+        for field in ("arms", "requirements"):
+            for bad in ([], {}):
+                with self.subTest(field=field, value_type=type(bad).__name__):
+                    forged = copy.deepcopy(report)
+                    forged[field][0]["arm_id"] = bad
+                    with self.assertRaises(ValueError) as caught:
+                        encode_genomic_instability_oncogenic_empirical(forged)
+                    self.assertIs(type(caught.exception), ValueError)
+
+    def test_d5_organ_coverage_diagnostics_are_bounded_and_fail_closed(self):
+        document = copy.deepcopy(self.animal)
+        organs = ["TEST-organ-1"] + [f"TEST-organ-{index:03d}" for index in range(2, 65)]
+        document["research_scope"]["pathology_scope"]["organ_tissue_ids"] = organs
+        for assay in document["assays"]:
+            if assay["endpoint_kind"] in empirical.D5_ENDPOINT_KINDS:
+                assay["covered_organ_tissue_ids"] = list(organs)
+        for risk_set in document["cessation_design"]["late_surveillance"]["late_risk_sets"]:
+            allocated_units = list(risk_set["allocated_unit_ids"])
+            risk_set["per_organ_covered_unit_ids"] = {
+                organ: list(allocated_units) for organ in organs
+            }
+        report = self.assert_domain_blocked(document, D5, "d5_organ_coverage_missing")
+        coverage_reasons = [
+            reason for reason in report["evidence_gates"][D5]["blocking_reasons"]
+            if "organ_examined_incidence coverage" in reason
+        ]
+        self.assertEqual(4, len(coverage_reasons))
+        for reason in coverage_reasons:
+            self.assertLess(len(reason), 1000)
+            self.assertIn("missing_n=63", reason)
+            self.assertIn("extra_n=0", reason)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -33,10 +33,8 @@ D5 = f"{PREFIX}.pathology_confirmed_neoplasia_and_tissue_incidence"
 D6 = f"{PREFIX}.post_cessation_latency_and_late_surveillance_denominator"
 EMPIRICAL_DOMAINS = (D1, D2, D3, D4, D5, D6)
 DOMAIN_CODES = {f"D{index}": domain for index, domain in enumerate(EMPIRICAL_DOMAINS, 1)}
-DOMAIN_BY_CODE = dict(DOMAIN_CODES)
 DOMAIN_LEDGER_KEYS = {domain: domain for domain in EMPIRICAL_DOMAINS}
 CORE_CODES = frozenset({"D1", "D2", "D3", "D4", "D5", "D6"})
-CORE_DOMAINS = frozenset(DOMAIN_BY_CODE[code] for code in CORE_CODES)
 MAXIMUM_POSITIVE_CLAIM = "eligible_for_scoped_human_review"
 
 D1_ROLES = (
@@ -392,7 +390,6 @@ ANIMAL_COMPONENT_KINDS = frozenset({
     "cage", "litter", "housing", "site", "run", "operator", "assay_batch", "husbandry_run", "other",
 })
 HUMAN_COMPONENT_KINDS = frozenset({"site", "clinic", "household", "cohort", "operator", "assay_batch", "other"})
-NON_NATIVE_COMPONENT_KINDS = COMPONENT_KINDS
 TERMINAL_DISPOSITIONS = frozenset({
     "survived_to_horizon", "died", "euthanized_scheduled", "euthanized_morbid", "lost_to_followup",
     "withdrawn", "unknown",
@@ -511,7 +508,6 @@ OBSERVATIONAL_DESIGN_TYPES = frozenset({
     "other_declared_native_observational",
 })
 NEW_USER_DESIGN_TYPES = frozenset({"incident_new_user_cohort", "new_user_active_comparator_cohort"})
-PREVALENT_DESIGN_TYPES = frozenset({"prevalent_user_cohort", "prevalent_new_user_cohort"})
 EXPOSURE_USER_STATUSES = frozenset({"new_user", "prevalent_user", "mixed", "not_applicable"})
 INCIDENT_EXPLICIT_NON_INCIDENT_DESIGNS = frozenset({
     "prevalent_user_cohort", "prevalent_new_user_cohort", "nested_case_control", "self_controlled_case_series",
@@ -846,11 +842,6 @@ def _exact_equals(left: Decimal, right: Decimal) -> bool:
     return coefficient == 0
 
 
-def _exact_ge_gap(next_value: Decimal, previous_value: Decimal, gap: Decimal) -> bool:
-    coefficient, _ = _exact_sum([(next_value, 1), (previous_value, -1), (gap, -1)])
-    return coefficient >= 0
-
-
 def _exact_difference_equals(left: Decimal, right: Decimal, actual: Decimal) -> bool:
     coefficient, _ = _exact_sum([(left, 1), (right, -1), (actual, -1)])
     return coefficient == 0
@@ -927,15 +918,6 @@ def _registry(value: Any, name: str, id_field: str, maximum: int) -> list[Mappin
     if len(set(ids)) != len(ids):
         raise ValueError(f"{name} contains duplicate {id_field} values")
     return items
-
-
-def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-    result: dict[str, Any] = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError(f"duplicate JSON object key: {key}")
-        result[key] = value
-    return result
 
 
 def _reject_constant(value: str) -> None:
@@ -2419,8 +2401,6 @@ def _validate_design_identity(document: Mapping[str, Any], registries: Mapping[s
                 raise ValueError(f"human {design_class} unit {unit['unit_id']} cannot fabricate necropsy")
             if unit["terminal_disposition"] not in HUMAN_TERMINAL_DISPOSITIONS:
                 raise ValueError(f"human {design_class} unit {unit['unit_id']} cannot fabricate animal terminal disposition {unit['terminal_disposition']}")
-        if unit["terminal_time"] is not None and unit["terminal_time"] > document["maximum_followup"]:
-            raise ValueError(f"unit {unit['unit_id']} terminal_time exceeds maximum_followup")
     component_keys = registries["index_exposure"]["component_keys"]
     for arm in registries["arms"]:
         if arm["stratum_id"] not in strata:
@@ -2895,7 +2875,7 @@ def _genomic_assay_field_issues(
 
 
 def _requirement_base_issues(
-    requirement: Mapping[str, Any], assay: Mapping[str, Any], arm: Mapping[str, Any],
+    requirement: Mapping[str, Any], assay: Mapping[str, Any],
     document: Mapping[str, Any], cessation: Mapping[str, Any] | None, qc_issues: Sequence[tuple[str, str]],
 ) -> list[tuple[str, str]]:
     issues = list(qc_issues) + _assay_issues(assay, document) + _requirement_schedule_issues(requirement, document, cessation)
@@ -2968,7 +2948,7 @@ def _artifact_issues(record: Mapping[str, Any], label: str) -> list[tuple[str, s
 
 
 def _d1_measurement_issues(
-    observation: Mapping[str, Any], assay: Mapping[str, Any], requirement: Mapping[str, Any],
+    observation: Mapping[str, Any], requirement: Mapping[str, Any],
     arm: Mapping[str, Any], document: Mapping[str, Any],
 ) -> list[tuple[str, str]]:
     issues: list[tuple[str, str]] = []
@@ -3104,6 +3084,8 @@ def _d3_measurement_issues(
             if observation["baseline_origin_status"] not in {"incident", "pre_existing"}:
                 issues.append(("d3_technical_artifact_origin_invalid", f"{label} technical artifact requires incident/pre_existing baseline status semantics."))
         elif role == "unknown_origin":
+            if observation["lesion_origin"] != "unknown":
+                issues.append(("d3_unknown_origin_origin_invalid", f"{label} unknown_origin role requires lesion_origin=unknown."))
             if observation["baseline_origin_status"] not in {"incident", "pre_existing", "unknown"}:
                 issues.append(("d3_unknown_origin_status_invalid", f"{label} unknown origin requires incident/pre_existing/unknown baseline status."))
         size = observation["sequence_size_bp"]
@@ -3170,6 +3152,17 @@ def _d4_measurement_issues(
     if observation["ccf"] is not None and not ccf_prerequisites:
         issues.append(("ccf_requirements_missing", f"{label} CCF requires purity/composition, allele-specific CN/ploidy, and multiplicity."))
     detection_status = observation["detection_status"]
+    edited_fraction = observation["edited_population_fraction"]
+    unmodified_fraction = observation["unmodified_population_fraction"]
+    if (
+        edited_fraction is not None
+        and unmodified_fraction is not None
+        and not _exact_difference_equals(Decimal(1), edited_fraction, unmodified_fraction)
+    ):
+        issues.append((
+            "d4_edited_unmodified_sum_invalid",
+            f"{label} edited and unmodified populations must exactly sum to 1.",
+        ))
 
     primary_metric = D4_ROLE_PRIMARY_METRIC.get(role)
 
@@ -3224,23 +3217,20 @@ def _d4_measurement_issues(
         if detection_status == "positive" and observation["vaf"] is None:
             issues.append(("vaf_missing", f"{label} tissue/region clone distribution requires measured VAF."))
     elif role == "edited_unmodified_population_separation":
-        edited = observation["edited_population_fraction"]
-        unmodified = observation["unmodified_population_fraction"]
-        if edited is None or unmodified is None:
+        if edited_fraction is None or unmodified_fraction is None:
             issues.append(("d4_edited_unmodified_missing", f"{label} edited/unmodified population separation requires both fractions."))
-        elif not _exact_difference_equals(Decimal(1), edited, unmodified):
-            issues.append(("d4_edited_unmodified_sum_invalid", f"{label} edited and unmodified populations must exactly sum to 1."))
-        elif edited > 0 and unmodified > 0 and observation["clone_edited_state"] != "mixed":
-            issues.append(("d4_edited_unmodified_state_mismatch", f"{label} mixed edited/unmodified populations require clone_edited_state=mixed."))
-        elif edited == 1 and unmodified == 0 and observation["clone_edited_state"] != "edited":
-            issues.append(("d4_edited_unmodified_state_mismatch", f"{label} wholly edited population requires clone_edited_state=edited."))
-        elif edited == 0 and unmodified == 1 and observation["clone_edited_state"] != "unmodified":
-            issues.append(("d4_edited_unmodified_state_mismatch", f"{label} wholly unmodified population requires clone_edited_state=unmodified."))
+        elif _exact_difference_equals(Decimal(1), edited_fraction, unmodified_fraction):
+            if edited_fraction > 0 and unmodified_fraction > 0 and observation["clone_edited_state"] != "mixed":
+                issues.append(("d4_edited_unmodified_state_mismatch", f"{label} mixed edited/unmodified populations require clone_edited_state=mixed."))
+            elif edited_fraction == 1 and unmodified_fraction == 0 and observation["clone_edited_state"] != "edited":
+                issues.append(("d4_edited_unmodified_state_mismatch", f"{label} wholly edited population requires clone_edited_state=edited."))
+            elif edited_fraction == 0 and unmodified_fraction == 1 and observation["clone_edited_state"] != "unmodified":
+                issues.append(("d4_edited_unmodified_state_mismatch", f"{label} wholly unmodified population requires clone_edited_state=unmodified."))
     return issues
 
 
 def _d5_measurement_issues(
-    observation: Mapping[str, Any], assay: Mapping[str, Any], requirement: Mapping[str, Any],
+    observation: Mapping[str, Any], requirement: Mapping[str, Any],
     unit: Mapping[str, Any], document: Mapping[str, Any], arm: Mapping[str, Any],
 ) -> list[tuple[str, str]]:
     issues: list[tuple[str, str]] = []
@@ -3417,19 +3407,32 @@ def _d5_measurement_issues(
     return issues
 
 
+def _d6_persistence_unit_sets(
+    cessation: Mapping[str, Any] | None,
+) -> dict[str, frozenset[str]]:
+    if cessation is None:
+        return {}
+    return {
+        "vector": frozenset(cessation["vector_persistence"]["persistent_unit_ids"]),
+        "edit": frozenset(cessation["edit_persistence"]["persistent_unit_ids"]),
+        "lesion_clone": frozenset(cessation["lesion_clone_persistence"]["persistent_unit_ids"]),
+    }
+
+
 def _d6_expected_persistence_state(
-    design_state: str, unit_id: str, persistent_unit_ids: Sequence[str], is_control: bool,
+    design_state: str, unit_id: str, persistent_unit_ids: frozenset[str] | Sequence[str], is_control: bool,
 ) -> str:
     if is_control:
         return "absent" if design_state in {"persistent", "absent", "cleared", "resolved"} else design_state
     if design_state == "persistent":
-        return "persistent" if unit_id in set(persistent_unit_ids) else "absent"
+        return "persistent" if unit_id in persistent_unit_ids else "absent"
     return design_state
 
 
 def _d6_measurement_issues(
-    observation: Mapping[str, Any], assay: Mapping[str, Any], requirement: Mapping[str, Any],
-    document: Mapping[str, Any], cessation: Mapping[str, Any] | None, arm: Mapping[str, Any],
+    observation: Mapping[str, Any], requirement: Mapping[str, Any],
+    cessation: Mapping[str, Any] | None, arm: Mapping[str, Any],
+    persistent_unit_sets: Mapping[str, frozenset[str]] | None = None,
 ) -> list[tuple[str, str]]:
     issues: list[tuple[str, str]] = []
     label = f"Observation {observation['observation_id']}"
@@ -3437,6 +3440,8 @@ def _d6_measurement_issues(
     if cessation is None:
         issues.append(("missing_cessation_design", f"{label} D6 observation requires a termination/cessation design."))
         return issues
+    if persistent_unit_sets is None:
+        persistent_unit_sets = _d6_persistence_unit_sets(cessation)
     detection = observation["detection_status"]
     is_control = arm["exposure_group"] == "control"
     unit_id = observation["unit_id"]
@@ -3461,7 +3466,7 @@ def _d6_measurement_issues(
             issues.append(("d6_vector_persistence_detection_invalid", f"{label} vector persistence requires detection_status=assessed."))
         persistence = cessation["vector_persistence"]
         expected = _d6_expected_persistence_state(
-            persistence["state"], unit_id, persistence["persistent_unit_ids"], is_control
+            persistence["state"], unit_id, persistent_unit_sets["vector"], is_control
         )
         if observation["persistence_state"] != expected:
             issues.append(("d6_vector_persistence_observation_mismatch", f"{label} vector persistence state does not match the unit-specific cessation design."))
@@ -3470,7 +3475,7 @@ def _d6_measurement_issues(
             issues.append(("d6_edit_persistence_detection_invalid", f"{label} edit persistence requires detection_status=assessed."))
         persistence = cessation["edit_persistence"]
         expected = _d6_expected_persistence_state(
-            persistence["state"], unit_id, persistence["persistent_unit_ids"], is_control
+            persistence["state"], unit_id, persistent_unit_sets["edit"], is_control
         )
         if observation["persistence_state"] != expected:
             issues.append(("d6_edit_persistence_observation_mismatch", f"{label} edit persistence state does not match the unit-specific cessation design."))
@@ -3481,10 +3486,10 @@ def _d6_measurement_issues(
             issues.append(("d6_lesion_clone_persistence_detection_invalid", f"{label} lesion/clone persistence requires detection_status=assessed."))
         persistence = cessation["lesion_clone_persistence"]
         expected_clone = _d6_expected_persistence_state(
-            persistence["clone_state"], unit_id, persistence["persistent_unit_ids"], is_control
+            persistence["clone_state"], unit_id, persistent_unit_sets["lesion_clone"], is_control
         )
         expected_lesion = _d6_expected_persistence_state(
-            persistence["lesion_state"], unit_id, persistence["persistent_unit_ids"], is_control
+            persistence["lesion_state"], unit_id, persistent_unit_sets["lesion_clone"], is_control
         )
         if (
             observation["clone_persistence_state"] != expected_clone
@@ -3527,12 +3532,9 @@ def _d6_measurement_issues(
                 issues.append(("late_event_detection_mismatch", f"{label} non-at-risk late status cannot claim an incident late event."))
         linkage = observation["index_linkage_status"]
         linkage_id = observation["index_linkage_id"]
-        if event_type in D6_INDEX_LINKED_EVENTS:
-            if linkage not in {"linked", "indeterminate"}:
-                issues.append(("late_event_index_linkage_missing", f"{label} recurrence/metastasis/persistence/progression requires index linkage or indeterminate status."))
-            elif linkage == "linked" and linkage_id is None:
-                issues.append(("late_event_index_linkage_missing", f"{label} linked late event requires an index_linkage_id."))
-        elif linkage == "linked" and linkage_id is None:
+        if event_type in D6_INDEX_LINKED_EVENTS and linkage not in {"linked", "indeterminate"}:
+            issues.append(("late_event_index_linkage_missing", f"{label} recurrence/metastasis/persistence/progression requires index linkage or indeterminate status."))
+        if linkage == "linked" and linkage_id is None:
             issues.append(("late_event_index_linkage_missing", f"{label} linked late event requires an index_linkage_id."))
     return issues
 
@@ -3540,6 +3542,7 @@ def _d6_measurement_issues(
 def _measurement_issues(
     observation: Mapping[str, Any], assay: Mapping[str, Any], requirement: Mapping[str, Any],
     arm: Mapping[str, Any], unit: Mapping[str, Any], document: Mapping[str, Any],
+    persistence_unit_sets: Mapping[str, frozenset[str]] | None = None,
 ) -> list[tuple[str, str]]:
     issues: list[tuple[str, str]] = []
     label = f"Observation {observation['observation_id']}"
@@ -3614,7 +3617,7 @@ def _measurement_issues(
             issues.append(("missing_native_text", f"{label} nonquantitative measured record requires native_text."))
     domain = requirement["domain"]
     if domain == D1:
-        issues.extend(_d1_measurement_issues(observation, assay, requirement, arm, document))
+        issues.extend(_d1_measurement_issues(observation, requirement, arm, document))
     elif domain == D2:
         issues.extend(_d2_measurement_issues(observation, assay, requirement))
     elif domain == D3:
@@ -3622,15 +3625,18 @@ def _measurement_issues(
     elif domain == D4:
         issues.extend(_d4_measurement_issues(observation, assay, requirement))
     elif domain == D5:
-        issues.extend(_d5_measurement_issues(observation, assay, requirement, unit, document, arm))
+        issues.extend(_d5_measurement_issues(observation, requirement, unit, document, arm))
     elif domain == D6:
-        issues.extend(_d6_measurement_issues(observation, assay, requirement, document, document["cessation_design"], arm))
+        issues.extend(_d6_measurement_issues(
+            observation, requirement, document["cessation_design"], arm, persistence_unit_sets
+        ))
     return issues
 
 
 def _observation_issues(
     observation: Mapping[str, Any], requirement: Mapping[str, Any], assay: Mapping[str, Any],
     arm: Mapping[str, Any], unit: Mapping[str, Any], document: Mapping[str, Any],
+    persistence_unit_sets: Mapping[str, frozenset[str]] | None = None,
 ) -> list[tuple[str, str]]:
     issues: list[tuple[str, str]] = []
     label = f"Observation {observation['observation_id']}"
@@ -3640,7 +3646,9 @@ def _observation_issues(
         issues.append(("observation_unit_not_analyzed", f"{label} unit {observation['unit_id']} is not in arm {arm['arm_id']} analyzed set."))
     if unit["terminal_time"] is not None and unit["terminal_disposition"] != "survived_to_horizon" and observation["actual_time"] > unit["terminal_time"]:
         issues.append(("observation_after_terminal_disposition", f"{label} occurs after unit terminal disposition time."))
-    issues.extend(_measurement_issues(observation, assay, requirement, arm, unit, document))
+    issues.extend(_measurement_issues(
+        observation, assay, requirement, arm, unit, document, persistence_unit_sets
+    ))
     return issues
 
 
@@ -3682,7 +3690,7 @@ def _design_reporting_issues(registries: Mapping[str, Any]) -> list[tuple[str, s
     return issues
 
 
-def _observational_issues(document: Mapping[str, Any], registries: Mapping[str, Any]) -> list[tuple[str, str]]:
+def _observational_issues(registries: Mapping[str, Any]) -> list[tuple[str, str]]:
     issues: list[tuple[str, str]] = []
     observation = registries["observational_design"]
     if observation is None:
@@ -3908,6 +3916,13 @@ def _allocation_issues(
     arm_id = arm["arm_id"]
     if row["not_allocated_n"]:
         issues.append(("enrolled_not_allocated", f"Arm {arm_id} has enrolled units not allocated: {row['not_allocated_unit_ids']}."))
+    if not row["enrollment_allocation_conservation"]:
+        allocated_not_enrolled = sorted(set(row["allocated_unit_ids"]) - set(row["enrolled_unit_ids"]))
+        issues.append((
+            "enrollment_allocation_conservation",
+            f"Arm {arm_id} enrolled and allocated unit sets do not conserve; "
+            f"enrolled_not_allocated={row['not_allocated_unit_ids']} allocated_not_enrolled={allocated_not_enrolled}.",
+        ))
     if not row["allocation_partition_conservation"]:
         issues.append(("allocation_conservation", f"Arm {arm_id} allocated units do not exactly conserve into analyzed/excluded/unknown."))
     if row["unknown_analysis_n"]:
@@ -4103,7 +4118,7 @@ def _d1_specific_issues(
     issues.extend(_cross_arm_alias_issues(registries, budget))
     issues.extend(_d1_d6_consistency_issues(registries))
     if document["design_class"] == "human_observational":
-        issues.extend(_observational_issues(document, registries))
+        issues.extend(_observational_issues(registries))
     return issues
 
 
@@ -4324,21 +4339,18 @@ def _d5_d6_neoplasia_consistency_issues(registries: Mapping[str, Any]) -> list[t
     return issues
 
 
-def _d5_specific_issues(document: Mapping[str, Any], registries: Mapping[str, Any]) -> list[tuple[str, str]]:
-    issues: list[tuple[str, str]] = []
+def _d5_specific_issues(document: Mapping[str, Any], registries: Mapping[str, Any], issues: _Issues) -> None:
     scope = document["research_scope"]["pathology_scope"]
     if document["model_class"] == "human" and scope["taxonomy_system"] != "WHO_ICD-O":
-        issues.append(("d5_taxonomy_model_mismatch", "Human neoplasia pathology requires versioned WHO/ICD-O taxonomy."))
+        issues.add("d5_taxonomy_model_mismatch", "Human neoplasia pathology requires versioned WHO/ICD-O taxonomy.")
     if document["model_class"] == "animal" and scope["taxonomy_system"] != "INHAND":
-        issues.append(("d5_taxonomy_model_mismatch", "Animal neoplasia pathology requires versioned INHAND organ taxonomy."))
+        issues.add("d5_taxonomy_model_mismatch", "Animal neoplasia pathology requires versioned INHAND organ taxonomy.")
     if registries["observations"] and any(item["domain"] == D5 for item in registries["observations"]) and not scope["organ_tissue_ids"]:
-        issues.append(("d5_pathology_scope_empty", "Populated D5 pathology requires a declared nonempty organ/tissue scope."))
-    required_organs = sorted(
-        organ for organ in scope["organ_tissue_ids"]
-        if organ not in scope.get("organ_tissue_exclusions", {})
-    )
+        issues.add("d5_pathology_scope_empty", "Populated D5 pathology requires a declared nonempty organ/tissue scope.")
+    required_organs = _required_pathology_organs(document)
+    required_organ_set = frozenset(required_organs)
     if not required_organs:
-        issues.append(("d5_required_organ_scope_empty", "Pathology scope requires at least one non-excluded organ/tissue."))
+        issues.add("d5_required_organ_scope_empty", "Pathology scope requires at least one non-excluded organ/tissue.")
     roles_by_requirement = {item["requirement_id"]: item["role"] for item in registries["requirements"]}
     arms_by_id = _index_records(registries["arms"], "arm_id")
     observed_organs_by_occurrence: dict[tuple[str, str, Decimal], set[str]] = {}
@@ -4356,6 +4368,7 @@ def _d5_specific_issues(document: Mapping[str, Any], registries: Mapping[str, An
             "incident_neoplasia_incidence", "multiplicity_latency", "metastasis_and_cause",
         }:
             global_observations_by_occurrence.setdefault(key, []).append(observation)
+    sample_limit = 8
     for requirement in registries["requirements"]:
         if requirement["domain"] != D5 or requirement["role"] != "organ_examined_incidence":
             continue
@@ -4363,14 +4376,16 @@ def _d5_specific_issues(document: Mapping[str, Any], registries: Mapping[str, An
         for unit_id in arm["analyzed_unit_ids"]:
             for entry in requirement["schedule"]:
                 key = (requirement["arm_id"], unit_id, entry["time"])
-                observed = observed_organs_by_occurrence.get(key, set())
-                missing = sorted(set(required_organs) - observed)
-                extra = sorted(observed - set(required_organs))
+                observed = observed_organs_by_occurrence.get(key, frozenset())
+                missing = sorted(required_organ_set - observed)
+                extra = sorted(observed - required_organ_set)
                 if missing or extra:
-                    issues.append((
+                    issues.add(
                         "d5_organ_coverage_missing",
-                        f"D5 organ_examined_incidence coverage at {key} must conserve every required organ {required_organs}; missing={missing} extra={extra}.",
-                    ))
+                        f"D5 organ_examined_incidence coverage at {key} must conserve every required organ ({len(required_organs)}); "
+                        f"missing_n={len(missing)} missing_sample={missing[:sample_limit]} "
+                        f"extra_n={len(extra)} extra_sample={extra[:sample_limit]}.",
+                    )
     for key in sorted(organ_status_by_occurrence.keys() & global_observations_by_occurrence.keys(), key=lambda item: (item[0], item[1], item[2])):
         organ_statuses = organ_status_by_occurrence[key]
         positive_organs = sorted(
@@ -4382,15 +4397,15 @@ def _d5_specific_issues(document: Mapping[str, Any], registries: Mapping[str, An
         for observation in global_observations_by_occurrence[key]:
             status = observation["detection_status"]
             if status == "positive" and not positive_organs:
-                issues.append((
+                issues.add(
                     "d5_organ_aggregate_mismatch",
                     f"Global D5 role {observation['role']} is positive at {key} but no required examined organ is positive (organs={sorted(organ_statuses.items())}).",
-                ))
+                )
             elif status == "negative" and not all_organs_negative:
-                issues.append((
+                issues.add(
                     "d5_organ_aggregate_mismatch",
                     f"Global D5 role {observation['role']} is negative at {key} but not every required examined organ is negative (organs={sorted(organ_statuses.items())}).",
-                ))
+                )
     grouped: dict[tuple[str, str, Decimal], list[Mapping[str, Any]]] = {}
     for observation in registries["observations"]:
         if observation["domain"] != D5:
@@ -4411,9 +4426,8 @@ def _d5_specific_issues(document: Mapping[str, Any], registries: Mapping[str, An
             for record in records
         }
         if len(signatures) > 1:
-            issues.append(("d5_cross_role_inconsistent", f"D5 pathology/incidence roles disagree at {key}."))
+            issues.add("d5_cross_role_inconsistent", f"D5 pathology/incidence roles disagree at {key}.")
     issues.extend(_d5_d6_neoplasia_consistency_issues(registries))
-    return issues
 
 
 def _d6_specific_issues(document: Mapping[str, Any], registries: Mapping[str, Any]) -> list[tuple[str, str]]:
@@ -4422,6 +4436,7 @@ def _d6_specific_issues(document: Mapping[str, Any], registries: Mapping[str, An
     cessation = registries["cessation_design"]
     if cessation is None:
         return [("missing_cessation_design", "D6 requires an explicit cessation_design; single administration or permanent editing never exempts late surveillance.")]
+    units = _index_records(registries["units"], "unit_id")
     maximum = document["maximum_followup"]
     last_admin = document["index_exposure"]["administration_times"][-1]
     if not _provenance_is_measured(cessation):
@@ -4473,6 +4488,18 @@ def _d6_specific_issues(document: Mapping[str, Any], registries: Mapping[str, An
         issues.append(("persistent_unit_identity_missing", "Persistent lesion/clone state requires exact persistent unit IDs."))
     if not persistent_downstream and downstream["persistent_unit_ids"]:
         issues.append(("persistence_state_contradiction", "Nonpersistent lesion/clone state cannot carry persistent unit IDs."))
+    allocated_unit_ids = {unit_id for arm in registries["arms"] for unit_id in arm["allocated_unit_ids"]}
+    declared_unit_ids = set(units)
+    for label, entry in (("Vector", pen), ("Edit", edit), ("Lesion/clone", downstream)):
+        persistent_ids = set(entry["persistent_unit_ids"])
+        undeclared = sorted(persistent_ids - declared_unit_ids)
+        unallocated = sorted((persistent_ids & declared_unit_ids) - allocated_unit_ids)
+        if undeclared or unallocated:
+            issues.append((
+                "persistent_unit_identity_invalid",
+                f"{label} persistent_unit_ids must reference declared, allocated units; "
+                f"undeclared={undeclared} unallocated={unallocated}.",
+            ))
     late = cessation["late_surveillance"]
     final = late["final_ascertainment_time"]
     horizon = late["risk_based_late_horizon"]
@@ -4501,7 +4528,6 @@ def _d6_specific_issues(document: Mapping[str, Any], registries: Mapping[str, An
     if not times_complete and not coverage_ok:
         issues.append(("repeated_post_cessation_times_missing", "D6 requires at least two post-cessation ascertainments including final or continuous actual coverage through final."))
     risk_sets = {item["arm_id"]: item for item in late["late_risk_sets"]}
-    units = _index_records(registries["units"], "unit_id")
     arm_ids = {arm["arm_id"] for arm in registries["arms"]}
     all_unit_ids = set(units)
     scope = document["research_scope"]["pathology_scope"]
@@ -4651,7 +4677,7 @@ def _domain_gate(
     elif domain == D4:
         issues.extend(_d4_specific_issues(registries))
     elif domain == D5:
-        issues.extend(_d5_specific_issues(document, registries))
+        _d5_specific_issues(document, registries, issues)
     elif domain == D6:
         issues.extend(_d6_specific_issues(document, registries))
 
@@ -4673,7 +4699,6 @@ def _domain_gate(
     observations_by_key = indexes["observations_by_key"]
     requirement_rows: list[dict[str, Any]] = []
     selected_observation_ids: set[str] = set()
-    fulfilled_slots = 0
     for requirement in requirements:
         requirement_id = requirement["requirement_id"]
         arm = arms_by_id[requirement["arm_id"]]
@@ -4816,10 +4841,6 @@ def _domain_gate(
                 f"Requirement {requirement_id} requires at least two independent common completers; found units={len(common_sorted)} components={len(common_clusters)}."
             )
         row_complete = bool(time_rows) and all(row["complete"] for row in time_rows) and floor_ok and not row_codes
-        if row_complete:
-            identity = (requirement["arm_id"], requirement["stratum_id"], requirement["role"])
-            if identity in expected_keys:
-                fulfilled_slots += 1
         requirement_rows.append({
             "requirement_id": requirement_id,
             "domain": domain,
@@ -5048,12 +5069,22 @@ def _preflight_serialized_ceiling(document: Mapping[str, Any]) -> int:
         for arm in arms:
             if isinstance(arm, Mapping):
                 analyzed = arm.get("analyzed_unit_ids", ())
-                arm_units[arm.get("arm_id")] = len(analyzed) if isinstance(analyzed, Sequence) else 0
+                arm_id = arm.get("arm_id")
+                try:
+                    hash(arm_id)
+                except TypeError as error:
+                    raise ValueError("genomic-instability report preflight arm_id must be hashable") from error
+                arm_units[arm_id] = len(analyzed) if isinstance(analyzed, Sequence) else 0
         for requirement in requirements:
             if isinstance(requirement, Mapping):
                 schedule = requirement.get("schedule", ())
                 sched_n = len(schedule) if isinstance(schedule, Sequence) else 0
-                unit_n = arm_units.get(requirement.get("arm_id"), 0)
+                arm_id = requirement.get("arm_id")
+                try:
+                    hash(arm_id)
+                except TypeError as error:
+                    raise ValueError("genomic-instability report preflight arm_id must be hashable") from error
+                unit_n = arm_units.get(arm_id, 0)
                 estimate += sched_n * max(1, unit_n) * (8192 + 16 * max_text)
     if estimate > MAX_PREFLIGHT_ALLOCATION_ESTIMATE:
         raise ValueError(
@@ -5074,7 +5105,7 @@ def _claim_gates_dict() -> dict[str, Any]:
 
 
 def _qc_assessment_rows(
-    registries: Mapping[str, Any], indexes: Mapping[str, Any], qc_issue_map: Mapping[str, Sequence[tuple[str, str]]],
+    registries: Mapping[str, Any], indexes: Mapping[str, Any],
 ) -> list[dict[str, Any]]:
     rows = []
     for qc in registries["qc_records"]:
@@ -5175,10 +5206,10 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
     req_base_issues: dict[str, list[tuple[str, str]]] = {}
     for requirement in registries["requirements"]:
         assay = indexes["assays"][requirement["assay_id"]]
-        arm = indexes["arms"][requirement["arm_id"]]
         req_base_issues[requirement["requirement_id"]] = _requirement_base_issues(
-            requirement, assay, arm, normalized, registries["cessation_design"], qc_issue_map[requirement["requirement_id"]]
+            requirement, assay, normalized, registries["cessation_design"], qc_issue_map[requirement["requirement_id"]]
         )
+    persistence_unit_sets = _d6_persistence_unit_sets(registries["cessation_design"])
     observation_issue_map: dict[str, list[tuple[str, str]]] = {}
     for observation in registries["observations"]:
         requirement = indexes["requirements"][observation["requirement_id"]]
@@ -5186,7 +5217,7 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
         arm = indexes["arms"][observation["arm_id"]]
         unit = indexes["units"][observation["unit_id"]]
         observation_issue_map[observation["observation_id"]] = _observation_issues(
-            observation, requirement, assay, arm, unit, normalized
+            observation, requirement, assay, arm, unit, normalized, persistence_unit_sets
         )
     gates, summaries, domain_resources = {}, {}, {}
     for domain in EMPIRICAL_DOMAINS:
@@ -5208,7 +5239,7 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
             "blocking_codes": codes,
             "blocking_reasons": reasons,
         })
-    qc_assessments = _qc_assessment_rows(registries, indexes, qc_issue_map)
+    qc_assessments = _qc_assessment_rows(registries, indexes)
     treated_index_exposure_measured = any(
         arm["exposure_group"] == "index_exposure"
         and observation["domain"] == D1
