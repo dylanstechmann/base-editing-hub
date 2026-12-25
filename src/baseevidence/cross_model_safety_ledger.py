@@ -1206,7 +1206,7 @@ def _truncate_utf8(value: str, maximum_bytes: int = _MAX_ERROR_TEXT_BYTES) -> st
     return "".join(pieces)
 
 
-def _bounded_json_equal(left: Any, right: Any) -> bool:
+def _json_exact_equal(left: Any, right: Any) -> bool:
     try:
         stack: list[tuple[Any, Any, int]] = [(left, right, 1)]
         nodes = 0
@@ -1264,12 +1264,43 @@ def _cached_plan_current_report(
     document: Any,
     cached_plan: Mapping[str, Any],
     source_id: str,
+    scope_id: str,
+    pin: Any,
     label: str,
 ) -> Mapping[str, Any]:
     if not isinstance(document, Mapping):
         raise ValueError(f"source {source_id} {label} report must be a JSON object")
     if not isinstance(cached_plan, Mapping):
         raise ValueError(f"source {source_id} {label} cached plan must be an object")
+    if not isinstance(scope_id, str):
+        raise ValueError(f"source {source_id} {label} scope_id must be a string")
+    if cached_plan.get("source_id") != source_id or not isinstance(cached_plan.get("source_id"), str):
+        raise ValueError(f"source {source_id} {label} cached plan source_id does not match current source")
+    if cached_plan.get("scope_id") != scope_id or not isinstance(cached_plan.get("scope_id"), str):
+        raise ValueError(f"source {source_id} {label} cached plan scope_id does not match current scope")
+    if document.get("scope_id") != scope_id:
+        raise ValueError(f"source {source_id} {label} document scope_id does not match current scope")
+    if not isinstance(pin, Mapping):
+        raise ValueError(f"source {source_id} {label} current pin must be an object")
+    cached_pin = cached_plan.get("pin")
+    if not isinstance(cached_pin, Mapping):
+        raise ValueError(f"source {source_id} {label} cached plan pin must be an object")
+    for pin_name, pin_value in (("current pin", pin), ("cached plan pin", cached_pin)):
+        bytes_value = pin_value.get("bytes")
+        sha_value = pin_value.get("sha256")
+        path_value = pin_value.get("path")
+        if type(bytes_value) is not int or bytes_value < 0:
+            raise ValueError(
+                f"source {source_id} {label} {pin_name} bytes must be a nonnegative integer"
+            )
+        if not isinstance(sha_value, str) or SHA256_RE.fullmatch(sha_value) is None:
+            raise ValueError(
+                f"source {source_id} {label} {pin_name} sha256 must be 64 lowercase hexadecimal characters"
+            )
+        if path_value is not None and not isinstance(path_value, str):
+            raise ValueError(f"source {source_id} {label} {pin_name} path must be a string")
+    if not _json_exact_equal(pin, cached_pin):
+        raise ValueError(f"source {source_id} {label} cached plan pin does not match current pin")
     if "native_report" not in cached_plan:
         raise ValueError(f"source {source_id} {label} cached plan is missing native_report")
     cached_report = cached_plan["native_report"]
@@ -1279,7 +1310,7 @@ def _cached_plan_current_report(
         raise ValueError(
             f"source {source_id} {label} cached plan native_report must be an object"
         )
-    if not _bounded_json_equal(cached_report, document):
+    if not _json_exact_equal(cached_report, document):
         raise ValueError(
             f"source {source_id} {label} cached plan native_report does not match current document"
         )
@@ -1372,17 +1403,6 @@ def _count(value: Any, name: str, *, minimum: int, maximum: int) -> int:
     if type(value) is not int or not minimum <= value <= maximum:
         raise ValueError(f"{name} must be an integer from {minimum} to {maximum}")
     return value
-
-
-def _json_exact_equal(left: Any, right: Any) -> bool:
-    """Compare JSON values without Python's bool/int or int/float coercion."""
-    if type(left) is not type(right):
-        return False
-    if isinstance(left, dict):
-        return left.keys() == right.keys() and all(_json_exact_equal(left[key], right[key]) for key in left)
-    if isinstance(left, list):
-        return len(left) == len(right) and all(_json_exact_equal(a, b) for a, b in zip(left, right, strict=True))
-    return left == right
 
 
 def _string_array(value: Any, name: str, *, maximum_items: int = 256, maximum_text: int = 4000) -> list[str]:
@@ -4937,7 +4957,7 @@ def _adapt_longevity_aging_empirical(
             source_id, document, pin, scope_id, _cached_plan=plan,
         )
     if _cached_plan is not None:
-        report = _cached_plan_current_report(document, _cached_plan, source_id, "longevity/aging")
+        report = _cached_plan_current_report(document, _cached_plan, source_id, scope_id, pin, "longevity/aging")
     else:
         if document.get("scope_id") != scope_id:
             raise ValueError(f"source {source_id} scope_id does not match its declared request scope label")
@@ -5762,6 +5782,7 @@ def _adapt_longevity_aging_empirical(
         return {
             "_longevity_plan": True,
             "native_report": report,
+            "source_id": source_id,
             "pin": pin,
             "scope_id": scope_id,
             "domains": domain_preflight_plans,
@@ -5974,7 +5995,7 @@ def _adapt_regenerative_repair_empirical(
         )
     clone = (lambda value: value) if _preflight_only else copy.deepcopy
     if _cached_plan is not None:
-        report = _cached_plan_current_report(document, _cached_plan, source_id, "regenerative-repair")
+        report = _cached_plan_current_report(document, _cached_plan, source_id, scope_id, pin, "regenerative-repair")
     else:
         if not isinstance(document, Mapping):
             raise ValueError(f"source {source_id} report must be a JSON object")
@@ -7733,6 +7754,7 @@ def _adapt_regenerative_repair_empirical(
         return {
             "_regenerative_plan": True,
             "native_report": report,
+            "source_id": source_id,
             "pin": pin,
             "scope_id": scope_id,
             "domains": domain_preflight_plans,
@@ -8058,7 +8080,7 @@ def _adapt_combination_interaction_empirical(
         )
     clone = (lambda value: value) if _preflight_only else copy.deepcopy
     if _cached_plan is not None:
-        report = _cached_plan_current_report(document, _cached_plan, source_id, "combination-interaction")
+        report = _cached_plan_current_report(document, _cached_plan, source_id, scope_id, pin, "combination-interaction")
     else:
         if not isinstance(document, Mapping):
             raise ValueError(f"source {source_id} report must be a JSON object")
@@ -8954,8 +8976,8 @@ def _adapt_combination_interaction_empirical(
                 f"combination-interaction adapter serialized lower bound exceeds {_schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'serialized_lower_bound_bytes')} before occurrence/status materialization"
             )
         final_plan = {
-            "_combination_plan": True, "native_report": report, "pin": pin, "scope_id": scope_id,
-            "domains": domain_preflight_plans, "resource_usage": preflight_usage,
+            "_combination_plan": True, "native_report": report, "source_id": source_id, "pin": pin,
+            "scope_id": scope_id, "domains": domain_preflight_plans, "resource_usage": preflight_usage,
         }
         if _cached_plan is not None and _cached_plan.get("accounting_only"):
             _cached_plan.clear()
@@ -9307,7 +9329,7 @@ def _adapt_genomic_instability_oncogenic_empirical(
     clone = (lambda value: value) if _preflight_only else copy.deepcopy
     raw_accounting: dict[str, int] | None = None
     if _cached_plan is not None:
-        report = _cached_plan_current_report(document, _cached_plan, source_id, "genomic-instability")
+        report = _cached_plan_current_report(document, _cached_plan, source_id, scope_id, pin, "genomic-instability")
         raw_accounting = _cached_plan.get("raw_accounting")
     else:
         if not isinstance(document, Mapping):

@@ -2794,6 +2794,81 @@ class Wave28GenomicInstabilityOncogenicLedgerBasicChecks(unittest.TestCase):
                 materialize(candidate)
             self.assertNotIsInstance(raised.exception, (TypeError, RecursionError))
 
+    def test_cached_plan_metadata_binding_rejects_wrong_scope_source_and_pin(self):
+        parsed = ledger_module._parse_report_json(self.demo_raw, "TEST-WAVE28-CACHED-METADATA")
+        pin = {
+            "path": "demo.json", "bytes": len(self.demo_raw),
+            "sha256": hashlib.sha256(self.demo_raw).hexdigest(),
+        }
+        scope = self.demo_report["scope_id"]
+        source_id = "TEST-WAVE28-CACHED-METADATA"
+        plan = ledger_module._adapt_genomic_instability_oncogenic_empirical(
+            source_id, parsed, pin, scope, _preflight_only=True,
+        )
+
+        def materialize(candidate=None, document=parsed, current_scope=scope, current_pin=pin, current_source=source_id):
+            return ledger_module._adapt_genomic_instability_oncogenic_empirical(
+                current_source, document, current_pin, current_scope,
+                _cached_plan=plan if candidate is None else candidate,
+            )
+
+        valid = materialize(copy.deepcopy(plan))
+        self.assertEqual(valid["schema_id"], ledger_module.GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_SCHEMA)
+        with self.assertRaisesRegex(ValueError, "scope_id"):
+            materialize(current_scope="WRONG-CURRENT-SCOPE")
+        with self.assertRaisesRegex(ValueError, "scope_id"):
+            materialize(candidate=copy.deepcopy(plan), current_scope="WRONG-CURRENT-SCOPE")
+        wrong_scope_plan = copy.deepcopy(plan)
+        wrong_scope_plan["scope_id"] = "WRONG-PLAN-SCOPE"
+        with self.assertRaisesRegex(ValueError, "scope_id"):
+            materialize(candidate=wrong_scope_plan)
+        wrong_scope_document = copy.deepcopy(parsed)
+        wrong_scope_document["scope_id"] = "WRONG-DOCUMENT-SCOPE"
+        with self.assertRaisesRegex(ValueError, "scope_id"):
+            materialize(document=wrong_scope_document)
+        with self.assertRaisesRegex(ValueError, "source_id"):
+            materialize(current_source="WRONG-CURRENT-SOURCE")
+        wrong_source_plan = copy.deepcopy(plan)
+        wrong_source_plan["source_id"] = "WRONG-PLAN-SOURCE"
+        with self.assertRaisesRegex(ValueError, "source_id"):
+            materialize(candidate=wrong_source_plan)
+        for label, bad_pin in (
+            ("zero_sha", {**pin, "sha256": "0" * 64}),
+            ("fabricated_sha", {**pin, "sha256": "f" * 64}),
+            ("wrong_bytes", {**pin, "bytes": pin["bytes"] + 1}),
+            ("wrong_path", {**pin, "path": "other-demo.json"}),
+            ("missing_path_vs_matching", {"bytes": pin["bytes"], "sha256": pin["sha256"]}),
+            ("bad_path_type", {**pin, "path": 7}),
+            ("bad_sha_type", {**pin, "sha256": 7}),
+            ("bad_bytes_type", {**pin, "bytes": True}),
+            ("missing_bytes", {"path": pin["path"], "sha256": pin["sha256"]}),
+        ):
+            with self.subTest(bad_pin=label), mock.patch.object(
+                ledger_module, "_empirical_domain", side_effect=AssertionError("emitted with bad pin"),
+            ):
+                with self.assertRaisesRegex(ValueError, "pin"):
+                    materialize(current_pin=bad_pin)
+        with mock.patch.object(
+            ledger_module, "_empirical_domain", side_effect=AssertionError("emitted with bad metadata"),
+        ):
+            for mutate in (
+                lambda candidate: candidate.pop("scope_id"),
+                lambda candidate: candidate.update(scope_id=None),
+                lambda candidate: candidate.pop("source_id"),
+                lambda candidate: candidate.update(source_id=7),
+                lambda candidate: candidate.pop("pin"),
+                lambda candidate: candidate.update(pin=[]),
+                lambda candidate: candidate["pin"].update(bytes=-1),
+            ):
+                candidate = copy.deepcopy(plan)
+                mutate(candidate)
+                with self.assertRaises(ValueError):
+                    materialize(candidate=candidate)
+        with self.assertRaisesRegex(ValueError, "scope_id"):
+            ledger_module._adapt_genomic_instability_oncogenic_empirical(
+                source_id, parsed, pin, "WRONG-CURRENT-SCOPE", _preflight_only=True,
+            )
+
     def test_cache_digest_call_counts_and_streaming_digest_parity(self):
         _animal_report, animal_raw, animal_composed, _document = self.complete["animal"]
         parsed = ledger_module._parse_report_json(animal_raw, "TEST-WAVE28-DIGEST-COUNTS")

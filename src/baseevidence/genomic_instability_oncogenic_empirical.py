@@ -626,8 +626,7 @@ class _Issues:
         stored_message = _truncate_utf8_bytes(message)
         if stored_message not in self._reason_set:
             message_bytes = len(stored_message.encode("utf-8"))
-            self.budget.charge_blocking_reason_bytes(message_bytes)
-            self.budget.charge_blocking(1)
+            self.budget.charge_blocking_reason(message_bytes)
             self._reason_set.add(stored_message)
             self.reasons.append(stored_message)
             self._reason_bytes += message_bytes
@@ -703,15 +702,13 @@ class _WorkBudget:
             raise ValueError(f"analyzed-unit loop work exceeds pre-materialization budget {MAX_ANALYZED_UNIT_WORK}")
         self.analyzed_units += count
 
-    def charge_blocking(self, count: int) -> None:
-        if self.blocking_reasons + count > MAX_BLOCKING_REASONS:
-            raise ValueError(f"blocking reasons exceed {MAX_BLOCKING_REASONS}")
-        self.blocking_reasons += count
-
-    def charge_blocking_reason_bytes(self, count: int) -> None:
-        if self.blocking_reason_bytes + count > MAX_BLOCKING_REASON_BYTES:
+    def charge_blocking_reason(self, message_bytes: int) -> None:
+        if self.blocking_reason_bytes + message_bytes > MAX_BLOCKING_REASON_BYTES:
             raise ValueError(f"blocking reason bytes exceed {MAX_BLOCKING_REASON_BYTES}")
-        self.blocking_reason_bytes += count
+        if self.blocking_reasons + 1 > MAX_BLOCKING_REASONS:
+            raise ValueError(f"blocking reasons exceed {MAX_BLOCKING_REASONS}")
+        self.blocking_reasons += 1
+        self.blocking_reason_bytes += message_bytes
 
     def charge_common(self, count: int) -> None:
         if self.common + count > MAX_COMMON_COMPLETERS:

@@ -5799,6 +5799,55 @@ class GenomicInstabilityWave28ReviewRemediationTests(unittest.TestCase):
             self.assertEqual(50, capped_budget.blocking_reason_bytes)
             self.assertEqual(1, len(two.reasons))
 
+    def test_issue_reason_budget_charging_is_atomic_on_count_and_byte_failures(self):
+        count_budget = empirical._WorkBudget()
+        count_issues = empirical._Issues(count_budget)
+        with (
+            mock.patch.object(empirical, "MAX_BLOCKING_REASONS", 2),
+            mock.patch.object(empirical, "MAX_BLOCKING_REASON_BYTES", 1_000),
+        ):
+            count_issues.add("first_code", "first")
+            count_issues.add("second_code", "second")
+            prior_reasons = list(count_issues.reasons)
+            prior_codes = list(count_issues.codes)
+            prior_reason_bytes = count_issues.reason_bytes
+            prior_budget_count = count_budget.blocking_reasons
+            prior_budget_bytes = count_budget.blocking_reason_bytes
+            self.assertEqual(prior_budget_count, 2)
+            self.assertGreater(prior_budget_bytes, 0)
+            with self.assertRaisesRegex(ValueError, "blocking reasons exceed 2"):
+                count_issues.add("third_code", "third")
+            self.assertEqual(count_budget.blocking_reasons, prior_budget_count)
+            self.assertEqual(count_budget.blocking_reason_bytes, prior_budget_bytes)
+            self.assertEqual(count_issues.reason_bytes, prior_reason_bytes)
+            self.assertEqual(count_issues.reasons, prior_reasons)
+            self.assertEqual(count_issues.codes, prior_codes)
+            self.assertNotIn("third", count_issues._reason_set)
+            self.assertNotIn("third_code", count_issues.codes)
+        byte_budget = empirical._WorkBudget()
+        byte_issues = empirical._Issues(byte_budget)
+        with (
+            mock.patch.object(empirical, "MAX_BLOCKING_REASONS", 10),
+            mock.patch.object(empirical, "MAX_BLOCKING_REASON_BYTES", 10),
+        ):
+            byte_issues.add("first_code", "12345")
+            prior_reasons = list(byte_issues.reasons)
+            prior_codes = list(byte_issues.codes)
+            prior_reason_bytes = byte_issues.reason_bytes
+            prior_budget_count = byte_budget.blocking_reasons
+            prior_budget_bytes = byte_budget.blocking_reason_bytes
+            self.assertEqual(prior_budget_count, 1)
+            self.assertEqual(prior_budget_bytes, 5)
+            with self.assertRaisesRegex(ValueError, "blocking reason bytes exceed 10"):
+                byte_issues.add("second_code", "123456")
+            self.assertEqual(byte_budget.blocking_reasons, prior_budget_count)
+            self.assertEqual(byte_budget.blocking_reason_bytes, prior_budget_bytes)
+            self.assertEqual(byte_issues.reason_bytes, prior_reason_bytes)
+            self.assertEqual(byte_issues.reasons, prior_reasons)
+            self.assertEqual(byte_issues.codes, prior_codes)
+            self.assertNotIn("123456", byte_issues._reason_set)
+            self.assertNotIn("second_code", byte_issues.codes)
+
     def test_d1_d6_consistency_indexes_avoid_per_record_rescans(self):
         class CountingDecimal(Decimal):
             comparisons = 0
