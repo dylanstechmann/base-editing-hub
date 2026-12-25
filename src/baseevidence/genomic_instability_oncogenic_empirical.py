@@ -594,8 +594,26 @@ MAX_PATHOLOGY_WORK = 1_000_000
 MAX_TERMINAL_WORK = 1_000_000
 MAX_ORGAN_TISSUE_WORK = 1_000_000
 MAX_BLOCKING_REASONS = 20_000
+MAX_BLOCKING_REASON_BYTES = 4_000_000
+MAX_BLOCKING_REASON_TEXT_BYTES = 1_024
 MAX_GAPS_RETAINED = 512
 MAX_NATIVE_NUMBER = Decimal("1e300")
+
+
+def _truncate_utf8_bytes(value: str, maximum_bytes: int) -> str:
+    if maximum_bytes <= 0:
+        return ""
+    encoded = value.encode("utf-8")
+    if len(encoded) <= maximum_bytes:
+        return value
+    if maximum_bytes <= 3:
+        return "." * maximum_bytes
+    prefix = encoded[: maximum_bytes - 3].decode("utf-8", "ignore")
+    return f"{prefix.rstrip()}..."
+
+
+def _truncate_reason_message(message: str) -> str:
+    return _truncate_utf8_bytes(message, MAX_BLOCKING_REASON_TEXT_BYTES)
 
 
 class _Issues:
@@ -603,14 +621,21 @@ class _Issues:
         self.codes: list[str] = []
         self.reasons: list[str] = []
         self._reason_set: set[str] = set()
+        self.reason_bytes = 0
         self.budget = budget
 
     def add(self, code: str, message: str) -> None:
-        if message not in self._reason_set and self.budget is not None:
-            self.budget.charge_blocking(1)
-        if message not in self._reason_set:
-            self._reason_set.add(message)
-            self.reasons.append(message)
+        stored_message = _truncate_reason_message(message)
+        if stored_message not in self._reason_set:
+            message_bytes = len(stored_message.encode("utf-8"))
+            if self.reason_bytes + message_bytes > MAX_BLOCKING_REASON_BYTES:
+                raise ValueError(f"blocking reason bytes exceed {MAX_BLOCKING_REASON_BYTES}")
+            if self.budget is not None:
+                self.budget.charge_blocking_reason_bytes(message_bytes)
+                self.budget.charge_blocking(1)
+            self._reason_set.add(stored_message)
+            self.reasons.append(stored_message)
+            self.reason_bytes += message_bytes
         if code not in self.codes:
             self.codes.append(code)
         if len(self.reasons) > MAX_BLOCKING_REASONS:
@@ -647,6 +672,7 @@ class _WorkBudget:
         self.index = 0
         self.analyzed_units = 0
         self.blocking_reasons = 0
+        self.blocking_reason_bytes = 0
         self.common = 0
         self.schedule = 0
         self.clones = 0
@@ -688,6 +714,11 @@ class _WorkBudget:
         if self.blocking_reasons + count > MAX_BLOCKING_REASONS:
             raise ValueError(f"blocking reasons exceed {MAX_BLOCKING_REASONS}")
         self.blocking_reasons += count
+
+    def charge_blocking_reason_bytes(self, count: int) -> None:
+        if self.blocking_reason_bytes + count > MAX_BLOCKING_REASON_BYTES:
+            raise ValueError(f"blocking reason bytes exceed {MAX_BLOCKING_REASON_BYTES}")
+        self.blocking_reason_bytes += count
 
     def charge_common(self, count: int) -> None:
         if self.common + count > MAX_COMMON_COMPLETERS:
@@ -3420,7 +3451,7 @@ def _d6_persistence_unit_sets(
 
 
 def _d6_expected_persistence_state(
-    design_state: str, unit_id: str, persistent_unit_ids: frozenset[str] | Sequence[str], is_control: bool,
+    design_state: str, unit_id: str, persistent_unit_ids: frozenset[str], is_control: bool,
 ) -> str:
     if is_control:
         return "absent" if design_state in {"persistent", "absent", "cleared", "resolved"} else design_state
@@ -3432,7 +3463,7 @@ def _d6_expected_persistence_state(
 def _d6_measurement_issues(
     observation: Mapping[str, Any], requirement: Mapping[str, Any],
     cessation: Mapping[str, Any] | None, arm: Mapping[str, Any],
-    persistent_unit_sets: Mapping[str, frozenset[str]] | None = None,
+    persistent_unit_sets: Mapping[str, frozenset[str]],
 ) -> list[tuple[str, str]]:
     issues: list[tuple[str, str]] = []
     label = f"Observation {observation['observation_id']}"
@@ -3440,8 +3471,6 @@ def _d6_measurement_issues(
     if cessation is None:
         issues.append(("missing_cessation_design", f"{label} D6 observation requires a termination/cessation design."))
         return issues
-    if persistent_unit_sets is None:
-        persistent_unit_sets = _d6_persistence_unit_sets(cessation)
     detection = observation["detection_status"]
     is_control = arm["exposure_group"] == "control"
     unit_id = observation["unit_id"]
@@ -3542,7 +3571,7 @@ def _d6_measurement_issues(
 def _measurement_issues(
     observation: Mapping[str, Any], assay: Mapping[str, Any], requirement: Mapping[str, Any],
     arm: Mapping[str, Any], unit: Mapping[str, Any], document: Mapping[str, Any],
-    persistence_unit_sets: Mapping[str, frozenset[str]] | None = None,
+    persistence_unit_sets: Mapping[str, frozenset[str]],
 ) -> list[tuple[str, str]]:
     issues: list[tuple[str, str]] = []
     label = f"Observation {observation['observation_id']}"
@@ -3636,7 +3665,7 @@ def _measurement_issues(
 def _observation_issues(
     observation: Mapping[str, Any], requirement: Mapping[str, Any], assay: Mapping[str, Any],
     arm: Mapping[str, Any], unit: Mapping[str, Any], document: Mapping[str, Any],
-    persistence_unit_sets: Mapping[str, frozenset[str]] | None = None,
+    persistence_unit_sets: Mapping[str, frozenset[str]],
 ) -> list[tuple[str, str]]:
     issues: list[tuple[str, str]] = []
     label = f"Observation {observation['observation_id']}"
@@ -4339,6 +4368,42 @@ def _d5_d6_neoplasia_consistency_issues(registries: Mapping[str, Any]) -> list[t
     return issues
 
 
+def _compact_diagnostic_token(value: str, maximum_bytes: int = 24) -> str:
+    encoded = value.encode("utf-8")
+    if len(encoded) <= maximum_bytes:
+        return value
+    if maximum_bytes <= 3:
+        return encoded[:maximum_bytes].decode("utf-8", "ignore")
+    budget = maximum_bytes - 3
+    head_bytes = budget // 2
+    tail_bytes = budget - head_bytes
+    head = encoded[:head_bytes].decode("utf-8", "ignore")
+    tail = encoded[-tail_bytes:].decode("utf-8", "ignore") if tail_bytes > 0 else ""
+    return f"{head}...{tail}"
+
+
+def _compact_diagnostic_decimal(value: Decimal) -> str:
+    text = str(value)
+    if len(text) <= 32:
+        return text
+    sign, digits, exponent = value.as_tuple()
+    digit_text = "".join(str(digit) for digit in digits)
+    adjusted = exponent + len(digit_text) - 1
+    prefix = "-" if sign else ""
+    if len(digit_text) <= 1:
+        return f"{prefix}{digit_text}...e{adjusted:+d}"
+    return f"{prefix}{digit_text[0]}.{digit_text[1:18]}...e{adjusted:+d}"
+
+
+def _d5_reason_key(key: tuple[str, str, Decimal]) -> str:
+    arm_id, unit_id, scheduled_time = key
+    return (
+        f"({_compact_diagnostic_token(arm_id)}, "
+        f"{_compact_diagnostic_token(unit_id)}, "
+        f"{_compact_diagnostic_decimal(scheduled_time)})"
+    )
+
+
 def _d5_specific_issues(document: Mapping[str, Any], registries: Mapping[str, Any], issues: _Issues) -> None:
     scope = document["research_scope"]["pathology_scope"]
     if document["model_class"] == "human" and scope["taxonomy_system"] != "WHO_ICD-O":
@@ -4380,11 +4445,17 @@ def _d5_specific_issues(document: Mapping[str, Any], registries: Mapping[str, An
                 missing = sorted(required_organ_set - observed)
                 extra = sorted(observed - required_organ_set)
                 if missing or extra:
+                    missing_sample = [
+                        _compact_diagnostic_token(organ) for organ in missing[:sample_limit]
+                    ]
+                    extra_sample = [
+                        _compact_diagnostic_token(organ) for organ in extra[:sample_limit]
+                    ]
                     issues.add(
                         "d5_organ_coverage_missing",
-                        f"D5 organ_examined_incidence coverage at {key} must conserve every required organ ({len(required_organs)}); "
-                        f"missing_n={len(missing)} missing_sample={missing[:sample_limit]} "
-                        f"extra_n={len(extra)} extra_sample={extra[:sample_limit]}.",
+                        f"D5 organ_examined_incidence coverage at {_d5_reason_key(key)} must conserve every required organ ({len(required_organs)}); "
+                        f"missing_n={len(missing)} missing_sample={missing_sample} "
+                        f"extra_n={len(extra)} extra_sample={extra_sample}.",
                     )
     for key in sorted(organ_status_by_occurrence.keys() & global_observations_by_occurrence.keys(), key=lambda item: (item[0], item[1], item[2])):
         organ_statuses = organ_status_by_occurrence[key]
@@ -4394,17 +4465,18 @@ def _d5_specific_issues(document: Mapping[str, Any], registries: Mapping[str, An
         all_organs_negative = all(
             organ_statuses.get(organ) == "negative" for organ in required_organs
         )
+        reason_key = _d5_reason_key(key)
         for observation in global_observations_by_occurrence[key]:
             status = observation["detection_status"]
             if status == "positive" and not positive_organs:
                 issues.add(
                     "d5_organ_aggregate_mismatch",
-                    f"Global D5 role {observation['role']} is positive at {key} but no required examined organ is positive (organs={sorted(organ_statuses.items())}).",
+                    f"Global D5 role {observation['role']} is positive at {reason_key} but no required examined organ is positive (organs={sorted(organ_statuses.items())}).",
                 )
             elif status == "negative" and not all_organs_negative:
                 issues.add(
                     "d5_organ_aggregate_mismatch",
-                    f"Global D5 role {observation['role']} is negative at {key} but not every required examined organ is negative (organs={sorted(organ_statuses.items())}).",
+                    f"Global D5 role {observation['role']} is negative at {reason_key} but not every required examined organ is negative (organs={sorted(organ_statuses.items())}).",
                 )
     grouped: dict[tuple[str, str, Decimal], list[Mapping[str, Any]]] = {}
     for observation in registries["observations"]:
@@ -4426,7 +4498,7 @@ def _d5_specific_issues(document: Mapping[str, Any], registries: Mapping[str, An
             for record in records
         }
         if len(signatures) > 1:
-            issues.add("d5_cross_role_inconsistent", f"D5 pathology/incidence roles disagree at {key}.")
+            issues.add("d5_cross_role_inconsistent", f"D5 pathology/incidence roles disagree at {_d5_reason_key(key)}.")
     issues.extend(_d5_d6_neoplasia_consistency_issues(registries))
 
 
@@ -4489,16 +4561,25 @@ def _d6_specific_issues(document: Mapping[str, Any], registries: Mapping[str, An
     if not persistent_downstream and downstream["persistent_unit_ids"]:
         issues.append(("persistence_state_contradiction", "Nonpersistent lesion/clone state cannot carry persistent unit IDs."))
     allocated_unit_ids = {unit_id for arm in registries["arms"] for unit_id in arm["allocated_unit_ids"]}
+    index_allocated_unit_ids = {
+        unit_id
+        for arm in registries["arms"]
+        if arm["exposure_group"] != "control"
+        for unit_id in arm["allocated_unit_ids"]
+    }
     declared_unit_ids = set(units)
     for label, entry in (("Vector", pen), ("Edit", edit), ("Lesion/clone", downstream)):
         persistent_ids = set(entry["persistent_unit_ids"])
         undeclared = sorted(persistent_ids - declared_unit_ids)
         unallocated = sorted((persistent_ids & declared_unit_ids) - allocated_unit_ids)
-        if undeclared or unallocated:
+        control_allocated = sorted(
+            (persistent_ids & declared_unit_ids) & (allocated_unit_ids - index_allocated_unit_ids)
+        )
+        if undeclared or unallocated or control_allocated:
             issues.append((
                 "persistent_unit_identity_invalid",
-                f"{label} persistent_unit_ids must reference declared, allocated units; "
-                f"undeclared={undeclared} unallocated={unallocated}.",
+                f"{label} persistent_unit_ids must reference declared, allocated index-exposure units; "
+                f"undeclared={undeclared} unallocated={unallocated} control_allocated={control_allocated}.",
             ))
     late = cessation["late_surveillance"]
     final = late["final_ascertainment_time"]

@@ -5180,6 +5180,7 @@ class GenomicInstabilityWave28ReviewRemediationTests(unittest.TestCase):
 
     def test_d6_persistent_unit_ids_must_be_declared_and_allocated(self):
         self.assert_eligible(copy.deepcopy(self.persistent))
+        self.assert_eligible(measured_animal_two_stratum_document())
         for field in ("vector_persistence", "edit_persistence", "lesion_clone_persistence"):
             with self.subTest(field=field, case="ghost"):
                 document = copy.deepcopy(self.persistent)
@@ -5213,6 +5214,12 @@ class GenomicInstabilityWave28ReviewRemediationTests(unittest.TestCase):
                 document["cessation_design"][field]["persistent_unit_ids"].append(extra_id)
                 report = self.assert_domain_blocked(document, D6, "persistent_unit_identity_invalid")
                 self.assertIn(extra_id, " ".join(report["evidence_gates"][D6]["blocking_reasons"]))
+        for field in ("vector_persistence", "edit_persistence", "lesion_clone_persistence"):
+            with self.subTest(field=field, case="control-arm"):
+                document = copy.deepcopy(self.persistent)
+                document["cessation_design"][field]["persistent_unit_ids"].append("TEST-U-CTL-1")
+                report = self.assert_domain_blocked(document, D6, "persistent_unit_identity_invalid")
+                self.assertIn("TEST-U-CTL-1", " ".join(report["evidence_gates"][D6]["blocking_reasons"]))
 
     def test_d3_unknown_origin_requires_unknown_lesion_origin(self):
         self.assert_eligible(copy.deepcopy(self.animal))
@@ -5256,6 +5263,79 @@ class GenomicInstabilityWave28ReviewRemediationTests(unittest.TestCase):
             self.assertLess(len(reason), 1000)
             self.assertIn("missing_n=63", reason)
             self.assertIn("extra_n=0", reason)
+
+    def test_d5_long_decimal_and_identifier_diagnostics_stay_bounded(self):
+        def rename(value, old, new):
+            if isinstance(value, dict):
+                return {
+                    new if key == old else key: rename(child, old, new)
+                    for key, child in value.items()
+                }
+            if isinstance(value, list):
+                return [rename(child, old, new) for child in value]
+            return new if value == old else value
+
+        long_arm = "TEST-ARM-IDX-" + "A" * 180
+        long_unit = "TEST-U-IDX-1-" + "U" * 180
+        long_organ = "TEST-organ-1-" + "漢" * 150
+        missing_organ = "TEST-organ-missing-" + "é" * 140
+        document = copy.deepcopy(self.animal)
+        document = rename(document, "TEST-ARM-IDX", long_arm)
+        document = rename(document, "TEST-U-IDX-1", long_unit)
+        document = rename(document, "TEST-organ-1", long_organ)
+        document["research_scope"]["pathology_scope"]["organ_tissue_ids"].append(missing_organ)
+        for assay in document["assays"]:
+            if assay["endpoint_kind"] in empirical.D5_ENDPOINT_KINDS:
+                assay["covered_organ_tissue_ids"].append(missing_organ)
+        long_time = Decimal("8." + "0" * 1000)
+        organ_requirement_ids = {
+            item["requirement_id"] for item in document["requirements"]
+            if item["domain"] == D5 and item["role"] == "organ_examined_incidence"
+        }
+        for requirement in document["requirements"]:
+            if requirement["requirement_id"] in organ_requirement_ids:
+                for entry in requirement["schedule"]:
+                    entry["time"] = long_time
+        for observation in document["observations"]:
+            if observation["requirement_id"] in organ_requirement_ids:
+                observation["scheduled_time"] = long_time
+                observation["actual_time"] = long_time
+        for risk_set in document["cessation_design"]["late_surveillance"]["late_risk_sets"]:
+            risk_set["per_organ_covered_unit_ids"][missing_organ] = list(risk_set["allocated_unit_ids"])
+        report = self.assert_domain_blocked(document, D5, "d5_organ_coverage_missing")
+        for gate in report["evidence_gates"].values():
+            for reason in gate["blocking_reasons"]:
+                self.assertLessEqual(
+                    len(reason.encode("utf-8")), empirical.MAX_BLOCKING_REASON_TEXT_BYTES
+                )
+        coverage_reasons = [
+            reason for reason in report["evidence_gates"][D5]["blocking_reasons"]
+            if "organ_examined_incidence coverage" in reason
+        ]
+        self.assertEqual(4, len(coverage_reasons))
+        for reason in coverage_reasons:
+            self.assertIn("missing_n=1", reason)
+            self.assertIn("extra_n=0", reason)
+        encode_genomic_instability_oncogenic_empirical(report)
+
+    def test_blocking_reason_byte_budget_is_enforced_at_exact_boundary(self):
+        broken = copy.deepcopy(self.animal)
+        broken["observations"] = [
+            item for item in broken["observations"] if item["domain"] != D1
+        ]
+        report = assess_genomic_instability_oncogenic_empirical_input(copy.deepcopy(broken))
+        stored_bytes = sum(
+            len(reason.encode("utf-8"))
+            for gate in report["evidence_gates"].values()
+            for reason in gate["blocking_reasons"]
+        )
+        self.assertGreater(stored_bytes, 0)
+        with mock.patch.object(empirical, "MAX_BLOCKING_REASON_BYTES", stored_bytes):
+            exact = assess_genomic_instability_oncogenic_empirical_input(copy.deepcopy(broken))
+            self.assertEqual("none", exact["research_completeness"]["maximum_positive_claim"])
+        with mock.patch.object(empirical, "MAX_BLOCKING_REASON_BYTES", stored_bytes - 1):
+            with self.assertRaisesRegex(ValueError, "blocking reason bytes exceed"):
+                assess_genomic_instability_oncogenic_empirical_input(copy.deepcopy(broken))
 
 
 class GenomicInstabilityNativeOutputPublicationTests(
