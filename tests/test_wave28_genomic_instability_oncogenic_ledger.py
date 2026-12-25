@@ -32,6 +32,42 @@ SELECTORS = tuple(ledger_module.GENOMIC_SELECTOR_KINDS)
 NATIVE = runpy.run_path(str(TEST_DIR / "test_genomic_instability_oncogenic_empirical.py"))
 
 
+class CountingList(list):
+    def __init__(
+        self, values, counter=None, name=None, *, count_items=False, passthrough_deepcopy=False,
+    ):
+        super().__init__(values)
+        self.counter = counter
+        self.name = name
+        self.count_items = count_items
+        self.passthrough_deepcopy = passthrough_deepcopy
+        self.iterations = 0
+        self.iterated_items = 0
+
+    def __iter__(self):
+        self.iterations += 1
+        if self.counter is not None:
+            key = self.name if self.name is not None else "count"
+            self.counter[key] = self.counter.get(key, 0) + 1
+        if self.count_items:
+            self.iterated_items += len(self)
+        return super().__iter__()
+
+    def __deepcopy__(self, memo):
+        if self.passthrough_deepcopy:
+            memo[id(self)] = self
+            return self
+        copied = type(self)(
+            [copy.deepcopy(item, memo) for item in list.__iter__(self)],
+            self.counter,
+            self.name,
+            count_items=self.count_items,
+            passthrough_deepcopy=self.passthrough_deepcopy,
+        )
+        memo[id(self)] = copied
+        return copied
+
+
 def recursive_reorder(value):
     if isinstance(value, dict):
         return {key: recursive_reorder(child) for key, child in reversed(list(value.items()))}
@@ -1421,16 +1457,6 @@ class Wave28GenomicInstabilityOncogenicLedgerBasicChecks(unittest.TestCase):
         self.assertGreater(used_occurrences, 0)
         self.assertGreater(used_gap_work, 0)
 
-        class CountingList(list):
-            def __init__(self, values, counter, name):
-                super().__init__(values)
-                self.counter = counter
-                self.name = name
-
-            def __iter__(self):
-                self.counter[self.name] += 1
-                return super().__iter__()
-
         for limit_name, used_work, work_key in (
             ("MAX_GENOMIC_SELECTOR_OCCURRENCES", used_occurrences, "selector_occurrences"),
             ("MAX_GENOMIC_SELECTOR_GAP_WORK", used_gap_work, "selector_gap_work"),
@@ -2279,15 +2305,6 @@ class Wave28GenomicInstabilityOncogenicLedgerBasicChecks(unittest.TestCase):
         pin = {"path": "animal.json", "bytes": len(animal_raw), "sha256": hashlib.sha256(animal_raw).hexdigest()}
         report = copy.deepcopy(parsed)
 
-        class CountingList(list):
-            def __init__(self, values):
-                super().__init__(values)
-                self.iterations = 0
-
-            def __iter__(self):
-                self.iterations += 1
-                return super().__iter__()
-
         target_arm = report["arms"][0]
         repeated_units = CountingList(target_arm["analyzed_unit_ids"] * 1024)
         target_arm["analyzed_unit_ids"] = repeated_units
@@ -2389,29 +2406,16 @@ class Wave28GenomicInstabilityOncogenicLedgerBasicChecks(unittest.TestCase):
         pin = {"path": "animal.json", "bytes": len(animal_raw), "sha256": hashlib.sha256(animal_raw).hexdigest()}
         scope = animal_composed["sources"][0]["scope_id"]
 
-        class CountingList(list):
-            def __init__(self, values):
-                super().__init__(values)
-                self.iterations = 0
-
-            def __iter__(self):
-                self.iterations += 1
-                return super().__iter__()
-
-            def __deepcopy__(self, memo):
-                memo[id(self)] = self
-                return self
-
         component_ids = [item["component_id"] for item in report["assignment_components"][:2]]
         unallocated_unit_id = report["units"][-1]["unit_id"]
         shared_unit_id = report["units"][0]["unit_id"]
         wrapped_units = []
         for unit in report["units"]:
             if unit["unit_id"] == unallocated_unit_id:
-                unit["assignment_component_ids"] = CountingList(component_ids)
+                unit["assignment_component_ids"] = CountingList(component_ids, passthrough_deepcopy=True)
                 wrapped_units.append(unit["assignment_component_ids"])
             elif unit["unit_id"] == shared_unit_id:
-                unit["assignment_component_ids"] = CountingList([component_ids[0]])
+                unit["assignment_component_ids"] = CountingList([component_ids[0]], passthrough_deepcopy=True)
                 wrapped_units.append(unit["assignment_component_ids"])
         for arm in report["arms"]:
             arm["allocated_unit_ids"] = [uid for uid in arm["allocated_unit_ids"] if uid != unallocated_unit_id]
@@ -2571,6 +2575,171 @@ class Wave28GenomicInstabilityOncogenicLedgerBasicChecks(unittest.TestCase):
             item["identifiers"] = []
         with self.assertRaisesRegex(ValueError, "identifier_count.*identifier_digest"):
             materialize_with(mutate_occurrence=legacy_shape)
+
+    def test_provisional_raw_budget_late_and_exact_schema_pre_materialization(self):
+        genomic_schema = ledger_module.GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_SCHEMA
+        genomic_bytes = genomic_schema.encode("ascii")
+        flat_values = b",".join(b"0" for _ in range(512))
+        late_genomic = (
+            b'{"padding":[' + flat_values + b'],"schema_id":"' + genomic_bytes + b'"}'
+        )
+        late_unknown = (
+            b'{"padding":[' + flat_values + b'],"schema_id":"baseevidence-unknown-late-schema/1"}'
+        )
+        with mock.patch.object(ledger_module, "MAX_PROVISIONAL_JSON_NODES", 12):
+            with self.assertRaisesRegex(ValueError, r"TEST-WAVE28-LATE-FLAT raw JSON nodes exceed 12"):
+                ledger_module._parse_report_json(late_genomic, "TEST-WAVE28-LATE-FLAT")
+            with self.assertRaisesRegex(ValueError, r"TEST-WAVE28-LATE-UNKNOWN raw JSON nodes exceed 12"):
+                ledger_module._parse_report_json(late_unknown, "TEST-WAVE28-LATE-UNKNOWN")
+        with mock.patch.object(ledger_module, "_parse_json", side_effect=AssertionError("generic parser invoked")):
+            with self.assertRaisesRegex(ValueError, r"TEST-WAVE28-ROOT-FLAT raw JSON nodes exceed 12"):
+                with mock.patch.object(ledger_module, "MAX_PROVISIONAL_JSON_NODES", 12):
+                    ledger_module._parse_report_json(b"[" + flat_values + b"]", "TEST-WAVE28-ROOT-FLAT")
+            with mock.patch.object(ledger_module, "MAX_PROVISIONAL_JSON_NODES", 12):
+                with self.assertRaisesRegex(ValueError, r"TEST-WAVE28-MISSING-SCHEMA raw JSON nodes exceed 12"):
+                    ledger_module._parse_report_json(b'{"padding":[' + flat_values + b"]}", "TEST-WAVE28-MISSING-SCHEMA")
+        late_nodes = (
+            b'{"padding":[0,0,0],"schema_id":"' + genomic_bytes + b'"}'
+        )
+        with mock.patch.object(ledger_module, "MAX_GENOMIC_JSON_NODES", 4):
+            with self.assertRaisesRegex(ValueError, r"genomic-instability raw JSON nodes exceed 4"):
+                ledger_module._parse_report_json(late_nodes, "TEST-WAVE28-LATE-GENOMIC-NODES")
+        legacy_raw = b'{"schema_id":"' + ledger_module.CLONAL_SCHEMA.encode("ascii") + b'"}'
+        with mock.patch.object(ledger_module, "_parse_json", return_value={"legacy": True}) as generic:
+            self.assertEqual(
+                ledger_module._parse_report_json(legacy_raw, "TEST-WAVE28-LEGACY-FALLBACK"),
+                {"legacy": True},
+            )
+            generic.assert_called_once()
+        with mock.patch.object(ledger_module, "_parse_json", side_effect=AssertionError("generic parser invoked")):
+            with mock.patch.object(ledger_module, "MAX_PROVISIONAL_JSON_NODES", 12):
+                with self.assertRaisesRegex(ValueError, r"TEST-WAVE28-LEGACY-BUDGET raw JSON nodes exceed 12"):
+                    ledger_module._parse_report_json(
+                        b'{"padding":[' + flat_values + b'],"schema_id":"'
+                        + ledger_module.CLONAL_SCHEMA.encode("ascii") + b'"}',
+                        "TEST-WAVE28-LEGACY-BUDGET",
+                    )
+        for schema, config in ledger_module._REPORT_SCHEMA_REGISTRY.items():
+            raw = b'{"schema_id":"' + schema.encode("ascii") + b'","padding":[0]}'
+            with self.subTest(exact_schema=schema), mock.patch.object(
+                ledger_module, "_loads_strict_json", side_effect=AssertionError("tree materialized"),
+            ):
+                with mock.patch.object(ledger_module, config["json_nodes"], 3):
+                    with self.assertRaises(ValueError) as raised:
+                        ledger_module._parse_report_json(raw, "TEST-WAVE28-EXACT-LIMIT")
+                self.assertIn(f"{config['raw_label']} raw JSON nodes exceed 3", str(raised.exception))
+        exposure_schema = ledger_module.ORGANISMAL_EXPOSURE_EMPIRICAL_SCHEMA
+        exposure_raw = b'{"schema_id":"' + exposure_schema.encode("ascii") + b'","padding":[[0]]}'
+        with mock.patch.object(ledger_module, "_loads_strict_json", side_effect=AssertionError("tree materialized")):
+            with mock.patch.object(ledger_module, "MAX_JSON_NESTING", 2):
+                with self.assertRaisesRegex(ValueError, r"organismal-exposure raw JSON nesting exceeds 2"):
+                    ledger_module._parse_report_json(exposure_raw, "TEST-WAVE28-EXACT-NESTING")
+        with mock.patch.object(ledger_module, "_parse_json", side_effect=AssertionError("generic parser invoked")), mock.patch.object(
+            ledger_module, "_loads_strict_json", side_effect=AssertionError("tree materialized"),
+        ):
+            with self.assertRaisesRegex(ValueError, r"unsupported report schema_id: 'baseevidence-unknown/1'"):
+                ledger_module._parse_report_json(b'{"schema_id":"baseevidence-unknown/1"}', "TEST-WAVE28-UNKNOWN-SCHEMA")
+
+    def test_cached_identifier_cache_digest_inventory_tamper_and_malformed_shapes(self):
+        _animal_report, animal_raw, animal_composed, _document = self.complete["animal"]
+        parsed = ledger_module._parse_report_json(animal_raw, "TEST-WAVE28-CACHE-DIGEST")
+        report = copy.deepcopy(parsed)
+        pin = {"path": "animal.json", "bytes": len(animal_raw), "sha256": hashlib.sha256(animal_raw).hexdigest()}
+        scope = animal_composed["sources"][0]["scope_id"]
+        unallocated_unit_id = report["units"][-1]["unit_id"]
+        for arm in report["arms"]:
+            arm["allocated_unit_ids"] = [uid for uid in arm["allocated_unit_ids"] if uid != unallocated_unit_id]
+            arm["analyzed_unit_ids"] = [uid for uid in arm["analyzed_unit_ids"] if uid != unallocated_unit_id]
+        with mock.patch.object(
+            ledger_module, "_validate_genomic_instability_oncogenic_empirical_report",
+            return_value=report,
+        ):
+            plan = ledger_module._adapt_genomic_instability_oncogenic_empirical(
+                "TEST-WAVE28-CACHE-DIGEST", parsed, pin, scope, _preflight_only=True,
+            )
+        unit_base_id = next(iter(plan["identifier_cache"]["unit_base_identifiers"]))
+        unit_terminal_id = next(iter(plan["identifier_cache"]["unit_terminal_identifiers"]))
+        component_id = next(iter(plan["identifier_cache"]["component_identifiers"]))
+        arm_id = next(iter(plan["identifier_cache"]["arm_analyzed_units"]))
+
+        def materialize_cached(candidate):
+            return ledger_module._adapt_genomic_instability_oncogenic_empirical(
+                "TEST-WAVE28-CACHE-DIGEST", parsed, pin, scope, _cached_plan=candidate,
+            )
+
+        valid = materialize_cached(copy.deepcopy(plan))
+        self.assertEqual(valid["schema_id"], ledger_module.GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_SCHEMA)
+        with mock.patch.object(
+            ledger_module, "_empirical_domain", side_effect=AssertionError("domain emitted before cache validation"),
+        ):
+            def fabricate_unallocated(cache):
+                first = cache["unallocated_inventory"][0]
+                cache["unallocated_inventory"] = (("FABRICATED-UNALLOCATED-UNIT", first[1], first[2]), *cache["unallocated_inventory"][1:])
+
+            def fabricate_base(cache):
+                entries = cache["unit_base_identifiers"][unit_base_id]
+                cache["unit_base_identifiers"][unit_base_id] = (
+                    ("unit_ids", "FABRICATED-BASE-UNIT", "/units/0/unit_id"), *entries[1:],
+                )
+
+            def fabricate_terminal(cache):
+                entries = cache["unit_terminal_identifiers"][unit_terminal_id]
+                cache["unit_terminal_identifiers"][unit_terminal_id] = (
+                    ("terminal_disposition_ids", "FABRICATED-TERMINAL", "/units/0/terminal_disposition"), *entries[1:],
+                )
+
+            def fabricate_component(cache):
+                cache["component_identifiers"][component_id] = (
+                    ("assignment_component_kind_ids", "FABRICATED-COMPONENT", "/assignment_components/0/component_kind"),
+                )
+
+            def reorder_inventory(cache):
+                cache["unallocated_inventory"] = tuple(
+                    (unit_id, tuple(reversed(base)), tuple(reversed(terminal)))
+                    for unit_id, base, terminal in cache["unallocated_inventory"]
+                )
+
+            for name, mutate in (
+                ("fabricated_unallocated_unit_id", fabricate_unallocated),
+                ("inventory_unit_base_identifier", fabricate_base),
+                ("inventory_unit_terminal_identifier", fabricate_terminal),
+                ("inventory_arm_analyzed_units", lambda cache: cache["arm_analyzed_units"].__setitem__(
+                    arm_id, (*cache["arm_analyzed_units"][arm_id], "FABRICATED-ANALYZED-UNIT"),
+                )),
+                ("inventory_component_identifier", fabricate_component),
+                ("reordered_unallocated_inventory_entries", reorder_inventory),
+                ("extra_cache_entry", lambda cache: cache["unit_base_identifiers"].__setitem__("EXTRA-UNIT", ())),
+            ):
+                candidate = copy.deepcopy(plan)
+                mutate(candidate["identifier_cache"])
+                with self.subTest(tamper=name), self.assertRaisesRegex(ValueError, "identifier_cache"):
+                    materialize_cached(candidate)
+            for stale in ("0" * 64, None):
+                candidate = copy.deepcopy(plan)
+                candidate["identifier_cache_digest"] = stale
+                with self.subTest(stale_digest=stale), self.assertRaisesRegex(ValueError, "identifier_cache"):
+                    materialize_cached(candidate)
+            missing_digest = copy.deepcopy(plan)
+            missing_digest.pop("identifier_cache_digest")
+            with self.assertRaisesRegex(ValueError, "identifier_cache"):
+                materialize_cached(missing_digest)
+            malformed_inventories = (
+                ("non_iterable", 7),
+                ("string", "bad"),
+                ("bad_entry", ["bad"]),
+                ("wrong_entry_length", [(unallocated_unit_id, ())]),
+                ("bad_base_collection", [(unallocated_unit_id, 5, ())]),
+                ("bad_terminal_collection", [(unallocated_unit_id, (), "bad")]),
+                ("bad_entry_length", [(unallocated_unit_id, [("kind", "id")], ())]),
+                ("bad_pointer_type", [(unallocated_unit_id, [("kind", "id", None)], [("kind", "id", 5)])]),
+            )
+            for name, malformed in malformed_inventories:
+                candidate = copy.deepcopy(plan)
+                candidate["identifier_cache"]["unallocated_inventory"] = malformed
+                with self.subTest(malformed=name), self.assertRaises(ValueError) as raised:
+                    materialize_cached(candidate)
+                self.assertNotIsInstance(raised.exception, TypeError)
+        self.assertGreater(len(plan["identifier_cache"]["unallocated_inventory"]), 0)
 
     def test_valid_empty_plan_and_empty_identifier_cache_still_materialize(self):
         parsed = ledger_module._parse_report_json(self.demo_raw, "TEST-WAVE28-EMPTY-PLAN")

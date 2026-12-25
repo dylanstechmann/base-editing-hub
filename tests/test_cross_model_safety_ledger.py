@@ -1657,6 +1657,53 @@ class CrossModelSafetyLedgerChecks(unittest.TestCase):
             tracemalloc.stop()
         self.assertLess(peak, 8 * 1024 * 1024)
 
+    def test_bounded_error_messages_for_large_untrusted_schema_numbers_and_keys(self):
+        huge_schema = "x" * 100_000
+        raw = b'{"schema_id":"' + huge_schema.encode("ascii") + b'"}'
+        with mock.patch.object(
+            ledger_module, "_parse_json", side_effect=AssertionError("generic parser invoked"),
+        ), mock.patch.object(
+            ledger_module, "_loads_strict_json", side_effect=AssertionError("tree materialized"),
+        ):
+            with self.assertRaises(ValueError) as raised:
+                ledger_module._parse_report_json(raw, "TEST-BOUNDED-SCHEMA")
+        message = str(raised.exception)
+        self.assertLess(len(message), 1000)
+        self.assertIn("unsupported report schema_id", message)
+        self.assertNotIn(huge_schema, message)
+        with self.assertRaises(ValueError) as raised:
+            ledger_module._adapt_source(
+                "TEST-BOUNDED-SOURCE", {"schema_id": huge_schema}, {}, "test-scope",
+            )
+        self.assertLess(len(str(raised.exception)), 1000)
+        self.assertIn("unsupported report schema_id", str(raised.exception))
+        huge_number = "9" * 100_000
+        with self.assertRaises(ValueError) as raised:
+            ledger_module._finite_float(huge_number)
+        self.assertLess(len(str(raised.exception)), 1000)
+        self.assertIn("non-finite JSON number", str(raised.exception))
+        long_keys = {f"key-{index:05d}-" + "k" * 1000: True for index in range(2000)}
+        with self.assertRaises(ValueError) as raised:
+            ledger_module._keys(long_keys, required=set(), name="TEST-BOUNDED-KEYS")
+        message = str(raised.exception)
+        self.assertLess(len(message), 1000)
+        self.assertIn("unknown field(s)", message)
+        self.assertIn("more omitted", message)
+        missing_keys = {f"missing-{index:05d}-" + "m" * 1000 for index in range(2000)}
+        with self.assertRaises(ValueError) as raised:
+            ledger_module._keys({}, required=missing_keys, name="TEST-BOUNDED-MISSING")
+        message = str(raised.exception)
+        self.assertLess(len(message), 1000)
+        self.assertIn("missing required field(s)", message)
+        self.assertIn("more omitted", message)
+        duplicate_key = "duplicate-" + "d" * 100_000
+        with self.assertRaises(ValueError) as raised:
+            ledger_module._unique_object([(duplicate_key, 1), (duplicate_key, 2)])
+        message = str(raised.exception)
+        self.assertLess(len(message), 1000)
+        self.assertIn("duplicate JSON object key", message)
+        self.assertNotIn(duplicate_key, message)
+
     def test_native_domain_canonical_requirement_roundtrip_and_empty_shared_selectors(self):
         reports = [{
             "source_id": "TEST-CANONICAL", "path": "report.json", "bytes": 1,

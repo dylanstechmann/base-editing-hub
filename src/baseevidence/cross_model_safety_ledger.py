@@ -732,6 +732,202 @@ NATIVE_DOMAINS = frozenset({
     *COMBINATION_INTERACTION_EMPIRICAL_DOMAINS.values(),
     *GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_DOMAINS.values(),
 })
+_SHARED_SELECTOR_KINDS = (
+    "region_ids", "locus_ids", "axis_ids", "feature_ids", "cell_type_ids", "perturbation_ids",
+    "endpoint_ids", "outcome_ids", "unit_ids", "assay_ids", "organ_ids", "analyte_ids", "antigen_ids",
+    "matrix_ids", "parent_ids", "mating_ids", "pregnancy_ids", "birth_cohort_ids", "conceptus_ids",
+    "offspring_ids", "generation_ids", "support_episode_ids", "donor_ids", "founder_ids", "culture_ids",
+    "assignment_cluster_ids", "lineage_ids", "clonal_cycle_ids", "explant_ids", "propagule_ids",
+    "cross_ids", "seed_ids", "qc_ids",
+)
+_SCHEMA_SELECTOR_KINDS = {
+    "reproductive": REPRODUCTIVE_SELECTOR_KINDS,
+    "plant": PLANT_SELECTOR_KINDS,
+    "longevity": LONGEVITY_SELECTOR_KINDS,
+    "regenerative": REGENERATIVE_SELECTOR_KINDS,
+    "combination": COMBINATION_SELECTOR_KINDS,
+    "genomic": GENOMIC_SELECTOR_KINDS,
+}
+_OPTIONAL_REQUIREMENT_SELECTOR_KINDS = frozenset({
+    *_SHARED_SELECTOR_KINDS,
+    *(kind for kinds in _SCHEMA_SELECTOR_KINDS.values() for kind in kinds),
+})
+_PLANT_DOMAINS = frozenset(PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_DOMAINS.values())
+_LONGEVITY_DOMAINS = frozenset(LONGEVITY_AGING_EMPIRICAL_DOMAINS.values())
+_REGENERATIVE_DOMAINS = frozenset(REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS.values())
+_COMBINATION_DOMAINS = frozenset(COMBINATION_INTERACTION_EMPIRICAL_DOMAINS.values())
+_GENOMIC_DOMAINS = frozenset(GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_DOMAINS.values())
+_REPRODUCTIVE_DOMAINS = frozenset(REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL_DOMAINS.values())
+_CHROMATIN_DOMAINS = frozenset(CHROMATIN_MULTIOMIC_EMPIRICAL_DOMAINS.values())
+_IMMUNE_DOMAINS = frozenset(IMMUNE_PATHOLOGY_EMPIRICAL_DOMAINS.values())
+_EXPOSURE_DOMAINS = frozenset(ORGANISMAL_EXPOSURE_EMPIRICAL_DOMAINS.values())
+_PIGMENTATION_EMPIRICAL_DOMAINS = frozenset(PIGMENTATION_EMPIRICAL_DOMAINS.values())
+_ORGANISMAL_FUNCTION_DOMAINS = frozenset(ORGANISMAL_FUNCTION_EMPIRICAL_DOMAINS.values())
+_PLANT_UNIQUE_SELECTORS = tuple(
+    kind for kind in PLANT_SELECTOR_KINDS
+    if kind not in {"generation_ids", "endpoint_ids", "assay_ids", "unit_ids"}
+)
+_LONGEVITY_UNIQUE_SELECTORS = tuple(
+    kind for kind in LONGEVITY_SELECTOR_KINDS
+    if kind not in {"unit_ids", "assay_ids", "organ_ids", "qc_ids"}
+)
+_REGENERATIVE_UNIQUE_SELECTORS = tuple(
+    kind for kind in REGENERATIVE_SELECTOR_KINDS
+    if kind not in {"unit_ids", "assay_ids", "organ_ids", "qc_ids"}
+)
+_COMBINATION_SHARED_SELECTORS = frozenset({
+    "unit_ids", "assay_ids", "matrix_ids", "qc_ids",
+    *PLANT_SELECTOR_KINDS, *LONGEVITY_SELECTOR_KINDS, *REGENERATIVE_SELECTOR_KINDS,
+})
+_COMBINATION_UNIQUE_SELECTORS = tuple(
+    kind for kind in COMBINATION_SELECTOR_KINDS if kind not in _COMBINATION_SHARED_SELECTORS
+)
+_GENOMIC_SHARED_SELECTORS = frozenset({
+    *_SHARED_SELECTOR_KINDS,
+    *PLANT_SELECTOR_KINDS, *LONGEVITY_SELECTOR_KINDS, *REGENERATIVE_SELECTOR_KINDS,
+    *COMBINATION_SELECTOR_KINDS, *REPRODUCTIVE_SELECTOR_KINDS,
+})
+_GENOMIC_UNIQUE_SELECTORS = tuple(
+    kind for kind in GENOMIC_SELECTOR_KINDS if kind not in _GENOMIC_SHARED_SELECTORS
+)
+_REPRODUCTIVE_TYPED_SELECTORS = (
+    "parent_ids", "mating_ids", "pregnancy_ids", "birth_cohort_ids", "conceptus_ids",
+    "offspring_ids", "generation_ids", "support_episode_ids",
+)
+_RESTRICTED_SELECTOR_RULE_SPECS = (
+    {
+        "domains": _PLANT_DOMAINS,
+        "selectors": frozenset(PLANT_SELECTOR_KINDS),
+        "empty_shared": ("region_ids", "locus_ids", "axis_ids"),
+        "message": "plant regeneration/generational requirements accept only their fifteen typed lifecycle/endpoint/assay/unit/QC selectors",
+    },
+    {
+        "domains": _LONGEVITY_DOMAINS,
+        "selectors": frozenset(LONGEVITY_SELECTOR_KINDS),
+        "empty_shared": ("region_ids", "locus_ids", "axis_ids"),
+        "message": "longevity/aging requirements accept only their native occurrence and post-withdrawal mirror selectors",
+    },
+    {
+        "domains": _REGENERATIVE_DOMAINS,
+        "selectors": frozenset(REGENERATIVE_SELECTOR_KINDS),
+        "empty_shared": ("region_ids", "locus_ids", "axis_ids"),
+        "message": "regenerative-repair requirements accept only their native occurrence and post-withdrawal mirror selectors",
+    },
+    {
+        "domains": _COMBINATION_DOMAINS,
+        "selectors": frozenset(COMBINATION_SELECTOR_KINDS),
+        "empty_shared": ("region_ids", "locus_ids", "axis_ids"),
+        "message": "combination-interaction requirements accept only their native whole-occurrence and D5 mirror selectors",
+    },
+    {
+        "domains": _REPRODUCTIVE_DOMAINS,
+        "selectors": frozenset(REPRODUCTIVE_SELECTOR_KINDS),
+        "empty_shared": ("region_ids", "locus_ids", "axis_ids"),
+        "message": "reproductive/developmental requirements accept only their eleven typed subject/generation/endpoint/unit/assay selectors",
+    },
+    {
+        "domains": _GENOMIC_DOMAINS,
+        "selectors": frozenset(GENOMIC_SELECTOR_KINDS),
+        "empty_shared": ("axis_ids",),
+        "message": "genomic-instability/oncogenic requirements accept only their native whole-occurrence and D6 terminal/post-discontinuation mirror selectors",
+        "empty_message": "genomic-instability/oncogenic requirements support only an empty {kind} list",
+    },
+)
+_RESTRICTED_SELECTOR_RULE_BY_DOMAIN = {
+    domain: rule for rule in _RESTRICTED_SELECTOR_RULE_SPECS for domain in rule["domains"]
+}
+_FALLBACK_DOMAIN_BRANCH_HANDLED = frozenset({
+    *_ORGANISMAL_FUNCTION_DOMAINS, *_PIGMENTATION_EMPIRICAL_DOMAINS, *_EXPOSURE_DOMAINS,
+    *_IMMUNE_DOMAINS, *_REPRODUCTIVE_DOMAINS, *_PLANT_DOMAINS, *_LONGEVITY_DOMAINS,
+    *_REGENERATIVE_DOMAINS, *_COMBINATION_DOMAINS, *_GENOMIC_DOMAINS,
+})
+_SELECTOR_ADMISSION_RULES = (
+    {
+        "mode": "allowed_domains",
+        "selectors": _PLANT_UNIQUE_SELECTORS,
+        "allowed_domains": frozenset({*_PLANT_DOMAINS, *_LONGEVITY_DOMAINS, *_REGENERATIVE_DOMAINS, *_COMBINATION_DOMAINS, *_GENOMIC_DOMAINS}),
+        "message": "plant donor/founder/culture/assignment-cluster/lineage/cycle/explant/propagule/cross/seed/QC IDs are supported only for plant regeneration/generational or longevity/aging empirical domains",
+    },
+    {
+        "mode": "allowed_domains",
+        "selectors": _LONGEVITY_UNIQUE_SELECTORS,
+        "allowed_domains": frozenset({*_LONGEVITY_DOMAINS, *_REGENERATIVE_DOMAINS, *_COMBINATION_DOMAINS, *_GENOMIC_DOMAINS}),
+        "message": "longevity/aging typed unit/scope/survival/terminal/requirement/observation/challenge/pathology/mirror IDs are supported only for longevity/aging empirical domains",
+    },
+    {
+        "mode": "allowed_domains",
+        "selectors": _REGENERATIVE_UNIQUE_SELECTORS,
+        "allowed_domains": frozenset({*_REGENERATIVE_DOMAINS, *_LONGEVITY_DOMAINS, *_PLANT_DOMAINS, *_COMBINATION_DOMAINS, *_GENOMIC_DOMAINS}),
+        "message": "regenerative-repair typed population/design/tissue/intervention/stratum/unit/wound/region/endpoint/modality/batch/QC/lifecycle/mirror IDs are supported only for regenerative-repair empirical domains",
+    },
+    {
+        "mode": "allowed_domains",
+        "selectors": _COMBINATION_UNIQUE_SELECTORS,
+        "allowed_domains": frozenset({*_COMBINATION_DOMAINS, *_GENOMIC_DOMAINS}),
+        "message": "combination-interaction typed regimen/component-set/unit/requirement/assay/QC/observation/adverse/time/mirror IDs are supported only for combination-interaction empirical domains",
+    },
+    {
+        "mode": "allowed_domains",
+        "selectors": _GENOMIC_UNIQUE_SELECTORS,
+        "allowed_domains": _GENOMIC_DOMAINS,
+        "message": "genomic-instability/oncogenic typed source/model/design/species/population/exposure/stratum/cohort/site/assignment/unit/tissue/organ/requirement/assay/QC/time/cessation/structural/mutation/off-target/locus/region/clone/lineage/selection/lesion/pathology/incidence/terminal/mirror IDs are supported only for genomic-instability/oncogenic empirical domains",
+    },
+    {
+        "mode": "allowed_domains",
+        "selectors": _REPRODUCTIVE_TYPED_SELECTORS,
+        "allowed_domains": frozenset({*_REPRODUCTIVE_DOMAINS, *_PLANT_DOMAINS}),
+        "message": "parent/mating/pregnancy/birth-cohort/conceptus/offspring/generation/support-episode IDs are supported only for reproductive/developmental or plant regeneration/generational empirical domains",
+    },
+    {"mode": "restricted"},
+    {
+        "mode": "allowed_domains",
+        "selectors": ("feature_ids", "perturbation_ids"),
+        "allowed_domains": _CHROMATIN_DOMAINS,
+        "message": "feature/cell_type/perturbation IDs are supported only for chromatin/multi-omic empirical domains",
+    },
+    {
+        "mode": "allowed_domains",
+        "selectors": ("cell_type_ids",),
+        "allowed_domains": frozenset({*_CHROMATIN_DOMAINS, *_IMMUNE_DOMAINS}),
+        "message": "feature/cell_type/perturbation IDs are supported only for chromatin/multi-omic or immune-pathology empirical domains",
+    },
+    {
+        "mode": "allowed_domains",
+        "selectors": ("analyte_ids",),
+        "allowed_domains": _EXPOSURE_DOMAINS,
+        "message": "analyte IDs are supported only for organismal-exposure empirical domains",
+    },
+    {
+        "mode": "allowed_domains",
+        "selectors": ("matrix_ids",),
+        "allowed_domains": frozenset({*_EXPOSURE_DOMAINS, *_IMMUNE_DOMAINS, *_COMBINATION_DOMAINS, *_GENOMIC_DOMAINS}),
+        "message": "analyte/matrix IDs are supported only for organismal-exposure or immune-pathology empirical domains",
+    },
+    {
+        "mode": "allowed_domains",
+        "selectors": ("antigen_ids",),
+        "allowed_domains": _IMMUNE_DOMAINS,
+        "message": "antigen IDs are supported only for immune-pathology empirical domains",
+    },
+    {
+        "mode": "forbidden_domains",
+        "selectors": ("endpoint_ids", "outcome_ids", "organ_ids"),
+        "forbidden_domains": _EXPOSURE_DOMAINS,
+        "message": "endpoint/outcome/organ IDs are not supported for organismal-exposure empirical domains",
+    },
+    {
+        "mode": "forbidden_domains",
+        "selectors": ("outcome_ids", "organ_ids"),
+        "forbidden_domains": _PIGMENTATION_EMPIRICAL_DOMAINS,
+        "message": "outcome/organ IDs are supported only for organismal-function empirical domains",
+    },
+    {
+        "mode": "forbidden_domains",
+        "selectors": ("endpoint_ids", "outcome_ids", "unit_ids", "assay_ids", "organ_ids"),
+        "forbidden_domains": NATIVE_DOMAINS - _FALLBACK_DOMAIN_BRANCH_HANDLED,
+        "message": "endpoint/outcome/unit/assay/organ IDs are supported only for organismal-function and pigmentation empirical domains",
+    },
+)
 CALIBRATION_GATE_NAMES = {
     "chromatin_longitudinal": "measured_longitudinal_chromatin",
     "lineage_identity": "lineage_identity_fidelity",
@@ -755,6 +951,8 @@ MAX_AGGREGATE_REPORT_BYTES = 128_000_000
 MAX_OUTPUT_BYTES = 32_000_000
 DECLARED_MAX_OUTPUT_BYTES = MAX_OUTPUT_BYTES
 MAX_JSON_NESTING = 128
+MAX_PROVISIONAL_JSON_NODES = 2_000_000
+MAX_PROVISIONAL_JSON_STRING_BYTES = 32_000_000
 MAX_REPORTS = 16
 MAX_CLAIMS = 32
 MAX_REQUIREMENTS_PER_CLAIM = 64
@@ -967,6 +1165,72 @@ STATUS_PRECEDENCE = {
 }
 
 
+_MAX_ERROR_TEXT_BYTES = 160
+_MAX_ERROR_SAMPLE_KEYS = 8
+
+
+def _truncate_utf8(value: str, maximum_bytes: int = _MAX_ERROR_TEXT_BYTES) -> str:
+    if maximum_bytes <= 0:
+        return ""
+    chunks: list[str] = []
+    total = 0
+    for index, char in enumerate(value):
+        encoded = char.encode("utf-8", "backslashreplace")
+        if total + len(encoded) > maximum_bytes:
+            omitted = len(value) - index
+            return "".join(chunks) + f"... ({omitted} chars omitted)"
+        chunks.append(char)
+        total += len(encoded)
+    return value
+
+
+def _bounded_repr(value: Any, maximum_bytes: int = _MAX_ERROR_TEXT_BYTES) -> str:
+    if isinstance(value, str):
+        if len(value) <= maximum_bytes:
+            return _truncate_utf8(repr(value), maximum_bytes)
+        clipped = _truncate_utf8(value, max(1, maximum_bytes - 32))
+        return _truncate_utf8(repr(clipped), maximum_bytes)
+    if value is None or isinstance(value, (bool, int, float)):
+        return _truncate_utf8(repr(value), maximum_bytes)
+    if isinstance(value, Mapping):
+        if not value:
+            return "{}"
+        parts: list[str] = []
+        for index, (key, child) in enumerate(value.items()):
+            if index >= 4:
+                parts.append(f"... ({len(value) - index} items omitted)")
+                break
+            parts.append(
+                f"{_bounded_repr(key, max(16, maximum_bytes // 4))}: "
+                f"{_bounded_repr(child, max(16, maximum_bytes // 4))}"
+            )
+        return _truncate_utf8("{" + ", ".join(parts) + "}", maximum_bytes)
+    if isinstance(value, (list, tuple)):
+        if not value:
+            return "[]" if isinstance(value, list) else "()"
+        parts = []
+        for index, child in enumerate(value):
+            if index >= 4:
+                parts.append(f"... ({len(value) - index} items omitted)")
+                break
+            parts.append(_bounded_repr(child, max(16, maximum_bytes // 4)))
+        open_bracket, close_bracket = ("[", "]") if isinstance(value, list) else ("(", ")")
+        return _truncate_utf8(open_bracket + ", ".join(parts) + close_bracket, maximum_bytes)
+    try:
+        return _truncate_utf8(repr(value), maximum_bytes)
+    except Exception:
+        return f"<{type(value).__name__}>"
+
+
+def _bounded_key_sample(keys: Sequence[str], *, limit: int = _MAX_ERROR_SAMPLE_KEYS) -> str:
+    ordered = sorted(keys)
+    shown = [_bounded_repr(key, 32) for key in ordered[:limit]]
+    omitted = len(ordered) - len(shown)
+    if omitted:
+        shown.append(f"... ({omitted} more omitted)")
+    return _truncate_utf8(", ".join(shown), _MAX_ERROR_TEXT_BYTES * 2)
+
+
 def _mapping(value: Any, name: str) -> Mapping[str, Any]:
     if not isinstance(value, Mapping) or any(not isinstance(key, str) for key in value):
         raise ValueError(f"{name} must be an object with string keys")
@@ -983,9 +1247,9 @@ def _keys(value: Mapping[str, Any], *, required: set[str], name: str, optional: 
     missing = sorted(required - value.keys())
     unknown = sorted(value.keys() - required - optional)
     if missing:
-        raise ValueError(f"{name} is missing required field(s): {', '.join(missing)}")
+        raise ValueError(f"{name} is missing required field(s): {_bounded_key_sample(missing)}")
     if unknown:
-        raise ValueError(f"{name} has unknown field(s): {', '.join(unknown)}")
+        raise ValueError(f"{name} has unknown field(s): {_bounded_key_sample(unknown)}")
 
 
 def _text(value: Any, name: str, *, maximum: int = 200) -> str:
@@ -1037,123 +1301,237 @@ def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     result: dict[str, Any] = {}
     for key, value in pairs:
         if key in result:
-            raise ValueError(f"duplicate JSON object key: {key}")
+            raise ValueError(f"duplicate JSON object key: {_bounded_repr(key)}")
         result[key] = value
     return result
 
 
 def _reject_constant(value: str) -> None:
-    raise ValueError(f"non-finite JSON number is not allowed: {value}")
+    raise ValueError(f"non-finite JSON number is not allowed: {_truncate_utf8(value)}")
 
 
 def _finite_float(value: str) -> float:
     number = float(value)
     if not math.isfinite(number):
-        raise ValueError(f"non-finite JSON number is not allowed: {value}")
+        raise ValueError(f"non-finite JSON number is not allowed: {_truncate_utf8(value)}")
     return number
 
 
-_COMBINATION_SCHEMA_CONFIG = {
-    "raw_label": "combination-interaction",
-    "aggregate_label": "combination-interaction",
-    "json_nodes": "MAX_COMBINATION_JSON_NODES",
-    "json_nesting": "MAX_COMBINATION_JSON_NESTING",
-    "json_string_bytes": "MAX_COMBINATION_JSON_STRING_BYTES",
-    "raw_registry_items": "MAX_COMBINATION_RAW_REGISTRY_ITEMS",
-    "raw_structure_work": "MAX_COMBINATION_RAW_STRUCTURE_WORK",
-    "status_records": "MAX_COMBINATION_ADAPTER_STATUS_RECORDS",
-    "status_work": "MAX_COMBINATION_ADAPTER_STATUS_WORK",
-    "serialized_bound": "MAX_COMBINATION_ADAPTER_SERIALIZED_BYTES",
-    "aggregate_resource_limits": {
-        "source_bytes": "MAX_COMBINATION_SOURCE_BYTES",
-        "json_nodes": "MAX_COMBINATION_JSON_NODES",
-        "json_string_bytes": "MAX_COMBINATION_JSON_STRING_BYTES",
-        "candidate_scopes": "MAX_COMBINATION_CANDIDATE_SCOPES",
-        "occurrences": "MAX_COMBINATION_OCCURRENCES",
-        "comparisons": "MAX_COMBINATION_COMPARISONS",
-        "unit_components": "MAX_COMBINATION_UNIT_COMPONENTS",
-        "arms_strata": "MAX_COMBINATION_ARMS_STRATA",
-        "requirements_schedules": "MAX_COMBINATION_REQUIREMENTS_SCHEDULES",
-        "assay_qc": "MAX_COMBINATION_ASSAY_QC",
-        "observations_adverse": "MAX_COMBINATION_OBSERVATIONS_ADVERSE",
-        "mirrors": "MAX_COMBINATION_MIRRORS",
-    },
-    "raw_registry_keys": (
+def _build_schema_config(
+    *,
+    raw_label: str,
+    aggregate_label: str,
+    limit_specs: Sequence[tuple[str, str, bool, bool]],
+    raw_registry_keys: Sequence[str] = (),
+    raw_occurrence_keys: Sequence[str] = (),
+    raw_validate_arm_ids: bool = False,
+) -> dict[str, Any]:
+    resource_limits: dict[str, str] = {}
+    adapter_limits: list[tuple[str, str]] = []
+    aggregate_limits: dict[str, str] = {}
+    for key, limit_name, adapter, aggregate in limit_specs:
+        resource_limits[key] = limit_name
+        if adapter:
+            adapter_limits.append((key, limit_name))
+        if aggregate:
+            aggregate_limits[key] = limit_name
+    config: dict[str, Any] = {
+        "raw_label": raw_label,
+        "aggregate_label": aggregate_label,
+        "resource_limits": resource_limits,
+        "adapter_limits": tuple(adapter_limits),
+        "aggregate_resource_limits": aggregate_limits,
+        "json_nodes": resource_limits.get("json_nodes"),
+        "json_nesting": resource_limits.get("json_nesting"),
+        "json_string_bytes": resource_limits.get("json_string_bytes"),
+        "raw_registry_items": resource_limits.get("raw_registry_items"),
+        "raw_structure_work": resource_limits.get("raw_structure_work"),
+        "status_records": resource_limits.get("preflight_status_records"),
+        "status_work": resource_limits.get("preflight_status_work"),
+        "serialized_bound": resource_limits.get("serialized_lower_bound_bytes"),
+        "raw_validate_arm_ids": raw_validate_arm_ids,
+    }
+    if raw_registry_keys:
+        config["raw_registry_keys"] = tuple(raw_registry_keys)
+    if raw_occurrence_keys:
+        config["raw_occurrence_keys"] = tuple(raw_occurrence_keys)
+    return config
+
+
+_LONGEVITY_SCHEMA_CONFIG = _build_schema_config(
+    raw_label="longevity/aging",
+    aggregate_label="longevity/aging",
+    limit_specs=(
+        ("candidate_scopes", "MAX_LONGEVITY_CANDIDATE_SCOPES", False, False),
+        ("selector_occurrences", "MAX_LONGEVITY_SELECTOR_OCCURRENCES", False, False),
+        ("selector_gap_work", "MAX_LONGEVITY_SELECTOR_GAP_WORK", False, False),
+        ("preflight_status_records", "MAX_LONGEVITY_ADAPTER_STATUS_RECORDS", True, False),
+        ("preflight_status_work", "MAX_LONGEVITY_ADAPTER_STATUS_WORK", True, False),
+        ("serialized_lower_bound_bytes", "MAX_LONGEVITY_ADAPTER_SERIALIZED_BYTES", True, False),
+    ),
+)
+_REGENERATIVE_SCHEMA_CONFIG = _build_schema_config(
+    raw_label="regenerative-repair",
+    aggregate_label="regenerative-repair",
+    limit_specs=(
+        ("source_bytes", "MAX_REGENERATIVE_SOURCE_BYTES", True, True),
+        ("json_nodes", "MAX_REGENERATIVE_JSON_NODES", True, True),
+        ("json_nesting", "MAX_REGENERATIVE_JSON_NESTING", True, False),
+        ("json_string_bytes", "MAX_REGENERATIVE_JSON_STRING_BYTES", True, True),
+        ("candidate_scopes", "MAX_REGENERATIVE_CANDIDATE_SCOPES", True, True),
+        ("selector_occurrences", "MAX_REGENERATIVE_SELECTOR_OCCURRENCES", False, False),
+        ("selector_gap_work", "MAX_REGENERATIVE_SELECTOR_GAP_WORK", False, False),
+        ("occurrences", "MAX_REGENERATIVE_OCCURRENCES", True, True),
+        ("comparisons", "MAX_REGENERATIVE_COMPARISONS", True, True),
+        ("unit_components", "MAX_REGENERATIVE_UNIT_COMPONENTS", True, True),
+        ("sites_wounds", "MAX_REGENERATIVE_SITES_WOUNDS", True, True),
+        ("cohorts_strata", "MAX_REGENERATIVE_COHORTS_STRATA", True, True),
+        ("modality_batch_qc", "MAX_REGENERATIVE_MODALITY_BATCH_QC", True, True),
+        ("schedules_terminal", "MAX_REGENERATIVE_SCHEDULE_TERMINAL", True, True),
+        ("support_withdrawal_episodes", "MAX_REGENERATIVE_SUPPORT_EPISODES", True, True),
+        ("mirrors", "MAX_REGENERATIVE_MIRRORS", True, True),
+        ("analysis_denominators", "MAX_REGENERATIVE_ANALYSIS_DENOMINATORS", True, True),
+        ("preflight_status_records", "MAX_REGENERATIVE_ADAPTER_STATUS_RECORDS", True, False),
+        ("preflight_status_work", "MAX_REGENERATIVE_ADAPTER_STATUS_WORK", True, False),
+        ("serialized_lower_bound_bytes", "MAX_REGENERATIVE_ADAPTER_SERIALIZED_BYTES", True, False),
+        ("projected_output_bytes", "DECLARED_MAX_OUTPUT_BYTES", False, False),
+    ),
+)
+_COMBINATION_SCHEMA_CONFIG = _build_schema_config(
+    raw_label="combination-interaction",
+    aggregate_label="combination-interaction",
+    limit_specs=(
+        ("source_bytes", "MAX_COMBINATION_SOURCE_BYTES", True, True),
+        ("raw_registry_items", "MAX_COMBINATION_RAW_REGISTRY_ITEMS", False, False),
+        ("raw_structure_work", "MAX_COMBINATION_RAW_STRUCTURE_WORK", False, False),
+        ("json_nodes", "MAX_COMBINATION_JSON_NODES", True, True),
+        ("json_nesting", "MAX_COMBINATION_JSON_NESTING", True, False),
+        ("json_string_bytes", "MAX_COMBINATION_JSON_STRING_BYTES", True, True),
+        ("candidate_scopes", "MAX_COMBINATION_CANDIDATE_SCOPES", True, True),
+        ("selector_occurrences", "MAX_COMBINATION_SELECTOR_OCCURRENCES", False, False),
+        ("selector_gap_work", "MAX_COMBINATION_SELECTOR_GAP_WORK", False, False),
+        ("occurrences", "MAX_COMBINATION_OCCURRENCES", True, True),
+        ("comparisons", "MAX_COMBINATION_COMPARISONS", True, True),
+        ("unit_components", "MAX_COMBINATION_UNIT_COMPONENTS", True, True),
+        ("arms_strata", "MAX_COMBINATION_ARMS_STRATA", True, True),
+        ("requirements_schedules", "MAX_COMBINATION_REQUIREMENTS_SCHEDULES", True, True),
+        ("assay_qc", "MAX_COMBINATION_ASSAY_QC", True, True),
+        ("observations_adverse", "MAX_COMBINATION_OBSERVATIONS_ADVERSE", True, True),
+        ("mirrors", "MAX_COMBINATION_MIRRORS", True, True),
+        ("preflight_status_records", "MAX_COMBINATION_ADAPTER_STATUS_RECORDS", True, False),
+        ("preflight_status_work", "MAX_COMBINATION_ADAPTER_STATUS_WORK", True, False),
+        ("serialized_lower_bound_bytes", "MAX_COMBINATION_ADAPTER_SERIALIZED_BYTES", True, False),
+        ("projected_output_bytes", "DECLARED_MAX_OUTPUT_BYTES", False, False),
+    ),
+    raw_registry_keys=(
         "strata", "arms", "assignment_components", "units", "requirements", "assays",
         "qc_records", "observations", "adverse_records",
     ),
-    "raw_occurrence_keys": ("observations", "adverse_records"),
-    "raw_validate_arm_ids": False,
-}
-_GENOMIC_SCHEMA_CONFIG = {
-    "raw_label": "genomic-instability",
-    "aggregate_label": "genomic-instability/oncogenic",
-    "json_nodes": "MAX_GENOMIC_JSON_NODES",
-    "json_nesting": "MAX_GENOMIC_JSON_NESTING",
-    "json_string_bytes": "MAX_GENOMIC_JSON_STRING_BYTES",
-    "raw_registry_items": "MAX_GENOMIC_RAW_REGISTRY_ITEMS",
-    "raw_structure_work": "MAX_GENOMIC_RAW_STRUCTURE_WORK",
-    "status_records": "MAX_GENOMIC_ADAPTER_STATUS_RECORDS",
-    "status_work": "MAX_GENOMIC_ADAPTER_STATUS_WORK",
-    "serialized_bound": "MAX_GENOMIC_ADAPTER_SERIALIZED_BYTES",
-    "aggregate_resource_limits": {
-        "source_bytes": "MAX_GENOMIC_SOURCE_BYTES",
-        "json_nodes": "MAX_GENOMIC_JSON_NODES",
-        "json_string_bytes": "MAX_GENOMIC_JSON_STRING_BYTES",
-        "raw_registry_items": "MAX_GENOMIC_RAW_REGISTRY_ITEMS",
-        "raw_structure_work": "MAX_GENOMIC_RAW_STRUCTURE_WORK",
-        "candidate_scopes": "MAX_GENOMIC_CANDIDATE_SCOPES",
-        "occurrences": "MAX_GENOMIC_OCCURRENCES",
-        "comparisons": "MAX_GENOMIC_COMPARISONS",
-        "clone_work": "MAX_GENOMIC_CLONE_WORK",
-        "lesion_work": "MAX_GENOMIC_LESION_WORK",
-        "units_assignments": "MAX_GENOMIC_UNITS_ASSIGNMENTS",
-        "arms_strata": "MAX_GENOMIC_ARMS_STRATA",
-        "requirements_schedules": "MAX_GENOMIC_REQUIREMENTS_SCHEDULES",
-        "assay_qc": "MAX_GENOMIC_ASSAY_QC",
-        "observations": "MAX_GENOMIC_OBSERVATIONS",
-        "mirrors": "MAX_GENOMIC_MIRRORS",
-    },
-    "raw_registry_keys": (
+    raw_occurrence_keys=("observations", "adverse_records"),
+    raw_validate_arm_ids=False,
+)
+_GENOMIC_SCHEMA_CONFIG = _build_schema_config(
+    raw_label="genomic-instability",
+    aggregate_label="genomic-instability/oncogenic",
+    limit_specs=(
+        ("source_bytes", "MAX_GENOMIC_SOURCE_BYTES", True, True),
+        ("json_nodes", "MAX_GENOMIC_JSON_NODES", True, True),
+        ("json_nesting", "MAX_GENOMIC_JSON_NESTING", True, False),
+        ("json_string_bytes", "MAX_GENOMIC_JSON_STRING_BYTES", True, True),
+        ("raw_registry_items", "MAX_GENOMIC_RAW_REGISTRY_ITEMS", True, True),
+        ("raw_structure_work", "MAX_GENOMIC_RAW_STRUCTURE_WORK", True, True),
+        ("candidate_scopes", "MAX_GENOMIC_CANDIDATE_SCOPES", True, True),
+        ("selector_occurrences", "MAX_GENOMIC_SELECTOR_OCCURRENCES", False, False),
+        ("selector_gap_work", "MAX_GENOMIC_SELECTOR_GAP_WORK", False, False),
+        ("occurrences", "MAX_GENOMIC_OCCURRENCES", True, True),
+        ("comparisons", "MAX_GENOMIC_COMPARISONS", True, True),
+        ("clone_work", "MAX_GENOMIC_CLONE_WORK", True, True),
+        ("lesion_work", "MAX_GENOMIC_LESION_WORK", True, True),
+        ("units_assignments", "MAX_GENOMIC_UNITS_ASSIGNMENTS", True, True),
+        ("arms_strata", "MAX_GENOMIC_ARMS_STRATA", True, True),
+        ("requirements_schedules", "MAX_GENOMIC_REQUIREMENTS_SCHEDULES", True, True),
+        ("assay_qc", "MAX_GENOMIC_ASSAY_QC", True, True),
+        ("observations", "MAX_GENOMIC_OBSERVATIONS", True, True),
+        ("mirrors", "MAX_GENOMIC_MIRRORS", True, True),
+        ("preflight_status_records", "MAX_GENOMIC_ADAPTER_STATUS_RECORDS", True, False),
+        ("preflight_status_work", "MAX_GENOMIC_ADAPTER_STATUS_WORK", True, False),
+        ("serialized_lower_bound_bytes", "MAX_GENOMIC_ADAPTER_SERIALIZED_BYTES", True, False),
+        ("projected_output_bytes", "MAX_GENOMIC_OUTPUT_BYTES", False, False),
+    ),
+    raw_registry_keys=(
         "strata", "arms", "assignment_components", "units", "requirements", "assays",
         "qc_records", "observations", "inventory_records",
     ),
-    "raw_occurrence_keys": ("observations", "inventory_records"),
-    "raw_validate_arm_ids": True,
-}
-_LONGEVITY_SCHEMA_CONFIG = {
-    "aggregate_label": "longevity/aging",
-    "status_records": "MAX_LONGEVITY_ADAPTER_STATUS_RECORDS",
-    "status_work": "MAX_LONGEVITY_ADAPTER_STATUS_WORK",
-    "serialized_bound": "MAX_LONGEVITY_ADAPTER_SERIALIZED_BYTES",
-}
-_REGENERATIVE_SCHEMA_CONFIG = {
-    "aggregate_label": "regenerative-repair",
-    "status_records": "MAX_REGENERATIVE_ADAPTER_STATUS_RECORDS",
-    "status_work": "MAX_REGENERATIVE_ADAPTER_STATUS_WORK",
-    "serialized_bound": "MAX_REGENERATIVE_ADAPTER_SERIALIZED_BYTES",
-    "aggregate_resource_limits": {
-        "source_bytes": "MAX_REGENERATIVE_SOURCE_BYTES",
-        "json_nodes": "MAX_REGENERATIVE_JSON_NODES",
-        "json_string_bytes": "MAX_REGENERATIVE_JSON_STRING_BYTES",
-        "candidate_scopes": "MAX_REGENERATIVE_CANDIDATE_SCOPES",
-        "occurrences": "MAX_REGENERATIVE_OCCURRENCES",
-        "comparisons": "MAX_REGENERATIVE_COMPARISONS",
-        "unit_components": "MAX_REGENERATIVE_UNIT_COMPONENTS",
-        "sites_wounds": "MAX_REGENERATIVE_SITES_WOUNDS",
-        "cohorts_strata": "MAX_REGENERATIVE_COHORTS_STRATA",
-        "modality_batch_qc": "MAX_REGENERATIVE_MODALITY_BATCH_QC",
-        "schedules_terminal": "MAX_REGENERATIVE_SCHEDULE_TERMINAL",
-        "support_withdrawal_episodes": "MAX_REGENERATIVE_SUPPORT_EPISODES",
-        "mirrors": "MAX_REGENERATIVE_MIRRORS",
-        "analysis_denominators": "MAX_REGENERATIVE_ANALYSIS_DENOMINATORS",
-    },
-    "json_nesting": "MAX_REGENERATIVE_JSON_NESTING",
-}
+    raw_occurrence_keys=("observations", "inventory_records"),
+    raw_validate_arm_ids=True,
+)
 
 
 def _limit_value(name: str) -> int:
     return globals()[name]
+
+
+def _schema_limit_name(config: Mapping[str, Any], key: str) -> str:
+    return config["resource_limits"][key]
+
+
+def _schema_limit_value(config: Mapping[str, Any], key: str) -> int:
+    return _limit_value(_schema_limit_name(config, key))
+
+
+def _exact_schema_parser_config(
+    raw_label: str, decimal_parser, integer_parser,
+) -> dict[str, Any]:
+    return {
+        "raw_label": raw_label,
+        "json_nodes": "MAX_PROVISIONAL_JSON_NODES",
+        "json_nesting": "MAX_JSON_NESTING",
+        "json_string_bytes": "MAX_PROVISIONAL_JSON_STRING_BYTES",
+        "decimal_parser": decimal_parser,
+        "integer_parser": integer_parser,
+    }
+
+
+def _schema_parser_config(base: Mapping[str, Any], decimal_parser, integer_parser) -> dict[str, Any]:
+    config = dict(base)
+    config["decimal_parser"] = decimal_parser
+    config["integer_parser"] = integer_parser
+    return config
+
+
+_REPORT_SCHEMA_REGISTRY = {
+    ORGANISMAL_EXPOSURE_EMPIRICAL_SCHEMA: _exact_schema_parser_config(
+        "organismal-exposure", _finite_exposure_decimal, _finite_exposure_int,
+    ),
+    IMMUNE_PATHOLOGY_EMPIRICAL_SCHEMA: _exact_schema_parser_config(
+        "immune-pathology", _finite_immune_decimal, _finite_immune_int,
+    ),
+    REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL_SCHEMA: _exact_schema_parser_config(
+        "reproductive/developmental", _finite_reproductive_decimal, _finite_reproductive_int,
+    ),
+    PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_SCHEMA: _exact_schema_parser_config(
+        "plant regeneration/generational", _finite_plant_decimal, _finite_plant_int,
+    ),
+    LONGEVITY_AGING_EMPIRICAL_SCHEMA: _schema_parser_config(
+        {
+            **_LONGEVITY_SCHEMA_CONFIG,
+            "json_nodes": "MAX_PROVISIONAL_JSON_NODES",
+            "json_nesting": "MAX_JSON_NESTING",
+            "json_string_bytes": "MAX_PROVISIONAL_JSON_STRING_BYTES",
+        },
+        _finite_longevity_decimal,
+        _finite_longevity_int,
+    ),
+    REGENERATIVE_REPAIR_EMPIRICAL_SCHEMA: _schema_parser_config(
+        _REGENERATIVE_SCHEMA_CONFIG, _finite_regenerative_decimal, _finite_regenerative_int,
+    ),
+    COMBINATION_INTERACTION_EMPIRICAL_SCHEMA: _schema_parser_config(
+        _COMBINATION_SCHEMA_CONFIG, _finite_combination_decimal, _finite_combination_int,
+    ),
+    GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_SCHEMA: _schema_parser_config(
+        _GENOMIC_SCHEMA_CONFIG, _finite_genomic_decimal, _finite_genomic_int,
+    ),
+}
 
 
 def _loads_strict_json(
@@ -1210,15 +1588,19 @@ def _report_raw_json_stats(raw: bytes, name: str = "report") -> tuple[int, int, 
     maximum_depth = 0
     string_bytes = 0
     schema_id: str | None = None
+    state_key_or_end = "key_or_end"
+    state_key_required = "key_required"
+    state_colon = "colon"
+    state_value = "value"
+    state_comma_or_end = "comma_or_end"
+    state_first_or_end = "first_or_end"
 
-    def current_config() -> dict[str, Any] | None:
-        if schema_id == GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_SCHEMA:
-            return _GENOMIC_SCHEMA_CONFIG
-        if schema_id == COMBINATION_INTERACTION_EMPIRICAL_SCHEMA:
-            return _COMBINATION_SCHEMA_CONFIG
+    def current_config() -> Mapping[str, Any] | None:
+        if isinstance(schema_id, str):
+            return _REPORT_SCHEMA_REGISTRY.get(schema_id)
         return None
 
-    def enforce_limits(final: bool = False) -> None:
+    def enforce_limits() -> None:
         config = current_config()
         if config is not None:
             label = config["raw_label"]
@@ -1231,11 +1613,12 @@ def _report_raw_json_stats(raw: bytes, name: str = "report") -> tuple[int, int, 
             string_limit = _limit_value(config["json_string_bytes"])
             if string_bytes > string_limit:
                 raise ValueError(f"{label} raw JSON string bytes exceed {string_limit}")
-            return
-        if final or schema_id is not None:
-            nesting_limit = MAX_JSON_NESTING
-            if maximum_depth > nesting_limit:
-                raise ValueError(f"{name} raw JSON nesting exceeds {nesting_limit}")
+        if nodes > MAX_PROVISIONAL_JSON_NODES:
+            raise ValueError(f"{name} raw JSON nodes exceed {MAX_PROVISIONAL_JSON_NODES}")
+        if maximum_depth > MAX_JSON_NESTING:
+            raise ValueError(f"{name} raw JSON nesting exceeds {MAX_JSON_NESTING}")
+        if string_bytes > MAX_PROVISIONAL_JSON_STRING_BYTES:
+            raise ValueError(f"{name} raw JSON string bytes exceed {MAX_PROVISIONAL_JSON_STRING_BYTES}")
 
     def whitespace() -> None:
         nonlocal index
@@ -1247,143 +1630,155 @@ def _report_raw_json_stats(raw: bytes, name: str = "report") -> tuple[int, int, 
         whitespace()
         value, index = scanstring(text, index + 1)
         string_bytes += len(value.encode("utf-8"))
-        if schema_id is not None:
-            enforce_limits()
+        enforce_limits()
         return value
 
-    object_frame, array_frame = 0, 1
-    state_key_or_end, state_colon, state_value = 0, 1, 2
-    state_comma_or_end, state_first_or_end, state_key_required = 3, 4, 5
-    stack: list[list[Any]] = []
+    stack: list[dict[str, Any]] = []
     expect_value = True
     try:
         while True:
             if expect_value:
                 whitespace()
-                depth = stack[-1][1] + 1 if stack else 1
+                depth = stack[-1]["depth"] + 1 if stack else 1
                 nodes += 1
                 maximum_depth = max(maximum_depth, depth)
-                if schema_id is not None:
-                    enforce_limits()
-                if depth > MAX_JSON_NESTING:
-                    config = current_config()
-                    label = config["raw_label"] if config is not None else name
-                    raise ValueError(f"{label} raw JSON nesting exceeds {MAX_JSON_NESTING}")
+                enforce_limits()
                 if index >= len(text):
                     raise ValueError(f"{name} must be valid strict JSON")
                 token = text[index]
+                parent = stack[-1] if stack else None
+                root_schema_value = (
+                    parent is not None
+                    and parent["kind"] == "object"
+                    and parent["depth"] == 1
+                    and parent["key"] == "schema_id"
+                )
                 if token == '"':
                     parsed_string = read_string()
+                    if root_schema_value:
+                        schema_id = parsed_string
+                        if schema_id not in SUPPORTED_SCHEMAS:
+                            raise ValueError(
+                                f"{name} has unsupported report schema_id: {_bounded_repr(schema_id)}"
+                            )
+                        enforce_limits()
                     if stack:
-                        parent = stack[-1]
-                        if (
-                            parent[0] == object_frame
-                            and parent[1] == 1
-                            and parent[3] == "schema_id"
-                            and isinstance(parsed_string, str)
-                        ):
-                            schema_id = parsed_string
-                            enforce_limits()
-                        parent[2] = state_comma_or_end
+                        stack[-1]["state"] = state_comma_or_end
                         expect_value = False
                         continue
                     break
                 if token == "{":
+                    if root_schema_value:
+                        raise ValueError(
+                            f"{name} has unsupported report schema_id: {_bounded_repr(token)}"
+                        )
                     index += 1
-                    stack.append([object_frame, depth, state_key_or_end, None])
+                    stack.append({"kind": "object", "depth": depth, "state": state_key_or_end, "key": None})
                     expect_value = False
                     continue
                 if token == "[":
+                    if root_schema_value:
+                        raise ValueError(
+                            f"{name} has unsupported report schema_id: {_bounded_repr(token)}"
+                        )
                     index += 1
-                    stack.append([array_frame, depth, state_first_or_end, None])
+                    stack.append({"kind": "array", "depth": depth, "state": state_first_or_end, "key": None})
                     expect_value = False
                     continue
                 match = number_pattern.match(text, index)
                 if match is not None:
+                    if root_schema_value:
+                        raise ValueError(
+                            f"{name} has unsupported report schema_id: {_bounded_repr(match.group(0))}"
+                        )
                     index = match.end()
                 else:
                     matched_literal = False
                     for literal in ("true", "false", "null"):
                         if text.startswith(literal, index):
+                            if root_schema_value:
+                                raise ValueError(
+                                    f"{name} has unsupported report schema_id: {_bounded_repr(literal)}"
+                                )
                             index += len(literal)
                             matched_literal = True
                             break
                     if not matched_literal:
                         raise ValueError(f"{name} contains an unsupported JSON token")
                 if stack:
-                    stack[-1][2] = state_comma_or_end
+                    stack[-1]["state"] = state_comma_or_end
                     expect_value = False
                     continue
                 break
             if not stack:
                 break
             frame = stack[-1]
-            if frame[0] == object_frame:
-                if frame[2] in (state_key_or_end, state_key_required):
+            if frame["kind"] == "object":
+                if frame["state"] in (state_key_or_end, state_key_required):
                     whitespace()
                     if (
-                        frame[2] == state_key_or_end
+                        frame["state"] == state_key_or_end
                         and index < len(text)
                         and text[index] == "}"
                     ):
                         index += 1
                         stack.pop()
                         if stack:
-                            stack[-1][2] = state_comma_or_end
+                            stack[-1]["state"] = state_comma_or_end
                             continue
                         break
                     if index >= len(text) or text[index] != '"':
                         raise ValueError(f"{name} object keys must be strings")
-                    frame[3] = read_string()
-                    frame[2] = state_colon
+                    frame["key"] = read_string()
+                    frame["state"] = state_colon
                     continue
-                if frame[2] == state_colon:
+                if frame["state"] == state_colon:
                     whitespace()
                     if index >= len(text) or text[index] != ":":
                         raise ValueError(f"{name} object entry requires a colon")
                     index += 1
-                    frame[2] = state_value
+                    frame["state"] = state_value
                     expect_value = True
                     continue
-                if frame[2] == state_comma_or_end:
+                if frame["state"] == state_comma_or_end:
                     whitespace()
                     if index < len(text) and text[index] == ",":
                         index += 1
-                        frame[2] = state_key_required
+                        frame["state"] = state_key_required
                         continue
                     if index < len(text) and text[index] == "}":
                         index += 1
                         stack.pop()
                         if stack:
-                            stack[-1][2] = state_comma_or_end
+                            stack[-1]["state"] = state_comma_or_end
                             continue
                         break
                     raise ValueError(f"{name} object must end with a brace")
             else:
-                if frame[2] == state_first_or_end:
+                if frame["state"] == state_first_or_end:
                     whitespace()
                     if index < len(text) and text[index] == "]":
                         index += 1
                         stack.pop()
                         if stack:
-                            stack[-1][2] = state_comma_or_end
+                            stack[-1]["state"] = state_comma_or_end
                             continue
                         break
-                    frame[2] = state_value
+                    frame["state"] = state_value
                     expect_value = True
                     continue
-                if frame[2] == state_comma_or_end:
+                if frame["state"] == state_comma_or_end:
                     whitespace()
                     if index < len(text) and text[index] == ",":
                         index += 1
-                        frame[2] = state_value
+                        frame["state"] = state_value
                         expect_value = True
                         continue
                     if index < len(text) and text[index] == "]":
                         index += 1
                         stack.pop()
                         if stack:
-                            stack[-1][2] = state_comma_or_end
+                            stack[-1]["state"] = state_comma_or_end
                             continue
                         break
                     raise ValueError(f"{name} array must end with a bracket")
@@ -1392,28 +1787,25 @@ def _report_raw_json_stats(raw: bytes, name: str = "report") -> tuple[int, int, 
             raise ValueError(f"{name} has trailing non-whitespace JSON content")
     except (json.JSONDecodeError, UnicodeEncodeError) as error:
         raise ValueError(f"{name} must be valid strict Unicode JSON: {error}") from error
-    enforce_limits(final=True)
+    enforce_limits()
     return nodes, maximum_depth, string_bytes, schema_id
 
 
 def _parse_report_json(raw: bytes, name: str) -> Any:
     """Lexically identify schema and parse exact schemas directly without a generic tree."""
     _nodes, _depth, _string_bytes, schema_id = _report_raw_json_stats(raw, name)
-    exact_parsers = {
-        ORGANISMAL_EXPOSURE_EMPIRICAL_SCHEMA: (_finite_exposure_decimal, _finite_exposure_int),
-        IMMUNE_PATHOLOGY_EMPIRICAL_SCHEMA: (_finite_immune_decimal, _finite_immune_int),
-        REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL_SCHEMA: (_finite_reproductive_decimal, _finite_reproductive_int),
-        PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_SCHEMA: (_finite_plant_decimal, _finite_plant_int),
-        LONGEVITY_AGING_EMPIRICAL_SCHEMA: (_finite_longevity_decimal, _finite_longevity_int),
-        REGENERATIVE_REPAIR_EMPIRICAL_SCHEMA: (_finite_regenerative_decimal, _finite_regenerative_int),
-        COMBINATION_INTERACTION_EMPIRICAL_SCHEMA: (_finite_combination_decimal, _finite_combination_int),
-        GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_SCHEMA: (_finite_genomic_decimal, _finite_genomic_int),
-    }
-    if not isinstance(schema_id, str) or schema_id not in exact_parsers:
+    if schema_id is None:
         return _parse_json(raw, name)
-    decimal_parser, integer_parser = exact_parsers[schema_id]
+    if schema_id not in SUPPORTED_SCHEMAS:
+        raise ValueError(f"{name} has unsupported report schema_id: {_bounded_repr(schema_id)}")
+    config = _REPORT_SCHEMA_REGISTRY.get(schema_id)
+    if config is None:
+        return _parse_json(raw, name)
     document = _loads_strict_json(
-        raw, name, parse_float=decimal_parser, parse_int=integer_parser,
+        raw,
+        name,
+        parse_float=config["decimal_parser"],
+        parse_int=config["integer_parser"],
     )
     _check_json_nesting(document, name)
     return document
@@ -5236,33 +5628,33 @@ def _adapt_longevity_aging_empirical(
     if _preflight_only:
         preflight_status_work = planned_status_records + total_occurrences
         serialized_lower_bound += planned_status_records * _LONGEVITY_ADAPTER_MIN_STATUS_BYTES
-        if planned_status_records > MAX_LONGEVITY_ADAPTER_STATUS_RECORDS:
+        if planned_status_records > _schema_limit_value(_LONGEVITY_SCHEMA_CONFIG, 'preflight_status_records'):
             raise ValueError(
-                f"longevity/aging adapter preflight status records exceed {MAX_LONGEVITY_ADAPTER_STATUS_RECORDS}"
+                f"longevity/aging adapter preflight status records exceed {_schema_limit_value(_LONGEVITY_SCHEMA_CONFIG, 'preflight_status_records')}"
             )
-        if preflight_status_work > MAX_LONGEVITY_ADAPTER_STATUS_WORK:
+        if preflight_status_work > _schema_limit_value(_LONGEVITY_SCHEMA_CONFIG, 'preflight_status_work'):
             raise ValueError(
-                f"longevity/aging adapter preflight status work exceeds {MAX_LONGEVITY_ADAPTER_STATUS_WORK}"
+                f"longevity/aging adapter preflight status work exceeds {_schema_limit_value(_LONGEVITY_SCHEMA_CONFIG, 'preflight_status_work')}"
             )
-        if serialized_lower_bound > MAX_LONGEVITY_ADAPTER_SERIALIZED_BYTES:
+        if serialized_lower_bound > _schema_limit_value(_LONGEVITY_SCHEMA_CONFIG, 'serialized_lower_bound_bytes'):
             raise ValueError(
                 "longevity/aging adapter serialized lower bound exceeds "
-                f"{MAX_LONGEVITY_ADAPTER_SERIALIZED_BYTES} before occurrence/status materialization"
+                f"{_schema_limit_value(_LONGEVITY_SCHEMA_CONFIG, 'serialized_lower_bound_bytes')} before occurrence/status materialization"
             )
         adapter_resource_usage = {
             "preflight_status_records": {
                 "used": planned_status_records,
-                "limit": MAX_LONGEVITY_ADAPTER_STATUS_RECORDS,
+                "limit": _schema_limit_value(_LONGEVITY_SCHEMA_CONFIG, 'preflight_status_records'),
                 "charged_before_status_materialization": True,
             },
             "preflight_status_work": {
                 "used": preflight_status_work,
-                "limit": MAX_LONGEVITY_ADAPTER_STATUS_WORK,
+                "limit": _schema_limit_value(_LONGEVITY_SCHEMA_CONFIG, 'preflight_status_work'),
                 "charged_before_occurrence_materialization": True,
             },
             "serialized_lower_bound_bytes": {
                 "used": serialized_lower_bound,
-                "limit": MAX_LONGEVITY_ADAPTER_SERIALIZED_BYTES,
+                "limit": _schema_limit_value(_LONGEVITY_SCHEMA_CONFIG, 'serialized_lower_bound_bytes'),
                 "charged_before_occurrence_materialization": True,
                 "conservative_lower_bound": True,
             },
@@ -7211,28 +7603,8 @@ def _adapt_regenerative_repair_empirical(
                 "strict_non_underestimating": True,
             },
         }
-        limit_names = (
-            ("source_bytes", "MAX_REGENERATIVE_SOURCE_BYTES"),
-            ("json_nodes", "MAX_REGENERATIVE_JSON_NODES"),
-            ("json_nesting", "MAX_REGENERATIVE_JSON_NESTING"),
-            ("json_string_bytes", "MAX_REGENERATIVE_JSON_STRING_BYTES"),
-            ("candidate_scopes", "MAX_REGENERATIVE_CANDIDATE_SCOPES"),
-            ("occurrences", "MAX_REGENERATIVE_OCCURRENCES"),
-            ("comparisons", "MAX_REGENERATIVE_COMPARISONS"),
-            ("unit_components", "MAX_REGENERATIVE_UNIT_COMPONENTS"),
-            ("sites_wounds", "MAX_REGENERATIVE_SITES_WOUNDS"),
-            ("cohorts_strata", "MAX_REGENERATIVE_COHORTS_STRATA"),
-            ("modality_batch_qc", "MAX_REGENERATIVE_MODALITY_BATCH_QC"),
-            ("schedules_terminal", "MAX_REGENERATIVE_SCHEDULE_TERMINAL"),
-            ("support_withdrawal_episodes", "MAX_REGENERATIVE_SUPPORT_EPISODES"),
-            ("mirrors", "MAX_REGENERATIVE_MIRRORS"),
-            ("analysis_denominators", "MAX_REGENERATIVE_ANALYSIS_DENOMINATORS"),
-            ("preflight_status_records", "MAX_REGENERATIVE_ADAPTER_STATUS_RECORDS"),
-            ("preflight_status_work", "MAX_REGENERATIVE_ADAPTER_STATUS_WORK"),
-            ("serialized_lower_bound_bytes", "MAX_REGENERATIVE_ADAPTER_SERIALIZED_BYTES"),
-        )
-        for usage_key, limit_name in limit_names:
-            limit = globals()[limit_name]
+        for usage_key, limit_name in _REGENERATIVE_SCHEMA_CONFIG["adapter_limits"]:
+            limit = _limit_value(limit_name)
             preflight_usage[usage_key]["limit"] = limit
             if usage_key == "serialized_lower_bound_bytes":
                 continue
@@ -7251,7 +7623,7 @@ def _adapt_regenerative_repair_empirical(
         exact_preview_bytes = _strict_json_serialized_size(preview_result, 2)
         strict_bound = exact_preview_bytes + MAX_REGENERATIVE_SERIALIZED_MARGIN_BYTES
         preflight_usage["serialized_lower_bound_bytes"]["used"] = strict_bound
-        serialized_limit = MAX_REGENERATIVE_ADAPTER_SERIALIZED_BYTES
+        serialized_limit = _schema_limit_value(_REGENERATIVE_SCHEMA_CONFIG, 'serialized_lower_bound_bytes')
         if strict_bound > serialized_limit:
             raise ValueError(
                 "regenerative-repair adapter serialized lower bound exceeds "
@@ -7590,8 +7962,8 @@ def _adapt_combination_interaction_empirical(
     else:
         if not isinstance(document, Mapping):
             raise ValueError(f"source {source_id} report must be a JSON object")
-        if int(pin["bytes"]) > MAX_COMBINATION_SOURCE_BYTES:
-            raise ValueError(f"combination-interaction adapter source_bytes exceeds {MAX_COMBINATION_SOURCE_BYTES} before native validation")
+        if int(pin["bytes"]) > _schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'source_bytes'):
+            raise ValueError(f"combination-interaction adapter source_bytes exceeds {_schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'source_bytes')} before native validation")
         _combination_json_stats(document)
         _combination_raw_structural_work(document)
         if document.get("schema_id") != COMBINATION_INTERACTION_EMPIRICAL_SCHEMA:
@@ -7965,9 +8337,9 @@ def _adapt_combination_interaction_empirical(
         native_serialized_floor = _strict_json_serialized_size(
             report, 1, _canonical_combination_number,
         ) + MAX_COMBINATION_SERIALIZED_MARGIN_BYTES
-        if native_serialized_floor > MAX_COMBINATION_ADAPTER_SERIALIZED_BYTES:
+        if native_serialized_floor > _schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'serialized_lower_bound_bytes'):
             raise ValueError(
-                f"combination-interaction adapter serialized lower bound exceeds {MAX_COMBINATION_ADAPTER_SERIALIZED_BYTES} before occurrence/status materialization"
+                f"combination-interaction adapter serialized lower bound exceeds {_schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'serialized_lower_bound_bytes')} before occurrence/status materialization"
             )
         mirror_occurrence_count = sum(
             len({unit_id for values in allocation["terminal_disposition_ids"].values() for unit_id in values})
@@ -7975,15 +8347,15 @@ def _adapt_combination_interaction_empirical(
         ) if native_mirror_active else 0
         early_occurrence_total = len(report["observations"]) + len(report["adverse_records"]) + mirror_occurrence_count
         early_native_usage = {
-            "candidate_scopes": (report["resource_usage"]["budget"]["candidate_scopes"], MAX_COMBINATION_CANDIDATE_SCOPES),
-            "occurrences": (early_occurrence_total, MAX_COMBINATION_OCCURRENCES),
-            "comparisons": (report["resource_usage"]["budget"]["required_combinations"], MAX_COMBINATION_COMPARISONS),
-            "unit_components": (len(report["units"]) + len(report["assignment_components"]), MAX_COMBINATION_UNIT_COMPONENTS),
-            "arms_strata": (len(report["arms"]) + len(report["strata"]), MAX_COMBINATION_ARMS_STRATA),
-            "requirements_schedules": (len(report["requirements"]) + sum(len(item["schedule"]) for item in report["requirements"]), MAX_COMBINATION_REQUIREMENTS_SCHEDULES),
-            "assay_qc": (len(report["assays"]) + len(report["qc_records"]), MAX_COMBINATION_ASSAY_QC),
-            "observations_adverse": (len(report["observations"]) + len(report["adverse_records"]), MAX_COMBINATION_OBSERVATIONS_ADVERSE),
-            "mirrors": (mirror_occurrence_count, MAX_COMBINATION_MIRRORS),
+            "candidate_scopes": (report["resource_usage"]["budget"]["candidate_scopes"], _schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'candidate_scopes')),
+            "occurrences": (early_occurrence_total, _schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'occurrences')),
+            "comparisons": (report["resource_usage"]["budget"]["required_combinations"], _schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'comparisons')),
+            "unit_components": (len(report["units"]) + len(report["assignment_components"]), _schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'unit_components')),
+            "arms_strata": (len(report["arms"]) + len(report["strata"]), _schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'arms_strata')),
+            "requirements_schedules": (len(report["requirements"]) + sum(len(item["schedule"]) for item in report["requirements"]), _schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'requirements_schedules')),
+            "assay_qc": (len(report["assays"]) + len(report["qc_records"]), _schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'assay_qc')),
+            "observations_adverse": (len(report["observations"]) + len(report["adverse_records"]), _schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'observations_adverse')),
+            "mirrors": (mirror_occurrence_count, _schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'mirrors')),
         }
         for usage_key, (used, limit) in early_native_usage.items():
             if used > limit:
@@ -8039,26 +8411,26 @@ def _adapt_combination_interaction_empirical(
                     if kind not in COMBINATION_SOURCE_LEVEL_SELECTOR_KINDS
                 )
             early_status_work = early_status_records + early_occurrence_total
-            if early_status_records > MAX_COMBINATION_ADAPTER_STATUS_RECORDS:
-                raise ValueError(f"combination-interaction adapter preflight_status_records exceeds {MAX_COMBINATION_ADAPTER_STATUS_RECORDS} before occurrence/status materialization")
-            if early_status_work > MAX_COMBINATION_ADAPTER_STATUS_WORK:
-                raise ValueError(f"combination-interaction adapter preflight_status_work exceeds {MAX_COMBINATION_ADAPTER_STATUS_WORK} before occurrence/status materialization")
+            if early_status_records > _schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'preflight_status_records'):
+                raise ValueError(f"combination-interaction adapter preflight_status_records exceeds {_schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'preflight_status_records')} before occurrence/status materialization")
+            if early_status_work > _schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'preflight_status_work'):
+                raise ValueError(f"combination-interaction adapter preflight_status_work exceeds {_schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'preflight_status_work')} before occurrence/status materialization")
         else:
             early_status_records = _cached_plan["resource_usage"]["preflight_status_records"]["used"]
             early_status_work = _cached_plan["resource_usage"]["preflight_status_work"]["used"]
         if _accounting_only:
             early_usage = {
-                "source_bytes": {"used": int(pin["bytes"]), "limit": MAX_COMBINATION_SOURCE_BYTES, "charged_before_occurrence_materialization": True},
-                "json_nodes": {"used": json_nodes, "limit": MAX_COMBINATION_JSON_NODES, "charged_before_occurrence_materialization": True},
-                "json_nesting": {"used": json_nesting, "limit": MAX_COMBINATION_JSON_NESTING, "charged_before_occurrence_materialization": True},
-                "json_string_bytes": {"used": json_string_bytes, "limit": MAX_COMBINATION_JSON_STRING_BYTES, "charged_before_occurrence_materialization": True},
+                "source_bytes": {"used": int(pin["bytes"]), "limit": _schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'source_bytes'), "charged_before_occurrence_materialization": True},
+                "json_nodes": {"used": json_nodes, "limit": _schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'json_nodes'), "charged_before_occurrence_materialization": True},
+                "json_nesting": {"used": json_nesting, "limit": _schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'json_nesting'), "charged_before_occurrence_materialization": True},
+                "json_string_bytes": {"used": json_string_bytes, "limit": _schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'json_string_bytes'), "charged_before_occurrence_materialization": True},
                 **{
                     key: {"used": used, "limit": limit, "charged_before_occurrence_materialization": True}
                     for key, (used, limit) in early_native_usage.items()
                 },
-                "preflight_status_records": {"used": early_status_records, "limit": MAX_COMBINATION_ADAPTER_STATUS_RECORDS, "charged_before_status_materialization": True},
-                "preflight_status_work": {"used": early_status_work, "limit": MAX_COMBINATION_ADAPTER_STATUS_WORK, "charged_before_occurrence_materialization": True},
-                "serialized_lower_bound_bytes": {"used": native_serialized_floor, "limit": MAX_COMBINATION_ADAPTER_SERIALIZED_BYTES, "charged_before_occurrence_materialization": True, "conservative_lower_bound": True, "strict_non_underestimating": True},
+                "preflight_status_records": {"used": early_status_records, "limit": _schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'preflight_status_records'), "charged_before_status_materialization": True},
+                "preflight_status_work": {"used": early_status_work, "limit": _schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'preflight_status_work'), "charged_before_occurrence_materialization": True},
+                "serialized_lower_bound_bytes": {"used": native_serialized_floor, "limit": _schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'serialized_lower_bound_bytes'), "charged_before_occurrence_materialization": True, "conservative_lower_bound": True, "strict_non_underestimating": True},
             }
             return {
                 "_combination_plan": True, "accounting_only": True, "native_report": report,
@@ -8457,19 +8829,8 @@ def _adapt_combination_interaction_empirical(
             "preflight_status_work": {"used": preflight_status_work, "charged_before_occurrence_materialization": True},
             "serialized_lower_bound_bytes": {"used": 0, "charged_before_occurrence_materialization": True, "conservative_lower_bound": True, "strict_non_underestimating": True},
         }
-        limit_names = (
-            ("source_bytes", "MAX_COMBINATION_SOURCE_BYTES"), ("json_nodes", "MAX_COMBINATION_JSON_NODES"),
-            ("json_nesting", "MAX_COMBINATION_JSON_NESTING"), ("json_string_bytes", "MAX_COMBINATION_JSON_STRING_BYTES"),
-            ("candidate_scopes", "MAX_COMBINATION_CANDIDATE_SCOPES"), ("occurrences", "MAX_COMBINATION_OCCURRENCES"),
-            ("comparisons", "MAX_COMBINATION_COMPARISONS"), ("unit_components", "MAX_COMBINATION_UNIT_COMPONENTS"),
-            ("arms_strata", "MAX_COMBINATION_ARMS_STRATA"), ("requirements_schedules", "MAX_COMBINATION_REQUIREMENTS_SCHEDULES"),
-            ("assay_qc", "MAX_COMBINATION_ASSAY_QC"), ("observations_adverse", "MAX_COMBINATION_OBSERVATIONS_ADVERSE"),
-            ("mirrors", "MAX_COMBINATION_MIRRORS"), ("preflight_status_records", "MAX_COMBINATION_ADAPTER_STATUS_RECORDS"),
-            ("preflight_status_work", "MAX_COMBINATION_ADAPTER_STATUS_WORK"),
-            ("serialized_lower_bound_bytes", "MAX_COMBINATION_ADAPTER_SERIALIZED_BYTES"),
-        )
-        for usage_key, limit_name in limit_names:
-            limit = globals()[limit_name]
+        for usage_key, limit_name in _COMBINATION_SCHEMA_CONFIG["adapter_limits"]:
+            limit = _limit_value(limit_name)
             preflight_usage[usage_key]["limit"] = limit
             if usage_key != "serialized_lower_bound_bytes" and preflight_usage[usage_key]["used"] > limit:
                 raise ValueError(f"combination-interaction adapter {usage_key} exceeds {limit} before occurrence/status materialization")
@@ -8488,9 +8849,9 @@ def _adapt_combination_interaction_empirical(
             strict_bound = candidate
         else:
             raise RuntimeError("combination-interaction serialized bound did not converge")
-        if strict_bound > MAX_COMBINATION_ADAPTER_SERIALIZED_BYTES:
+        if strict_bound > _schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'serialized_lower_bound_bytes'):
             raise ValueError(
-                f"combination-interaction adapter serialized lower bound exceeds {MAX_COMBINATION_ADAPTER_SERIALIZED_BYTES} before occurrence/status materialization"
+                f"combination-interaction adapter serialized lower bound exceeds {_schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'serialized_lower_bound_bytes')} before occurrence/status materialization"
             )
         final_plan = {
             "_combination_plan": True, "native_report": report, "pin": pin, "scope_id": scope_id,
@@ -8527,6 +8888,131 @@ def _genomic_occurrence_identifier_digest(
             digest.update(len(encoded).to_bytes(8, "big"))
             digest.update(encoded)
     return digest.hexdigest()
+
+
+_GENOMIC_IDENTIFIER_CACHE_REQUIRED_KEYS = (
+    "component_identifiers",
+    "unit_base_identifiers",
+    "unit_terminal_identifiers",
+    "unallocated_inventory",
+    "arm_analyzed_units",
+)
+_GENOMIC_IDENTIFIER_CACHE_OBJECT_KEYS = (
+    "component_identifiers",
+    "unit_base_identifiers",
+    "unit_terminal_identifiers",
+    "arm_analyzed_units",
+)
+
+
+def _empty_genomic_identifier_cache() -> dict[str, Any]:
+    cache: dict[str, Any] = {}
+    for key in _GENOMIC_IDENTIFIER_CACHE_REQUIRED_KEYS:
+        cache[key] = None if key == "unallocated_inventory" else {}
+    return cache
+
+
+def _validate_genomic_identifier_entries(value: Any, name: str) -> Sequence[Any]:
+    entries = _sequence(value, name)
+    for index, entry in enumerate(entries):
+        if isinstance(entry, (str, bytes, bytearray)) or not isinstance(entry, Sequence):
+            raise ValueError(f"{name}[{index}] must be a 3-entry array")
+        if len(entry) != 3:
+            raise ValueError(f"{name}[{index}] must contain exactly 3 entries")
+        kind, identifier, pointer = entry
+        if (
+            not isinstance(kind, str)
+            or not isinstance(identifier, str)
+            or (pointer is not None and not isinstance(pointer, str))
+        ):
+            raise ValueError(f"{name}[{index}] has malformed identifier entries")
+    return entries
+
+
+def _validate_genomic_identifier_cache(identifier_cache: Any, source_id: str) -> Mapping[str, Any]:
+    if not isinstance(identifier_cache, Mapping):
+        raise ValueError(
+            f"source {source_id} genomic-instability cached plan identifier_cache must be an object"
+        )
+    if any(not isinstance(key, str) for key in identifier_cache):
+        raise ValueError(
+            f"source {source_id} genomic-instability cached plan identifier_cache keys must be strings"
+        )
+    missing = [key for key in _GENOMIC_IDENTIFIER_CACHE_REQUIRED_KEYS if key not in identifier_cache]
+    if missing:
+        raise ValueError(
+            f"source {source_id} genomic-instability cached plan identifier_cache is missing required field(s): "
+            f"{', '.join(missing)}"
+        )
+    unknown = [key for key in identifier_cache if key not in _GENOMIC_IDENTIFIER_CACHE_REQUIRED_KEYS]
+    if unknown:
+        raise ValueError(
+            f"source {source_id} genomic-instability cached plan identifier_cache has unknown field(s): "
+            f"{_bounded_key_sample(unknown)}"
+        )
+    non_object = [
+        key for key in _GENOMIC_IDENTIFIER_CACHE_OBJECT_KEYS
+        if not isinstance(identifier_cache[key], Mapping)
+    ]
+    if non_object:
+        raise ValueError(
+            f"source {source_id} genomic-instability cached plan identifier_cache field(s) must be objects: "
+            f"{', '.join(non_object)}"
+        )
+    for key in _GENOMIC_IDENTIFIER_CACHE_OBJECT_KEYS:
+        entries_by_id = identifier_cache[key]
+        for map_key, value in entries_by_id.items():
+            if not isinstance(map_key, str):
+                raise ValueError(
+                    f"source {source_id} genomic-instability cached plan identifier_cache {key} keys must be strings"
+                )
+            entry_name = (
+                f"source {source_id} genomic-instability cached plan identifier_cache "
+                f"{key}[{_bounded_repr(map_key)}]"
+            )
+            if key == "arm_analyzed_units":
+                items = _sequence(value, entry_name)
+                for index, item in enumerate(items):
+                    if not isinstance(item, str):
+                        raise ValueError(f"{entry_name}[{index}] must be a string")
+            else:
+                _validate_genomic_identifier_entries(value, entry_name)
+    inventory = identifier_cache["unallocated_inventory"]
+    if inventory is not None:
+        inventory_name = (
+            f"source {source_id} genomic-instability cached plan identifier_cache unallocated_inventory"
+        )
+        items = _sequence(inventory, inventory_name)
+        for index, item in enumerate(items):
+            if isinstance(item, (str, bytes, bytearray)) or not isinstance(item, Sequence):
+                raise ValueError(f"{inventory_name}[{index}] must be a 3-entry array")
+            if len(item) != 3:
+                raise ValueError(f"{inventory_name}[{index}] must contain exactly 3 entries")
+            unit_id, base_entries, terminal_entries = item
+            if not isinstance(unit_id, str):
+                raise ValueError(f"{inventory_name}[{index}][0] must be a string")
+            _validate_genomic_identifier_entries(base_entries, f"{inventory_name}[{index}][1]")
+            _validate_genomic_identifier_entries(terminal_entries, f"{inventory_name}[{index}][2]")
+    return identifier_cache
+
+
+def _genomic_identifier_cache_digest(identifier_cache: Mapping[str, Any], source_sha256: str) -> str:
+    normalized: dict[str, Any] = {}
+    for key in _GENOMIC_IDENTIFIER_CACHE_REQUIRED_KEYS:
+        value = identifier_cache[key]
+        if key == "unallocated_inventory" and value is None:
+            value = ()
+        normalized[key] = value
+    try:
+        encoded = _canonical_genomic_json({
+            "source_sha256": source_sha256,
+            "identifier_cache": normalized,
+        })
+    except (TypeError, ValueError, KeyError) as error:
+        raise ValueError(
+            f"genomic-instability cached plan identifier_cache cannot be canonicalized: {error}"
+        ) from error
+    return hashlib.sha256(encoded).hexdigest()
 
 
 def _genomic_raw_structural_work(document: Mapping[str, Any]) -> tuple[int, int]:
@@ -8694,9 +9180,9 @@ def _adapt_genomic_instability_oncogenic_empirical(
     else:
         if not isinstance(document, Mapping):
             raise ValueError(f"source {source_id} report must be a JSON object")
-        if int(pin["bytes"]) > MAX_GENOMIC_SOURCE_BYTES:
+        if int(pin["bytes"]) > _schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'source_bytes'):
             raise ValueError(
-                f"genomic-instability adapter source_bytes exceeds {MAX_GENOMIC_SOURCE_BYTES} before native validation"
+                f"genomic-instability adapter source_bytes exceeds {_schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'source_bytes')} before native validation"
             )
         try:
             json_nodes, json_nesting, json_string_bytes = _genomic_json_stats(document)
@@ -8867,43 +9353,11 @@ def _adapt_genomic_instability_oncogenic_empirical(
         ])
 
     if _cached_plan is None:
-        identifier_cache = {
-            "component_identifiers": {},
-            "unit_base_identifiers": {},
-            "unit_terminal_identifiers": {},
-            "unallocated_inventory": None,
-            "arm_analyzed_units": {},
-        }
+        identifier_cache = _empty_genomic_identifier_cache()
     else:
-        identifier_cache = _cached_plan.get("identifier_cache")
-        if not isinstance(identifier_cache, dict):
-            raise ValueError(
-                f"source {source_id} genomic-instability cached plan identifier_cache must be an object"
-            )
-        missing_identifier_cache_keys = [
-            key for key in (
-                "component_identifiers", "unit_base_identifiers", "unit_terminal_identifiers",
-                "unallocated_inventory", "arm_analyzed_units",
-            )
-            if key not in identifier_cache
-        ]
-        if missing_identifier_cache_keys:
-            raise ValueError(
-                f"source {source_id} genomic-instability cached plan identifier_cache is missing required field(s): "
-                f"{', '.join(missing_identifier_cache_keys)}"
-            )
-        non_object_identifier_cache_keys = [
-            key for key in (
-                "component_identifiers", "unit_base_identifiers",
-                "unit_terminal_identifiers", "arm_analyzed_units",
-            )
-            if not isinstance(identifier_cache[key], dict)
-        ]
-        if non_object_identifier_cache_keys:
-            raise ValueError(
-                f"source {source_id} genomic-instability cached plan identifier_cache field(s) must be objects: "
-                f"{', '.join(non_object_identifier_cache_keys)}"
-            )
+        identifier_cache = _validate_genomic_identifier_cache(
+            _cached_plan.get("identifier_cache"), source_id,
+        )
         if not _cached_plan.get("accounting_only"):
             cached_domains = _cached_plan.get("domains")
             if not isinstance(cached_domains, Mapping):
@@ -8948,10 +9402,6 @@ def _adapt_genomic_instability_oncogenic_empirical(
                             f"source {source_id} genomic-instability cached occurrence plan "
                             f"{cached_domain}[{occurrence_index}] has malformed identifier metadata"
                         )
-    component_identifier_cache: dict[str, tuple[tuple[str, Any, str | None], ...]] = identifier_cache["component_identifiers"]
-    unit_base_identifier_cache: dict[str, tuple[tuple[str, Any, str | None], ...]] = identifier_cache["unit_base_identifiers"]
-    unit_terminal_identifier_cache: dict[str, tuple[tuple[str, Any, str | None], ...]] = identifier_cache["unit_terminal_identifiers"]
-    arm_analyzed_units_cache: dict[str, tuple[str, ...]] = identifier_cache["arm_analyzed_units"]
 
     stratum_identifier_cache: dict[str, list[tuple[str, Any, str | None]]] = {}
     arm_identifier_cache: dict[str, list[tuple[str, Any, str | None]]] = {}
@@ -8996,8 +9446,11 @@ def _adapt_genomic_instability_oncogenic_empirical(
         arm_identifier_cache[arm_id] = result
         return result
 
-    def component_identifiers(component_id: str) -> tuple[tuple[str, Any, str | None], ...]:
-        cached = component_identifier_cache.get(component_id)
+    def component_identifiers(
+        component_id: str, cache: Mapping[str, Any] = identifier_cache,
+    ) -> tuple[tuple[str, Any, str | None], ...]:
+        target = cache["component_identifiers"]
+        cached = target.get(component_id)
         if cached is not None:
             return cached
         component_index = assignment_component_indexes[component_id]
@@ -9012,11 +9465,14 @@ def _adapt_genomic_instability_oncogenic_empirical(
                 f"/assignment_components/{component_index}/component_id",
             ))
         cached = tuple(entries)
-        component_identifier_cache[component_id] = cached
+        target[component_id] = cached
         return cached
 
-    def unit_base_identifiers(unit_id: str) -> tuple[tuple[str, Any, str | None], ...]:
-        cached = unit_base_identifier_cache.get(unit_id)
+    def unit_base_identifiers(
+        unit_id: str, cache: Mapping[str, Any] = identifier_cache,
+    ) -> tuple[tuple[str, Any, str | None], ...]:
+        target = cache["unit_base_identifiers"]
+        cached = target.get(unit_id)
         if cached is not None:
             return cached
         index = unit_indexes[unit_id]
@@ -9030,13 +9486,16 @@ def _adapt_genomic_instability_oncogenic_empirical(
         ]
         for component_id in unit["assignment_component_ids"]:
             result.append(("assignment_component_ids", component_id, component_pointer))
-            result.extend(component_identifiers(component_id))
+            result.extend(component_identifiers(component_id, cache))
         cached = tuple(result)
-        unit_base_identifier_cache[unit_id] = cached
+        target[unit_id] = cached
         return cached
 
-    def unit_terminal_identifiers(unit_id: str) -> tuple[tuple[str, Any, str | None], ...]:
-        cached = unit_terminal_identifier_cache.get(unit_id)
+    def unit_terminal_identifiers(
+        unit_id: str, cache: Mapping[str, Any] = identifier_cache,
+    ) -> tuple[tuple[str, Any, str | None], ...]:
+        target = cache["unit_terminal_identifiers"]
+        cached = target.get(unit_id)
         if cached is not None:
             return cached
         index = unit_indexes[unit_id]
@@ -9051,7 +9510,7 @@ def _adapt_genomic_instability_oncogenic_empirical(
                 f"/units/{index}/terminal_time",
             ))
         cached = tuple(result)
-        unit_terminal_identifier_cache[unit_id] = cached
+        target[unit_id] = cached
         return cached
 
     def add_unit_identifiers(unit_id: str, include_terminal: bool, add) -> None:
@@ -9417,8 +9876,11 @@ def _adapt_genomic_instability_oncogenic_empirical(
     native_mirror_active = cessation is not None and bool(mirror_unit_ids)
     mirror_occurrence_count = len(mirror_unit_ids) if native_mirror_active else 0
 
-    def arm_analyzed_units(arm_id: str) -> tuple[str, ...]:
-        cached = arm_analyzed_units_cache.get(arm_id)
+    def arm_analyzed_units(
+        arm_id: str, cache: Mapping[str, Any] = identifier_cache,
+    ) -> tuple[str, ...]:
+        target = cache["arm_analyzed_units"]
+        cached = target.get(arm_id)
         if cached is not None:
             return cached
         ordered: list[str] = []
@@ -9428,18 +9890,53 @@ def _adapt_genomic_instability_oncogenic_empirical(
                 seen.add(unit_id)
                 ordered.append(unit_id)
         cached = tuple(ordered)
-        arm_analyzed_units_cache[arm_id] = cached
+        target[arm_id] = cached
         return cached
 
-    def unallocated_unit_inventory() -> tuple[tuple[str, tuple[Any, ...], tuple[Any, ...]], ...]:
-        cached = identifier_cache["unallocated_inventory"]
+    def unallocated_unit_inventory(
+        cache: Mapping[str, Any] = identifier_cache,
+    ) -> tuple[tuple[str, tuple[Any, ...], tuple[Any, ...]], ...]:
+        cached = cache["unallocated_inventory"]
         if cached is None:
             cached = tuple(
-                (unit_id, unit_base_identifiers(unit_id), unit_terminal_identifiers(unit_id))
+                (unit_id, unit_base_identifiers(unit_id, cache), unit_terminal_identifiers(unit_id, cache))
                 for unit_id in unallocated_unit_ids
             )
-            identifier_cache["unallocated_inventory"] = cached
+            cache["unallocated_inventory"] = cached
         return cached
+
+    def populate_identifier_cache(cache: dict[str, Any]) -> dict[str, Any]:
+        for component_id in sorted(assignment_components):
+            component_identifiers(component_id, cache)
+        for unit_id in sorted(units):
+            unit_base_identifiers(unit_id, cache)
+            unit_terminal_identifiers(unit_id, cache)
+        for arm_id in sorted(arms):
+            arm_analyzed_units(arm_id, cache)
+        unallocated_unit_inventory(cache)
+        return cache
+
+    if _cached_plan is None:
+        populate_identifier_cache(identifier_cache)
+        identifier_cache_digest = _genomic_identifier_cache_digest(identifier_cache, pin["sha256"])
+    else:
+        expected_identifier_cache = populate_identifier_cache(_empty_genomic_identifier_cache())
+        expected_identifier_cache_digest = _genomic_identifier_cache_digest(
+            expected_identifier_cache, pin["sha256"],
+        )
+        actual_identifier_cache_digest = _genomic_identifier_cache_digest(
+            identifier_cache, pin["sha256"],
+        )
+        stored_identifier_cache_digest = _cached_plan.get("identifier_cache_digest")
+        if (
+            not isinstance(stored_identifier_cache_digest, str)
+            or stored_identifier_cache_digest != expected_identifier_cache_digest
+            or actual_identifier_cache_digest != expected_identifier_cache_digest
+        ):
+            raise ValueError(
+                f"source {source_id} genomic-instability cached plan identifier_cache digest mismatch"
+            )
+        identifier_cache_digest = expected_identifier_cache_digest
 
     def inventory_domain_identifiers(domain: str, add) -> None:
         for kind, identifier, pointer in source_identifiers:
@@ -9534,30 +10031,30 @@ def _adapt_genomic_instability_oncogenic_empirical(
         native_serialized_floor = _strict_json_serialized_size(
             report, 1, _canonical_genomic_number,
         ) + MAX_GENOMIC_SERIALIZED_MARGIN_BYTES
-        if native_serialized_floor > MAX_GENOMIC_ADAPTER_SERIALIZED_BYTES:
+        if native_serialized_floor > _schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'serialized_lower_bound_bytes'):
             raise ValueError(
-                f"genomic-instability adapter serialized lower bound exceeds {MAX_GENOMIC_ADAPTER_SERIALIZED_BYTES} before occurrence/status materialization"
+                f"genomic-instability adapter serialized lower bound exceeds {_schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'serialized_lower_bound_bytes')} before occurrence/status materialization"
             )
         early_occurrence_total = len(report["observations"]) + mirror_occurrence_count
         early_native_usage = {
-            "raw_registry_items": (raw_accounting["raw_registry_items"], MAX_GENOMIC_RAW_REGISTRY_ITEMS),
-            "raw_structure_work": (raw_accounting["raw_structure_work"], MAX_GENOMIC_RAW_STRUCTURE_WORK),
-            "candidate_scopes": (report["resource_usage"]["budget"]["candidate_scopes"], MAX_GENOMIC_CANDIDATE_SCOPES),
-            "occurrences": (early_occurrence_total, MAX_GENOMIC_OCCURRENCES),
-            "comparisons": (report["resource_usage"]["budget"]["required_combinations"], MAX_GENOMIC_COMPARISONS),
-            "clone_work": (report["resource_usage"]["budget"]["clone_work"], MAX_GENOMIC_CLONE_WORK),
-            "lesion_work": (report["resource_usage"]["budget"]["lesion_work"], MAX_GENOMIC_LESION_WORK),
+            "raw_registry_items": (raw_accounting["raw_registry_items"], _schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'raw_registry_items')),
+            "raw_structure_work": (raw_accounting["raw_structure_work"], _schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'raw_structure_work')),
+            "candidate_scopes": (report["resource_usage"]["budget"]["candidate_scopes"], _schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'candidate_scopes')),
+            "occurrences": (early_occurrence_total, _schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'occurrences')),
+            "comparisons": (report["resource_usage"]["budget"]["required_combinations"], _schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'comparisons')),
+            "clone_work": (report["resource_usage"]["budget"]["clone_work"], _schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'clone_work')),
+            "lesion_work": (report["resource_usage"]["budget"]["lesion_work"], _schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'lesion_work')),
             "units_assignments": (
-                len(report["units"]) + len(report["assignment_components"]), MAX_GENOMIC_UNITS_ASSIGNMENTS,
+                len(report["units"]) + len(report["assignment_components"]), _schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'units_assignments'),
             ),
-            "arms_strata": (len(report["arms"]) + len(report["strata"]), MAX_GENOMIC_ARMS_STRATA),
+            "arms_strata": (len(report["arms"]) + len(report["strata"]), _schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'arms_strata')),
             "requirements_schedules": (
                 len(report["requirements"]) + sum(len(item["schedule"]) for item in report["requirements"]),
-                MAX_GENOMIC_REQUIREMENTS_SCHEDULES,
+                _schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'requirements_schedules'),
             ),
-            "assay_qc": (len(report["assays"]) + len(report["qc_records"]), MAX_GENOMIC_ASSAY_QC),
-            "observations": (len(report["observations"]), MAX_GENOMIC_OBSERVATIONS),
-            "mirrors": (mirror_occurrence_count, MAX_GENOMIC_MIRRORS),
+            "assay_qc": (len(report["assays"]) + len(report["qc_records"]), _schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'assay_qc')),
+            "observations": (len(report["observations"]), _schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'observations')),
+            "mirrors": (mirror_occurrence_count, _schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'mirrors')),
         }
         for usage_key, (used, limit) in early_native_usage.items():
             if used > limit:
@@ -9601,36 +10098,37 @@ def _adapt_genomic_instability_oncogenic_empirical(
                     if kind not in GENOMIC_SOURCE_LEVEL_SELECTOR_KINDS
                 )
             early_status_work = early_status_records + early_occurrence_total
-            if early_status_records > MAX_GENOMIC_ADAPTER_STATUS_RECORDS:
+            if early_status_records > _schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'preflight_status_records'):
                 raise ValueError(
-                    f"genomic-instability adapter preflight_status_records exceeds {MAX_GENOMIC_ADAPTER_STATUS_RECORDS} before occurrence/status materialization"
+                    f"genomic-instability adapter preflight_status_records exceeds {_schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'preflight_status_records')} before occurrence/status materialization"
                 )
-            if early_status_work > MAX_GENOMIC_ADAPTER_STATUS_WORK:
+            if early_status_work > _schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'preflight_status_work'):
                 raise ValueError(
-                    f"genomic-instability adapter preflight_status_work exceeds {MAX_GENOMIC_ADAPTER_STATUS_WORK} before occurrence/status materialization"
+                    f"genomic-instability adapter preflight_status_work exceeds {_schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'preflight_status_work')} before occurrence/status materialization"
                 )
         else:
             early_status_records = _cached_plan["resource_usage"]["preflight_status_records"]["used"]
             early_status_work = _cached_plan["resource_usage"]["preflight_status_work"]["used"]
         if _accounting_only:
             early_usage = {
-                "source_bytes": {"used": int(pin["bytes"]), "limit": MAX_GENOMIC_SOURCE_BYTES, "charged_before_occurrence_materialization": True},
-                "json_nodes": {"used": raw_accounting["json_nodes"], "limit": MAX_GENOMIC_JSON_NODES, "charged_before_occurrence_materialization": True},
-                "json_nesting": {"used": raw_accounting["json_nesting"], "limit": MAX_GENOMIC_JSON_NESTING, "charged_before_occurrence_materialization": True},
-                "json_string_bytes": {"used": raw_accounting["json_string_bytes"], "limit": MAX_GENOMIC_JSON_STRING_BYTES, "charged_before_occurrence_materialization": True},
+                "source_bytes": {"used": int(pin["bytes"]), "limit": _schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'source_bytes'), "charged_before_occurrence_materialization": True},
+                "json_nodes": {"used": raw_accounting["json_nodes"], "limit": _schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'json_nodes'), "charged_before_occurrence_materialization": True},
+                "json_nesting": {"used": raw_accounting["json_nesting"], "limit": _schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'json_nesting'), "charged_before_occurrence_materialization": True},
+                "json_string_bytes": {"used": raw_accounting["json_string_bytes"], "limit": _schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'json_string_bytes'), "charged_before_occurrence_materialization": True},
                 **{
                     key: {"used": used, "limit": limit, "charged_before_occurrence_materialization": True}
                     for key, (used, limit) in early_native_usage.items()
                 },
-                "preflight_status_records": {"used": early_status_records, "limit": MAX_GENOMIC_ADAPTER_STATUS_RECORDS, "charged_before_status_materialization": True},
-                "preflight_status_work": {"used": early_status_work, "limit": MAX_GENOMIC_ADAPTER_STATUS_WORK, "charged_before_occurrence_materialization": True},
-                "serialized_lower_bound_bytes": {"used": native_serialized_floor, "limit": MAX_GENOMIC_ADAPTER_SERIALIZED_BYTES, "charged_before_occurrence_materialization": True, "conservative_lower_bound": True, "strict_non_underestimating": True},
+                "preflight_status_records": {"used": early_status_records, "limit": _schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'preflight_status_records'), "charged_before_status_materialization": True},
+                "preflight_status_work": {"used": early_status_work, "limit": _schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'preflight_status_work'), "charged_before_occurrence_materialization": True},
+                "serialized_lower_bound_bytes": {"used": native_serialized_floor, "limit": _schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'serialized_lower_bound_bytes'), "charged_before_occurrence_materialization": True, "conservative_lower_bound": True, "strict_non_underestimating": True},
             }
             return {
                 "_genomic_plan": True, "accounting_only": True, "native_report": report,
                 "source_id": source_id, "pin": pin, "scope_id": scope_id,
                 "resource_usage": early_usage, "raw_accounting": raw_accounting,
                 "identifier_cache": identifier_cache,
+                "identifier_cache_digest": identifier_cache_digest,
             }
     domain_preflight_plans: dict[str, Any] = (
         {} if _cached_plan is None or _cached_plan.get("accounting_only") else _cached_plan["domains"]
@@ -10176,30 +10674,8 @@ def _adapt_genomic_instability_oncogenic_empirical(
             "preflight_status_work": {"used": preflight_status_work, "charged_before_occurrence_materialization": True},
             "serialized_lower_bound_bytes": {"used": 0, "charged_before_occurrence_materialization": True, "conservative_lower_bound": True, "strict_non_underestimating": True},
         }
-        limit_names = (
-            ("source_bytes", "MAX_GENOMIC_SOURCE_BYTES"),
-            ("json_nodes", "MAX_GENOMIC_JSON_NODES"),
-            ("json_nesting", "MAX_GENOMIC_JSON_NESTING"),
-            ("json_string_bytes", "MAX_GENOMIC_JSON_STRING_BYTES"),
-            ("raw_registry_items", "MAX_GENOMIC_RAW_REGISTRY_ITEMS"),
-            ("raw_structure_work", "MAX_GENOMIC_RAW_STRUCTURE_WORK"),
-            ("candidate_scopes", "MAX_GENOMIC_CANDIDATE_SCOPES"),
-            ("occurrences", "MAX_GENOMIC_OCCURRENCES"),
-            ("comparisons", "MAX_GENOMIC_COMPARISONS"),
-            ("clone_work", "MAX_GENOMIC_CLONE_WORK"),
-            ("lesion_work", "MAX_GENOMIC_LESION_WORK"),
-            ("units_assignments", "MAX_GENOMIC_UNITS_ASSIGNMENTS"),
-            ("arms_strata", "MAX_GENOMIC_ARMS_STRATA"),
-            ("requirements_schedules", "MAX_GENOMIC_REQUIREMENTS_SCHEDULES"),
-            ("assay_qc", "MAX_GENOMIC_ASSAY_QC"),
-            ("observations", "MAX_GENOMIC_OBSERVATIONS"),
-            ("mirrors", "MAX_GENOMIC_MIRRORS"),
-            ("preflight_status_records", "MAX_GENOMIC_ADAPTER_STATUS_RECORDS"),
-            ("preflight_status_work", "MAX_GENOMIC_ADAPTER_STATUS_WORK"),
-            ("serialized_lower_bound_bytes", "MAX_GENOMIC_ADAPTER_SERIALIZED_BYTES"),
-        )
-        for usage_key, limit_name in limit_names:
-            limit = globals()[limit_name]
+        for usage_key, limit_name in _GENOMIC_SCHEMA_CONFIG["adapter_limits"]:
+            limit = _limit_value(limit_name)
             preflight_usage[usage_key]["limit"] = limit
             if usage_key != "serialized_lower_bound_bytes" and preflight_usage[usage_key]["used"] > limit:
                 raise ValueError(
@@ -10228,9 +10704,9 @@ def _adapt_genomic_instability_oncogenic_empirical(
             strict_bound = candidate
         else:
             raise RuntimeError("genomic-instability serialized bound did not converge")
-        if strict_bound > MAX_GENOMIC_ADAPTER_SERIALIZED_BYTES:
+        if strict_bound > _schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'serialized_lower_bound_bytes'):
             raise ValueError(
-                f"genomic-instability adapter serialized lower bound exceeds {MAX_GENOMIC_ADAPTER_SERIALIZED_BYTES} before occurrence/status materialization"
+                f"genomic-instability adapter serialized lower bound exceeds {_schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'serialized_lower_bound_bytes')} before occurrence/status materialization"
             )
         final_plan = {
             "_genomic_plan": True,
@@ -10243,6 +10719,7 @@ def _adapt_genomic_instability_oncogenic_empirical(
             "resource_usage": preflight_usage,
             "raw_accounting": raw_accounting,
             "identifier_cache": identifier_cache,
+            "identifier_cache_digest": identifier_cache_digest,
         }
         if _cached_plan is not None and _cached_plan.get("accounting_only"):
             _cached_plan.clear()
@@ -10262,7 +10739,7 @@ def _adapt_source(source_id: str, document: Any, pin: Mapping[str, Any], scope_i
     report = _mapping(document, f"source {source_id}")
     schema_id = report.get("schema_id")
     if not isinstance(schema_id, str) or schema_id not in SUPPORTED_SCHEMAS:
-        raise ValueError(f"source {source_id} has unsupported report schema_id: {schema_id!r}")
+        raise ValueError(f"source {source_id} has unsupported report schema_id: {_bounded_repr(schema_id)}")
     if schema_id == CLONAL_SCHEMA:
         return _adapt_clonal(source_id, report, pin, scope_id)
     if schema_id == SPATIAL_SCHEMA:
@@ -10383,49 +10860,6 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
     claims = []
     claim_ids: set[str] = set()
     total_requirements = 0
-    restricted_selector_rule_by_domain = {
-        restricted_domain: rule
-        for rule in (
-            {
-                "domains": tuple(PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_DOMAINS.values()),
-                "selectors": frozenset(PLANT_SELECTOR_KINDS),
-                "empty_shared": ("region_ids", "locus_ids", "axis_ids"),
-                "message": "plant regeneration/generational requirements accept only their fifteen typed lifecycle/endpoint/assay/unit/QC selectors",
-            },
-            {
-                "domains": tuple(LONGEVITY_AGING_EMPIRICAL_DOMAINS.values()),
-                "selectors": frozenset(LONGEVITY_SELECTOR_KINDS),
-                "empty_shared": ("region_ids", "locus_ids", "axis_ids"),
-                "message": "longevity/aging requirements accept only their native occurrence and post-withdrawal mirror selectors",
-            },
-            {
-                "domains": tuple(REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS.values()),
-                "selectors": frozenset(REGENERATIVE_SELECTOR_KINDS),
-                "empty_shared": ("region_ids", "locus_ids", "axis_ids"),
-                "message": "regenerative-repair requirements accept only their native occurrence and post-withdrawal mirror selectors",
-            },
-            {
-                "domains": tuple(COMBINATION_INTERACTION_EMPIRICAL_DOMAINS.values()),
-                "selectors": frozenset(COMBINATION_SELECTOR_KINDS),
-                "empty_shared": ("region_ids", "locus_ids", "axis_ids"),
-                "message": "combination-interaction requirements accept only their native whole-occurrence and D5 mirror selectors",
-            },
-            {
-                "domains": tuple(REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL_DOMAINS.values()),
-                "selectors": frozenset(REPRODUCTIVE_SELECTOR_KINDS),
-                "empty_shared": ("region_ids", "locus_ids", "axis_ids"),
-                "message": "reproductive/developmental requirements accept only their eleven typed subject/generation/endpoint/unit/assay selectors",
-            },
-            {
-                "domains": tuple(GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_DOMAINS.values()),
-                "selectors": frozenset(GENOMIC_SELECTOR_KINDS),
-                "empty_shared": ("axis_ids",),
-                "message": "genomic-instability/oncogenic requirements accept only their native whole-occurrence and D6 terminal/post-discontinuation mirror selectors",
-                "empty_message": "genomic-instability/oncogenic requirements support only an empty {kind} list",
-            },
-        )
-        for restricted_domain in rule["domains"]
-    }
     for claim_index, raw_claim in enumerate(raw_claims):
         claim = _mapping(raw_claim, f"claims[{claim_index}]")
         _keys(claim, required={"claim_id", "claim_kind", "scope_id", "requirements"}, name=f"claims[{claim_index}]")
@@ -10449,24 +10883,12 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
             _keys(
                 requirement,
                 required={"domain"},
-                optional={
-                    "scope_id", "region_ids", "locus_ids", "axis_ids", "feature_ids", "cell_type_ids", "perturbation_ids",
-                    "endpoint_ids", "outcome_ids", "unit_ids", "assay_ids", "organ_ids",
-                    "analyte_ids", "antigen_ids", "matrix_ids", "parent_ids", "mating_ids",
-                    "pregnancy_ids", "birth_cohort_ids", "conceptus_ids", "offspring_ids",
-                    "generation_ids", "support_episode_ids", "donor_ids", "founder_ids", "culture_ids",
-                    "assignment_cluster_ids", "lineage_ids", "clonal_cycle_ids", "explant_ids", "propagule_ids",
-                    "cross_ids", "seed_ids", "qc_ids",
-                    *(kind for kind in LONGEVITY_SELECTOR_KINDS if kind not in {"unit_ids", "assay_ids", "organ_ids", "qc_ids"}),
-                    *(kind for kind in REGENERATIVE_SELECTOR_KINDS if kind not in {"unit_ids", "assay_ids", "organ_ids", "qc_ids"}),
-                    *(kind for kind in COMBINATION_SELECTOR_KINDS if kind not in {"unit_ids", "assay_ids", "qc_ids", "matrix_ids"}),
-                    *(kind for kind in GENOMIC_SELECTOR_KINDS if kind not in {"unit_ids", "assay_ids", "organ_ids", "qc_ids", "matrix_ids", "region_ids", "locus_ids", "axis_ids"}),
-                },
+                optional={*_OPTIONAL_REQUIREMENT_SELECTOR_KINDS, "scope_id"},
                 name=f"claims[{claim_index}].requirements[{requirement_index}]",
             )
             domain = requirement["domain"]
             if not isinstance(domain, str) or domain not in NATIVE_DOMAINS:
-                raise ValueError(f"unsupported native domain: {domain!r}")
+                raise ValueError(f"unsupported native domain: {_bounded_repr(domain)}")
             if "scope_id" in requirement:
                 requirement_scope_id = _text(
                     requirement["scope_id"],
@@ -10476,140 +10898,41 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
                     raise ValueError(
                         f"claims[{claim_index}].requirements[{requirement_index}].scope_id does not match claim scope_id"
                     )
-            plant_unique_selectors = tuple(
-                kind for kind in PLANT_SELECTOR_KINDS
-                if kind not in {"generation_ids", "endpoint_ids", "assay_ids", "unit_ids"}
-            )
-            if (
-                domain not in PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_DOMAINS.values()
-                and domain not in LONGEVITY_AGING_EMPIRICAL_DOMAINS.values()
-                and domain not in REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS.values()
-                and domain not in COMBINATION_INTERACTION_EMPIRICAL_DOMAINS.values()
-                and domain not in GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_DOMAINS.values()
-                and any(key in requirement for key in plant_unique_selectors)
-            ):
-                raise ValueError("plant donor/founder/culture/assignment-cluster/lineage/cycle/explant/propagule/cross/seed/QC IDs are supported only for plant regeneration/generational or longevity/aging empirical domains")
-            longevity_unique_selectors = tuple(
-                kind for kind in LONGEVITY_SELECTOR_KINDS
-                if kind not in {"unit_ids", "assay_ids", "organ_ids", "qc_ids"}
-            )
-            if (
-                domain not in LONGEVITY_AGING_EMPIRICAL_DOMAINS.values()
-                and domain not in REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS.values()
-                and domain not in COMBINATION_INTERACTION_EMPIRICAL_DOMAINS.values()
-                and domain not in GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_DOMAINS.values()
-                and any(key in requirement for key in longevity_unique_selectors)
-            ):
-                raise ValueError("longevity/aging typed unit/scope/survival/terminal/requirement/observation/challenge/pathology/mirror IDs are supported only for longevity/aging empirical domains")
-            regenerative_unique_selectors = tuple(
-                kind for kind in REGENERATIVE_SELECTOR_KINDS
-                if kind not in {"unit_ids", "assay_ids", "organ_ids", "qc_ids"}
-            )
-            if (
-                domain not in REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS.values()
-                and domain not in LONGEVITY_AGING_EMPIRICAL_DOMAINS.values()
-                and domain not in PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_DOMAINS.values()
-                and domain not in COMBINATION_INTERACTION_EMPIRICAL_DOMAINS.values()
-                and domain not in GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_DOMAINS.values()
-                and any(key in requirement for key in regenerative_unique_selectors)
-            ):
-                raise ValueError("regenerative-repair typed population/design/tissue/intervention/stratum/unit/wound/region/endpoint/modality/batch/QC/lifecycle/mirror IDs are supported only for regenerative-repair empirical domains")
-            combination_shared_selectors = {
-                "unit_ids", "assay_ids", "matrix_ids", "qc_ids",
-                *PLANT_SELECTOR_KINDS, *LONGEVITY_SELECTOR_KINDS, *REGENERATIVE_SELECTOR_KINDS,
-            }
-            combination_unique_selectors = tuple(
-                kind for kind in COMBINATION_SELECTOR_KINDS if kind not in combination_shared_selectors
-            )
-            if domain not in COMBINATION_INTERACTION_EMPIRICAL_DOMAINS.values() and domain not in GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_DOMAINS.values() and any(
-                key in requirement for key in combination_unique_selectors
-            ):
-                raise ValueError("combination-interaction typed regimen/component-set/unit/requirement/assay/QC/observation/adverse/time/mirror IDs are supported only for combination-interaction empirical domains")
-            genomic_shared_selectors = {
-                "region_ids", "locus_ids", "axis_ids", "feature_ids", "cell_type_ids", "perturbation_ids",
-                "endpoint_ids", "outcome_ids", "unit_ids", "assay_ids", "organ_ids", "analyte_ids", "antigen_ids",
-                "matrix_ids", "parent_ids", "mating_ids", "pregnancy_ids", "birth_cohort_ids", "conceptus_ids",
-                "offspring_ids", "generation_ids", "support_episode_ids", "donor_ids", "founder_ids", "culture_ids",
-                "assignment_cluster_ids", "lineage_ids", "clonal_cycle_ids", "explant_ids", "propagule_ids",
-                "cross_ids", "seed_ids", "qc_ids",
-                *PLANT_SELECTOR_KINDS, *LONGEVITY_SELECTOR_KINDS, *REGENERATIVE_SELECTOR_KINDS,
-                *COMBINATION_SELECTOR_KINDS, *REPRODUCTIVE_SELECTOR_KINDS,
-            }
-            genomic_unique_selectors = tuple(
-                kind for kind in GENOMIC_SELECTOR_KINDS if kind not in genomic_shared_selectors
-            )
-            if domain not in GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_DOMAINS.values() and any(
-                key in requirement for key in genomic_unique_selectors
-            ):
-                raise ValueError("genomic-instability/oncogenic typed source/model/design/species/population/exposure/stratum/cohort/site/assignment/unit/tissue/organ/requirement/assay/QC/time/cessation/structural/mutation/off-target/locus/region/clone/lineage/selection/lesion/pathology/incidence/terminal/mirror IDs are supported only for genomic-instability/oncogenic empirical domains")
-            reproductive_typed_selectors = (
-                "parent_ids", "mating_ids", "pregnancy_ids", "birth_cohort_ids", "conceptus_ids",
-                "offspring_ids", "generation_ids", "support_episode_ids",
-            )
-            if (
-                domain not in REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL_DOMAINS.values()
-                and domain not in PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_DOMAINS.values()
-                and any(key in requirement for key in reproductive_typed_selectors)
-            ):
-                raise ValueError("parent/mating/pregnancy/birth-cohort/conceptus/offspring/generation/support-episode IDs are supported only for reproductive/developmental or plant regeneration/generational empirical domains")
-            restricted_rule = restricted_selector_rule_by_domain.get(domain)
-            if restricted_rule is not None:
-                allowed_keys = {
-                    "domain", "scope_id",
-                    *restricted_rule["selectors"],
-                    *restricted_rule["empty_shared"],
-                }
-                if any(key not in allowed_keys for key in requirement):
-                    raise ValueError(restricted_rule["message"])
-                for kind in restricted_rule["empty_shared"]:
-                    if kind not in requirement:
-                        continue
-                    values = _id_list(
-                        requirement[kind],
-                        f"claims[{claim_index}].requirements[{requirement_index}].{kind}",
-                    )
-                    if values:
-                        template = restricted_rule.get(
-                            "empty_message",
-                            restricted_rule["message"] + "; nonempty {kind} unsupported",
-                        )
-                        raise ValueError(template.format(kind=kind))
-            if domain not in CHROMATIN_MULTIOMIC_EMPIRICAL_DOMAINS.values() and any(
-                key in requirement for key in ("feature_ids", "perturbation_ids")
-            ):
-                raise ValueError("feature/cell_type/perturbation IDs are supported only for chromatin/multi-omic empirical domains")
-            if domain not in CHROMATIN_MULTIOMIC_EMPIRICAL_DOMAINS.values() and domain not in IMMUNE_PATHOLOGY_EMPIRICAL_DOMAINS.values() and "cell_type_ids" in requirement:
-                raise ValueError("feature/cell_type/perturbation IDs are supported only for chromatin/multi-omic or immune-pathology empirical domains")
-            if domain not in ORGANISMAL_EXPOSURE_EMPIRICAL_DOMAINS.values() and "analyte_ids" in requirement:
-                raise ValueError("analyte IDs are supported only for organismal-exposure empirical domains")
-            if domain not in ORGANISMAL_EXPOSURE_EMPIRICAL_DOMAINS.values() and domain not in IMMUNE_PATHOLOGY_EMPIRICAL_DOMAINS.values() and domain not in COMBINATION_INTERACTION_EMPIRICAL_DOMAINS.values() and domain not in GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_DOMAINS.values() and "matrix_ids" in requirement:
-                raise ValueError("analyte/matrix IDs are supported only for organismal-exposure or immune-pathology empirical domains")
-            if domain not in IMMUNE_PATHOLOGY_EMPIRICAL_DOMAINS.values() and "antigen_ids" in requirement:
-                raise ValueError("antigen IDs are supported only for immune-pathology empirical domains")
-            if domain in ORGANISMAL_EXPOSURE_EMPIRICAL_DOMAINS.values():
-                if any(key in requirement for key in ("endpoint_ids", "outcome_ids", "organ_ids")):
-                    raise ValueError("endpoint/outcome/organ IDs are not supported for organismal-exposure empirical domains")
-            elif domain in IMMUNE_PATHOLOGY_EMPIRICAL_DOMAINS.values():
-                pass
-            elif domain in REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL_DOMAINS.values():
-                pass
-            elif domain in PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_DOMAINS.values():
-                pass
-            elif domain in LONGEVITY_AGING_EMPIRICAL_DOMAINS.values():
-                pass
-            elif domain in REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS.values():
-                pass
-            elif domain in COMBINATION_INTERACTION_EMPIRICAL_DOMAINS.values():
-                pass
-            elif domain in GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_DOMAINS.values():
-                pass
-            elif domain in PIGMENTATION_EMPIRICAL_DOMAINS.values():
-                if any(key in requirement for key in ("outcome_ids", "organ_ids")):
-                    raise ValueError("outcome/organ IDs are supported only for organismal-function empirical domains")
-            elif domain not in ORGANISMAL_FUNCTION_EMPIRICAL_DOMAINS.values() and any(
-                key in requirement for key in ("endpoint_ids", "outcome_ids", "unit_ids", "assay_ids", "organ_ids")
-            ):
-                raise ValueError("endpoint/outcome/unit/assay/organ IDs are supported only for organismal-function and pigmentation empirical domains")
+            for selector_rule in _SELECTOR_ADMISSION_RULES:
+                mode = selector_rule["mode"]
+                if mode == "restricted":
+                    restricted_rule = _RESTRICTED_SELECTOR_RULE_BY_DOMAIN.get(domain)
+                    if restricted_rule is not None:
+                        allowed_keys = {
+                            "domain", "scope_id",
+                            *restricted_rule["selectors"],
+                            *restricted_rule["empty_shared"],
+                        }
+                        if any(key not in allowed_keys for key in requirement):
+                            raise ValueError(restricted_rule["message"])
+                        for kind in restricted_rule["empty_shared"]:
+                            if kind not in requirement:
+                                continue
+                            values = _id_list(
+                                requirement[kind],
+                                f"claims[{claim_index}].requirements[{requirement_index}].{kind}",
+                            )
+                            if values:
+                                template = restricted_rule.get(
+                                    "empty_message",
+                                    restricted_rule["message"] + "; nonempty {kind} unsupported",
+                                )
+                                raise ValueError(template.format(kind=kind))
+                    continue
+                selectors = selector_rule["selectors"]
+                if not any(key in requirement for key in selectors):
+                    continue
+                if mode == "allowed_domains":
+                    if domain not in selector_rule["allowed_domains"]:
+                        raise ValueError(selector_rule["message"])
+                else:
+                    if domain in selector_rule["forbidden_domains"]:
+                        raise ValueError(selector_rule["message"])
             canonical = {
                 "domain": domain,
                 "scope_id": scope_id,
@@ -11190,10 +11513,10 @@ def _analyze_coverage_for_requirement(
         requested_id_work = sum(len(requirement[kind]) for kind in scan_id_kinds)
         occurrence_work = selected_kind_count * occurrences_per_kind
         gap_work = selected_kind_count * (status_work + occurrences_per_kind + inventory_work) + requested_id_work
-        if longevity_work["selector_occurrences"] + occurrence_work > MAX_LONGEVITY_SELECTOR_OCCURRENCES:
-            raise ValueError(f"longevity/aging selector occurrence work exceeds {MAX_LONGEVITY_SELECTOR_OCCURRENCES}")
-        if longevity_work["selector_gap_work"] + gap_work > MAX_LONGEVITY_SELECTOR_GAP_WORK:
-            raise ValueError(f"longevity/aging selector/gap work exceeds {MAX_LONGEVITY_SELECTOR_GAP_WORK}")
+        if longevity_work["selector_occurrences"] + occurrence_work > _schema_limit_value(_LONGEVITY_SCHEMA_CONFIG, 'selector_occurrences'):
+            raise ValueError(f"longevity/aging selector occurrence work exceeds {_schema_limit_value(_LONGEVITY_SCHEMA_CONFIG, 'selector_occurrences')}")
+        if longevity_work["selector_gap_work"] + gap_work > _schema_limit_value(_LONGEVITY_SCHEMA_CONFIG, 'selector_gap_work'):
+            raise ValueError(f"longevity/aging selector/gap work exceeds {_schema_limit_value(_LONGEVITY_SCHEMA_CONFIG, 'selector_gap_work')}")
         longevity_work["selector_occurrences"] += occurrence_work
         longevity_work["selector_gap_work"] += gap_work
     if has_regenerative_selectors and scan_id_kinds:
@@ -11208,10 +11531,10 @@ def _analyze_coverage_for_requirement(
         requested_id_work = sum(len(requirement[kind]) for kind in scan_id_kinds)
         occurrence_work = selected_kind_count * occurrences_per_kind
         gap_work = selected_kind_count * (status_work + occurrences_per_kind + inventory_work) + requested_id_work
-        if regenerative_work["selector_occurrences"] + occurrence_work > MAX_REGENERATIVE_SELECTOR_OCCURRENCES:
-            raise ValueError(f"regenerative-repair selector occurrence work exceeds {MAX_REGENERATIVE_SELECTOR_OCCURRENCES}")
-        if regenerative_work["selector_gap_work"] + gap_work > MAX_REGENERATIVE_SELECTOR_GAP_WORK:
-            raise ValueError(f"regenerative-repair selector/gap work exceeds {MAX_REGENERATIVE_SELECTOR_GAP_WORK}")
+        if regenerative_work["selector_occurrences"] + occurrence_work > _schema_limit_value(_REGENERATIVE_SCHEMA_CONFIG, 'selector_occurrences'):
+            raise ValueError(f"regenerative-repair selector occurrence work exceeds {_schema_limit_value(_REGENERATIVE_SCHEMA_CONFIG, 'selector_occurrences')}")
+        if regenerative_work["selector_gap_work"] + gap_work > _schema_limit_value(_REGENERATIVE_SCHEMA_CONFIG, 'selector_gap_work'):
+            raise ValueError(f"regenerative-repair selector/gap work exceeds {_schema_limit_value(_REGENERATIVE_SCHEMA_CONFIG, 'selector_gap_work')}")
         regenerative_work["selector_occurrences"] += occurrence_work
         regenerative_work["selector_gap_work"] += gap_work
     if has_combination_selectors and scan_id_kinds:
@@ -11226,10 +11549,10 @@ def _analyze_coverage_for_requirement(
         requested_id_work = sum(len(requirement[kind]) for kind in scan_id_kinds)
         occurrence_work = selected_kind_count * occurrences_per_kind
         gap_work = selected_kind_count * (status_work + occurrences_per_kind + inventory_work) + requested_id_work
-        if combination_work["selector_occurrences"] + occurrence_work > MAX_COMBINATION_SELECTOR_OCCURRENCES:
-            raise ValueError(f"combination-interaction selector occurrence work exceeds {MAX_COMBINATION_SELECTOR_OCCURRENCES}")
-        if combination_work["selector_gap_work"] + gap_work > MAX_COMBINATION_SELECTOR_GAP_WORK:
-            raise ValueError(f"combination-interaction selector/gap work exceeds {MAX_COMBINATION_SELECTOR_GAP_WORK}")
+        if combination_work["selector_occurrences"] + occurrence_work > _schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'selector_occurrences'):
+            raise ValueError(f"combination-interaction selector occurrence work exceeds {_schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'selector_occurrences')}")
+        if combination_work["selector_gap_work"] + gap_work > _schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'selector_gap_work'):
+            raise ValueError(f"combination-interaction selector/gap work exceeds {_schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'selector_gap_work')}")
         combination_work["selector_occurrences"] += occurrence_work
         combination_work["selector_gap_work"] += gap_work
     if has_genomic_selectors and scan_id_kinds:
@@ -11244,10 +11567,10 @@ def _analyze_coverage_for_requirement(
         requested_id_work = sum(len(requirement[kind]) for kind in scan_id_kinds)
         occurrence_work = selected_kind_count * occurrences_per_kind
         gap_work = selected_kind_count * (status_work + occurrences_per_kind + inventory_work) + requested_id_work
-        if genomic_work["selector_occurrences"] + occurrence_work > MAX_GENOMIC_SELECTOR_OCCURRENCES:
-            raise ValueError(f"genomic-instability selector occurrence work exceeds {MAX_GENOMIC_SELECTOR_OCCURRENCES}")
-        if genomic_work["selector_gap_work"] + gap_work > MAX_GENOMIC_SELECTOR_GAP_WORK:
-            raise ValueError(f"genomic-instability selector/gap work exceeds {MAX_GENOMIC_SELECTOR_GAP_WORK}")
+        if genomic_work["selector_occurrences"] + occurrence_work > _schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'selector_occurrences'):
+            raise ValueError(f"genomic-instability selector occurrence work exceeds {_schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'selector_occurrences')}")
+        if genomic_work["selector_gap_work"] + gap_work > _schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'selector_gap_work'):
+            raise ValueError(f"genomic-instability selector/gap work exceeds {_schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'selector_gap_work')}")
         genomic_work["selector_occurrences"] += occurrence_work
         genomic_work["selector_gap_work"] += gap_work
     missing = {kind: [] for kind in id_kinds}
@@ -12234,8 +12557,8 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
         for source in sources
         if source["schema_id"] == LONGEVITY_AGING_EMPIRICAL_SCHEMA
     )
-    if longevity_candidate_scopes > MAX_LONGEVITY_CANDIDATE_SCOPES:
-        raise ValueError(f"aggregate longevity/aging candidate scopes exceed {MAX_LONGEVITY_CANDIDATE_SCOPES}")
+    if longevity_candidate_scopes > _schema_limit_value(_LONGEVITY_SCHEMA_CONFIG, 'candidate_scopes'):
+        raise ValueError(f"aggregate longevity/aging candidate scopes exceed {_schema_limit_value(_LONGEVITY_SCHEMA_CONFIG, 'candidate_scopes')}")
     longevity_adapter_resources = [
         source["longevity_adapter_resource_usage"] for source in sources
         if source["schema_id"] == LONGEVITY_AGING_EMPIRICAL_SCHEMA
@@ -12249,19 +12572,19 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
     longevity_adapter_serialized_lower_bound = sum(
         item["serialized_lower_bound_bytes"]["used"] for item in longevity_adapter_resources
     )
-    if longevity_adapter_status_records > MAX_LONGEVITY_ADAPTER_STATUS_RECORDS:
-        raise ValueError(f"aggregate longevity/aging adapter status records exceed {MAX_LONGEVITY_ADAPTER_STATUS_RECORDS}")
-    if longevity_adapter_status_work > MAX_LONGEVITY_ADAPTER_STATUS_WORK:
-        raise ValueError(f"aggregate longevity/aging adapter status work exceeds {MAX_LONGEVITY_ADAPTER_STATUS_WORK}")
-    if longevity_adapter_serialized_lower_bound > MAX_LONGEVITY_ADAPTER_SERIALIZED_BYTES:
-        raise ValueError(f"aggregate longevity/aging adapter serialized lower bound exceeds {MAX_LONGEVITY_ADAPTER_SERIALIZED_BYTES}")
+    if longevity_adapter_status_records > _schema_limit_value(_LONGEVITY_SCHEMA_CONFIG, 'preflight_status_records'):
+        raise ValueError(f"aggregate longevity/aging adapter status records exceed {_schema_limit_value(_LONGEVITY_SCHEMA_CONFIG, 'preflight_status_records')}")
+    if longevity_adapter_status_work > _schema_limit_value(_LONGEVITY_SCHEMA_CONFIG, 'preflight_status_work'):
+        raise ValueError(f"aggregate longevity/aging adapter status work exceeds {_schema_limit_value(_LONGEVITY_SCHEMA_CONFIG, 'preflight_status_work')}")
+    if longevity_adapter_serialized_lower_bound > _schema_limit_value(_LONGEVITY_SCHEMA_CONFIG, 'serialized_lower_bound_bytes'):
+        raise ValueError(f"aggregate longevity/aging adapter serialized lower bound exceeds {_schema_limit_value(_LONGEVITY_SCHEMA_CONFIG, 'serialized_lower_bound_bytes')}")
     regenerative_candidate_scopes = sum(
         source["native_resource_usage"]["candidate_scopes"]["used"]
         for source in sources
         if source["schema_id"] == REGENERATIVE_REPAIR_EMPIRICAL_SCHEMA
     )
-    if regenerative_candidate_scopes > MAX_REGENERATIVE_CANDIDATE_SCOPES:
-        raise ValueError(f"aggregate regenerative-repair candidate scopes exceed {MAX_REGENERATIVE_CANDIDATE_SCOPES}")
+    if regenerative_candidate_scopes > _schema_limit_value(_REGENERATIVE_SCHEMA_CONFIG, 'candidate_scopes'):
+        raise ValueError(f"aggregate regenerative-repair candidate scopes exceed {_schema_limit_value(_REGENERATIVE_SCHEMA_CONFIG, 'candidate_scopes')}")
     regenerative_adapter_resources = [
         source["regenerative_adapter_resource_usage"] for source in sources
         if source["schema_id"] == REGENERATIVE_REPAIR_EMPIRICAL_SCHEMA
@@ -12275,19 +12598,19 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
     regenerative_adapter_serialized_lower_bound = sum(
         item["serialized_lower_bound_bytes"]["used"] for item in regenerative_adapter_resources
     )
-    if regenerative_adapter_status_records > MAX_REGENERATIVE_ADAPTER_STATUS_RECORDS:
-        raise ValueError(f"aggregate regenerative-repair adapter status records exceed {MAX_REGENERATIVE_ADAPTER_STATUS_RECORDS}")
-    if regenerative_adapter_status_work > MAX_REGENERATIVE_ADAPTER_STATUS_WORK:
-        raise ValueError(f"aggregate regenerative-repair adapter status work exceeds {MAX_REGENERATIVE_ADAPTER_STATUS_WORK}")
-    if regenerative_adapter_serialized_lower_bound > MAX_REGENERATIVE_ADAPTER_SERIALIZED_BYTES:
-        raise ValueError(f"aggregate regenerative-repair adapter serialized lower bound exceeds {MAX_REGENERATIVE_ADAPTER_SERIALIZED_BYTES}")
+    if regenerative_adapter_status_records > _schema_limit_value(_REGENERATIVE_SCHEMA_CONFIG, 'preflight_status_records'):
+        raise ValueError(f"aggregate regenerative-repair adapter status records exceed {_schema_limit_value(_REGENERATIVE_SCHEMA_CONFIG, 'preflight_status_records')}")
+    if regenerative_adapter_status_work > _schema_limit_value(_REGENERATIVE_SCHEMA_CONFIG, 'preflight_status_work'):
+        raise ValueError(f"aggregate regenerative-repair adapter status work exceeds {_schema_limit_value(_REGENERATIVE_SCHEMA_CONFIG, 'preflight_status_work')}")
+    if regenerative_adapter_serialized_lower_bound > _schema_limit_value(_REGENERATIVE_SCHEMA_CONFIG, 'serialized_lower_bound_bytes'):
+        raise ValueError(f"aggregate regenerative-repair adapter serialized lower bound exceeds {_schema_limit_value(_REGENERATIVE_SCHEMA_CONFIG, 'serialized_lower_bound_bytes')}")
     combination_candidate_scopes = sum(
         source["native_resource_usage"]["budget"]["candidate_scopes"]
         for source in sources
         if source["schema_id"] == COMBINATION_INTERACTION_EMPIRICAL_SCHEMA
     )
-    if combination_candidate_scopes > MAX_COMBINATION_CANDIDATE_SCOPES:
-        raise ValueError(f"aggregate combination-interaction candidate scopes exceed {MAX_COMBINATION_CANDIDATE_SCOPES}")
+    if combination_candidate_scopes > _schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'candidate_scopes'):
+        raise ValueError(f"aggregate combination-interaction candidate scopes exceed {_schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'candidate_scopes')}")
     combination_adapter_resources = [
         source["combination_adapter_resource_usage"] for source in sources
         if source["schema_id"] == COMBINATION_INTERACTION_EMPIRICAL_SCHEMA
@@ -12301,19 +12624,19 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
     combination_adapter_serialized_lower_bound = sum(
         item["serialized_lower_bound_bytes"]["used"] for item in combination_adapter_resources
     )
-    if combination_adapter_status_records > MAX_COMBINATION_ADAPTER_STATUS_RECORDS:
-        raise ValueError(f"aggregate combination-interaction adapter status records exceed {MAX_COMBINATION_ADAPTER_STATUS_RECORDS}")
-    if combination_adapter_status_work > MAX_COMBINATION_ADAPTER_STATUS_WORK:
-        raise ValueError(f"aggregate combination-interaction adapter status work exceeds {MAX_COMBINATION_ADAPTER_STATUS_WORK}")
-    if combination_adapter_serialized_lower_bound > MAX_COMBINATION_ADAPTER_SERIALIZED_BYTES:
-        raise ValueError(f"aggregate combination-interaction adapter serialized lower bound exceeds {MAX_COMBINATION_ADAPTER_SERIALIZED_BYTES}")
+    if combination_adapter_status_records > _schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'preflight_status_records'):
+        raise ValueError(f"aggregate combination-interaction adapter status records exceed {_schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'preflight_status_records')}")
+    if combination_adapter_status_work > _schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'preflight_status_work'):
+        raise ValueError(f"aggregate combination-interaction adapter status work exceeds {_schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'preflight_status_work')}")
+    if combination_adapter_serialized_lower_bound > _schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'serialized_lower_bound_bytes'):
+        raise ValueError(f"aggregate combination-interaction adapter serialized lower bound exceeds {_schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'serialized_lower_bound_bytes')}")
     genomic_candidate_scopes = sum(
         source["native_resource_usage"]["budget"]["candidate_scopes"]
         for source in sources
         if source["schema_id"] == GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_SCHEMA
     )
-    if genomic_candidate_scopes > MAX_GENOMIC_CANDIDATE_SCOPES:
-        raise ValueError(f"aggregate genomic-instability/oncogenic candidate scopes exceed {MAX_GENOMIC_CANDIDATE_SCOPES}")
+    if genomic_candidate_scopes > _schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'candidate_scopes'):
+        raise ValueError(f"aggregate genomic-instability/oncogenic candidate scopes exceed {_schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'candidate_scopes')}")
     genomic_adapter_resources = [
         source["genomic_adapter_resource_usage"] for source in sources
         if source["schema_id"] == GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_SCHEMA
@@ -12327,12 +12650,12 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
     genomic_adapter_serialized_lower_bound = sum(
         item["serialized_lower_bound_bytes"]["used"] for item in genomic_adapter_resources
     )
-    if genomic_adapter_status_records > MAX_GENOMIC_ADAPTER_STATUS_RECORDS:
-        raise ValueError(f"aggregate genomic-instability/oncogenic adapter status records exceed {MAX_GENOMIC_ADAPTER_STATUS_RECORDS}")
-    if genomic_adapter_status_work > MAX_GENOMIC_ADAPTER_STATUS_WORK:
-        raise ValueError(f"aggregate genomic-instability/oncogenic adapter status work exceeds {MAX_GENOMIC_ADAPTER_STATUS_WORK}")
-    if genomic_adapter_serialized_lower_bound > MAX_GENOMIC_ADAPTER_SERIALIZED_BYTES:
-        raise ValueError(f"aggregate genomic-instability/oncogenic adapter serialized lower bound exceeds {MAX_GENOMIC_ADAPTER_SERIALIZED_BYTES}")
+    if genomic_adapter_status_records > _schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'preflight_status_records'):
+        raise ValueError(f"aggregate genomic-instability/oncogenic adapter status records exceed {_schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'preflight_status_records')}")
+    if genomic_adapter_status_work > _schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'preflight_status_work'):
+        raise ValueError(f"aggregate genomic-instability/oncogenic adapter status work exceeds {_schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'preflight_status_work')}")
+    if genomic_adapter_serialized_lower_bound > _schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'serialized_lower_bound_bytes'):
+        raise ValueError(f"aggregate genomic-instability/oncogenic adapter serialized lower bound exceeds {_schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'serialized_lower_bound_bytes')}")
     active_nonclaims = dict(NONCLAIMS)
     if has_organismal:
         active_nonclaims.update(ORGANISMAL_NONCLAIMS)
@@ -12454,32 +12777,32 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
             resource_usage.update({
                 "longevity_candidate_scopes": {
                     "used": longevity_candidate_scopes,
-                    "limit": MAX_LONGEVITY_CANDIDATE_SCOPES,
+                    "limit": _schema_limit_value(_LONGEVITY_SCHEMA_CONFIG, 'candidate_scopes'),
                     "native_usage_mirrored_per_source": True,
                 },
                 "longevity_selector_occurrences": {
                     "used": work["longevity"]["selector_occurrences"],
-                    "limit": MAX_LONGEVITY_SELECTOR_OCCURRENCES,
+                    "limit": _schema_limit_value(_LONGEVITY_SCHEMA_CONFIG, 'selector_occurrences'),
                     "charged_before_occurrence_filtering": True,
                 },
                 "longevity_selector_gap_work": {
                     "used": work["longevity"]["selector_gap_work"],
-                    "limit": MAX_LONGEVITY_SELECTOR_GAP_WORK,
+                    "limit": _schema_limit_value(_LONGEVITY_SCHEMA_CONFIG, 'selector_gap_work'),
                     "charged_before_occurrence_filtering": True,
                 },
                 "longevity_adapter_status_records": {
                     "used": longevity_adapter_status_records,
-                    "limit": MAX_LONGEVITY_ADAPTER_STATUS_RECORDS,
+                    "limit": _schema_limit_value(_LONGEVITY_SCHEMA_CONFIG, 'preflight_status_records'),
                     "source_preflight_mirrored": True,
                 },
                 "longevity_adapter_status_work": {
                     "used": longevity_adapter_status_work,
-                    "limit": MAX_LONGEVITY_ADAPTER_STATUS_WORK,
+                    "limit": _schema_limit_value(_LONGEVITY_SCHEMA_CONFIG, 'preflight_status_work'),
                     "source_preflight_mirrored": True,
                 },
                 "longevity_adapter_serialized_lower_bound_bytes": {
                     "used": longevity_adapter_serialized_lower_bound,
-                    "limit": MAX_LONGEVITY_ADAPTER_SERIALIZED_BYTES,
+                    "limit": _schema_limit_value(_LONGEVITY_SCHEMA_CONFIG, 'serialized_lower_bound_bytes'),
                     "source_preflight_mirrored": True,
                     "conservative_lower_bound": True,
                 },
@@ -12488,32 +12811,32 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
             resource_usage.update({
                 "regenerative_candidate_scopes": {
                     "used": regenerative_candidate_scopes,
-                    "limit": MAX_REGENERATIVE_CANDIDATE_SCOPES,
+                    "limit": _schema_limit_value(_REGENERATIVE_SCHEMA_CONFIG, 'candidate_scopes'),
                     "native_usage_mirrored_per_source": True,
                 },
                 "regenerative_selector_occurrences": {
                     "used": work["regenerative"]["selector_occurrences"],
-                    "limit": MAX_REGENERATIVE_SELECTOR_OCCURRENCES,
+                    "limit": _schema_limit_value(_REGENERATIVE_SCHEMA_CONFIG, 'selector_occurrences'),
                     "charged_before_occurrence_filtering": True,
                 },
                 "regenerative_selector_gap_work": {
                     "used": work["regenerative"]["selector_gap_work"],
-                    "limit": MAX_REGENERATIVE_SELECTOR_GAP_WORK,
+                    "limit": _schema_limit_value(_REGENERATIVE_SCHEMA_CONFIG, 'selector_gap_work'),
                     "charged_before_occurrence_filtering": True,
                 },
                 "regenerative_adapter_status_records": {
                     "used": regenerative_adapter_status_records,
-                    "limit": MAX_REGENERATIVE_ADAPTER_STATUS_RECORDS,
+                    "limit": _schema_limit_value(_REGENERATIVE_SCHEMA_CONFIG, 'preflight_status_records'),
                     "source_preflight_mirrored": True,
                 },
                 "regenerative_adapter_status_work": {
                     "used": regenerative_adapter_status_work,
-                    "limit": MAX_REGENERATIVE_ADAPTER_STATUS_WORK,
+                    "limit": _schema_limit_value(_REGENERATIVE_SCHEMA_CONFIG, 'preflight_status_work'),
                     "source_preflight_mirrored": True,
                 },
                 "regenerative_adapter_serialized_lower_bound_bytes": {
                     "used": regenerative_adapter_serialized_lower_bound,
-                    "limit": MAX_REGENERATIVE_ADAPTER_SERIALIZED_BYTES,
+                    "limit": _schema_limit_value(_REGENERATIVE_SCHEMA_CONFIG, 'serialized_lower_bound_bytes'),
                     "source_preflight_mirrored": True,
                     "conservative_lower_bound": True,
                 },
@@ -12540,32 +12863,32 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
             resource_usage.update({
                 "combination_candidate_scopes": {
                     "used": combination_candidate_scopes,
-                    "limit": MAX_COMBINATION_CANDIDATE_SCOPES,
+                    "limit": _schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'candidate_scopes'),
                     "native_usage_mirrored_per_source": True,
                 },
                 "combination_selector_occurrences": {
                     "used": work["combination"]["selector_occurrences"],
-                    "limit": MAX_COMBINATION_SELECTOR_OCCURRENCES,
+                    "limit": _schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'selector_occurrences'),
                     "charged_before_occurrence_filtering": True,
                 },
                 "combination_selector_gap_work": {
                     "used": work["combination"]["selector_gap_work"],
-                    "limit": MAX_COMBINATION_SELECTOR_GAP_WORK,
+                    "limit": _schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'selector_gap_work'),
                     "charged_before_occurrence_filtering": True,
                 },
                 "combination_adapter_status_records": {
                     "used": combination_adapter_status_records,
-                    "limit": MAX_COMBINATION_ADAPTER_STATUS_RECORDS,
+                    "limit": _schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'preflight_status_records'),
                     "source_preflight_mirrored": True,
                 },
                 "combination_adapter_status_work": {
                     "used": combination_adapter_status_work,
-                    "limit": MAX_COMBINATION_ADAPTER_STATUS_WORK,
+                    "limit": _schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'preflight_status_work'),
                     "source_preflight_mirrored": True,
                 },
                 "combination_adapter_serialized_lower_bound_bytes": {
                     "used": combination_adapter_serialized_lower_bound,
-                    "limit": MAX_COMBINATION_ADAPTER_SERIALIZED_BYTES,
+                    "limit": _schema_limit_value(_COMBINATION_SCHEMA_CONFIG, 'serialized_lower_bound_bytes'),
                     "source_preflight_mirrored": True,
                     "conservative_lower_bound": True,
                 },
@@ -12592,32 +12915,32 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
             resource_usage.update({
                 "genomic_candidate_scopes": {
                     "used": genomic_candidate_scopes,
-                    "limit": MAX_GENOMIC_CANDIDATE_SCOPES,
+                    "limit": _schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'candidate_scopes'),
                     "native_usage_mirrored_per_source": True,
                 },
                 "genomic_selector_occurrences": {
                     "used": work["genomic"]["selector_occurrences"],
-                    "limit": MAX_GENOMIC_SELECTOR_OCCURRENCES,
+                    "limit": _schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'selector_occurrences'),
                     "charged_before_occurrence_filtering": True,
                 },
                 "genomic_selector_gap_work": {
                     "used": work["genomic"]["selector_gap_work"],
-                    "limit": MAX_GENOMIC_SELECTOR_GAP_WORK,
+                    "limit": _schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'selector_gap_work'),
                     "charged_before_occurrence_filtering": True,
                 },
                 "genomic_adapter_status_records": {
                     "used": genomic_adapter_status_records,
-                    "limit": MAX_GENOMIC_ADAPTER_STATUS_RECORDS,
+                    "limit": _schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'preflight_status_records'),
                     "source_preflight_mirrored": True,
                 },
                 "genomic_adapter_status_work": {
                     "used": genomic_adapter_status_work,
-                    "limit": MAX_GENOMIC_ADAPTER_STATUS_WORK,
+                    "limit": _schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'preflight_status_work'),
                     "source_preflight_mirrored": True,
                 },
                 "genomic_adapter_serialized_lower_bound_bytes": {
                     "used": genomic_adapter_serialized_lower_bound,
-                    "limit": MAX_GENOMIC_ADAPTER_SERIALIZED_BYTES,
+                    "limit": _schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'serialized_lower_bound_bytes'),
                     "source_preflight_mirrored": True,
                     "conservative_lower_bound": True,
                 },
@@ -12629,13 +12952,13 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
                 },
                 "genomic_projected_coverage_bytes": {
                     "used": projected_cov_count,
-                    "limit": MAX_GENOMIC_OUTPUT_BYTES,
+                    "limit": _schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'projected_output_bytes'),
                     "charged_before_coverage_expansion": True,
                     "conservative_upper_bound": True,
                 },
                 "genomic_projected_serialized_output_bytes": {
                     "used": projected_total_count,
-                    "limit": MAX_GENOMIC_OUTPUT_BYTES,
+                    "limit": _schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'projected_output_bytes'),
                     "charged_before_coverage_expansion": True,
                     "conservative_upper_bound": True,
                 },
@@ -12661,7 +12984,7 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
                 limitations,
                 compatibilities,
                 build_resource_usage,
-                MAX_GENOMIC_OUTPUT_BYTES if has_genomic else MAX_OUTPUT_BYTES,
+                _schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'projected_output_bytes') if has_genomic else MAX_OUTPUT_BYTES,
             )
         )
         if has_regenerative:

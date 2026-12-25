@@ -14,6 +14,7 @@ import runpy
 import subprocess
 import sys
 import tempfile
+import tracemalloc
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from decimal import ROUND_DOWN, ROUND_HALF_EVEN, ROUND_UP, Decimal, localcontext
@@ -62,6 +63,27 @@ def reverse_arrays(value):
     if isinstance(value, list):
         return [reverse_arrays(item) for item in reversed(value)]
     return value
+
+
+class RecordingIssues(empirical._Issues):
+    def __init__(self, budget=None):
+        super().__init__(budget)
+        self.raw_message_bytes = []
+
+    def add(self, code, message):
+        self.raw_message_bytes.append(len(message.encode("utf-8")))
+        super().add(code, message)
+
+
+class NoFullStringDecimal(Decimal):
+    def __str__(self):
+        raise AssertionError("full Decimal string conversion used")
+
+    def __repr__(self):
+        raise AssertionError("full Decimal repr conversion used")
+
+    def __format__(self, spec):
+        raise AssertionError("full Decimal format conversion used")
 
 
 def measured_provenance(label: str = "invented") -> dict[str, str]:
@@ -5435,6 +5457,224 @@ class GenomicInstabilityWave28ReviewRemediationTests(unittest.TestCase):
         with mock.patch.object(empirical, "MAX_BLOCKING_REASON_BYTES", stored_bytes - 1):
             with self.assertRaisesRegex(ValueError, "blocking reason bytes exceed"):
                 assess_genomic_instability_oncogenic_empirical_input(copy.deepcopy(broken))
+
+    def test_native_keys_many_long_unknown_keys_raise_bounded_value_error(self):
+        unknown = {
+            f"unknown-{index:04d}-" + "x" * 2000: index
+            for index in range(512)
+        }
+        with self.assertRaises(ValueError) as caught:
+            empirical._keys(unknown, required=set(), name="probe object")
+        self.assertIs(type(caught.exception), ValueError)
+        message = str(caught.exception)
+        self.assertIn("unknown field(s)", message)
+        self.assertIn("504 omitted; 512 total", message)
+        self.assertLessEqual(len(message.encode("utf-8")), empirical.MAX_BLOCKING_REASON_TEXT_BYTES)
+
+    def test_d2_d3_diagnostics_stream_compact_identifiers_and_long_decimals(self):
+        long_arm = "ARM-" + "A" * 196
+        long_stratum = "STRATUM-" + "S" * 192
+        long_event = "EVENT-" + "E" * 194
+        long_time = NoFullStringDecimal("8." + "0" * 1000)
+        locations = [
+            (long_arm, long_stratum, f"UNIT-{index:03d}-" + "U" * 190)
+            for index in range(24)
+        ]
+        observations = []
+        for arm, stratum, unit in locations:
+            observations.append({
+                "domain": D2, "event_id": long_event, "arm_id": arm, "stratum_id": stratum,
+                "unit_id": unit, "scheduled_time": Decimal(8), "structural_event_class": "large_deletion",
+                "role": "large_deletion",
+            })
+        for class_name in ("large_deletion", "cnv_gain_loss"):
+            observations.append({
+                "domain": D2, "event_id": "SLOT-D2-EVENT", "arm_id": long_arm,
+                "stratum_id": long_stratum, "unit_id": locations[0][2],
+                "scheduled_time": long_time, "structural_event_class": class_name, "role": class_name,
+            })
+        for index in range(12):
+            event_id = f"DOUBLE-{index:02d}-" + "E" * 180
+            location = (long_arm, long_stratum, f"D-UNIT-{index:02d}-" + "U" * 185)
+            for domain, field, value in (
+                (D2, "structural_event_class", "large_deletion"),
+                (D3, "lesion_class", "intended_on_target_edit"),
+            ):
+                observations.append({
+                    "domain": domain, "event_id": event_id, "arm_id": location[0],
+                    "stratum_id": location[1], "unit_id": location[2],
+                    "scheduled_time": Decimal(8), "role": value, field: value,
+                })
+        for arm, stratum, unit in locations:
+            observations.append({
+                "domain": D3, "event_id": long_event, "arm_id": arm, "stratum_id": stratum,
+                "unit_id": unit, "scheduled_time": Decimal(8),
+                "lesion_class": "intended_on_target_edit", "role": "intended_on_target_edit",
+            })
+        for lesion_class in ("intended_on_target_edit", "off_target_snv_indel"):
+            observations.append({
+                "domain": D3, "event_id": "SLOT-D3-EVENT", "arm_id": long_arm,
+                "stratum_id": long_stratum, "unit_id": locations[0][2],
+                "scheduled_time": long_time, "lesion_class": lesion_class,
+                "role": "intended_on_target_edit",
+            })
+        d2_document = {
+            "research_scope": {
+                "d2_structural_classes": {
+                    name: {"required": False, "trigger": "not_applicable"}
+                    for name in empirical.D2_STRUCTURAL_CLASSES
+                },
+            },
+            "index_exposure": {"multiplex": False, "component_set": {}},
+        }
+        d3_document = {"model_class": "animal"}
+        registries = {"observations": observations}
+        for label, helper, document in (
+            ("D2", empirical._add_d2_specific_issues, d2_document),
+            ("D3", empirical._add_d3_specific_issues, d3_document),
+        ):
+            with self.subTest(helper=label):
+                issues = RecordingIssues(empirical._WorkBudget())
+                self.assertIsNone(helper(document, registries, issues))
+                self.assertTrue(issues.reasons)
+                self.assertTrue(issues.raw_message_bytes)
+                self.assertLessEqual(
+                    max(issues.raw_message_bytes), empirical.MAX_BLOCKING_REASON_TEXT_BYTES
+                )
+                for reason in issues.reasons:
+                    self.assertLessEqual(
+                        len(reason.encode("utf-8")), empirical.MAX_BLOCKING_REASON_TEXT_BYTES
+                    )
+                    self.assertNotIn("0" * 100, reason)
+        with mock.patch.object(empirical, "MAX_BLOCKING_REASON_BYTES", 64):
+            with self.assertRaisesRegex(ValueError, "blocking reason bytes exceed"):
+                empirical._add_d2_specific_issues(
+                    d2_document, registries, empirical._Issues(empirical._WorkBudget())
+                )
+
+    def test_d5_d6_neoplasia_diagnostics_compact_decimal_and_identifier(self):
+        long_unit = "UNIT-" + "U" * 195
+        long_time = NoFullStringDecimal("8." + "0" * 1000)
+        missing_time = NoFullStringDecimal("9." + "0" * 1000)
+        registries = {
+            "requirements": [{"requirement_id": "R5", "role": "incident_neoplasia_incidence"}],
+            "observations": [
+                {
+                    "domain": D5, "requirement_id": "R5", "detection_status": "positive",
+                    "pathology_confirmation_status": "confirmed_positive", "lesion_behaviour": "malignant",
+                    "organism_incidence_status": "positive", "ascertainment_source": "autopsy",
+                    "unit_id": long_unit, "scheduled_time": long_time, "lesion_relation": "primary",
+                },
+                {
+                    "domain": D6, "role": "late_surveillance_ascertainment", "unit_id": long_unit,
+                    "scheduled_time": missing_time, "late_event_type": "new_primary",
+                    "detection_status": "positive",
+                },
+                {
+                    "domain": D6, "role": "late_surveillance_ascertainment", "unit_id": long_unit,
+                    "scheduled_time": long_time, "late_event_type": "metastasis",
+                    "detection_status": "positive",
+                },
+                {
+                    "domain": D6, "role": "late_surveillance_ascertainment", "unit_id": long_unit,
+                    "scheduled_time": long_time, "late_event_type": "none",
+                    "detection_status": "negative",
+                },
+            ],
+        }
+        issues = RecordingIssues(empirical._WorkBudget())
+        self.assertIsNone(
+            empirical._add_d5_d6_neoplasia_consistency_issues(registries, issues)
+        )
+        self.assertEqual(3, len(issues.reasons))
+        self.assertIn("d6_late_neoplasm_confirmation_missing", issues.codes)
+        self.assertIn("d5_d6_neoplasia_mismatch", issues.codes)
+        self.assertLessEqual(
+            max(issues.raw_message_bytes), empirical.MAX_BLOCKING_REASON_TEXT_BYTES
+        )
+        for reason in issues.reasons:
+            self.assertLessEqual(
+                len(reason.encode("utf-8")), empirical.MAX_BLOCKING_REASON_TEXT_BYTES
+            )
+            self.assertNotIn("0" * 100, reason)
+
+    def test_d6_at_risk_collection_streams_within_transient_memory_bound(self):
+        long_ids = [f"UNIT-{index:04d}-" + "U" * 180 for index in range(400)]
+        units = [
+            {"unit_id": unit_id, "terminal_disposition": "survived_to_horizon", "terminal_time": Decimal(10)}
+            for unit_id in long_ids
+        ]
+        arms = [
+            {"arm_id": f"ARM-{index:03d}", "exposure_group": "index_exposure", "allocated_unit_ids": []}
+            for index in range(64)
+        ]
+        risk_sets = [
+            {
+                "arm_id": f"ARM-{index:03d}",
+                "allocated_unit_ids": [],
+                "at_risk_through_final_unit_ids": list(long_ids),
+                "death_before_late_unit_ids": [],
+                "death_during_late_unit_ids": [],
+                "lost_to_followup_unit_ids": [],
+                "withdrawn_unit_ids": [],
+                "competing_event_unit_ids": [],
+                "unknown_late_status_unit_ids": [],
+                "per_organ_covered_unit_ids": {"ORGAN": []},
+            }
+            for index in range(64)
+        ]
+        cessation = {
+            "provenance": {"record_kind": "measured", "source_description": "probe", "source_locator": "probe"},
+            "administration_cessation_status": "closed",
+            "administration_cessation_time": Decimal(5),
+            "activity_clearance": {
+                "editor_state": "ceased", "editor_clearance_time": Decimal(6),
+                "vector_state": "ceased", "vector_clearance_time": Decimal(6),
+            },
+            "vector_persistence": {"measured": True, "state": "absent", "persistent_unit_ids": []},
+            "edit_persistence": {"measured": True, "state": "absent", "persistent_unit_ids": []},
+            "lesion_clone_persistence": {
+                "measured": True, "clone_state": "absent", "lesion_state": "absent", "persistent_unit_ids": [],
+            },
+            "late_surveillance": {
+                "final_ascertainment_time": Decimal(10),
+                "risk_based_late_horizon": Decimal(10),
+                "late_period_start_time": Decimal(6),
+                "post_cessation_ascertainment_times": [Decimal(6), Decimal(10)],
+                "continuous_registry_or_vital_coverage": False,
+                "continuous_coverage_source": None,
+                "continuous_coverage_start": None,
+                "continuous_coverage_end": None,
+                "late_risk_sets": risk_sets,
+            },
+        }
+        document = {
+            "maximum_followup": Decimal(100),
+            "index_exposure": {"administration_times": [Decimal(1)]},
+            "research_scope": {
+                "pathology_scope": {"organ_tissue_ids": ["ORGAN"], "organ_tissue_exclusions": {}},
+            },
+        }
+        registries = {
+            "cessation_design": cessation,
+            "units": units,
+            "arms": arms,
+            "observations": [],
+            "requirements": [],
+        }
+        issues = RecordingIssues(empirical._WorkBudget())
+        tracemalloc.start()
+        try:
+            self.assertIsNone(empirical._add_d6_specific_issues(document, registries, issues))
+            _current, peak = tracemalloc.get_traced_memory()
+        finally:
+            tracemalloc.stop()
+        self.assertLess(peak, 1_500_000)
+        erased = [reason for reason in issues.reasons if "erases at-risk units" in reason]
+        self.assertEqual(64, len(erased))
+        self.assertTrue(all("(400 total, 392 omitted)" in reason for reason in erased))
+        self.assertLessEqual(max(issues.raw_message_bytes), empirical.MAX_BLOCKING_REASON_TEXT_BYTES)
+        self.assertLess(issues.reason_bytes, empirical.MAX_BLOCKING_REASON_BYTES)
 
 
 class GenomicInstabilityNativeOutputPublicationTests(
