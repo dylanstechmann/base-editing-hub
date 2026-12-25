@@ -2353,5 +2353,121 @@ class Wave28GenomicInstabilityOncogenicLedgerBasicChecks(unittest.TestCase):
         self.assertEqual(parsed["domain_summaries"][empirical.D6], before)
 
 
+    def test_unit_component_cache_base_terminal_unallocated_reuse_and_plan_digests(self):
+        _animal_report, animal_raw, animal_composed, _document = self.complete["animal"]
+        parsed = ledger_module._parse_report_json(animal_raw, "TEST-WAVE28-CACHE-REUSE")
+        report = copy.deepcopy(parsed)
+        pin = {"path": "animal.json", "bytes": len(animal_raw), "sha256": hashlib.sha256(animal_raw).hexdigest()}
+        scope = animal_composed["sources"][0]["scope_id"]
+
+        class CountingList(list):
+            def __init__(self, values):
+                super().__init__(values)
+                self.iterations = 0
+
+            def __iter__(self):
+                self.iterations += 1
+                return super().__iter__()
+
+            def __deepcopy__(self, memo):
+                memo[id(self)] = self
+                return self
+
+        component_ids = [item["component_id"] for item in report["assignment_components"][:2]]
+        unallocated_unit_id = report["units"][-1]["unit_id"]
+        shared_unit_id = report["units"][0]["unit_id"]
+        wrapped_units = []
+        for unit in report["units"]:
+            if unit["unit_id"] == unallocated_unit_id:
+                unit["assignment_component_ids"] = CountingList(component_ids)
+                wrapped_units.append(unit["assignment_component_ids"])
+            elif unit["unit_id"] == shared_unit_id:
+                unit["assignment_component_ids"] = CountingList([component_ids[0]])
+                wrapped_units.append(unit["assignment_component_ids"])
+        for arm in report["arms"]:
+            arm["allocated_unit_ids"] = [uid for uid in arm["allocated_unit_ids"] if uid != unallocated_unit_id]
+            arm["analyzed_unit_ids"] = [uid for uid in arm["analyzed_unit_ids"] if uid != unallocated_unit_id]
+        with mock.patch.object(
+            ledger_module, "_validate_genomic_instability_oncogenic_empirical_report",
+            return_value=report,
+        ):
+            accounting = ledger_module._adapt_genomic_instability_oncogenic_empirical(
+                "TEST-WAVE28-CACHE-REUSE", parsed, pin, scope,
+                _preflight_only=True, _accounting_only=True,
+            )
+            for wrapped in wrapped_units:
+                self.assertLessEqual(
+                    wrapped.iterations, 2,
+                    f"component list expanded {wrapped.iterations} times in accounting phase",
+                )
+                self.assertGreater(wrapped.iterations, 0)
+            cache = accounting["identifier_cache"]
+            unit_base_cache = cache["unit_base_identifiers"]
+            terminal_cache = cache["unit_terminal_identifiers"]
+            component_cache = cache["component_identifiers"]
+            unallocated_inventory = cache["unallocated_inventory"]
+            self.assertIsInstance(unallocated_inventory, tuple)
+            self.assertTrue(all(isinstance(key, str) for key in unit_base_cache))
+            self.assertTrue(all(isinstance(key, str) for key in terminal_cache))
+            for unit_id, entries in terminal_cache.items():
+                self.assertTrue(entries)
+                self.assertTrue({entry[0] for entry in entries} <= {
+                    "terminal_disposition_ids", "timepoint_ids",
+                }, unit_id)
+                self.assertLessEqual(len(entries), 2)
+            for unit_id, entries in unit_base_cache.items():
+                self.assertNotIn("terminal_disposition_ids", {entry[0] for entry in entries}, unit_id)
+                if any(
+                    entry[0] == "assignment_component_ids" for entry in entries
+                ):
+                    component_pointers = {
+                        entry[2] for entry in entries if entry[0] == "assignment_component_ids"
+                    }
+                    self.assertEqual(len(component_pointers), 1)
+            shared_entries = unit_base_cache[shared_unit_id]
+            unallocated_entries = unit_base_cache[unallocated_unit_id]
+            shared_kind_entry = shared_entries[
+                next(index for index, entry in enumerate(shared_entries)
+                     if entry[0] == "assignment_component_ids" and entry[1] == component_ids[0]) + 1
+            ]
+            for index, entry in enumerate(unallocated_entries):
+                if entry[0] != "assignment_component_ids" or entry[1] not in component_ids:
+                    continue
+                kind_entry = unallocated_entries[index + 1]
+                self.assertIn(kind_entry, component_cache[entry[1]])
+                if entry[1] == component_ids[0]:
+                    self.assertIs(kind_entry, shared_kind_entry)
+            self.assertIn(shared_kind_entry, component_cache[component_ids[0]])
+            unallocated_pair = next(item for item in unallocated_inventory if item[0] == unallocated_unit_id)
+            self.assertIs(unallocated_pair[1], unit_base_cache[unallocated_unit_id])
+            self.assertIs(unallocated_pair[2], terminal_cache[unallocated_unit_id])
+            cached_unit_base = dict(unit_base_cache)
+            cached_component_cache = component_cache
+            cached_component_ids = set(component_cache)
+
+            ledger_module._adapt_genomic_instability_oncogenic_empirical(
+                "TEST-WAVE28-CACHE-REUSE", parsed, pin, scope,
+                _preflight_only=True, _cached_plan=accounting,
+            )
+            materialized = ledger_module._adapt_genomic_instability_oncogenic_empirical(
+                "TEST-WAVE28-CACHE-REUSE", parsed, pin, scope,
+                _cached_plan=accounting,
+            )
+        self.assertEqual(materialized["schema_id"], ledger_module.GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_SCHEMA)
+        self.assertIs(accounting["identifier_cache"]["component_identifiers"], cached_component_cache)
+        self.assertEqual(set(cached_component_cache), cached_component_ids)
+        self.assertIs(
+            accounting["identifier_cache"]["unallocated_inventory"], unallocated_inventory,
+        )
+        for unit_id, entries in cached_unit_base.items():
+            self.assertIs(accounting["identifier_cache"]["unit_base_identifiers"][unit_id], entries)
+        for domain_plan in accounting["domains"].values():
+            self.assertTrue(domain_plan["occurrences"])
+            for occurrence in domain_plan["occurrences"]:
+                self.assertEqual(set(occurrence), {"occurrence_id", "identifier_count", "identifier_digest"})
+                self.assertGreater(occurrence["identifier_count"], 0)
+                self.assertEqual(len(occurrence["identifier_digest"]), 64)
+
+
 if __name__ == "__main__":
     unittest.main()

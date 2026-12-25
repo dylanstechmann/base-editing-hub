@@ -1557,6 +1557,109 @@ class CrossModelSafetyLedgerChecks(unittest.TestCase):
         self.assertTrue(all(value is False for value in report["readiness"].values()))
 
 
+    def test_report_raw_scanner_malformed_labels_and_deep_accounting(self):
+        plant_schema = ledger_module.PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_SCHEMA.encode("ascii")
+        label = "TEST-NON-COMBINATION-REPORT"
+        malformed = (
+            b'{"schema_id":"' + plant_schema + b'","x":tru}',
+            b'{"schema_id":"' + plant_schema + b'","x":[1,2,]}',
+            b'{"schema_id":"' + plant_schema + b'","x":}',
+            b'{"schema_id":"' + plant_schema + b'","x":1,}',
+            b'{"schema_id":"' + plant_schema + b'","x":1} trailing',
+            b'{"x":?}',
+            b'[1,2,]',
+        )
+        for raw in malformed:
+            with self.subTest(raw=raw):
+                with self.assertRaises(ValueError) as caught:
+                    ledger_module._parse_report_json(raw, label)
+                message = str(caught.exception)
+                self.assertIn(label, message)
+                self.assertNotIn("combination-interaction", message)
+        with self.assertRaises(ValueError) as caught:
+            ledger_module._report_raw_json_stats(b'{"x":?}', label)
+        self.assertIn("unsupported JSON token", str(caught.exception))
+        self.assertIn(label, str(caught.exception))
+        self.assertNotIn("combination-interaction", str(caught.exception))
+
+        schema_text = ledger_module.COMBINATION_INTERACTION_EMPIRICAL_SCHEMA
+        nested = 256
+        raw = (
+            b'{"schema_id":"' + schema_text.encode("ascii") + b'","padding":'
+            + b"[" * nested + b'"hello"' + b"]" * nested + b"}"
+        )
+        with (
+            mock.patch.object(ledger_module, "MAX_COMBINATION_JSON_NESTING", nested + 10),
+            mock.patch.object(ledger_module, "MAX_GENOMIC_JSON_NESTING", nested + 10),
+        ):
+            stats = ledger_module._report_raw_json_stats(raw, "TEST-DEEP-ACCOUNTING")
+        expected_string_bytes = sum(
+            len(part.encode("utf-8")) for part in (schema_text, "padding", "schema_id", "hello")
+        )
+        self.assertEqual(
+            stats,
+            (nested + 3, nested + 2, expected_string_bytes, schema_text),
+        )
+        late_raw = (
+            b'{"padding":' + b"[" * nested + b'"hello"' + b"]" * nested
+            + b',"schema_id":"' + schema_text.encode("ascii") + b'"}'
+        )
+        with (
+            mock.patch.object(ledger_module, "MAX_COMBINATION_JSON_NESTING", nested + 10),
+            mock.patch.object(ledger_module, "MAX_GENOMIC_JSON_NESTING", nested + 10),
+        ):
+            self.assertEqual(
+                ledger_module._report_raw_json_stats(late_raw, "TEST-DEEP-LATE"),
+                (nested + 3, nested + 2, expected_string_bytes, schema_text),
+            )
+
+    def test_native_domain_canonical_requirement_roundtrip_and_empty_shared_selectors(self):
+        reports = [{
+            "source_id": "TEST-CANONICAL", "path": "report.json", "bytes": 1,
+            "sha256": "0" * 64, "scope_id": SCOPE,
+        }]
+
+        def request(requirement):
+            return {
+                "schema_id": INPUT_SCHEMA_ID,
+                "ledger_id": "TEST-CANONICAL-LEDGER",
+                "reports": reports,
+                "claims": [{
+                    "claim_id": "TEST-CANONICAL-CLAIM",
+                    "claim_kind": "research_evidence_completeness",
+                    "scope_id": SCOPE,
+                    "requirements": [requirement],
+                }],
+            }
+
+        for domain in sorted(ledger_module.NATIVE_DOMAINS):
+            with self.subTest(domain=domain):
+                canonical = ledger_module._canonical_request(request({"domain": domain}))
+                requirement = canonical[2][0]["requirements"][0]
+                self.assertEqual(requirement["scope_id"], SCOPE)
+                self.assertEqual(requirement["region_ids"], [])
+                self.assertEqual(requirement["locus_ids"], [])
+                self.assertEqual(requirement["axis_ids"], [])
+                echoed = ledger_module._canonical_request(request(copy.deepcopy(requirement)))
+                self.assertEqual(echoed[2][0]["requirements"][0], requirement)
+        restricted_domains = (
+            *ledger_module.PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_DOMAINS.values(),
+            *ledger_module.LONGEVITY_AGING_EMPIRICAL_DOMAINS.values(),
+            *ledger_module.REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS.values(),
+            *ledger_module.COMBINATION_INTERACTION_EMPIRICAL_DOMAINS.values(),
+            *ledger_module.REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL_DOMAINS.values(),
+        )
+        for domain in restricted_domains:
+            for kind in ("region_ids", "locus_ids", "axis_ids"):
+                with self.subTest(domain=domain, kind=kind):
+                    empty = ledger_module._canonical_request(request({"domain": domain, kind: []}))
+                    self.assertEqual(empty[2][0]["requirements"][0][kind], [])
+                    with self.assertRaisesRegex(ValueError, kind):
+                        ledger_module._canonical_request(
+                            request({"domain": domain, kind: ["TEST-NONEMPTY-SHARED"]})
+                        )
+
+
 class OrganismalFunctionLedgerChecks(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

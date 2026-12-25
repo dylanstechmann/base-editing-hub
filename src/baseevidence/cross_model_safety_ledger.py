@@ -1121,6 +1121,35 @@ _GENOMIC_SCHEMA_CONFIG = {
     "raw_occurrence_keys": ("observations", "inventory_records"),
     "raw_validate_arm_ids": True,
 }
+_LONGEVITY_SCHEMA_CONFIG = {
+    "aggregate_label": "longevity/aging",
+    "status_records": "MAX_LONGEVITY_ADAPTER_STATUS_RECORDS",
+    "status_work": "MAX_LONGEVITY_ADAPTER_STATUS_WORK",
+    "serialized_bound": "MAX_LONGEVITY_ADAPTER_SERIALIZED_BYTES",
+}
+_REGENERATIVE_SCHEMA_CONFIG = {
+    "aggregate_label": "regenerative-repair",
+    "status_records": "MAX_REGENERATIVE_ADAPTER_STATUS_RECORDS",
+    "status_work": "MAX_REGENERATIVE_ADAPTER_STATUS_WORK",
+    "serialized_bound": "MAX_REGENERATIVE_ADAPTER_SERIALIZED_BYTES",
+    "aggregate_resource_limits": {
+        "source_bytes": "MAX_REGENERATIVE_SOURCE_BYTES",
+        "json_nodes": "MAX_REGENERATIVE_JSON_NODES",
+        "json_string_bytes": "MAX_REGENERATIVE_JSON_STRING_BYTES",
+        "candidate_scopes": "MAX_REGENERATIVE_CANDIDATE_SCOPES",
+        "occurrences": "MAX_REGENERATIVE_OCCURRENCES",
+        "comparisons": "MAX_REGENERATIVE_COMPARISONS",
+        "unit_components": "MAX_REGENERATIVE_UNIT_COMPONENTS",
+        "sites_wounds": "MAX_REGENERATIVE_SITES_WOUNDS",
+        "cohorts_strata": "MAX_REGENERATIVE_COHORTS_STRATA",
+        "modality_batch_qc": "MAX_REGENERATIVE_MODALITY_BATCH_QC",
+        "schedules_terminal": "MAX_REGENERATIVE_SCHEDULE_TERMINAL",
+        "support_withdrawal_episodes": "MAX_REGENERATIVE_SUPPORT_EPISODES",
+        "mirrors": "MAX_REGENERATIVE_MIRRORS",
+        "analysis_denominators": "MAX_REGENERATIVE_ANALYSIS_DENOMINATORS",
+    },
+    "json_nesting": "MAX_REGENERATIVE_JSON_NESTING",
+}
 
 
 def _limit_value(name: str) -> int:
@@ -1168,12 +1197,12 @@ def _parse_json(raw: bytes, name: str) -> Any:
     return document
 
 
-def _combination_raw_json_stats(raw: bytes) -> tuple[int, int, int, str | None]:
-    """Lexically identify schema and bound combination/genomic JSON before either full tree parse."""
+def _report_raw_json_stats(raw: bytes, name: str = "report") -> tuple[int, int, int, str | None]:
+    """Lexically identify schema and account strict JSON before exact or generic parsing."""
     try:
         text = raw.decode("utf-8")
     except UnicodeDecodeError as error:
-        raise ValueError("combination-interaction report must be UTF-8 JSON") from error
+        raise ValueError(f"{name} must be UTF-8 JSON") from error
     scanstring = json.decoder.scanstring
     number_pattern = re.compile(r"-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?")
     index = 0
@@ -1189,11 +1218,7 @@ def _combination_raw_json_stats(raw: bytes) -> tuple[int, int, int, str | None]:
             return _COMBINATION_SCHEMA_CONFIG
         return None
 
-    def current_label() -> str:
-        config = current_config()
-        return "combination-interaction" if config is None else config["raw_label"]
-
-    def enforce_limits() -> None:
+    def enforce_limits(final: bool = False) -> None:
         config = current_config()
         if config is not None:
             label = config["raw_label"]
@@ -1207,19 +1232,17 @@ def _combination_raw_json_stats(raw: bytes) -> tuple[int, int, int, str | None]:
             if string_bytes > string_limit:
                 raise ValueError(f"{label} raw JSON string bytes exceed {string_limit}")
             return
-        if schema_id is not None or index >= len(text):
+        if final or schema_id is not None:
             nesting_limit = MAX_COMBINATION_JSON_NESTING
             if maximum_depth > nesting_limit:
-                raise ValueError(
-                    f"combination-interaction raw JSON nesting exceeds {nesting_limit}"
-                )
+                raise ValueError(f"{name} raw JSON nesting exceeds {nesting_limit}")
 
     def whitespace() -> None:
         nonlocal index
         while index < len(text) and text[index] in " \t\r\n":
             index += 1
 
-    def string_value() -> str:
+    def read_string() -> str:
         nonlocal index, string_bytes
         whitespace()
         value, index = scanstring(text, index + 1)
@@ -1228,158 +1251,150 @@ def _combination_raw_json_stats(raw: bytes) -> tuple[int, int, int, str | None]:
             enforce_limits()
         return value
 
-    def skip_deep_value(start_depth: int) -> None:
-        nonlocal index, maximum_depth
-        container_depth = 0
-        local_maximum = start_depth
-        if index >= len(text):
-            return
-        token = text[index]
-        if token == '"':
-            _value, index = scanstring(text, index + 1)
-            return
-        if token not in "[{":
-            match = number_pattern.match(text, index)
-            if match is not None:
-                index = match.end()
-                return
-            for literal in ("true", "false", "null"):
-                if text.startswith(literal, index):
-                    index += len(literal)
-                    return
-            index += 1
-            return
-        while index < len(text):
-            token = text[index]
-            if token == '"':
-                _value, index = scanstring(text, index + 1)
-                continue
-            if token in "[{":
-                container_depth += 1
-                local_maximum = max(local_maximum, start_depth + container_depth)
-                index += 1
-                continue
-            if token in "]}":
-                container_depth -= 1
-                index += 1
-                if container_depth == 0:
-                    maximum_depth = max(maximum_depth, local_maximum)
-                    return
-                continue
-            if token in " \t\r\n":
-                index += 1
-                continue
-            match = number_pattern.match(text, index)
-            if match is not None:
-                index = match.end()
-                continue
-            matched = False
-            for literal in ("true", "false", "null"):
-                if text.startswith(literal, index):
-                    index += len(literal)
-                    matched = True
-                    break
-            if not matched:
-                index += 1
-
-    def value(depth: int) -> str | None:
-        nonlocal index, nodes, maximum_depth, schema_id
-        whitespace()
-        nodes += 1
-        maximum_depth = max(maximum_depth, depth)
-        if schema_id is None and depth > max(
-            MAX_COMBINATION_JSON_NESTING, MAX_GENOMIC_JSON_NESTING,
-        ):
-            skip_deep_value(depth)
-            return
-        if schema_id is not None:
-            enforce_limits()
-        label = current_label()
-        if index >= len(text):
-            raise ValueError(f"{label} report must be valid strict JSON")
-        token = text[index]
-        if token == '"':
-            return string_value()
-        if token == "{":
-            index += 1
-            whitespace()
-            if index < len(text) and text[index] == "}":
-                index += 1
-                return
-            while True:
-                whitespace()
-                if index >= len(text) or text[index] != '"':
-                    raise ValueError(f"{label} object keys must be strings")
-                key = string_value()
-                whitespace()
-                if index >= len(text) or text[index] != ":":
-                    raise ValueError(f"{label} object entry requires a colon")
-                index += 1
-                child_value = value(depth + 1)
-                if depth == 1 and key == "schema_id" and isinstance(child_value, str):
-                    schema_id = child_value
-                    enforce_limits()
-                whitespace()
-                if index < len(text) and text[index] == ",":
-                    index += 1
-                    continue
-                if index < len(text) and text[index] == "}":
-                    index += 1
-                    return
-                raise ValueError(f"{current_label()} object must end with a brace")
-        if token == "[":
-            index += 1
-            whitespace()
-            if index < len(text) and text[index] == "]":
-                index += 1
-                return
-            while True:
-                value(depth + 1)
-                whitespace()
-                if index < len(text) and text[index] == ",":
-                    index += 1
-                    continue
-                if index < len(text) and text[index] == "]":
-                    index += 1
-                    return
-                raise ValueError(f"{current_label()} array must end with a bracket")
-        match = number_pattern.match(text, index)
-        if match is not None:
-            index = match.end()
-            return
-        for literal in ("true", "false", "null"):
-            if text.startswith(literal, index):
-                index += len(literal)
-                return
-        raise ValueError(f"{label} report contains an unsupported JSON token")
-
+    object_frame, array_frame = 0, 1
+    state_key_or_end, state_colon, state_value = 0, 1, 2
+    state_comma_or_end, state_first_or_end, state_key_required = 3, 4, 5
+    stack: list[list[Any]] = []
+    expect_value = True
     try:
-        value(1)
+        while True:
+            if expect_value:
+                whitespace()
+                depth = stack[-1][1] + 1 if stack else 1
+                nodes += 1
+                maximum_depth = max(maximum_depth, depth)
+                if schema_id is not None:
+                    enforce_limits()
+                if index >= len(text):
+                    raise ValueError(f"{name} must be valid strict JSON")
+                token = text[index]
+                if token == '"':
+                    parsed_string = read_string()
+                    if stack:
+                        parent = stack[-1]
+                        if (
+                            parent[0] == object_frame
+                            and parent[1] == 1
+                            and parent[3] == "schema_id"
+                            and isinstance(parsed_string, str)
+                        ):
+                            schema_id = parsed_string
+                            enforce_limits()
+                        parent[2] = state_comma_or_end
+                        expect_value = False
+                        continue
+                    break
+                if token == "{":
+                    index += 1
+                    stack.append([object_frame, depth, state_key_or_end, None])
+                    expect_value = False
+                    continue
+                if token == "[":
+                    index += 1
+                    stack.append([array_frame, depth, state_first_or_end, None])
+                    expect_value = False
+                    continue
+                match = number_pattern.match(text, index)
+                if match is not None:
+                    index = match.end()
+                else:
+                    matched_literal = False
+                    for literal in ("true", "false", "null"):
+                        if text.startswith(literal, index):
+                            index += len(literal)
+                            matched_literal = True
+                            break
+                    if not matched_literal:
+                        raise ValueError(f"{name} contains an unsupported JSON token")
+                if stack:
+                    stack[-1][2] = state_comma_or_end
+                    expect_value = False
+                    continue
+                break
+            if not stack:
+                break
+            frame = stack[-1]
+            if frame[0] == object_frame:
+                if frame[2] in (state_key_or_end, state_key_required):
+                    whitespace()
+                    if (
+                        frame[2] == state_key_or_end
+                        and index < len(text)
+                        and text[index] == "}"
+                    ):
+                        index += 1
+                        stack.pop()
+                        if stack:
+                            stack[-1][2] = state_comma_or_end
+                            continue
+                        break
+                    if index >= len(text) or text[index] != '"':
+                        raise ValueError(f"{name} object keys must be strings")
+                    frame[3] = read_string()
+                    frame[2] = state_colon
+                    continue
+                if frame[2] == state_colon:
+                    whitespace()
+                    if index >= len(text) or text[index] != ":":
+                        raise ValueError(f"{name} object entry requires a colon")
+                    index += 1
+                    frame[2] = state_value
+                    expect_value = True
+                    continue
+                if frame[2] == state_comma_or_end:
+                    whitespace()
+                    if index < len(text) and text[index] == ",":
+                        index += 1
+                        frame[2] = state_key_required
+                        continue
+                    if index < len(text) and text[index] == "}":
+                        index += 1
+                        stack.pop()
+                        if stack:
+                            stack[-1][2] = state_comma_or_end
+                            continue
+                        break
+                    raise ValueError(f"{name} object must end with a brace")
+            else:
+                if frame[2] == state_first_or_end:
+                    whitespace()
+                    if index < len(text) and text[index] == "]":
+                        index += 1
+                        stack.pop()
+                        if stack:
+                            stack[-1][2] = state_comma_or_end
+                            continue
+                        break
+                    frame[2] = state_value
+                    expect_value = True
+                    continue
+                if frame[2] == state_comma_or_end:
+                    whitespace()
+                    if index < len(text) and text[index] == ",":
+                        index += 1
+                        frame[2] = state_value
+                        expect_value = True
+                        continue
+                    if index < len(text) and text[index] == "]":
+                        index += 1
+                        stack.pop()
+                        if stack:
+                            stack[-1][2] = state_comma_or_end
+                            continue
+                        break
+                    raise ValueError(f"{name} array must end with a bracket")
         whitespace()
         if index != len(text):
-            raise ValueError(
-                f"{current_label()} report has trailing non-whitespace JSON content"
-            )
+            raise ValueError(f"{name} has trailing non-whitespace JSON content")
     except (json.JSONDecodeError, UnicodeEncodeError) as error:
-        raise ValueError(
-            f"{current_label()} report must be valid strict Unicode JSON: {error}"
-        ) from error
-    except RecursionError as error:
-        label = current_label()
-        raise ValueError(f"{label} raw JSON nesting is too deep") from error
-    if schema_id is None:
-        nesting_limit = MAX_COMBINATION_JSON_NESTING
-        if maximum_depth > nesting_limit:
-            raise ValueError(
-                f"combination-interaction raw JSON nesting exceeds {nesting_limit}"
-            )
-    enforce_limits()
+        raise ValueError(f"{name} must be valid strict Unicode JSON: {error}") from error
+    enforce_limits(final=True)
     return nodes, maximum_depth, string_bytes, schema_id
 
 
 def _parse_report_json(raw: bytes, name: str) -> Any:
     """Lexically identify schema and parse exact schemas directly without a generic tree."""
-    _nodes, _depth, _string_bytes, schema_id = _combination_raw_json_stats(raw)
+    _nodes, _depth, _string_bytes, schema_id = _report_raw_json_stats(raw, name)
     exact_parsers = {
         ORGANISMAL_EXPOSURE_EMPIRICAL_SCHEMA: (_finite_exposure_decimal, _finite_exposure_int),
         IMMUNE_PATHOLOGY_EMPIRICAL_SCHEMA: (_finite_immune_decimal, _finite_immune_int),
@@ -8495,6 +8510,21 @@ def _genomic_json_stats(value: Any) -> tuple[int, int, int]:
     return _schema_json_stats(value, _GENOMIC_SCHEMA_CONFIG)
 
 
+def _genomic_occurrence_identifier_digest(
+    identifiers: Sequence[tuple[str, Any, str | None]],
+) -> str:
+    digest = hashlib.sha256()
+    for kind, identifier, pointer in identifiers:
+        for part in (kind, identifier, pointer):
+            type_tag = type(part).__name__.encode("ascii")
+            encoded = str(part).encode("utf-8")
+            digest.update(len(type_tag).to_bytes(4, "big"))
+            digest.update(type_tag)
+            digest.update(len(encoded).to_bytes(8, "big"))
+            digest.update(encoded)
+    return digest.hexdigest()
+
+
 def _genomic_raw_structural_work(document: Mapping[str, Any]) -> tuple[int, int]:
     return _raw_structural_work(document, _GENOMIC_SCHEMA_CONFIG)
 
@@ -8832,15 +8862,35 @@ def _adapt_genomic_instability_oncogenic_empirical(
             ("provenance_kind_ids", component["provenance"]["record_kind"], f"{component_pointer}/provenance/record_kind"),
         ])
 
+    identifier_cache = (
+        _cached_plan.get("identifier_cache") if _cached_plan is not None else None
+    )
+    if not isinstance(identifier_cache, dict):
+        identifier_cache = {
+            "component_identifiers": {},
+            "unit_base_identifiers": {},
+            "unit_terminal_identifiers": {},
+            "unallocated_inventory": None,
+            "arm_analyzed_units": {},
+        }
+    else:
+        identifier_cache.setdefault("component_identifiers", {})
+        identifier_cache.setdefault("unit_base_identifiers", {})
+        identifier_cache.setdefault("unit_terminal_identifiers", {})
+        identifier_cache.setdefault("unallocated_inventory", None)
+        identifier_cache.setdefault("arm_analyzed_units", {})
+    component_identifier_cache: dict[str, tuple[tuple[str, Any, str | None], ...]] = identifier_cache["component_identifiers"]
+    unit_base_identifier_cache: dict[str, tuple[tuple[str, Any, str | None], ...]] = identifier_cache["unit_base_identifiers"]
+    unit_terminal_identifier_cache: dict[str, tuple[tuple[str, Any, str | None], ...]] = identifier_cache["unit_terminal_identifiers"]
+    arm_analyzed_units_cache: dict[str, tuple[str, ...]] = identifier_cache["arm_analyzed_units"]
+
     stratum_identifier_cache: dict[str, list[tuple[str, Any, str | None]]] = {}
     arm_identifier_cache: dict[str, list[tuple[str, Any, str | None]]] = {}
-    unit_identifier_cache: dict[tuple[str, bool], list[tuple[str, Any, str | None]]] = {}
     requirement_identifier_cache: dict[tuple[str, bool], list[tuple[str, Any, str | None]]] = {}
     assay_identifier_cache: dict[str, list[tuple[str, Any, str | None]]] = {}
     qc_identifier_cache: dict[str, list[tuple[str, Any, str | None]]] = {}
     cessation_identifier_cache: dict[tuple[str, str | None, str | None], list[tuple[str, Any, str | None]]] = {}
     mirror_identifier_cache: dict[tuple[str, str], list[tuple[str, Any, str | None]]] = {}
-    arm_analyzed_units_cache: dict[str, tuple[str, ...]] = {}
 
     def stratum_identifiers(stratum_id: str) -> list[tuple[str, Any, str | None]]:
         cached = stratum_identifier_cache.get(stratum_id)
@@ -8877,13 +8927,32 @@ def _adapt_genomic_instability_oncogenic_empirical(
         arm_identifier_cache[arm_id] = result
         return result
 
-    def unit_identifiers(unit_id: str, *, include_terminal: bool = False) -> list[tuple[str, Any, str | None]]:
-        cache_key = (unit_id, include_terminal)
-        cached = unit_identifier_cache.get(cache_key)
+    def component_identifiers(component_id: str) -> tuple[tuple[str, Any, str | None], ...]:
+        cached = component_identifier_cache.get(component_id)
+        if cached is not None:
+            return cached
+        component_index = assignment_component_indexes[component_id]
+        component = assignment_components[component_id]
+        entries = [(
+            "assignment_component_kind_ids", component["component_kind"],
+            f"/assignment_components/{component_index}/component_kind",
+        )]
+        if component["component_kind"] == "site":
+            entries.append((
+                "site_ids", component_id,
+                f"/assignment_components/{component_index}/component_id",
+            ))
+        cached = tuple(entries)
+        component_identifier_cache[component_id] = cached
+        return cached
+
+    def unit_base_identifiers(unit_id: str) -> tuple[tuple[str, Any, str | None], ...]:
+        cached = unit_base_identifier_cache.get(unit_id)
         if cached is not None:
             return cached
         index = unit_indexes[unit_id]
         unit = units[unit_id]
+        component_pointer = f"/units/{index}/assignment_component_ids"
         result: list[tuple[str, Any, str | None]] = [
             ("unit_ids", unit_id, f"/units/{index}/unit_id"),
             ("stratum_ids", unit["stratum_id"], f"/units/{index}/stratum_id"),
@@ -8891,24 +8960,37 @@ def _adapt_genomic_instability_oncogenic_empirical(
             ("time_origin_ids", unit["time_origin_id"], f"/units/{index}/time_origin_id"),
         ]
         for component_id in unit["assignment_component_ids"]:
-            component_index = assignment_component_indexes[component_id]
-            component = assignment_components[component_id]
-            result.append(("assignment_component_ids", component_id, f"/units/{index}/assignment_component_ids"))
+            result.append(("assignment_component_ids", component_id, component_pointer))
+            result.extend(component_identifiers(component_id))
+        cached = tuple(result)
+        unit_base_identifier_cache[unit_id] = cached
+        return cached
+
+    def unit_terminal_identifiers(unit_id: str) -> tuple[tuple[str, Any, str | None], ...]:
+        cached = unit_terminal_identifier_cache.get(unit_id)
+        if cached is not None:
+            return cached
+        index = unit_indexes[unit_id]
+        unit = units[unit_id]
+        result: list[tuple[str, Any, str | None]] = [(
+            "terminal_disposition_ids", unit["terminal_disposition"],
+            f"/units/{index}/terminal_disposition",
+        )]
+        if unit["terminal_time"] is not None:
             result.append((
-                "assignment_component_kind_ids", component["component_kind"],
-                f"/assignment_components/{component_index}/component_kind",
+                "timepoint_ids", _canonical_genomic_number(unit["terminal_time"]),
+                f"/units/{index}/terminal_time",
             ))
-            if component["component_kind"] == "site":
-                result.append(("site_ids", component_id, f"/assignment_components/{component_index}/component_id"))
+        cached = tuple(result)
+        unit_terminal_identifier_cache[unit_id] = cached
+        return cached
+
+    def add_unit_identifiers(unit_id: str, include_terminal: bool, add) -> None:
+        for kind, identifier, pointer in unit_base_identifiers(unit_id):
+            add(kind, identifier, pointer)
         if include_terminal:
-            result.append(("terminal_disposition_ids", unit["terminal_disposition"], f"/units/{index}/terminal_disposition"))
-            if unit["terminal_time"] is not None:
-                result.append((
-                    "timepoint_ids", _canonical_genomic_number(unit["terminal_time"]),
-                    f"/units/{index}/terminal_time",
-                ))
-        unit_identifier_cache[cache_key] = result
-        return result
+            for kind, identifier, pointer in unit_terminal_identifiers(unit_id):
+                add(kind, identifier, pointer)
 
     def requirement_identifiers(
         requirement: Mapping[str, Any], *, include_schedule: bool = False,
@@ -9101,7 +9183,12 @@ def _adapt_genomic_instability_oncogenic_empirical(
             *source_identifiers,
             *stratum_identifiers(record["stratum_id"]),
             *arm_identifiers(record["arm_id"]),
-            *unit_identifiers(record["unit_id"], include_terminal=record["domain"] in (EMPIRICAL_GENOMIC_D5, EMPIRICAL_GENOMIC_D6)),
+            *unit_base_identifiers(record["unit_id"]),
+            *(
+                unit_terminal_identifiers(record["unit_id"])
+                if record["domain"] in (EMPIRICAL_GENOMIC_D5, EMPIRICAL_GENOMIC_D6)
+                else ()
+            ),
             *requirement_identifiers(requirement),
             *assay_identifiers(assay),
             *qc_identifiers(record["requirement_id"]),
@@ -9225,7 +9312,8 @@ def _adapt_genomic_instability_oncogenic_empirical(
         cached = [
             *source_identifiers,
             *arm_identifiers(arm_id),
-            *unit_identifiers(unit_id, include_terminal=True),
+            *unit_base_identifiers(unit_id),
+            *unit_terminal_identifiers(unit_id),
             *cessation_identifiers(EMPIRICAL_GENOMIC_D6, arm_id, unit_id),
             ("terminal_disposition_mirror_ids", terminal_mirror_id, f"/units/{unit_index}/terminal_disposition"),
             ("post_discontinuation_mirror_ids", post_mirror_id, f"/units/{unit_index}/terminal_disposition"),
@@ -9274,6 +9362,16 @@ def _adapt_genomic_instability_oncogenic_empirical(
         arm_analyzed_units_cache[arm_id] = cached
         return cached
 
+    def unallocated_unit_inventory() -> tuple[tuple[str, tuple[Any, ...], tuple[Any, ...]], ...]:
+        cached = identifier_cache.get("unallocated_inventory")
+        if cached is None:
+            cached = tuple(
+                (unit_id, unit_base_identifiers(unit_id), unit_terminal_identifiers(unit_id))
+                for unit_id in unallocated_unit_ids
+            )
+            identifier_cache["unallocated_inventory"] = cached
+        return cached
+
     def inventory_domain_identifiers(domain: str, add) -> None:
         for kind, identifier, pointer in source_identifiers:
             add(kind, identifier, pointer)
@@ -9299,18 +9397,16 @@ def _adapt_genomic_instability_oncogenic_empirical(
                     if unit_id in inventoried_units:
                         continue
                     inventoried_units.add(unit_id)
-                    for kind, identifier, pointer in unit_identifiers(
-                        unit_id, include_terminal=include_terminal,
-                    ):
-                        add(kind, identifier, pointer)
-        for unit_id in unallocated_unit_ids:
+                    add_unit_identifiers(unit_id, include_terminal, add)
+        for unit_id, base_entries, terminal_entries in unallocated_unit_inventory():
             if unit_id in inventoried_units:
                 continue
             inventoried_units.add(unit_id)
-            for kind, identifier, pointer in unit_identifiers(
-                unit_id, include_terminal=include_terminal,
-            ):
+            for kind, identifier, pointer in base_entries:
                 add(kind, identifier, pointer)
+            if include_terminal:
+                for kind, identifier, pointer in terminal_entries:
+                    add(kind, identifier, pointer)
         if domain == EMPIRICAL_GENOMIC_D6:
             if cessation is not None:
                 for kind, identifier, pointer in cessation_identifiers(EMPIRICAL_GENOMIC_D6):
@@ -9325,8 +9421,7 @@ def _adapt_genomic_instability_oncogenic_empirical(
                     if unit_id in inventoried_units:
                         continue
                     inventoried_units.add(unit_id)
-                    for kind, identifier, pointer in unit_identifiers(unit_id, include_terminal=True):
-                        add(kind, identifier, pointer)
+                    add_unit_identifiers(unit_id, True, add)
         if domain == EMPIRICAL_GENOMIC_D5:
             pathology_scope = report["research_scope"]["pathology_scope"]
             for organ_index, organ_id in enumerate(pathology_scope["organ_tissue_ids"]):
@@ -9466,6 +9561,7 @@ def _adapt_genomic_instability_oncogenic_empirical(
                 "_genomic_plan": True, "accounting_only": True, "native_report": report,
                 "source_id": source_id, "pin": pin, "scope_id": scope_id,
                 "resource_usage": early_usage, "raw_accounting": raw_accounting,
+                "identifier_cache": identifier_cache,
             }
     domain_preflight_plans: dict[str, Any] = (
         {} if _cached_plan is None or _cached_plan.get("accounting_only") else _cached_plan["domains"]
@@ -9537,11 +9633,22 @@ def _adapt_genomic_instability_oncogenic_empirical(
                 covered.add((kind[:-1], identifier))
             if _preflight_only:
                 domain_occurrence_plans.append({
-                    "occurrence_id": occurrence_id, "identifiers": unique_identifiers,
+                    "occurrence_id": occurrence_id,
+                    "identifier_count": len(unique_identifiers),
+                    "identifier_digest": _genomic_occurrence_identifier_digest(unique_identifiers),
                 })
             else:
                 expected_plan = domain_preflight_plans[domain]["occurrences"][selector_occurrence_count]
-                if expected_plan["occurrence_id"] != occurrence_id or expected_plan["identifiers"] != unique_identifiers:
+                if expected_plan["occurrence_id"] != occurrence_id:
+                    raise RuntimeError(f"genomic-instability occurrence plan drift for {occurrence_id}")
+                if "identifier_digest" in expected_plan:
+                    if (
+                        expected_plan["identifier_count"] != len(unique_identifiers)
+                        or expected_plan["identifier_digest"]
+                        != _genomic_occurrence_identifier_digest(unique_identifiers)
+                    ):
+                        raise RuntimeError(f"genomic-instability occurrence plan drift for {occurrence_id}")
+                elif expected_plan["identifiers"] != unique_identifiers:
                     raise RuntimeError(f"genomic-instability occurrence plan drift for {occurrence_id}")
             selector_occurrence_count += 1
             context_value = context()
@@ -9907,7 +10014,10 @@ def _adapt_genomic_instability_oncogenic_empirical(
         if not native_statuses:
             native_statuses = [f"{gate['evidence_status']}|record_kind=unavailable"]
         if _preflight_only:
-            occurrence_status_count = sum(len(item["identifiers"]) for item in domain_occurrence_plans)
+            occurrence_status_count = sum(
+                item["identifier_count"] if "identifier_count" in item else len(item["identifiers"])
+                for item in domain_occurrence_plans
+            )
             domain_preflight_plans[domain] = {
                 "occurrences": domain_occurrence_plans,
                 "backfill_status_count": len(backfill_entries),
@@ -10043,6 +10153,7 @@ def _adapt_genomic_instability_oncogenic_empirical(
             "domains": domain_preflight_plans,
             "resource_usage": preflight_usage,
             "raw_accounting": raw_accounting,
+            "identifier_cache": identifier_cache,
         }
         if _cached_plan is not None and _cached_plan.get("accounting_only"):
             _cached_plan.clear()
@@ -10247,7 +10358,8 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
             ):
                 raise ValueError("plant donor/founder/culture/assignment-cluster/lineage/cycle/explant/propagule/cross/seed/QC IDs are supported only for plant regeneration/generational or longevity/aging empirical domains")
             if domain in PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_DOMAINS.values() and any(
-                key not in {"domain", "scope_id"} and key not in PLANT_SELECTOR_KINDS for key in requirement
+                key not in {"domain", "scope_id", "region_ids", "locus_ids", "axis_ids"}
+                and key not in PLANT_SELECTOR_KINDS for key in requirement
             ):
                 raise ValueError("plant regeneration/generational requirements accept only their fifteen typed lifecycle/endpoint/assay/unit/QC selectors")
             longevity_unique_selectors = tuple(
@@ -10263,7 +10375,8 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
             ):
                 raise ValueError("longevity/aging typed unit/scope/survival/terminal/requirement/observation/challenge/pathology/mirror IDs are supported only for longevity/aging empirical domains")
             if domain in LONGEVITY_AGING_EMPIRICAL_DOMAINS.values() and any(
-                key not in {"domain", "scope_id"} and key not in LONGEVITY_SELECTOR_KINDS for key in requirement
+                key not in {"domain", "scope_id", "region_ids", "locus_ids", "axis_ids"}
+                and key not in LONGEVITY_SELECTOR_KINDS for key in requirement
             ):
                 raise ValueError("longevity/aging requirements accept only their native occurrence and post-withdrawal mirror selectors")
             regenerative_unique_selectors = tuple(
@@ -10280,7 +10393,8 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
             ):
                 raise ValueError("regenerative-repair typed population/design/tissue/intervention/stratum/unit/wound/region/endpoint/modality/batch/QC/lifecycle/mirror IDs are supported only for regenerative-repair empirical domains")
             if domain in REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS.values() and any(
-                key not in {"domain", "scope_id"} and key not in REGENERATIVE_SELECTOR_KINDS for key in requirement
+                key not in {"domain", "scope_id", "region_ids", "locus_ids", "axis_ids"}
+                and key not in REGENERATIVE_SELECTOR_KINDS for key in requirement
             ):
                 raise ValueError("regenerative-repair requirements accept only their native occurrence and post-withdrawal mirror selectors")
             combination_shared_selectors = {
@@ -10295,7 +10409,8 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
             ):
                 raise ValueError("combination-interaction typed regimen/component-set/unit/requirement/assay/QC/observation/adverse/time/mirror IDs are supported only for combination-interaction empirical domains")
             if domain in COMBINATION_INTERACTION_EMPIRICAL_DOMAINS.values() and any(
-                key not in {"domain", "scope_id"} and key not in COMBINATION_SELECTOR_KINDS for key in requirement
+                key not in {"domain", "scope_id", "region_ids", "locus_ids", "axis_ids"}
+                and key not in COMBINATION_SELECTOR_KINDS for key in requirement
             ):
                 raise ValueError("combination-interaction requirements accept only their native whole-occurrence and D5 mirror selectors")
             genomic_shared_selectors = {
@@ -10341,11 +10456,47 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
                 raise ValueError("parent/mating/pregnancy/birth-cohort/conceptus/offspring/generation/support-episode IDs are supported only for reproductive/developmental or plant regeneration/generational empirical domains")
             if domain in REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL_DOMAINS.values() and any(
                 key in requirement for key in (
-                    "region_ids", "locus_ids", "axis_ids", "feature_ids", "cell_type_ids", "perturbation_ids",
+                    "feature_ids", "cell_type_ids", "perturbation_ids",
                     "outcome_ids", "organ_ids", "analyte_ids", "antigen_ids", "matrix_ids",
                 )
             ):
                 raise ValueError("reproductive/developmental requirements accept only their eleven typed subject/generation/endpoint/unit/assay selectors")
+            for restricted_domains, restricted_message in (
+                (
+                    PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_DOMAINS.values(),
+                    "plant regeneration/generational requirements accept only their fifteen typed lifecycle/endpoint/assay/unit/QC selectors",
+                ),
+                (
+                    LONGEVITY_AGING_EMPIRICAL_DOMAINS.values(),
+                    "longevity/aging requirements accept only their native occurrence and post-withdrawal mirror selectors",
+                ),
+                (
+                    REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS.values(),
+                    "regenerative-repair requirements accept only their native occurrence and post-withdrawal mirror selectors",
+                ),
+                (
+                    COMBINATION_INTERACTION_EMPIRICAL_DOMAINS.values(),
+                    "combination-interaction requirements accept only their native whole-occurrence and D5 mirror selectors",
+                ),
+                (
+                    REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL_DOMAINS.values(),
+                    "reproductive/developmental requirements accept only their eleven typed subject/generation/endpoint/unit/assay selectors",
+                ),
+            ):
+                if domain not in restricted_domains:
+                    continue
+                for kind in ("region_ids", "locus_ids", "axis_ids"):
+                    if kind not in requirement:
+                        continue
+                    values = _id_list(
+                        requirement[kind],
+                        f"claims[{claim_index}].requirements[{requirement_index}].{kind}",
+                    )
+                    if values:
+                        raise ValueError(
+                            f"{restricted_message}; nonempty {kind} unsupported"
+                        )
+                break
             if domain not in CHROMATIN_MULTIOMIC_EMPIRICAL_DOMAINS.values() and any(
                 key in requirement for key in ("feature_ids", "perturbation_ids")
             ):
@@ -12498,53 +12649,6 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
     }
 
 
-def _enforce_longevity_aggregate_preflight(resources: Sequence[Mapping[str, Any]]) -> None:
-    status_records = sum(item["preflight_status_records"]["used"] for item in resources)
-    status_work = sum(item["preflight_status_work"]["used"] for item in resources)
-    serialized_lower_bound = sum(item["serialized_lower_bound_bytes"]["used"] for item in resources)
-    if status_records > MAX_LONGEVITY_ADAPTER_STATUS_RECORDS:
-        raise ValueError(f"aggregate longevity/aging adapter status records exceed {MAX_LONGEVITY_ADAPTER_STATUS_RECORDS}")
-    if status_work > MAX_LONGEVITY_ADAPTER_STATUS_WORK:
-        raise ValueError(f"aggregate longevity/aging adapter status work exceeds {MAX_LONGEVITY_ADAPTER_STATUS_WORK}")
-    if serialized_lower_bound > MAX_LONGEVITY_ADAPTER_SERIALIZED_BYTES:
-        raise ValueError(f"aggregate longevity/aging adapter serialized lower bound exceeds {MAX_LONGEVITY_ADAPTER_SERIALIZED_BYTES}")
-
-
-def _enforce_regenerative_aggregate_preflight(resources: Sequence[Mapping[str, Any]]) -> None:
-    status_records = sum(item["preflight_status_records"]["used"] for item in resources)
-    status_work = sum(item["preflight_status_work"]["used"] for item in resources)
-    serialized_lower_bound = sum(item["serialized_lower_bound_bytes"]["used"] for item in resources)
-    if status_records > MAX_REGENERATIVE_ADAPTER_STATUS_RECORDS:
-        raise ValueError(f"aggregate regenerative-repair adapter status records exceed {MAX_REGENERATIVE_ADAPTER_STATUS_RECORDS}")
-    if status_work > MAX_REGENERATIVE_ADAPTER_STATUS_WORK:
-        raise ValueError(f"aggregate regenerative-repair adapter status work exceeds {MAX_REGENERATIVE_ADAPTER_STATUS_WORK}")
-    if serialized_lower_bound > MAX_REGENERATIVE_ADAPTER_SERIALIZED_BYTES:
-        raise ValueError(f"aggregate regenerative-repair adapter serialized lower bound exceeds {MAX_REGENERATIVE_ADAPTER_SERIALIZED_BYTES}")
-    for key, limit_name in (
-        ("source_bytes", "MAX_REGENERATIVE_SOURCE_BYTES"),
-        ("json_nodes", "MAX_REGENERATIVE_JSON_NODES"),
-        ("json_string_bytes", "MAX_REGENERATIVE_JSON_STRING_BYTES"),
-        ("candidate_scopes", "MAX_REGENERATIVE_CANDIDATE_SCOPES"),
-        ("occurrences", "MAX_REGENERATIVE_OCCURRENCES"),
-        ("comparisons", "MAX_REGENERATIVE_COMPARISONS"),
-        ("unit_components", "MAX_REGENERATIVE_UNIT_COMPONENTS"),
-        ("sites_wounds", "MAX_REGENERATIVE_SITES_WOUNDS"),
-        ("cohorts_strata", "MAX_REGENERATIVE_COHORTS_STRATA"),
-        ("modality_batch_qc", "MAX_REGENERATIVE_MODALITY_BATCH_QC"),
-        ("schedules_terminal", "MAX_REGENERATIVE_SCHEDULE_TERMINAL"),
-        ("support_withdrawal_episodes", "MAX_REGENERATIVE_SUPPORT_EPISODES"),
-        ("mirrors", "MAX_REGENERATIVE_MIRRORS"),
-        ("analysis_denominators", "MAX_REGENERATIVE_ANALYSIS_DENOMINATORS"),
-    ):
-        used = sum(item[key]["used"] for item in resources)
-        limit = globals()[limit_name]
-        if used > limit:
-            raise ValueError(f"aggregate regenerative-repair adapter {key} exceeds {limit}")
-    max_nesting = max((item["json_nesting"]["used"] for item in resources), default=0)
-    if max_nesting > MAX_REGENERATIVE_JSON_NESTING:
-        raise ValueError(f"aggregate regenerative-repair adapter json_nesting exceeds {MAX_REGENERATIVE_JSON_NESTING}")
-
-
 def _enforce_schema_aggregate_preflight(
     resources: Sequence[Mapping[str, Any]], config: Mapping[str, Any],
 ) -> None:
@@ -12561,15 +12665,25 @@ def _enforce_schema_aggregate_preflight(
     serialized_lower_bound = sum(item["serialized_lower_bound_bytes"]["used"] for item in resources)
     if serialized_lower_bound > serialized_limit:
         raise ValueError(f"aggregate {label} adapter serialized lower bound exceeds {serialized_limit}")
-    for key, limit_name in config["aggregate_resource_limits"].items():
+    for key, limit_name in config.get("aggregate_resource_limits", {}).items():
         used = sum(item[key]["used"] for item in resources)
         limit = _limit_value(limit_name)
         if used > limit:
             raise ValueError(f"aggregate {label} adapter {key} exceeds {limit}")
-    nesting_limit = _limit_value(config["json_nesting"])
-    max_nesting = max((item["json_nesting"]["used"] for item in resources), default=0)
-    if max_nesting > nesting_limit:
-        raise ValueError(f"aggregate {label} adapter json_nesting exceeds {nesting_limit}")
+    nesting_name = config.get("json_nesting")
+    if nesting_name is not None:
+        nesting_limit = _limit_value(nesting_name)
+        max_nesting = max((item["json_nesting"]["used"] for item in resources), default=0)
+        if max_nesting > nesting_limit:
+            raise ValueError(f"aggregate {label} adapter json_nesting exceeds {nesting_limit}")
+
+
+def _enforce_longevity_aggregate_preflight(resources: Sequence[Mapping[str, Any]]) -> None:
+    _enforce_schema_aggregate_preflight(resources, _LONGEVITY_SCHEMA_CONFIG)
+
+
+def _enforce_regenerative_aggregate_preflight(resources: Sequence[Mapping[str, Any]]) -> None:
+    _enforce_schema_aggregate_preflight(resources, _REGENERATIVE_SCHEMA_CONFIG)
 
 
 def _enforce_combination_aggregate_preflight(resources: Sequence[Mapping[str, Any]]) -> None:
