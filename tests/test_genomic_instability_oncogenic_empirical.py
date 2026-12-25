@@ -10,6 +10,7 @@ import hashlib
 import io
 import json
 import os
+import runpy
 import subprocess
 import sys
 import tempfile
@@ -42,7 +43,9 @@ from baseevidence.genomic_instability_oncogenic_empirical import (
     encode_genomic_instability_oncogenic_empirical,
     load_genomic_instability_oncogenic_empirical_input,
 )
-from tests.test_cli_wiring import NativeOutputPublicationRegressionMixin
+
+CLI_WIRING = runpy.run_path(Path(__file__).resolve().parent / "test_cli_wiring.py")
+NativeOutputPublicationRegressionMixin = CLI_WIRING["NativeOutputPublicationRegressionMixin"]
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE_PATH = REPO_ROOT / "examples" / "genomic_instability_oncogenic_empirical_demo.json"

@@ -1,6 +1,7 @@
 import copy
 import io
 import os
+import runpy
 import subprocess
 import sys
 import tempfile
@@ -29,7 +30,9 @@ from baseevidence.regenerative_repair_empirical import (
     encode_regenerative_repair_empirical,
     load_regenerative_repair_empirical_input,
 )
-from tests.test_cli_wiring import NativeOutputPublicationRegressionMixin
+
+CLI_WIRING = runpy.run_path(Path(__file__).resolve().parent / "test_cli_wiring.py")
+NativeOutputPublicationRegressionMixin = CLI_WIRING["NativeOutputPublicationRegressionMixin"]
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE_PATH = REPO_ROOT / "examples" / "regenerative_repair_empirical_demo.json"
@@ -2196,3 +2199,7 @@ class RegenerativeRepairNativeOutputPublicationTests(
     native_command = "assess-regenerative-repair-evidence"
     native_dataset = EXAMPLE_PATH
     native_temporary_prefix = ".wave26-native-"
+
+
+if __name__ == "__main__":
+    unittest.main()

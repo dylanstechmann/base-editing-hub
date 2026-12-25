@@ -370,8 +370,8 @@ Final review-remediation verification is in
 unittest discover -s tests -v` ran **1553 tests OK** (**1446.474s** rerun);
 `PYTHONPATH=src python3 -B scripts/verify_hub.py` ran **1553 tests OK**,
 `tests_ok: true` (**1430.196s**) with **13 modalities**, **20 receipts**, **2
-vectors**, and **web bundle OK**. Ruff is clean (including the changed
-`scripts/verify_hub.py`), and **42 focused schema/CLI/web-parity/bundle tests**
+vectors**, and **web bundle OK**. Ruff is clean, and **42 focused
+schema/CLI/web-parity/bundle tests**
 passed (CLI wiring alone **16/16**). Focused suites passed native **70/70**,
 Wave 28 ledger **25/25**, existing cross-model ledger **153/153**, Wave 27
 ledger **21/21**, regenerative native **88/88**, and combination native
@@ -384,19 +384,26 @@ including native **43,279 bytes**
 `c2eaabc53ab660038f46d0d1f3737fec38a3a805034b988a07cdcc012f3e04b0`, and
 composed **322,224 bytes**
 `8bfdc34f183beaab821a6d24613b2f1d51c22b2603c4249d2157ae00092d4109`. Wheel
-and sdist were built offline from `5857f2a` before the standalone-discovery
-fix and documentation commit; isolated wheel smoke on Python **3.12.3** and
+and sdist were built offline from `5857f2a` before the CLI test-helper cleanup
+and documentation commit; isolated wheel smoke on Python **3.12.3** and
 **3.15.2** and sdist smoke on **3.12.3** reproduced exact native/composed pins
-at version `0.10.0`. `git diff --check` is clean; `scripts/verify_hub.py` now
-places the repository root and `src` on `sys.path` before discovery, matching
-repository-root unittest discovery, and the final remediation/documentation
-diff since `527a996` touches **14 intended paths**. Review remediation closed
+at version `0.10.0`. `git diff --check` is clean; `scripts/verify_hub.py`
+retains only its `src` path insertion, and the three native test modules load
+the shared CLI test mixin path-locally via `runpy.run_path`, supporting
+direct-file, module, discovery, and `verify_hub.py` execution without a
+repository-root `sys.path` insertion; the final remediation/documentation diff
+since `527a996` touches **15 intended paths** (three implementation modules,
+six test modules, and six documentation files). Review remediation closed
 correctness gates (enrollment/allocation conservation, D4 edited/unmodified
 state, required-organ/detection semantics, D5/D6 linkage and persistence,
-D2/D3 boundary/identity), made Wave 28 selector ownership explicit
-(`late_unit_risk_bucket_status_ids` and pointer ownership separation), tightened
-bounded parser/resource pre-materialization caps, and unified native CLI
-no-clobber/fsync/revalidation publication. Independent native
+D2/D3 boundary/identity), made the Wave 28 100-selector inventory explicit
+(`late_unit_risk_bucket_status_ids` is the derived arm-level late-risk bucket
+selector distinct from observation `late_unit_risk_status_ids`, with pointer
+ownership separation), tightened bounded parser/resource pre-materialization
+caps, and shared `_publish_native_output` no-clobber/fsync/revalidation
+publication for the three revalidated Wave 26–28 commands (regenerative,
+combination, genomic); the other nine native assessor commands retain their
+historical publication behavior. Independent native
 scientific/security and ledger semantic/resource/documentation audits are **GO
 after remediation**; retained research-only nonclaims remain
 `eligible_for_scoped_human_review` only, with no biological validation,

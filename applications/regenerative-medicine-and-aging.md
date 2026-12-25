@@ -346,9 +346,11 @@ under scope key `genomic_instability_oncogenic_empirical`. The native guide is
 the separate ledger contract is
 [`../docs/CROSS_MODEL_SAFETY_LEDGER.md`](../docs/CROSS_MODEL_SAFETY_LEDGER.md).
 `basehub compose-safety-evidence-ledger` consumes the exact-byte artifact
-through the Wave 28 adapter with 99 exact selectors (16 source-level), whole-
-occurrence conjunction including locus/region selectors, exact source-digest
-namespacing, once-per-source private native validation without a public assessor,
+through the Wave 28 adapter with 100 exact selectors (16 source-level), whole-
+occurrence conjunction including locus/region selectors and the derived arm-level
+`late_unit_risk_bucket_status_ids` selector distinct from observation
+`late_unit_risk_status_ids`, exact source-digest namespacing, once-per-source
+private native validation without a public assessor,
 missing/QC-only/context-only backfill visibility, source/aggregate preflight with
 symbolic sizing, and exact output projection.
 

@@ -2834,9 +2834,11 @@ The proposed checkpoint remains **not created or pushed** until the publication 
   Tarabichi 2021; Spencer Chapman 2023; Sills 2019; Mann 2012; Austin 2016; and
   Hernán 2016. Sources motivate gates only and do not establish a universal
   assay/follow-up design or validate the software or any biological claim.
-- **Ledger semantics.** The adapter uses 99 exact selectors (16 source-level)
-  with whole-occurrence conjunction including locus/region selectors, exact
-  source-digest namespacing, one private native validation per source with no
+- **Ledger semantics.** The adapter uses 100 exact selectors (16 source-level)
+  with whole-occurrence conjunction including locus/region selectors and the
+  derived arm-level `late_unit_risk_bucket_status_ids` selector distinct from
+  observation `late_unit_risk_status_ids`, exact source-digest namespacing, one
+  private native validation per source with no
   public assessor, no cross-unit/arm/stratum/tissue/assay/time/clone/lesion/
   pathology/terminal/source stitching, missing/QC-only/context-only backfill,
   state visibility, source and aggregate preflight with symbolic sizing, and
@@ -2845,12 +2847,13 @@ The proposed checkpoint remains **not created or pushed** until the publication 
 - **Review-remediation final verification — GO.** Evidence is in
   `/tmp/kilo/wave28-review-remediation/` (logs and JSON records); remediation
   commits are native `a61fb4d`, ledger `c39d12e`, unified CLI publication
-  `5857f2a`, and the standalone-discovery fix in `scripts/verify_hub.py`. Full
+  `5857f2a`, and path-local CLI test-helper loading; `scripts/verify_hub.py`
+  retains only its `src` path insertion. Full
   `PYTHONPATH=src python3 -B -m unittest discover -s tests -v` ran **1553 tests
   OK** (**1446.474s** rerun); `PYTHONPATH=src python3 -B scripts/verify_hub.py`
   ran **1553 tests OK**, `tests_ok: true` (**1430.196s**) with **13
   modalities**, **20 receipts**, **2 vectors**, and **web bundle OK**. Ruff is
-  clean (including the changed script), and **42 focused
+  clean, and **42 focused
   schema/CLI/web-parity/bundle tests** passed (CLI wiring alone **16/16**).
   Focused suites passed native **70/70**, Wave 28 ledger **25/25**, existing
   ledger **153/153**, Wave 27 ledger **21/21**, regenerative native **88/88**,
@@ -2858,21 +2861,26 @@ The proposed checkpoint remains **not created or pushed** until the publication 
   under `PYTHONHASHSEED=0` and `1` matched stdout=file with no-clobber
   preservation; all **29 artifact/request** and **12 composed** pins (**27/11
   pre-Wave28**) matched. Wheel and sdist were built offline from `5857f2a`
-  before the standalone-discovery fix and documentation commit; isolated wheel
+  before the CLI test-helper cleanup and documentation commit; isolated wheel
   smoke passed on Python **3.12.3** and **3.15.2**, and sdist install/smoke
   passed on **3.12.3**, all reproducing exact native/composed pins at version
-  `0.10.0`. `git diff --check` is clean; `scripts/verify_hub.py` now places the
-  repository root and `src` on `sys.path` before discovery, matching
-  repository-root unittest discovery, and the final Wave 28
-  remediation/documentation diff since `527a996` touches **14 intended paths**
-  (three implementation modules, five test modules, `scripts/verify_hub.py`,
-  and five documentation files). Review remediation closed correctness gates
+  `0.10.0`. `git diff --check` is clean; `scripts/verify_hub.py` retains only
+  its `src` path insertion, and the three native test modules load the shared
+  CLI test mixin path-locally via `runpy.run_path`, supporting direct-file,
+  module, discovery, and `verify_hub.py` execution without a repository-root
+  `sys.path` insertion, and the final Wave 28 remediation/documentation diff
+  since `527a996` touches **15 intended paths** (three implementation modules,
+  six test modules, and six documentation files). Review remediation closed correctness gates
   (enrollment/allocation conservation, D4 edited/unmodified state,
   required-organ/detection semantics, D5/D6 linkage and persistence, D2/D3
-  boundary/identity), made Wave 28 selector ownership explicit
-  (`late_unit_risk_bucket_status_ids` and pointer ownership separation),
-  tightened bounded parser/resource pre-materialization caps, and unified
-  native CLI no-clobber/fsync/revalidation publication. Independent native
+  boundary/identity), made the Wave 28 100-selector inventory explicit
+  (`late_unit_risk_bucket_status_ids` is the derived arm-level late-risk bucket
+  selector distinct from observation `late_unit_risk_status_ids`, with pointer
+  ownership separation), tightened bounded parser/resource pre-materialization
+  caps, and shared `_publish_native_output` no-clobber/fsync/revalidation
+  publication for the three revalidated Wave 26–28 commands (regenerative,
+  combination, genomic); the other nine native assessor commands retain their
+  historical publication behavior. Independent native
   scientific/security and ledger semantic/resource/documentation audits are
   **GO after remediation**; retained research-only nonclaims remain
   `eligible_for_scoped_human_review` only, with no biological validation,
