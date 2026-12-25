@@ -85,6 +85,22 @@ DOMAIN_ROLES = {
     D6: D6_ROLES,
 }
 ALL_ROLES = {domain: frozenset(roles) for domain, roles in DOMAIN_ROLES.items()}
+D4_COUNT_ROLES = frozenset({
+    "mutually_exclusive_target_partition",
+    "allele_state_partition_conservation",
+    "detection_state_visibility",
+})
+D6_COVERAGE_ROLES = frozenset({
+    "primary_and_followup_coverage",
+    "withdrawal_turnover_redose_transitions",
+})
+D6_PERSISTENCE_ROLES = frozenset({"persistence_not_cell_coverage_durability"})
+D6_RECIPIENT_CHAIN_ROLES = D6_COVERAGE_ROLES | D6_PERSISTENCE_ROLES
+D6_PHASE_APPLICABILITY_KEYS = (
+    "followup", "withdrawal", "turnover", "redose", "substrate_transition",
+)
+EX_VIVO_PRODUCT_DOMAINS = frozenset({D1, D2, D3, D4})
+EX_VIVO_RECIPIENT_DOMAINS = frozenset({D5, D6})
 
 ROLE_ENDPOINT_KIND = {
     D1: {
@@ -355,6 +371,9 @@ D3_METHODS = frozenset({
 D4_METHODS = frozenset({
     "cell_resolved_count", "single_cell_genotyping", "single_nucleus_genotyping", "cell_resolved_genotyping",
     "imaging_cell_count", "flow_cytometry_cell_count",
+})
+D4_GENOTYPE_RESOLVING_METHODS = frozenset({
+    "single_cell_genotyping", "single_nucleus_genotyping", "cell_resolved_genotyping",
 })
 D5_METHODS = frozenset({
     "cell_resolved_count", "single_cell_genotyping", "single_nucleus_genotyping", "cell_resolved_genotyping",
@@ -1268,6 +1287,39 @@ def _species_model_branch_key(document: Mapping[str, Any]) -> str:
     return f"{document['species_id']}|{document['model_id']}|{document['branch_id']}"
 
 
+def _normalized_identity_token(value: str) -> str:
+    return value.strip().casefold()
+
+
+def _forbidden_target_cell_identity_tokens(document: Mapping[str, Any]) -> set[str]:
+    exposure = document["index_exposure"]
+    raw_values: list[str] = [
+        document["target_population_id"],
+        exposure["exposure_id"],
+        exposure["exposure_version"],
+        exposure["product_mode"],
+        exposure["editing_modality"],
+        exposure["route"],
+        exposure["dose_description"],
+        exposure["description"],
+        *exposure["target_locus_ids"],
+    ]
+    for key, component in sorted(exposure["component_set"].items()):
+        raw_values.extend([
+            key,
+            component["component_id"],
+            component["component_type"],
+            component["identity"],
+            component["version"],
+            component["description"],
+        ])
+    return {
+        normalized
+        for value in raw_values
+        if (normalized := _normalized_identity_token(value))
+    }
+
+
 def _norm_index_exposure(value: Any) -> dict[str, Any]:
     item = _mapping(value, "index_exposure")
     fields = {
@@ -1464,9 +1516,25 @@ def _norm_longitudinal_design(value: Any) -> dict[str, Any] | None:
     item = _mapping(value, "longitudinal_design")
     fields = {
         "design_id", "primary_time", "followup_times", "withdrawal_time", "turnover_times", "redose_times",
-        "substrate_transition_times", "common_followup_rationale", "provenance", "description",
+        "substrate_transition_times", "common_followup_rationale", "phase_applicability", "provenance", "description",
     }
     _keys(item, required=fields, name="longitudinal_design")
+    raw_applicability = _mapping(
+        item["phase_applicability"], "longitudinal_design.phase_applicability"
+    )
+    if set(raw_applicability.keys()) != set(D6_PHASE_APPLICABILITY_KEYS):
+        raise ValueError(
+            "longitudinal_design.phase_applicability must declare exactly followup, withdrawal, turnover, redose, and substrate_transition"
+        )
+    phase_applicability = {}
+    for phase in sorted(D6_PHASE_APPLICABILITY_KEYS):
+        entry_name = f"longitudinal_design.phase_applicability.{phase}"
+        entry = _mapping(raw_applicability[phase], entry_name)
+        _keys(entry, required={"applicable", "rationale"}, name=entry_name)
+        phase_applicability[phase] = {
+            "applicable": _boolean(entry["applicable"], f"{entry_name}.applicable"),
+            "rationale": _text(entry["rationale"], f"{entry_name}.rationale", maximum=4000),
+        }
     return {
         "design_id": _text(item["design_id"], "longitudinal_design.design_id"),
         "primary_time": _decimal(item["primary_time"], "longitudinal_design.primary_time", nonnegative=True),
@@ -1482,6 +1550,7 @@ def _norm_longitudinal_design(value: Any) -> dict[str, Any] | None:
         "common_followup_rationale": _text(
             item["common_followup_rationale"], "longitudinal_design.common_followup_rationale", maximum=4000
         ),
+        "phase_applicability": phase_applicability,
         "provenance": _provenance(item["provenance"], "longitudinal_design.provenance"),
         "description": _text(item["description"], "longitudinal_design.description", maximum=4000),
     }
@@ -1665,7 +1734,11 @@ def _norm_requirements(value: Any) -> list[dict[str, Any]]:
             _keys(entry, required={"time", "phase"}, name=s_name)
             time = _decimal(entry["time"], f"{s_name}.time", nonnegative=True)
             if time in seen_times:
-                raise ValueError(f"{name}.schedule has duplicate exact time {time}")
+                raise ValueError(
+                    _truncate_utf8_bytes(
+                        f"{name}.schedule has duplicate exact time {_compact_diagnostic_decimal(time)}"
+                    )
+                )
             seen_times.add(time)
             if entry["phase"] not in PHASES:
                 raise ValueError(f"{s_name}.phase is unsupported")
@@ -2805,6 +2878,14 @@ def _assay_issues(assay: Mapping[str, Any], document: Mapping[str, Any]) -> list
             issues.append(
                 ("assay_sensitivity_lod_missing", f"{label} requires declared sensitivity and a numeric LOD.")
             )
+    if kind == "assay_qualification":
+        if not assay["sensitivity_declared"] or assay["lod"] is None or assay["loq"] is None:
+            issues.append(
+                (
+                    "d2_assay_qualification_sensitivity_loq_missing",
+                    f"{label} D2 assay qualification requires declared sensitivity plus numeric LOD and LOQ.",
+                )
+            )
     if "callability_batch" in qc_components:
         if not assay["callability_declared"] or assay["callable_fraction"] is None or assay["callable_fraction"] <= 0:
             issues.append(
@@ -2969,6 +3050,19 @@ def _requirement_base_issues(
         )
     domain = requirement["domain"]
     role = requirement["role"]
+    if document["model_class"] == "ex_vivo":
+        if domain in EX_VIVO_PRODUCT_DOMAINS:
+            if assay["system_context"] != "ex_vivo_product":
+                issues.append((
+                    "ex_vivo_product_chain_mismatch",
+                    f"{label} ex-vivo {domain.split('.')[0]} requires ex_vivo_product system_context, not {assay['system_context']}.",
+                ))
+        elif domain in EX_VIVO_RECIPIENT_DOMAINS:
+            if assay["system_context"] != "in_vivo" or not assay["post_administration_in_vivo"]:
+                issues.append((
+                    "ex_vivo_recipient_chain_mismatch",
+                    f"{label} ex-vivo {domain.split('.')[0]} requires in_vivo post-administration recipient evidence.",
+                ))
     if domain == D1:
         if assay["endpoint_kind"] != "scope_identity":
             issues.append(("d1_endpoint_identity_mismatch", f"{label} D1 role requires scope_identity."))
@@ -2977,13 +3071,24 @@ def _requirement_base_issues(
             issues.append(
                 ("d2_assay_qualification_resolution_mismatch", f"{label} D2 qualification role requires direct cell-resolved assay resolution.")
             )
+        if not assay["sensitivity_declared"] or assay["lod"] is None or assay["loq"] is None:
+            issues.append(
+                ("d2_assay_qualification_sensitivity_loq_missing", f"{label} D2 qualification role requires declared sensitivity and numeric LOD/LOQ.")
+            )
     elif domain == D3:
         if role == "bulk_proxy_exclusion_and_validated_equivalent":
             if assay["cellular_resolution"] in {"bulk", "bulk_reporter", "tissue_concentration", "nominal_dose"}:
                 issues.append(("bulk_proxy_assay_rejected", f"{label} D3 proxy-exclusion role cannot use a bulk proxy assay."))
-    elif domain == D4 and role == "no_best_of_n_repair":
-        if assay["endpoint_kind"] != "partition_policy":
-            issues.append(("d4_partition_policy_endpoint_mismatch", f"{label} D4 no-best-of-n role requires partition_policy."))
+    elif domain == D4:
+        if role == "no_best_of_n_repair":
+            if assay["endpoint_kind"] != "partition_policy":
+                issues.append(("d4_partition_policy_endpoint_mismatch", f"{label} D4 no-best-of-n role requires partition_policy."))
+        elif role in D4_COUNT_ROLES:
+            if assay["method_class"] not in D4_GENOTYPE_RESOLVING_METHODS:
+                issues.append((
+                    "d4_genotype_resolving_assay_required",
+                    f"{label} D4 allele partition/conservation role requires a genotype-resolving assay, not {assay['method_class']}.",
+                ))
     elif domain == D5 and role == "declared_minimum_and_quantiles":
         if not assay["quantitative"]:
             issues.append(("d5_quantiles_quantitative_required", f"{label} D5 declared quantiles role requires a quantitative assay."))
@@ -3005,26 +3110,82 @@ def _d6_expected_schedule_check(document: Mapping[str, Any], issues: _Issues) ->
     if not _provenance_is_measured(design):
         issues.add("nonmeasured_provenance", "longitudinal_design provenance is not measured.")
     exposure = document["index_exposure"]
-    if design["primary_time"] != exposure["primary_time"]:
+    primary_time = design["primary_time"]
+    latest_administration = max(exposure["administration_times"])
+    if primary_time != exposure["primary_time"]:
         issues.add(
             "longitudinal_primary_time_mismatch",
             "longitudinal_design.primary_time must equal index_exposure.primary_time.",
         )
-    if not design["followup_times"]:
-        issues.add("longitudinal_followup_missing", "D6 requires at least one declared followup time; no universal duration is imposed.")
-    if design["withdrawal_time"] is None:
-        issues.add("longitudinal_withdrawal_missing", "D6 requires a declared withdrawal/off-treatment time.")
-    else:
-        if design["withdrawal_time"] < exposure["administration_times"][0]:
+    applicability = design["phase_applicability"]
+    followup_declaration = applicability["followup"]
+    if followup_declaration["applicable"]:
+        if not design["followup_times"]:
             issues.add(
-                "longitudinal_withdrawal_before_administration",
-                "longitudinal_design.withdrawal_time cannot precede the first administration.",
+                "longitudinal_followup_missing",
+                "D6 followup is declared applicable but no followup_time is declared; no universal duration is imposed.",
             )
-    if any(entry <= design["primary_time"] for entry in design["followup_times"]):
+    elif design["followup_times"]:
+        issues.add(
+            "longitudinal_followup_not_applicable_with_times",
+            "D6 followup is declared not_applicable but followup_times are declared.",
+        )
+    if any(entry <= primary_time for entry in design["followup_times"]):
         issues.add(
             "longitudinal_followup_order_invalid",
             "longitudinal_design.followup_times must be strictly after primary_time.",
         )
+    withdrawal_declaration = applicability["withdrawal"]
+    withdrawal_time = design["withdrawal_time"]
+    if withdrawal_declaration["applicable"]:
+        if withdrawal_time is None:
+            issues.add("longitudinal_withdrawal_missing", "D6 withdrawal is declared applicable but no withdrawal_time is declared.")
+        else:
+            if withdrawal_time <= primary_time:
+                issues.add(
+                    "longitudinal_withdrawal_before_primary",
+                    "longitudinal_design.withdrawal_time must be strictly after primary_time.",
+                )
+            if withdrawal_time <= latest_administration:
+                issues.add(
+                    "longitudinal_withdrawal_before_administration",
+                    "longitudinal_design.withdrawal_time must be strictly after every declared administration time.",
+                )
+    else:
+        if withdrawal_time is not None:
+            issues.add(
+                "longitudinal_withdrawal_not_applicable_with_time",
+                "D6 withdrawal is declared not_applicable but withdrawal_time is declared.",
+            )
+    transition_fields = (
+        ("turnover", "turnover_times"),
+        ("redose", "redose_times"),
+        ("substrate_transition", "substrate_transition_times"),
+    )
+    for phase, field_name in transition_fields:
+        declaration = applicability[phase]
+        times = design[field_name]
+        if declaration["applicable"]:
+            if not times:
+                issues.add(
+                    f"longitudinal_{phase}_times_missing",
+                    f"D6 {phase} transition is declared applicable but no times are declared.",
+                )
+            if any(entry <= primary_time for entry in times):
+                issues.add(
+                    f"longitudinal_{phase}_order_invalid",
+                    f"longitudinal_design.{field_name} must be strictly after primary_time.",
+                )
+        elif times:
+            issues.add(
+                f"longitudinal_{phase}_not_applicable_with_times",
+                f"D6 {phase} transition is declared not_applicable but {field_name} are declared.",
+            )
+        if not declaration["rationale"].strip():
+            issues.add(
+                f"longitudinal_{phase}_rationale_missing",
+                f"D6 {phase} transition requires an explicit applicability rationale.",
+            )
     clock, _ = _longitudinal_clock_entries(document)
     assert clock is not None
     times = [entry["time"] for entry in clock]
@@ -3033,16 +3194,11 @@ def _d6_expected_schedule_check(document: Mapping[str, Any], issues: _Issues) ->
             "longitudinal_time_collision",
             "longitudinal_design primary/followup/withdrawal/turnover/redose/substrate-transition times must be unique.",
         )
-    if design["redose_times"] and any(entry < exposure["administration_times"][0] for entry in design["redose_times"]):
-        issues.add(
-            "longitudinal_redose_before_administration",
-            "longitudinal_design.redose_times cannot precede the first administration.",
-        )
     expected_transition = _d6_expected_schedule(document, "withdrawal_turnover_redose_transitions")
     if expected_transition is not None and not expected_transition:
         issues.add(
             "longitudinal_transition_clock_missing",
-            "D6 requires at least one withdrawal/turnover/redose/substrate-transition clock entry.",
+            "D6 requires at least one declared applicable withdrawal/turnover/redose/substrate-transition clock entry.",
         )
 
 
@@ -3084,6 +3240,68 @@ def _artifact_issues(record: Mapping[str, Any], label: str) -> list[tuple[str, s
 
 def _is_bound_detection(observation: Mapping[str, Any]) -> bool:
     return observation["detection_status"] in {"below_lod", "below_loq"}
+
+
+def _observation_has_exact_zero_count(observation: Mapping[str, Any]) -> bool:
+    if observation["status"] != "measured":
+        return False
+    domain = observation["domain"]
+    role = observation["role"]
+    if domain == D2 and role in {"target_cell_reach_primary_time", "treated_comparator_reach_denominator"}:
+        return observation["reached_count"] == 0
+    if domain == D3:
+        return observation["intended_edited_count"] == 0
+    if domain == D4 and role in D4_COUNT_ROLES:
+        return observation["partition_edited_count"] == 0
+    if domain == D5 and role == "per_region_compartment_niche_construct_coverage":
+        return observation["region_coverage_count"] == 0
+    if domain == D6 and role in D6_COVERAGE_ROLES:
+        return observation["coverage_cell_count"] == 0
+    return False
+
+
+def _intended_genotype_basis_issues(
+    observation: Mapping[str, Any], assay: Mapping[str, Any], label: str,
+) -> list[tuple[str, str]]:
+    issues: list[tuple[str, str]] = []
+    basis = observation["intended_genotype_basis"]
+    if basis in BULK_PROXY_GENOTYPE_BASES:
+        issues.append((
+            "bulk_proxy_intended_edit_rejected",
+            f"{label} bulk NGS/VAF read fractions are proxies and cannot satisfy direct cell-resolved intended genotype.",
+        ))
+    elif basis not in DIRECT_INTENDED_GENOTYPE_BASES:
+        issues.append((
+            "direct_genotype_basis_required",
+            f"{label} requires a direct cell/single-nucleus/clonal genotype basis, not {basis}.",
+        ))
+    else:
+        validated = assay["validated_equivalent_declared"]
+        if basis == "cell_resolved_validated_equivalent" and not validated:
+            issues.append((
+                "validated_equivalent_basis_without_assay_validation",
+                f"{label} validated-equivalent genotype basis requires a validated-equivalent assay declaration.",
+            ))
+        if basis != "cell_resolved_validated_equivalent" and validated:
+            issues.append((
+                "validated_equivalent_basis_missing",
+                f"{label} validated-equivalent assay requires cell_resolved_validated_equivalent genotype basis.",
+            ))
+        if basis == "single_nucleus_genotype" and assay["cellular_resolution"] not in {
+            "single_nucleus", "cell_resolved_validated_equivalent",
+        }:
+            issues.append((
+                "genotype_basis_resolution_mismatch",
+                f"{label} single-nucleus genotype basis conflicts with assay resolution {assay['cellular_resolution']}.",
+            ))
+        if basis in {"direct_per_cell_genotype", "cell_resolved_genotype"} and assay["cellular_resolution"] not in {
+            "single_cell", "cell_resolved",
+        }:
+            issues.append((
+                "genotype_basis_resolution_mismatch",
+                f"{label} per-cell genotype basis conflicts with assay resolution {assay['cellular_resolution']}.",
+            ))
+    return issues
 
 
 def _reach_count_issues(observation: Mapping[str, Any], label: str, code_prefix: str) -> list[tuple[str, str]]:
@@ -3202,6 +3420,12 @@ def _d2_observation_issues(
             issues.append(("d2_assay_qualification_text_missing", f"{label} D2 qualification record requires measured native_text."))
         if observation["target_count"] is not None or observation["reached_count"] is not None:
             issues.append(("d2_assay_qualification_count_leak", f"{label} categorical qualification record cannot carry reach counts."))
+        if assay["loq"] is None or assay["lod"] is None or not assay["sensitivity_declared"]:
+            issues.append(("d2_assay_qualification_sensitivity_loq_missing", f"{label} D2 qualification assay requires declared sensitivity and numeric LOD/LOQ."))
+        if observation["lod"] is None or observation["loq"] is None:
+            issues.append(("d2_assay_qualification_observation_bound_missing", f"{label} D2 qualification observation requires nonnull bound binding to assay LOD/LOQ."))
+        elif observation["lod"] != assay["lod"] or observation["loq"] != assay["loq"]:
+            issues.append(("d2_assay_qualification_sensitivity_binding_mismatch", f"{label} D2 qualification observation LOD/LOQ does not consistently bind to its assay."))
     return issues
 
 
@@ -3250,25 +3474,11 @@ def _d3_observation_issues(
                 issues.append(("d3_allele_state_partition_conservation", f"{label} monoallelic + biallelic intended counts must exactly equal intended_edited_count."))
         if detection == "observed_zero" and edited is not None and edited != 0:
             issues.append(("d3_observed_zero_mismatch", f"{label} observed_zero requires intended_edited_count == 0."))
-        if edited == 0 and detection not in {"observed_zero", "assessed", "positive"}:
-            issues.append(("d3_zero_state_mismatch", f"{label} zero intended edit requires explicit observed_zero/assessed detection."))
+        if edited == 0 and detection != "observed_zero":
+            issues.append(("d3_zero_state_mismatch", f"{label} exact zero intended edit requires explicit observed_zero detection."))
         if edited is not None and edited > 0 and detection not in {"assessed", "positive"}:
             issues.append(("d3_positive_state_mismatch", f"{label} positive intended edit requires assessed/positive detection."))
-    basis = observation["intended_genotype_basis"]
-    if basis in BULK_PROXY_GENOTYPE_BASES:
-        issues.append(("bulk_proxy_intended_edit_rejected", f"{label} bulk NGS/VAF read fractions are proxies and cannot satisfy direct cell-resolved D3."))
-    elif basis not in DIRECT_INTENDED_GENOTYPE_BASES:
-        issues.append(("direct_genotype_basis_required", f"{label} D3 requires a direct cell/single-nucleus/clonal genotype basis."))
-    else:
-        validated = assay["validated_equivalent_declared"]
-        if basis == "cell_resolved_validated_equivalent" and not validated:
-            issues.append(("validated_equivalent_basis_without_assay_validation", f"{label} validated-equivalent genotype basis requires a validated-equivalent assay declaration."))
-        if basis != "cell_resolved_validated_equivalent" and validated:
-            issues.append(("validated_equivalent_basis_missing", f"{label} validated-equivalent assay requires cell_resolved_validated_equivalent genotype basis."))
-        if basis == "single_nucleus_genotype" and assay["cellular_resolution"] not in {"single_nucleus", "cell_resolved_validated_equivalent"}:
-            issues.append(("genotype_basis_resolution_mismatch", f"{label} single-nucleus genotype basis conflicts with assay resolution {assay['cellular_resolution']}."))
-        if basis in {"direct_per_cell_genotype", "cell_resolved_genotype"} and assay["cellular_resolution"] not in {"single_cell", "cell_resolved"}:
-            issues.append(("genotype_basis_resolution_mismatch", f"{label} per-cell genotype basis conflicts with assay resolution {assay['cellular_resolution']}."))
+    issues.extend(_intended_genotype_basis_issues(observation, assay, label))
     if requirement["role"] == "bulk_proxy_exclusion_and_validated_equivalent":
         if observation["native_text"] is None:
             issues.append(("d3_proxy_exclusion_scope_missing", f"{label} D3 proxy-exclusion role requires explicit native_text scope."))
@@ -3286,9 +3496,7 @@ def _validate_partition_counts(observation: Mapping[str, Any], label: str) -> li
     ambiguous = observation["partition_ambiguous_count"]
     mono = observation["partition_monoallelic_intended_count"]
     biallelic = observation["partition_biallelic_intended_count"]
-    for field_name, value in (
-        ("partition_target_count", target),
-        ("partition_reached_count", reached),
+    category_counts = (
         ("partition_edited_count", edited),
         ("partition_unedited_count", unedited),
         ("partition_bystander_count", bystander),
@@ -3296,6 +3504,31 @@ def _validate_partition_counts(observation: Mapping[str, Any], label: str) -> li
         ("partition_ambiguous_count", ambiguous),
         ("partition_monoallelic_intended_count", mono),
         ("partition_biallelic_intended_count", biallelic),
+    )
+    if _is_bound_detection(observation):
+        if target is None or target <= 0:
+            issues.append(("d4_target_denominator_missing", f"{label} D4 requires a positive partition_target_count."))
+        if reached is None:
+            issues.append(("d4_partition_counts_missing", f"{label} D4 below-LOD/LOQ partition requires visible partition_reached_count denominator."))
+        elif target is not None and reached > target:
+            issues.append(("d4_reach_exceeds_target", f"{label} partition_reached_count exceeds partition_target_count."))
+        for field_name, value in category_counts:
+            if value is not None:
+                issues.append((
+                    "d4_bound_count_not_null",
+                    f"{label} D4 below-LOD/LOQ partition must leave concrete {field_name} null, never inferred.",
+                ))
+        if observation["detection_status"] == "below_lod" and observation["lod"] is None:
+            issues.append(("d4_lod_missing", f"{label} below_lod requires explicit LOD."))
+        if observation["detection_status"] == "below_loq" and observation["loq"] is None:
+            issues.append(("d4_loq_missing", f"{label} below_loq requires explicit LOQ."))
+        if observation["partition_allele_state_declared"] is not True:
+            issues.append(("d4_partition_allele_state_not_declared", f"{label} D4 requires partition_allele_state_declared=true with both homologs and all declared loci resolved."))
+        return issues
+    for field_name, value in (
+        ("partition_target_count", target),
+        ("partition_reached_count", reached),
+        *category_counts,
     ):
         if value is None:
             issues.append(("d4_partition_counts_missing", f"{label} D4 partition requires visible {field_name}; missing bystander/indel/joint scope is unknown, not intended-only."))
@@ -3325,11 +3558,15 @@ def _validate_partition_counts(observation: Mapping[str, Any], label: str) -> li
     detection = observation["detection_status"]
     if detection == "observed_zero" and edited != 0:
         issues.append(("d4_observed_zero_mismatch", f"{label} observed_zero requires partition_edited_count == 0."))
+    if edited == 0 and detection != "observed_zero":
+        issues.append(("d4_zero_state_mismatch", f"{label} exact zero partition edited count requires explicit observed_zero detection."))
+    if edited > 0 and detection not in {"assessed", "positive"}:
+        issues.append(("d4_positive_state_mismatch", f"{label} positive partition edited count requires assessed/positive detection."))
     return issues
 
 
 def _d4_observation_issues(
-    observation: Mapping[str, Any], requirement: Mapping[str, Any],
+    observation: Mapping[str, Any], requirement: Mapping[str, Any], assay: Mapping[str, Any],
 ) -> list[tuple[str, str]]:
     issues: list[tuple[str, str]] = []
     label = f"Observation {observation['observation_id']}"
@@ -3338,9 +3575,12 @@ def _d4_observation_issues(
         issues.append(("best_of_n_or_unresolved_repair_policy", f"{label} D4 requires repair_policy=all_cells_reported; best-of-n repair is not allowed."))
     if observation["ploidy_context"] != "diploid":
         issues.append(("d4_diploid_context_required", f"{label} D4 diploid partition requires ploidy_context=diploid."))
-    if role != "no_best_of_n_repair":
+    if role in D4_COUNT_ROLES:
         issues.extend(_validate_partition_counts(observation, label))
+        issues.extend(_intended_genotype_basis_issues(observation, assay, label))
     else:
+        if role != "no_best_of_n_repair":
+            issues.extend(_validate_partition_counts(observation, label))
         if observation["detection_status"] != "assessed":
             issues.append(("d4_repair_policy_detection_invalid", f"{label} D4 no-best-of-n repair policy record requires detection_status=assessed."))
         if observation["native_text"] is None:
@@ -3367,22 +3607,32 @@ def _d5_observation_issues(
             issues.append(("d5_region_scope_mismatch", f"{label} D5 regional coverage requires a declared region/compartment/niche/construct coordinate ID."))
         if target is None or target <= 0:
             issues.append(("d5_region_target_missing", f"{label} D5 regional coverage requires a positive region_target_count denominator."))
-        if count is None:
-            issues.append(("d5_region_coverage_count_missing", f"{label} D5 regional coverage requires measured region_coverage_count (below-LOD is not zero)."))
-        elif target is not None and count > target:
-            issues.append(("d5_region_coverage_exceeds_target", f"{label} region_coverage_count exceeds region_target_count."))
-        if fraction is None:
-            issues.append(("d5_region_coverage_fraction_missing", f"{label} D5 regional coverage requires region_coverage_fraction."))
-        elif target is not None and count is not None and target > 0:
-            if Fraction(count, target) != Fraction(fraction):
-                issues.append(("d5_region_coverage_fraction_mismatch", f"{label} region_coverage_fraction must exactly equal region_coverage_count / region_target_count."))
-        if fraction is not None and fraction < scope["minimum_region_fraction"]:
-            issues.append(("d5_region_below_declared_minimum", f"{label} declared region {_compact_diagnostic_token(region_id or '')} coverage is below the declared spatial minimum."))
         detection = observation["detection_status"]
-        if count == 0 and detection != "observed_zero":
-            issues.append(("d5_zero_state_mismatch", f"{label} zero regional coverage requires detection_status=observed_zero."))
-        if count is not None and count > 0 and detection not in {"assessed", "positive"}:
-            issues.append(("d5_positive_state_mismatch", f"{label} positive regional coverage requires assessed/positive detection."))
+        if _is_bound_detection(observation):
+            if count is not None:
+                issues.append(("d5_bound_count_not_null", f"{label} D5 below-LOD/LOQ region coverage must leave region_coverage_count null, never zero or inferred."))
+            if fraction is not None:
+                issues.append(("d5_bound_fraction_not_null", f"{label} D5 below-LOD/LOQ region coverage must leave region_coverage_fraction null."))
+            if detection == "below_lod" and observation["lod"] is None:
+                issues.append(("d5_lod_missing", f"{label} below_lod requires explicit LOD."))
+            if detection == "below_loq" and observation["loq"] is None:
+                issues.append(("d5_loq_missing", f"{label} below_loq requires explicit LOQ."))
+        else:
+            if count is None:
+                issues.append(("d5_region_coverage_count_missing", f"{label} D5 regional coverage requires measured region_coverage_count (below-LOD is not zero)."))
+            elif target is not None and count > target:
+                issues.append(("d5_region_coverage_exceeds_target", f"{label} region_coverage_count exceeds region_target_count."))
+            if fraction is None:
+                issues.append(("d5_region_coverage_fraction_missing", f"{label} D5 regional coverage requires region_coverage_fraction."))
+            elif target is not None and count is not None and target > 0:
+                if Fraction(count, target) != Fraction(fraction):
+                    issues.append(("d5_region_coverage_fraction_mismatch", f"{label} region_coverage_fraction must exactly equal region_coverage_count / region_target_count."))
+            if fraction is not None and fraction < scope["minimum_region_fraction"]:
+                issues.append(("d5_region_below_declared_minimum", f"{label} declared region {_compact_diagnostic_token(region_id or '')} coverage is below the declared spatial minimum."))
+            if count == 0 and detection != "observed_zero":
+                issues.append(("d5_zero_state_mismatch", f"{label} zero regional coverage requires detection_status=observed_zero."))
+            if count is not None and count > 0 and detection not in {"assessed", "positive"}:
+                issues.append(("d5_positive_state_mismatch", f"{label} positive regional coverage requires assessed/positive detection."))
     elif role == "declared_minimum_and_quantiles":
         observed_min = observation["observed_minimum_fraction"]
         quantiles = observation["quantile_values"]
@@ -3447,6 +3697,7 @@ def _longitudinal_coverage_issues(observation: Mapping[str, Any], label: str, pr
 def _d6_observation_issues(
     observation: Mapping[str, Any], requirement: Mapping[str, Any], document: Mapping[str, Any],
     unit: Mapping[str, Any],
+    coverage_by_location: Mapping[tuple[str, str, str, Decimal], Sequence[Mapping[str, Any]]] | None = None,
 ) -> list[tuple[str, str]]:
     issues: list[tuple[str, str]] = []
     label = f"Observation {observation['observation_id']}"
@@ -3477,7 +3728,28 @@ def _d6_observation_issues(
             and observation["vector_persistence_state"] == "not_applicable"
         ):
             issues.append(("d6_editor_vector_persistence_missing", f"{label} D6 requires at least one applicable editor/vector persistence state."))
-        if observation["coverage_durability_state"] not in {"durable", "lost", "partial"}:
+        durability_state = observation["coverage_durability_state"]
+        location_key = (
+            observation["arm_id"], observation["stratum_id"], observation["unit_id"],
+            observation["scheduled_time"],
+        )
+        coverage_records = [] if coverage_by_location is None else list(coverage_by_location.get(location_key, ()))
+        coverage_bound_or_null = (
+            not coverage_records
+            or any(
+                record["status"] != "measured"
+                or record["detection_status"] in {"below_lod", "below_loq"}
+                or record["coverage_cell_count"] is None
+                for record in coverage_records
+            )
+        )
+        if coverage_bound_or_null:
+            if durability_state != "unknown":
+                issues.append((
+                    "d6_coverage_durability_state_unresolved_required",
+                    f"{label} D6 below-LOD/null cell coverage requires unresolved coverage_durability_state=unknown, not {durability_state}.",
+                ))
+        elif durability_state not in {"durable", "lost", "partial"}:
             issues.append(("d6_coverage_durability_unresolved", f"{label} D6 requires resolved direct cell coverage durability (durable/lost/partial)."))
         if observation["persistence_evidence_basis"] != "direct_cell_coverage":
             issues.append(("persistence_basis_not_direct_cell_coverage", f"{label} editor/vector/allele persistence cannot substitute for direct cell coverage durability."))
@@ -3489,6 +3761,7 @@ def _d6_observation_issues(
 def _measurement_issues(
     observation: Mapping[str, Any], assay: Mapping[str, Any], requirement: Mapping[str, Any],
     arm: Mapping[str, Any], unit: Mapping[str, Any], document: Mapping[str, Any],
+    d6_coverage_by_location: Mapping[tuple[str, str, str, Decimal], Sequence[Mapping[str, Any]]] | None = None,
 ) -> list[tuple[str, str]]:
     issues: list[tuple[str, str]] = []
     label = f"Observation {observation['observation_id']}"
@@ -3575,17 +3848,18 @@ def _measurement_issues(
         elif domain == D3:
             issues.extend(_d3_observation_issues(observation, requirement, assay))
         elif domain == D4:
-            issues.extend(_d4_observation_issues(observation, requirement))
+            issues.extend(_d4_observation_issues(observation, requirement, assay))
         elif domain == D5:
             issues.extend(_d5_observation_issues(observation, requirement, document))
         elif domain == D6:
-            issues.extend(_d6_observation_issues(observation, requirement, document, unit))
+            issues.extend(_d6_observation_issues(observation, requirement, document, unit, d6_coverage_by_location))
     return issues
 
 
 def _observation_issues(
     observation: Mapping[str, Any], requirement: Mapping[str, Any], assay: Mapping[str, Any],
     arm: Mapping[str, Any], unit: Mapping[str, Any], document: Mapping[str, Any],
+    d6_coverage_by_location: Mapping[tuple[str, str, str, Decimal], Sequence[Mapping[str, Any]]] | None = None,
 ) -> list[tuple[str, str]]:
     issues: list[tuple[str, str]] = []
     label = f"Observation {observation['observation_id']}"
@@ -3629,17 +3903,11 @@ def _observation_issues(
         issues.append(("component_signature_mismatch", f"{label} component signatures do not match its arm-scoped exposure components."))
     if observation["nested_sampling_declared"] is None:
         issues.append(("nested_sampling_not_declared", f"{label} requires explicit nested_sampling_declared boolean."))
-    forbidden_identity = {
-        document["index_exposure"]["route"],
-        document["index_exposure"]["dose_description"],
-        document["index_exposure"]["product_mode"],
-        document["index_exposure"]["editing_modality"],
-        document["target_population_id"],
-    }
-    for component in document["index_exposure"]["component_set"].values():
-        forbidden_identity.add(component["identity"])
-        forbidden_identity.add(component["component_id"])
-    if observation["target_cell_identity"] in forbidden_identity:
+    forbidden_identity = _forbidden_target_cell_identity_tokens(document)
+    if (
+        observation["target_cell_identity"] is not None
+        and _normalized_identity_token(observation["target_cell_identity"]) in forbidden_identity
+    ):
         issues.append(("target_identity_not_orthogonal", f"{label} target-cell identity must be orthogonal to treatment/edit/reporter identity."))
     if (
         unit["followup_exit_time"] is not None
@@ -3651,7 +3919,9 @@ def _observation_issues(
         )
     ):
         issues.append(("observation_after_followup_exit", f"{label} measured observation occurs after the unit follow-up exit time."))
-    issues.extend(_measurement_issues(observation, assay, requirement, arm, unit, document))
+    issues.extend(_measurement_issues(
+        observation, assay, requirement, arm, unit, document, d6_coverage_by_location
+    ))
     return issues
 
 
@@ -3823,6 +4093,8 @@ def _add_cross_arm_alias_issues(registries: Mapping[str, Any], budget: _WorkBudg
 def _add_d1_specific_issues(
     document: Mapping[str, Any], registries: Mapping[str, Any], independence_by_arm: Mapping[str, Mapping[str, Any]],
     budget: _WorkBudget, issues: _Issues,
+    observation_issue_map: Mapping[str, Sequence[tuple[str, str]]] | None = None,
+    req_base_issues: Mapping[str, Sequence[tuple[str, str]]] | None = None,
 ) -> None:
     arms = registries["arms"]
     strata = registries["strata"]
@@ -3886,22 +4158,42 @@ def _add_d1_specific_issues(
         )
     if document["model_class"] == "ex_vivo":
         assays_by_id = _index_records(registries["assays"], "assay_id")
-        measured_contexts = {
-            assays_by_id[observation["assay_id"]]["system_context"]
-            for observation in registries["observations"]
+        observation_issue_map = observation_issue_map or {}
+        req_base_issues = req_base_issues or {}
+        eligible = [
+            observation for observation in registries["observations"]
             if observation["status"] == "measured"
             and observation["assay_id"] in assays_by_id
-            and assays_by_id[observation["assay_id"]]["system_context"] in {"ex_vivo_product", "in_vivo"}
-        }
-        if "ex_vivo_product" not in measured_contexts:
+            and not observation_issue_map.get(observation["observation_id"])
+            and not req_base_issues.get(observation["requirement_id"])
+        ]
+        product_chain_eligible = any(
+            observation["domain"] in EX_VIVO_PRODUCT_DOMAINS
+            and assays_by_id[observation["assay_id"]]["system_context"] == "ex_vivo_product"
+            for observation in eligible
+        )
+        recipient_d5_eligible = any(
+            observation["domain"] == D5
+            and assays_by_id[observation["assay_id"]]["system_context"] == "in_vivo"
+            and assays_by_id[observation["assay_id"]]["post_administration_in_vivo"]
+            for observation in eligible
+        )
+        recipient_d6_eligible = any(
+            observation["domain"] == D6
+            and observation["role"] in D6_RECIPIENT_CHAIN_ROLES
+            and assays_by_id[observation["assay_id"]]["system_context"] == "in_vivo"
+            and assays_by_id[observation["assay_id"]]["post_administration_in_vivo"]
+            for observation in eligible
+        )
+        if not product_chain_eligible:
             issues.add(
                 "ex_vivo_product_chain_missing",
-                "Ex-vivo native scope requires measured ex_vivo_product evidence; recipient/engraftment measurements cannot substitute for the modified product chain.",
+                "Ex-vivo native scope requires fully eligible measured ex_vivo_product evidence; recipient/engraftment measurements cannot substitute for the modified product chain.",
             )
-        if "in_vivo" not in measured_contexts:
+        if not (recipient_d5_eligible and recipient_d6_eligible):
             issues.add(
                 "ex_vivo_recipient_chain_missing",
-                "Ex-vivo native scope requires measured in_vivo recipient/engraftment evidence; modified-product measurements cannot substitute for the recipient chain.",
+                "Ex-vivo native scope requires fully eligible measured in_vivo recipient/engraftment evidence for D5 and D6 coverage/persistence; modified-product measurements cannot substitute for the recipient chain.",
             )
 
 
@@ -4070,6 +4362,53 @@ def _cross_d2_d3_d4_issues(
             )
             result[D3].append(("intended_only_exceeds_intended_edited", message))
             result[D4].append(("intended_only_exceeds_intended_edited", message))
+        for d3_field, d4_field, label in (
+            ("monoallelic_intended_count", "partition_monoallelic_intended_count", "monoallelic"),
+            ("biallelic_intended_count", "partition_biallelic_intended_count", "biallelic"),
+        ):
+            left, right = d3_obs[d3_field], d4_obs[d4_field]
+            if left is not None and right is not None and right > left:
+                message = (
+                    f"D4 clean {label} intended subset exceeds D3 {label} intended count for arm "
+                    f"{_compact_diagnostic_token(key[0])} unit {_compact_diagnostic_token(key[2])} "
+                    f"at time {_compact_diagnostic_decimal(key[3])}; clean subset cannot exceed the corresponding D3 allele state."
+                )
+                result[D3].append(("d4_allele_state_exceeds_d3_allele_state", message))
+                result[D4].append(("d4_allele_state_exceeds_d3_allele_state", message))
+        if (
+            d3_obs["allele_state_declared"] is not True
+            or d4_obs["partition_allele_state_declared"] is not True
+            or d3_obs["allele_state_declared"] != d4_obs["partition_allele_state_declared"]
+        ):
+            message = (
+                f"D3 and D4 require compatible true allele-state declarations for arm "
+                f"{_compact_diagnostic_token(key[0])} unit {_compact_diagnostic_token(key[2])} "
+                f"at time {_compact_diagnostic_decimal(key[3])}."
+            )
+            result[D3].append(("d3_d4_allele_state_declaration_incompatible", message))
+            result[D4].append(("d3_d4_allele_state_declaration_incompatible", message))
+        d3_bound_or_null = (
+            d3_obs["detection_status"] in {"below_lod", "below_loq"}
+            or d3_obs["intended_edited_count"] is None
+            or d3_obs["monoallelic_intended_count"] is None
+            or d3_obs["biallelic_intended_count"] is None
+        )
+        d4_positive_intended = any(
+            value is not None and value > 0
+            for value in (
+                d4_obs["partition_edited_count"],
+                d4_obs["partition_monoallelic_intended_count"],
+                d4_obs["partition_biallelic_intended_count"],
+            )
+        )
+        if d3_bound_or_null and d4_positive_intended:
+            message = (
+                f"D3 below-LOD/null intended counts cannot coexist with D4 positive intended-only counts for arm "
+                f"{_compact_diagnostic_token(key[0])} unit {_compact_diagnostic_token(key[2])} "
+                f"at time {_compact_diagnostic_decimal(key[3])}."
+            )
+            result[D3].append(("d3_d4_bound_null_vs_positive_intended", message))
+            result[D4].append(("d3_d4_bound_null_vs_positive_intended", message))
     return result
 
 
@@ -4203,12 +4542,11 @@ def _add_d5_specific_issues(
 
 def _add_d6_specific_issues(
     document: Mapping[str, Any], registries: Mapping[str, Any], issues: _Issues,
+    observation_issue_map: Mapping[str, Sequence[tuple[str, str]]] | None = None,
+    req_base_issues: Mapping[str, Sequence[tuple[str, str]]] | None = None,
 ) -> None:
     _d6_expected_schedule_check(document, issues)
     units = _index_records(registries["units"], "unit_id")
-    coverage_roles = {
-        "primary_and_followup_coverage", "withdrawal_turnover_redose_transitions",
-    }
     coverage_by_key: dict[tuple[str, str, str, Decimal], list[Mapping[str, Any]]] = {}
     persistence_by_key: dict[tuple[str, str, str, Decimal], list[Mapping[str, Any]]] = {}
     targets_by_unit: dict[str, set[Decimal | None]] = {}
@@ -4219,12 +4557,12 @@ def _add_d6_specific_issues(
             observation["arm_id"], observation["stratum_id"], observation["unit_id"],
             observation["scheduled_time"],
         )
-        if observation["role"] in coverage_roles:
+        if observation["role"] in D6_COVERAGE_ROLES:
             coverage_by_key.setdefault(key, []).append(observation)
             target = observation["coverage_target_count"]
             if target is not None:
                 targets_by_unit.setdefault(observation["unit_id"], set()).add(target)
-        elif observation["role"] == "persistence_not_cell_coverage_durability":
+        elif observation["role"] in D6_PERSISTENCE_ROLES:
             persistence_by_key.setdefault(key, []).append(observation)
     for unit_id, targets in sorted(targets_by_unit.items()):
         if len(targets) > 1:
@@ -4232,6 +4570,45 @@ def _add_d6_specific_issues(
                 "d6_target_denominator_changed",
                 f"D6 unit {_compact_diagnostic_token(unit_id)} changes its coverage_target_count baseline across timepoints; no time pooling or survivor normalization is allowed.",
             )
+    primary_time = document["index_exposure"]["primary_time"]
+    baseline_targets: dict[tuple[str, str, str, str], dict[str, int]] = {}
+    for observation in registries["observations"]:
+        if observation["scheduled_time"] != primary_time:
+            continue
+        if observation["domain"] == D2 and observation["role"] == "target_cell_reach_primary_time":
+            field_name, label = "target_count", "D2"
+        elif observation["domain"] == D3 and observation["role"] == "cell_resolved_intended_edit":
+            field_name, label = "target_count", "D3"
+        elif observation["domain"] == D4 and observation["role"] == "mutually_exclusive_target_partition":
+            field_name, label = "partition_target_count", "D4"
+        else:
+            continue
+        value = observation[field_name]
+        if value is None:
+            continue
+        scope_key = (
+            observation["arm_id"], observation["stratum_id"], observation["cohort_id"],
+            observation["unit_id"],
+        )
+        baseline_targets.setdefault(scope_key, {})[label] = value
+    for key, observations in sorted(coverage_by_key.items()):
+        for observation in observations:
+            target = observation["coverage_target_count"]
+            if target is None:
+                continue
+            scope_key = (
+                observation["arm_id"], observation["stratum_id"], observation["cohort_id"],
+                observation["unit_id"],
+            )
+            for label, baseline in sorted(baseline_targets.get(scope_key, {}).items()):
+                if baseline != target:
+                    issues.add(
+                        "d6_baseline_target_denominator_mismatch",
+                        f"D6 coverage_target_count {_compact_diagnostic_token(str(target))} for unit "
+                        f"{_compact_diagnostic_token(key[2])} at time {_compact_diagnostic_decimal(key[3])} "
+                        f"does not match the same-unit {label} baseline target denominator "
+                        f"{_compact_diagnostic_token(str(baseline))}.",
+                    )
     for key, observations in sorted(coverage_by_key.items()):
         if len(observations) > 1:
             targets = {observation["coverage_target_count"] for observation in observations}
@@ -4251,8 +4628,31 @@ def _add_d6_specific_issues(
         coverage_obs = observations[0]
         target = coverage_obs["coverage_target_count"]
         count = coverage_obs["coverage_cell_count"]
+        coverage_bound_or_null = any(
+            observation["status"] != "measured"
+            or observation["detection_status"] in {"below_lod", "below_loq"}
+            or observation["coverage_cell_count"] is None
+            for observation in observations
+        )
         for persistence in persistence_by_key[key]:
+            if persistence["status"] != "measured":
+                continue
             state = persistence["coverage_durability_state"]
+            if coverage_bound_or_null:
+                if state in {"durable", "lost", "partial"}:
+                    issues.add(
+                        "d6_coverage_durability_state_bound_mismatch",
+                        f"D6 below-LOD/null coverage for unit {_compact_diagnostic_token(key[2])} at time "
+                        f"{_compact_diagnostic_decimal(key[3])} cannot claim durable/lost/partial durability; unresolved/unknown state is required.",
+                    )
+                continue
+            if state == "unknown":
+                issues.add(
+                    "d6_coverage_durability_state_resolved_required",
+                    f"D6 measured concrete coverage for unit {_compact_diagnostic_token(key[2])} at time "
+                    f"{_compact_diagnostic_decimal(key[3])} requires resolved durable/lost/partial durability, not unknown.",
+                )
+                continue
             if state not in {"durable", "lost", "partial"}:
                 continue
             if count is None or target is None:
@@ -4274,17 +4674,23 @@ def _add_d6_specific_issues(
                 )
     if document["model_class"] == "ex_vivo":
         assays_by_id = _index_records(registries["assays"], "assay_id")
+        observation_issue_map = observation_issue_map or {}
+        req_base_issues = req_base_issues or {}
         has_recipient_longitudinal = any(
             observation["domain"] == D6
+            and observation["role"] in D6_RECIPIENT_CHAIN_ROLES
             and observation["status"] == "measured"
             and observation["assay_id"] in assays_by_id
             and assays_by_id[observation["assay_id"]]["system_context"] == "in_vivo"
+            and assays_by_id[observation["assay_id"]]["post_administration_in_vivo"]
+            and not observation_issue_map.get(observation["observation_id"])
+            and not req_base_issues.get(observation["requirement_id"])
             for observation in registries["observations"]
         )
         if not has_recipient_longitudinal:
             issues.add(
                 "ex_vivo_recipient_chain_missing",
-                "Ex-vivo longitudinal coverage/persistence requires measured in_vivo recipient/engraftment chain evidence.",
+                "Ex-vivo longitudinal coverage/persistence requires fully eligible measured in_vivo recipient/engraftment chain evidence.",
             )
     # Explicitly retain attrition and common-completer visibility per unit/time.
     for observation in registries["observations"]:
@@ -4302,7 +4708,6 @@ def _add_d6_specific_issues(
                     "d6_attrition_exit_reason_missing",
                     f"D6 unit {_compact_diagnostic_token(unit['unit_id'])} attrition disposition lacks a follow-up exit reason.",
                 )
-
 
 def _d5_regional_summary_rows(
     document: Mapping[str, Any], registries: Mapping[str, Any],
@@ -4450,6 +4855,11 @@ def _domain_gate(
     )
     issues = _Issues(budget)
     gaps = _Gaps()
+    if document["index_exposure"]["multiplex"]:
+        issues.add(
+            "multiplex_requires_per_locus_joint_observations",
+            "Multiplex exposures with multiple target_locus_ids are structurally unsupported unless every locus has same-cell joint observations and conservation across D2-D4; one aggregate count cannot pass.",
+        )
     if not native_eligible_design:
         issues.add(
             "non_native_model_or_design_ineligible",
@@ -4490,11 +4900,16 @@ def _domain_gate(
             f"Domain {code} requires declared native strata and arms.",
         )
     if domain == D1:
-        _add_d1_specific_issues(document, registries, independence_by_arm, budget, issues)
+        _add_d1_specific_issues(
+            document, registries, independence_by_arm, budget, issues,
+            observation_issue_map, req_base_issues,
+        )
     elif domain == D5:
         _add_d5_specific_issues(document, registries, issues)
     elif domain == D6:
-        _add_d6_specific_issues(document, registries, issues)
+        _add_d6_specific_issues(
+            document, registries, issues, observation_issue_map, req_base_issues,
+        )
     for issue_code, issue_message in cross_issues:
         issues.add(issue_code, issue_message)
 
@@ -4787,7 +5202,9 @@ def _domain_gate(
     nonmeasured_ids = sorted(item["observation_id"] for item in observations if item["status"] != "measured")
     positive_ids = sorted(
         item["observation_id"] for item in observations
-        if item["status"] == "measured" and item["detection_status"] == "positive"
+        if item["status"] == "measured"
+        and item["detection_status"] == "positive"
+        and not _observation_has_exact_zero_count(item)
     )
     negative_ids = sorted(
         item["observation_id"] for item in observations
@@ -4795,7 +5212,8 @@ def _domain_gate(
     )
     observed_zero_ids = sorted(
         item["observation_id"] for item in observations
-        if item["status"] == "measured" and item["detection_status"] == "observed_zero"
+        if item["status"] == "measured"
+        and (item["detection_status"] == "observed_zero" or _observation_has_exact_zero_count(item))
     )
     below_lod_ids = sorted(item["observation_id"] for item in observations if item["detection_status"] == "below_lod")
     below_loq_ids = sorted(item["observation_id"] for item in observations if item["detection_status"] == "below_loq")
@@ -5083,6 +5501,7 @@ def _longitudinal_summary(document: Mapping[str, Any]) -> dict[str, Any] | None:
         "coverage_clock": [] if coverage_expected is None else coverage_expected,
         "transition_clock": [] if transition_expected is None else transition_expected,
         "common_followup_rationale": design["common_followup_rationale"],
+        "phase_applicability": design["phase_applicability"],
         "primary_followup_off_treatment_late_bound": True,
         "no_locf_or_time_pooling": True,
         "separate_target_counts_coverage_retention_allele_editor_vector_persistence": True,
@@ -5170,6 +5589,16 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
             requirement, assay, normalized, qc_issue_map[requirement["requirement_id"]]
         )
     cross_issues_by_domain = _cross_d2_d3_d4_issues(normalized, registries)
+    d6_coverage_by_location: dict[
+        tuple[str, str, str, Decimal], list[Mapping[str, Any]]
+    ] = {}
+    for observation in registries["observations"]:
+        if observation["domain"] == D6 and observation["role"] in D6_COVERAGE_ROLES:
+            location_key = (
+                observation["arm_id"], observation["stratum_id"], observation["unit_id"],
+                observation["scheduled_time"],
+            )
+            d6_coverage_by_location.setdefault(location_key, []).append(observation)
     observation_issue_map: dict[str, list[tuple[str, str]]] = {}
     for observation in registries["observations"]:
         requirement = indexes["requirements"][observation["requirement_id"]]
@@ -5177,7 +5606,7 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
         arm = indexes["arms"][observation["arm_id"]]
         unit = indexes["units"][observation["unit_id"]]
         observation_issue_map[observation["observation_id"]] = _observation_issues(
-            observation, requirement, assay, arm, unit, normalized
+            observation, requirement, assay, arm, unit, normalized, d6_coverage_by_location
         )
     gates, summaries, domain_resources = {}, {}, {}
     for domain in EMPIRICAL_DOMAINS:

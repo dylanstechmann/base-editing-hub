@@ -308,6 +308,16 @@ def measured_document(
         "redose_times": [Decimal(6)],
         "substrate_transition_times": [],
         "common_followup_rationale": "TEST-ONLY exact clock with primary, follow-up, off-treatment and transitions.",
+        "phase_applicability": {
+            "followup": {"applicable": True, "rationale": "TEST-ONLY declared follow-up phase."},
+            "withdrawal": {"applicable": True, "rationale": "TEST-ONLY declared withdrawal phase."},
+            "turnover": {"applicable": True, "rationale": "TEST-ONLY declared turnover transition phase."},
+            "redose": {"applicable": True, "rationale": "TEST-ONLY declared redose transition phase."},
+            "substrate_transition": {
+                "applicable": False,
+                "rationale": "TEST-ONLY substrate transition is explicitly not applicable in this abstract fixture.",
+            },
+        },
         "provenance": measured_provenance("longitudinal design"),
         "description": "TEST-ONLY invented longitudinal clock.",
     }
@@ -598,6 +608,7 @@ def measured_document(
                                     "partition_monoallelic_intended_count": 45,
                                     "partition_biallelic_intended_count": 15,
                                     "partition_allele_state_declared": True,
+                                    "intended_genotype_basis": "direct_per_cell_genotype",
                                 })
                         elif domain == D5:
                             observation["scope_region_ids"] = ["TEST-region-A", "TEST-region-B"]
@@ -2051,6 +2062,479 @@ class DeliveryCoverageSecurityAndResourceTests(unittest.TestCase):
         self.assertTrue(summary["gaps_truncated"])
         self.assertEqual(2, len(summary["gaps"]))
 
+
+
+class DeliveryCoverageWave29RemediationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.animal = measured_document()
+        cls.ex_vivo = measured_document(
+            model_class="ex_vivo", design_class="ex_vivo_modified_cell_product", ex_vivo=True
+        )
+
+    def assess(self, document):
+        return assess_delivery_cell_coverage_empirical_input(copy.deepcopy(document))
+
+    def assert_eligible(self, document):
+        report = self.assess(document)
+        self.assertEqual(MAXIMUM_POSITIVE_CLAIM, report["research_completeness"]["maximum_positive_claim"])
+        for domain in EMPIRICAL_DOMAINS:
+            self.assertTrue(report["evidence_gates"][domain]["gate_passed_for_research_evidence"], domain)
+        return report
+
+    def assert_domain_blocked(self, document, domain, code=None):
+        report = self.assess(document)
+        self.assertEqual("none", report["research_completeness"]["maximum_positive_claim"])
+        gate = report["evidence_gates"][domain]
+        self.assertFalse(gate["gate_passed_for_research_evidence"], domain)
+        if code is not None:
+            self.assertIn(code, gate["blocking_codes"], gate["blocking_codes"])
+        return report
+
+    def test_wave29_remediation_d4_direct_basis_and_genotype_resolving_assays(self):
+        for role in sorted(empirical.D4_COUNT_ROLES):
+            for basis, expected_code in (
+                ("bulk_vaf_proxy", "bulk_proxy_intended_edit_rejected"),
+                ("bulk_ngs_read_fraction", "bulk_proxy_intended_edit_rejected"),
+                ("inferred", "direct_genotype_basis_required"),
+                ("not_applicable", "direct_genotype_basis_required"),
+            ):
+                with self.subTest(role=role, basis=basis):
+                    document = copy.deepcopy(self.animal)
+                    for observation in observations_for(document, D4, role):
+                        observation["intended_genotype_basis"] = basis
+                    self.assert_domain_blocked(document, D4, expected_code)
+        for role in sorted(empirical.D4_COUNT_ROLES):
+            with self.subTest(flow_role=role):
+                document = copy.deepcopy(self.animal)
+                assay = assay_for_requirement(
+                    document, requirement_for(document, D4, role)
+                )
+                assay["method_class"] = "flow_cytometry_cell_count"
+                assay["cellular_resolution"] = "cell_resolved"
+                self.assert_domain_blocked(document, D4, "d4_genotype_resolving_assay_required")
+
+    def test_wave29_remediation_d4_cross_binds_d3_allele_state_subsets_and_declarations(self):
+        document = copy.deepcopy(self.animal)
+        for role in empirical.DOMAIN_ROLES[D3]:
+            for observation in observations_for(document, D3, role):
+                observation.update({
+                    "intended_edited_count": 60,
+                    "monoallelic_intended_count": 60,
+                    "biallelic_intended_count": 0,
+                })
+        for role in empirical.D4_COUNT_ROLES:
+            for observation in observations_for(document, D4, role):
+                observation.update({
+                    "partition_edited_count": 60,
+                    "partition_monoallelic_intended_count": 0,
+                    "partition_biallelic_intended_count": 60,
+                })
+        report = self.assert_domain_blocked(document, D4, "d4_allele_state_exceeds_d3_allele_state")
+        self.assertIn("d4_allele_state_exceeds_d3_allele_state", report["evidence_gates"][D3]["blocking_codes"])
+
+        for mono, biallelic, label in ((46, 14, "mono"), (44, 16, "biallelic")):
+            with self.subTest(exceeds=label):
+                document = copy.deepcopy(self.animal)
+                for role in empirical.D4_COUNT_ROLES:
+                    for observation in observations_for(document, D4, role):
+                        observation.update({
+                            "partition_monoallelic_intended_count": mono,
+                            "partition_biallelic_intended_count": biallelic,
+                        })
+                self.assert_domain_blocked(document, D4, "d4_allele_state_exceeds_d3_allele_state")
+
+        document = copy.deepcopy(self.animal)
+        for role in empirical.D4_COUNT_ROLES:
+            for observation in observations_for(document, D4, role):
+                observation["partition_allele_state_declared"] = False
+        self.assert_domain_blocked(document, D4, "d3_d4_allele_state_declaration_incompatible")
+
+        document = copy.deepcopy(self.animal)
+        for role in empirical.DOMAIN_ROLES[D3]:
+            for observation in observations_for(document, D3, role):
+                observation["allele_state_declared"] = False
+        report = self.assert_domain_blocked(document, D4, "d3_d4_allele_state_declaration_incompatible")
+        self.assertIn("d3_d4_allele_state_declaration_incompatible", report["evidence_gates"][D3]["blocking_codes"])
+
+    def test_wave29_remediation_ex_vivo_chain_domain_role_binding_and_eligibility(self):
+        self.assert_eligible(self.ex_vivo)
+        for domain in (D2, D3, D4):
+            with self.subTest(recipient_substitution=domain.split(".")[0]):
+                document = copy.deepcopy(self.ex_vivo)
+                assays = {item["assay_id"]: item for item in document["assays"]}
+                for requirement in document["requirements"]:
+                    if requirement["domain"] != domain:
+                        continue
+                    assay = assays[requirement["assay_id"]]
+                    assay["system_context"] = "in_vivo"
+                    assay["post_administration_in_vivo"] = True
+                    assay["matrix"] = "tissue"
+                self.assert_domain_blocked(document, domain, "ex_vivo_product_chain_mismatch")
+
+        document = copy.deepcopy(self.ex_vivo)
+        assays = {item["assay_id"]: item for item in document["assays"]}
+        for requirement in document["requirements"]:
+            if requirement["domain"] == D6 and requirement["role"] in empirical.D6_RECIPIENT_CHAIN_ROLES:
+                assay = assays[requirement["assay_id"]]
+                assay["system_context"] = "ex_vivo_product"
+                assay["post_administration_in_vivo"] = False
+                assay["matrix"] = "cell_product"
+        report = self.assert_domain_blocked(document, D6, "ex_vivo_recipient_chain_missing")
+        self.assertIn("ex_vivo_recipient_chain_mismatch", report["evidence_gates"][D6]["blocking_codes"])
+        self.assertIn("ex_vivo_recipient_chain_missing", report["evidence_gates"][D1]["blocking_codes"])
+
+        document = copy.deepcopy(self.ex_vivo)
+        for observation in document["observations"]:
+            if observation["domain"] in (D1, D2, D3, D4) and observation["status"] == "measured":
+                observation["provenance"]["record_kind"] = "synthetic"
+        report = self.assert_domain_blocked(document, D1, "ex_vivo_product_chain_missing")
+        self.assertIn("ex_vivo_product_chain_missing", report["evidence_gates"][D1]["blocking_codes"])
+
+        document = copy.deepcopy(self.ex_vivo)
+        for observation in document["observations"]:
+            if observation["domain"] == D6 and observation["role"] in empirical.D6_RECIPIENT_CHAIN_ROLES and observation["status"] == "measured":
+                observation["provenance"]["record_kind"] = "synthetic"
+        report = self.assert_domain_blocked(document, D6, "ex_vivo_recipient_chain_missing")
+        self.assertIn("ex_vivo_recipient_chain_missing", report["evidence_gates"][D1]["blocking_codes"])
+        self.assertTrue(any(
+            observation["role"] == "common_completers_attrition_loss"
+            and observation["status"] == "measured"
+            and observation["domain"] == D6
+            for observation in document["observations"]
+        ))
+
+    def test_wave29_remediation_state_semantics_and_observed_zero_classification(self):
+        document = copy.deepcopy(self.animal)
+        for role in empirical.D4_COUNT_ROLES:
+            for observation in observations_for(document, D4, role):
+                observation["detection_status"] = "below_lod"
+                observation["native_value"] = None
+                observation["lod"] = Decimal("0.01")
+        report = self.assert_domain_blocked(document, D4, "d4_bound_count_not_null")
+        bound_ids = set(report["domain_summaries"][D4]["below_lod_record_ids"])
+        self.assertTrue(bound_ids)
+        self.assertTrue(bound_ids.issubset(set(report["domain_summaries"][D4]["unknown_or_nonmeasured_record_ids"])))
+
+        document = copy.deepcopy(self.animal)
+        for role in empirical.D4_COUNT_ROLES:
+            for observation in observations_for(document, D4, role):
+                observation.update({
+                    "detection_status": "below_lod",
+                    "native_value": None,
+                    "lod": Decimal("0.01"),
+                    "partition_edited_count": None,
+                    "partition_unedited_count": None,
+                    "partition_bystander_count": None,
+                    "partition_indel_count": None,
+                    "partition_ambiguous_count": None,
+                    "partition_monoallelic_intended_count": None,
+                    "partition_biallelic_intended_count": None,
+                })
+        report = self.assess(document)
+        self.assertNotIn("d4_bound_count_not_null", report["evidence_gates"][D4]["blocking_codes"])
+        self.assertTrue(report["domain_summaries"][D4]["below_lod_record_ids"])
+        self.assertTrue(set(report["domain_summaries"][D4]["below_lod_record_ids"]).issubset(
+            set(report["domain_summaries"][D4]["unknown_or_nonmeasured_record_ids"])
+        ))
+
+        document = copy.deepcopy(self.animal)
+        for observation in observations_for(
+            document, D3, "cell_resolved_intended_edit", arm_id="TEST-ARM-TREATED-1"
+        ):
+            observation.update({
+                "detection_status": "below_lod",
+                "native_value": None,
+                "lod": Decimal("0.01"),
+                "intended_edited_count": None,
+                "monoallelic_intended_count": None,
+                "biallelic_intended_count": None,
+            })
+        report = self.assert_domain_blocked(document, D4, "d3_d4_bound_null_vs_positive_intended")
+        self.assertIn("d3_d4_bound_null_vs_positive_intended", report["evidence_gates"][D3]["blocking_codes"])
+
+        document = copy.deepcopy(self.animal)
+        target = observation_for(document, D3, "cell_resolved_intended_edit", arm_id="TEST-ARM-TREATED-1")
+        target.update({
+            "detection_status": "positive",
+            "intended_edited_count": 0,
+            "monoallelic_intended_count": 0,
+            "biallelic_intended_count": 0,
+        })
+        report = self.assert_domain_blocked(document, D3, "d3_zero_state_mismatch")
+        self.assertIn(target["observation_id"], report["domain_summaries"][D3]["observed_zero_record_ids"])
+        self.assertNotIn(target["observation_id"], report["domain_summaries"][D3]["positive_record_ids"])
+
+        document = copy.deepcopy(self.animal)
+        target = observation_for(document, D4, "mutually_exclusive_target_partition", arm_id="TEST-ARM-TREATED-1")
+        target.update({
+            "detection_status": "positive",
+            "partition_edited_count": 0,
+            "partition_unedited_count": 100,
+            "partition_bystander_count": 0,
+            "partition_indel_count": 0,
+            "partition_ambiguous_count": 0,
+            "partition_monoallelic_intended_count": 0,
+            "partition_biallelic_intended_count": 0,
+        })
+        report = self.assert_domain_blocked(document, D4, "d4_zero_state_mismatch")
+        self.assertIn(target["observation_id"], report["domain_summaries"][D4]["observed_zero_record_ids"])
+        self.assertNotIn(target["observation_id"], report["domain_summaries"][D4]["positive_record_ids"])
+
+        document = copy.deepcopy(self.animal)
+        for observation in observations_for(
+            document, D5, "per_region_compartment_niche_construct_coverage",
+            arm_id="TEST-ARM-TREATED-1", unit_id="TEST-UNIT-1-TREATED-1",
+        ):
+            observation.update({
+                "detection_status": "below_lod",
+                "native_value": None,
+                "lod": Decimal("0.01"),
+                "region_coverage_count": None,
+                "region_coverage_fraction": None,
+            })
+        report = self.assess(document)
+        self.assertTrue(report["domain_summaries"][D5]["below_lod_record_ids"])
+        self.assertTrue(set(report["domain_summaries"][D5]["below_lod_record_ids"]).issubset(
+            set(report["domain_summaries"][D5]["unknown_or_nonmeasured_record_ids"])
+        ))
+        self.assertNotIn("d5_bound_count_not_null", report["evidence_gates"][D5]["blocking_codes"])
+        self.assertTrue(report["domain_summaries"][D5]["regional_coverage_rows"])
+
+    def test_wave29_remediation_d6_below_lod_null_durability_state(self):
+        document = copy.deepcopy(self.animal)
+        for role in empirical.D6_COVERAGE_ROLES:
+            for observation in observations_for(
+                document, D6, role, arm_id="TEST-ARM-TREATED-1",
+                unit_id="TEST-UNIT-1-TREATED-1", time=2,
+            ):
+                observation.update({
+                    "detection_status": "below_lod",
+                    "native_value": None,
+                    "lod": Decimal("0.01"),
+                    "coverage_cell_count": None,
+                })
+        report = self.assert_domain_blocked(document, D6, "d6_coverage_durability_state_unresolved_required")
+        self.assertIn("d6_coverage_durability_state_bound_mismatch", report["evidence_gates"][D6]["blocking_codes"])
+
+        resolved = copy.deepcopy(document)
+        for observation in observations_for(
+            resolved, D6, "persistence_not_cell_coverage_durability",
+            arm_id="TEST-ARM-TREATED-1", unit_id="TEST-UNIT-1-TREATED-1", time=2,
+        ):
+            observation["coverage_durability_state"] = "unknown"
+        report = self.assert_eligible(resolved)
+        self.assertTrue(report["domain_summaries"][D6]["below_lod_record_ids"])
+        coverage_row = next(
+            row for row in report["domain_summaries"][D6]["coverage_rows"]
+            if row["unit_id"] == "TEST-UNIT-1-TREATED-1"
+            and row["scheduled_time"] == Decimal(2)
+        )
+        self.assertIn("unknown", coverage_row["coverage_durability_states"])
+        self.assertEqual([], coverage_row["coverage_cell_counts"])
+
+        null_coverage = copy.deepcopy(self.animal)
+        target = observation_for(
+            null_coverage, D6, "primary_and_followup_coverage",
+            arm_id="TEST-ARM-TREATED-1", unit_id="TEST-UNIT-1-TREATED-1", time=2,
+        )
+        target["coverage_cell_count"] = None
+        report = self.assert_domain_blocked(
+            null_coverage, D6, "d6_coverage_durability_state_unresolved_required"
+        )
+        self.assertIn("d6_coverage_durability_state_bound_mismatch", report["evidence_gates"][D6]["blocking_codes"])
+
+    def test_wave29_remediation_d2_qualification_loq_and_sensitivity_binding(self):
+        document = copy.deepcopy(self.animal)
+        requirement = requirement_for(document, D2, "qualified_cell_resolved_assay_and_lod_loq")
+        assay = assay_for_requirement(document, requirement)
+        assay["loq"] = None
+        for observation in observations_for(document, D2, "qualified_cell_resolved_assay_and_lod_loq"):
+            observation["loq"] = None
+        report = self.assert_domain_blocked(document, D2, "d2_assay_qualification_sensitivity_loq_missing")
+        self.assertIn("d2_assay_qualification_observation_bound_missing", report["evidence_gates"][D2]["blocking_codes"])
+
+        document = copy.deepcopy(self.animal)
+        observation = observation_for(
+            document, D2, "qualified_cell_resolved_assay_and_lod_loq", arm_id="TEST-ARM-TREATED-1"
+        )
+        observation["loq"] = Decimal("0.06")
+        report = self.assert_domain_blocked(
+            document, D2, "d2_assay_qualification_sensitivity_binding_mismatch"
+        )
+        self.assertIn("lod_binding_mismatch", report["evidence_gates"][D2]["blocking_codes"])
+
+        document = copy.deepcopy(self.animal)
+        requirement_id = requirement_for(
+            document, D2, "qualified_cell_resolved_assay_and_lod_loq"
+        )["requirement_id"]
+        qc = next(
+            item for item in document["qc_records"]
+            if item["requirement_id"] == requirement_id and item["component"] == "sensitivity_lod"
+        )
+        qc["status"] = "failed"
+        self.assert_domain_blocked(document, D2, "invalid_qc")
+
+        document = copy.deepcopy(self.animal)
+        requirement = requirement_for(document, D2, "qualified_cell_resolved_assay_and_lod_loq")
+        requirement_id = requirement["requirement_id"]
+        qc = next(
+            item for item in document["qc_records"]
+            if item["requirement_id"] == requirement_id and item["component"] == "sensitivity_lod"
+        )
+        qc["assay_id"] = next(
+            item["assay_id"] for item in document["assays"]
+            if item["assay_id"] != requirement["assay_id"]
+        )
+        self.assert_domain_blocked(document, D2, "qc_scope_mismatch")
+
+    def test_wave29_remediation_target_identity_orthogonality_normalized_variants(self):
+        exposure = self.animal["index_exposure"]
+        component_key, component = next(iter(exposure["component_set"].items()))
+        raw_values = (
+            exposure["exposure_id"],
+            exposure["exposure_version"],
+            exposure["target_locus_ids"][0],
+            component_key,
+            component["component_id"],
+            component["identity"],
+            component["version"],
+            component["description"],
+            exposure["route"],
+            exposure["dose_description"],
+            exposure["product_mode"],
+            exposure["editing_modality"],
+            self.animal["target_population_id"],
+        )
+        for raw in raw_values:
+            for variant in ("  " + raw.upper() + "  ", raw.swapcase() + " "):
+                with self.subTest(raw=raw, variant="case_whitespace"):
+                    document = copy.deepcopy(self.animal)
+                    observation = observation_for(
+                        document, D1, "target_cell_identity_ploidy_cell_cycle",
+                        arm_id="TEST-ARM-TREATED-1",
+                    )
+                    observation["target_cell_identity"] = variant
+                    self.assert_domain_blocked(document, D1, "target_identity_not_orthogonal")
+
+    def test_wave29_remediation_multiplex_fails_closed(self):
+        document = copy.deepcopy(self.animal)
+        document["index_exposure"]["multiplex"] = True
+        document["index_exposure"]["target_locus_ids"] = ["TEST-LOCUS-1", "TEST-LOCUS-2"]
+        report = self.assess(document)
+        self.assertEqual("none", report["research_completeness"]["maximum_positive_claim"])
+        for domain in EMPIRICAL_DOMAINS:
+            with self.subTest(domain=domain):
+                gate = report["evidence_gates"][domain]
+                self.assertFalse(gate["gate_passed_for_research_evidence"])
+                self.assertIn("multiplex_requires_per_locus_joint_observations", gate["blocking_codes"])
+
+    def test_wave29_remediation_d6_baseline_target_denominator(self):
+        document = copy.deepcopy(self.animal)
+        for role in empirical.D6_COVERAGE_ROLES:
+            for observation in observations_for(document, D6, role):
+                observation["coverage_target_count"] = 1000
+        report = self.assert_domain_blocked(document, D6, "d6_baseline_target_denominator_mismatch")
+        self.assertNotIn("d6_target_denominator_changed", report["evidence_gates"][D6]["blocking_codes"])
+
+        document = copy.deepcopy(self.animal)
+        for observation in document["observations"]:
+            if observation["scheduled_time"] != Decimal(2):
+                continue
+            if observation["domain"] == D2 and observation["role"] == "target_cell_reach_primary_time":
+                observation["target_count"] = 1000
+            elif observation["domain"] == D3 and observation["role"] == "cell_resolved_intended_edit":
+                observation["target_count"] = 1000
+            elif observation["domain"] == D4 and observation["role"] == "mutually_exclusive_target_partition":
+                observation["partition_target_count"] = 1000
+        self.assert_domain_blocked(document, D6, "d6_baseline_target_denominator_mismatch")
+
+    def test_wave29_remediation_d6_clock_ordering_and_phase_declarations(self):
+        document = copy.deepcopy(self.animal)
+        document["longitudinal_design"]["withdrawal_time"] = Decimal("1.5")
+        report = self.assert_domain_blocked(document, D6, "longitudinal_withdrawal_before_primary")
+        self.assertNotIn("longitudinal_withdrawal_before_administration", report["evidence_gates"][D6]["blocking_codes"])
+
+        document = copy.deepcopy(self.animal)
+        document["longitudinal_design"]["withdrawal_time"] = Decimal(1)
+        report = self.assert_domain_blocked(document, D6, "longitudinal_withdrawal_before_administration")
+        self.assertIn("longitudinal_withdrawal_before_primary", report["evidence_gates"][D6]["blocking_codes"])
+
+        document = copy.deepcopy(self.animal)
+        document["longitudinal_design"]["followup_times"] = [Decimal(2)]
+        self.assert_domain_blocked(document, D6, "longitudinal_followup_order_invalid")
+
+        for field, phase in (
+            ("turnover_times", "turnover"),
+            ("redose_times", "redose"),
+            ("substrate_transition_times", "substrate_transition"),
+        ):
+            with self.subTest(before_primary=phase):
+                document = copy.deepcopy(self.animal)
+                if phase == "substrate_transition":
+                    document["longitudinal_design"]["phase_applicability"][phase]["applicable"] = True
+                document["longitudinal_design"][field] = [Decimal("1.5")]
+                self.assert_domain_blocked(document, D6, f"longitudinal_{phase}_order_invalid")
+
+        document = copy.deepcopy(self.animal)
+        document["longitudinal_design"]["phase_applicability"]["substrate_transition"]["applicable"] = True
+        self.assert_domain_blocked(document, D6, "longitudinal_substrate_transition_times_missing")
+
+        document = copy.deepcopy(self.animal)
+        document["longitudinal_design"]["substrate_transition_times"] = [Decimal(7)]
+        self.assert_domain_blocked(document, D6, "longitudinal_substrate_transition_not_applicable_with_times")
+
+        document = copy.deepcopy(self.animal)
+        document["longitudinal_design"]["turnover_times"] = []
+        document["longitudinal_design"]["redose_times"] = []
+        report = self.assert_domain_blocked(document, D6, "longitudinal_turnover_times_missing")
+        self.assertIn("longitudinal_redose_times_missing", report["evidence_gates"][D6]["blocking_codes"])
+
+        document = copy.deepcopy(self.animal)
+        design = document["longitudinal_design"]
+        design["turnover_times"] = []
+        design["redose_times"] = []
+        for phase in ("turnover", "redose"):
+            design["phase_applicability"][phase] = {
+                "applicable": False,
+                "rationale": f"TEST-ONLY {phase} transition explicitly not applicable in this abstract fixture.",
+            }
+        document["observations"] = [
+            observation for observation in document["observations"]
+            if not (
+                observation["domain"] == D6
+                and observation["scheduled_time"] in {Decimal(5), Decimal(6)}
+            )
+        ]
+        reduced_schedule = [
+            {"time": Decimal(2), "phase": "primary"},
+            {"time": Decimal(3), "phase": "withdrawal"},
+            {"time": Decimal(4), "phase": "followup"},
+        ]
+        for requirement in document["requirements"]:
+            if requirement["domain"] != D6:
+                continue
+            if requirement["role"] == "withdrawal_turnover_redose_transitions":
+                requirement["schedule"] = [{"time": Decimal(3), "phase": "withdrawal"}]
+            else:
+                requirement["schedule"] = copy.deepcopy(reduced_schedule)
+        self.assert_eligible(document)
+
+    def test_wave29_remediation_duplicate_schedule_decimal_diagnostic_bounded(self):
+        document = copy.deepcopy(self.animal)
+        huge_time = Decimal("0." + "1" * 4000)
+        requirement = requirement_for(document, D1, "species_model_branch_scope")
+        requirement["schedule"] = [
+            {"time": huge_time, "phase": "baseline"},
+            {"time": huge_time, "phase": "baseline"},
+        ]
+        with self.assertRaises(ValueError) as caught:
+            self.assess(document)
+        message = str(caught.exception)
+        self.assertIn("duplicate exact time", message)
+        self.assertIn(empirical._compact_diagnostic_decimal(huge_time), message)
+        self.assertLessEqual(len(message.encode("utf-8")), 1024)
+        self.assertNotIn("1" * 100, message)
 
 class DeliveryCoverageCliTests(unittest.TestCase):
     def setUp(self):
