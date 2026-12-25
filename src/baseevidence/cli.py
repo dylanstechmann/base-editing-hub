@@ -55,6 +55,11 @@ from baseevidence.datasets import (
     verification_summary as dataset_verification_summary,
 )
 from baseevidence.delivery import DELIVERY_MODALITIES, DELIVERY_TISSUES, compare_delivery
+from baseevidence.delivery_cell_coverage_empirical import (
+    assess_delivery_cell_coverage_empirical_input,
+    encode_delivery_cell_coverage_empirical,
+    load_delivery_cell_coverage_empirical_input,
+)
 from baseevidence.epigenetic_calibration import (
     calibrate_epigenetic_dynamics_input,
     encode_epigenetic_calibration,
@@ -591,6 +596,13 @@ def main(argv=None):
     )
     combination_interaction.add_argument("--dataset", required=True, help="baseevidence-combination-interaction-empirical-input/1 JSON path")
     combination_interaction.add_argument("--out", default=None, help="Optional exclusive append-only destination JSON file path")
+
+    delivery_coverage_empirical = actions.add_parser(
+        "assess-delivery-coverage-evidence",
+        help="CLI-only native delivery/target-cell coverage empirical accounting; no threshold, model, safety, efficacy, or readiness claim",
+    )
+    delivery_coverage_empirical.add_argument("--dataset", required=True, help="baseevidence-delivery-coverage-empirical-input/1 JSON path")
+    delivery_coverage_empirical.add_argument("--out", default=None, help="Optional exclusive append-only destination JSON file path")
 
     genomic_instability_empirical = actions.add_parser(
         "assess-genomic-instability-oncogenic-evidence",
@@ -1512,6 +1524,20 @@ def main(argv=None):
                     encoded,
                     label="combination-interaction empirical reports",
                     temporary_prefix=".wave27-native-",
+                )
+            sys.stdout.buffer.write(encoded)
+            sys.stdout.buffer.flush()
+            return 0
+        if args.command == "assess-delivery-coverage-evidence":
+            document = load_delivery_cell_coverage_empirical_input(args.dataset)
+            report = assess_delivery_cell_coverage_empirical_input(document)
+            encoded = encode_delivery_cell_coverage_empirical(report)
+            if args.out is not None:
+                _publish_native_output(
+                    Path(args.out),
+                    encoded,
+                    label="delivery-cell coverage empirical reports",
+                    temporary_prefix=".wave29-native-",
                 )
             sys.stdout.buffer.write(encoded)
             sys.stdout.buffer.flush()

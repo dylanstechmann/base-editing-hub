@@ -1,0 +1,256 @@
+{
+  "arms": [],
+  "assays": [],
+  "assignment_components": [],
+  "branch_id": "SYNTHETIC-TEST-ONLY-branch",
+  "dataset_id": "SYNTHETIC-TEST-ONLY-DEMO-NONBIOLOGICAL",
+  "design_class": "animal_in_vivo",
+  "design_reporting": {
+    "allocation_reporting": "SYNTHETIC TEST-ONLY empty demo; no allocation declared.",
+    "allocation_reporting_status": "incomplete",
+    "blinding_reporting": "SYNTHETIC TEST-ONLY empty demo; no blinding declared.",
+    "blinding_reporting_status": "incomplete",
+    "independent_unit_floor_rationale": "SYNTHETIC TEST-ONLY placeholder; independent-unit floor is not power.",
+    "provenance": {
+      "record_kind": "synthetic",
+      "source_description": "SYNTHETIC TEST-ONLY provenance description; nonbiological placeholder.",
+      "source_locator": "tests/test_delivery_cell_coverage_empirical.py::demo"
+    },
+    "sample_size_rationale": "SYNTHETIC TEST-ONLY empty demo; no sample-size rationale declared.",
+    "sample_size_rationale_status": "incomplete"
+  },
+  "evidence_ledger": {
+    "delivery_cell_coverage_empirical.cell_resolved_intended_edit": {
+      "arm_ids": [],
+      "limitations": "SYNTHETIC TEST-ONLY empty/failing demo; no measured native evidence.",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC TEST-ONLY provenance description; nonbiological placeholder.",
+        "source_locator": "tests/test_delivery_cell_coverage_empirical.py::demo"
+      },
+      "required_requirement_ids": [],
+      "requirements_prespecified": false,
+      "status": "not_assessed",
+      "stratum_ids": []
+    },
+    "delivery_cell_coverage_empirical.direct_target_cell_reach_primary_time": {
+      "arm_ids": [],
+      "limitations": "SYNTHETIC TEST-ONLY empty/failing demo; no measured native evidence.",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC TEST-ONLY provenance description; nonbiological placeholder.",
+        "source_locator": "tests/test_delivery_cell_coverage_empirical.py::demo"
+      },
+      "required_requirement_ids": [],
+      "requirements_prespecified": false,
+      "status": "not_assessed",
+      "stratum_ids": []
+    },
+    "delivery_cell_coverage_empirical.intended_only_target_partition": {
+      "arm_ids": [],
+      "limitations": "SYNTHETIC TEST-ONLY empty/failing demo; no measured native evidence.",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC TEST-ONLY provenance description; nonbiological placeholder.",
+        "source_locator": "tests/test_delivery_cell_coverage_empirical.py::demo"
+      },
+      "required_requirement_ids": [],
+      "requirements_prespecified": false,
+      "status": "not_assessed",
+      "stratum_ids": []
+    },
+    "delivery_cell_coverage_empirical.longitudinal_coverage_redosing_durability": {
+      "arm_ids": [],
+      "limitations": "SYNTHETIC TEST-ONLY empty/failing demo; no measured native evidence.",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC TEST-ONLY provenance description; nonbiological placeholder.",
+        "source_locator": "tests/test_delivery_cell_coverage_empirical.py::demo"
+      },
+      "required_requirement_ids": [],
+      "requirements_prespecified": false,
+      "status": "not_assessed",
+      "stratum_ids": []
+    },
+    "delivery_cell_coverage_empirical.spatial_regional_uniformity_mosaicism": {
+      "arm_ids": [],
+      "limitations": "SYNTHETIC TEST-ONLY empty/failing demo; no measured native evidence.",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC TEST-ONLY provenance description; nonbiological placeholder.",
+        "source_locator": "tests/test_delivery_cell_coverage_empirical.py::demo"
+      },
+      "required_requirement_ids": [],
+      "requirements_prespecified": false,
+      "status": "not_assessed",
+      "stratum_ids": []
+    },
+    "delivery_cell_coverage_empirical.target_population_sampling_frame_and_scope_binding": {
+      "arm_ids": [],
+      "limitations": "SYNTHETIC TEST-ONLY empty/failing demo; no measured native evidence.",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC TEST-ONLY provenance description; nonbiological placeholder.",
+        "source_locator": "tests/test_delivery_cell_coverage_empirical.py::demo"
+      },
+      "required_requirement_ids": [],
+      "requirements_prespecified": false,
+      "status": "not_assessed",
+      "stratum_ids": []
+    }
+  },
+  "index_exposure": {
+    "administration_times": [
+      1
+    ],
+    "component_set": {
+      "editor": {
+        "component_id": "SYNTHETIC-TEST-ONLY-editor",
+        "component_type": "editor",
+        "description": "SYNTHETIC TEST-ONLY nonbiological placeholder component; not evidence.",
+        "identity": "SYNTHETIC-TEST-ONLY-editor-identity",
+        "provenance": {
+          "record_kind": "synthetic",
+          "source_description": "SYNTHETIC TEST-ONLY provenance description; nonbiological placeholder.",
+          "source_locator": "tests/test_delivery_cell_coverage_empirical.py::demo"
+        },
+        "version": "TEST-ONLY-v1"
+      },
+      "formulation": {
+        "component_id": "SYNTHETIC-TEST-ONLY-formulation",
+        "component_type": "formulation",
+        "description": "SYNTHETIC TEST-ONLY nonbiological placeholder component; not evidence.",
+        "identity": "SYNTHETIC-TEST-ONLY-formulation-identity",
+        "provenance": {
+          "record_kind": "synthetic",
+          "source_description": "SYNTHETIC TEST-ONLY provenance description; nonbiological placeholder.",
+          "source_locator": "tests/test_delivery_cell_coverage_empirical.py::demo"
+        },
+        "version": "TEST-ONLY-v1"
+      }
+    },
+    "description": "SYNTHETIC TEST-ONLY empty/failing demo exposure placeholder; no real editing or delivery.",
+    "dose_description": "SYNTHETIC TEST-ONLY abstract declared dose; no biological dose.",
+    "editing_modality": "base_editor",
+    "exposure_id": "SYNTHETIC-TEST-ONLY-exposure",
+    "exposure_version": "TEST-ONLY-v1",
+    "multiplex": false,
+    "primary_time": 2,
+    "product_mode": "in_vivo_somatic_editing",
+    "provenance": {
+      "record_kind": "synthetic",
+      "source_description": "SYNTHETIC TEST-ONLY provenance description; nonbiological placeholder.",
+      "source_locator": "tests/test_delivery_cell_coverage_empirical.py::demo"
+    },
+    "route": "SYNTHETIC-TEST-ONLY-route",
+    "target_locus_ids": [
+      "SYNTHETIC-TEST-ONLY-LOCUS-1"
+    ],
+    "time_origin_id": "SYNTHETIC-TEST-ONLY-time-origin"
+  },
+  "inventory_records": [
+    {
+      "context": "in_silico",
+      "description": "SYNTHETIC TEST-ONLY inventory-only nonbiological placeholder; cannot satisfy any measured native gate.",
+      "inventory_id": "SYNTHETIC-TEST-ONLY-inventory-1",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC TEST-ONLY provenance description; nonbiological placeholder.",
+        "source_locator": "tests/test_delivery_cell_coverage_empirical.py::demo"
+      }
+    }
+  ],
+  "limitations": "SYNTHETIC TEST-ONLY invented nonbiological empty/failing demo document; not real animal, human, ex-vivo, editing, delivery, clinical, safety, efficacy, or readiness evidence.",
+  "longitudinal_design": null,
+  "model_class": "animal",
+  "model_id": "SYNTHETIC-TEST-ONLY-model",
+  "observational_design": null,
+  "observations": [],
+  "provenance": {
+    "record_kind": "synthetic",
+    "source_description": "SYNTHETIC TEST-ONLY provenance description; nonbiological placeholder.",
+    "source_locator": "tests/test_delivery_cell_coverage_empirical.py::demo"
+  },
+  "qc_records": [],
+  "requirements": [],
+  "research_scope": {
+    "control_scope": {},
+    "description": "SYNTHETIC TEST-ONLY empty/failing demo scope; no native observations are declared.",
+    "domain_applicability": {
+      "D1": {
+        "applicable": true,
+        "arm_ids": [],
+        "rationale": "SYNTHETIC TEST-ONLY default applicable domain placeholder.",
+        "stratum_ids": []
+      },
+      "D2": {
+        "applicable": true,
+        "arm_ids": [],
+        "rationale": "SYNTHETIC TEST-ONLY default applicable domain placeholder.",
+        "stratum_ids": []
+      },
+      "D3": {
+        "applicable": true,
+        "arm_ids": [],
+        "rationale": "SYNTHETIC TEST-ONLY default applicable domain placeholder.",
+        "stratum_ids": []
+      },
+      "D4": {
+        "applicable": true,
+        "arm_ids": [],
+        "rationale": "SYNTHETIC TEST-ONLY default applicable domain placeholder.",
+        "stratum_ids": []
+      },
+      "D5": {
+        "applicable": true,
+        "arm_ids": [],
+        "rationale": "SYNTHETIC TEST-ONLY default applicable domain placeholder.",
+        "stratum_ids": []
+      },
+      "D6": {
+        "applicable": true,
+        "arm_ids": [],
+        "rationale": "SYNTHETIC TEST-ONLY default applicable domain placeholder.",
+        "stratum_ids": []
+      }
+    },
+    "provenance": {
+      "record_kind": "synthetic",
+      "source_description": "SYNTHETIC TEST-ONLY provenance description; nonbiological placeholder.",
+      "source_locator": "tests/test_delivery_cell_coverage_empirical.py::demo"
+    },
+    "rationale": "Demonstrates fail-closed empty/inventory-only accounting only; nonbiological.",
+    "spatial_scope": {
+      "coverage_denominator_definition": "SYNTHETIC TEST-ONLY declared-target-cell denominator placeholder.",
+      "minimum_region_fraction": 0.25,
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC TEST-ONLY provenance description; nonbiological placeholder.",
+        "source_locator": "tests/test_delivery_cell_coverage_empirical.py::demo"
+      },
+      "rationale": "SYNTHETIC TEST-ONLY empty spatial scope; no regions sampled.",
+      "region_ids": [],
+      "reported_quantile_levels": [
+        0,
+        0.5,
+        1
+      ]
+    }
+  },
+  "schema_id": "baseevidence-delivery-coverage-empirical-input/1",
+  "scope_id": "SYNTHETIC-TEST-ONLY-SCOPE-NONBIOLOGICAL",
+  "species_id": "SYNTHETIC-TEST-ONLY-species",
+  "strata": [],
+  "target_body_site_id": "SYNTHETIC-TEST-ONLY-body-site",
+  "target_cell_type_id": "SYNTHETIC-TEST-ONLY-cell-type",
+  "target_compartment_id": "SYNTHETIC-TEST-ONLY-compartment",
+  "target_construct_id": "SYNTHETIC-TEST-ONLY-construct",
+  "target_population_description": "SYNTHETIC TEST-ONLY invented nonbiological target population placeholder; no real organism or participant.",
+  "target_population_id": "SYNTHETIC-TEST-ONLY-target-population",
+  "target_region_id": "SYNTHETIC-TEST-ONLY-region",
+  "target_tissue_id": "SYNTHETIC-TEST-ONLY-tissue",
+  "time_origin_id": "SYNTHETIC-TEST-ONLY-time-origin",
+  "time_unit": "SYNTHETIC-TEST-ONLY-abstract-time-unit",
+  "unit_kind": "organism",
+  "units": []
+}
