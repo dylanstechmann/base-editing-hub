@@ -2,7 +2,7 @@
 
 > **Repository name:** `base-editing-hub` (forked and refocused on 2026-12-06 from `base-editing-evidence`). Versioned schema IDs, SHA-256 provenance receipts, cross-repository settlement contracts (`settlement-001`..`settlement-007`), and the `baseevidence` CLI/package entry point intentionally keep their legacy `base-editing-evidence` / `baseevidence` identifiers so pinned digests and sibling checks remain intact.
 
-**Release `v0.10.0` + Wave 28 genomic-instability/oncogenic empirical accounting (on `wave/genomic-instability-oncogenic-empirical-2026-12-23`, review-remediation final verification GO; annotated tag `checkpoint/wave28-genomic-instability-oncogenic-empirical-2026-12-24`)** — adds the offline native `assess-genomic-instability-oncogenic-evidence` contract and separate exact-byte safety-ledger composition for six ordered noncompensating domains D1–D6: exposure/persistence/baseline and independent-unit denominator, chromosomal/structural instability, somatic sequence mutation and off-target editing, clonal selection and expansion, pathology-confirmed neoplasia and tissue incidence, and post-cessation latency and late surveillance. Exactly one versioned index exposure is tracked, including multiplex and ex-vivo modified-cell recipient boundaries; human observational/interventional and animal branches stay separate; baseline/incident, lesion class/origin, assay callability/scope/LOD/reference/genome build, VAF versus CCF, clone identity, versioned pathology taxonomy/review, organ/organism incidence, mixed multi-organ outcomes, persistence/cessation, and late risk-set denominators fail closed. The 100-selector ledger adapter uses whole-occurrence conjunction including locus/region selectors and the derived arm-level `late_unit_risk_bucket_status_ids` selector distinct from observation `late_unit_risk_status_ids`, exact source-digest namespacing, one private native validation per source with no public assessor, state and backfill visibility, source/aggregate preflight with symbolic sizing, output projection, no-clobber publication, and replay. Maximum positive claim is exactly `eligible_for_scoped_human_review`: research evidence completeness only, never mutation-rate/effect estimation, causal attribution, oncogenic safety, biological/clinical efficacy/safety/readiness, or treatment recommendation. The current in-tree examples are visibly SYNTHETIC TEST-ONLY empty/failing controls; complete measured-looking fixtures are invented tests only. Unknown is not zero; positive mutation/clone/neoplasia findings are complete measured accounting, not risk or safety conclusions. See the Wave 28 section below for exact pins, final verification evidence, audits, and checkpoint configuration.
+**Release `v0.10.0` + Wave 28 genomic-instability/oncogenic empirical accounting (on `wave/genomic-instability-oncogenic-empirical-2026-12-23`; review-remediation verification GO at code HEAD `2fc43001891c563dddb6e58b863e4d6be678947c`; planned checkpoint designation `checkpoint/wave28-review-remediation-2026-12-24`)** — adds the offline native `assess-genomic-instability-oncogenic-evidence` contract and separate exact-byte safety-ledger composition for six ordered noncompensating domains D1–D6: exposure/persistence/baseline and independent-unit denominator, chromosomal/structural instability, somatic sequence mutation and off-target editing, clonal selection and expansion, pathology-confirmed neoplasia and tissue incidence, and post-cessation latency and late surveillance. Exactly one versioned index exposure is tracked, including multiplex and ex-vivo modified-cell recipient boundaries; human observational/interventional and animal branches stay separate; baseline/incident, lesion class/origin, assay callability/scope/LOD/reference/genome build, VAF versus CCF, clone identity, versioned pathology taxonomy/review, organ/organism incidence, mixed multi-organ outcomes, persistence/cessation, and late risk-set denominators fail closed. The 100-selector ledger adapter uses whole-occurrence conjunction including locus/region selectors and the derived arm-level `late_unit_risk_bucket_status_ids` selector distinct from observation `late_unit_risk_status_ids`, exact source-digest namespacing, one private native validation per source with no public assessor, state and backfill visibility, source/aggregate preflight with symbolic sizing, output projection, no-clobber publication, and replay. Maximum positive claim is exactly `eligible_for_scoped_human_review`: research evidence completeness only, never mutation-rate/effect estimation, causal attribution, oncogenic safety, biological/clinical efficacy/safety/readiness, or treatment recommendation. The current in-tree examples are visibly SYNTHETIC TEST-ONLY empty/failing controls; complete measured-looking fixtures are invented tests only. Unknown is not zero; positive mutation/clone/neoplasia findings are complete measured accounting, not risk or safety conclusions. See the Wave 28 section below for exact pins, the current review-remediation verification record, targeted re-review, and checkpoint designation.
 
 **Historical release `v0.9.9` + Wave 27 combination-interaction empirical accounting (on wave branch, release-candidate documentation)** — adds the offline native `assess-combination-interaction-evidence` contract and separate exact-byte safety-ledger composition for five ordered noncompensating domains D1–D5: component-resolved design/allocation/exposure attribution, component-specific PK/PD/overlap exposure, genomic instability/clonal expansion/neoplasia, multi-system adverse/direct functional harm, and cessation/resolution/rechallenge/late surveillance. Exactly two components remain distinct across component-member and exact A/B/AB/control regimen contexts, animal/human observational/human interventional designs, independent units, typed claim targets and contrast support, first-coexposure/initiation-order clocks, persistent editor/vector/edit/downstream states, and retained unexpected/competing-terminal records without scheduled-coverage substitution. The 61-selector ledger adapter uses whole-occurrence conjunction before deduplicated union, exact source-digest namespacing, one private native validation per source, strict symbolic size/Unicode/Decimal parity, constructor-free exact/minus-one caps, distinct complete aggregate caps, exact projection counts, mixed legacy replay, and native-valid `rechallenge=None` blocked without a crash. Maximum positive claim is exactly `eligible_for_scoped_human_review`: research evidence completeness only, never biological/clinical/safety/efficacy/interaction/synergy/readiness recommendation or effect estimation. The current in-tree examples are visibly SYNTHETIC TEST-ONLY empty/failing controls; complete measured-looking fixtures are invented tests only. Unknown is not zero; adverse outcomes are not safety. See the Wave 27 section below for exact pins, audits, legacy preservation, and final verification.
 
@@ -1008,7 +1008,7 @@ basehub compose-safety-evidence-ledger \
 
 ---
 
-## Wave 28 — genomic-instability/oncogenic empirical accounting and safety-ledger integration (2026-12-24, agent-run)
+## Wave 28 — genomic-instability/oncogenic empirical accounting and safety-ledger integration (2026-12-24, agent-run; review-remediation verification GO at code HEAD `2fc4300`)
 
 ### Scope, version, and non-claims
 
@@ -1106,69 +1106,78 @@ Current pin inventory is **29 artifact/request pins** (25 pre-Wave27 + 2 Wave27
 **27 pre-Wave28 artifact/request pins** and **11 pre-Wave28 composed pins**
 remain byte-exact.
 
-### Review-remediation final verification — GO; checkpoint configuration
+### Review-remediation final verification — GO; checkpoint designation
 
-Final review-remediation evidence is in `/tmp/kilo/wave28-review-remediation/`
-(logs and JSON records). Remediation commits are native `a61fb4d`, ledger
-`c39d12e`, unified CLI publication `5857f2a`, and path-local CLI test-helper
-loading; `scripts/verify_hub.py` retains only its `src` path insertion.
+Current verified code HEAD is
+`2fc43001891c563dddb6e58b863e4d6be678947c`. Remediation closure commits include
+`bf3df2332ecb70cc82288bde757e2c46e61fa852`,
+`09a4e627da194431d00b704ac5dc18c62b6f0ac2`,
+`b4f0e6f37e278195f0d8088dd438a5a04707fde4`, and
+`2fc43001891c563dddb6e58b863e4d6be678947c`. All six reviewer perspectives
+completed targeted re-review; correctness, security, reliability, architecture,
+quality, and simplicity have no remaining material findings at current code
+HEAD. Remediation substance: an iterative 128-level raw JSON scanner with
+first-token provisional node/string budgets and named states; bounded
+errors/diagnostics and streaming diagnostic collectors; indexed D1/D6
+consistency checks; cached native_report/document/source/scope/full-pin binding;
+complete identifier-cache shape validation and streaming expected/actual digests
+only at materialization; centralized resource/selector registries; and shared
+native publication retained only for regenerative/combination/genomic. The 100
+exact selectors and 16 source-level selectors remain unchanged; empty canonical
+selector round trips remain supported and nonempty unsupported values reject.
 
-- Full `PYTHONPATH=src python3 -B -m unittest discover -s tests -v` ran
-  **1553 tests OK** (**1446.474s** rerun); `PYTHONPATH=src python3 -B
-  scripts/verify_hub.py` ran **1553 tests OK**, `tests_ok: true` (**1430.196s**)
-  with **13 modalities**, **20 receipts**, **2 vectors**, and **web bundle OK**.
-  Ruff is clean. Focused suites passed native
-  **70/70**, Wave 28 ledger **25/25**, existing cross-model ledger **153/153**,
-  Wave 27 ledger **21/21**, regenerative native **88/88**, combination native
-  **46/46**, and CLI/parity/schema/bundle **42/42** (CLI wiring alone **16/16**).
-- Deterministic native and composed replay under `PYTHONHASHSEED=0` and `1`
-  matched stdout=file byte-for-byte with no-clobber preservation; the native
-  demo/report remained **43,279 bytes**
-  `b680d4366f73bb87e761e518639be8a211049ad67419efeb310c595e6708c5d1` and the
-  request remained **2,722 bytes**
-  `c2eaabc53ab660038f46d0d1f3737fec38a3a805034b988a07cdcc012f3e04b0`. The
-  independently composed output is **322,224 bytes**
-  `8bfdc34f183beaab821a6d24613b2f1d51c22b2603c4249d2157ae00092d4109`. All
-  **29 artifact/request pins** and **12 composed pins** (including **27
-  pre-Wave28 artifact/request** and **11 pre-Wave28 composed** pins) matched;
-  no composed output file is committed.
-- Wheel (**1,021,341 bytes**) and sdist (**1,642,884 bytes**) were built offline
-  from `5857f2a` before the CLI test-helper cleanup and this documentation
-  commit; isolated wheel import/CLI/native/composed smoke passed on Python
-  **3.12.3** and **3.15.2**, and sdist install/smoke passed on **3.12.3**, all
-  reproducing exact native/composed pins at version `0.10.0`. Final publication
-  verification will rebuild from the final documentation commit.
-- `git diff --check` is clean; `scripts/verify_hub.py` retains only its `src`
-  path insertion, and the three native test modules load the shared CLI test
-  mixin path-locally via `runpy.run_path`, supporting direct-file, module,
-  discovery, and `verify_hub.py` execution without a repository-root `sys.path`
-  insertion. Remediation and fix commits touch **10 intended paths** before
-  this documentation slice, and the final Wave 28
-  remediation/documentation diff since `527a996` touches **15 intended paths**
-  (three implementation modules, six test modules, and six documentation
-  files).
-- Review remediation closed correctness gates (enrollment/allocation
-  conservation, D4 edited/unmodified state, required-organ/detection semantics,
-  D5/D6 linkage and persistence, D2/D3 boundary/identity), made the Wave 28
-  100-selector inventory explicit (`late_unit_risk_bucket_status_ids` is the
-  derived arm-level late-risk bucket selector distinct from observation
-  `late_unit_risk_status_ids`, with pointer ownership separation), tightened
-  bounded parsing and resource pre-materialization caps, and shared
-  `_publish_native_output` no-clobber/fsync/revalidation publication for the
-  three revalidated Wave 26–28 commands (regenerative, combination, genomic);
-  the other nine native assessor commands retain their historical publication
-  behavior. The native demo and ledger request remain visibly SYNTHETIC
-  TEST-ONLY empty/failing controls; maximum claim remains
-  `eligible_for_scoped_human_review` (research completeness only), with no
-  biological validation, mutation-rate/effect/risk attribution, oncogenic
-  safety, or clinical efficacy/safety/readiness claim.
-- **Checkpoint configuration for publication:**
-  `checkpoint/wave28-genomic-instability-oncogenic-empirical-2026-12-24` on
-  existing branch `wave/genomic-instability-oncogenic-empirical-2026-12-23`.
-  Publication refs are recorded in the external checkpoint manifests, and the
-  `origin/main` baseline remains
-  `4e74ef6ac5e09f4a900bd1d0cf8004ae190bebf8`. No tag or push was performed by
-  this verification.
+Final code evidence is under `/tmp/kilo/wave28-review-remediation/final-2fc43001/`:
+
+- `full/11-summary.json` and logs record full
+  `PYTHONPATH=src python3 -B -m unittest discover -s tests -v` at **1,583 tests
+  OK** (1,425.701s) and `PYTHONPATH=src python3 -B scripts/verify_hub.py` at
+  **1,583 tests OK** (1,426.620s), with **20 receipts**, **13 modalities**, **2
+  vectors**, and `web_bundle_status=ok`. Static AST counts **1,573 test methods
+  across 65 files**; loader/execution is 1,583 because the 5-method publication
+  mixin is inherited by three concrete classes (+10). Ruff `0.17.2` (CI-pinned)
+  and `0.17.8` are clean on `src tests`; `git diff --check` and the worktree are
+  clean.
+- `release/verification-summary.json` and source/replay/package/runtime summaries
+  record seeds 0/1 native and composed `stdout == file` and cross-seed exact;
+  no-clobber exit 2 preserves sentinel/temp state, and nonregular or
+  missing-parent-blocked destinations fail closed. All **29 artifact/request
+  pins** and **12 composed pins** pass. The final focused gate is **325 tests**:
+  native **84/84**, Wave 28 ledger **35/35**, shared ledger **159/159**, Wave 27
+  ledger **21/21**, and Wave 26 ledger **26/26**.
+- Canonical pins are unchanged: native input 11,250 bytes
+  `a3b20feebec186a22406e2e2e391611b75386230243a5bce25859455ccaecac0`; native
+  report 43,279 bytes
+  `b680d4366f73bb87e761e518639be8a211049ad67419efeb310c595e6708c5d1`; request
+  2,722 bytes
+  `c2eaabc53ab660038f46d0d1f3737fec38a3a805034b988a07cdcc012f3e04b0`; composed
+  322,224 bytes
+  `8bfdc34f183beaab821a6d24613b2f1d51c22b2603c4249d2157ae00092d4109`.
+- Offline wheel (**1,028,667 bytes**, SHA-256
+  `84e5dcd623c05bb6dc592f2abe01f40937044442024954fedd2fb942fd390cd5`) and
+  sdist (**1,653,482 bytes**, SHA-256
+  `a01a72596b0abc07e27989f4945f1360eb1425560f79a415ca6bab3c314742a0`) at
+  version `0.10.0` passed isolated runtime on wheel Python **3.12.3** and
+  **3.15.2** and sdist Python **3.12.3**, with all imports installed-only and
+  native/composed pins exact. These package hashes were built from code commit
+  `2fc43001891c563dddb6e58b863e4d6be678947c` and do not cover the later
+  documentation commit.
+- Secrets scans found no credentials: 32 high-entropy assignments were manually
+  classified as public scientific/descriptive constants; provider-pattern and
+  large-file scans were clean, with deliberate dummy fixtures documented.
+- Maximum claim remains exactly `eligible_for_scoped_human_review` (research
+  completeness only): no wet-lab validation, mutation-rate/effect/risk scoring,
+  causal attribution, oncogenic/biological/clinical safety/efficacy/readiness,
+  or human-translation claim. The demo/request remain visibly SYNTHETIC
+  TEST-ONLY empty/failing controls.
+
+**Checkpoint designation for the documentation commit:**
+`checkpoint/wave28-review-remediation-2026-12-24` on existing branch
+`wave/genomic-instability-oncogenic-empirical-2026-12-23`. This is the planned
+checkpoint designation/release record for publication, not evidence the tag has
+already been pushed. The original Wave 28 checkpoint manifest remains
+historical; a distinct remediation manifest will be written at publication.
+The `origin/main` baseline remains
+`4e74ef6ac5e09f4a900bd1d0cf8004ae190bebf8`.
 
 ---
 

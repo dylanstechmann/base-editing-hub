@@ -2509,55 +2509,63 @@ committed biological examples or results. Three delegated Exa passes reviewed
 sources in the native guide motivate gates only and are not software or
 biological validation.
 
-Final review-remediation verification is in
-`/tmp/kilo/wave28-review-remediation/`. Full `PYTHONPATH=src python3 -B -m
-unittest discover -s tests -v` ran **1553 tests OK** (**1446.474s** rerun);
-`PYTHONPATH=src python3 -B scripts/verify_hub.py` ran **1553 tests OK**,
-`tests_ok: true` (**1430.196s**) with **13 modalities**, **20 receipts**, **2
-vectors**, and **web bundle OK**. Ruff is clean, and **42 focused
-schema/CLI/web-parity/bundle tests**
-passed (CLI wiring alone **16/16**). Focused suites passed native **70/70**,
-Wave 28 ledger **25/25**, existing cross-model ledger **153/153**, Wave 27
-ledger **21/21**, regenerative native **88/88**, and combination native
-**46/46**. Deterministic native and composed replay under `PYTHONHASHSEED=0`
-and `1` matched stdout=file with no-clobber preservation; all **29
-artifact/request pins** and **12 composed pins** (**27/11 pre-Wave28**) matched,
-including native **43,279 bytes**
-`b680d4366f73bb87e761e518639be8a211049ad67419efeb310c595e6708c5d1`, request
-**2,722 bytes**
-`c2eaabc53ab660038f46d0d1f3737fec38a3a805034b988a07cdcc012f3e04b0`, and
-composed **322,224 bytes**
-`8bfdc34f183beaab821a6d24613b2f1d51c22b2603c4249d2157ae00092d4109`. Wheel
-and sdist were built offline from `5857f2a` before the CLI test-helper cleanup
-and documentation commit; isolated wheel smoke on Python **3.12.3** and
-**3.15.2** and sdist smoke on **3.12.3** reproduced exact native/composed pins
-at version `0.10.0`. `git diff --check` is clean; `scripts/verify_hub.py`
-retains only its `src` path insertion, and the three native test modules load
-the shared CLI test mixin path-locally via `runpy.run_path`, supporting
-direct-file, module, discovery, and `verify_hub.py` execution without a
-repository-root `sys.path` insertion; the final remediation/documentation diff
-since `527a996` touches **15 intended paths** (three implementation modules,
-six test modules, and six documentation files). Review remediation closed
-correctness gates (enrollment/allocation conservation, D4 edited/unmodified
-state, required-organ/detection semantics, D5/D6 linkage and persistence,
-D2/D3 boundary/identity), made the Wave 28 100-selector inventory explicit
-(`late_unit_risk_bucket_status_ids` is the derived arm-level late-risk bucket
-selector distinct from observation `late_unit_risk_status_ids`, with pointer
-ownership separation), tightened bounded parser/resource pre-materialization
-caps, and shared `_publish_native_output` no-clobber/fsync/revalidation
-publication for the three revalidated Wave 26–28 commands (regenerative,
-combination, genomic); the other nine native assessor commands retain their
-historical publication behavior. Independent native
-scientific/security and ledger semantic/resource/documentation audits are **GO
-after remediation**. The exact **29 artifact/request + 12 composed** inventory
-and hashes are preserved, and no composed output file is committed. The
-demo/request remain SYNTHETIC TEST-ONLY empty/failing controls; maximum claim
-remains `eligible_for_scoped_human_review` (research completeness only), with
-no biological validation, mutation-rate/effect/risk attribution, oncogenic
-safety, or clinical efficacy/safety/readiness claim.
-**Checkpoint configuration for publication:**
-`checkpoint/wave28-genomic-instability-oncogenic-empirical-2026-12-24` on
-existing branch `wave/genomic-instability-oncogenic-empirical-2026-12-23`.
-Publication refs are recorded in the external checkpoint manifests, and the
+Current verified code HEAD is
+`2fc43001891c563dddb6e58b863e4d6be678947c`; remediation closure commits include
+`bf3df2332ecb70cc82288bde757e2c46e61fa852`,
+`09a4e627da194431d00b704ac5dc18c62b6f0ac2`,
+`b4f0e6f37e278195f0d8088dd438a5a04707fde4`, and
+`2fc43001891c563dddb6e58b863e4d6be678947c`. All six reviewer perspectives
+completed targeted re-review; correctness, security, reliability, architecture,
+quality, and simplicity have no remaining material findings at current code
+HEAD. Remediation substance: iterative 128-level raw JSON scanner with
+first-token provisional node/string budgets and named states; bounded
+errors/diagnostics and streaming diagnostic collectors; indexed D1/D6
+consistency checks; cached native_report/document/source/scope/full-pin binding;
+complete identifier-cache shape validation and streaming expected/actual digests
+only at materialization; centralized resource/selector registries; and shared
+native publication retained only for regenerative/combination/genomic. The 100
+exact selectors and 16 source-level selectors remain unchanged; empty canonical
+selector round trips remain supported and nonempty unsupported values reject.
+
+Final code evidence is under `/tmp/kilo/wave28-review-remediation/final-2fc43001/`.
+`full/11-summary.json` and logs record full `unittest discover` at **1,583 tests
+OK** (1,425.701s) and `scripts/verify_hub.py` at **1,583 tests OK** (1,426.620s),
+with **20 receipts**, **13 modalities**, **2 vectors**, and
+`web_bundle_status=ok`. Static AST counts **1,573 test methods across 65 files**;
+loader/execution is 1,583 because the 5-method publication mixin is inherited by
+three concrete classes (+10). Ruff `0.17.2` (CI-pinned) and `0.17.8` are clean
+on `src tests`; `git diff --check` and the worktree are clean.
+`release/verification-summary.json` and source/replay/package/runtime summaries
+record seeds 0/1 native and composed `stdout == file` and cross-seed exact;
+no-clobber exit 2 preserves sentinel/temp state, and nonregular or
+missing-parent-blocked destinations fail closed. All **29 artifact/request pins**
+and **12 composed pins** pass; canonical pins are unchanged (table above). The
+final focused gate is **325 tests**: native **84/84**, Wave 28 ledger **35/35**,
+shared ledger **159/159**, Wave 27 ledger **21/21**, and Wave 26 ledger
+**26/26**.
+
+Offline wheel (**1,028,667 bytes**, SHA-256
+`84e5dcd623c05bb6dc592f2abe01f40937044442024954fedd2fb942fd390cd5`) and sdist
+(**1,653,482 bytes**, SHA-256
+`a01a72596b0abc07e27989f4945f1360eb1425560f79a415ca6bab3c314742a0`) at version
+`0.10.0` passed isolated runtime on wheel Python **3.12.3** and **3.15.2** and
+sdist Python **3.12.3**, with all imports installed-only and native/composed pins
+exact. These package hashes were built from code commit
+`2fc43001891c563dddb6e58b863e4d6be678947c` and do not cover the later
+documentation commit. Secrets scans found no credentials: 32 high-entropy
+assignments were manually classified as public scientific/descriptive constants;
+provider-pattern and large-file scans were clean, with deliberate dummy fixtures
+documented. The demo/request remain SYNTHETIC TEST-ONLY empty/failing controls;
+maximum claim remains `eligible_for_scoped_human_review` (research completeness
+only), with no wet-lab validation, mutation-rate/effect/risk scoring, causal
+attribution, oncogenic/biological/clinical safety/efficacy/readiness, or
+human-translation claim.
+
+**Checkpoint designation for the documentation commit:**
+`checkpoint/wave28-review-remediation-2026-12-24` on existing branch
+`wave/genomic-instability-oncogenic-empirical-2026-12-23`. This is the planned
+checkpoint designation/release record for publication, not evidence the tag has
+already been pushed. The original Wave 28 checkpoint manifest remains
+historical; a distinct remediation manifest will be written at publication. The
 `origin/main` baseline remains
 `4e74ef6ac5e09f4a900bd1d0cf8004ae190bebf8`.
