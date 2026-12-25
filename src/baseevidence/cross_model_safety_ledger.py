@@ -15,7 +15,7 @@ import os
 import re
 import stat
 import tempfile
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping, MutableMapping, Sequence
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -141,6 +141,9 @@ from baseevidence.genomic_instability_oncogenic_empirical import (
 )
 from baseevidence.genomic_instability_oncogenic_empirical import (
     _canonical_number as _canonical_genomic_number,
+)
+from baseevidence.genomic_instability_oncogenic_empirical import (
+    _emit_canonical as _emit_genomic_canonical,
 )
 from baseevidence.genomic_instability_oncogenic_empirical import (
     _finite_decimal as _finite_genomic_decimal,
@@ -949,6 +952,7 @@ MAX_REQUEST_BYTES = 4_000_000
 MAX_REPORT_BYTES = 64_000_000
 MAX_AGGREGATE_REPORT_BYTES = 128_000_000
 MAX_OUTPUT_BYTES = 32_000_000
+# Regenerative-repair and combination-interaction projection/reporting intentionally share this universal declared cap.
 DECLARED_MAX_OUTPUT_BYTES = MAX_OUTPUT_BYTES
 MAX_JSON_NESTING = 128
 MAX_PROVISIONAL_JSON_NODES = 2_000_000
@@ -1172,16 +1176,114 @@ _MAX_ERROR_SAMPLE_KEYS = 8
 def _truncate_utf8(value: str, maximum_bytes: int = _MAX_ERROR_TEXT_BYTES) -> str:
     if maximum_bytes <= 0:
         return ""
-    chunks: list[str] = []
+    pieces: list[str] = []
+    prefix_bytes = [0]
     total = 0
-    for index, char in enumerate(value):
+    truncated = False
+    for char in value:
         encoded = char.encode("utf-8", "backslashreplace")
         if total + len(encoded) > maximum_bytes:
-            omitted = len(value) - index
-            return "".join(chunks) + f"... ({omitted} chars omitted)"
-        chunks.append(char)
+            truncated = True
+            break
+        pieces.append(encoded.decode("utf-8"))
         total += len(encoded)
-    return value
+        prefix_bytes.append(total)
+    if not truncated:
+        return "".join(pieces)
+    length = len(value)
+    suffix_builders = (
+        lambda omitted: f"... ({omitted} chars omitted)",
+        lambda omitted: f"... ({omitted} omitted)",
+        lambda omitted: f"...{omitted}",
+        lambda omitted: "...",
+    )
+    for suffix_builder in suffix_builders:
+        for prefix_length in range(len(pieces), -1, -1):
+            omitted = length - prefix_length
+            suffix = suffix_builder(omitted)
+            if prefix_bytes[prefix_length] + len(suffix.encode("utf-8")) <= maximum_bytes:
+                return "".join(pieces[:prefix_length]) + suffix
+    return "".join(pieces)
+
+
+def _bounded_json_equal(left: Any, right: Any) -> bool:
+    try:
+        stack: list[tuple[Any, Any, int]] = [(left, right, 1)]
+        nodes = 0
+        while stack:
+            current_left, current_right, depth = stack.pop()
+            if depth > MAX_JSON_NESTING:
+                return False
+            nodes += 1
+            if nodes > MAX_PROVISIONAL_JSON_NODES:
+                return False
+            if isinstance(current_left, Mapping):
+                if not isinstance(current_right, Mapping) or len(current_left) != len(current_right):
+                    return False
+                for key, value in current_left.items():
+                    if not isinstance(key, str) or key not in current_right:
+                        return False
+                    stack.append((value, current_right[key], depth + 1))
+                continue
+            if isinstance(current_left, (list, tuple)):
+                if (
+                    not isinstance(current_right, (list, tuple))
+                    or len(current_left) != len(current_right)
+                ):
+                    return False
+                for left_item, right_item in zip(current_left, current_right):
+                    stack.append((left_item, right_item, depth + 1))
+                continue
+            if current_left is None or current_right is None:
+                if current_left is not None or current_right is not None:
+                    return False
+                continue
+            if isinstance(current_left, bool) or isinstance(current_right, bool):
+                if not (
+                    isinstance(current_left, bool)
+                    and isinstance(current_right, bool)
+                    and current_left is current_right
+                ):
+                    return False
+                continue
+            if isinstance(current_left, str):
+                if not isinstance(current_right, str) or current_left != current_right:
+                    return False
+                continue
+            if isinstance(current_left, (int, float, Decimal)):
+                if type(current_left) is not type(current_right) or current_left != current_right:
+                    return False
+                continue
+            return False
+        return True
+    except (TypeError, ValueError, KeyError, OverflowError, RecursionError, ArithmeticError):
+        return False
+
+
+def _cached_plan_current_report(
+    document: Any,
+    cached_plan: Mapping[str, Any],
+    source_id: str,
+    label: str,
+) -> Mapping[str, Any]:
+    if not isinstance(document, Mapping):
+        raise ValueError(f"source {source_id} {label} report must be a JSON object")
+    if not isinstance(cached_plan, Mapping):
+        raise ValueError(f"source {source_id} {label} cached plan must be an object")
+    if "native_report" not in cached_plan:
+        raise ValueError(f"source {source_id} {label} cached plan is missing native_report")
+    cached_report = cached_plan["native_report"]
+    if cached_report is document:
+        return document
+    if not isinstance(cached_report, Mapping):
+        raise ValueError(
+            f"source {source_id} {label} cached plan native_report must be an object"
+        )
+    if not _bounded_json_equal(cached_report, document):
+        raise ValueError(
+            f"source {source_id} {label} cached plan native_report does not match current document"
+        )
+    return document
 
 
 def _bounded_repr(value: Any, maximum_bytes: int = _MAX_ERROR_TEXT_BYTES) -> str:
@@ -1394,7 +1496,6 @@ _REGENERATIVE_SCHEMA_CONFIG = _build_schema_config(
         ("preflight_status_records", "MAX_REGENERATIVE_ADAPTER_STATUS_RECORDS", True, False),
         ("preflight_status_work", "MAX_REGENERATIVE_ADAPTER_STATUS_WORK", True, False),
         ("serialized_lower_bound_bytes", "MAX_REGENERATIVE_ADAPTER_SERIALIZED_BYTES", True, False),
-        ("projected_output_bytes", "DECLARED_MAX_OUTPUT_BYTES", False, False),
     ),
 )
 _COMBINATION_SCHEMA_CONFIG = _build_schema_config(
@@ -1421,7 +1522,6 @@ _COMBINATION_SCHEMA_CONFIG = _build_schema_config(
         ("preflight_status_records", "MAX_COMBINATION_ADAPTER_STATUS_RECORDS", True, False),
         ("preflight_status_work", "MAX_COMBINATION_ADAPTER_STATUS_WORK", True, False),
         ("serialized_lower_bound_bytes", "MAX_COMBINATION_ADAPTER_SERIALIZED_BYTES", True, False),
-        ("projected_output_bytes", "DECLARED_MAX_OUTPUT_BYTES", False, False),
     ),
     raw_registry_keys=(
         "strata", "arms", "assignment_components", "units", "requirements", "assays",
@@ -4837,7 +4937,7 @@ def _adapt_longevity_aging_empirical(
             source_id, document, pin, scope_id, _cached_plan=plan,
         )
     if _cached_plan is not None:
-        report = _cached_plan["native_report"]
+        report = _cached_plan_current_report(document, _cached_plan, source_id, "longevity/aging")
     else:
         if document.get("scope_id") != scope_id:
             raise ValueError(f"source {source_id} scope_id does not match its declared request scope label")
@@ -5874,7 +5974,7 @@ def _adapt_regenerative_repair_empirical(
         )
     clone = (lambda value: value) if _preflight_only else copy.deepcopy
     if _cached_plan is not None:
-        report = _cached_plan["native_report"]
+        report = _cached_plan_current_report(document, _cached_plan, source_id, "regenerative-repair")
     else:
         if not isinstance(document, Mapping):
             raise ValueError(f"source {source_id} report must be a JSON object")
@@ -7958,7 +8058,7 @@ def _adapt_combination_interaction_empirical(
         )
     clone = (lambda value: value) if _preflight_only else copy.deepcopy
     if _cached_plan is not None:
-        report = _cached_plan["native_report"]
+        report = _cached_plan_current_report(document, _cached_plan, source_id, "combination-interaction")
     else:
         if not isinstance(document, Mapping):
             raise ValueError(f"source {source_id} report must be a JSON object")
@@ -8929,10 +9029,16 @@ def _validate_genomic_identifier_entries(value: Any, name: str) -> Sequence[Any]
     return entries
 
 
-def _validate_genomic_identifier_cache(identifier_cache: Any, source_id: str) -> Mapping[str, Any]:
+def _validate_genomic_identifier_cache(
+    identifier_cache: Any, source_id: str,
+) -> MutableMapping[str, Any]:
     if not isinstance(identifier_cache, Mapping):
         raise ValueError(
             f"source {source_id} genomic-instability cached plan identifier_cache must be an object"
+        )
+    if not isinstance(identifier_cache, MutableMapping):
+        raise ValueError(
+            f"source {source_id} genomic-instability cached plan identifier_cache must be a mutable object"
         )
     if any(not isinstance(key, str) for key in identifier_cache):
         raise ValueError(
@@ -8958,6 +9064,15 @@ def _validate_genomic_identifier_cache(identifier_cache: Any, source_id: str) ->
         raise ValueError(
             f"source {source_id} genomic-instability cached plan identifier_cache field(s) must be objects: "
             f"{', '.join(non_object)}"
+        )
+    non_mutable = [
+        key for key in _GENOMIC_IDENTIFIER_CACHE_OBJECT_KEYS
+        if not isinstance(identifier_cache[key], MutableMapping)
+    ]
+    if non_mutable:
+        raise ValueError(
+            f"source {source_id} genomic-instability cached plan identifier_cache field(s) must be mutable objects: "
+            f"{', '.join(non_mutable)}"
         )
     for key in _GENOMIC_IDENTIFIER_CACHE_OBJECT_KEYS:
         entries_by_id = identifier_cache[key]
@@ -8996,6 +9111,22 @@ def _validate_genomic_identifier_cache(identifier_cache: Any, source_id: str) ->
     return identifier_cache
 
 
+class _Sha256StreamingWriter:
+    __slots__ = ("_hasher",)
+
+    def __init__(self) -> None:
+        self._hasher = hashlib.sha256()
+
+    def write(self, chunk: bytes) -> None:
+        self._hasher.update(chunk)
+
+    def check_string(self, value: str, *, extra_bytes: int = 0) -> None:
+        return None
+
+    def hexdigest(self) -> str:
+        return self._hasher.hexdigest()
+
+
 def _genomic_identifier_cache_digest(identifier_cache: Mapping[str, Any], source_sha256: str) -> str:
     normalized: dict[str, Any] = {}
     for key in _GENOMIC_IDENTIFIER_CACHE_REQUIRED_KEYS:
@@ -9003,16 +9134,17 @@ def _genomic_identifier_cache_digest(identifier_cache: Mapping[str, Any], source
         if key == "unallocated_inventory" and value is None:
             value = ()
         normalized[key] = value
+    writer = _Sha256StreamingWriter()
     try:
-        encoded = _canonical_genomic_json({
+        _emit_genomic_canonical({
             "source_sha256": source_sha256,
             "identifier_cache": normalized,
-        })
-    except (TypeError, ValueError, KeyError) as error:
+        }, writer)
+    except (TypeError, ValueError, KeyError, OverflowError, RecursionError) as error:
         raise ValueError(
             f"genomic-instability cached plan identifier_cache cannot be canonicalized: {error}"
         ) from error
-    return hashlib.sha256(encoded).hexdigest()
+    return writer.hexdigest()
 
 
 def _genomic_raw_structural_work(document: Mapping[str, Any]) -> tuple[int, int]:
@@ -9175,7 +9307,7 @@ def _adapt_genomic_instability_oncogenic_empirical(
     clone = (lambda value: value) if _preflight_only else copy.deepcopy
     raw_accounting: dict[str, int] | None = None
     if _cached_plan is not None:
-        report = _cached_plan["native_report"]
+        report = _cached_plan_current_report(document, _cached_plan, source_id, "genomic-instability")
         raw_accounting = _cached_plan.get("raw_accounting")
     else:
         if not isinstance(document, Mapping):
@@ -9447,7 +9579,7 @@ def _adapt_genomic_instability_oncogenic_empirical(
         return result
 
     def component_identifiers(
-        component_id: str, cache: Mapping[str, Any] = identifier_cache,
+        component_id: str, cache: MutableMapping[str, Any] = identifier_cache,
     ) -> tuple[tuple[str, Any, str | None], ...]:
         target = cache["component_identifiers"]
         cached = target.get(component_id)
@@ -9469,7 +9601,7 @@ def _adapt_genomic_instability_oncogenic_empirical(
         return cached
 
     def unit_base_identifiers(
-        unit_id: str, cache: Mapping[str, Any] = identifier_cache,
+        unit_id: str, cache: MutableMapping[str, Any] = identifier_cache,
     ) -> tuple[tuple[str, Any, str | None], ...]:
         target = cache["unit_base_identifiers"]
         cached = target.get(unit_id)
@@ -9492,7 +9624,7 @@ def _adapt_genomic_instability_oncogenic_empirical(
         return cached
 
     def unit_terminal_identifiers(
-        unit_id: str, cache: Mapping[str, Any] = identifier_cache,
+        unit_id: str, cache: MutableMapping[str, Any] = identifier_cache,
     ) -> tuple[tuple[str, Any, str | None], ...]:
         target = cache["unit_terminal_identifiers"]
         cached = target.get(unit_id)
@@ -9877,7 +10009,7 @@ def _adapt_genomic_instability_oncogenic_empirical(
     mirror_occurrence_count = len(mirror_unit_ids) if native_mirror_active else 0
 
     def arm_analyzed_units(
-        arm_id: str, cache: Mapping[str, Any] = identifier_cache,
+        arm_id: str, cache: MutableMapping[str, Any] = identifier_cache,
     ) -> tuple[str, ...]:
         target = cache["arm_analyzed_units"]
         cached = target.get(arm_id)
@@ -9894,7 +10026,7 @@ def _adapt_genomic_instability_oncogenic_empirical(
         return cached
 
     def unallocated_unit_inventory(
-        cache: Mapping[str, Any] = identifier_cache,
+        cache: MutableMapping[str, Any] = identifier_cache,
     ) -> tuple[tuple[str, tuple[Any, ...], tuple[Any, ...]], ...]:
         cached = cache["unallocated_inventory"]
         if cached is None:
@@ -9905,7 +10037,7 @@ def _adapt_genomic_instability_oncogenic_empirical(
             cache["unallocated_inventory"] = cached
         return cached
 
-    def populate_identifier_cache(cache: dict[str, Any]) -> dict[str, Any]:
+    def populate_identifier_cache(cache: MutableMapping[str, Any]) -> MutableMapping[str, Any]:
         for component_id in sorted(assignment_components):
             component_identifiers(component_id, cache)
         for unit_id in sorted(units):
@@ -9918,8 +10050,7 @@ def _adapt_genomic_instability_oncogenic_empirical(
 
     if _cached_plan is None:
         populate_identifier_cache(identifier_cache)
-        identifier_cache_digest = _genomic_identifier_cache_digest(identifier_cache, pin["sha256"])
-    else:
+    elif not _preflight_only and not _accounting_only:
         expected_identifier_cache = populate_identifier_cache(_empty_genomic_identifier_cache())
         expected_identifier_cache_digest = _genomic_identifier_cache_digest(
             expected_identifier_cache, pin["sha256"],
@@ -9927,16 +10058,10 @@ def _adapt_genomic_instability_oncogenic_empirical(
         actual_identifier_cache_digest = _genomic_identifier_cache_digest(
             identifier_cache, pin["sha256"],
         )
-        stored_identifier_cache_digest = _cached_plan.get("identifier_cache_digest")
-        if (
-            not isinstance(stored_identifier_cache_digest, str)
-            or stored_identifier_cache_digest != expected_identifier_cache_digest
-            or actual_identifier_cache_digest != expected_identifier_cache_digest
-        ):
+        if expected_identifier_cache_digest != actual_identifier_cache_digest:
             raise ValueError(
                 f"source {source_id} genomic-instability cached plan identifier_cache digest mismatch"
             )
-        identifier_cache_digest = expected_identifier_cache_digest
 
     def inventory_domain_identifiers(domain: str, add) -> None:
         for kind, identifier, pointer in source_identifiers:
@@ -10128,7 +10253,6 @@ def _adapt_genomic_instability_oncogenic_empirical(
                 "source_id": source_id, "pin": pin, "scope_id": scope_id,
                 "resource_usage": early_usage, "raw_accounting": raw_accounting,
                 "identifier_cache": identifier_cache,
-                "identifier_cache_digest": identifier_cache_digest,
             }
     domain_preflight_plans: dict[str, Any] = (
         {} if _cached_plan is None or _cached_plan.get("accounting_only") else _cached_plan["domains"]
@@ -10719,7 +10843,6 @@ def _adapt_genomic_instability_oncogenic_empirical(
             "resource_usage": preflight_usage,
             "raw_accounting": raw_accounting,
             "identifier_cache": identifier_cache,
-            "identifier_cache_digest": identifier_cache_digest,
         }
         if _cached_plan is not None and _cached_plan.get("accounting_only"):
             _cached_plan.clear()
@@ -13117,63 +13240,76 @@ def compose_safety_evidence_ledger(request_path: str | Path) -> dict[str, Any]:
             plan = _adapt_longevity_aging_empirical(
                 entry["source_id"], report_document, pin, entry["scope_id"], _preflight_only=True,
             )
-            source_items.append((entry, plan))
-            longevity_plans.append(plan)
+            source_items.append((entry, plan, report_document))
+            longevity_plans.append((plan, report_document))
         elif report_document.get("schema_id") == REGENERATIVE_REPAIR_EMPIRICAL_SCHEMA:
             plan = _adapt_regenerative_repair_empirical(
                 entry["source_id"], report_document, pin, entry["scope_id"], _preflight_only=True,
             )
-            source_items.append((entry, plan))
-            regenerative_plans.append(plan)
+            source_items.append((entry, plan, report_document))
+            regenerative_plans.append((plan, report_document))
         elif report_document.get("schema_id") == COMBINATION_INTERACTION_EMPIRICAL_SCHEMA:
             plan = _adapt_combination_interaction_empirical(
                 entry["source_id"], report_document, pin, entry["scope_id"],
                 _preflight_only=True, _accounting_only=True,
             )
-            source_items.append((entry, plan))
-            combination_plans.append(plan)
+            source_items.append((entry, plan, report_document))
+            combination_plans.append((plan, report_document))
         elif report_document.get("schema_id") == GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_SCHEMA:
             plan = _adapt_genomic_instability_oncogenic_empirical(
                 entry["source_id"], report_document, pin, entry["scope_id"],
                 _preflight_only=True, _accounting_only=True,
             )
-            source_items.append((entry, plan))
-            genomic_plans.append(plan)
+            source_items.append((entry, plan, report_document))
+            genomic_plans.append((plan, report_document))
         else:
             source_items.append((
                 entry, _adapt_source(entry["source_id"], report_document, pin, entry["scope_id"]),
+                report_document,
             ))
-    _enforce_longevity_aggregate_preflight([plan["resource_usage"] for plan in longevity_plans])
-    _enforce_regenerative_aggregate_preflight([plan["resource_usage"] for plan in regenerative_plans])
-    _enforce_combination_aggregate_preflight([plan["resource_usage"] for plan in combination_plans])
-    _enforce_genomic_aggregate_preflight([plan["resource_usage"] for plan in genomic_plans])
-    for plan in combination_plans:
+    _enforce_longevity_aggregate_preflight([
+        plan["resource_usage"] for plan, _report_document in longevity_plans
+    ])
+    _enforce_regenerative_aggregate_preflight([
+        plan["resource_usage"] for plan, _report_document in regenerative_plans
+    ])
+    _enforce_combination_aggregate_preflight([
+        plan["resource_usage"] for plan, _report_document in combination_plans
+    ])
+    _enforce_genomic_aggregate_preflight([
+        plan["resource_usage"] for plan, _report_document in genomic_plans
+    ])
+    for plan, report_document in combination_plans:
         _adapt_combination_interaction_empirical(
-            plan["source_id"], plan["native_report"], pin=plan["pin"],
+            plan["source_id"], report_document, pin=plan["pin"],
             scope_id=plan["scope_id"], _preflight_only=True, _cached_plan=plan,
         )
-    for plan in genomic_plans:
+    for plan, report_document in genomic_plans:
         _adapt_genomic_instability_oncogenic_empirical(
-            plan["source_id"], plan["native_report"], pin=plan["pin"],
+            plan["source_id"], report_document, pin=plan["pin"],
             scope_id=plan["scope_id"], _preflight_only=True, _cached_plan=plan,
         )
-    _enforce_combination_aggregate_preflight([plan["resource_usage"] for plan in combination_plans])
-    _enforce_genomic_aggregate_preflight([plan["resource_usage"] for plan in genomic_plans])
+    _enforce_combination_aggregate_preflight([
+        plan["resource_usage"] for plan, _report_document in combination_plans
+    ])
+    _enforce_genomic_aggregate_preflight([
+        plan["resource_usage"] for plan, _report_document in genomic_plans
+    ])
     sources = [
         _adapt_genomic_instability_oncogenic_empirical(
-            entry["source_id"], item["native_report"], pin=item["pin"], scope_id=entry["scope_id"],
+            entry["source_id"], report_document, pin=item["pin"], scope_id=entry["scope_id"],
             _cached_plan=item,
         ) if item.get("_genomic_plan") else _adapt_combination_interaction_empirical(
-            entry["source_id"], item["native_report"], pin=item["pin"], scope_id=entry["scope_id"],
+            entry["source_id"], report_document, pin=item["pin"], scope_id=entry["scope_id"],
             _cached_plan=item,
         ) if item.get("_combination_plan") else _adapt_regenerative_repair_empirical(
-            entry["source_id"], item["native_report"], pin=item["pin"], scope_id=entry["scope_id"],
+            entry["source_id"], report_document, pin=item["pin"], scope_id=entry["scope_id"],
             _cached_plan=item,
         ) if item.get("_regenerative_plan") else _adapt_longevity_aging_empirical(
-            entry["source_id"], item["native_report"], pin=item["pin"], scope_id=entry["scope_id"],
+            entry["source_id"], report_document, pin=item["pin"], scope_id=entry["scope_id"],
             _cached_plan=item,
         ) if item.get("_longevity_plan") else item
-        for entry, item in source_items
+        for entry, item, report_document in source_items
     ]
     return _compose(
         ledger_id,

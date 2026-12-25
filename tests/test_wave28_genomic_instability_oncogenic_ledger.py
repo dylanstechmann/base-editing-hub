@@ -14,6 +14,7 @@ import unittest
 from contextlib import ExitStack, redirect_stderr, redirect_stdout
 from decimal import ROUND_DOWN, Decimal, localcontext
 from pathlib import Path
+from types import MappingProxyType
 from unittest import mock
 
 from baseevidence import cross_model_safety_ledger as ledger_module
@@ -2479,11 +2480,11 @@ class Wave28GenomicInstabilityOncogenicLedgerBasicChecks(unittest.TestCase):
             cached_component_ids = set(component_cache)
 
             ledger_module._adapt_genomic_instability_oncogenic_empirical(
-                "TEST-WAVE28-CACHE-REUSE", parsed, pin, scope,
+                "TEST-WAVE28-CACHE-REUSE", report, pin, scope,
                 _preflight_only=True, _cached_plan=accounting,
             )
             materialized = ledger_module._adapt_genomic_instability_oncogenic_empirical(
-                "TEST-WAVE28-CACHE-REUSE", parsed, pin, scope,
+                "TEST-WAVE28-CACHE-REUSE", report, pin, scope,
                 _cached_plan=accounting,
             )
         self.assertEqual(materialized["schema_id"], ledger_module.GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_SCHEMA)
@@ -2664,7 +2665,7 @@ class Wave28GenomicInstabilityOncogenicLedgerBasicChecks(unittest.TestCase):
 
         def materialize_cached(candidate):
             return ledger_module._adapt_genomic_instability_oncogenic_empirical(
-                "TEST-WAVE28-CACHE-DIGEST", parsed, pin, scope, _cached_plan=candidate,
+                "TEST-WAVE28-CACHE-DIGEST", report, pin, scope, _cached_plan=candidate,
             )
 
         valid = materialize_cached(copy.deepcopy(plan))
@@ -2714,15 +2715,6 @@ class Wave28GenomicInstabilityOncogenicLedgerBasicChecks(unittest.TestCase):
                 mutate(candidate["identifier_cache"])
                 with self.subTest(tamper=name), self.assertRaisesRegex(ValueError, "identifier_cache"):
                     materialize_cached(candidate)
-            for stale in ("0" * 64, None):
-                candidate = copy.deepcopy(plan)
-                candidate["identifier_cache_digest"] = stale
-                with self.subTest(stale_digest=stale), self.assertRaisesRegex(ValueError, "identifier_cache"):
-                    materialize_cached(candidate)
-            missing_digest = copy.deepcopy(plan)
-            missing_digest.pop("identifier_cache_digest")
-            with self.assertRaisesRegex(ValueError, "identifier_cache"):
-                materialize_cached(missing_digest)
             malformed_inventories = (
                 ("non_iterable", 7),
                 ("string", "bad"),
@@ -2740,6 +2732,139 @@ class Wave28GenomicInstabilityOncogenicLedgerBasicChecks(unittest.TestCase):
                     materialize_cached(candidate)
                 self.assertNotIsInstance(raised.exception, TypeError)
         self.assertGreater(len(plan["identifier_cache"]["unallocated_inventory"]), 0)
+
+    def test_cached_plan_report_substitution_is_rejected_before_emission(self):
+        _animal_report, animal_raw, animal_composed, _document = self.complete["animal"]
+        parsed = ledger_module._parse_report_json(animal_raw, "TEST-WAVE28-CACHED-REPORT")
+        pin = {"path": "animal.json", "bytes": len(animal_raw), "sha256": hashlib.sha256(animal_raw).hexdigest()}
+        scope = animal_composed["sources"][0]["scope_id"]
+        plan = ledger_module._adapt_genomic_instability_oncogenic_empirical(
+            "TEST-WAVE28-CACHED-REPORT", parsed, pin, scope, _preflight_only=True,
+        )
+        self.assertNotIn("identifier_cache_digest", plan)
+
+        def materialize(candidate, document=parsed):
+            return ledger_module._adapt_genomic_instability_oncogenic_empirical(
+                "TEST-WAVE28-CACHED-REPORT", document, pin, scope, _cached_plan=candidate,
+            )
+
+        baseline = materialize(copy.deepcopy(plan))
+        self.assertEqual(baseline["schema_id"], ledger_module.GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_SCHEMA)
+        distinct_same = materialize(plan, copy.deepcopy(parsed))
+        self.assertEqual(
+            ledger_module._canonical_genomic_json(distinct_same),
+            ledger_module._canonical_genomic_json(baseline),
+        )
+        tampered = copy.deepcopy(plan)
+        cached_report = tampered["native_report"]
+        observation = next(
+            item for item in cached_report["observations"]
+            if item["observation_id"] == "TEST-O-00069"
+        )
+        observation["vaf"] = observation["vaf"] + Decimal("0.1")
+        gate = cached_report["evidence_gates"][next(iter(cached_report["evidence_gates"]))]
+        gate["evidence_status"] = "blocked_insufficient"
+        gate["gate_passed_for_research_evidence"] = False
+        gate["blocking_codes"] = ["TAMPERED-BLOCKING-CODE"]
+        gate["blocking_reasons"] = ["TAMPERED-BLOCKING-REASON"]
+        first_flag = next(iter(cached_report["claim_flags"]))
+        cached_report["claim_flags"][first_flag] = True
+        with mock.patch.object(
+            ledger_module, "_empirical_domain", side_effect=AssertionError("domain emitted before report correspondence"),
+        ):
+            with self.assertRaisesRegex(ValueError, "cached plan native_report does not match"):
+                materialize(tampered)
+            for bad_document in ([], None, "report"):
+                with self.subTest(bad_document=type(bad_document).__name__), self.assertRaises(ValueError):
+                    materialize(copy.deepcopy(plan), bad_document)
+            for bad_native in (None, [], "report", {}):
+                candidate = copy.deepcopy(plan)
+                candidate["native_report"] = bad_native
+                with self.subTest(bad_native=repr(bad_native)), self.assertRaises(ValueError):
+                    materialize(candidate)
+            missing_native = copy.deepcopy(plan)
+            missing_native.pop("native_report")
+            with self.assertRaises(ValueError):
+                materialize(missing_native)
+            cyclic = {}
+            cyclic["self"] = cyclic
+            candidate = copy.deepcopy(plan)
+            candidate["native_report"] = cyclic
+            with self.assertRaises(ValueError) as raised:
+                materialize(candidate)
+            self.assertNotIsInstance(raised.exception, (TypeError, RecursionError))
+
+    def test_cache_digest_call_counts_and_streaming_digest_parity(self):
+        _animal_report, animal_raw, animal_composed, _document = self.complete["animal"]
+        parsed = ledger_module._parse_report_json(animal_raw, "TEST-WAVE28-DIGEST-COUNTS")
+        pin = {"path": "animal.json", "bytes": len(animal_raw), "sha256": hashlib.sha256(animal_raw).hexdigest()}
+        scope = animal_composed["sources"][0]["scope_id"]
+        original_digest = ledger_module._genomic_identifier_cache_digest
+        with mock.patch.object(
+            ledger_module, "_genomic_identifier_cache_digest", wraps=original_digest,
+        ) as digest_spy:
+            accounting = ledger_module._adapt_genomic_instability_oncogenic_empirical(
+                "TEST-WAVE28-DIGEST-COUNTS", parsed, pin, scope,
+                _preflight_only=True, _accounting_only=True,
+            )
+            self.assertEqual(digest_spy.call_count, 0)
+            full_plan = ledger_module._adapt_genomic_instability_oncogenic_empirical(
+                "TEST-WAVE28-DIGEST-COUNTS", parsed, pin, scope,
+                _preflight_only=True, _cached_plan=accounting,
+            )
+            self.assertEqual(digest_spy.call_count, 0)
+            materialized = ledger_module._adapt_genomic_instability_oncogenic_empirical(
+                "TEST-WAVE28-DIGEST-COUNTS", parsed, pin, scope, _cached_plan=full_plan,
+            )
+            self.assertEqual(digest_spy.call_count, 2)
+        self.assertEqual(materialized["schema_id"], ledger_module.GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_SCHEMA)
+        cache = full_plan["identifier_cache"]
+        normalized = {
+            key: cache[key] for key in ledger_module._GENOMIC_IDENTIFIER_CACHE_REQUIRED_KEYS
+        }
+        if normalized["unallocated_inventory"] is None:
+            normalized["unallocated_inventory"] = ()
+        previous_digest = hashlib.sha256(ledger_module._canonical_genomic_json({
+            "source_sha256": pin["sha256"],
+            "identifier_cache": normalized,
+        })).hexdigest()
+        self.assertEqual(ledger_module._genomic_identifier_cache_digest(cache, pin["sha256"]), previous_digest)
+        empty_cache = {
+            "component_identifiers": {}, "unit_base_identifiers": {},
+            "unit_terminal_identifiers": {}, "arm_analyzed_units": {},
+            "unallocated_inventory": None,
+        }
+        previous_empty = hashlib.sha256(ledger_module._canonical_genomic_json({
+            "source_sha256": pin["sha256"],
+            "identifier_cache": {**empty_cache, "unallocated_inventory": ()},
+        })).hexdigest()
+        self.assertEqual(
+            ledger_module._genomic_identifier_cache_digest(empty_cache, pin["sha256"]),
+            previous_empty,
+        )
+
+    def test_cached_identifier_cache_requires_mutable_mapping_containers(self):
+        parsed = ledger_module._parse_report_json(self.demo_raw, "TEST-WAVE28-READONLY-CACHE")
+        pin = {"path": "demo.json", "bytes": len(self.demo_raw), "sha256": hashlib.sha256(self.demo_raw).hexdigest()}
+        scope = self.demo_report["scope_id"]
+        plan = ledger_module._adapt_genomic_instability_oncogenic_empirical(
+            "TEST-WAVE28-READONLY-CACHE", parsed, pin, scope, _preflight_only=True,
+        )
+        with mock.patch.object(
+            ledger_module, "_empirical_domain", side_effect=AssertionError("domain emitted before cache validation"),
+        ):
+            read_only_top = copy.deepcopy(plan)
+            read_only_top["identifier_cache"] = MappingProxyType(dict(read_only_top["identifier_cache"]))
+            with self.assertRaisesRegex(ValueError, "mutable"):
+                ledger_module._adapt_genomic_instability_oncogenic_empirical(
+                    "TEST-WAVE28-READONLY-CACHE", parsed, pin, scope, _cached_plan=read_only_top,
+                )
+            read_only_inner = copy.deepcopy(plan)
+            read_only_inner["identifier_cache"]["component_identifiers"] = MappingProxyType({})
+            with self.assertRaisesRegex(ValueError, "mutable"):
+                ledger_module._adapt_genomic_instability_oncogenic_empirical(
+                    "TEST-WAVE28-READONLY-CACHE", parsed, pin, scope, _cached_plan=read_only_inner,
+                )
 
     def test_valid_empty_plan_and_empty_identifier_cache_still_materialize(self):
         parsed = ledger_module._parse_report_json(self.demo_raw, "TEST-WAVE28-EMPTY-PLAN")

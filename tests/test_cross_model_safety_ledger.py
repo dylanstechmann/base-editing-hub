@@ -1704,6 +1704,26 @@ class CrossModelSafetyLedgerChecks(unittest.TestCase):
         self.assertIn("duplicate JSON object key", message)
         self.assertNotIn(duplicate_key, message)
 
+    def test_bounded_utf8_truncation_for_small_maxima_and_multibyte_text(self):
+        samples = (
+            "", "a", "abcdefghij", "x" * 100, "é" * 40, "😀" * 40, "e\u0301" * 40,
+            "mix-é-😀-" * 30, "\ud800" * 12,
+        )
+        for maximum in range(0, 48):
+            for sample in samples:
+                with self.subTest(maximum=maximum, sample=sample[:8]):
+                    result = ledger_module._truncate_utf8(sample, maximum)
+                    self.assertLessEqual(len(result.encode("utf-8")), maximum)
+        useful = ledger_module._truncate_utf8("x" * 100, 40)
+        self.assertLessEqual(len(useful.encode("utf-8")), 40)
+        self.assertIn("omitted", useful)
+        self.assertIn("82 chars omitted", useful)
+        multibyte = ledger_module._truncate_utf8("é" * 100, 60)
+        self.assertLessEqual(len(multibyte.encode("utf-8")), 60)
+        self.assertIn("omitted", multibyte)
+        self.assertEqual(ledger_module._truncate_utf8("abc", 0), "")
+        self.assertEqual(ledger_module._truncate_utf8("abc", -1), "")
+
     def test_native_domain_canonical_requirement_roundtrip_and_empty_shared_selectors(self):
         reports = [{
             "source_id": "TEST-CANONICAL", "path": "report.json", "bytes": 1,

@@ -5676,6 +5676,232 @@ class GenomicInstabilityWave28ReviewRemediationTests(unittest.TestCase):
         self.assertLessEqual(max(issues.raw_message_bytes), empirical.MAX_BLOCKING_REASON_TEXT_BYTES)
         self.assertLess(issues.reason_bytes, empirical.MAX_BLOCKING_REASON_BYTES)
 
+    def test_diagnostic_decimal_compaction_is_lazy_on_no_issue_paths(self):
+        with mock.patch.object(
+            empirical, "_compact_diagnostic_decimal", wraps=empirical._compact_diagnostic_decimal
+        ) as decimal_mock:
+            self.assert_eligible(copy.deepcopy(self.animal))
+        self.assertEqual(0, decimal_mock.call_count)
+
+        class ProbeDecimal(Decimal):
+            as_tuple_calls = 0
+
+            def as_tuple(self):
+                type(self).as_tuple_calls += 1
+                return super().as_tuple()
+
+            def __str__(self):
+                raise AssertionError("full Decimal string conversion used")
+
+            def __repr__(self):
+                raise AssertionError("full Decimal repr conversion used")
+
+            def __format__(self, spec):
+                raise AssertionError("full Decimal format conversion used")
+
+        ProbeDecimal.as_tuple_calls = 0
+        d1_d6_observations = [
+            {
+                "domain": D1, "role": "downstream_clone_lesion_persistence", "unit_id": "TEST-U-ELIGIBLE",
+                "scheduled_time": ProbeDecimal(1), "detection_status": "positive", "persistence_state": "present",
+            },
+            {
+                "domain": D6, "role": "lesion_clone_persistence", "unit_id": "TEST-U-ELIGIBLE",
+                "scheduled_time": ProbeDecimal(2), "clone_persistence_state": "persistent",
+                "lesion_persistence_state": "persistent",
+            },
+            {
+                "domain": D1, "role": "edit_persistence", "unit_id": "TEST-U-ELIGIBLE",
+                "scheduled_time": ProbeDecimal(1), "detection_status": "positive", "persistence_state": "present",
+            },
+            {
+                "domain": D6, "role": "edit_persistence", "unit_id": "TEST-U-ELIGIBLE",
+                "scheduled_time": ProbeDecimal(2), "persistence_state": "persistent",
+            },
+            {
+                "domain": D1, "role": "vector_genome_presence", "unit_id": "TEST-U-ELIGIBLE",
+                "scheduled_time": ProbeDecimal(1), "detection_status": "positive", "persistence_state": "present",
+            },
+            {
+                "domain": D6, "role": "vector_genome_persistence", "unit_id": "TEST-U-ELIGIBLE",
+                "scheduled_time": ProbeDecimal(2), "persistence_state": "persistent",
+            },
+            {
+                "domain": D1, "role": "editor_biological_activity", "unit_id": "TEST-U-ELIGIBLE",
+                "scheduled_time": ProbeDecimal(1), "detection_status": "positive", "persistence_state": "present",
+            },
+            {
+                "domain": D1, "role": "vector_biological_activity", "unit_id": "TEST-U-ELIGIBLE",
+                "scheduled_time": ProbeDecimal(1), "detection_status": "positive", "persistence_state": "present",
+            },
+            {
+                "domain": D6, "role": "editor_and_vector_activity_clearance", "unit_id": "TEST-U-ELIGIBLE",
+                "scheduled_time": ProbeDecimal(2), "editor_activity_state": "persistent",
+                "vector_activity_state": "persistent",
+            },
+        ]
+        issues = empirical._Issues(empirical._WorkBudget())
+        self.assertIsNone(
+            empirical._add_d1_d6_consistency_issues({"observations": d1_d6_observations}, issues)
+        )
+        self.assertEqual([], issues.reasons)
+        neoplasia_registries = {
+            "requirements": [{"requirement_id": "R5", "role": "incident_neoplasia_incidence"}],
+            "observations": [
+                {
+                    "domain": D5, "requirement_id": "R5", "detection_status": "positive",
+                    "pathology_confirmation_status": "confirmed_positive", "lesion_behaviour": "malignant",
+                    "organism_incidence_status": "positive", "ascertainment_source": "autopsy",
+                    "unit_id": "TEST-U-ELIGIBLE", "scheduled_time": ProbeDecimal(1),
+                    "lesion_relation": "primary",
+                },
+                {
+                    "domain": D6, "role": "late_surveillance_ascertainment", "unit_id": "TEST-U-ELIGIBLE",
+                    "scheduled_time": ProbeDecimal(1), "late_event_type": "new_primary",
+                    "detection_status": "positive",
+                },
+            ],
+        }
+        neoplasia_issues = empirical._Issues(empirical._WorkBudget())
+        self.assertIsNone(
+            empirical._add_d5_d6_neoplasia_consistency_issues(neoplasia_registries, neoplasia_issues)
+        )
+        self.assertEqual([], neoplasia_issues.reasons)
+        self.assertEqual(0, ProbeDecimal.as_tuple_calls)
+
+    def test_issues_reason_bytes_are_per_instance_while_budget_aggregates(self):
+        budget = empirical._WorkBudget()
+        first = empirical._Issues(budget)
+        second = empirical._Issues(budget)
+        first.add("first_code", "a" * 20)
+        second.add("second_code", "b" * 30)
+        self.assertEqual(20, first.reason_bytes)
+        self.assertEqual(30, second.reason_bytes)
+        self.assertEqual(50, budget.blocking_reason_bytes)
+        first.add("first_code", "a" * 20)
+        self.assertEqual(20, first.reason_bytes)
+        self.assertEqual(30, second.reason_bytes)
+        self.assertEqual(50, budget.blocking_reason_bytes)
+
+        capped_budget = empirical._WorkBudget()
+        one = empirical._Issues(capped_budget)
+        two = empirical._Issues(capped_budget)
+        with mock.patch.object(empirical, "MAX_BLOCKING_REASON_BYTES", 50):
+            one.add("one_code", "x" * 25)
+            two.add("two_code", "y" * 25)
+            self.assertEqual(25, one.reason_bytes)
+            self.assertEqual(25, two.reason_bytes)
+            self.assertEqual(50, capped_budget.blocking_reason_bytes)
+            with self.assertRaisesRegex(ValueError, "blocking reason bytes exceed"):
+                two.add("overflow_code", "z")
+            self.assertEqual(25, one.reason_bytes)
+            self.assertEqual(25, two.reason_bytes)
+            self.assertEqual(50, capped_budget.blocking_reason_bytes)
+            self.assertEqual(1, len(two.reasons))
+
+    def test_d1_d6_consistency_indexes_avoid_per_record_rescans(self):
+        class CountingDecimal(Decimal):
+            comparisons = 0
+
+            def __lt__(self, other):
+                type(self).comparisons += 1
+                return Decimal.__lt__(self, other)
+
+            def __le__(self, other):
+                type(self).comparisons += 1
+                return Decimal.__le__(self, other)
+
+            def __gt__(self, other):
+                type(self).comparisons += 1
+                return Decimal.__gt__(self, other)
+
+            def __ge__(self, other):
+                type(self).comparisons += 1
+                return Decimal.__ge__(self, other)
+
+            def __eq__(self, other):
+                type(self).comparisons += 1
+                return Decimal.__eq__(self, other)
+
+            __hash__ = Decimal.__hash__
+
+        class CountingObservation(dict):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                self.reads = {}
+
+            def __getitem__(self, key):
+                self.reads[key] = self.reads.get(key, 0) + 1
+                return super().__getitem__(key)
+
+        class CountingObservations(list):
+            def __init__(self, values):
+                super().__init__(values)
+                self.iterations = 0
+
+            def __iter__(self):
+                self.iterations += 1
+                return super().__iter__()
+
+        d1_count = 64
+        d6_count = 16
+        unit_id = "TEST-U-PERF"
+        observations = []
+        d1_records_by_role = {}
+        for role in (
+            "downstream_clone_lesion_persistence",
+            "edit_persistence",
+            "vector_genome_presence",
+            "editor_biological_activity",
+            "vector_biological_activity",
+        ):
+            records = []
+            for index in range(d1_count):
+                record = CountingObservation(
+                    domain=D1, role=role, unit_id=unit_id,
+                    scheduled_time=CountingDecimal(100 + index),
+                    detection_status="positive", persistence_state="present",
+                )
+                records.append(record)
+                observations.append(record)
+            d1_records_by_role[role] = records
+        for time_index in range(d6_count):
+            d6_time = Decimal(time_index)
+            observations.append({
+                "domain": D6, "role": "lesion_clone_persistence", "unit_id": unit_id,
+                "scheduled_time": d6_time, "clone_persistence_state": "persistent",
+                "lesion_persistence_state": "persistent",
+            })
+            for role in ("edit_persistence", "vector_genome_persistence"):
+                observations.append({
+                    "domain": D6, "role": role, "unit_id": unit_id,
+                    "scheduled_time": d6_time, "persistence_state": "persistent",
+                })
+            observations.append({
+                "domain": D6, "role": "editor_and_vector_activity_clearance", "unit_id": unit_id,
+                "scheduled_time": d6_time, "editor_activity_state": "persistent",
+                "vector_activity_state": "persistent",
+            })
+        countable_observations = CountingObservations(observations)
+        issues = empirical._Issues(empirical._WorkBudget())
+        CountingDecimal.comparisons = 0
+        self.assertIsNone(
+            empirical._add_d1_d6_consistency_issues({"observations": countable_observations}, issues)
+        )
+        comparison_count = CountingDecimal.comparisons
+        self.assertEqual(
+            {
+                "d1_d6_persistence_mismatch", "d1_d6_edit_persistence_mismatch",
+                "d1_d6_vector_persistence_mismatch", "d1_d6_activity_state_mismatch",
+            },
+            set(issues.codes),
+        )
+        self.assertLessEqual(countable_observations.iterations, 1)
+        for role, records in d1_records_by_role.items():
+            reads = sum(record.reads.get("scheduled_time", 0) for record in records)
+            self.assertLessEqual(reads, d1_count, role)
+        self.assertLessEqual(comparison_count, 12 * (d1_count + d6_count))
+
 
 class GenomicInstabilityNativeOutputPublicationTests(
     NativeOutputPublicationRegressionMixin, unittest.TestCase
