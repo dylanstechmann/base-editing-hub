@@ -7,6 +7,7 @@ import runpy
 import subprocess
 import sys
 import tempfile
+import tracemalloc
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from decimal import Decimal
@@ -1589,6 +1590,7 @@ class CrossModelSafetyLedgerChecks(unittest.TestCase):
             + b"[" * nested + b'"hello"' + b"]" * nested + b"}"
         )
         with (
+            mock.patch.object(ledger_module, "MAX_JSON_NESTING", nested + 10),
             mock.patch.object(ledger_module, "MAX_COMBINATION_JSON_NESTING", nested + 10),
             mock.patch.object(ledger_module, "MAX_GENOMIC_JSON_NESTING", nested + 10),
         ):
@@ -1605,6 +1607,7 @@ class CrossModelSafetyLedgerChecks(unittest.TestCase):
             + b',"schema_id":"' + schema_text.encode("ascii") + b'"}'
         )
         with (
+            mock.patch.object(ledger_module, "MAX_JSON_NESTING", nested + 10),
             mock.patch.object(ledger_module, "MAX_COMBINATION_JSON_NESTING", nested + 10),
             mock.patch.object(ledger_module, "MAX_GENOMIC_JSON_NESTING", nested + 10),
         ):
@@ -1612,6 +1615,47 @@ class CrossModelSafetyLedgerChecks(unittest.TestCase):
                 ledger_module._report_raw_json_stats(late_raw, "TEST-DEEP-LATE"),
                 (nested + 3, nested + 2, expected_string_bytes, schema_text),
             )
+
+    def test_report_raw_scanner_global_nesting_cap_bounds_deep_inputs(self):
+        limit = ledger_module.MAX_JSON_NESTING
+        valid = b"[" * (limit - 1) + b"0" + b"]" * (limit - 1)
+        self.assertEqual(
+            ledger_module._report_raw_json_stats(valid, "TEST-NESTING-BOUNDARY"),
+            (limit, limit, 0, None),
+        )
+        invalid = b"[" * limit + b"0" + b"]" * limit
+        with self.assertRaisesRegex(
+            ValueError, f"TEST-NESTING-BOUNDARY raw JSON nesting exceeds {limit}",
+        ):
+            ledger_module._report_raw_json_stats(invalid, "TEST-NESTING-BOUNDARY")
+
+        deep_root = b"[" * 200_000 + b"]" * 200_000
+        tracemalloc.start()
+        try:
+            with self.assertRaisesRegex(
+                ValueError, f"TEST-DEEP-ROOT raw JSON nesting exceeds {limit}",
+            ):
+                ledger_module._report_raw_json_stats(deep_root, "TEST-DEEP-ROOT")
+            _current, peak = tracemalloc.get_traced_memory()
+        finally:
+            tracemalloc.stop()
+        self.assertLess(peak, 8 * 1024 * 1024)
+
+        schema = ledger_module.GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_SCHEMA.encode("ascii")
+        deep_padding = (
+            b'{"padding":' + b"[" * 200_000 + b"0" + b"]" * 200_000
+            + b',"schema_id":"' + schema + b'"}'
+        )
+        tracemalloc.start()
+        try:
+            with self.assertRaisesRegex(
+                ValueError, f"TEST-DEEP-PADDING raw JSON nesting exceeds {limit}",
+            ):
+                ledger_module._report_raw_json_stats(deep_padding, "TEST-DEEP-PADDING")
+            _current, peak = tracemalloc.get_traced_memory()
+        finally:
+            tracemalloc.stop()
+        self.assertLess(peak, 8 * 1024 * 1024)
 
     def test_native_domain_canonical_requirement_roundtrip_and_empty_shared_selectors(self):
         reports = [{
@@ -1658,6 +1702,110 @@ class CrossModelSafetyLedgerChecks(unittest.TestCase):
                         ledger_module._canonical_request(
                             request({"domain": domain, kind: ["TEST-NONEMPTY-SHARED"]})
                         )
+
+    def test_restricted_domain_shared_empty_rules_and_error_messages(self):
+        reports = [{
+            "source_id": "TEST-RESTRICTED-RULES", "path": "report.json", "bytes": 1,
+            "sha256": "0" * 64, "scope_id": SCOPE,
+        }]
+
+        def request(requirement):
+            return {
+                "schema_id": INPUT_SCHEMA_ID,
+                "ledger_id": "TEST-RESTRICTED-RULES-LEDGER",
+                "reports": reports,
+                "claims": [{
+                    "claim_id": "TEST-RESTRICTED-RULES-CLAIM",
+                    "claim_kind": "research_evidence_completeness",
+                    "scope_id": SCOPE,
+                    "requirements": [requirement],
+                }],
+            }
+
+        restricted_rules = (
+            (
+                ledger_module.PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_DOMAINS["explant_callus_and_regeneration"],
+                "plant regeneration/generational requirements accept only their fifteen typed lifecycle/endpoint/assay/unit/QC selectors",
+            ),
+            (
+                ledger_module.LONGEVITY_AGING_EMPIRICAL_DOMAINS["full_survival_and_lifespan"],
+                "longevity/aging requirements accept only their native occurrence and post-withdrawal mirror selectors",
+            ),
+            (
+                ledger_module.REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS["macroscopic_wound_closure_and_epithelial_coverage"],
+                "regenerative-repair requirements accept only their native occurrence and post-withdrawal mirror selectors",
+            ),
+            (
+                ledger_module.COMBINATION_INTERACTION_EMPIRICAL_DOMAINS["component_resolved_design_allocation_and_exposure_attribution"],
+                "combination-interaction requirements accept only their native whole-occurrence and D5 mirror selectors",
+            ),
+            (
+                ledger_module.REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL_DOMAINS["parental_fertility_and_reproductive_function"],
+                "reproductive/developmental requirements accept only their eleven typed subject/generation/endpoint/unit/assay selectors",
+            ),
+        )
+        for domain, message in restricted_rules:
+            with self.subTest(domain=domain):
+                canonical = ledger_module._canonical_request(request({"domain": domain}))
+                canonical_requirement = canonical[2][0]["requirements"][0]
+                self.assertEqual(canonical_requirement["region_ids"], [])
+                self.assertEqual(canonical_requirement["locus_ids"], [])
+                self.assertEqual(canonical_requirement["axis_ids"], [])
+                for kind in ("region_ids", "locus_ids", "axis_ids"):
+                    with self.subTest(domain=domain, kind=kind):
+                        empty = ledger_module._canonical_request(request({"domain": domain, kind: []}))
+                        empty_requirement = empty[2][0]["requirements"][0]
+                        self.assertEqual(empty_requirement[kind], [])
+                        self.assertEqual(
+                            ledger_module._canonical_request(
+                                request(copy.deepcopy(empty_requirement))
+                            )[2][0]["requirements"][0],
+                            empty_requirement,
+                        )
+                        with self.assertRaises(ValueError) as raised:
+                            ledger_module._canonical_request(
+                                request({"domain": domain, kind: ["TEST-RESTRICTED-NONEMPTY"]})
+                            )
+                        self.assertIn(message, str(raised.exception))
+                        self.assertIn(f"nonempty {kind} unsupported", str(raised.exception))
+                with self.assertRaises(ValueError) as raised:
+                    ledger_module._canonical_request(
+                        request({"domain": domain, "feature_ids": ["TEST-RESTRICTED-FEATURE"]})
+                    )
+                self.assertIn(message, str(raised.exception))
+
+        genomic_domain = ledger_module.GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_DOMAINS[
+            "post_cessation_latency_and_late_surveillance_denominator"
+        ]
+        genomic_message = "genomic-instability/oncogenic requirements accept only their native whole-occurrence and D6 terminal/post-discontinuation mirror selectors"
+        supported = ledger_module._canonical_request(
+            request({
+                "domain": genomic_domain,
+                "region_ids": ["TEST-GENOMIC-REGION"],
+                "locus_ids": ["TEST-GENOMIC-LOCUS"],
+                "axis_ids": [],
+            })
+        )[2][0]["requirements"][0]
+        self.assertEqual(supported["region_ids"], ["TEST-GENOMIC-REGION"])
+        self.assertEqual(supported["locus_ids"], ["TEST-GENOMIC-LOCUS"])
+        self.assertEqual(supported["axis_ids"], [])
+        self.assertEqual(
+            ledger_module._canonical_request(request(copy.deepcopy(supported)))[2][0]["requirements"][0],
+            supported,
+        )
+        with self.assertRaises(ValueError) as raised:
+            ledger_module._canonical_request(
+                request({"domain": genomic_domain, "axis_ids": ["TEST-GENOMIC-AXIS"]})
+            )
+        self.assertEqual(
+            str(raised.exception),
+            "genomic-instability/oncogenic requirements support only an empty axis_ids list",
+        )
+        with self.assertRaises(ValueError) as raised:
+            ledger_module._canonical_request(
+                request({"domain": genomic_domain, "feature_ids": ["TEST-GENOMIC-FEATURE"]})
+            )
+        self.assertIn(genomic_message, str(raised.exception))
 
 
 class OrganismalFunctionLedgerChecks(unittest.TestCase):

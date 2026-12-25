@@ -1233,7 +1233,7 @@ def _report_raw_json_stats(raw: bytes, name: str = "report") -> tuple[int, int, 
                 raise ValueError(f"{label} raw JSON string bytes exceed {string_limit}")
             return
         if final or schema_id is not None:
-            nesting_limit = MAX_COMBINATION_JSON_NESTING
+            nesting_limit = MAX_JSON_NESTING
             if maximum_depth > nesting_limit:
                 raise ValueError(f"{name} raw JSON nesting exceeds {nesting_limit}")
 
@@ -1265,6 +1265,10 @@ def _report_raw_json_stats(raw: bytes, name: str = "report") -> tuple[int, int, 
                 maximum_depth = max(maximum_depth, depth)
                 if schema_id is not None:
                     enforce_limits()
+                if depth > MAX_JSON_NESTING:
+                    config = current_config()
+                    label = config["raw_label"] if config is not None else name
+                    raise ValueError(f"{label} raw JSON nesting exceeds {MAX_JSON_NESTING}")
                 if index >= len(text):
                     raise ValueError(f"{name} must be valid strict JSON")
                 token = text[index]
@@ -8862,10 +8866,7 @@ def _adapt_genomic_instability_oncogenic_empirical(
             ("provenance_kind_ids", component["provenance"]["record_kind"], f"{component_pointer}/provenance/record_kind"),
         ])
 
-    identifier_cache = (
-        _cached_plan.get("identifier_cache") if _cached_plan is not None else None
-    )
-    if not isinstance(identifier_cache, dict):
+    if _cached_plan is None:
         identifier_cache = {
             "component_identifiers": {},
             "unit_base_identifiers": {},
@@ -8874,11 +8875,79 @@ def _adapt_genomic_instability_oncogenic_empirical(
             "arm_analyzed_units": {},
         }
     else:
-        identifier_cache.setdefault("component_identifiers", {})
-        identifier_cache.setdefault("unit_base_identifiers", {})
-        identifier_cache.setdefault("unit_terminal_identifiers", {})
-        identifier_cache.setdefault("unallocated_inventory", None)
-        identifier_cache.setdefault("arm_analyzed_units", {})
+        identifier_cache = _cached_plan.get("identifier_cache")
+        if not isinstance(identifier_cache, dict):
+            raise ValueError(
+                f"source {source_id} genomic-instability cached plan identifier_cache must be an object"
+            )
+        missing_identifier_cache_keys = [
+            key for key in (
+                "component_identifiers", "unit_base_identifiers", "unit_terminal_identifiers",
+                "unallocated_inventory", "arm_analyzed_units",
+            )
+            if key not in identifier_cache
+        ]
+        if missing_identifier_cache_keys:
+            raise ValueError(
+                f"source {source_id} genomic-instability cached plan identifier_cache is missing required field(s): "
+                f"{', '.join(missing_identifier_cache_keys)}"
+            )
+        non_object_identifier_cache_keys = [
+            key for key in (
+                "component_identifiers", "unit_base_identifiers",
+                "unit_terminal_identifiers", "arm_analyzed_units",
+            )
+            if not isinstance(identifier_cache[key], dict)
+        ]
+        if non_object_identifier_cache_keys:
+            raise ValueError(
+                f"source {source_id} genomic-instability cached plan identifier_cache field(s) must be objects: "
+                f"{', '.join(non_object_identifier_cache_keys)}"
+            )
+        if not _cached_plan.get("accounting_only"):
+            cached_domains = _cached_plan.get("domains")
+            if not isinstance(cached_domains, Mapping):
+                raise ValueError(
+                    f"source {source_id} genomic-instability cached plan domains must be an object"
+                )
+            for cached_domain in GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_DOMAINS.values():
+                cached_domain_plan = cached_domains.get(cached_domain)
+                if not isinstance(cached_domain_plan, Mapping):
+                    raise ValueError(
+                        f"source {source_id} genomic-instability cached plan is missing domain plan for {cached_domain}"
+                    )
+                cached_occurrences = cached_domain_plan.get("occurrences")
+                if (
+                    isinstance(cached_occurrences, (str, bytes, bytearray))
+                    or not isinstance(cached_occurrences, Sequence)
+                ):
+                    raise ValueError(
+                        f"source {source_id} genomic-instability cached occurrence plans for {cached_domain} must be an array"
+                    )
+                for occurrence_index, cached_occurrence in enumerate(cached_occurrences):
+                    if not isinstance(cached_occurrence, Mapping):
+                        raise ValueError(
+                            f"source {source_id} genomic-instability cached occurrence plan "
+                            f"{cached_domain}[{occurrence_index}] must be an object"
+                        )
+                    missing_occurrence_keys = [
+                        key for key in ("occurrence_id", "identifier_count", "identifier_digest")
+                        if key not in cached_occurrence
+                    ]
+                    if missing_occurrence_keys:
+                        raise ValueError(
+                            f"source {source_id} genomic-instability cached occurrence plan "
+                            f"{cached_domain}[{occurrence_index}] is missing required field(s): "
+                            f"{', '.join(missing_occurrence_keys)}"
+                        )
+                    if (
+                        type(cached_occurrence["identifier_count"]) is not int
+                        or not isinstance(cached_occurrence["identifier_digest"], str)
+                    ):
+                        raise ValueError(
+                            f"source {source_id} genomic-instability cached occurrence plan "
+                            f"{cached_domain}[{occurrence_index}] has malformed identifier metadata"
+                        )
     component_identifier_cache: dict[str, tuple[tuple[str, Any, str | None], ...]] = identifier_cache["component_identifiers"]
     unit_base_identifier_cache: dict[str, tuple[tuple[str, Any, str | None], ...]] = identifier_cache["unit_base_identifiers"]
     unit_terminal_identifier_cache: dict[str, tuple[tuple[str, Any, str | None], ...]] = identifier_cache["unit_terminal_identifiers"]
@@ -9363,7 +9432,7 @@ def _adapt_genomic_instability_oncogenic_empirical(
         return cached
 
     def unallocated_unit_inventory() -> tuple[tuple[str, tuple[Any, ...], tuple[Any, ...]], ...]:
-        cached = identifier_cache.get("unallocated_inventory")
+        cached = identifier_cache["unallocated_inventory"]
         if cached is None:
             cached = tuple(
                 (unit_id, unit_base_identifiers(unit_id), unit_terminal_identifiers(unit_id))
@@ -9638,17 +9707,38 @@ def _adapt_genomic_instability_oncogenic_empirical(
                     "identifier_digest": _genomic_occurrence_identifier_digest(unique_identifiers),
                 })
             else:
-                expected_plan = domain_preflight_plans[domain]["occurrences"][selector_occurrence_count]
-                if expected_plan["occurrence_id"] != occurrence_id:
-                    raise RuntimeError(f"genomic-instability occurrence plan drift for {occurrence_id}")
-                if "identifier_digest" in expected_plan:
-                    if (
-                        expected_plan["identifier_count"] != len(unique_identifiers)
-                        or expected_plan["identifier_digest"]
-                        != _genomic_occurrence_identifier_digest(unique_identifiers)
-                    ):
-                        raise RuntimeError(f"genomic-instability occurrence plan drift for {occurrence_id}")
-                elif expected_plan["identifiers"] != unique_identifiers:
+                domain_plan = domain_preflight_plans.get(domain)
+                cached_occurrences = (
+                    domain_plan.get("occurrences") if isinstance(domain_plan, Mapping) else None
+                )
+                if (
+                    isinstance(cached_occurrences, (str, bytes, bytearray))
+                    or not isinstance(cached_occurrences, Sequence)
+                    or selector_occurrence_count >= len(cached_occurrences)
+                ):
+                    raise ValueError(
+                        f"source {source_id} genomic-instability cached occurrence plan for {occurrence_id} is missing"
+                    )
+                expected_plan = cached_occurrences[selector_occurrence_count]
+                if not isinstance(expected_plan, Mapping):
+                    raise ValueError(
+                        f"source {source_id} genomic-instability cached occurrence plan for {occurrence_id} must be an object"
+                    )
+                missing_occurrence_keys = [
+                    key for key in ("occurrence_id", "identifier_count", "identifier_digest")
+                    if key not in expected_plan
+                ]
+                if missing_occurrence_keys:
+                    raise ValueError(
+                        f"source {source_id} genomic-instability cached occurrence plan for {occurrence_id} "
+                        f"is missing required field(s): {', '.join(missing_occurrence_keys)}"
+                    )
+                if (
+                    expected_plan["occurrence_id"] != occurrence_id
+                    or expected_plan["identifier_count"] != len(unique_identifiers)
+                    or expected_plan["identifier_digest"]
+                    != _genomic_occurrence_identifier_digest(unique_identifiers)
+                ):
                     raise RuntimeError(f"genomic-instability occurrence plan drift for {occurrence_id}")
             selector_occurrence_count += 1
             context_value = context()
@@ -10015,8 +10105,7 @@ def _adapt_genomic_instability_oncogenic_empirical(
             native_statuses = [f"{gate['evidence_status']}|record_kind=unavailable"]
         if _preflight_only:
             occurrence_status_count = sum(
-                item["identifier_count"] if "identifier_count" in item else len(item["identifiers"])
-                for item in domain_occurrence_plans
+                item["identifier_count"] for item in domain_occurrence_plans
             )
             domain_preflight_plans[domain] = {
                 "occurrences": domain_occurrence_plans,
@@ -10294,6 +10383,49 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
     claims = []
     claim_ids: set[str] = set()
     total_requirements = 0
+    restricted_selector_rule_by_domain = {
+        restricted_domain: rule
+        for rule in (
+            {
+                "domains": tuple(PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_DOMAINS.values()),
+                "selectors": frozenset(PLANT_SELECTOR_KINDS),
+                "empty_shared": ("region_ids", "locus_ids", "axis_ids"),
+                "message": "plant regeneration/generational requirements accept only their fifteen typed lifecycle/endpoint/assay/unit/QC selectors",
+            },
+            {
+                "domains": tuple(LONGEVITY_AGING_EMPIRICAL_DOMAINS.values()),
+                "selectors": frozenset(LONGEVITY_SELECTOR_KINDS),
+                "empty_shared": ("region_ids", "locus_ids", "axis_ids"),
+                "message": "longevity/aging requirements accept only their native occurrence and post-withdrawal mirror selectors",
+            },
+            {
+                "domains": tuple(REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS.values()),
+                "selectors": frozenset(REGENERATIVE_SELECTOR_KINDS),
+                "empty_shared": ("region_ids", "locus_ids", "axis_ids"),
+                "message": "regenerative-repair requirements accept only their native occurrence and post-withdrawal mirror selectors",
+            },
+            {
+                "domains": tuple(COMBINATION_INTERACTION_EMPIRICAL_DOMAINS.values()),
+                "selectors": frozenset(COMBINATION_SELECTOR_KINDS),
+                "empty_shared": ("region_ids", "locus_ids", "axis_ids"),
+                "message": "combination-interaction requirements accept only their native whole-occurrence and D5 mirror selectors",
+            },
+            {
+                "domains": tuple(REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL_DOMAINS.values()),
+                "selectors": frozenset(REPRODUCTIVE_SELECTOR_KINDS),
+                "empty_shared": ("region_ids", "locus_ids", "axis_ids"),
+                "message": "reproductive/developmental requirements accept only their eleven typed subject/generation/endpoint/unit/assay selectors",
+            },
+            {
+                "domains": tuple(GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_DOMAINS.values()),
+                "selectors": frozenset(GENOMIC_SELECTOR_KINDS),
+                "empty_shared": ("axis_ids",),
+                "message": "genomic-instability/oncogenic requirements accept only their native whole-occurrence and D6 terminal/post-discontinuation mirror selectors",
+                "empty_message": "genomic-instability/oncogenic requirements support only an empty {kind} list",
+            },
+        )
+        for restricted_domain in rule["domains"]
+    }
     for claim_index, raw_claim in enumerate(raw_claims):
         claim = _mapping(raw_claim, f"claims[{claim_index}]")
         _keys(claim, required={"claim_id", "claim_kind", "scope_id", "requirements"}, name=f"claims[{claim_index}]")
@@ -10357,11 +10489,6 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
                 and any(key in requirement for key in plant_unique_selectors)
             ):
                 raise ValueError("plant donor/founder/culture/assignment-cluster/lineage/cycle/explant/propagule/cross/seed/QC IDs are supported only for plant regeneration/generational or longevity/aging empirical domains")
-            if domain in PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_DOMAINS.values() and any(
-                key not in {"domain", "scope_id", "region_ids", "locus_ids", "axis_ids"}
-                and key not in PLANT_SELECTOR_KINDS for key in requirement
-            ):
-                raise ValueError("plant regeneration/generational requirements accept only their fifteen typed lifecycle/endpoint/assay/unit/QC selectors")
             longevity_unique_selectors = tuple(
                 kind for kind in LONGEVITY_SELECTOR_KINDS
                 if kind not in {"unit_ids", "assay_ids", "organ_ids", "qc_ids"}
@@ -10374,11 +10501,6 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
                 and any(key in requirement for key in longevity_unique_selectors)
             ):
                 raise ValueError("longevity/aging typed unit/scope/survival/terminal/requirement/observation/challenge/pathology/mirror IDs are supported only for longevity/aging empirical domains")
-            if domain in LONGEVITY_AGING_EMPIRICAL_DOMAINS.values() and any(
-                key not in {"domain", "scope_id", "region_ids", "locus_ids", "axis_ids"}
-                and key not in LONGEVITY_SELECTOR_KINDS for key in requirement
-            ):
-                raise ValueError("longevity/aging requirements accept only their native occurrence and post-withdrawal mirror selectors")
             regenerative_unique_selectors = tuple(
                 kind for kind in REGENERATIVE_SELECTOR_KINDS
                 if kind not in {"unit_ids", "assay_ids", "organ_ids", "qc_ids"}
@@ -10392,11 +10514,6 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
                 and any(key in requirement for key in regenerative_unique_selectors)
             ):
                 raise ValueError("regenerative-repair typed population/design/tissue/intervention/stratum/unit/wound/region/endpoint/modality/batch/QC/lifecycle/mirror IDs are supported only for regenerative-repair empirical domains")
-            if domain in REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS.values() and any(
-                key not in {"domain", "scope_id", "region_ids", "locus_ids", "axis_ids"}
-                and key not in REGENERATIVE_SELECTOR_KINDS for key in requirement
-            ):
-                raise ValueError("regenerative-repair requirements accept only their native occurrence and post-withdrawal mirror selectors")
             combination_shared_selectors = {
                 "unit_ids", "assay_ids", "matrix_ids", "qc_ids",
                 *PLANT_SELECTOR_KINDS, *LONGEVITY_SELECTOR_KINDS, *REGENERATIVE_SELECTOR_KINDS,
@@ -10408,11 +10525,6 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
                 key in requirement for key in combination_unique_selectors
             ):
                 raise ValueError("combination-interaction typed regimen/component-set/unit/requirement/assay/QC/observation/adverse/time/mirror IDs are supported only for combination-interaction empirical domains")
-            if domain in COMBINATION_INTERACTION_EMPIRICAL_DOMAINS.values() and any(
-                key not in {"domain", "scope_id", "region_ids", "locus_ids", "axis_ids"}
-                and key not in COMBINATION_SELECTOR_KINDS for key in requirement
-            ):
-                raise ValueError("combination-interaction requirements accept only their native whole-occurrence and D5 mirror selectors")
             genomic_shared_selectors = {
                 "region_ids", "locus_ids", "axis_ids", "feature_ids", "cell_type_ids", "perturbation_ids",
                 "endpoint_ids", "outcome_ids", "unit_ids", "assay_ids", "organ_ids", "analyte_ids", "antigen_ids",
@@ -10430,20 +10542,6 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
                 key in requirement for key in genomic_unique_selectors
             ):
                 raise ValueError("genomic-instability/oncogenic typed source/model/design/species/population/exposure/stratum/cohort/site/assignment/unit/tissue/organ/requirement/assay/QC/time/cessation/structural/mutation/off-target/locus/region/clone/lineage/selection/lesion/pathology/incidence/terminal/mirror IDs are supported only for genomic-instability/oncogenic empirical domains")
-            if domain in GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_DOMAINS.values() and any(
-                key not in {"domain", "scope_id", "axis_ids"} and key not in GENOMIC_SELECTOR_KINDS
-                for key in requirement
-            ):
-                raise ValueError("genomic-instability/oncogenic requirements accept only their native whole-occurrence and D6 terminal/post-discontinuation mirror selectors")
-            if domain in GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_DOMAINS.values() and "axis_ids" in requirement:
-                axis_ids = _id_list(
-                    requirement["axis_ids"],
-                    f"claims[{claim_index}].requirements[{requirement_index}].axis_ids",
-                )
-                if axis_ids:
-                    raise ValueError(
-                        "genomic-instability/oncogenic requirements support only an empty axis_ids list"
-                    )
             reproductive_typed_selectors = (
                 "parent_ids", "mating_ids", "pregnancy_ids", "birth_cohort_ids", "conceptus_ids",
                 "offspring_ids", "generation_ids", "support_episode_ids",
@@ -10454,38 +10552,16 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
                 and any(key in requirement for key in reproductive_typed_selectors)
             ):
                 raise ValueError("parent/mating/pregnancy/birth-cohort/conceptus/offspring/generation/support-episode IDs are supported only for reproductive/developmental or plant regeneration/generational empirical domains")
-            if domain in REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL_DOMAINS.values() and any(
-                key in requirement for key in (
-                    "feature_ids", "cell_type_ids", "perturbation_ids",
-                    "outcome_ids", "organ_ids", "analyte_ids", "antigen_ids", "matrix_ids",
-                )
-            ):
-                raise ValueError("reproductive/developmental requirements accept only their eleven typed subject/generation/endpoint/unit/assay selectors")
-            for restricted_domains, restricted_message in (
-                (
-                    PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_DOMAINS.values(),
-                    "plant regeneration/generational requirements accept only their fifteen typed lifecycle/endpoint/assay/unit/QC selectors",
-                ),
-                (
-                    LONGEVITY_AGING_EMPIRICAL_DOMAINS.values(),
-                    "longevity/aging requirements accept only their native occurrence and post-withdrawal mirror selectors",
-                ),
-                (
-                    REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS.values(),
-                    "regenerative-repair requirements accept only their native occurrence and post-withdrawal mirror selectors",
-                ),
-                (
-                    COMBINATION_INTERACTION_EMPIRICAL_DOMAINS.values(),
-                    "combination-interaction requirements accept only their native whole-occurrence and D5 mirror selectors",
-                ),
-                (
-                    REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL_DOMAINS.values(),
-                    "reproductive/developmental requirements accept only their eleven typed subject/generation/endpoint/unit/assay selectors",
-                ),
-            ):
-                if domain not in restricted_domains:
-                    continue
-                for kind in ("region_ids", "locus_ids", "axis_ids"):
+            restricted_rule = restricted_selector_rule_by_domain.get(domain)
+            if restricted_rule is not None:
+                allowed_keys = {
+                    "domain", "scope_id",
+                    *restricted_rule["selectors"],
+                    *restricted_rule["empty_shared"],
+                }
+                if any(key not in allowed_keys for key in requirement):
+                    raise ValueError(restricted_rule["message"])
+                for kind in restricted_rule["empty_shared"]:
                     if kind not in requirement:
                         continue
                     values = _id_list(
@@ -10493,10 +10569,11 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
                         f"claims[{claim_index}].requirements[{requirement_index}].{kind}",
                     )
                     if values:
-                        raise ValueError(
-                            f"{restricted_message}; nonempty {kind} unsupported"
+                        template = restricted_rule.get(
+                            "empty_message",
+                            restricted_rule["message"] + "; nonempty {kind} unsupported",
                         )
-                break
+                        raise ValueError(template.format(kind=kind))
             if domain not in CHROMATIN_MULTIOMIC_EMPIRICAL_DOMAINS.values() and any(
                 key in requirement for key in ("feature_ids", "perturbation_ids")
             ):

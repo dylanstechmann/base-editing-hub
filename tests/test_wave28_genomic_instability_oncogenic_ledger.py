@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tracemalloc
 import unittest
 from contextlib import ExitStack, redirect_stderr, redirect_stdout
 from decimal import ROUND_DOWN, Decimal, localcontext
@@ -2140,7 +2141,7 @@ class Wave28GenomicInstabilityOncogenicLedgerBasicChecks(unittest.TestCase):
             ),
             (
                 b'{"padding":' + nested + b',"schema_id":"' + genomic + b'"}',
-                f"genomic-instability raw JSON nesting exceeds {limit}",
+                f"TEST-WAVE28-DEFAULT-NESTING raw JSON nesting exceeds {ledger_module.MAX_JSON_NESTING}",
             ),
             (
                 b'{"schema_id":"' + combination + b'","padding":' + nested + b"}",
@@ -2153,6 +2154,34 @@ class Wave28GenomicInstabilityOncogenicLedgerBasicChecks(unittest.TestCase):
             ):
                 with self.assertRaisesRegex(ValueError, message):
                     ledger_module._parse_report_json(raw, "TEST-WAVE28-DEFAULT-NESTING")
+
+    def test_deep_root_array_and_deep_padding_before_late_schema(self):
+        limit = ledger_module.MAX_JSON_NESTING
+        self.assertEqual(limit, 128)
+        schema = ledger_module.GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_SCHEMA.encode("ascii")
+        probes = (
+            (
+                b"[" * 200_000 + b"]" * 200_000,
+                "TEST-WAVE28-DEEP-ROOT",
+                f"TEST-WAVE28-DEEP-ROOT raw JSON nesting exceeds {limit}",
+            ),
+            (
+                b'{"padding":' + b"[" * 200_000 + b"0" + b"]" * 200_000
+                + b',"schema_id":"' + schema + b'"}',
+                "TEST-WAVE28-DEEP-PADDING",
+                f"TEST-WAVE28-DEEP-PADDING raw JSON nesting exceeds {limit}",
+            ),
+        )
+        for raw, label, message in probes:
+            with self.subTest(label=label):
+                tracemalloc.start()
+                try:
+                    with self.assertRaisesRegex(ValueError, message):
+                        ledger_module._report_raw_json_stats(raw, label)
+                    _current, peak = tracemalloc.get_traced_memory()
+                finally:
+                    tracemalloc.stop()
+                self.assertLess(peak, 8 * 1024 * 1024, label)
 
     def test_late_unit_risk_bucket_selector_ownership_and_mismatch(self):
         _animal_report, _animal_raw, animal_composed, _document = self.complete["animal"]
@@ -2467,6 +2496,119 @@ class Wave28GenomicInstabilityOncogenicLedgerBasicChecks(unittest.TestCase):
                 self.assertEqual(set(occurrence), {"occurrence_id", "identifier_count", "identifier_digest"})
                 self.assertGreater(occurrence["identifier_count"], 0)
                 self.assertEqual(len(occurrence["identifier_digest"]), 64)
+
+
+    def test_cached_plan_requires_current_keys_and_detects_occurrence_drift(self):
+        _animal_report, animal_raw, animal_composed, _document = self.complete["animal"]
+        parsed = ledger_module._parse_report_json(animal_raw, "TEST-WAVE28-PLAN-DRIFT")
+        pin = {"path": "animal.json", "bytes": len(animal_raw), "sha256": hashlib.sha256(animal_raw).hexdigest()}
+        scope = animal_composed["sources"][0]["scope_id"]
+        plan = ledger_module._adapt_genomic_instability_oncogenic_empirical(
+            "TEST-WAVE28-PLAN-DRIFT", parsed, pin, scope, _preflight_only=True,
+        )
+        domain, domain_plan = next(
+            (domain, domain_plan) for domain, domain_plan in plan["domains"].items()
+            if domain_plan["occurrences"]
+        )
+        self.assertEqual(
+            set(domain_plan["occurrences"][0]),
+            {"occurrence_id", "identifier_count", "identifier_digest"},
+        )
+
+        def materialize_with(mutate_plan=None, mutate_occurrence=None):
+            plan_copy = copy.deepcopy(plan)
+            if mutate_plan is not None:
+                mutate_plan(plan_copy)
+            if mutate_occurrence is not None:
+                domains = plan_copy["domains"]
+                occurrences = domains[domain]["occurrences"]
+                mutate_occurrence(occurrences[0])
+            return ledger_module._adapt_genomic_instability_oncogenic_empirical(
+                "TEST-WAVE28-PLAN-DRIFT", parsed, pin, scope, _cached_plan=plan_copy,
+            )
+
+        with self.assertRaisesRegex(ValueError, "identifier_cache"):
+            materialize_with(mutate_plan=lambda value: value.pop("identifier_cache"))
+        for bad_cache in (None, [], "cache"):
+            with self.subTest(bad_cache=bad_cache), self.assertRaisesRegex(ValueError, "identifier_cache"):
+                materialize_with(mutate_plan=lambda value, cache=bad_cache: value.update(identifier_cache=cache))
+        for cache_key in (
+            "component_identifiers", "unit_base_identifiers", "unit_terminal_identifiers",
+            "unallocated_inventory", "arm_analyzed_units",
+        ):
+            def drop_cache_key(plan_copy, key=cache_key):
+                plan_copy["identifier_cache"].pop(key)
+            with self.subTest(cache_key=cache_key), self.assertRaisesRegex(ValueError, cache_key):
+                materialize_with(mutate_plan=drop_cache_key)
+        with self.assertRaisesRegex(ValueError, "must be objects"):
+            materialize_with(
+                mutate_plan=lambda value: value["identifier_cache"].update(component_identifiers=[])
+            )
+        with self.assertRaisesRegex(ValueError, "domains"):
+            materialize_with(mutate_plan=lambda value: value.pop("domains"))
+        with self.assertRaisesRegex(ValueError, "identifier_count"):
+            materialize_with(mutate_occurrence=lambda item: item.pop("identifier_count"))
+        with self.assertRaisesRegex(ValueError, "identifier_digest"):
+            materialize_with(mutate_occurrence=lambda item: item.pop("identifier_digest"))
+        with self.assertRaisesRegex(ValueError, "occurrence_id"):
+            materialize_with(mutate_occurrence=lambda item: item.pop("occurrence_id"))
+        with self.assertRaisesRegex(ValueError, "malformed identifier metadata"):
+            materialize_with(mutate_occurrence=lambda item: item.update(identifier_count="1"))
+        with self.assertRaisesRegex(ValueError, "malformed identifier metadata"):
+            materialize_with(mutate_occurrence=lambda item: item.update(identifier_digest=None))
+        with self.assertRaisesRegex(RuntimeError, "occurrence plan drift"):
+            materialize_with(
+                mutate_occurrence=lambda item: item.update(identifier_count=item["identifier_count"] + 1)
+            )
+        with self.assertRaisesRegex(RuntimeError, "occurrence plan drift"):
+            materialize_with(
+                mutate_occurrence=lambda item: item.update(identifier_digest="0" * 64)
+            )
+
+        def legacy_shape(item):
+            item.pop("identifier_count")
+            item.pop("identifier_digest")
+            item["identifiers"] = []
+        with self.assertRaisesRegex(ValueError, "identifier_count.*identifier_digest"):
+            materialize_with(mutate_occurrence=legacy_shape)
+
+    def test_valid_empty_plan_and_empty_identifier_cache_still_materialize(self):
+        parsed = ledger_module._parse_report_json(self.demo_raw, "TEST-WAVE28-EMPTY-PLAN")
+        pin = {"path": "demo.json", "bytes": len(self.demo_raw), "sha256": hashlib.sha256(self.demo_raw).hexdigest()}
+        scope = self.demo_report["scope_id"]
+        plan = ledger_module._adapt_genomic_instability_oncogenic_empirical(
+            "TEST-WAVE28-EMPTY-PLAN", parsed, pin, scope, _preflight_only=True,
+        )
+        self.assertEqual(
+            {domain: len(domain_plan["occurrences"]) for domain, domain_plan in plan["domains"].items()},
+            {domain: 0 for domain in DOMAINS},
+        )
+        plain = ledger_module._adapt_genomic_instability_oncogenic_empirical(
+            "TEST-WAVE28-EMPTY-PLAN", parsed, pin, scope,
+        )
+        via_empty_plan = ledger_module._adapt_genomic_instability_oncogenic_empirical(
+            "TEST-WAVE28-EMPTY-PLAN", parsed, pin, scope, _cached_plan=plan,
+        )
+        self.assertEqual(
+            ledger_module._canonical_genomic_json(via_empty_plan),
+            ledger_module._canonical_genomic_json(plain),
+        )
+        empty_cache_plan = copy.deepcopy(plan)
+        empty_cache_plan["identifier_cache"] = {
+            "component_identifiers": {},
+            "unit_base_identifiers": {},
+            "unit_terminal_identifiers": {},
+            "unallocated_inventory": None,
+            "arm_analyzed_units": {},
+        }
+        via_empty_cache = ledger_module._adapt_genomic_instability_oncogenic_empirical(
+            "TEST-WAVE28-EMPTY-PLAN", parsed, pin, scope, _cached_plan=empty_cache_plan,
+        )
+        self.assertEqual(
+            ledger_module._canonical_genomic_json(via_empty_cache),
+            ledger_module._canonical_genomic_json(plain),
+        )
+        self.assertEqual(len(via_empty_cache["native_domains"]), 6)
 
 
 if __name__ == "__main__":
