@@ -82,6 +82,54 @@ from baseevidence.combination_interaction_empirical import _finite_int as _finit
 from baseevidence.combination_interaction_empirical import (
     _validate_emitted_report as _validate_combination_interaction_empirical_report,
 )
+from baseevidence.delivery_cell_coverage_empirical import (
+    ANALYSIS_KIND as DELIVERY_CELL_COVERAGE_EMPIRICAL_ANALYSIS_KIND,
+)
+from baseevidence.delivery_cell_coverage_empirical import D1 as EMPIRICAL_DELIVERY_D1
+from baseevidence.delivery_cell_coverage_empirical import D2 as EMPIRICAL_DELIVERY_D2
+from baseevidence.delivery_cell_coverage_empirical import D3 as EMPIRICAL_DELIVERY_D3
+from baseevidence.delivery_cell_coverage_empirical import D4 as EMPIRICAL_DELIVERY_D4
+from baseevidence.delivery_cell_coverage_empirical import D5 as EMPIRICAL_DELIVERY_D5
+from baseevidence.delivery_cell_coverage_empirical import D6 as EMPIRICAL_DELIVERY_D6
+from baseevidence.delivery_cell_coverage_empirical import (
+    DOMAIN_LEDGER_KEYS as DELIVERY_CELL_COVERAGE_DOMAIN_LEDGER_KEYS,
+)
+from baseevidence.delivery_cell_coverage_empirical import (
+    EMPIRICAL_DOMAINS as DELIVERY_CELL_COVERAGE_NATIVE_DOMAINS,
+)
+from baseevidence.delivery_cell_coverage_empirical import (
+    LIMITATIONS as DELIVERY_CELL_COVERAGE_NATIVE_LIMITATIONS,
+)
+from baseevidence.delivery_cell_coverage_empirical import (
+    MAXIMUM_POSITIVE_CLAIM as DELIVERY_CELL_COVERAGE_MAXIMUM_POSITIVE_CLAIM,
+)
+from baseevidence.delivery_cell_coverage_empirical import (
+    NONCLAIMS as DELIVERY_CELL_COVERAGE_EMPIRICAL_NONCLAIMS,
+)
+from baseevidence.delivery_cell_coverage_empirical import (
+    SCHEMA_ID as DELIVERY_CELL_COVERAGE_EMPIRICAL_SCHEMA,
+)
+from baseevidence.delivery_cell_coverage_empirical import (
+    SCOPE_KEY as DELIVERY_CELL_COVERAGE_SCOPE_KEY,
+)
+from baseevidence.delivery_cell_coverage_empirical import (
+    _canonical_json as _canonical_delivery_json,
+)
+from baseevidence.delivery_cell_coverage_empirical import (
+    _canonical_number as _canonical_delivery_number,
+)
+from baseevidence.delivery_cell_coverage_empirical import (
+    _emit_canonical as _emit_delivery_canonical,
+)
+from baseevidence.delivery_cell_coverage_empirical import (
+    _finite_decimal as _finite_delivery_decimal,
+)
+from baseevidence.delivery_cell_coverage_empirical import (
+    _finite_int as _finite_delivery_int,
+)
+from baseevidence.delivery_cell_coverage_empirical import (
+    _validate_emitted_report as _validate_delivery_cell_coverage_empirical_report,
+)
 from baseevidence.epigenetic_calibration import (
     _biological_claim_gates as _expected_calibration_claim_gates,
 )
@@ -462,6 +510,7 @@ SUPPORTED_SCHEMAS = frozenset({
     REGENERATIVE_REPAIR_EMPIRICAL_SCHEMA,
     COMBINATION_INTERACTION_EMPIRICAL_SCHEMA,
     GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_SCHEMA,
+    DELIVERY_CELL_COVERAGE_EMPIRICAL_SCHEMA,
 })
 
 CLONAL_DOMAIN = "clonal_dynamics.model_output"  # SECRETS-GUARD-IGNORE: schema vocabulary, not a credential
@@ -716,6 +765,81 @@ GENOMIC_SOURCE_LEVEL_SELECTOR_KINDS = (
     "exposure_version_ids", "product_mode_ids", "editing_modality_ids", "target_locus_ids",
     "exposure_component_ids", "exposure_component_type_ids",
 )
+
+
+DELIVERY_CELL_COVERAGE_EMPIRICAL_DOMAINS = {
+    "target_population_sampling_frame_and_scope_binding": EMPIRICAL_DELIVERY_D1,
+    "direct_target_cell_reach_primary_time": EMPIRICAL_DELIVERY_D2,
+    "cell_resolved_intended_edit": EMPIRICAL_DELIVERY_D3,
+    "intended_only_target_partition": EMPIRICAL_DELIVERY_D4,
+    "spatial_regional_uniformity_mosaicism": EMPIRICAL_DELIVERY_D5,
+    "longitudinal_coverage_redosing_durability": EMPIRICAL_DELIVERY_D6,
+}
+if (
+    tuple(DELIVERY_CELL_COVERAGE_EMPIRICAL_DOMAINS.values())
+    != tuple(DELIVERY_CELL_COVERAGE_NATIVE_DOMAINS)
+    or set(DELIVERY_CELL_COVERAGE_EMPIRICAL_DOMAINS.values())
+    != set(DELIVERY_CELL_COVERAGE_NATIVE_DOMAINS)
+    or len(DELIVERY_CELL_COVERAGE_EMPIRICAL_DOMAINS) != 6
+    or any(not ledger_key for ledger_key in DELIVERY_CELL_COVERAGE_EMPIRICAL_DOMAINS)
+    or DELIVERY_CELL_COVERAGE_DOMAIN_LEDGER_KEYS != {
+        domain: domain for domain in DELIVERY_CELL_COVERAGE_EMPIRICAL_DOMAINS.values()
+    }
+):
+    raise RuntimeError("delivery-cell coverage native domain map is inconsistent")
+DELIVERY_SELECTOR_KINDS = (
+    "model_class_ids", "design_class_ids", "species_ids", "model_ids", "branch_ids",
+    "target_population_ids", "target_tissue_ids", "target_cell_type_ids", "target_compartment_ids",
+    "compartment_ids", "target_region_ids", "target_construct_ids", "target_body_site_ids",
+    "unit_kind_ids", "time_origin_ids",
+    "exposure_ids", "exposure_version_ids", "product_mode_ids", "editing_modality_ids",
+    "route_ids", "target_locus_ids", "locus_ids", "component_key_ids",
+    "exposure_component_ids", "exposure_component_type_ids", "observational_design_type_ids",
+    "longitudinal_design_ids",
+    "stratum_ids", "cohort_ids", "sex_ids", "age_or_stage_ids", "setting_ids",
+    "arm_ids", "arm_role_ids", "control_kind_ids", "allocation_basis_ids",
+    "assignment_component_ids", "assignment_component_kind_ids",
+    "unit_ids", "followup_disposition_ids",
+    "requirement_ids", "role_ids", "domain_ids",
+    "assay_ids", "endpoint_kind_ids", "measurement_class_ids", "system_context_ids",
+    "matrix_ids", "cellular_resolution_ids", "method_class_ids", "measurement_target_ids",
+    "assay_batch_ids", "qc_profile_ids", "native_unit_ids",
+    "qc_ids", "qc_component_ids", "qc_status_ids",
+    "observation_ids", "observation_status_ids", "coverage_state_ids", "detection_status_ids",
+    "phase_ids", "timepoint_ids", "technical_artifact_kind_ids",
+    "target_cell_identity_ids", "target_cell_identity_basis_ids", "ploidy_context_ids",
+    "cell_cycle_context_ids", "intended_genotype_basis_ids", "repair_policy_ids",
+    "region_ids", "scope_region_ids", "affected_region_ids",
+    "regional_pattern_ids", "coverage_fraction_ids", "region_coverage_fraction_ids",
+    "observed_minimum_fraction_ids", "minimum_region_fraction_ids",
+    "quantile_level_ids", "quantile_value_ids",
+    "paired_comparator_arm_ids",
+    "administration_timepoint_ids", "primary_timepoint_ids", "followup_timepoint_ids",
+    "withdrawal_timepoint_ids", "turnover_timepoint_ids", "redose_timepoint_ids",
+    "substrate_transition_timepoint_ids",
+    "persistence_state_ids", "editor_persistence_state_ids", "vector_persistence_state_ids",
+    "allele_persistence_state_ids", "coverage_durability_state_ids",
+    "persistence_evidence_basis_ids",
+    "editor_component_signature_ids", "vector_component_signature_ids",
+    "guide_component_signature_ids", "product_component_signature_ids",
+    "formulation_component_signature_ids", "species_model_branch_identity_ids",
+    "provenance_kind_ids", "inventory_ids", "inventory_context_ids",
+)
+DELIVERY_SOURCE_LEVEL_SELECTOR_KINDS = (
+    "model_class_ids", "design_class_ids", "species_ids", "model_ids", "branch_ids",
+    "target_population_ids", "target_tissue_ids", "target_cell_type_ids", "target_compartment_ids",
+    "compartment_ids", "target_region_ids", "target_construct_ids", "target_body_site_ids",
+    "unit_kind_ids", "time_origin_ids", "exposure_ids", "exposure_version_ids",
+    "product_mode_ids", "editing_modality_ids", "route_ids", "target_locus_ids", "locus_ids",
+    "component_key_ids", "exposure_component_ids", "exposure_component_type_ids",
+    "observational_design_type_ids", "longitudinal_design_ids", "administration_timepoint_ids",
+)
+
+DELIVERY_CELL_COVERAGE_SELECTOR_KINDS = DELIVERY_SELECTOR_KINDS
+DELIVERY_CELL_COVERAGE_EMPIRICAL_SELECTOR_KINDS = DELIVERY_SELECTOR_KINDS
+DELIVERY_CELL_COVERAGE_EMPIRICAL_SCOPE_KEY = DELIVERY_CELL_COVERAGE_SCOPE_KEY
+DELIVERY_CELL_COVERAGE_EMPIRICAL_MAXIMUM_POSITIVE_CLAIM = DELIVERY_CELL_COVERAGE_MAXIMUM_POSITIVE_CLAIM
+
 NATIVE_DOMAINS = frozenset({
     CLONAL_DOMAIN,
     SPATIAL_DOMAIN,
@@ -734,6 +858,7 @@ NATIVE_DOMAINS = frozenset({
     *REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS.values(),
     *COMBINATION_INTERACTION_EMPIRICAL_DOMAINS.values(),
     *GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_DOMAINS.values(),
+    *DELIVERY_CELL_COVERAGE_EMPIRICAL_DOMAINS.values(),
 })
 _SHARED_SELECTOR_KINDS = (
     "region_ids", "locus_ids", "axis_ids", "feature_ids", "cell_type_ids", "perturbation_ids",
@@ -750,6 +875,7 @@ _SCHEMA_SELECTOR_KINDS = {
     "regenerative": REGENERATIVE_SELECTOR_KINDS,
     "combination": COMBINATION_SELECTOR_KINDS,
     "genomic": GENOMIC_SELECTOR_KINDS,
+    "delivery": DELIVERY_SELECTOR_KINDS,
 }
 _OPTIONAL_REQUIREMENT_SELECTOR_KINDS = frozenset({
     *_SHARED_SELECTOR_KINDS,
@@ -760,6 +886,7 @@ _LONGEVITY_DOMAINS = frozenset(LONGEVITY_AGING_EMPIRICAL_DOMAINS.values())
 _REGENERATIVE_DOMAINS = frozenset(REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS.values())
 _COMBINATION_DOMAINS = frozenset(COMBINATION_INTERACTION_EMPIRICAL_DOMAINS.values())
 _GENOMIC_DOMAINS = frozenset(GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_DOMAINS.values())
+_DELIVERY_DOMAINS = frozenset(DELIVERY_CELL_COVERAGE_EMPIRICAL_DOMAINS.values())
 _REPRODUCTIVE_DOMAINS = frozenset(REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL_DOMAINS.values())
 _CHROMATIN_DOMAINS = frozenset(CHROMATIN_MULTIOMIC_EMPIRICAL_DOMAINS.values())
 _IMMUNE_DOMAINS = frozenset(IMMUNE_PATHOLOGY_EMPIRICAL_DOMAINS.values())
@@ -792,6 +919,14 @@ _GENOMIC_SHARED_SELECTORS = frozenset({
 })
 _GENOMIC_UNIQUE_SELECTORS = tuple(
     kind for kind in GENOMIC_SELECTOR_KINDS if kind not in _GENOMIC_SHARED_SELECTORS
+)
+_DELIVERY_SHARED_SELECTORS = frozenset({
+    *_SHARED_SELECTOR_KINDS,
+    *PLANT_SELECTOR_KINDS, *LONGEVITY_SELECTOR_KINDS, *REGENERATIVE_SELECTOR_KINDS,
+    *COMBINATION_SELECTOR_KINDS, *REPRODUCTIVE_SELECTOR_KINDS, *GENOMIC_SELECTOR_KINDS,
+})
+_DELIVERY_UNIQUE_SELECTORS = tuple(
+    kind for kind in DELIVERY_SELECTOR_KINDS if kind not in _DELIVERY_SHARED_SELECTORS
 )
 _REPRODUCTIVE_TYPED_SELECTORS = (
     "parent_ids", "mating_ids", "pregnancy_ids", "birth_cohort_ids", "conceptus_ids",
@@ -835,6 +970,13 @@ _RESTRICTED_SELECTOR_RULE_SPECS = (
         "message": "genomic-instability/oncogenic requirements accept only their native whole-occurrence and D6 terminal/post-discontinuation mirror selectors",
         "empty_message": "genomic-instability/oncogenic requirements support only an empty {kind} list",
     },
+    {
+        "domains": _DELIVERY_DOMAINS,
+        "selectors": frozenset(DELIVERY_SELECTOR_KINDS),
+        "empty_shared": ("axis_ids",),
+        "message": "delivery-coverage requirements accept only their native whole-occurrence target population/cell identity, region/compartment, assay, coverage, comparator, time/redose/withdrawal, and persistence selectors",
+        "empty_message": "delivery-coverage requirements support only an empty {kind} list",
+    },
 )
 _RESTRICTED_SELECTOR_RULE_BY_DOMAIN = {
     domain: rule for rule in _RESTRICTED_SELECTOR_RULE_SPECS for domain in rule["domains"]
@@ -842,43 +984,49 @@ _RESTRICTED_SELECTOR_RULE_BY_DOMAIN = {
 _FALLBACK_DOMAIN_BRANCH_HANDLED = frozenset({
     *_ORGANISMAL_FUNCTION_DOMAINS, *_PIGMENTATION_EMPIRICAL_DOMAINS, *_EXPOSURE_DOMAINS,
     *_IMMUNE_DOMAINS, *_REPRODUCTIVE_DOMAINS, *_PLANT_DOMAINS, *_LONGEVITY_DOMAINS,
-    *_REGENERATIVE_DOMAINS, *_COMBINATION_DOMAINS, *_GENOMIC_DOMAINS,
+    *_REGENERATIVE_DOMAINS, *_COMBINATION_DOMAINS, *_GENOMIC_DOMAINS, *_DELIVERY_DOMAINS,
 })
 _SELECTOR_ADMISSION_RULES = (
     {
         "mode": "allowed_domains",
         "selectors": _PLANT_UNIQUE_SELECTORS,
-        "allowed_domains": frozenset({*_PLANT_DOMAINS, *_LONGEVITY_DOMAINS, *_REGENERATIVE_DOMAINS, *_COMBINATION_DOMAINS, *_GENOMIC_DOMAINS}),
+        "allowed_domains": frozenset({*_PLANT_DOMAINS, *_LONGEVITY_DOMAINS, *_REGENERATIVE_DOMAINS, *_COMBINATION_DOMAINS, *_GENOMIC_DOMAINS, *_DELIVERY_DOMAINS}),
         "message": "plant donor/founder/culture/assignment-cluster/lineage/cycle/explant/propagule/cross/seed/QC IDs are supported only for plant regeneration/generational or longevity/aging empirical domains",
     },
     {
         "mode": "allowed_domains",
         "selectors": _LONGEVITY_UNIQUE_SELECTORS,
-        "allowed_domains": frozenset({*_LONGEVITY_DOMAINS, *_REGENERATIVE_DOMAINS, *_COMBINATION_DOMAINS, *_GENOMIC_DOMAINS}),
+        "allowed_domains": frozenset({*_LONGEVITY_DOMAINS, *_REGENERATIVE_DOMAINS, *_COMBINATION_DOMAINS, *_GENOMIC_DOMAINS, *_DELIVERY_DOMAINS}),
         "message": "longevity/aging typed unit/scope/survival/terminal/requirement/observation/challenge/pathology/mirror IDs are supported only for longevity/aging empirical domains",
     },
     {
         "mode": "allowed_domains",
         "selectors": _REGENERATIVE_UNIQUE_SELECTORS,
-        "allowed_domains": frozenset({*_REGENERATIVE_DOMAINS, *_LONGEVITY_DOMAINS, *_PLANT_DOMAINS, *_COMBINATION_DOMAINS, *_GENOMIC_DOMAINS}),
+        "allowed_domains": frozenset({*_REGENERATIVE_DOMAINS, *_LONGEVITY_DOMAINS, *_PLANT_DOMAINS, *_COMBINATION_DOMAINS, *_GENOMIC_DOMAINS, *_DELIVERY_DOMAINS}),
         "message": "regenerative-repair typed population/design/tissue/intervention/stratum/unit/wound/region/endpoint/modality/batch/QC/lifecycle/mirror IDs are supported only for regenerative-repair empirical domains",
     },
     {
         "mode": "allowed_domains",
         "selectors": _COMBINATION_UNIQUE_SELECTORS,
-        "allowed_domains": frozenset({*_COMBINATION_DOMAINS, *_GENOMIC_DOMAINS}),
+        "allowed_domains": frozenset({*_COMBINATION_DOMAINS, *_GENOMIC_DOMAINS, *_DELIVERY_DOMAINS}),
         "message": "combination-interaction typed regimen/component-set/unit/requirement/assay/QC/observation/adverse/time/mirror IDs are supported only for combination-interaction empirical domains",
     },
     {
         "mode": "allowed_domains",
         "selectors": _GENOMIC_UNIQUE_SELECTORS,
-        "allowed_domains": _GENOMIC_DOMAINS,
+        "allowed_domains": frozenset({*_GENOMIC_DOMAINS, *_DELIVERY_DOMAINS}),
         "message": "genomic-instability/oncogenic typed source/model/design/species/population/exposure/stratum/cohort/site/assignment/unit/tissue/organ/requirement/assay/QC/time/cessation/structural/mutation/off-target/locus/region/clone/lineage/selection/lesion/pathology/incidence/terminal/mirror IDs are supported only for genomic-instability/oncogenic empirical domains",
     },
     {
         "mode": "allowed_domains",
+        "selectors": _DELIVERY_UNIQUE_SELECTORS,
+        "allowed_domains": _DELIVERY_DOMAINS,
+        "message": "delivery-coverage typed target population/cell identity, region/compartment, assay, coverage, comparator, time/redose/withdrawal, and persistence IDs are supported only for delivery-coverage empirical domains",
+    },
+    {
+        "mode": "allowed_domains",
         "selectors": _REPRODUCTIVE_TYPED_SELECTORS,
-        "allowed_domains": frozenset({*_REPRODUCTIVE_DOMAINS, *_PLANT_DOMAINS}),
+        "allowed_domains": frozenset({*_REPRODUCTIVE_DOMAINS, *_PLANT_DOMAINS, *_DELIVERY_DOMAINS}),
         "message": "parent/mating/pregnancy/birth-cohort/conceptus/offspring/generation/support-episode IDs are supported only for reproductive/developmental or plant regeneration/generational empirical domains",
     },
     {"mode": "restricted"},
@@ -903,7 +1051,7 @@ _SELECTOR_ADMISSION_RULES = (
     {
         "mode": "allowed_domains",
         "selectors": ("matrix_ids",),
-        "allowed_domains": frozenset({*_EXPOSURE_DOMAINS, *_IMMUNE_DOMAINS, *_COMBINATION_DOMAINS, *_GENOMIC_DOMAINS}),
+        "allowed_domains": frozenset({*_EXPOSURE_DOMAINS, *_IMMUNE_DOMAINS, *_COMBINATION_DOMAINS, *_GENOMIC_DOMAINS, *_DELIVERY_DOMAINS}),
         "message": "analyte/matrix IDs are supported only for organismal-exposure or immune-pathology empirical domains",
     },
     {
@@ -1047,6 +1195,28 @@ MAX_GENOMIC_MIRRORS = 1_000_000
 MAX_GENOMIC_RAW_REGISTRY_ITEMS = 600_000
 MAX_GENOMIC_RAW_STRUCTURE_WORK = 8_000_000
 MAX_GENOMIC_SERIALIZED_MARGIN_BYTES = 512_000
+MAX_DELIVERY_CANDIDATE_SCOPES = 1_000_000
+MAX_DELIVERY_SELECTOR_OCCURRENCES = 1_000_000
+MAX_DELIVERY_SELECTOR_GAP_WORK = 8_000_000
+MAX_DELIVERY_ADAPTER_STATUS_RECORDS = 1_000_000
+MAX_DELIVERY_ADAPTER_STATUS_WORK = 8_000_000
+MAX_DELIVERY_ADAPTER_SERIALIZED_BYTES = MAX_OUTPUT_BYTES
+MAX_DELIVERY_OUTPUT_BYTES = MAX_OUTPUT_BYTES
+MAX_DELIVERY_SOURCE_BYTES = MAX_REPORT_BYTES
+MAX_DELIVERY_JSON_NODES = 1_000_000
+MAX_DELIVERY_JSON_NESTING = MAX_JSON_NESTING
+MAX_DELIVERY_JSON_STRING_BYTES = 32_000_000
+MAX_DELIVERY_OCCURRENCES = 1_000_000
+MAX_DELIVERY_COMPARISONS = 4_000_000
+MAX_DELIVERY_UNITS_ASSIGNMENTS = 1_000_000
+MAX_DELIVERY_ARMS_STRATA = 1_000_000
+MAX_DELIVERY_REQUIREMENTS_SCHEDULES = 2_000_000
+MAX_DELIVERY_ASSAY_QC = 2_000_000
+MAX_DELIVERY_OBSERVATIONS = 2_000_000
+MAX_DELIVERY_INVENTORY_RECORDS = 1_000_000
+MAX_DELIVERY_RAW_REGISTRY_ITEMS = 600_000
+MAX_DELIVERY_RAW_STRUCTURE_WORK = 8_000_000
+MAX_DELIVERY_SERIALIZED_MARGIN_BYTES = 512_000
 MAX_SOURCE_PAIRS = MAX_REPORTS * (MAX_REPORTS - 1) // 2
 READ_CHUNK_BYTES = 1_048_576
 SHA256_RE = re.compile(r"[0-9a-f]{64}\Z")
@@ -1152,6 +1322,11 @@ COMBINATION_INTERACTION_EMPIRICAL_LIMITATIONS = (
 GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_LIMITATIONS = (
     *GENOMIC_INSTABILITY_ONCOGENIC_NATIVE_LIMITATIONS,
     "Genomic-instability/oncogenic empirical intake privately revalidates exact native strata, arms, assignment components, units, requirements, assays, QC, observations, assessments, evidence gates, readiness, nonclaims, claim flags, and resource records without invoking the public assessor; selector coverage uses whole native observation occurrences only and never stitches source, model, design, species, population, exposure, arm, role, control, stratum, cohort, site, assignment, unit, tissue/organ, requirement, assay, QC, time, clone, lineage, lesion, pathology, terminal, or post-discontinuation records; D6 terminal/post-discontinuation mirrors are context only and never eligible coverage.",
+)
+
+DELIVERY_CELL_COVERAGE_EMPIRICAL_LIMITATIONS = (
+    *DELIVERY_CELL_COVERAGE_NATIVE_LIMITATIONS,
+    "Delivery-cell coverage empirical intake privately revalidates exact native identity, strata, arms, assignment components, units, requirements, assays, QC, observations, assessments, evidence gates, readiness, nonclaims, claim flags, and resource records without invoking the public assessor; selector coverage uses whole native observation occurrences only and never stitches target population/cell identity, region/compartment, assay, coverage, comparator, time/redose/withdrawal, persistence, registry, or source records into evidence; complete measured-looking accounting permits at most scoped human review and never establishes biological or clinical validation, delivery, efficacy, safety, anti-aging, or human translation.",
 )
 
 STATUS_PRECEDENCE = {
@@ -1585,6 +1760,38 @@ _GENOMIC_SCHEMA_CONFIG = _build_schema_config(
     raw_occurrence_keys=("observations", "inventory_records"),
     raw_validate_arm_ids=True,
 )
+_DELIVERY_SCHEMA_CONFIG = _build_schema_config(
+    raw_label="delivery-coverage",
+    aggregate_label="delivery-coverage",
+    limit_specs=(
+        ("source_bytes", "MAX_DELIVERY_SOURCE_BYTES", True, True),
+        ("json_nodes", "MAX_DELIVERY_JSON_NODES", True, True),
+        ("json_nesting", "MAX_DELIVERY_JSON_NESTING", True, False),
+        ("json_string_bytes", "MAX_DELIVERY_JSON_STRING_BYTES", True, True),
+        ("raw_registry_items", "MAX_DELIVERY_RAW_REGISTRY_ITEMS", True, True),
+        ("raw_structure_work", "MAX_DELIVERY_RAW_STRUCTURE_WORK", True, True),
+        ("candidate_scopes", "MAX_DELIVERY_CANDIDATE_SCOPES", True, True),
+        ("selector_occurrences", "MAX_DELIVERY_SELECTOR_OCCURRENCES", False, False),
+        ("selector_gap_work", "MAX_DELIVERY_SELECTOR_GAP_WORK", False, False),
+        ("occurrences", "MAX_DELIVERY_OCCURRENCES", True, True),
+        ("comparisons", "MAX_DELIVERY_COMPARISONS", True, True),
+        ("units_assignments", "MAX_DELIVERY_UNITS_ASSIGNMENTS", True, True),
+        ("arms_strata", "MAX_DELIVERY_ARMS_STRATA", True, True),
+        ("requirements_schedules", "MAX_DELIVERY_REQUIREMENTS_SCHEDULES", True, True),
+        ("assay_qc", "MAX_DELIVERY_ASSAY_QC", True, True),
+        ("observations", "MAX_DELIVERY_OBSERVATIONS", True, True),
+        ("preflight_status_records", "MAX_DELIVERY_ADAPTER_STATUS_RECORDS", True, False),
+        ("preflight_status_work", "MAX_DELIVERY_ADAPTER_STATUS_WORK", True, False),
+        ("serialized_lower_bound_bytes", "MAX_DELIVERY_ADAPTER_SERIALIZED_BYTES", True, False),
+        ("projected_output_bytes", "MAX_DELIVERY_OUTPUT_BYTES", False, False),
+    ),
+    raw_registry_keys=(
+        "strata", "arms", "assignment_components", "units", "requirements", "assays",
+        "qc_records", "observations", "inventory_records",
+    ),
+    raw_occurrence_keys=("observations", "inventory_records"),
+    raw_validate_arm_ids=True,
+)
 
 
 def _limit_value(name: str) -> int:
@@ -1650,6 +1857,9 @@ _REPORT_SCHEMA_REGISTRY = {
     ),
     GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_SCHEMA: _schema_parser_config(
         _GENOMIC_SCHEMA_CONFIG, _finite_genomic_decimal, _finite_genomic_int,
+    ),
+    DELIVERY_CELL_COVERAGE_EMPIRICAL_SCHEMA: _schema_parser_config(
+        _DELIVERY_SCHEMA_CONFIG, _finite_delivery_decimal, _finite_delivery_int,
     ),
 }
 
@@ -10880,6 +11090,1707 @@ def _adapt_genomic_instability_oncogenic_empirical(
     )
 
 
+def _delivery_json_stats(value: Any) -> tuple[int, int, int]:
+    return _schema_json_stats(value, _DELIVERY_SCHEMA_CONFIG)
+
+
+def _delivery_occurrence_identifier_digest(
+    identifiers: Sequence[tuple[str, Any, str | None]],
+) -> str:
+    digest = hashlib.sha256()
+    for kind, identifier, pointer in identifiers:
+        for part in (kind, identifier, pointer):
+            type_tag = type(part).__name__.encode("ascii")
+            encoded = str(part).encode("utf-8")
+            digest.update(len(type_tag).to_bytes(4, "big"))
+            digest.update(type_tag)
+            digest.update(len(encoded).to_bytes(8, "big"))
+            digest.update(encoded)
+    return digest.hexdigest()
+
+
+_DELIVERY_IDENTIFIER_CACHE_REQUIRED_KEYS = (
+    "component_identifiers",
+    "unit_base_identifiers",
+    "unit_terminal_identifiers",
+    "unallocated_inventory",
+    "arm_analyzed_units",
+)
+_DELIVERY_IDENTIFIER_CACHE_OBJECT_KEYS = tuple(
+    key for key in _DELIVERY_IDENTIFIER_CACHE_REQUIRED_KEYS if key != "unallocated_inventory"
+)
+
+
+def _empty_delivery_identifier_cache() -> dict[str, Any]:
+    cache: dict[str, Any] = {}
+    for key in _DELIVERY_IDENTIFIER_CACHE_REQUIRED_KEYS:
+        cache[key] = None if key == "unallocated_inventory" else {}
+    return cache
+
+
+def _validate_delivery_identifier_entries(value: Any, name: str) -> Sequence[Any]:
+    entries = _sequence(value, name)
+    for index, entry in enumerate(entries):
+        if isinstance(entry, (str, bytes, bytearray)) or not isinstance(entry, Sequence):
+            raise ValueError(f"{name}[{index}] must be a 3-entry array")
+        if len(entry) != 3:
+            raise ValueError(f"{name}[{index}] must contain exactly 3 entries")
+        kind, identifier, pointer = entry
+        if (
+            not isinstance(kind, str)
+            or not isinstance(identifier, str)
+            or (pointer is not None and not isinstance(pointer, str))
+        ):
+            raise ValueError(f"{name}[{index}] has malformed identifier entries")
+    return entries
+
+
+def _validate_delivery_identifier_cache(
+    identifier_cache: Any, source_id: str,
+) -> MutableMapping[str, Any]:
+    if not isinstance(identifier_cache, Mapping):
+        raise ValueError(
+            f"source {source_id} delivery-coverage cached plan identifier_cache must be an object"
+        )
+    if not isinstance(identifier_cache, MutableMapping):
+        raise ValueError(
+            f"source {source_id} delivery-coverage cached plan identifier_cache must be a mutable object"
+        )
+    if any(not isinstance(key, str) for key in identifier_cache):
+        raise ValueError(
+            f"source {source_id} delivery-coverage cached plan identifier_cache keys must be strings"
+        )
+    missing = [key for key in _DELIVERY_IDENTIFIER_CACHE_REQUIRED_KEYS if key not in identifier_cache]
+    if missing:
+        raise ValueError(
+            f"source {source_id} delivery-coverage cached plan identifier_cache is missing required field(s): "
+            f"{', '.join(missing)}"
+        )
+    unknown = [key for key in identifier_cache if key not in _DELIVERY_IDENTIFIER_CACHE_REQUIRED_KEYS]
+    if unknown:
+        raise ValueError(
+            f"source {source_id} delivery-coverage cached plan identifier_cache has unknown field(s): "
+            f"{_bounded_key_sample(unknown)}"
+        )
+    non_object = [
+        key for key in _DELIVERY_IDENTIFIER_CACHE_OBJECT_KEYS
+        if not isinstance(identifier_cache[key], Mapping)
+    ]
+    if non_object:
+        raise ValueError(
+            f"source {source_id} delivery-coverage cached plan identifier_cache field(s) must be objects: "
+            f"{', '.join(non_object)}"
+        )
+    non_mutable = [
+        key for key in _DELIVERY_IDENTIFIER_CACHE_OBJECT_KEYS
+        if not isinstance(identifier_cache[key], MutableMapping)
+    ]
+    if non_mutable:
+        raise ValueError(
+            f"source {source_id} delivery-coverage cached plan identifier_cache field(s) must be mutable objects: "
+            f"{', '.join(non_mutable)}"
+        )
+    for key in _DELIVERY_IDENTIFIER_CACHE_OBJECT_KEYS:
+        entries_by_id = identifier_cache[key]
+        for map_key, value in entries_by_id.items():
+            if not isinstance(map_key, str):
+                raise ValueError(
+                    f"source {source_id} delivery-coverage cached plan identifier_cache {key} keys must be strings"
+                )
+            entry_name = (
+                f"source {source_id} delivery-coverage cached plan identifier_cache "
+                f"{key}[{_bounded_repr(map_key)}]"
+            )
+            if key == "arm_analyzed_units":
+                items = _sequence(value, entry_name)
+                for index, item in enumerate(items):
+                    if not isinstance(item, str):
+                        raise ValueError(f"{entry_name}[{index}] must be a string")
+            else:
+                _validate_delivery_identifier_entries(value, entry_name)
+    inventory = identifier_cache["unallocated_inventory"]
+    if inventory is not None:
+        inventory_name = (
+            f"source {source_id} delivery-coverage cached plan identifier_cache unallocated_inventory"
+        )
+        items = _sequence(inventory, inventory_name)
+        for index, item in enumerate(items):
+            if isinstance(item, (str, bytes, bytearray)) or not isinstance(item, Sequence):
+                raise ValueError(f"{inventory_name}[{index}] must be a 3-entry array")
+            if len(item) != 3:
+                raise ValueError(f"{inventory_name}[{index}] must contain exactly 3 entries")
+            unit_id, base_entries, followup_entries = item
+            if not isinstance(unit_id, str):
+                raise ValueError(f"{inventory_name}[{index}][0] must be a string")
+            _validate_delivery_identifier_entries(base_entries, f"{inventory_name}[{index}][1]")
+            _validate_delivery_identifier_entries(followup_entries, f"{inventory_name}[{index}][2]")
+    return identifier_cache
+
+
+def _delivery_identifier_cache_digest(identifier_cache: Mapping[str, Any], source_sha256: str) -> str:
+    normalized: dict[str, Any] = {}
+    for key in _DELIVERY_IDENTIFIER_CACHE_REQUIRED_KEYS:
+        value = identifier_cache[key]
+        if key == "unallocated_inventory" and value is None:
+            value = ()
+        normalized[key] = value
+    writer = _Sha256StreamingWriter()
+    try:
+        _emit_delivery_canonical({
+            "source_sha256": source_sha256,
+            "identifier_cache": normalized,
+        }, writer)
+    except (TypeError, ValueError, KeyError, OverflowError, RecursionError) as error:
+        raise ValueError(
+            f"delivery-coverage cached plan identifier_cache cannot be canonicalized: {error}"
+        ) from error
+    return writer.hexdigest()
+
+
+def _delivery_raw_structural_work(document: Mapping[str, Any]) -> tuple[int, int]:
+    return _raw_structural_work(document, _DELIVERY_SCHEMA_CONFIG)
+
+
+def _delivery_context_id(prefix: str, value: Any, source_sha256: str) -> str:
+    return _schema_context_id(prefix, value, source_sha256, _canonical_delivery_json)
+
+
+def _delivery_source_fields(
+    source_id: str,
+    report: Mapping[str, Any],
+    domains: Sequence[Mapping[str, Any]],
+    adapter_resource_usage: Mapping[str, Any],
+    native_inventory: Mapping[str, Any],
+    clone,
+) -> dict[str, Any]:
+    return {
+        "dataset_id": report["dataset_id"],
+        "scope_key": report["scope_key"],
+        "native_scope_key": report["scope_key"],
+        "model_class": report["model_class"],
+        "design_class": report["design_class"],
+        "species_id": report["species_id"],
+        "model_id": report["model_id"],
+        "branch_id": report["branch_id"],
+        "target_tissue_id": report["target_tissue_id"],
+        "target_cell_type_id": report["target_cell_type_id"],
+        "target_compartment_id": report["target_compartment_id"],
+        "target_region_id": report["target_region_id"],
+        "target_construct_id": report["target_construct_id"],
+        "target_body_site_id": report["target_body_site_id"],
+        "target_population_id": report["target_population_id"],
+        "target_population_description": report["target_population_description"],
+        "unit_kind": report["unit_kind"],
+        "time_origin_id": report["time_origin_id"],
+        "time_unit": report["time_unit"],
+        "native_index_exposure": clone(report["index_exposure"]),
+        "native_research_scope": clone(report["research_scope"]),
+        "native_design_reporting_inventory": clone(report["design_reporting_inventory"]),
+        "native_observational_design": clone(report["observational_design"]),
+        "native_longitudinal_design": clone(report["longitudinal_design"]),
+        "native_longitudinal_summary": clone(report["longitudinal_summary"]),
+        "dataset_provenance": clone(report["dataset_provenance"]),
+        "native_dataset_provenance": clone(report["dataset_provenance"]),
+        "parameterization_status": report["research_completeness"]["evidence_status"],
+        "native_research_completeness": clone(report["research_completeness"]),
+        "native_input_summary": clone(report["input_summary"]),
+        "native_resource_usage": clone(report["resource_usage"]),
+        "delivery_adapter_resource_usage": adapter_resource_usage,
+        "native_independence_accounting": clone(report["independence_accounting"]),
+        "native_allocation_conservation": clone(report["allocation_conservation"]),
+        "native_strata": clone(report["strata"]),
+        "native_arms": clone(report["arms"]),
+        "native_assignment_components": clone(report["assignment_components"]),
+        "native_units": clone(report["units"]),
+        "native_requirements": clone(report["requirements"]),
+        "native_assays": clone(report["assays"]),
+        "native_qc_records": clone(report["qc_records"]),
+        "native_qc_assessments": clone(report["qc_assessments"]),
+        "native_observations": clone(report["observations"]),
+        "native_observation_assessments": clone(report["observation_assessments"]),
+        "native_inventory_records": clone(report["inventory_records"]),
+        "native_evidence_ledger": clone(report["evidence_ledger"]),
+        "native_domain_summaries": clone(report["domain_summaries"]),
+        "native_evidence_gates": clone(report["evidence_gates"]),
+        "native_identifier_inventory": native_inventory,
+        "native_comparison_direction": "typed_native_delivery_cell_coverage_whole_occurrence_accounting_no_cross_source_model_design_species_population_arm_unit_stratum_time_assay_qc_region_or_source_stitching",
+        "native_comparison_basis": "Per-domain exact native observation occurrence accounting; no registry, cross-occurrence, cross-unit, cross-arm, cross-stratum, cross-assay, cross-time, cross-region, cross-comparator, or source substitution and no delivery, efficacy, safety, anti-aging, translation, or composite score.",
+        "native_state_semantics": "D1 target population/sampling/scope binding, D2 direct target-cell reach at primary time, D3 cell-resolved intended edit, D4 intended-only target partition, D5 spatial regional uniformity/mosaicism, and D6 longitudinal coverage/redosing/durability remain separate; positive, negative, observed-zero, below-LOD, below-LOQ, assessed, unknown, unevaluable, conflicting, missing, not-assessed, synthetic, derived, model, proxy, QC-only, inferred, and insufficient states remain distinct.",
+        "native_domains": domains,
+        "native_claim_gates": clone(report["readiness"]),
+        "native_claim_flags": clone(report["claim_flags"]),
+        "native_readiness": clone(report["readiness"]),
+        "native_inference_boundaries": {key: False for key in report["claim_flags"]},
+        "native_nonclaims": clone(report["nonclaims"]),
+        "native_limitations": _string_array(
+            [report["limitations"], *report["method_limitations"]],
+            f"source {source_id}.limitations",
+            maximum_items=64,
+        ),
+    }
+
+
+def _delivery_source_parts(
+    source_id: str,
+    report: Mapping[str, Any],
+    pin: Mapping[str, Any],
+    scope_id: str,
+    domains: Sequence[Mapping[str, Any]],
+    adapter_resource_usage: Mapping[str, Any],
+    native_inventory: Mapping[str, Any],
+    clone,
+) -> tuple[dict[str, Any], Mapping[str, Any]]:
+    return _schema_source_parts(
+        source_id,
+        DELIVERY_CELL_COVERAGE_EMPIRICAL_SCHEMA,
+        "analysis_kind",
+        DELIVERY_CELL_COVERAGE_EMPIRICAL_ANALYSIS_KIND,
+        pin,
+        scope_id,
+        _delivery_source_fields(
+            source_id, report, domains, adapter_resource_usage, native_inventory, clone,
+        ),
+    )
+
+
+def _delivery_symbolic_object_size(entries: Sequence[tuple[str, Any]], level: int) -> int:
+    return _schema_symbolic_object_size(entries, level, _canonical_delivery_number)
+
+
+def _delivery_source_symbolic_size(
+    source_id: str,
+    report: Mapping[str, Any],
+    pin: Mapping[str, Any],
+    scope_id: str,
+    domains: Sequence[Mapping[str, Any]],
+    adapter_resource_usage: Mapping[str, Any],
+    native_inventory: Mapping[str, Any],
+    level: int,
+) -> int:
+    base, fields = _delivery_source_parts(
+        source_id, report, pin, scope_id, domains, adapter_resource_usage,
+        native_inventory, lambda value: value,
+    )
+    return _delivery_symbolic_object_size([*base.items(), *fields.items()], level)
+
+
+def _delivery_source_result(
+    source_id: str,
+    report: Mapping[str, Any],
+    pin: Mapping[str, Any],
+    scope_id: str,
+    domains: Sequence[Mapping[str, Any]],
+    adapter_resource_usage: Mapping[str, Any],
+    native_inventory: Mapping[str, Any],
+    clone,
+) -> dict[str, Any]:
+    base, fields = _delivery_source_parts(
+        source_id, report, pin, scope_id, domains, adapter_resource_usage, native_inventory, clone,
+    )
+    return _schema_source_result(base, fields)
+
+
+def _adapt_delivery_cell_coverage_empirical(
+    source_id: str,
+    document: Mapping[str, Any],
+    pin: Mapping[str, Any],
+    scope_id: str,
+    _preflight_only: bool = False,
+    _cached_plan: Mapping[str, Any] | None = None,
+    _accounting_only: bool = False,
+) -> dict[str, Any]:
+    """Account raw bytes first, exact-plan, then materialize after aggregate acceptance."""
+    if not _preflight_only and _cached_plan is None:
+        plan = _adapt_delivery_cell_coverage_empirical(
+            source_id, document, pin, scope_id, _preflight_only=True,
+        )
+        return _adapt_delivery_cell_coverage_empirical(
+            source_id, document, pin, scope_id, _cached_plan=plan,
+        )
+    clone = (lambda value: value) if _preflight_only else copy.deepcopy
+    raw_accounting: dict[str, int] | None = None
+    if _cached_plan is not None:
+        report = _cached_plan_current_report(
+            document, _cached_plan, source_id, scope_id, pin, "delivery-coverage",
+        )
+        raw_accounting = _cached_plan.get("raw_accounting")
+    else:
+        if not isinstance(document, Mapping):
+            raise ValueError(f"source {source_id} report must be a JSON object")
+        if int(pin["bytes"]) > _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'source_bytes'):
+            raise ValueError(
+                f"delivery-coverage adapter source_bytes exceeds {_schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'source_bytes')} before native validation"
+            )
+        try:
+            json_nodes, json_nesting, json_string_bytes = _delivery_json_stats(document)
+            raw_registry_items, raw_structure_work = _delivery_raw_structural_work(document)
+        except (TypeError, KeyError, AttributeError, IndexError, OverflowError, RecursionError) as error:
+            raise ValueError(
+                f"source {source_id} delivery-coverage raw accounting is malformed: {error}"
+            ) from error
+        raw_accounting = {
+            "json_nodes": json_nodes,
+            "json_nesting": json_nesting,
+            "json_string_bytes": json_string_bytes,
+            "raw_registry_items": raw_registry_items,
+            "raw_structure_work": raw_structure_work,
+        }
+        if document.get("schema_id") != DELIVERY_CELL_COVERAGE_EMPIRICAL_SCHEMA:
+            raise ValueError(f"source {source_id} has unsupported delivery-coverage empirical schema")
+        if document.get("scope_id") != scope_id:
+            raise ValueError(f"source {source_id} scope_id does not match its declared request scope label")
+        if (
+            document.get("analysis_kind") != DELIVERY_CELL_COVERAGE_EMPIRICAL_ANALYSIS_KIND
+            or document.get("scope_key") != DELIVERY_CELL_COVERAGE_SCOPE_KEY
+            or document.get("research_only") is not True
+            or document.get("scope_provenance") != "declared_unverified"
+            or document.get("scope_authenticated") is not False
+            or document.get("nonclaims") != DELIVERY_CELL_COVERAGE_EMPIRICAL_NONCLAIMS
+        ):
+            raise ValueError(
+                f"source {source_id} has inconsistent delivery-coverage empirical identity/nonclaims"
+            )
+        completeness = document.get("research_completeness")
+        claim_flags = document.get("claim_flags")
+        if (
+            not isinstance(completeness, Mapping)
+            or completeness.get("maximum_positive_claim")
+            not in ("none", DELIVERY_CELL_COVERAGE_MAXIMUM_POSITIVE_CLAIM)
+            or not isinstance(claim_flags, Mapping)
+            or not claim_flags
+            or any(value is not False for value in claim_flags.values())
+        ):
+            raise ValueError(
+                f"source {source_id} has inconsistent delivery-coverage readiness or claim ceilings"
+            )
+        try:
+            report = _validate_delivery_cell_coverage_empirical_report(document, source_id=source_id)
+        except (TypeError, AttributeError, KeyError, IndexError, OverflowError, RecursionError, ArithmeticError) as error:
+            raise ValueError(
+                f"source {source_id} delivery-coverage report is malformed: {error}"
+            ) from error
+
+    def indexes(registry: str, id_field: str) -> dict[str, int]:
+        return {item[id_field]: index for index, item in enumerate(report[registry])}
+
+    strata = {item["stratum_id"]: item for item in report["strata"]}
+    stratum_indexes = indexes("strata", "stratum_id")
+    arms = {item["arm_id"]: item for item in report["arms"]}
+    arm_indexes = indexes("arms", "arm_id")
+    assignment_components = {
+        item["component_id"]: item for item in report["assignment_components"]
+    }
+    assignment_component_indexes = indexes("assignment_components", "component_id")
+    units = {item["unit_id"]: item for item in report["units"]}
+    unit_indexes = indexes("units", "unit_id")
+    requirements = {item["requirement_id"]: item for item in report["requirements"]}
+    requirement_indexes = indexes("requirements", "requirement_id")
+    assays = {item["assay_id"]: item for item in report["assays"]}
+    assay_indexes = indexes("assays", "assay_id")
+    qc_indexes = indexes("qc_records", "qc_id")
+    observation_indexes = indexes("observations", "observation_id")
+    observation_assessments = {
+        item["observation_id"]: (index, item)
+        for index, item in enumerate(report["observation_assessments"])
+    }
+    qc_by_requirement: dict[str, list[Mapping[str, Any]]] = {}
+    qc_assessments_by_requirement: dict[str, list[Mapping[str, Any]]] = {}
+    for item in report["qc_records"]:
+        qc_by_requirement.setdefault(item["requirement_id"], []).append(item)
+    for item in report["qc_assessments"]:
+        qc_assessments_by_requirement.setdefault(item["requirement_id"], []).append(item)
+    allocation_by_arm = {item["arm_id"]: item for item in report["allocation_conservation"]}
+    independence_by_arm = {item["arm_id"]: item for item in report["independence_accounting"]}
+    analyzed_unit_ids_all = {
+        unit_id for arm in report["arms"] for unit_id in arm["analyzed_unit_ids"]
+    }
+    unallocated_unit_ids = tuple(
+        sorted(unit_id for unit_id in units if unit_id not in analyzed_unit_ids_all)
+    )
+    index_exposure = report["index_exposure"]
+    observational_design = report["observational_design"]
+    longitudinal_design = report["longitudinal_design"]
+    spatial_scope = report["research_scope"].get("spatial_scope")
+
+    source_identifiers: list[tuple[str, Any, str | None]] = [
+        ("model_class_ids", report["model_class"], "/model_class"),
+        ("design_class_ids", report["design_class"], "/design_class"),
+        ("species_ids", report["species_id"], "/species_id"),
+        ("model_ids", report["model_id"], "/model_id"),
+        ("branch_ids", report["branch_id"], "/branch_id"),
+        ("target_population_ids", report["target_population_id"], "/target_population_id"),
+        ("target_tissue_ids", report["target_tissue_id"], "/target_tissue_id"),
+        ("target_cell_type_ids", report["target_cell_type_id"], "/target_cell_type_id"),
+        ("target_compartment_ids", report["target_compartment_id"], "/target_compartment_id"),
+        ("compartment_ids", report["target_compartment_id"], "/target_compartment_id"),
+        ("target_region_ids", report["target_region_id"], "/target_region_id"),
+        ("region_ids", report["target_region_id"], "/target_region_id"),
+        ("target_construct_ids", report["target_construct_id"], "/target_construct_id"),
+        ("target_body_site_ids", report["target_body_site_id"], "/target_body_site_id"),
+        ("unit_kind_ids", report["unit_kind"], "/unit_kind"),
+        ("time_origin_ids", report["time_origin_id"], "/time_origin_id"),
+        ("exposure_ids", index_exposure["exposure_id"], "/index_exposure/exposure_id"),
+        ("exposure_version_ids", index_exposure["exposure_version"], "/index_exposure/exposure_version"),
+        ("product_mode_ids", index_exposure["product_mode"], "/index_exposure/product_mode"),
+        ("editing_modality_ids", index_exposure["editing_modality"], "/index_exposure/editing_modality"),
+        ("route_ids", index_exposure["route"], "/index_exposure/route"),
+        ("provenance_kind_ids", report["dataset_provenance"]["record_kind"], "/dataset_provenance/record_kind"),
+        ("provenance_kind_ids", index_exposure["provenance"]["record_kind"], "/index_exposure/provenance/record_kind"),
+        ("provenance_kind_ids", report["research_scope"]["provenance"]["record_kind"], "/research_scope/provenance/record_kind"),
+        ("provenance_kind_ids", report["design_reporting_inventory"]["provenance"]["record_kind"], "/design_reporting_inventory/provenance/record_kind"),
+    ]
+    if observational_design is not None:
+        source_identifiers.extend([
+            ("observational_design_type_ids", observational_design["design_type"], "/observational_design/design_type"),
+            ("provenance_kind_ids", observational_design["provenance"]["record_kind"], "/observational_design/provenance/record_kind"),
+        ])
+    if longitudinal_design is not None:
+        source_identifiers.extend([
+            ("longitudinal_design_ids", longitudinal_design["design_id"], "/longitudinal_design/design_id"),
+            ("provenance_kind_ids", longitudinal_design["provenance"]["record_kind"], "/longitudinal_design/provenance/record_kind"),
+        ])
+    if spatial_scope is not None:
+        source_identifiers.append((
+            "provenance_kind_ids", spatial_scope["provenance"]["record_kind"],
+            "/research_scope/spatial_scope/provenance/record_kind",
+        ))
+    for locus_index, locus in enumerate(index_exposure["target_locus_ids"]):
+        source_identifiers.extend([
+            ("target_locus_ids", locus, f"/index_exposure/target_locus_ids/{locus_index}"),
+            ("locus_ids", locus, f"/index_exposure/target_locus_ids/{locus_index}"),
+        ])
+    component_keys_pointer = next(
+        (
+            f"/arms/{arm_index}/component_keys"
+            for arm_index, arm in enumerate(report["arms"])
+            if sorted(arm["component_keys"]) == sorted(index_exposure["component_set"])
+        ),
+        None,
+    )
+    for component_key, component in sorted(index_exposure["component_set"].items()):
+        component_pointer = f"/index_exposure/component_set/{_pointer_token(component_key)}"
+        if component_keys_pointer is not None:
+            source_identifiers.append(("component_key_ids", component_key, component_keys_pointer))
+        source_identifiers.extend([
+            ("exposure_component_ids", component["component_id"], f"{component_pointer}/component_id"),
+            ("exposure_component_type_ids", component["component_type"], f"{component_pointer}/component_type"),
+            ("provenance_kind_ids", component["provenance"]["record_kind"], f"{component_pointer}/provenance/record_kind"),
+        ])
+    for time_index, value in enumerate(index_exposure["administration_times"]):
+        timestamp = _canonical_delivery_number(value)
+        source_identifiers.append((
+            "administration_timepoint_ids", timestamp,
+            f"/index_exposure/administration_times/{time_index}",
+        ))
+    for inventory_index, inventory_record in enumerate(report["inventory_records"]):
+        source_identifiers.extend([
+            ("inventory_ids", inventory_record["inventory_id"], f"/inventory_records/{inventory_index}/inventory_id"),
+            ("inventory_context_ids", inventory_record["context"], f"/inventory_records/{inventory_index}/context"),
+            ("provenance_kind_ids", inventory_record["provenance"]["record_kind"], f"/inventory_records/{inventory_index}/provenance/record_kind"),
+        ])
+
+    if _cached_plan is None:
+        identifier_cache = _empty_delivery_identifier_cache()
+    else:
+        identifier_cache = _validate_delivery_identifier_cache(
+            _cached_plan.get("identifier_cache"), source_id,
+        )
+        if not _cached_plan.get("accounting_only"):
+            cached_domains = _cached_plan.get("domains")
+            if not isinstance(cached_domains, Mapping):
+                raise ValueError(
+                    f"source {source_id} delivery-coverage cached plan domains must be an object"
+                )
+            for cached_domain in DELIVERY_CELL_COVERAGE_EMPIRICAL_DOMAINS.values():
+                cached_domain_plan = cached_domains.get(cached_domain)
+                if not isinstance(cached_domain_plan, Mapping):
+                    raise ValueError(
+                        f"source {source_id} delivery-coverage cached plan is missing domain plan for {cached_domain}"
+                    )
+                cached_occurrences = cached_domain_plan.get("occurrences")
+                if (
+                    isinstance(cached_occurrences, (str, bytes, bytearray))
+                    or not isinstance(cached_occurrences, Sequence)
+                ):
+                    raise ValueError(
+                        f"source {source_id} delivery-coverage cached occurrence plans for {cached_domain} must be an array"
+                    )
+                for occurrence_index, cached_occurrence in enumerate(cached_occurrences):
+                    if not isinstance(cached_occurrence, Mapping):
+                        raise ValueError(
+                            f"source {source_id} delivery-coverage cached occurrence plan "
+                            f"{cached_domain}[{occurrence_index}] must be an object"
+                        )
+                    missing_occurrence_keys = [
+                        key for key in ("occurrence_id", "identifier_count", "identifier_digest")
+                        if key not in cached_occurrence
+                    ]
+                    if missing_occurrence_keys:
+                        raise ValueError(
+                            f"source {source_id} delivery-coverage cached occurrence plan "
+                            f"{cached_domain}[{occurrence_index}] is missing required field(s): "
+                            f"{', '.join(missing_occurrence_keys)}"
+                        )
+                    if (
+                        type(cached_occurrence["identifier_count"]) is not int
+                        or not isinstance(cached_occurrence["identifier_digest"], str)
+                    ):
+                        raise ValueError(
+                            f"source {source_id} delivery-coverage cached occurrence plan "
+                            f"{cached_domain}[{occurrence_index}] has malformed identifier metadata"
+                        )
+
+    requirement_identifier_cache: dict[tuple[str, bool], list[tuple[str, Any, str | None]]] = {}
+    stratum_identifier_cache: dict[str, tuple[tuple[str, Any, str | None], ...]] = {}
+    arm_identifier_cache: dict[str, tuple[tuple[str, Any, str | None], ...]] = {}
+    assay_identifier_cache: dict[str, tuple[tuple[str, Any, str | None], ...]] = {}
+    qc_identifier_cache: dict[str, tuple[tuple[str, Any, str | None], ...]] = {}
+
+    def stratum_identifiers(
+        stratum_id: str,
+    ) -> tuple[tuple[str, Any, str | None], ...]:
+        target = stratum_identifier_cache
+        cached = target.get(stratum_id)
+        if cached is not None:
+            return cached
+        index = stratum_indexes[stratum_id]
+        stratum = strata[stratum_id]
+        cached = (
+            ("stratum_ids", stratum_id, f"/strata/{index}/stratum_id"),
+            ("cohort_ids", stratum["cohort_id"], f"/strata/{index}/cohort_id"),
+            ("species_ids", stratum["species_id"], f"/strata/{index}/species_id"),
+            ("model_ids", stratum["model_id"], f"/strata/{index}/model_id"),
+            ("branch_ids", stratum["branch_id"], f"/strata/{index}/branch_id"),
+            ("target_tissue_ids", stratum["target_tissue_id"], f"/strata/{index}/target_tissue_id"),
+            ("target_cell_type_ids", stratum["target_cell_type_id"], f"/strata/{index}/target_cell_type_id"),
+            ("target_compartment_ids", stratum["target_compartment_id"], f"/strata/{index}/target_compartment_id"),
+            ("compartment_ids", stratum["target_compartment_id"], f"/strata/{index}/target_compartment_id"),
+            ("target_region_ids", stratum["target_region_id"], f"/strata/{index}/target_region_id"),
+            ("region_ids", stratum["target_region_id"], f"/strata/{index}/target_region_id"),
+            ("target_construct_ids", stratum["target_construct_id"], f"/strata/{index}/target_construct_id"),
+            ("target_body_site_ids", stratum["target_body_site_id"], f"/strata/{index}/target_body_site_id"),
+            ("sex_ids", stratum["sex"], f"/strata/{index}/sex"),
+            ("age_or_stage_ids", stratum["age_or_stage"], f"/strata/{index}/age_or_stage"),
+            ("setting_ids", stratum["setting"], f"/strata/{index}/setting"),
+            ("provenance_kind_ids", stratum["provenance"]["record_kind"], f"/strata/{index}/provenance/record_kind"),
+        )
+        target[stratum_id] = cached
+        return cached
+
+    def arm_identifiers(
+        arm_id: str,
+    ) -> tuple[tuple[str, Any, str | None], ...]:
+        target = arm_identifier_cache
+        cached = target.get(arm_id)
+        if cached is not None:
+            return cached
+        index = arm_indexes[arm_id]
+        arm = arms[arm_id]
+        result: list[tuple[str, Any, str | None]] = [
+            ("arm_ids", arm_id, f"/arms/{index}/arm_id"),
+            ("arm_role_ids", arm["exposure_group"], f"/arms/{index}/exposure_group"),
+            ("allocation_basis_ids", arm["allocation_basis"], f"/arms/{index}/allocation_basis"),
+            ("stratum_ids", arm["stratum_id"], f"/arms/{index}/stratum_id"),
+            ("cohort_ids", arm["cohort_id"], f"/arms/{index}/cohort_id"),
+            ("provenance_kind_ids", arm["provenance"]["record_kind"], f"/arms/{index}/provenance/record_kind"),
+        ]
+        if arm["control_kind"] is not None:
+            result.append(("control_kind_ids", arm["control_kind"], f"/arms/{index}/control_kind"))
+        for key in arm["component_keys"]:
+            result.append(("component_key_ids", key, f"/arms/{index}/component_keys"))
+        cached = tuple(result)
+        target[arm_id] = cached
+        return cached
+
+    def arm_analyzed_units(
+        arm_id: str, cache: MutableMapping[str, Any] = identifier_cache,
+    ) -> tuple[str, ...]:
+        target = cache["arm_analyzed_units"]
+        cached = target.get(arm_id)
+        if cached is not None:
+            return cached
+        ordered: list[str] = []
+        seen: set[str] = set()
+        for unit_id in arms[arm_id]["analyzed_unit_ids"]:
+            if unit_id not in seen:
+                seen.add(unit_id)
+                ordered.append(unit_id)
+        cached = tuple(ordered)
+        target[arm_id] = cached
+        return cached
+
+    def component_identifiers(
+        component_id: str, cache: MutableMapping[str, Any] = identifier_cache,
+    ) -> tuple[tuple[str, Any, str | None], ...]:
+        target = cache["component_identifiers"]
+        cached = target.get(component_id)
+        if cached is not None:
+            return cached
+        component_index = assignment_component_indexes[component_id]
+        component = assignment_components[component_id]
+        cached = (
+            ("assignment_component_ids", component_id, f"/assignment_components/{component_index}/component_id"),
+            ("assignment_component_kind_ids", component["component_kind"], f"/assignment_components/{component_index}/component_kind"),
+            ("provenance_kind_ids", component["provenance"]["record_kind"], f"/assignment_components/{component_index}/provenance/record_kind"),
+        )
+        target[component_id] = cached
+        return cached
+
+    def unit_base_identifiers(
+        unit_id: str, cache: MutableMapping[str, Any] = identifier_cache,
+    ) -> tuple[tuple[str, Any, str | None], ...]:
+        target = cache["unit_base_identifiers"]
+        cached = target.get(unit_id)
+        if cached is not None:
+            return cached
+        index = unit_indexes[unit_id]
+        unit = units[unit_id]
+        component_pointer = f"/units/{index}/assignment_component_ids"
+        result: list[tuple[str, Any, str | None]] = [
+            ("unit_ids", unit_id, f"/units/{index}/unit_id"),
+            ("stratum_ids", unit["stratum_id"], f"/units/{index}/stratum_id"),
+            ("cohort_ids", unit["cohort_id"], f"/units/{index}/cohort_id"),
+            ("time_origin_ids", unit["time_origin_id"], f"/units/{index}/time_origin_id"),
+            ("provenance_kind_ids", unit["provenance"]["record_kind"], f"/units/{index}/provenance/record_kind"),
+        ]
+        for component_id in unit["assignment_component_ids"]:
+            result.append(("assignment_component_ids", component_id, component_pointer))
+            result.extend(component_identifiers(component_id, cache))
+        cached = tuple(result)
+        target[unit_id] = cached
+        return cached
+
+    def unit_terminal_identifiers(
+        unit_id: str, cache: MutableMapping[str, Any] = identifier_cache,
+    ) -> tuple[tuple[str, Any, str | None], ...]:
+        target = cache["unit_terminal_identifiers"]
+        cached = target.get(unit_id)
+        if cached is not None:
+            return cached
+        index = unit_indexes[unit_id]
+        unit = units[unit_id]
+        result: list[tuple[str, Any, str | None]] = [
+            ("followup_disposition_ids", unit["followup_disposition"], f"/units/{index}/followup_disposition"),
+        ]
+        if unit["followup_exit_time"] is not None:
+            result.append((
+                "timepoint_ids", _canonical_delivery_number(unit["followup_exit_time"]),
+                f"/units/{index}/followup_exit_time",
+            ))
+        cached = tuple(result)
+        target[unit_id] = cached
+        return cached
+
+    def unallocated_unit_inventory(
+        cache: MutableMapping[str, Any] = identifier_cache,
+    ) -> tuple[tuple[str, tuple[Any, ...], tuple[Any, ...]], ...]:
+        cached = cache["unallocated_inventory"]
+        if cached is None:
+            cached = tuple(
+                (unit_id, unit_base_identifiers(unit_id, cache), unit_terminal_identifiers(unit_id, cache))
+                for unit_id in unallocated_unit_ids
+            )
+            cache["unallocated_inventory"] = cached
+        return cached
+
+    def populate_identifier_cache(cache: MutableMapping[str, Any]) -> MutableMapping[str, Any]:
+        for component_id in sorted(assignment_components):
+            component_identifiers(component_id, cache)
+        for unit_id in sorted(units):
+            unit_base_identifiers(unit_id, cache)
+            unit_terminal_identifiers(unit_id, cache)
+        for arm_id in sorted(arms):
+            arm_analyzed_units(arm_id, cache)
+        unallocated_unit_inventory(cache)
+        return cache
+
+    def requirement_identifiers(
+        requirement: Mapping[str, Any], *, include_schedule: bool = True,
+    ) -> tuple[tuple[str, Any, str | None], ...]:
+        requirement_id = requirement["requirement_id"]
+        cache_key = (requirement_id, include_schedule)
+        cached = requirement_identifier_cache.get(cache_key)
+        if cached is not None:
+            return tuple(cached)
+        index = requirement_indexes[requirement_id]
+        result: list[tuple[str, Any, str | None]] = [
+            ("requirement_ids", requirement_id, f"/requirements/{index}/requirement_id"),
+            ("role_ids", requirement["role"], f"/requirements/{index}/role"),
+            ("domain_ids", requirement["domain"], f"/requirements/{index}/domain"),
+            ("arm_ids", requirement["arm_id"], f"/requirements/{index}/arm_id"),
+            ("stratum_ids", requirement["stratum_id"], f"/requirements/{index}/stratum_id"),
+            ("cohort_ids", requirement["cohort_id"], f"/requirements/{index}/cohort_id"),
+            ("assay_ids", requirement["assay_id"], f"/requirements/{index}/assay_id"),
+            ("native_unit_ids", requirement["native_unit"], f"/requirements/{index}/native_unit"),
+            ("provenance_kind_ids", requirement["provenance"]["record_kind"], f"/requirements/{index}/provenance/record_kind"),
+        ]
+        if include_schedule:
+            for schedule_index, schedule_entry in enumerate(requirement["schedule"]):
+                timestamp = _canonical_delivery_number(schedule_entry["time"])
+                phase = schedule_entry["phase"]
+                time_pointer = f"/requirements/{index}/schedule/{schedule_index}/time"
+                phase_pointer = f"/requirements/{index}/schedule/{schedule_index}/phase"
+                result.extend([
+                    ("phase_ids", phase, phase_pointer),
+                    ("timepoint_ids", timestamp, time_pointer),
+                ])
+                phase_time_kind = {
+                    "primary": "primary_timepoint_ids",
+                    "followup": "followup_timepoint_ids",
+                    "withdrawal": "withdrawal_timepoint_ids",
+                    "turnover": "turnover_timepoint_ids",
+                    "redose": "redose_timepoint_ids",
+                    "substrate_transition": "substrate_transition_timepoint_ids",
+                }.get(phase)
+                if phase_time_kind is not None:
+                    result.append((phase_time_kind, timestamp, time_pointer))
+        requirement_identifier_cache[cache_key] = result
+        return tuple(result)
+
+    def assay_identifiers(
+        assay: Mapping[str, Any],
+    ) -> tuple[tuple[str, Any, str | None], ...]:
+        assay_id = assay["assay_id"]
+        target = assay_identifier_cache
+        cached = target.get(assay_id)
+        if cached is not None:
+            return cached
+        index = assay_indexes[assay_id]
+        result: list[tuple[str, Any, str | None]] = [
+            ("assay_ids", assay_id, f"/assays/{index}/assay_id"),
+            ("endpoint_kind_ids", assay["endpoint_kind"], f"/assays/{index}/endpoint_kind"),
+            ("measurement_class_ids", assay["measurement_class"], f"/assays/{index}/measurement_class"),
+            ("system_context_ids", assay["system_context"], f"/assays/{index}/system_context"),
+            ("matrix_ids", assay["matrix"], f"/assays/{index}/matrix"),
+            ("qc_profile_ids", assay["qc_profile"], f"/assays/{index}/qc_profile"),
+            ("native_unit_ids", assay["unit"], f"/assays/{index}/unit"),
+            ("provenance_kind_ids", assay["provenance"]["record_kind"], f"/assays/{index}/provenance/record_kind"),
+        ]
+        if assay["batch_id"] is not None:
+            result.append(("assay_batch_ids", assay["batch_id"], f"/assays/{index}/batch_id"))
+        for field, kind in (
+            ("cellular_resolution", "cellular_resolution_ids"),
+            ("method_class", "method_class_ids"),
+            ("measurement_target", "measurement_target_ids"),
+        ):
+            value = assay[field]
+            if value not in (None, "not_applicable"):
+                result.append((kind, value, f"/assays/{index}/{field}"))
+        cached = tuple(result)
+        target[assay_id] = cached
+        return cached
+
+    def qc_identifiers(
+        requirement_id: str,
+    ) -> tuple[tuple[str, Any, str | None], ...]:
+        target = qc_identifier_cache
+        cached = target.get(requirement_id)
+        if cached is not None:
+            return cached
+        result: list[tuple[str, Any, str | None]] = []
+        for qc in qc_by_requirement.get(requirement_id, ()):
+            index = qc_indexes[qc["qc_id"]]
+            result.extend([
+                ("qc_ids", qc["qc_id"], f"/qc_records/{index}/qc_id"),
+                ("qc_component_ids", qc["component"], f"/qc_records/{index}/component"),
+                ("qc_status_ids", qc["status"], f"/qc_records/{index}/status"),
+                ("provenance_kind_ids", qc["provenance"]["record_kind"], f"/qc_records/{index}/provenance/record_kind"),
+            ])
+        cached = tuple(result)
+        target[requirement_id] = cached
+        return cached
+
+    if _cached_plan is None:
+        populate_identifier_cache(identifier_cache)
+    elif not _preflight_only and not _accounting_only:
+        expected_identifier_cache = populate_identifier_cache(_empty_delivery_identifier_cache())
+        expected_identifier_cache_digest = _delivery_identifier_cache_digest(
+            expected_identifier_cache, pin["sha256"],
+        )
+        actual_identifier_cache_digest = _delivery_identifier_cache_digest(
+            identifier_cache, pin["sha256"],
+        )
+        if expected_identifier_cache_digest != actual_identifier_cache_digest:
+            raise ValueError(
+                f"source {source_id} delivery-coverage cached plan identifier_cache digest mismatch"
+            )
+
+    def spatial_scope_identifiers() -> list[tuple[str, Any, str | None]]:
+        if spatial_scope is None:
+            return []
+        result: list[tuple[str, Any, str | None]] = []
+        for region_index, region_id in enumerate(spatial_scope["region_ids"]):
+            result.append((
+                "region_ids", region_id,
+                f"/research_scope/spatial_scope/region_ids/{region_index}",
+            ))
+        minimum = _canonical_delivery_number(spatial_scope["minimum_region_fraction"])
+        result.extend([
+            ("minimum_region_fraction_ids", minimum, "/research_scope/spatial_scope/minimum_region_fraction"),
+            ("coverage_fraction_ids", minimum, "/research_scope/spatial_scope/minimum_region_fraction"),
+        ])
+        for level_index, level in enumerate(spatial_scope["reported_quantile_levels"]):
+            result.append((
+                "quantile_level_ids", _canonical_delivery_number(level),
+                f"/research_scope/spatial_scope/reported_quantile_levels/{level_index}",
+            ))
+        return result
+
+    def longitudinal_identifiers() -> list[tuple[str, Any, str | None]]:
+        if longitudinal_design is None:
+            return []
+        result: list[tuple[str, Any, str | None]] = [
+            ("longitudinal_design_ids", longitudinal_design["design_id"], "/longitudinal_design/design_id"),
+            ("provenance_kind_ids", longitudinal_design["provenance"]["record_kind"], "/longitudinal_design/provenance/record_kind"),
+        ]
+        primary = _canonical_delivery_number(longitudinal_design["primary_time"])
+        result.extend([
+            ("timepoint_ids", primary, "/longitudinal_design/primary_time"),
+            ("primary_timepoint_ids", primary, "/longitudinal_design/primary_time"),
+        ])
+        for field, kind in (
+            ("followup_times", "followup_timepoint_ids"),
+            ("turnover_times", "turnover_timepoint_ids"),
+            ("redose_times", "redose_timepoint_ids"),
+            ("substrate_transition_times", "substrate_transition_timepoint_ids"),
+        ):
+            for time_index, value in enumerate(longitudinal_design[field]):
+                timestamp = _canonical_delivery_number(value)
+                pointer = f"/longitudinal_design/{field}/{time_index}"
+                result.extend([
+                    ("timepoint_ids", timestamp, pointer),
+                    (kind, timestamp, pointer),
+                ])
+        withdrawal = longitudinal_design["withdrawal_time"]
+        if withdrawal is not None:
+            timestamp = _canonical_delivery_number(withdrawal)
+            result.extend([
+                ("timepoint_ids", timestamp, "/longitudinal_design/withdrawal_time"),
+                ("withdrawal_timepoint_ids", timestamp, "/longitudinal_design/withdrawal_time"),
+            ])
+        return result
+
+    def observation_identifiers(
+        record: Mapping[str, Any],
+    ) -> list[tuple[str, Any, str | None]]:
+        record_id = record["observation_id"]
+        record_index = observation_indexes[record_id]
+        pointer = f"/observations/{record_index}"
+        requirement = requirements[record["requirement_id"]]
+        assay = assays[record["assay_id"]]
+        result: list[tuple[str, Any, str | None]] = [
+            *source_identifiers,
+            *stratum_identifiers(record["stratum_id"]),
+            *arm_identifiers(record["arm_id"]),
+            *unit_base_identifiers(record["unit_id"]),
+            *unit_terminal_identifiers(record["unit_id"]),
+            *requirement_identifiers(requirement, include_schedule=False),
+            *assay_identifiers(assay),
+            *qc_identifiers(record["requirement_id"]),
+            ("observation_ids", record_id, f"{pointer}/observation_id"),
+            ("domain_ids", record["domain"], f"{pointer}/domain"),
+            ("role_ids", record["role"], f"{pointer}/role"),
+            ("observation_status_ids", record["status"], f"{pointer}/status"),
+            ("coverage_state_ids", record["status"], f"{pointer}/status"),
+            ("detection_status_ids", record["detection_status"], f"{pointer}/detection_status"),
+            ("phase_ids", record["phase"], f"{pointer}/phase"),
+            ("timepoint_ids", _canonical_delivery_number(record["scheduled_time"]), f"{pointer}/scheduled_time"),
+            ("timepoint_ids", _canonical_delivery_number(record["actual_time"]), f"{pointer}/actual_time"),
+            ("technical_artifact_kind_ids", record["technical_artifact_kind"], f"{pointer}/technical_artifact_kind"),
+            ("native_unit_ids", record["native_unit"], f"{pointer}/native_unit"),
+            ("provenance_kind_ids", record["provenance"]["record_kind"], f"{pointer}/provenance/record_kind"),
+        ]
+        phase_time_kind = {
+            "primary": "primary_timepoint_ids",
+            "followup": "followup_timepoint_ids",
+            "withdrawal": "withdrawal_timepoint_ids",
+            "turnover": "turnover_timepoint_ids",
+            "redose": "redose_timepoint_ids",
+            "substrate_transition": "substrate_transition_timepoint_ids",
+        }.get(record["phase"])
+        if phase_time_kind is not None:
+            result.extend([
+                (phase_time_kind, _canonical_delivery_number(record["scheduled_time"]), f"{pointer}/scheduled_time"),
+                (phase_time_kind, _canonical_delivery_number(record["actual_time"]), f"{pointer}/actual_time"),
+            ])
+        if record["species_model_branch_identity"] is not None:
+            result.append((
+                "species_model_branch_identity_ids", record["species_model_branch_identity"],
+                f"{pointer}/species_model_branch_identity",
+            ))
+        if record["target_population_id"] is not None:
+            result.append(("target_population_ids", record["target_population_id"], f"{pointer}/target_population_id"))
+        for field, kind in (
+            ("target_tissue_id", "target_tissue_ids"),
+            ("target_cell_type_id", "target_cell_type_ids"),
+            ("target_compartment_id", "target_compartment_ids"),
+            ("target_region_id", "target_region_ids"),
+            ("target_construct_id", "target_construct_ids"),
+            ("target_body_site_id", "target_body_site_ids"),
+            ("route", "route_ids"),
+        ):
+            value = record[field]
+            if value is not None:
+                result.append((kind, value, f"{pointer}/{field}"))
+                if kind == "target_compartment_ids":
+                    result.append(("compartment_ids", value, f"{pointer}/{field}"))
+                elif kind == "target_region_ids":
+                    result.append(("region_ids", value, f"{pointer}/{field}"))
+        for field, kind in (
+            ("target_cell_identity", "target_cell_identity_ids"),
+            ("target_cell_identity_basis", "target_cell_identity_basis_ids"),
+            ("ploidy_context", "ploidy_context_ids"),
+            ("cell_cycle_context", "cell_cycle_context_ids"),
+            ("intended_genotype_basis", "intended_genotype_basis_ids"),
+            ("repair_policy", "repair_policy_ids"),
+            ("paired_comparator_arm_id", "paired_comparator_arm_ids"),
+            ("followup_disposition_observed", "followup_disposition_ids"),
+            ("regional_pattern", "regional_pattern_ids"),
+        ):
+            value = record[field]
+            if value not in (None, "not_applicable"):
+                result.append((kind, value, f"{pointer}/{field}"))
+        if record["region_id"] is not None:
+            result.append(("region_ids", record["region_id"], f"{pointer}/region_id"))
+        for region_index, region_id in enumerate(record["scope_region_ids"]):
+            region_pointer = f"{pointer}/scope_region_ids/{region_index}"
+            result.extend([
+                ("region_ids", region_id, region_pointer),
+                ("scope_region_ids", region_id, region_pointer),
+            ])
+        for region_index, region_id in enumerate(record["affected_region_ids"]):
+            region_pointer = f"{pointer}/affected_region_ids/{region_index}"
+            result.extend([
+                ("region_ids", region_id, region_pointer),
+                ("affected_region_ids", region_id, region_pointer),
+            ])
+        if record["region_coverage_fraction"] is not None:
+            fraction = _canonical_delivery_number(record["region_coverage_fraction"])
+            result.extend([
+                ("coverage_fraction_ids", fraction, f"{pointer}/region_coverage_fraction"),
+                ("region_coverage_fraction_ids", fraction, f"{pointer}/region_coverage_fraction"),
+            ])
+        if record["observed_minimum_fraction"] is not None:
+            fraction = _canonical_delivery_number(record["observed_minimum_fraction"])
+            result.extend([
+                ("coverage_fraction_ids", fraction, f"{pointer}/observed_minimum_fraction"),
+                ("observed_minimum_fraction_ids", fraction, f"{pointer}/observed_minimum_fraction"),
+            ])
+        for quantile_index, value in enumerate(record["quantile_values"]):
+            result.append((
+                "quantile_value_ids", _canonical_delivery_number(value),
+                f"{pointer}/quantile_values/{quantile_index}",
+            ))
+        for time_index, value in enumerate(record["administration_times_mirror"]):
+            timestamp = _canonical_delivery_number(value)
+            time_pointer = f"{pointer}/administration_times_mirror/{time_index}"
+            result.extend([
+                ("timepoint_ids", timestamp, time_pointer),
+                ("administration_timepoint_ids", timestamp, time_pointer),
+            ])
+        for field, kind in (
+            ("editor_persistence_state", "persistence_state_ids"),
+            ("editor_persistence_state", "editor_persistence_state_ids"),
+            ("vector_persistence_state", "persistence_state_ids"),
+            ("vector_persistence_state", "vector_persistence_state_ids"),
+            ("allele_persistence_state", "persistence_state_ids"),
+            ("allele_persistence_state", "allele_persistence_state_ids"),
+            ("coverage_durability_state", "coverage_durability_state_ids"),
+            ("persistence_evidence_basis", "persistence_evidence_basis_ids"),
+        ):
+            value = record[field]
+            if value not in (None, "not_applicable"):
+                result.append((kind, value, f"{pointer}/{field}"))
+        for field, kind in (
+            ("editor_component_signature", "editor_component_signature_ids"),
+            ("vector_component_signature", "vector_component_signature_ids"),
+            ("guide_component_signature", "guide_component_signature_ids"),
+            ("product_component_signature", "product_component_signature_ids"),
+            ("formulation_component_signature", "formulation_component_signature_ids"),
+        ):
+            value = record[field]
+            if value is not None:
+                result.append((kind, value, f"{pointer}/{field}"))
+        if record["domain"] == EMPIRICAL_DELIVERY_D5 and spatial_scope is not None:
+            for kind, identifier, scope_pointer in spatial_scope_identifiers():
+                result.append((kind, identifier, scope_pointer))
+        return result
+
+    def inventory_domain_identifiers(domain: str, add) -> None:
+        for kind, identifier, pointer in source_identifiers:
+            add(kind, identifier, pointer)
+        domain_requirements = [item for item in report["requirements"] if item["domain"] == domain]
+        inventoried_arms: set[str] = set()
+        inventoried_units: set[str] = set()
+        for requirement in domain_requirements:
+            for kind, identifier, pointer in requirement_identifiers(requirement, include_schedule=True):
+                add(kind, identifier, pointer)
+            arm_id = requirement["arm_id"]
+            first_arm = arm_id not in inventoried_arms
+            if first_arm:
+                inventoried_arms.add(arm_id)
+                for kind, identifier, pointer in arm_identifiers(arm_id):
+                    add(kind, identifier, pointer)
+            for kind, identifier, pointer in assay_identifiers(assays[requirement["assay_id"]]):
+                add(kind, identifier, pointer)
+            for kind, identifier, pointer in qc_identifiers(requirement["requirement_id"]):
+                add(kind, identifier, pointer)
+            if first_arm:
+                for unit_id in arm_analyzed_units(arm_id):
+                    if unit_id in inventoried_units:
+                        continue
+                    inventoried_units.add(unit_id)
+                    for kind, identifier, pointer in unit_base_identifiers(unit_id):
+                        add(kind, identifier, pointer)
+                    for kind, identifier, pointer in unit_terminal_identifiers(unit_id):
+                        add(kind, identifier, pointer)
+        for unit_id, base_entries, followup_entries in unallocated_unit_inventory():
+            if unit_id in inventoried_units:
+                continue
+            inventoried_units.add(unit_id)
+            for kind, identifier, pointer in base_entries:
+                add(kind, identifier, pointer)
+            for kind, identifier, pointer in followup_entries:
+                add(kind, identifier, pointer)
+        if domain == EMPIRICAL_DELIVERY_D5:
+            for kind, identifier, pointer in spatial_scope_identifiers():
+                add(kind, identifier, pointer)
+        if domain == EMPIRICAL_DELIVERY_D6:
+            for kind, identifier, pointer in longitudinal_identifiers():
+                add(kind, identifier, pointer)
+
+    def coverage_fields(native_status: str, eligible: bool, codes: Sequence[str]) -> dict[str, Any]:
+        if eligible and native_status in _NATIVE_MEASURED_IDENTIFIER_STATUSES:
+            coverage_status = "measured_complete"
+        elif native_status in ("synthetic_declared", "model_only_declared"):
+            coverage_status = "synthetic"
+        elif native_status in ("inferred_only", "derived_only_declared", "proxy_only_declared", "qc_only_declared"):
+            coverage_status = "inferred"
+        elif native_status in ("not_assessed", "missing"):
+            coverage_status = "not_assessed"
+        else:
+            coverage_status = "insufficient"
+        if _preflight_only:
+            return {
+                "native_empirical_status": native_status,
+                "coverage_eligible": bool(eligible),
+                "coverage_status": coverage_status,
+                "coverage_ineligibility_codes": sorted(set(codes)),
+            }
+        return _coverage_eligibility_fields(native_status, eligible, codes, coverage_status)
+
+    early_status_records = 0
+    early_occurrence_total = 0
+    native_serialized_floor = 0
+    early_native_usage: dict[str, tuple[int, int]] = {}
+    if _cached_plan is not None and not _cached_plan.get("accounting_only"):
+        early_status_records = _cached_plan["resource_usage"]["preflight_status_records"]["used"]
+        early_occurrence_total = len(report["observations"])
+    if _cached_plan is None or _cached_plan.get("accounting_only"):
+        native_serialized_floor = _strict_json_serialized_size(
+            report, 1, _canonical_delivery_number,
+        ) + MAX_DELIVERY_SERIALIZED_MARGIN_BYTES
+        if native_serialized_floor > _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'serialized_lower_bound_bytes'):
+            raise ValueError(
+                f"delivery-coverage adapter serialized lower bound exceeds {_schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'serialized_lower_bound_bytes')} before occurrence/status materialization"
+            )
+        early_occurrence_total = len(report["observations"])
+        early_native_usage = {
+            "raw_registry_items": (raw_accounting["raw_registry_items"], _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'raw_registry_items')),
+            "raw_structure_work": (raw_accounting["raw_structure_work"], _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'raw_structure_work')),
+            "candidate_scopes": (report["resource_usage"]["budget"]["candidate_scopes"], _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'candidate_scopes')),
+            "occurrences": (early_occurrence_total + len(report["inventory_records"]), _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'occurrences')),
+            "comparisons": (report["resource_usage"]["budget"]["required_combinations"], _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'comparisons')),
+            "units_assignments": (
+                len(report["units"]) + len(report["assignment_components"]), _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'units_assignments'),
+            ),
+            "arms_strata": (len(report["arms"]) + len(report["strata"]), _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'arms_strata')),
+            "requirements_schedules": (
+                len(report["requirements"]) + sum(len(item["schedule"]) for item in report["requirements"]),
+                _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'requirements_schedules'),
+            ),
+            "assay_qc": (len(report["assays"]) + len(report["qc_records"]), _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'assay_qc')),
+            "observations": (len(report["observations"]), _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'observations')),
+        }
+        for usage_key, (used, limit) in early_native_usage.items():
+            if used > limit:
+                raise ValueError(
+                    f"delivery-coverage adapter {usage_key} exceeds {limit} before occurrence/status materialization"
+                )
+        if _cached_plan is None:
+            for domain in DELIVERY_CELL_COVERAGE_EMPIRICAL_DOMAINS.values():
+                all_identifiers = {kind: set() for kind in DELIVERY_SELECTOR_KINDS}
+                covered_identifiers = {kind: set() for kind in DELIVERY_SELECTOR_KINDS}
+
+                def inventory_early(kind: str, identifier: Any, pointer: str | None) -> None:
+                    if identifier is not None and pointer is not None:
+                        all_identifiers[kind].add(identifier)
+
+                def account_early(values: Sequence[tuple[str, Any, str | None]]) -> int:
+                    unique = {
+                        (kind, identifier, pointer)
+                        for kind, identifier, pointer in values
+                        if identifier is not None and pointer is not None
+                    }
+                    for kind, identifier, _pointer in unique:
+                        all_identifiers[kind].add(identifier)
+                        covered_identifiers[kind].add(identifier)
+                    return len(unique)
+
+                inventory_domain_identifiers(domain, inventory_early)
+                for record in report["observations"]:
+                    if record["domain"] == domain:
+                        early_status_records += account_early(observation_identifiers(record))
+                early_status_records += sum(
+                    len(all_identifiers[kind] - covered_identifiers[kind])
+                    for kind in DELIVERY_SELECTOR_KINDS
+                    if kind not in DELIVERY_SOURCE_LEVEL_SELECTOR_KINDS
+                )
+            early_status_work = early_status_records + len(report["observations"])
+            if early_status_records > _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'preflight_status_records'):
+                raise ValueError(
+                    f"delivery-coverage adapter preflight_status_records exceeds {_schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'preflight_status_records')} before occurrence/status materialization"
+                )
+            if early_status_work > _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'preflight_status_work'):
+                raise ValueError(
+                    f"delivery-coverage adapter preflight_status_work exceeds {_schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'preflight_status_work')} before occurrence/status materialization"
+                )
+        else:
+            early_status_records = _cached_plan["resource_usage"]["preflight_status_records"]["used"]
+            early_status_work = _cached_plan["resource_usage"]["preflight_status_work"]["used"]
+        if _accounting_only:
+            early_usage = {
+                "source_bytes": {"used": int(pin["bytes"]), "limit": _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'source_bytes'), "charged_before_occurrence_materialization": True},
+                "json_nodes": {"used": raw_accounting["json_nodes"], "limit": _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'json_nodes'), "charged_before_occurrence_materialization": True},
+                "json_nesting": {"used": raw_accounting["json_nesting"], "limit": _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'json_nesting'), "charged_before_occurrence_materialization": True},
+                "json_string_bytes": {"used": raw_accounting["json_string_bytes"], "limit": _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'json_string_bytes'), "charged_before_occurrence_materialization": True},
+                **{
+                    key: {"used": used, "limit": limit, "charged_before_occurrence_materialization": True}
+                    for key, (used, limit) in early_native_usage.items()
+                },
+                "preflight_status_records": {"used": early_status_records, "limit": _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'preflight_status_records'), "charged_before_status_materialization": True},
+                "preflight_status_work": {"used": early_status_work, "limit": _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'preflight_status_work'), "charged_before_occurrence_materialization": True},
+                "serialized_lower_bound_bytes": {"used": native_serialized_floor, "limit": _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'serialized_lower_bound_bytes'), "charged_before_occurrence_materialization": True, "conservative_lower_bound": True, "strict_non_underestimating": True},
+            }
+            return {
+                "_delivery_plan": True, "accounting_only": True, "native_report": report,
+                "source_id": source_id, "pin": pin, "scope_id": scope_id,
+                "resource_usage": early_usage, "raw_accounting": raw_accounting,
+                "identifier_cache": identifier_cache,
+            }
+    domain_preflight_plans: dict[str, Any] = (
+        {} if _cached_plan is None or _cached_plan.get("accounting_only") else _cached_plan["domains"]
+    )
+    adapter_resource_usage = (
+        None if _cached_plan is None or _cached_plan.get("accounting_only") else _cached_plan["resource_usage"]
+    )
+    planned_status_records = 0
+    planned_occurrence_total = 0
+    inventory_by_domain: dict[str, dict[str, set[str]]] = {}
+    preview_domains: list[dict[str, Any]] = []
+    domains: list[dict[str, Any]] = []
+
+    for domain in DELIVERY_CELL_COVERAGE_EMPIRICAL_DOMAINS.values():
+        entry = report["evidence_ledger"][domain]
+        gate = report["evidence_gates"][domain]
+        summary = report["domain_summaries"][domain]
+        domain_requirements = [item for item in report["requirements"] if item["domain"] == domain]
+        domain_observations = [item for item in report["observations"] if item["domain"] == domain]
+        domain_qc = [
+            item for item in report["qc_records"]
+            if requirements[item["requirement_id"]]["domain"] == domain
+        ]
+        domain_assays = [assays[assay_id] for assay_id in sorted({
+            item["assay_id"] for item in domain_requirements
+        })]
+        domain_qc_assessments = [
+            item for item in report["qc_assessments"]
+            if requirements[item["requirement_id"]]["domain"] == domain
+        ]
+        domain_observation_assessments = [
+            item for item in report["observation_assessments"] if item["domain"] == domain
+        ]
+        identifiers: dict[str, set[str]] = {kind: set() for kind in DELIVERY_SELECTOR_KINDS}
+        backfill_pointers: dict[str, dict[str, str]] = {kind: {} for kind in DELIVERY_SELECTOR_KINDS}
+
+        def inventory_add(kind: str, identifier: Any, pointer: str | None) -> None:
+            if identifier is None or pointer is None:
+                return
+            identifiers[kind].add(identifier)
+            backfill_pointers[kind].setdefault(identifier, pointer)
+
+        inventory_domain_identifiers(domain, inventory_add)
+        inventory_by_domain[domain] = identifiers
+        requirement_rows = {row["requirement_id"]: row for row in summary["requirement_rows"]}
+        domain_occurrence_plans: list[dict[str, Any]] = []
+        covered: set[tuple[str, str]] = set()
+        id_statuses: list[dict[str, Any]] = []
+        selector_occurrence_count = 0
+
+        def emit_occurrence(
+            occurrence_id: str,
+            origin: str,
+            native_status: str,
+            record_kind: str,
+            eligible: bool,
+            codes: Sequence[str],
+            context,
+            occurrence_identifiers_value: Sequence[tuple[str, Any, str | None]],
+        ) -> None:
+            nonlocal selector_occurrence_count
+            unique_identifiers = sorted({
+                (kind, identifier, pointer)
+                for kind, identifier, pointer in occurrence_identifiers_value
+                if identifier is not None and pointer is not None
+            })
+            for kind, identifier, pointer in unique_identifiers:
+                inventory_add(kind, identifier, pointer)
+                covered.add((kind[:-1], identifier))
+            if _preflight_only:
+                domain_occurrence_plans.append({
+                    "occurrence_id": occurrence_id,
+                    "identifier_count": len(unique_identifiers),
+                    "identifier_digest": _delivery_occurrence_identifier_digest(unique_identifiers),
+                })
+            else:
+                domain_plan = domain_preflight_plans.get(domain)
+                cached_occurrences = (
+                    domain_plan.get("occurrences") if isinstance(domain_plan, Mapping) else None
+                )
+                if (
+                    isinstance(cached_occurrences, (str, bytes, bytearray))
+                    or not isinstance(cached_occurrences, Sequence)
+                    or selector_occurrence_count >= len(cached_occurrences)
+                ):
+                    raise ValueError(
+                        f"source {source_id} delivery-coverage cached occurrence plan for {occurrence_id} is missing"
+                    )
+                expected_plan = cached_occurrences[selector_occurrence_count]
+                if not isinstance(expected_plan, Mapping):
+                    raise ValueError(
+                        f"source {source_id} delivery-coverage cached occurrence plan for {occurrence_id} must be an object"
+                    )
+                missing_occurrence_keys = [
+                    key for key in ("occurrence_id", "identifier_count", "identifier_digest")
+                    if key not in expected_plan
+                ]
+                if missing_occurrence_keys:
+                    raise ValueError(
+                        f"source {source_id} delivery-coverage cached occurrence plan for {occurrence_id} "
+                        f"is missing required field(s): {', '.join(missing_occurrence_keys)}"
+                    )
+                if (
+                    expected_plan["occurrence_id"] != occurrence_id
+                    or expected_plan["identifier_count"] != len(unique_identifiers)
+                    or expected_plan["identifier_digest"]
+                    != _delivery_occurrence_identifier_digest(unique_identifiers)
+                ):
+                    raise RuntimeError(f"delivery-coverage occurrence plan drift for {occurrence_id}")
+            selector_occurrence_count += 1
+            context_value = context()
+            identifier_ids: dict[str, list[str]] = {}
+            pointer_overrides: dict[str, dict[str, str]] = {}
+            for kind, identifier, pointer in unique_identifiers:
+                identifier_ids.setdefault(kind, [])
+                if identifier not in identifier_ids[kind]:
+                    identifier_ids[kind].append(identifier)
+                canonical_pointer = backfill_pointers[kind].get(identifier)
+                if canonical_pointer is not None and pointer != canonical_pointer:
+                    pointer_overrides.setdefault(kind, {}).setdefault(identifier, pointer)
+            occurrence_record = {
+                "id_kind": "occurrence",
+                "id": occurrence_id,
+                "json_pointer": context_value["native_occurrence_pointer"],
+                "native_occurrence_id": occurrence_id,
+                "occurrence_origin": origin,
+                "status": native_status,
+                "record_kind": record_kind,
+                "native_empirical_status": native_status,
+                "native_blocking_codes": clone(context_value.get("native_blocking_codes", [])),
+                "native_blocking_reasons": clone(context_value.get("native_blocking_reasons", [])),
+                "native_status_reason": context_value.get("native_status_reason"),
+                "native_scheduled_coverage_eligible": bool(context_value["scope"].get("scheduled_coverage_eligible", False)),
+                "native_identifier_ids": {kind: sorted(identifier_ids[kind]) for kind in sorted(identifier_ids)},
+                "native_occurrence_context": context_value,
+                **coverage_fields(native_status, eligible, codes),
+            }
+            if pointer_overrides:
+                occurrence_record["native_identifier_pointer_overrides"] = {
+                    kind: dict(sorted(pointer_overrides[kind].items())) for kind in sorted(pointer_overrides)
+                }
+            occurrence_record["native_identifier_status_count"] = len(unique_identifiers)
+            id_statuses.append(occurrence_record)
+
+        def emit_observation(record: Mapping[str, Any], assessment_index: int) -> None:
+            record_id = record["observation_id"]
+            assessment = observation_assessments[record_id][1]
+            requirement = requirements[record["requirement_id"]]
+            requirement_row = requirement_rows.get(record["requirement_id"])
+            time_row = None
+            if requirement_row is not None:
+                for row in requirement_row.get("time_rows", ()):
+                    if record_id in row.get("record_ids", ()):
+                        time_row = row
+                        break
+            included = bool(
+                requirement_row is not None and requirement_row.get("complete") is True
+                and time_row is not None and time_row.get("complete") is True
+            )
+            assessment_eligible = assessment.get("empirical_status") == "measured_eligible"
+            eligible = assessment_eligible and included
+            record_kind = record["provenance"]["record_kind"]
+            detection = record["detection_status"]
+            if record["status"] != "measured":
+                native_status = record["status"]
+            elif record_kind == "synthetic":
+                native_status = "synthetic_declared"
+            elif record_kind == "derived":
+                native_status = "derived_only_declared"
+            elif record_kind == "model":
+                native_status = "model_only_declared"
+            elif record_kind == "qc_only":
+                native_status = "qc_only_declared"
+            elif record_kind == "proxy":
+                native_status = "proxy_only_declared"
+            elif record_kind == "inferred":
+                native_status = "inferred_only"
+            elif not eligible:
+                native_status = "insufficient"
+            elif detection in ("below_lod", "below_loq"):
+                native_status = "measured_bound_declared"
+            elif detection == "observed_zero":
+                native_status = "measured_observed_zero_declared"
+            elif detection == "negative":
+                native_status = "measured_negative_declared"
+            elif detection == "positive":
+                native_status = "measured_positive_declared"
+            elif detection in ("assessed", "not_applicable"):
+                native_status = "measured_assessed_declared"
+            else:
+                native_status = "measured_declared"
+            if record["status"] == "not_assessed":
+                codes = ["delivery_occurrence_not_assessed"]
+            elif not included:
+                codes = ["delivery_occurrence_not_selected"]
+                if not assessment_eligible:
+                    codes.append("delivery_occurrence_not_measured")
+            elif not assessment_eligible:
+                codes = ["delivery_occurrence_not_measured"]
+            else:
+                codes = []
+
+            def context() -> dict[str, Any]:
+                unit = units[record["unit_id"]]
+                arm = arms[record["arm_id"]]
+                qc_rows = qc_assessments_by_requirement.get(record["requirement_id"], ())
+                return {
+                    "native_occurrence_pointer": f"/observation_assessments/{assessment_index}",
+                    "native_observation": clone(record),
+                    "native_observation_assessment": clone(assessment),
+                    "native_unit": clone(unit),
+                    "native_arm": clone(arm),
+                    "native_stratum": clone(strata[record["stratum_id"]]),
+                    "native_assignment_components": [
+                        clone(assignment_components[component_id])
+                        for component_id in unit["assignment_component_ids"]
+                    ],
+                    "native_requirement": clone(requirement),
+                    "native_requirement_row": clone(requirement_row),
+                    "native_requirement_time_row": clone(time_row),
+                    "native_assay": clone(assays[record["assay_id"]]),
+                    "native_qc_assessments": clone(qc_rows),
+                    "native_allocation_conservation": clone(allocation_by_arm.get(record["arm_id"])),
+                    "native_independence_accounting": clone(independence_by_arm.get(record["arm_id"])),
+                    "native_longitudinal_design": clone(longitudinal_design) if record["domain"] == EMPIRICAL_DELIVERY_D6 else None,
+                    "native_longitudinal_summary": clone(report["longitudinal_summary"]) if record["domain"] == EMPIRICAL_DELIVERY_D6 else None,
+                    "native_spatial_scope": clone(spatial_scope) if record["domain"] == EMPIRICAL_DELIVERY_D5 else None,
+                    "native_domain_gate": clone(gate),
+                    "native_dataset_provenance": clone(report["dataset_provenance"]),
+                    "native_research_scope": clone(report["research_scope"]),
+                    "native_index_exposure": clone(index_exposure),
+                    "native_derived_occurrence_context_id": _delivery_context_id(
+                        "observation_context",
+                        {"domain": record["domain"], "observation_id": record_id},
+                        pin["sha256"],
+                    ),
+                    "scope": {
+                        "scope_key": report["scope_key"],
+                        "domain": record["domain"],
+                        "dataset_id": report["dataset_id"],
+                        "model_class": report["model_class"],
+                        "design_class": report["design_class"],
+                        "species_id": report["species_id"],
+                        "model_id": report["model_id"],
+                        "branch_id": report["branch_id"],
+                        "target_population_id": report["target_population_id"],
+                        "target_tissue_id": record["target_tissue_id"],
+                        "target_cell_type_id": record["target_cell_type_id"],
+                        "target_compartment_id": record["target_compartment_id"],
+                        "target_region_id": record["target_region_id"],
+                        "target_construct_id": record["target_construct_id"],
+                        "target_body_site_id": record["target_body_site_id"],
+                        "unit_kind": report["unit_kind"],
+                        "time_origin_id": record["time_origin_id"],
+                        "exposure_id": index_exposure["exposure_id"],
+                        "exposure_version": index_exposure["exposure_version"],
+                        "product_mode": index_exposure["product_mode"],
+                        "editing_modality": index_exposure["editing_modality"],
+                        "multiplex": index_exposure["multiplex"],
+                        "arm_id": record["arm_id"],
+                        "arm_role": arm["exposure_group"],
+                        "control_kind": arm["control_kind"],
+                        "allocation_basis": arm["allocation_basis"],
+                        "stratum_id": record["stratum_id"],
+                        "cohort_id": record["cohort_id"],
+                        "assignment_component_ids": clone(unit["assignment_component_ids"]),
+                        "unit_id": record["unit_id"],
+                        "requirement_id": record["requirement_id"],
+                        "role": record["role"],
+                        "assay_id": record["assay_id"],
+                        "qc_ids": sorted(item["qc_id"] for item in qc_by_requirement.get(record["requirement_id"], ())),
+                        "observation_id": record_id,
+                        "status": record["status"],
+                        "detection_status": detection,
+                        "phase": record["phase"],
+                        "scheduled_time": record["scheduled_time"],
+                        "actual_time": record["actual_time"],
+                        "native_unit": record["native_unit"],
+                        "technical_artifact_kind": record["technical_artifact_kind"],
+                        "technical_artifact_count": record["technical_artifact_count"],
+                        "target_cell_identity": record["target_cell_identity"],
+                        "target_cell_identity_basis": record["target_cell_identity_basis"],
+                        "ploidy_context": record["ploidy_context"],
+                        "cell_cycle_context": record["cell_cycle_context"],
+                        "intended_genotype_basis": record["intended_genotype_basis"],
+                        "repair_policy": record["repair_policy"],
+                        "region_id": record["region_id"],
+                        "scope_region_ids": clone(record["scope_region_ids"]),
+                        "affected_region_ids": clone(record["affected_region_ids"]),
+                        "region_coverage_fraction": record["region_coverage_fraction"],
+                        "observed_minimum_fraction": record["observed_minimum_fraction"],
+                        "regional_pattern": record["regional_pattern"],
+                        "paired_comparator_arm_id": record["paired_comparator_arm_id"],
+                        "editor_persistence_state": record["editor_persistence_state"],
+                        "vector_persistence_state": record["vector_persistence_state"],
+                        "allele_persistence_state": record["allele_persistence_state"],
+                        "coverage_durability_state": record["coverage_durability_state"],
+                        "persistence_evidence_basis": record["persistence_evidence_basis"],
+                        "followup_disposition_observed": record["followup_disposition_observed"],
+                        "scheduled_coverage_eligible": eligible,
+                    },
+                    "native_blocking_codes": clone(assessment.get("blocking_codes", [])),
+                    "native_blocking_reasons": clone(assessment.get("blocking_reasons", [])),
+                    "native_status_reason": record["status_reason"],
+                }
+
+            emit_occurrence(
+                f"observation:{record_id}",
+                "native_observation_assessment",
+                native_status,
+                record_kind,
+                eligible,
+                codes,
+                context,
+                observation_identifiers(record),
+            )
+
+        for record in domain_observations:
+            assessment_index = observation_assessments[record["observation_id"]][0]
+            emit_observation(record, assessment_index)
+
+        backfill_entries: list[dict[str, Any]] = []
+        for kind in DELIVERY_SELECTOR_KINDS:
+            if kind in DELIVERY_SOURCE_LEVEL_SELECTOR_KINDS:
+                continue
+            singular = kind[:-1]
+            for identifier in sorted(identifiers[kind]):
+                if (singular, identifier) in covered:
+                    continue
+                if singular == "assay_id":
+                    in_qc = any(item["assay_id"] == identifier for item in domain_qc)
+                    codes = [
+                        "delivery_assay_qc_only_not_measurement"
+                        if in_qc else "delivery_assay_no_measurement_observation"
+                    ]
+                elif singular == "qc_id":
+                    codes = ["delivery_qc_only_not_measurement"]
+                elif singular == "unit_id":
+                    codes = ["delivery_unit_id_not_observed"]
+                else:
+                    codes = [f"delivery_{singular}_not_observed"]
+                pointer = backfill_pointers[kind].get(identifier)
+                if pointer is None:
+                    raise RuntimeError(f"missing delivery-coverage backfill pointer for {kind}:{identifier}")
+                backfill_entries.append({
+                    "id_kind": singular,
+                    "id": identifier,
+                    "json_pointer": pointer,
+                    "native_occurrence_id": None,
+                    "occurrence_origin": "native_registry_backfill",
+                    "status": "not_assessed",
+                    "record_kind": entry["provenance"]["record_kind"],
+                    "native_empirical_status": "not_assessed",
+                    "native_blocking_codes": [],
+                    "native_blocking_reasons": [],
+                    "native_status_reason": f"Declared delivery-coverage {singular} {identifier} has no eligible native occurrence in this domain; registry declaration is not measurement.",
+                    "native_scheduled_coverage_eligible": False,
+                    "native_identifier_ids": {kind: [identifier]},
+                    "native_occurrence_context": None,
+                    **coverage_fields("not_assessed", False, codes),
+                })
+        id_statuses.extend(backfill_entries)
+        id_statuses.sort(key=lambda item: (item["id_kind"], item["id"], item.get("json_pointer") or ""))
+        pointers_sorted = {kind: dict(sorted(backfill_pointers[kind].items())) for kind in DELIVERY_SELECTOR_KINDS}
+        identifiers_sorted = {kind: sorted(identifiers[kind]) for kind in DELIVERY_SELECTOR_KINDS}
+        total_identifier_statuses = sum(item.get("native_identifier_status_count", 1) for item in id_statuses)
+        snapshot = {
+            "summary": summary,
+            "native_requirements": domain_requirements,
+            "native_assays": domain_assays,
+            "native_qc_records": domain_qc,
+            "native_qc_assessments": domain_qc_assessments,
+            "native_observations": domain_observations,
+            "native_observation_assessments": domain_observation_assessments,
+            "native_inventory_records": report["inventory_records"],
+            "native_evidence_ledger": entry,
+            "native_longitudinal_design": longitudinal_design if domain == EMPIRICAL_DELIVERY_D6 else None,
+            "native_longitudinal_summary": report["longitudinal_summary"] if domain == EMPIRICAL_DELIVERY_D6 else None,
+            "native_spatial_scope": spatial_scope if domain == EMPIRICAL_DELIVERY_D5 else None,
+        }
+        native_statuses = sorted({f"{item['status']}|record_kind={item['record_kind']}" for item in id_statuses})
+        if not native_statuses:
+            native_statuses = [f"{gate['evidence_status']}|record_kind=unavailable"]
+        if _preflight_only:
+            occurrence_status_count = sum(
+                item["identifier_count"] for item in domain_occurrence_plans
+            )
+            domain_preflight_plans[domain] = {
+                "occurrences": domain_occurrence_plans,
+                "backfill_status_count": len(backfill_entries),
+                "status_record_count": occurrence_status_count + len(backfill_entries),
+                "total_identifier_statuses": total_identifier_statuses,
+            }
+            if total_identifier_statuses != occurrence_status_count + len(backfill_entries):
+                raise RuntimeError(f"delivery-coverage status plan drift for {domain}")
+            planned_status_records += total_identifier_statuses
+            planned_occurrence_total += len(domain_occurrence_plans)
+            preview_domains.append({
+                "domain": domain,
+                "json_pointer": f"/evidence_gates/{_pointer_token(domain)}",
+                "evidence_status": gate["evidence_status"],
+                "native_statuses": native_statuses,
+                "identifier_inventory": identifiers_sorted,
+                "native_identifier_statuses": id_statuses,
+                "native_gate": {
+                    "name": domain,
+                    "json_pointer": f"/evidence_gates/{_pointer_token(domain)}",
+                    "gate_passed": gate["gate_passed_for_research_evidence"],
+                },
+                "native_evidence_snapshot": snapshot,
+                "native_gate_snapshot": gate,
+                "native_selector_occurrence_count": selector_occurrence_count,
+                "native_selector_status_count": total_identifier_statuses,
+                "native_identifier_record_count": len(id_statuses),
+                "native_identifier_pointers": pointers_sorted,
+            })
+            continue
+        expected_domain_plan = domain_preflight_plans[domain]
+        if (
+            selector_occurrence_count != len(expected_domain_plan["occurrences"])
+            or total_identifier_statuses != expected_domain_plan["status_record_count"]
+        ):
+            raise RuntimeError(f"delivery-coverage status plan drift for {domain}")
+        domain_record = _empirical_domain(domain, gate, identifiers_sorted, id_statuses, snapshot)
+        domain_record["native_selector_occurrence_count"] = selector_occurrence_count
+        domain_record["native_selector_status_count"] = total_identifier_statuses
+        domain_record["native_identifier_record_count"] = len(id_statuses)
+        domain_record["native_identifier_pointers"] = pointers_sorted
+        domains.append(domain_record)
+
+    if _preflight_only:
+        if planned_status_records != early_status_records or planned_occurrence_total != early_occurrence_total:
+            raise RuntimeError("delivery-coverage early status/work accounting drift")
+        preflight_status_work = planned_status_records + planned_occurrence_total
+        preflight_usage = {
+            "source_bytes": {"used": int(pin["bytes"]), "charged_before_occurrence_materialization": True},
+            "json_nodes": {"used": raw_accounting["json_nodes"], "charged_before_occurrence_materialization": True},
+            "json_nesting": {"used": raw_accounting["json_nesting"], "charged_before_occurrence_materialization": True},
+            "json_string_bytes": {"used": raw_accounting["json_string_bytes"], "charged_before_occurrence_materialization": True},
+            "raw_registry_items": {"used": raw_accounting["raw_registry_items"], "charged_before_occurrence_materialization": True},
+            "raw_structure_work": {"used": raw_accounting["raw_structure_work"], "charged_before_occurrence_materialization": True},
+            "candidate_scopes": {"used": report["resource_usage"]["budget"]["candidate_scopes"], "charged_before_occurrence_materialization": True},
+            "occurrences": {"used": planned_occurrence_total + len(report["inventory_records"]), "charged_before_occurrence_materialization": True},
+            "comparisons": {"used": report["resource_usage"]["budget"]["required_combinations"], "charged_before_occurrence_materialization": True},
+            "units_assignments": {"used": len(report["units"]) + len(report["assignment_components"]), "charged_before_occurrence_materialization": True},
+            "arms_strata": {"used": len(report["arms"]) + len(report["strata"]), "charged_before_occurrence_materialization": True},
+            "requirements_schedules": {"used": len(report["requirements"]) + sum(len(item["schedule"]) for item in report["requirements"]), "charged_before_occurrence_materialization": True},
+            "assay_qc": {"used": len(report["assays"]) + len(report["qc_records"]), "charged_before_occurrence_materialization": True},
+            "observations": {"used": len(report["observations"]), "charged_before_occurrence_materialization": True},
+            "preflight_status_records": {"used": planned_status_records, "charged_before_status_materialization": True},
+            "preflight_status_work": {"used": preflight_status_work, "charged_before_occurrence_materialization": True},
+            "serialized_lower_bound_bytes": {"used": 0, "charged_before_occurrence_materialization": True, "conservative_lower_bound": True, "strict_non_underestimating": True},
+        }
+        for usage_key, limit_name in _DELIVERY_SCHEMA_CONFIG["adapter_limits"]:
+            limit = _limit_value(limit_name)
+            preflight_usage[usage_key]["limit"] = limit
+            if usage_key != "serialized_lower_bound_bytes" and preflight_usage[usage_key]["used"] > limit:
+                raise ValueError(
+                    f"delivery-coverage adapter {usage_key} exceeds {limit} before occurrence/status materialization"
+                )
+        native_inventory_preview = {
+            kind: sorted(set().union(*(values[kind] for values in inventory_by_domain.values())))
+            for kind in DELIVERY_SELECTOR_KINDS
+        }
+
+        def sizing_adapter_usage(usage: Mapping[str, Any]) -> dict[str, Any]:
+            result = {key: dict(value) for key, value in usage.items()}
+            for value in result.values():
+                if "limit" in value:
+                    value["limit"] = 10 ** 18
+            return result
+
+        strict_bound = 0
+        for _iteration in range(8):
+            candidate = _delivery_source_symbolic_size(
+                source_id, report, pin, scope_id, preview_domains,
+                sizing_adapter_usage(preflight_usage), native_inventory_preview, 2,
+            ) + MAX_DELIVERY_SERIALIZED_MARGIN_BYTES
+            preflight_usage["serialized_lower_bound_bytes"]["used"] = candidate
+            if candidate == strict_bound:
+                break
+            strict_bound = candidate
+        else:
+            raise RuntimeError("delivery-coverage serialized bound did not converge")
+        if strict_bound > _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'serialized_lower_bound_bytes'):
+            raise ValueError(
+                f"delivery-coverage adapter serialized lower bound exceeds {_schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'serialized_lower_bound_bytes')} before occurrence/status materialization"
+            )
+        final_plan = {
+            "_delivery_plan": True,
+            "accounting_only": False,
+            "native_report": report,
+            "source_id": source_id,
+            "pin": pin,
+            "scope_id": scope_id,
+            "domains": domain_preflight_plans,
+            "resource_usage": preflight_usage,
+            "raw_accounting": raw_accounting,
+            "identifier_cache": identifier_cache,
+        }
+        if _cached_plan is not None and _cached_plan.get("accounting_only"):
+            _cached_plan.clear()
+            _cached_plan.update(final_plan)
+            return _cached_plan
+        return final_plan
+    native_inventory = {
+        kind: sorted(set().union(*(values[kind] for values in inventory_by_domain.values())))
+        for kind in DELIVERY_SELECTOR_KINDS
+    }
+    return _delivery_source_result(
+        source_id, report, pin, scope_id, domains, adapter_resource_usage, native_inventory, clone,
+    )
+
+
 def _adapt_source(source_id: str, document: Any, pin: Mapping[str, Any], scope_id: str) -> dict[str, Any]:
     report = _mapping(document, f"source {source_id}")
     schema_id = report.get("schema_id")
@@ -10915,6 +12826,8 @@ def _adapt_source(source_id: str, document: Any, pin: Mapping[str, Any], scope_i
         return _adapt_combination_interaction_empirical(source_id, report, pin, scope_id)
     if schema_id == GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_SCHEMA:
         return _adapt_genomic_instability_oncogenic_empirical(source_id, report, pin, scope_id)
+    if schema_id == DELIVERY_CELL_COVERAGE_EMPIRICAL_SCHEMA:
+        return _adapt_delivery_cell_coverage_empirical(source_id, report, pin, scope_id)
     if schema_id == PIGMENTATION_EMPIRICAL_SCHEMA:
         return _adapt_pigmentation_empirical(source_id, report, pin, scope_id)
     return _adapt_pigmentation(source_id, report, pin, scope_id)
@@ -11121,6 +13034,9 @@ def _canonical_request(document: Any) -> tuple[str, list[dict[str, Any]], list[d
             if domain in GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_DOMAINS.values():
                 for kind in GENOMIC_SELECTOR_KINDS:
                     canonical[kind] = _id_list(requirement.get(kind, []), f"claims[{claim_index}].requirements[{requirement_index}].{kind}")
+            if domain in DELIVERY_CELL_COVERAGE_EMPIRICAL_DOMAINS.values():
+                for kind in DELIVERY_SELECTOR_KINDS:
+                    canonical[kind] = _id_list(requirement.get(kind, []), f"claims[{claim_index}].requirements[{requirement_index}].{kind}")
             fingerprint = json.dumps(canonical, sort_keys=True, separators=(",", ":"))
             if fingerprint in canonical_requirements:
                 raise ValueError(f"claims[{claim_index}] contains a duplicate requirement")
@@ -11213,6 +13129,10 @@ def _compatibility(left: Mapping[str, Any], right: Mapping[str, Any]) -> dict[st
         genomic_codes = tuple(sorted(GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_NONCLAIMS))
         codes.extend(genomic_codes)
         reasons.extend(GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_NONCLAIMS[code] for code in genomic_codes)
+    if DELIVERY_CELL_COVERAGE_EMPIRICAL_SCHEMA in schemas:
+        delivery_codes = tuple(sorted(DELIVERY_CELL_COVERAGE_EMPIRICAL_NONCLAIMS))
+        codes.extend(delivery_codes)
+        reasons.extend(DELIVERY_CELL_COVERAGE_EMPIRICAL_NONCLAIMS[code] for code in delivery_codes)
     if PIGMENTATION_EMPIRICAL_SCHEMA in schemas and len(schemas) > 1:
         codes.extend((
             "empirical_pigmentation_not_simulator_or_proxy_substitute",
@@ -11449,6 +13369,32 @@ _GENOMIC_NOT_ASSESSED_COVERAGE_CODES = frozenset({
     "genomic_unit_id_not_observed",
     *(f"genomic_{kind[:-1]}_not_observed" for kind in GENOMIC_SELECTOR_KINDS),
 })
+_DELIVERY_NOT_ASSESSED_COVERAGE_CODES = frozenset({
+    "delivery_occurrence_not_assessed",
+    "delivery_occurrence_not_selected",
+    "delivery_occurrence_not_measured",
+    "delivery_qc_only_not_measurement",
+    "delivery_assay_qc_only_not_measurement",
+    "delivery_assay_no_measurement_observation",
+    "delivery_unit_id_not_observed",
+    *(f"delivery_{kind[:-1]}_not_observed" for kind in DELIVERY_SELECTOR_KINDS),
+})
+_NATIVE_COVERAGE_ELIGIBILITY_REASONS.update({
+    "delivery_occurrence_not_selected": "A requested delivery-cell coverage occurrence is outside its exact selected requirement/unit/time analysis set; another occurrence, registry, unit, arm, stratum, region, assay, time, comparator, persistence record, or source cannot substitute.",
+    "delivery_occurrence_not_assessed": "A requested delivery-cell coverage occurrence is not_assessed; missing evidence is not measured coverage or observed zero.",
+    "delivery_occurrence_not_measured": "A requested delivery-cell coverage occurrence is synthetic, derived, model, proxy, QC-only, inferred, insufficient, or otherwise not direct measured evidence; its native status remains visible but cannot satisfy measured coverage.",
+    "delivery_qc_only_not_measurement": "A requested delivery-cell coverage QC record is not a native measurement observation; QC-only metadata cannot substitute for measured coverage.",
+    "delivery_assay_qc_only_not_measurement": "A requested delivery-cell coverage assay has QC records but no native measurement observation; QC-only metadata cannot substitute for measured coverage.",
+    "delivery_assay_no_measurement_observation": "A requested delivery-cell coverage assay has no native measurement observation; coverage is not_assessed for measurement.",
+    "delivery_unit_id_not_observed": "A requested delivery-cell coverage independent unit has no native observation occurrence in this domain; allocation or cluster metadata alone is not measured coverage.",
+    **{
+        f"delivery_{kind[:-1]}_not_observed": (
+            f"A declared delivery-cell coverage {kind[:-1]} identifier has no native observation occurrence in this domain; "
+            "declaration or registry backfill is not measured coverage."
+        )
+        for kind in DELIVERY_SELECTOR_KINDS
+    },
+})
 _NATIVE_COVERAGE_ELIGIBILITY_REASONS.update({
     "genomic_occurrence_not_selected": "A requested genomic-instability/oncogenic occurrence is outside its exact selected requirement/unit/time analysis set; another occurrence, registry, unit, arm, stratum, tissue, assay, time, clone, lesion, pathology, terminal, mirror, or source cannot substitute.",
     "genomic_occurrence_not_assessed": "A requested genomic-instability/oncogenic occurrence is not_assessed; missing evidence is not measured coverage or observed zero.",
@@ -11550,6 +13496,7 @@ def _analyze_coverage_for_requirement(
     regenerative_work: dict[str, int] | None = None,
     combination_work: dict[str, int] | None = None,
     genomic_work: dict[str, int] | None = None,
+    delivery_work: dict[str, int] | None = None,
     *,
     lightweight: bool = False,
     context_size_cache: dict[int, int] | None = None,
@@ -11561,6 +13508,7 @@ def _analyze_coverage_for_requirement(
     has_regenerative_selectors = requirement["domain"] in REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS.values()
     has_combination_selectors = requirement["domain"] in COMBINATION_INTERACTION_EMPIRICAL_DOMAINS.values()
     has_genomic_selectors = requirement["domain"] in GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_DOMAINS.values()
+    has_delivery_selectors = requirement["domain"] in DELIVERY_CELL_COVERAGE_EMPIRICAL_DOMAINS.values()
     if plant_work is None:
         plant_work = {"selector_occurrences": 0, "selector_gap_work": 0}
     if longevity_work is None:
@@ -11571,6 +13519,8 @@ def _analyze_coverage_for_requirement(
         combination_work = {"selector_occurrences": 0, "selector_gap_work": 0}
     if genomic_work is None:
         genomic_work = {"selector_occurrences": 0, "selector_gap_work": 0}
+    if delivery_work is None:
+        delivery_work = {"selector_occurrences": 0, "selector_gap_work": 0}
     if context_size_cache is None:
         context_size_cache = {}
     if status_account is None:
@@ -11579,6 +13529,10 @@ def _analyze_coverage_for_requirement(
         raise ValueError(f"reproductive/developmental selector occurrence work exceeds {MAX_REPRODUCTIVE_SELECTOR_OCCURRENCES}")
     if has_reproductive_selectors and MAX_REPRODUCTIVE_SELECTOR_GAP_WORK < 1:
         raise ValueError(f"reproductive/developmental selector/gap work exceeds {MAX_REPRODUCTIVE_SELECTOR_GAP_WORK}")
+    if has_delivery_selectors and _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'selector_occurrences') < 1:
+        raise ValueError(f"delivery-coverage selector occurrence work exceeds {_schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'selector_occurrences')}")
+    if has_delivery_selectors and _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'selector_gap_work') < 1:
+        raise ValueError(f"delivery-coverage selector/gap work exceeds {_schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'selector_gap_work')}")
     domain_matches = []
     for source in sources:
         for domain in source["native_domains"]:
@@ -11600,6 +13554,7 @@ def _analyze_coverage_for_requirement(
             *(kind for kind in REGENERATIVE_SELECTOR_KINDS if kind not in {"unit_ids", "assay_ids", "organ_ids", "qc_ids"}),
             *(kind for kind in COMBINATION_SELECTOR_KINDS if kind not in {"unit_ids", "assay_ids", "qc_ids", "matrix_ids"}),
             *(kind for kind in GENOMIC_SELECTOR_KINDS if kind not in {"unit_ids", "assay_ids", "organ_ids", "qc_ids", "matrix_ids", "region_ids", "locus_ids"}),
+            *(kind for kind in DELIVERY_SELECTOR_KINDS if kind not in {"unit_ids", "assay_ids", "qc_ids", "matrix_ids", "region_ids", "locus_ids", "compartment_ids"}),
         )
         if kind in requirement
     ))
@@ -11615,7 +13570,9 @@ def _analyze_coverage_for_requirement(
         kind for kind in COMBINATION_SELECTOR_KINDS if requirement[kind]
     ) if has_combination_selectors else tuple(
         kind for kind in GENOMIC_SELECTOR_KINDS if requirement[kind]
-    ) if has_genomic_selectors else id_kinds
+    ) if has_genomic_selectors else tuple(
+        kind for kind in DELIVERY_SELECTOR_KINDS if requirement[kind]
+    ) if has_delivery_selectors else id_kinds
     selected_kind_count = len(scan_id_kinds) if has_reproductive_selectors else 0
     if selected_kind_count:
         occurrences_per_kind = sum(domain["native_selector_occurrence_count"] for _, domain in candidates)
@@ -11718,6 +13675,24 @@ def _analyze_coverage_for_requirement(
             raise ValueError(f"genomic-instability selector/gap work exceeds {_schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'selector_gap_work')}")
         genomic_work["selector_occurrences"] += occurrence_work
         genomic_work["selector_gap_work"] += gap_work
+    if has_delivery_selectors and scan_id_kinds:
+        selected_kind_count = len(scan_id_kinds)
+        occurrences_per_kind = sum(domain["native_selector_occurrence_count"] for _, domain in candidates)
+        status_work = sum(domain["native_selector_status_count"] for _, domain in candidates)
+        inventory_work = sum(
+            len(domain["identifier_inventory"][kind])
+            for _, domain in candidates
+            for kind in scan_id_kinds
+        )
+        requested_id_work = sum(len(requirement[kind]) for kind in scan_id_kinds)
+        occurrence_work = selected_kind_count * occurrences_per_kind
+        gap_work = selected_kind_count * (status_work + occurrences_per_kind + inventory_work) + requested_id_work
+        if delivery_work["selector_occurrences"] + occurrence_work > _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'selector_occurrences'):
+            raise ValueError(f"delivery-coverage selector occurrence work exceeds {_schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'selector_occurrences')}")
+        if delivery_work["selector_gap_work"] + gap_work > _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'selector_gap_work'):
+            raise ValueError(f"delivery-coverage selector/gap work exceeds {_schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'selector_gap_work')}")
+        delivery_work["selector_occurrences"] += occurrence_work
+        delivery_work["selector_gap_work"] += gap_work
     missing = {kind: [] for kind in id_kinds}
     for kind in scan_id_kinds:
         available = set().union(*(set(domain["identifier_inventory"][kind]) for _, domain in candidates)) if candidates else set()
@@ -11865,6 +13840,13 @@ def _analyze_coverage_for_requirement(
         )
         if has_genomic_selectors else ()
     )
+    delivery_joint_kinds = (
+        tuple(
+            kind for kind in DELIVERY_SELECTOR_KINDS
+            if kind not in {"unit_ids", "assay_ids", "qc_ids", "matrix_ids"}
+        )
+        if has_delivery_selectors else ()
+    )
     joint_selector_kinds = tuple(dict.fromkeys(
         kind
         for kind in (
@@ -11878,25 +13860,26 @@ def _analyze_coverage_for_requirement(
             *(kind for kind in REGENERATIVE_SELECTOR_KINDS if kind not in {"unit_ids", "assay_ids", "organ_ids", "qc_ids"}),
             *(kind for kind in COMBINATION_SELECTOR_KINDS if kind not in {"unit_ids", "assay_ids", "qc_ids", "matrix_ids"}),
             *genomic_joint_kinds,
+            *delivery_joint_kinds,
         )
         if kind in requirement
     ))
     has_joint_selectors = (
         has_exposure_selectors or has_immune_selectors or has_reproductive_selectors
         or has_plant_selectors or has_longevity_selectors or has_regenerative_selectors
-        or has_combination_selectors or has_genomic_selectors
+        or has_combination_selectors or has_genomic_selectors or has_delivery_selectors
     ) and any(requirement[kind] for kind in joint_selector_kinds)
     joint_occurrence_gap_ids: list[str] = []
     if has_joint_selectors:
         occurrence_groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
         registry_backfills = []
         for item in relevant_id_statuses:
-            if (has_plant_selectors or has_longevity_selectors or has_regenerative_selectors or has_combination_selectors or has_genomic_selectors) and item.get("occurrence_origin") == "native_registry_backfill":
+            if (has_plant_selectors or has_longevity_selectors or has_regenerative_selectors or has_combination_selectors or has_genomic_selectors or has_delivery_selectors) and item.get("occurrence_origin") == "native_registry_backfill":
                 registry_backfills.append(item)
                 continue
             if has_plant_selectors:
                 occurrence_identity = item.get("native_observation_id")
-            elif has_longevity_selectors or has_regenerative_selectors or has_combination_selectors or has_genomic_selectors:
+            elif has_longevity_selectors or has_regenerative_selectors or has_combination_selectors or has_genomic_selectors or has_delivery_selectors:
                 occurrence_identity = item.get("native_occurrence_id")
             else:
                 occurrence_identity = item["json_pointer"]
@@ -11914,7 +13897,7 @@ def _analyze_coverage_for_requirement(
             immune_work["selector_gap_work"] += gap_work
         filtered_id_statuses = []
         for entries in occurrence_groups.values():
-            if has_combination_selectors or has_genomic_selectors:
+            if has_combination_selectors or has_genomic_selectors or has_delivery_selectors:
                 complete_occurrence = all(
                     not requirement[kind]
                     or set(requirement[kind]) <= {
@@ -11945,7 +13928,7 @@ def _analyze_coverage_for_requirement(
         joint_occurrence_gap_ids = _id_gap_strings(requirement, joint_missing, joint_selector_kinds)
         relevant_id_statuses = (
             filtered_id_statuses + registry_backfills
-            if has_plant_selectors or has_longevity_selectors or has_regenerative_selectors or has_combination_selectors or has_genomic_selectors
+            if has_plant_selectors or has_longevity_selectors or has_regenerative_selectors or has_combination_selectors or has_genomic_selectors or has_delivery_selectors
             else filtered_id_statuses
         )
     if "region_ids" in requirement and any(
@@ -11976,13 +13959,21 @@ def _analyze_coverage_for_requirement(
                 })
     relevant_id_statuses.sort(key=lambda item: (item["source_id"], item["id_kind"], item["id"], item["json_pointer"]))
     identifier_blocks = _native_identifier_blocks(
-        relevant_id_statuses, eligible_over_context=has_combination_selectors or has_genomic_selectors,
+        relevant_id_statuses, eligible_over_context=has_combination_selectors or has_genomic_selectors or has_delivery_selectors,
     )
     coverage_eligibility_blocks = _native_coverage_eligibility_blocks(relevant_id_statuses)
     blocking_codes: list[str] = [block[1] for block in identifier_blocks + coverage_eligibility_blocks]
     blocking_reasons: list[str] = [block[2] for block in identifier_blocks + coverage_eligibility_blocks]
     if joint_occurrence_gap_ids:
-        if has_genomic_selectors:
+        if has_delivery_selectors:
+            blocking_codes.append("delivery_cell_coverage_joint_occurrence_gap")
+            blocking_reasons.append(
+                "No native delivery-cell coverage observation occurrence satisfies the full requested target population/cell identity, region/compartment, assay, "
+                "coverage state/fraction, comparator, time/redose/withdrawal, persistence, registry, and source selector conjunction and represents every requested ID; "
+                "registries, other occurrences, units, arms, strata, assays, times, regions, comparators, and sources cannot be stitched into coverage. "
+                "Missing joint tuple members: " + ", ".join(joint_occurrence_gap_ids)
+            )
+        elif has_genomic_selectors:
             blocking_codes.append("genomic_instability_oncogenic_joint_occurrence_gap")
             blocking_reasons.append(
                 "No native genomic-instability/oncogenic observation occurrence or D6 terminal/post-discontinuation context mirror satisfies the full requested "
@@ -12134,6 +14125,8 @@ def _analyze_coverage_for_requirement(
                 blocking_reasons.append("One or more exact requested longevity/aging native occurrence or mirror IDs are missing or unknown in this native domain; missing IDs are gaps, not zero, survival, absence, or measured evidence.")
             elif requirement["domain"] in GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_DOMAINS.values():
                 blocking_reasons.append("One or more exact requested genomic-instability/oncogenic source/model/design/species/population/exposure/arm/role/control/stratum/cohort/site/assignment/unit/tissue/organ/requirement/assay/QC/observation/time/cessation/structural/mutation/off-target/locus/region/clone/lineage/selection/lesion/pathology/incidence/terminal/mirror IDs are missing or unknown; missing IDs are gaps, not zero, absence, or measured evidence.")
+            elif requirement["domain"] in DELIVERY_CELL_COVERAGE_EMPIRICAL_DOMAINS.values():
+                blocking_reasons.append("One or more exact requested delivery-coverage target population/cell identity, region/compartment, assay, coverage state/fraction, comparator, time/redose/withdrawal, persistence, registry, observation, or source IDs are missing or unknown; missing IDs are gaps, not zero, absence, delivery, efficacy, or safety.")
             elif requirement["domain"] in COMBINATION_INTERACTION_EMPIRICAL_DOMAINS.values():
                 blocking_reasons.append("One or more exact requested combination-interaction regimen/component/component-set/arm/unit/stratum/dose/exposure-interval/time/requirement/assay/QC/observation/adverse/mirror IDs are missing or unknown; missing IDs are gaps, not zero, absence, interaction, safety, or measured evidence.")
             elif requirement["domain"] in REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS.values():
@@ -12168,6 +14161,10 @@ def _analyze_coverage_for_requirement(
             status = "blocked_missing"
             blocking_codes.append("native_not_applicable")
             blocking_reasons.append("Native genomic-instability/oncogenic evidence is not_applicable with no selected measured occurrence; N/A is not measured evidence, zero, or absence.")
+        elif has_delivery_selectors and native_status == "not_applicable":
+            status = "blocked_missing"
+            blocking_codes.append("native_not_applicable")
+            blocking_reasons.append("Native delivery-cell coverage evidence is not_applicable with no selected measured occurrence; N/A is not measured evidence, zero, delivery, or safety.")
         elif native_status == "not_assessed":
             status = "blocked_missing"
             blocking_codes.append("native_not_assessed")
@@ -12194,7 +14191,7 @@ def _analyze_coverage_for_requirement(
     if status == "satisfied_measured_complete":
         coverage_status = "measured_complete"
     elif (
-        (has_plant_selectors or has_longevity_selectors or has_regenerative_selectors or has_combination_selectors or has_genomic_selectors) and not gap_ids and relevant_id_statuses
+        (has_plant_selectors or has_longevity_selectors or has_regenerative_selectors or has_combination_selectors or has_genomic_selectors or has_delivery_selectors) and not gap_ids and relevant_id_statuses
         and all(
             item.get("occurrence_origin") == "native_registry_backfill" and item["status"] == "not_assessed"
             for item in relevant_id_statuses
@@ -12249,22 +14246,23 @@ def _analyze_coverage_for_requirement(
         *_REGENERATIVE_NOT_ASSESSED_COVERAGE_CODES,
         *_COMBINATION_NOT_ASSESSED_COVERAGE_CODES,
         *_GENOMIC_NOT_ASSESSED_COVERAGE_CODES,
+        *_DELIVERY_NOT_ASSESSED_COVERAGE_CODES,
     } and (
         not identifier_blocks
         or all(block[1] == "native_identifier_not_assessed" for block in identifier_blocks)
     ):
         coverage_status = "not_assessed"
-    elif has_genomic_selectors and any(
+    elif (has_genomic_selectors or has_delivery_selectors) and any(
         item.get("coverage_status") == "synthetic" for item in relevant_id_statuses
     ):
         coverage_status = "synthetic"
-    elif has_genomic_selectors and any(
+    elif (has_genomic_selectors or has_delivery_selectors) and any(
         item.get("coverage_status") == "inferred" for item in relevant_id_statuses
     ):
         coverage_status = "inferred"
     elif coverage_eligibility_blocks:
         coverage_status = "insufficient"
-    elif native_status == "not_assessed" or (has_longevity_selectors or has_regenerative_selectors or has_combination_selectors or has_genomic_selectors) and native_status == "not_applicable":
+    elif native_status == "not_assessed" or (has_longevity_selectors or has_regenerative_selectors or has_combination_selectors or has_genomic_selectors or has_delivery_selectors) and native_status == "not_applicable":
         coverage_status = "not_assessed"
     elif status == "blocked_synthetic":
         coverage_status = "synthetic"
@@ -12312,6 +14310,15 @@ def _analyze_coverage_for_requirement(
             "The required native genomic-instability/oncogenic domain exists only under different declared scope IDs; scope mismatch takes precedence over selector and joint-occurrence gaps."
         ]
         coverage_status = "scope_mismatch"
+    if has_delivery_selectors and status == "blocked_scope_mismatch" and (gap_ids or joint_occurrence_gap_ids):
+        missing = {kind: [] for kind in id_kinds}
+        gap_ids = []
+        joint_occurrence_gap_ids = []
+        blocking_codes = ["scope_mismatch"]
+        blocking_reasons = [
+            "The required native delivery-coverage domain exists only under different declared scope IDs; scope mismatch takes precedence over selector and joint-occurrence gaps."
+        ]
+        coverage_status = "scope_mismatch"
     coverage = {
         "coverage_id": f"coverage:{claim['claim_id']}:{requirement_id}",
         "claim_id": claim["claim_id"],
@@ -12339,11 +14346,12 @@ def _analyze_coverage_for_requirement(
         *REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS.values(),
         *COMBINATION_INTERACTION_EMPIRICAL_DOMAINS.values(),
         *GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_DOMAINS.values(),
+        *DELIVERY_CELL_COVERAGE_EMPIRICAL_DOMAINS.values(),
     ):
         coverage["coverage_status"] = coverage_status
     if has_joint_selectors:
         coverage["joint_occurrence_gap_ids"] = joint_occurrence_gap_ids
-    if has_longevity_selectors or has_regenerative_selectors or has_combination_selectors or has_genomic_selectors:
+    if has_longevity_selectors or has_regenerative_selectors or has_combination_selectors or has_genomic_selectors or has_delivery_selectors:
         coverage["gap_accounting"] = {
             "requested_identifier_gap_count": len(gap_ids),
             "retained_requested_identifier_gap_count": len(gap_ids),
@@ -12366,10 +14374,12 @@ def _coverage_for_requirement(
     regenerative_work: dict[str, int] | None = None,
     combination_work: dict[str, int] | None = None,
     genomic_work: dict[str, int] | None = None,
+    delivery_work: dict[str, int] | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any] | None]:
     return _analyze_coverage_for_requirement(
         claim, requirement, requirement_id, sources, immune_work, reproductive_work,
         plant_work, longevity_work, regenerative_work, combination_work, genomic_work,
+        delivery_work,
     )
 
 
@@ -12553,6 +14563,7 @@ def _project_composed_report_bytes(
         "regenerative": {"selector_occurrences": 0, "selector_gap_work": 0},
         "combination": {"selector_occurrences": 0, "selector_gap_work": 0},
         "genomic": {"selector_occurrences": 0, "selector_gap_work": 0},
+        "delivery": {"selector_occurrences": 0, "selector_gap_work": 0},
     }
     report_scaffold = {
         "schema_id": SCHEMA_ID,
@@ -12594,7 +14605,7 @@ def _project_composed_report_bytes(
             account = {"bytes": 0, "count": 0}
             coverage, conflict = _analyze_coverage_for_requirement(
                 claim, requirement, f"requirement_{requirement_index:04d}", sources,
-                work["immune"], work["reproductive"], work["plant"], work["longevity"], work["regenerative"], work["combination"], work["genomic"],
+                work["immune"], work["reproductive"], work["plant"], work["longevity"], work["regenerative"], work["combination"], work["genomic"], work["delivery"],
                 lightweight=True, context_size_cache=context_size_cache, status_account=account,
             )
             full_record_size = _record_with_shared_status_list_size(
@@ -12668,6 +14679,7 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
     has_regenerative = any(source["schema_id"] == REGENERATIVE_REPAIR_EMPIRICAL_SCHEMA for source in sources)
     has_combination = any(source["schema_id"] == COMBINATION_INTERACTION_EMPIRICAL_SCHEMA for source in sources)
     has_genomic = any(source["schema_id"] == GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_SCHEMA for source in sources)
+    has_delivery = any(source["schema_id"] == DELIVERY_CELL_COVERAGE_EMPIRICAL_SCHEMA for source in sources)
     has_pigmentation_empirical = any(source["schema_id"] == PIGMENTATION_EMPIRICAL_SCHEMA for source in sources)
     immune_work = {"selector_occurrences": 0, "selector_gap_work": 0}
     reproductive_work = {"selector_occurrences": 0, "selector_gap_work": 0}
@@ -12676,6 +14688,7 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
     regenerative_work = {"selector_occurrences": 0, "selector_gap_work": 0}
     combination_work = {"selector_occurrences": 0, "selector_gap_work": 0}
     genomic_work = {"selector_occurrences": 0, "selector_gap_work": 0}
+    delivery_work = {"selector_occurrences": 0, "selector_gap_work": 0}
     immune_candidate_scopes = sum(
         source["native_resource_usage"]["candidate_scopes"]["used"]
         for source in sources
@@ -12801,6 +14814,32 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
         raise ValueError(f"aggregate genomic-instability/oncogenic adapter status work exceeds {_schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'preflight_status_work')}")
     if genomic_adapter_serialized_lower_bound > _schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'serialized_lower_bound_bytes'):
         raise ValueError(f"aggregate genomic-instability/oncogenic adapter serialized lower bound exceeds {_schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'serialized_lower_bound_bytes')}")
+    delivery_candidate_scopes = sum(
+        source["native_resource_usage"]["budget"]["candidate_scopes"]
+        for source in sources
+        if source["schema_id"] == DELIVERY_CELL_COVERAGE_EMPIRICAL_SCHEMA
+    )
+    if delivery_candidate_scopes > _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'candidate_scopes'):
+        raise ValueError(f"aggregate delivery-coverage candidate scopes exceed {_schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'candidate_scopes')}")
+    delivery_adapter_resources = [
+        source["delivery_adapter_resource_usage"] for source in sources
+        if source["schema_id"] == DELIVERY_CELL_COVERAGE_EMPIRICAL_SCHEMA
+    ]
+    delivery_adapter_status_records = sum(
+        item["preflight_status_records"]["used"] for item in delivery_adapter_resources
+    )
+    delivery_adapter_status_work = sum(
+        item["preflight_status_work"]["used"] for item in delivery_adapter_resources
+    )
+    delivery_adapter_serialized_lower_bound = sum(
+        item["serialized_lower_bound_bytes"]["used"] for item in delivery_adapter_resources
+    )
+    if delivery_adapter_status_records > _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'preflight_status_records'):
+        raise ValueError(f"aggregate delivery-coverage adapter status records exceed {_schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'preflight_status_records')}")
+    if delivery_adapter_status_work > _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'preflight_status_work'):
+        raise ValueError(f"aggregate delivery-coverage adapter status work exceeds {_schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'preflight_status_work')}")
+    if delivery_adapter_serialized_lower_bound > _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'serialized_lower_bound_bytes'):
+        raise ValueError(f"aggregate delivery-coverage adapter serialized lower bound exceeds {_schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'serialized_lower_bound_bytes')}")
     active_nonclaims = dict(NONCLAIMS)
     if has_organismal:
         active_nonclaims.update(ORGANISMAL_NONCLAIMS)
@@ -12820,6 +14859,8 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
         active_nonclaims.update(COMBINATION_INTERACTION_EMPIRICAL_NONCLAIMS)
     if has_genomic:
         active_nonclaims.update(GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_NONCLAIMS)
+    if has_delivery:
+        active_nonclaims.update(DELIVERY_CELL_COVERAGE_EMPIRICAL_NONCLAIMS)
     if has_pigmentation_empirical:
         active_nonclaims.update(PIGMENTATION_EMPIRICAL_NONCLAIMS)
     limitations = list(LIMITATIONS)
@@ -12841,6 +14882,8 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
         limitations.extend(COMBINATION_INTERACTION_EMPIRICAL_LIMITATIONS)
     if has_genomic:
         limitations.extend(GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_LIMITATIONS)
+    if has_delivery:
+        limitations.extend(DELIVERY_CELL_COVERAGE_EMPIRICAL_LIMITATIONS)
     if has_pigmentation_empirical:
         limitations.extend(PIGMENTATION_EMPIRICAL_LIMITATIONS)
     compatibilities = [
@@ -13108,6 +15151,58 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
                     "conservative_upper_bound": True,
                 },
             })
+        if has_delivery:
+            resource_usage.update({
+                "delivery_candidate_scopes": {
+                    "used": delivery_candidate_scopes,
+                    "limit": _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'candidate_scopes'),
+                    "native_usage_mirrored_per_source": True,
+                },
+                "delivery_selector_occurrences": {
+                    "used": work["delivery"]["selector_occurrences"],
+                    "limit": _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'selector_occurrences'),
+                    "charged_before_occurrence_filtering": True,
+                },
+                "delivery_selector_gap_work": {
+                    "used": work["delivery"]["selector_gap_work"],
+                    "limit": _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'selector_gap_work'),
+                    "charged_before_occurrence_filtering": True,
+                },
+                "delivery_adapter_status_records": {
+                    "used": delivery_adapter_status_records,
+                    "limit": _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'preflight_status_records'),
+                    "source_preflight_mirrored": True,
+                },
+                "delivery_adapter_status_work": {
+                    "used": delivery_adapter_status_work,
+                    "limit": _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'preflight_status_work'),
+                    "source_preflight_mirrored": True,
+                },
+                "delivery_adapter_serialized_lower_bound_bytes": {
+                    "used": delivery_adapter_serialized_lower_bound,
+                    "limit": _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'serialized_lower_bound_bytes'),
+                    "source_preflight_mirrored": True,
+                    "conservative_lower_bound": True,
+                },
+                "delivery_adapter_categories": {
+                    "source_preflight_mirrored": True,
+                    "resource_bound_keys": sorted({
+                        key for item in delivery_adapter_resources for key in item
+                    }),
+                },
+                "delivery_projected_coverage_bytes": {
+                    "used": projected_cov_count,
+                    "limit": _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'projected_output_bytes'),
+                    "charged_before_coverage_expansion": True,
+                    "conservative_upper_bound": True,
+                },
+                "delivery_projected_serialized_output_bytes": {
+                    "used": projected_total_count,
+                    "limit": _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'projected_output_bytes'),
+                    "charged_before_coverage_expansion": True,
+                    "conservative_upper_bound": True,
+                },
+            })
         return resource_usage
 
     regenerative_projected_coverage_bytes = 0
@@ -13116,7 +15211,9 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
     combination_projected_serialized_output_bytes = 0
     genomic_projected_coverage_bytes = 0
     genomic_projected_serialized_output_bytes = 0
-    if has_regenerative or has_combination or has_genomic:
+    delivery_projected_coverage_bytes = 0
+    delivery_projected_serialized_output_bytes = 0
+    if has_regenerative or has_combination or has_genomic or has_delivery:
         projected_coverage_bytes, projected_serialized_output_bytes, _ = (
             _project_composed_report_bytes(
                 claims,
@@ -13129,7 +15226,9 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
                 limitations,
                 compatibilities,
                 build_resource_usage,
-                _schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'projected_output_bytes') if has_genomic else MAX_OUTPUT_BYTES,
+                _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'projected_output_bytes') if has_delivery else (
+                    _schema_limit_value(_GENOMIC_SCHEMA_CONFIG, 'projected_output_bytes') if has_genomic else MAX_OUTPUT_BYTES
+                ),
             )
         )
         if has_regenerative:
@@ -13141,6 +15240,9 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
         if has_genomic:
             genomic_projected_coverage_bytes = projected_coverage_bytes
             genomic_projected_serialized_output_bytes = projected_serialized_output_bytes
+        if has_delivery:
+            delivery_projected_coverage_bytes = projected_coverage_bytes
+            delivery_projected_serialized_output_bytes = projected_serialized_output_bytes
     coverage_records: list[dict[str, Any]] = []
     conflicts: list[dict[str, Any]] = []
     claim_records: list[dict[str, Any]] = []
@@ -13151,7 +15253,7 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
         for requirement_index, requirement in enumerate(claim["requirements"], start=1):
             requirement_id = f"requirement_{requirement_index:04d}"
             coverage, conflict = _coverage_for_requirement(
-                claim, requirement, requirement_id, sources, immune_work, reproductive_work, plant_work, longevity_work, regenerative_work, combination_work, genomic_work,
+                claim, requirement, requirement_id, sources, immune_work, reproductive_work, plant_work, longevity_work, regenerative_work, combination_work, genomic_work, delivery_work,
             )
             claim_coverage.append(coverage)
             if conflict is not None:
@@ -13163,11 +15265,15 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
     coverage_records.sort(key=lambda item: item["coverage_id"])
     conflicts.sort(key=lambda item: item["conflict_id"])
     resource_usage = build_resource_usage(
-        combination_projected_coverage_bytes if has_combination else (
-            regenerative_projected_coverage_bytes if has_regenerative else genomic_projected_coverage_bytes
+        delivery_projected_coverage_bytes if has_delivery else (
+            combination_projected_coverage_bytes if has_combination else (
+                regenerative_projected_coverage_bytes if has_regenerative else genomic_projected_coverage_bytes
+            )
         ),
-        combination_projected_serialized_output_bytes if has_combination else (
-            regenerative_projected_serialized_output_bytes if has_regenerative else genomic_projected_serialized_output_bytes
+        delivery_projected_serialized_output_bytes if has_delivery else (
+            combination_projected_serialized_output_bytes if has_combination else (
+                regenerative_projected_serialized_output_bytes if has_regenerative else genomic_projected_serialized_output_bytes
+            )
         ),
         {
             "immune": immune_work,
@@ -13177,6 +15283,7 @@ def _compose(ledger_id: str, sources: list[dict[str, Any]], claims: list[dict[st
             "regenerative": regenerative_work,
             "combination": combination_work,
             "genomic": genomic_work,
+            "delivery": delivery_work,
         },
     )
     return {
@@ -13239,6 +15346,10 @@ def _enforce_genomic_aggregate_preflight(resources: Sequence[Mapping[str, Any]])
     _enforce_schema_aggregate_preflight(resources, _GENOMIC_SCHEMA_CONFIG)
 
 
+def _enforce_delivery_aggregate_preflight(resources: Sequence[Mapping[str, Any]]) -> None:
+    _enforce_schema_aggregate_preflight(resources, _DELIVERY_SCHEMA_CONFIG)
+
+
 def compose_safety_evidence_ledger(request_path: str | Path) -> dict[str, Any]:
     """Load one request and compose a deterministic report without side effects."""
     resolved_request = Path(request_path).resolve(strict=True)
@@ -13251,6 +15362,7 @@ def compose_safety_evidence_ledger(request_path: str | Path) -> dict[str, Any]:
     regenerative_plans = []
     combination_plans = []
     genomic_plans = []
+    delivery_plans = []
     aggregate_bytes = 0
     for entry in report_entries:
         raw, pin = _resolve_report(request_root, entry)
@@ -13284,6 +15396,13 @@ def compose_safety_evidence_ledger(request_path: str | Path) -> dict[str, Any]:
             )
             source_items.append((entry, plan, report_document))
             genomic_plans.append((plan, report_document))
+        elif report_document.get("schema_id") == DELIVERY_CELL_COVERAGE_EMPIRICAL_SCHEMA:
+            plan = _adapt_delivery_cell_coverage_empirical(
+                entry["source_id"], report_document, pin, entry["scope_id"],
+                _preflight_only=True, _accounting_only=True,
+            )
+            source_items.append((entry, plan, report_document))
+            delivery_plans.append((plan, report_document))
         else:
             source_items.append((
                 entry, _adapt_source(entry["source_id"], report_document, pin, entry["scope_id"]),
@@ -13301,6 +15420,9 @@ def compose_safety_evidence_ledger(request_path: str | Path) -> dict[str, Any]:
     _enforce_genomic_aggregate_preflight([
         plan["resource_usage"] for plan, _report_document in genomic_plans
     ])
+    _enforce_delivery_aggregate_preflight([
+        plan["resource_usage"] for plan, _report_document in delivery_plans
+    ])
     for plan, report_document in combination_plans:
         _adapt_combination_interaction_empirical(
             plan["source_id"], report_document, pin=plan["pin"],
@@ -13311,14 +15433,25 @@ def compose_safety_evidence_ledger(request_path: str | Path) -> dict[str, Any]:
             plan["source_id"], report_document, pin=plan["pin"],
             scope_id=plan["scope_id"], _preflight_only=True, _cached_plan=plan,
         )
+    for plan, report_document in delivery_plans:
+        _adapt_delivery_cell_coverage_empirical(
+            plan["source_id"], report_document, pin=plan["pin"],
+            scope_id=plan["scope_id"], _preflight_only=True, _cached_plan=plan,
+        )
     _enforce_combination_aggregate_preflight([
         plan["resource_usage"] for plan, _report_document in combination_plans
     ])
     _enforce_genomic_aggregate_preflight([
         plan["resource_usage"] for plan, _report_document in genomic_plans
     ])
+    _enforce_delivery_aggregate_preflight([
+        plan["resource_usage"] for plan, _report_document in delivery_plans
+    ])
     sources = [
-        _adapt_genomic_instability_oncogenic_empirical(
+        _adapt_delivery_cell_coverage_empirical(
+            entry["source_id"], report_document, pin=item["pin"], scope_id=entry["scope_id"],
+            _cached_plan=item,
+        ) if item.get("_delivery_plan") else _adapt_genomic_instability_oncogenic_empirical(
             entry["source_id"], report_document, pin=item["pin"], scope_id=entry["scope_id"],
             _cached_plan=item,
         ) if item.get("_genomic_plan") else _adapt_combination_interaction_empirical(
@@ -13548,6 +15681,12 @@ def encode_safety_evidence_ledger(report: Mapping[str, Any]) -> bytes:
         isinstance(source, Mapping) and source.get("schema_id") == GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_SCHEMA
         for source in sources
     )
+    has_delivery = isinstance(sources, Sequence) and any(
+        isinstance(source, Mapping) and source.get("schema_id") == DELIVERY_CELL_COVERAGE_EMPIRICAL_SCHEMA
+        for source in sources
+    )
+    if has_delivery:
+        return _encode_exposure_aware(report, _canonical_delivery_number)
     if has_genomic:
         return _encode_exposure_aware(report, _canonical_genomic_number)
     if has_combination:
