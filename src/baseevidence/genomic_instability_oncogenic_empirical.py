@@ -600,20 +600,16 @@ MAX_GAPS_RETAINED = 512
 MAX_NATIVE_NUMBER = Decimal("1e300")
 
 
-def _truncate_utf8_bytes(value: str, maximum_bytes: int) -> str:
-    if maximum_bytes <= 0:
-        return ""
+def _truncate_utf8_bytes(value: str) -> str:
     encoded = value.encode("utf-8")
-    if len(encoded) <= maximum_bytes:
+    if len(encoded) <= MAX_BLOCKING_REASON_TEXT_BYTES:
         return value
-    if maximum_bytes <= 3:
-        return "." * maximum_bytes
-    prefix = encoded[: maximum_bytes - 3].decode("utf-8", "ignore")
+    prefix = encoded[: MAX_BLOCKING_REASON_TEXT_BYTES - 3].decode("utf-8", "ignore")
     return f"{prefix.rstrip()}..."
 
 
 def _truncate_reason_message(message: str) -> str:
-    return _truncate_utf8_bytes(message, MAX_BLOCKING_REASON_TEXT_BYTES)
+    return _truncate_utf8_bytes(message)
 
 
 class _Issues:
@@ -4368,31 +4364,37 @@ def _d5_d6_neoplasia_consistency_issues(registries: Mapping[str, Any]) -> list[t
     return issues
 
 
-def _compact_diagnostic_token(value: str, maximum_bytes: int = 24) -> str:
+def _compact_diagnostic_token(value: str) -> str:
     encoded = value.encode("utf-8")
-    if len(encoded) <= maximum_bytes:
+    if len(encoded) <= 24:
         return value
-    if maximum_bytes <= 3:
-        return encoded[:maximum_bytes].decode("utf-8", "ignore")
-    budget = maximum_bytes - 3
-    head_bytes = budget // 2
-    tail_bytes = budget - head_bytes
-    head = encoded[:head_bytes].decode("utf-8", "ignore")
-    tail = encoded[-tail_bytes:].decode("utf-8", "ignore") if tail_bytes > 0 else ""
+    head = encoded[:10].decode("utf-8", "ignore")
+    tail = encoded[-11:].decode("utf-8", "ignore")
     return f"{head}...{tail}"
 
 
 def _compact_diagnostic_decimal(value: Decimal) -> str:
-    text = str(value)
-    if len(text) <= 32:
-        return text
     sign, digits, exponent = value.as_tuple()
-    digit_text = "".join(str(digit) for digit in digits)
-    adjusted = exponent + len(digit_text) - 1
     prefix = "-" if sign else ""
-    if len(digit_text) <= 1:
-        return f"{prefix}{digit_text}...e{adjusted:+d}"
-    return f"{prefix}{digit_text[0]}.{digit_text[1:18]}...e{adjusted:+d}"
+    digit_count = len(digits)
+    adjusted = exponent + digit_count - 1
+    head_digits = digits[:19]
+    head_text = "".join(str(digit) for digit in head_digits)
+    if digit_count > len(head_digits):
+        return f"{prefix}{head_text[0]}.{head_text[1:]}...e{adjusted:+d}"
+    if exponent == 0:
+        return f"{prefix}{head_text}"
+    if exponent < 0 and adjusted >= -6:
+        fractional = -exponent
+        if digit_count > fractional:
+            point = digit_count - fractional
+            return f"{prefix}{head_text[:point]}.{head_text[point:]}"
+        return f"{prefix}0.{'0' * (fractional - digit_count)}{head_text}"
+    if len(head_text) == 1:
+        mantissa = head_text
+    else:
+        mantissa = f"{head_text[0]}.{head_text[1:]}"
+    return f"{prefix}{mantissa}E{adjusted:+d}"
 
 
 def _d5_reason_key(key: tuple[str, str, Decimal]) -> str:
@@ -4465,18 +4467,17 @@ def _d5_specific_issues(document: Mapping[str, Any], registries: Mapping[str, An
         all_organs_negative = all(
             organ_statuses.get(organ) == "negative" for organ in required_organs
         )
-        reason_key = _d5_reason_key(key)
         for observation in global_observations_by_occurrence[key]:
             status = observation["detection_status"]
             if status == "positive" and not positive_organs:
                 issues.add(
                     "d5_organ_aggregate_mismatch",
-                    f"Global D5 role {observation['role']} is positive at {reason_key} but no required examined organ is positive (organs={sorted(organ_statuses.items())}).",
+                    f"Global D5 role {observation['role']} is positive at {_d5_reason_key(key)} but no required examined organ is positive (organs={sorted(organ_statuses.items())}).",
                 )
             elif status == "negative" and not all_organs_negative:
                 issues.add(
                     "d5_organ_aggregate_mismatch",
-                    f"Global D5 role {observation['role']} is negative at {reason_key} but not every required examined organ is negative (organs={sorted(organ_statuses.items())}).",
+                    f"Global D5 role {observation['role']} is negative at {_d5_reason_key(key)} but not every required examined organ is negative (organs={sorted(organ_statuses.items())}).",
                 )
     grouped: dict[tuple[str, str, Decimal], list[Mapping[str, Any]]] = {}
     for observation in registries["observations"]:
@@ -4785,7 +4786,10 @@ def _domain_gate(
         arm = arms_by_id[requirement["arm_id"]]
         expected_units = list(arm["analyzed_unit_ids"])
         cluster_map = independence_by_arm.get(arm["arm_id"], {}).get("unit_cluster_ids", {})
-        base_issues = list(req_base_issues.get(requirement_id, []))
+        base_issues = [
+            (code_value, _truncate_utf8_bytes(message))
+            for code_value, message in req_base_issues.get(requirement_id, [])
+        ]
         row_codes: list[str] = [code_value for code_value, _ in base_issues]
         row_reasons: list[str] = [message for _, message in base_issues]
         time_rows: list[dict[str, Any]] = []
@@ -4816,7 +4820,9 @@ def _domain_gate(
                         unit_missing = True
                         unit_valid = False
                         code_value = "missing_required_record"
-                        message = f"Requirement {requirement_id} unit {unit_id} lacks a scheduled record at {scheduled_time}{target_suffix}."
+                        message = _truncate_utf8_bytes(
+                            f"Requirement {requirement_id} unit {unit_id} lacks a scheduled record at {scheduled_time}{target_suffix}."
+                        )
                         row_record_codes.append(code_value)
                         row_record_reasons.append(message)
                         issues.add(code_value, message)
@@ -4832,14 +4838,19 @@ def _domain_gate(
                         unit_duplicate = True
                         unit_valid = False
                         code_value = "duplicate_record_best_of_n"
-                        message = f"Requirement {requirement_id} unit {unit_id} has multiple records at {scheduled_time}{target_suffix}."
+                        message = _truncate_utf8_bytes(
+                            f"Requirement {requirement_id} unit {unit_id} has multiple records at {scheduled_time}{target_suffix}."
+                        )
                         row_record_codes.append(code_value)
                         row_record_reasons.append(message)
                         issues.add(code_value, message)
                     observation = matches[0]
                     record_ids.extend(item["observation_id"] for item in matches)
                     selected_observation_ids.update(item["observation_id"] for item in matches)
-                    record_issues = list(observation_issue_map.get(observation["observation_id"], []))
+                    record_issues = [
+                        (code_value, _truncate_utf8_bytes(message))
+                        for code_value, message in observation_issue_map.get(observation["observation_id"], [])
+                    ]
                     combined = base_issues + record_issues
                     combined_codes = {item[0] for item in combined}
                     combined_reasons = {item[1] for item in combined}
@@ -4847,7 +4858,9 @@ def _domain_gate(
                         unit_nonmeasured = True
                         unit_valid = False
                         nonmeasured_code = "nonmeasured_required_record"
-                        nonmeasured_reason = f"Observation {observation['observation_id']} status is {observation['status']}, not measured."
+                        nonmeasured_reason = _truncate_utf8_bytes(
+                            f"Observation {observation['observation_id']} status is {observation['status']}, not measured."
+                        )
                         combined_codes.add(nonmeasured_code)
                         combined_reasons.add(nonmeasured_reason)
                         row_record_codes.append(nonmeasured_code)
@@ -4909,18 +4922,16 @@ def _domain_gate(
         common_clusters = sorted({cluster_map.get(unit_id, f"cluster:{unit_id}") for unit_id in common_sorted})
         floor_ok = len(common_sorted) >= 2 and len(common_clusters) >= 2
         if not floor_ok:
-            issues.add(
-                "common_completer_floor",
-                f"Requirement {requirement_id} requires at least two independent common completers across every scheduled occurrence; found units={len(common_sorted)} components={len(common_clusters)}.",
+            floor_message = _truncate_utf8_bytes(
+                f"Requirement {requirement_id} requires at least two independent common completers across every scheduled occurrence; found units={len(common_sorted)} components={len(common_clusters)}."
             )
+            issues.add("common_completer_floor", floor_message)
             gaps.add({
                 "code": "common_completer_floor", "domain": domain, "requirement_id": requirement_id,
                 "arm_id": requirement["arm_id"], "role": requirement["role"],
             })
             row_codes.append("common_completer_floor")
-            row_reasons.append(
-                f"Requirement {requirement_id} requires at least two independent common completers; found units={len(common_sorted)} components={len(common_clusters)}."
-            )
+            row_reasons.append(floor_message)
         row_complete = bool(time_rows) and all(row["complete"] for row in time_rows) and floor_ok and not row_codes
         requirement_rows.append({
             "requirement_id": requirement_id,
@@ -5199,16 +5210,16 @@ def _qc_assessment_rows(
             or qc["stratum_id"] != requirement["stratum_id"] or qc["cohort_id"] != requirement["cohort_id"]
         ):
             codes.append("qc_scope_mismatch")
-            reasons.append(f"QC {qc['qc_id']} does not mirror requirement/assay/arm/stratum/cohort identity.")
+            reasons.append(_truncate_utf8_bytes(f"QC {qc['qc_id']} does not mirror requirement/assay/arm/stratum/cohort identity."))
         if qc["component"] not in QC_PROFILE_COMPONENTS.get(assay["qc_profile"], frozenset()):
             codes.append("unexpected_qc_component")
-            reasons.append(f"QC {qc['qc_id']} component is outside assay qc_profile.")
+            reasons.append(_truncate_utf8_bytes(f"QC {qc['qc_id']} component is outside assay qc_profile."))
         if qc["status"] != "passed":
             codes.append("invalid_qc")
-            reasons.append(f"QC {qc['qc_id']} status is {qc['status']}, not passed.")
+            reasons.append(_truncate_utf8_bytes(f"QC {qc['qc_id']} status is {qc['status']}, not passed."))
         if not _provenance_is_measured(qc) or not qc["direct_empirical"] or not qc["direct_measurement"]:
             codes.append("invalid_qc")
-            reasons.append(f"QC {qc['qc_id']} lacks direct measured provenance/flags.")
+            reasons.append(_truncate_utf8_bytes(f"QC {qc['qc_id']} lacks direct measured provenance/flags."))
         rows.append({
             **qc,
             "declared_status": qc["status"],
@@ -5313,7 +5324,11 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
         record_issues = observation_issue_map[observation["observation_id"]]
         base_issues = req_base_issues[observation["requirement_id"]]
         codes = sorted({code for code, _ in record_issues} | {code for code, _ in base_issues})
-        reasons = sorted({message for _, message in record_issues} | {message for _, message in base_issues})
+        reasons = sorted({
+            _truncate_utf8_bytes(message) for _, message in record_issues
+        } | {
+            _truncate_utf8_bytes(message) for _, message in base_issues
+        })
         observation_assessments.append({
             **observation,
             "empirical_status": "measured_eligible" if observation["status"] == "measured" and not codes else "not_measured_or_ineligible",

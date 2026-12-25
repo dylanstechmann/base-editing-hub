@@ -5267,25 +5267,29 @@ class GenomicInstabilityWave28ReviewRemediationTests(unittest.TestCase):
             self.assertIn("missing_n=63", reason)
             self.assertIn("extra_n=0", reason)
 
-    def test_d5_long_decimal_and_identifier_diagnostics_stay_bounded(self):
-        def rename(value, old, new):
-            if isinstance(value, dict):
-                return {
-                    new if key == old else key: rename(child, old, new)
-                    for key, child in value.items()
-                }
-            if isinstance(value, list):
-                return [rename(child, old, new) for child in value]
-            return new if value == old else value
+    @staticmethod
+    def _rename_identifier(value, old, new):
+        if isinstance(value, dict):
+            return {
+                new if key == old else key: GenomicInstabilityWave28ReviewRemediationTests._rename_identifier(child, old, new)
+                for key, child in value.items()
+            }
+        if isinstance(value, list):
+            return [
+                GenomicInstabilityWave28ReviewRemediationTests._rename_identifier(child, old, new)
+                for child in value
+            ]
+        return new if value == old else value
 
+    def _long_d5_document(self):
         long_arm = "TEST-ARM-IDX-" + "A" * 180
         long_unit = "TEST-U-IDX-1-" + "U" * 180
         long_organ = "TEST-organ-1-" + "漢" * 150
         missing_organ = "TEST-organ-missing-" + "é" * 140
         document = copy.deepcopy(self.animal)
-        document = rename(document, "TEST-ARM-IDX", long_arm)
-        document = rename(document, "TEST-U-IDX-1", long_unit)
-        document = rename(document, "TEST-organ-1", long_organ)
+        document = self._rename_identifier(document, "TEST-ARM-IDX", long_arm)
+        document = self._rename_identifier(document, "TEST-U-IDX-1", long_unit)
+        document = self._rename_identifier(document, "TEST-organ-1", long_organ)
         document["research_scope"]["pathology_scope"]["organ_tissue_ids"].append(missing_organ)
         for assay in document["assays"]:
             if assay["endpoint_kind"] in empirical.D5_ENDPOINT_KINDS:
@@ -5305,6 +5309,10 @@ class GenomicInstabilityWave28ReviewRemediationTests(unittest.TestCase):
                 observation["actual_time"] = long_time
         for risk_set in document["cessation_design"]["late_surveillance"]["late_risk_sets"]:
             risk_set["per_organ_covered_unit_ids"][missing_organ] = list(risk_set["allocated_unit_ids"])
+        return document
+
+    def test_d5_long_decimal_and_identifier_diagnostics_stay_bounded(self):
+        document = self._long_d5_document()
         report = self.assert_domain_blocked(document, D5, "d5_organ_coverage_missing")
         for gate in report["evidence_gates"].values():
             for reason in gate["blocking_reasons"]:
@@ -5320,6 +5328,94 @@ class GenomicInstabilityWave28ReviewRemediationTests(unittest.TestCase):
             self.assertIn("missing_n=1", reason)
             self.assertIn("extra_n=0", reason)
         encode_genomic_instability_oncogenic_empirical(report)
+
+    def test_domain_gate_row_reasons_use_bounded_central_text(self):
+        document = self._long_d5_document()
+        report = self.assert_domain_blocked(document, D5, "missing_required_record")
+        gate_reasons = set(report["evidence_gates"][D5]["blocking_reasons"])
+        rows = report["domain_summaries"][D5]["requirement_rows"]
+        row_reasons = {reason for row in rows for reason in row["blocking_reasons"]}
+        time_reasons = {
+            reason for row in rows for time_row in row["time_rows"]
+            for reason in time_row["blocking_reasons"]
+        }
+        missing_row_reasons = {
+            reason for reason in row_reasons if "lacks a scheduled record" in reason
+        }
+        self.assertTrue(missing_row_reasons)
+        for reason in row_reasons | time_reasons:
+            self.assertLessEqual(
+                len(reason.encode("utf-8")), empirical.MAX_BLOCKING_REASON_TEXT_BYTES
+            )
+        for reason in missing_row_reasons:
+            self.assertIn(reason, time_reasons)
+            self.assertIn(reason, gate_reasons)
+        for assessment in report["observation_assessments"]:
+            for reason in assessment["blocking_reasons"]:
+                self.assertLessEqual(
+                    len(reason.encode("utf-8")), empirical.MAX_BLOCKING_REASON_TEXT_BYTES
+                )
+        for qc in report["qc_assessments"]:
+            for reason in qc["blocking_reasons"]:
+                self.assertLessEqual(
+                    len(reason.encode("utf-8")), empirical.MAX_BLOCKING_REASON_TEXT_BYTES
+                )
+
+    def test_diagnostic_helpers_preserve_normal_output_and_bound_utf8(self):
+        self.assertEqual("abc", empirical._truncate_utf8_bytes("abc"))
+        truncated = empirical._truncate_utf8_bytes("a" * 1500)
+        self.assertEqual(1024, len(truncated.encode("utf-8")))
+        self.assertTrue(truncated.endswith("..."))
+        multibyte = "a" * 1019 + "漢" * 10
+        truncated_multi = empirical._truncate_utf8_bytes(multibyte)
+        self.assertLessEqual(len(truncated_multi.encode("utf-8")), 1024)
+        self.assertEqual(truncated_multi, truncated_multi.encode("utf-8").decode("utf-8"))
+        self.assertTrue(truncated_multi.endswith("..."))
+        self.assertNotIn("\ufffd", truncated_multi)
+        normal_token = "abcdefghijklmnopqrstuvwx"
+        self.assertEqual(normal_token, empirical._compact_diagnostic_token(normal_token))
+        self.assertEqual(
+            "abcdefghij...opqrstuvwxy",
+            empirical._compact_diagnostic_token("abcdefghijklmnopqrstuvwxy"),
+        )
+        compact_multi = empirical._compact_diagnostic_token("漢" * 20)
+        self.assertLessEqual(len(compact_multi.encode("utf-8")), 24)
+        self.assertIn("...", compact_multi)
+        self.assertEqual(compact_multi, compact_multi.encode("utf-8").decode("utf-8"))
+
+    def test_compact_diagnostic_decimal_uses_bounded_tuple_metadata(self):
+        class NoFullStringDecimal(Decimal):
+            def __str__(self):
+                raise AssertionError("full Decimal string conversion used")
+
+        digits = "1234567890123456789" + "9876543210" * 400
+        value = NoFullStringDecimal(digits + "E-1000")
+        compact = empirical._compact_diagnostic_decimal(value)
+        self.assertEqual(
+            f"1.234567890123456789...e{len(digits) - 1 - 1000:+d}",
+            compact,
+        )
+        self.assertLess(len(compact), 64)
+        self.assertEqual("8", empirical._compact_diagnostic_decimal(Decimal("8")))
+        self.assertEqual("8.00", empirical._compact_diagnostic_decimal(Decimal("8.00")))
+        self.assertEqual("0.000001", empirical._compact_diagnostic_decimal(Decimal("0.000001")))
+        self.assertEqual("1E-7", empirical._compact_diagnostic_decimal(Decimal("1E-7")))
+
+    def test_d5_reason_key_is_computed_only_for_emitted_issues(self):
+        with mock.patch.object(empirical, "_d5_reason_key", wraps=empirical._d5_reason_key) as key_mock:
+            self.assert_eligible(copy.deepcopy(self.animal))
+        self.assertEqual(0, key_mock.call_count)
+        document = self._long_d5_document()
+        global_roles = {
+            "incident_neoplasia_incidence", "multiplicity_latency", "metastasis_and_cause",
+        }
+        document["observations"] = [
+            item for item in document["observations"]
+            if not (item["domain"] == D5 and item["role"] in global_roles)
+        ]
+        with mock.patch.object(empirical, "_d5_reason_key", wraps=empirical._d5_reason_key) as key_mock:
+            self.assert_domain_blocked(document, D5, "d5_organ_coverage_missing")
+        self.assertEqual(4, key_mock.call_count)
 
     def test_blocking_reason_byte_budget_is_enforced_at_exact_boundary(self):
         broken = copy.deepcopy(self.animal)
