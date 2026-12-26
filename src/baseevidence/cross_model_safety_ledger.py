@@ -113,6 +113,9 @@ from baseevidence.delivery_cell_coverage_empirical import (
     SCOPE_KEY as DELIVERY_CELL_COVERAGE_SCOPE_KEY,
 )
 from baseevidence.delivery_cell_coverage_empirical import (
+    _bounded_json_loads as _parse_delivery_raw_json,
+)
+from baseevidence.delivery_cell_coverage_empirical import (
     _canonical_json as _canonical_delivery_json,
 )
 from baseevidence.delivery_cell_coverage_empirical import (
@@ -11360,40 +11363,51 @@ def _delivery_plan_snapshot(
     }
 
 
-def _delivery_current_document_digests(
-    document: Mapping[str, Any], source_id: str,
-) -> tuple[tuple[int, str], ...]:
+def _delivery_raw_source_bytes(raw_bytes: Any, source_id: str) -> bytes:
+    if not isinstance(raw_bytes, (bytes, bytearray)):
+        raise ValueError(
+            f"source {source_id} delivery-coverage raw report source bytes must be bytes"
+        )
+    return bytes(raw_bytes)
+
+
+def _delivery_validate_raw_source(
+    document: Mapping[str, Any],
+    raw_bytes: bytes,
+    pin: Mapping[str, Any],
+    source_id: str,
+) -> None:
+    limit = _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'source_bytes')
+    if len(raw_bytes) > limit:
+        raise ValueError(
+            f"delivery-coverage adapter source_bytes exceeds {limit} before raw source verification"
+        )
     try:
-        encoded = _canonical_delivery_json(document)
+        parsed_raw = _parse_delivery_raw_json(raw_bytes)
     except (
         TypeError, ValueError, KeyError, IndexError,
         OverflowError, RecursionError, ArithmeticError, UnicodeError,
     ) as error:
         raise ValueError(
-            f"source {source_id} delivery-coverage current document cannot be canonicalized: {error}"
+            f"source {source_id} delivery-coverage raw report source is not valid strict bounded JSON: {error}"
         ) from error
-    return (
-        (len(encoded), hashlib.sha256(encoded).hexdigest()),
-        (len(encoded) + 1, hashlib.sha256(encoded + b"\n").hexdigest()),
-    )
-
-
-def _delivery_validate_canonical_pin(
-    document: Mapping[str, Any], pin: Mapping[str, Any], source_id: str,
-) -> None:
-    candidates = _delivery_current_document_digests(document, source_id)
-    if any(pin["bytes"] == size and pin["sha256"] == digest for size, digest in candidates):
-        return
-    canonical_lengths = sorted({size for size, _digest in candidates})
-    if pin["bytes"] not in canonical_lengths:
+    if not isinstance(parsed_raw, Mapping):
         raise ValueError(
-            f"source {source_id} delivery-coverage current pin bytes {pin['bytes']} "
-            f"do not match canonical current document bytes {canonical_lengths}"
+            f"source {source_id} delivery-coverage raw report source must be a JSON object"
         )
-    raise ValueError(
-        f"source {source_id} delivery-coverage current pin sha256 does not match "
-        f"canonical current document sha256"
-    )
+    if not _json_exact_equal(parsed_raw, document):
+        raise ValueError(
+            f"source {source_id} delivery-coverage current document does not match "
+            f"parsed raw report source bytes"
+        )
+    actual_bytes = len(raw_bytes)
+    actual_sha256 = hashlib.sha256(raw_bytes).hexdigest()
+    if pin["bytes"] != actual_bytes or pin["sha256"] != actual_sha256:
+        raise ValueError(
+            f"source {source_id} delivery-coverage current pin does not match raw report source bytes: "
+            f"pin bytes {pin['bytes']} sha256 {pin['sha256']} != "
+            f"raw bytes {actual_bytes} sha256 {actual_sha256}"
+        )
 
 
 def _delivery_cached_plan_state(
@@ -11402,6 +11416,7 @@ def _delivery_cached_plan_state(
     source_id: str,
     scope_id: str,
     pin: Any,
+    raw_bytes: bytes,
     *,
     _internal_validated: bool = False,
 ) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
@@ -11512,7 +11527,7 @@ def _delivery_cached_plan_state(
     else:
         _delivery_validate_report_header(document, source_id, scope_id)
         validated_report = _delivery_validate_native_report(document, source_id)
-        _delivery_validate_canonical_pin(document, current_pin, source_id)
+    _delivery_validate_raw_source(document, raw_bytes, current_pin, source_id)
     resolved_report = copy.deepcopy(validated_report)
     resolved_pin = copy.deepcopy(current_pin)
     resolved_binding = _delivery_plan_snapshot(source_id, scope_id, resolved_report, resolved_pin)
@@ -11699,22 +11714,25 @@ def _adapt_delivery_cell_coverage_empirical(
     _cached_plan: Mapping[str, Any] | None = None,
     _accounting_only: bool = False,
     _internal_validated_plan: bool = False,
+    _raw_bytes: bytes | None = None,
 ) -> dict[str, Any]:
     """Account raw bytes first, exact-plan, then materialize after aggregate acceptance."""
+    raw_source_bytes = _delivery_raw_source_bytes(_raw_bytes, source_id)
     if not _preflight_only and _cached_plan is None:
         plan = _adapt_delivery_cell_coverage_empirical(
             source_id, document, pin, scope_id, _preflight_only=True,
+            _raw_bytes=raw_source_bytes,
         )
         return _adapt_delivery_cell_coverage_empirical(
             source_id, document, pin, scope_id, _cached_plan=plan,
-            _internal_validated_plan=True,
+            _internal_validated_plan=True, _raw_bytes=raw_source_bytes,
         )
     clone = (lambda value: value) if _preflight_only else copy.deepcopy
     raw_accounting: dict[str, int] | None = None
     plan_binding: dict[str, Any] | None = None
     if _cached_plan is not None:
         report, verified_pin, plan_binding = _delivery_cached_plan_state(
-            document, _cached_plan, source_id, scope_id, pin,
+            document, _cached_plan, source_id, scope_id, pin, raw_source_bytes,
             _internal_validated=_internal_validated_plan,
         )
         pin = verified_pin
@@ -11732,7 +11750,7 @@ def _adapt_delivery_cell_coverage_empirical(
         _delivery_validate_report_header(document, source_id, scope_id)
         report = _delivery_validate_native_report(document, source_id)
         verified_pin = _delivery_pin_copy(pin, source_id, "current")
-        _delivery_validate_canonical_pin(document, verified_pin, source_id)
+        _delivery_validate_raw_source(document, raw_source_bytes, verified_pin, source_id)
         plan_binding = _delivery_plan_snapshot(source_id, scope_id, report, verified_pin)
 
     def indexes(registry: str, id_field: str) -> dict[str, int]:
@@ -13048,7 +13066,10 @@ def _adapt_delivery_cell_coverage_empirical(
     )
 
 
-def _adapt_source(source_id: str, document: Any, pin: Mapping[str, Any], scope_id: str) -> dict[str, Any]:
+def _adapt_source(
+    source_id: str, document: Any, pin: Mapping[str, Any], scope_id: str,
+    *, _raw_bytes: bytes | None = None,
+) -> dict[str, Any]:
     report = _mapping(document, f"source {source_id}")
     schema_id = report.get("schema_id")
     if not isinstance(schema_id, str) or schema_id not in SUPPORTED_SCHEMAS:
@@ -13084,7 +13105,9 @@ def _adapt_source(source_id: str, document: Any, pin: Mapping[str, Any], scope_i
     if schema_id == GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_SCHEMA:
         return _adapt_genomic_instability_oncogenic_empirical(source_id, report, pin, scope_id)
     if schema_id == DELIVERY_CELL_COVERAGE_EMPIRICAL_SCHEMA:
-        return _adapt_delivery_cell_coverage_empirical(source_id, report, pin, scope_id)
+        return _adapt_delivery_cell_coverage_empirical(
+            source_id, report, pin, scope_id, _raw_bytes=_raw_bytes,
+        )
     if schema_id == PIGMENTATION_EMPIRICAL_SCHEMA:
         return _adapt_pigmentation_empirical(source_id, report, pin, scope_id)
     return _adapt_pigmentation(source_id, report, pin, scope_id)
@@ -15631,39 +15654,43 @@ def compose_safety_evidence_ledger(request_path: str | Path) -> dict[str, Any]:
             plan = _adapt_longevity_aging_empirical(
                 entry["source_id"], report_document, pin, entry["scope_id"], _preflight_only=True,
             )
-            source_items.append((entry, plan, report_document))
+            source_items.append((entry, plan, report_document, raw))
             longevity_plans.append((plan, report_document))
         elif report_document.get("schema_id") == REGENERATIVE_REPAIR_EMPIRICAL_SCHEMA:
             plan = _adapt_regenerative_repair_empirical(
                 entry["source_id"], report_document, pin, entry["scope_id"], _preflight_only=True,
             )
-            source_items.append((entry, plan, report_document))
+            source_items.append((entry, plan, report_document, raw))
             regenerative_plans.append((plan, report_document))
         elif report_document.get("schema_id") == COMBINATION_INTERACTION_EMPIRICAL_SCHEMA:
             plan = _adapt_combination_interaction_empirical(
                 entry["source_id"], report_document, pin, entry["scope_id"],
                 _preflight_only=True, _accounting_only=True,
             )
-            source_items.append((entry, plan, report_document))
+            source_items.append((entry, plan, report_document, raw))
             combination_plans.append((plan, report_document))
         elif report_document.get("schema_id") == GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_SCHEMA:
             plan = _adapt_genomic_instability_oncogenic_empirical(
                 entry["source_id"], report_document, pin, entry["scope_id"],
                 _preflight_only=True, _accounting_only=True,
             )
-            source_items.append((entry, plan, report_document))
+            source_items.append((entry, plan, report_document, raw))
             genomic_plans.append((plan, report_document))
         elif report_document.get("schema_id") == DELIVERY_CELL_COVERAGE_EMPIRICAL_SCHEMA:
             plan = _adapt_delivery_cell_coverage_empirical(
                 entry["source_id"], report_document, pin, entry["scope_id"],
-                _preflight_only=True, _accounting_only=True,
+                _preflight_only=True, _accounting_only=True, _raw_bytes=raw,
             )
-            source_items.append((entry, plan, report_document))
-            delivery_plans.append((plan, report_document))
+            source_items.append((entry, plan, report_document, raw))
+            delivery_plans.append((plan, report_document, raw))
         else:
             source_items.append((
-                entry, _adapt_source(entry["source_id"], report_document, pin, entry["scope_id"]),
+                entry,
+                _adapt_source(
+                    entry["source_id"], report_document, pin, entry["scope_id"], _raw_bytes=raw,
+                ),
                 report_document,
+                raw,
             ))
     _enforce_longevity_aggregate_preflight([
         plan["resource_usage"] for plan, _report_document in longevity_plans
@@ -15678,7 +15705,7 @@ def compose_safety_evidence_ledger(request_path: str | Path) -> dict[str, Any]:
         plan["resource_usage"] for plan, _report_document in genomic_plans
     ])
     _enforce_delivery_aggregate_preflight([
-        plan["resource_usage"] for plan, _report_document in delivery_plans
+        plan["resource_usage"] for plan, _report_document, _raw in delivery_plans
     ])
     for plan, report_document in combination_plans:
         _adapt_combination_interaction_empirical(
@@ -15690,10 +15717,11 @@ def compose_safety_evidence_ledger(request_path: str | Path) -> dict[str, Any]:
             plan["source_id"], report_document, pin=plan["pin"],
             scope_id=plan["scope_id"], _preflight_only=True, _cached_plan=plan,
         )
-    for plan, report_document in delivery_plans:
+    for plan, report_document, raw in delivery_plans:
         _adapt_delivery_cell_coverage_empirical(
             plan["source_id"], report_document, pin=plan["pin"],
             scope_id=plan["scope_id"], _preflight_only=True, _cached_plan=plan,
+            _raw_bytes=raw,
         )
     _enforce_combination_aggregate_preflight([
         plan["resource_usage"] for plan, _report_document in combination_plans
@@ -15702,12 +15730,12 @@ def compose_safety_evidence_ledger(request_path: str | Path) -> dict[str, Any]:
         plan["resource_usage"] for plan, _report_document in genomic_plans
     ])
     _enforce_delivery_aggregate_preflight([
-        plan["resource_usage"] for plan, _report_document in delivery_plans
+        plan["resource_usage"] for plan, _report_document, _raw in delivery_plans
     ])
     sources = [
         _adapt_delivery_cell_coverage_empirical(
             entry["source_id"], report_document, pin=item["pin"], scope_id=entry["scope_id"],
-            _cached_plan=item,
+            _cached_plan=item, _raw_bytes=raw,
         ) if item.get("_delivery_plan") else _adapt_genomic_instability_oncogenic_empirical(
             entry["source_id"], report_document, pin=item["pin"], scope_id=entry["scope_id"],
             _cached_plan=item,
@@ -15721,7 +15749,7 @@ def compose_safety_evidence_ledger(request_path: str | Path) -> dict[str, Any]:
             entry["source_id"], report_document, pin=item["pin"], scope_id=entry["scope_id"],
             _cached_plan=item,
         ) if item.get("_longevity_plan") else item
-        for entry, item, report_document in source_items
+        for entry, item, report_document, raw in source_items
     ]
     return _compose(
         ledger_id,
