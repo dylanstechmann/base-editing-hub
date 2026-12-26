@@ -2923,3 +2923,110 @@ The proposed checkpoint remains **not created or pushed** until the publication 
   `4e74ef6ac5e09f4a900bd1d0cf8004ae190bebf8`. Changed-documentation local links,
   version/pin consistency, and `git diff --check` are re-run and reported in the
   final handoff.
+
+## 2026-12-26 wave 29: delivery-cell coverage empirical accounting, ledger integration, and release documentation (agent-run)
+
+- **Release scope and branch.** This Wave 29 documentation record adds the
+  native `assess-delivery-coverage-evidence` guide and separate exact-byte
+  ledger integration on the existing branch
+  `wave/delivery-cell-coverage-empirical-2026-12-25`. It preserves Wave 28 and
+  all earlier text, schemas, and pins. The verified code HEAD before this
+  documentation-only commit is
+  `48d8994e38073f6bc5d954c55a47a2c5909dec47`; package/version surfaces are
+  `pyproject.toml` and `src/baseevidence/__init__.py` at version **`0.11.0`**.
+  This documentation commit edits only
+  `docs/DELIVERY_CELL_COVERAGE_EMPIRICAL.md` (new),
+  `docs/CROSS_MODEL_SAFETY_LEDGER.md`, `README.md`, `NEXT.md`, `REPORT.md`,
+  `applications/regenerative-medicine-and-aging.md`,
+  `applications/iris-color-change.md`,
+  `applications/balding-and-hair-follicles.md`, and
+  `applications/artificial-wombs-and-ivf.md`; source, tests, examples, and the
+  web bundle are unchanged. No push, tag, sibling manifest, or root manifest
+  was created.
+- **Native contract.** `basehub assess-delivery-coverage-evidence --dataset
+  JSON [--out PATH]` accepts
+  `baseevidence-delivery-coverage-empirical-input/1`, emits
+  `baseevidence-delivery-coverage-empirical/1`, records analysis kind
+  `offline_deterministic_delivery_cell_coverage_independent_unit_evidence_accounting`,
+  and uses scope key `delivery_cell_coverage_empirical`. Both the native and
+  ledger paths are pure-standard-library, offline, deterministic declared-record
+  accounting with strict bounded parsing, exact Decimal/Fraction arithmetic,
+  canonical output, resource caps, replay, no-clobber publication, and private
+  report reconstruction/validation; the native encoder and ledger adapter never
+  create biological evidence or invoke a public assessor/simulator/calibrator.
+- **Six ordered noncompensating domains.** D1 target population/sampling-frame/
+  scope binding and independent-unit/ITT baseline denominator; D2 direct
+  target-cell reach at primary time; D3 cell-resolved intended edit among
+  diploid reached cells; D4 exclusive intended-only target partition; D5
+  regional/spatial uniformity and mosaicism; and D6 longitudinal/redosing/
+  withdrawal/turnover coverage durability. Animal in-vivo, human observational/
+  interventional, and ex-vivo modified-cell-product branches stay separate; no
+  plant/crop scope or cross-species transfer is added in this wave; ex-vivo
+  product versus recipient chains are distinct; multiplex fails closed pending
+  per-locus same-cell joint observations; independent-unit/donor/lot clustering
+  and the two-unit/two-component floor are completeness, not power.
+- **Fail-closed accounting.** Baseline ITT-style enrolled/allocated/analyzed/
+  excluded/unknown conservation; assay qualification/callability and
+  exclusions/unknowns retained; below-LOD/LOQ versus observed-zero separation;
+  direct cell/nucleus genotype and validated-equivalent methods versus bulk
+  NGS/VAF proxy rejection; per-arm×stratum matched controls, exact regions, and
+  exact times; identity orthogonality; finite region inventories, declared
+  minimum/quantiles, heterogeneity, unresolved-region blocking, and no mean
+  rescue; constant longitudinal target denominators, ordered clocks,
+  attrition/common completers, and persistence versus direct cell-coverage
+  durability; missing/not_assessed/not_applicable/all-N/A/empty/inventory-only
+  inputs fail closed.
+- **Ledger integration.** The Wave 29 adapter uses **103 exact selectors (28
+  source-level)**, whole-occurrence conjunction before deduplicated union,
+  exact source/scope/pin binding, exact source-digest namespacing for derived
+  context IDs, once-per-source normal private native validation plus
+  raw-source-byte-bound cached revalidation, state/backfill visibility,
+  resource/raw-counter recomputation, symbolic preflight with a 512,000-byte
+  margin, exact projection, no-clobber publication, and deterministic replay.
+  Cached report/pin coherent forgery, independent forgery, pin/report drift,
+  malformed identifier caches, and occurrence-plan drift fail closed; exact
+  raw pins support whitespace/key-order/pretty/escaped-key variants through
+  raw-byte parsing and digest binding. Mixed legacy plus Wave 29 replay is
+  byte-exact with no cross-vocabulary leakage.
+- **Adversarial closure and verification — GO.** Independent native and ledger
+  adversarial reviews are GO after iterative remediation. Closure includes D4
+  direct-genotype/genotype-resolving-assay enforcement, D3/D4 allele-state and
+  method-resolution-basis binding, D2 null contradictions including
+  comparator-only records, D5 unresolved regions, D6 denominators/clocks,
+  identity orthogonality, multiplex fail-closed, and cached resource/raw counter
+  tamper fail-closed. Focused native **45/45 tests** (including the 5 inherited
+  publication-regression tests), Wave 29 ledger **21/21 tests**, and shared
+  ledger **159/159 tests** all pass; Ruff is clean; all **31 artifact/request
+  pins** and **13 composed pins** pass.
+- **Maximum claim and nonclaims.** Maximum positive claim is exactly
+  `eligible_for_scoped_human_review` (research evidence completeness only),
+  otherwise `none`; no efficacy, safety, biological-validation, clinical-
+  readiness, anti-aging, cosmetic-benefit, human-translation, or
+  commercialization claim is established. The demo and ledger request remain
+  visibly SYNTHETIC TEST-ONLY empty/failing controls; complete measured-looking
+  fixtures are invented TEST-ONLY tests. The source-rationale table in the
+  native guide motivates gates only and is not software or biological
+  validation.
+- **Exact pins and legacy preservation.** All **29 pre-Wave29 artifact/request
+  pins** and **12 pre-Wave29 composed pins** remain byte-exact; current
+  inventory is **31 artifact/request pins** (29 pre-Wave29 + 2 Wave29) and **13
+  composed pins** (12 pre-Wave29 + 1 Wave29). Exact Wave 29 pins:
+  - native input `examples/delivery_cell_coverage_empirical_demo.json`:
+    **10,927 bytes**, SHA-256
+    `a1077a48dbcff6cdfe884e66245b4eadbf537945d37e0949f27b2b89d98bc442`;
+  - native artifact `examples/cross_model_safety_ledger/delivery_cell_coverage_empirical.json`:
+    **44,166 bytes**, SHA-256
+    `3b5765c2d119609a03caa3c2ca7e649d5077b9aabf872dc5e898e7f5be1666da`;
+  - ledger request `examples/delivery_cell_coverage_empirical_ledger_demo.json`:
+    **2,484 bytes**, SHA-256
+    `cee852c8ac82f093d11841589c9a8de88b375d68f4c7db2c737c80dbbfc08315`;
+  - deterministic composed request stdout, no composed file committed:
+    **368,454 bytes**, SHA-256
+    `213578128ea12a94bdc1165e3c38fdcbec3de60ef7a68e59aea075e0ba54d4ff`.
+- **Checks.** Changed-documentation local Markdown links resolve with **0
+  missing**; `git diff --check` is clean; changed-document secret/provider-
+  pattern scan is clean (no credentials); source/tests/examples/web bundle remain
+  unchanged. The `origin/main` baseline remains
+  `4e74ef6ac5e09f4a900bd1d0cf8004ae190bebf8`. This Wave 29 work adds agent-run
+  research accounting only: no real measured dataset, wet-lab work, owner
+  independent source review, biological validation, or clinical result.

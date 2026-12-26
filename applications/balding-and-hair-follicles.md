@@ -94,3 +94,26 @@ tolerability, immunological inertness, graft acceptance, durable function,
 clinical readiness, or intervention authorization**. See
 [`../docs/IMMUNE_PATHOLOGY_EMPIRICAL.md`](../docs/IMMUNE_PATHOLOGY_EMPIRICAL.md)
 for the exact six-domain, cohort, output, selector, and nonclaim contract.
+
+## 6. Delivery-Cell Coverage Prerequisite (Wave 29)
+
+`basehub assess-delivery-coverage-evidence --dataset examples/delivery_cell_coverage_empirical_demo.json [--out <PATH>]`
+adds a separate six-domain declared-record prerequisite D1–D6 for target
+population/sampling/scope binding, direct target-cell reach, diploid
+cell-resolved intended edit, exclusive intended-only target partition,
+regional/spatial mosaicism, and longitudinal/redosing/withdrawal/turnover
+durability. Animal, human observational/interventional, and ex-vivo modified-
+cell product branches stay separate; for ex-vivo grafts the D1–D4 modified-
+product chain and D5–D6 post-administration recipient chain cannot substitute
+for each other; multiplex fails closed pending per-locus joint evidence; no
+plant/crop scope or cross-species transfer is added; independent-unit/donor/lot
+clustering and the two-unit/two-component floor are completeness, not power.
+Baseline ITT denominators, below-LOD vs observed-zero, direct cell/nucleus
+genotype vs bulk VAF, per-arm×stratum controls/regions/times, unresolved
+regions, and longitudinal denominators/clocks fail closed. The demo and ledger
+request are SYNTHETIC TEST-ONLY empty/failing controls; maximum claim is exactly
+`eligible_for_scoped_human_review` (otherwise `none`), establishing no hair
+growth, follicle regeneration, graft acceptance, safety, cosmetic benefit,
+clinical readiness, anti-aging, human translation, or commercialization claim.
+See [`../docs/DELIVERY_CELL_COVERAGE_EMPIRICAL.md`](../docs/DELIVERY_CELL_COVERAGE_EMPIRICAL.md)
+and [`../docs/CROSS_MODEL_SAFETY_LEDGER.md`](../docs/CROSS_MODEL_SAFETY_LEDGER.md).

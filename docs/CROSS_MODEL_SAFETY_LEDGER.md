@@ -67,7 +67,15 @@ genomic-instability/oncogenic adapter with 100 exact selectors (16 source-level)
 whole-occurrence conjunction including locus/region selectors, exact source-
 digest namespacing, once-per-source private native validation, source and
 aggregate preflight with symbolic sizing, and exact output projection; all
-earlier requests and artifacts remain byte-exact. All IDs,
+earlier requests and artifacts remain byte-exact. A further separate
+`delivery_cell_coverage_empirical.json` and synthetic request
+`examples/delivery_cell_coverage_empirical_ledger_demo.json` (under `examples/`,
+not inside `examples/cross_model_safety_ledger/`) add the six-domain
+delivery-cell coverage adapter with 103 exact selectors (28 source-level),
+whole-occurrence conjunction, exact source/scope/pin binding, once-per-source
+normal private native validation plus raw-source-bound cached revalidation,
+resource recomputation, symbolic preflight with exact projection, and
+no-clobber replay; all earlier requests and artifacts remain byte-exact. All IDs,
 descriptions, and provenance say `SYNTHETIC`; none is an observational or
 biological record. Tests that use **declared measured-looking** fixtures mark
 them `TEST-ONLY`, synthetic, and unverified. A `measured` string in any fixture
@@ -156,6 +164,15 @@ basehub compose-safety-evidence-ledger \
 basehub compose-safety-evidence-ledger \
   --request examples/genomic_instability_oncogenic_empirical_ledger_demo.json \
   --out artifacts/genomic-instability-safety-ledger.json
+
+# Separate six-domain delivery-cell coverage empirical composition; earlier pins are untouched.
+basehub compose-safety-evidence-ledger \
+  --request examples/delivery_cell_coverage_empirical_ledger_demo.json
+
+# Also write the delivery-cell coverage composition to a new append-only output.
+basehub compose-safety-evidence-ledger \
+  --request examples/delivery_cell_coverage_empirical_ledger_demo.json \
+  --out artifacts/delivery-cell-coverage-safety-ledger.json
 ```
 
 The command prints the same JSON to stdout with or without `--out`. It performs
@@ -2569,3 +2586,204 @@ already been pushed. The original Wave 28 checkpoint manifest remains
 historical; a distinct remediation manifest will be written at publication. The
 `origin/main` baseline remains
 `4e74ef6ac5e09f4a900bd1d0cf8004ae190bebf8`.
+
+## Wave 29 — delivery-cell coverage empirical adapter
+
+The separate Wave 29 adapter composes
+`examples/cross_model_safety_ledger/delivery_cell_coverage_empirical.json`
+from the visibly synthetic Wave 29 demo. The native guide is
+[`DELIVERY_CELL_COVERAGE_EMPIRICAL.md`](DELIVERY_CELL_COVERAGE_EMPIRICAL.md).
+It exposes six ordered noncompensating domains D1–D6 and never invokes the
+public native assessor, a simulator, or a calibrator. Each direct adapter call
+performs exactly one private native validation through `_validate_emitted_report`
+per source; composition validates once while building the accounting plan and
+performs raw-source-bound cached revalidation for preflight and materialization
+(the test suite asserts one validator call per standalone adapter call and three
+for a one-source composition, with cached revalidation exercised across
+accounting-only, preflight, and materialized phases). Its native adapter never
+emits an editing-efficiency estimate, delivery rate, effect estimate, risk
+score, safety/efficacy conclusion, clinical claim, or treatment
+recommendation, and all biological/clinical/readiness/translation/commercialization
+flags remain false.
+
+```sh
+basehub compose-safety-evidence-ledger \
+  --request examples/delivery_cell_coverage_empirical_ledger_demo.json [--out <PATH>]
+```
+
+### Selector families, whole-occurrence conjunction, and scope binding
+
+The adapter uses **103 exact selectors (28 source-level)**. Source-level
+families bind model class, design class, species, model, branch, target
+population/tissue/cell type/compartment/region/construct/body site, unit kind,
+time origin, exposure ID/version, product mode, editing modality, route, target
+locus, component keys/IDs/types, observational design type, longitudinal design
+ID, and administration timepoints. Occurrence-level families bind strata,
+cohorts, sex, age/stage, setting, arms/roles, control kinds, allocation basis,
+assignment components/kinds, units, follow-up dispositions, requirements,
+roles, domains, assays, endpoint/measurement classes, system context, matrix,
+cellular resolution, method class, measurement target, assay batch, QC profile,
+native unit, QC IDs/components/statuses, observations/statuses, coverage state,
+detection status, phases, timepoints, technical-artifact kind, target-cell
+identity/basis, ploidy/cell-cycle context, intended-genotype basis, repair
+policy, region/scope/affected-region IDs, regional patterns, coverage fractions,
+observed/decimal minima, quantile levels/values, paired comparator arms,
+phase-specific timepoints, editor/vector/allele persistence states, coverage
+durability state, persistence evidence basis, component signatures,
+species/model/branch identities, provenance kinds, and inventory IDs/contexts.
+
+Every requested selector must co-occur within one native observation occurrence
+before deduplicated union; a missing conjunction member blocks with
+`delivery_cell_coverage_joint_occurrence_gap`. Registries, other occurrences,
+units, arms, strata, compartments, regions, times, assays, QC records,
+comparators, persistence records, inventories, and sources are never stitched
+into coverage. Source-level selectors use report identity only where the native
+schema explicitly exposes that identity. Derived context IDs are namespaced by
+the exact raw source digest, so different raw bytes cannot collide on derived
+IDs even when semantic JSON matches, and identical raw sources still validate
+separately.
+
+The adapter requires exact source and scope binding before native revalidation:
+the request `source_id`, `path`, `bytes`, `sha256`, and `scope_id` must match
+the raw report bytes and the report's declared scope. It validates the native
+schema, analysis kind, scope key, `research_only`, unauthenticated scope
+provenance, nonclaims, nonempty all-false claim flags, and claim ceiling
+(`none` or exactly `eligible_for_scoped_human_review`). Source/model/design/
+species/target/exposure/strata/arm/unit/requirement/assay/QC/observation and
+component signatures remain exact native bindings; no cross-scope or
+cross-source substitution is authorized.
+
+One private native validation runs per source on the normal direct path. Cached
+plans bind `native_report`, `source_id`, `scope_id`, and the full pin plus an
+immutable binding snapshot. Any accounting-only, preflight, or materialized
+cached plan is revalidated against the current document and re-parses the exact
+raw source bytes with the native strict bounded JSON parser, requiring exact
+parsed-document equality and exact raw byte-count/SHA-256 pin equality before
+use. Whitespace, extra-newline, pretty-printed, compact
+reordered-key, and escaped-key raw variants are accepted when the semantic JSON
+and exact raw-byte pin agree: raw bytes, not canonical reserialization,
+determine `bytes`, `sha256`, and derived-ID namespacing. Malformed trailing
+content, document drift, pin drift, coherently rewritten report/pin snapshots,
+independent forged reports, tampered cached identifiers, and occurrence-plan
+drift fail closed; tampered resource/raw counters are recomputed from the raw
+report and source bytes rather than trusted. Identifier-cache shape validation
+is complete and expected/actual cache digests are computed only at
+materialization.
+
+### State visibility, backfill, and nonclaims
+
+Coverage and identifier records expose native state and coverage state:
+`native_empirical_status`, `coverage_eligible`, `coverage_status`,
+`native_blocking_codes`/`native_blocking_reasons`, `native_status_reason`, and
+sorted `coverage_ineligibility_codes`. Measured positive, negative, observed
+zero, below-LOD, below-LOQ, and assessed declarations remain distinct from
+missing, unknown, not-assessed, unevaluable, conflicting, synthetic, derived,
+model-only, proxy-only, QC-only, inferred, insufficient, not-applicable, and
+non-selected states. Every occurrence carries its full native occurrence
+context and scope snapshot (`native_observation`, assessment, unit, arm,
+stratum, assignment components, requirement/time rows, assay, QC assessments,
+allocation/independence records, and D5 spatial or D6 longitudinal snapshots).
+Positive measured outcomes are eligible measured evidence, not efficacy or
+safety conclusions; observed zero and negative findings never establish zero
+risk, no mosaicism, delivery, durability, or safety.
+
+Registry declarations without an eligible native observation are retained as
+`native_registry_backfill` statuses with `status: "not_assessed"` and explicit
+codes (for example `delivery_assay_qc_only_not_measurement`,
+`delivery_assay_no_measurement_observation`,
+`delivery_qc_only_not_measurement`, `delivery_unit_id_not_observed`, and
+per-identifier `delivery_*_not_observed` codes). QC-only assays/records,
+unobserved units, unselected observations, and declared but unmeasured
+identities remain visible as inventory gaps, not measured coverage, zero, or
+absence. `not_applicable` evidence is not measured coverage; a request whose
+selected identifiers are all backfills reports `not_assessed` rather than
+measured complete.
+
+### Resource recomputation, symbolic preflight, and projection
+
+The adapter bounds raw source bytes, JSON nodes, nesting, string bytes, raw
+registry items (600,000), and raw structural work (8,000,000) as part of its
+bounded raw-source accounting. It accounts raw JSON nodes, nesting, string
+bytes, and raw work from the exact report, and charges native budget categories
+before occurrence/status materialization: candidate scopes, occurrences,
+comparisons, units and assignments, arms/strata, requirements/schedules,
+assay/QC, observations, inventory records, raw registry items, and raw
+structure work. Early status
+records and status work are charged before status materialization, with
+1,000,000 status records and 8,000,000 status-work limits. Each cached plan
+recomputes raw accounting and resource usage rather than trusting cached
+counters; test tampering with resource or raw counters produces the same
+recomputed usage and aggregate-cap decisions as an uncached run.
+
+The adapter computes an exact non-underestimating serialized lower bound for
+the complete projected source result, including full coverage records, nested
+native contexts, backfill statuses, conflicts, and self-accounting, using the
+same strict canonical sizing rules as encoding (sorted keys, UTF-8/Unicode
+escaping, exact Decimal lexemes). It converges the symbolic bound over at most
+eight iterations with a 512,000-byte margin and rejects a bound above the
+32,000,000-byte composed-output cap before occurrence/status materialization.
+Source preflight sums each category, status record/work, and serialized lower
+bound across sources against distinct complete aggregate caps (including
+1,000,000 candidate scopes, 1,000,000 selector occurrences, 8,000,000 selector
+gap work, 1,000,000 status records, 8,000,000 status work, and 32,000,000
+serialized lower bound; nesting as max), with exact-sum acceptance and
+minus-one rejection tests. Output projection counts for selector occurrences,
+status records, and identifier records are checked against the preflight plan.
+Resolved coverage records are charged during materialization against distinct
+output and selector/work caps; output encoding enforces the composed
+32,000,000-byte bound and exact projection counts. Constructor-free cap checks
+fail before materializing status/context/report structures.
+
+### No-clobber, replay, pins, and legacy isolation
+
+Composition accepts only byte-exact sources, sorts deterministic output, and
+supports recursive input reordering, hash-seed replay, and Decimal-context
+independence. `--out` uses the common append-only exclusive writer: a
+same-directory temporary file, fsync, exclusive hard link without replacement,
+and cleanup of an unpublished inode on failure; existing files, dangling
+symlinks, and race winners are never overwritten, and malformed/refused inputs
+exit 2 without partial stdout. `stdout` bytes equal `--out` bytes, and mixed
+legacy plus Wave 29 requests replay byte-exactly. Requests without
+delivery-coverage sources produce no delivery-coverage adapter vocabulary;
+Wave 29 requests carry no genomic vocabulary leakage; and all pre-Wave 29 pins
+remain byte-exact.
+
+Current inventory after Wave 29 is **31 artifact/request pins** (29 pre-Wave29
++ 2 Wave29) and **13 composed pins** (12 pre-Wave29 + 1 Wave29). All **29
+pre-Wave29 artifact/request pins** and **12 pre-Wave29 composed pins** remain
+byte-exact (the Wave 28 section's 29/12 counts are its historical state before
+Wave 29). Exact Wave 29 pins:
+
+| Artifact or deterministic output | Bytes | SHA-256 |
+| --- | ---: | --- |
+| Synthetic empty/failing native input `examples/delivery_cell_coverage_empirical_demo.json` | 10,927 | `a1077a48dbcff6cdfe884e66245b4eadbf537945d37e0949f27b2b89d98bc442` |
+| Native artifact `examples/cross_model_safety_ledger/delivery_cell_coverage_empirical.json` | 44,166 | `3b5765c2d119609a03caa3c2ca7e649d5077b9aabf872dc5e898e7f5be1666da` |
+| Ledger request `examples/delivery_cell_coverage_empirical_ledger_demo.json` | 2,484 | `cee852c8ac82f093d11841589c9a8de88b375d68f4c7db2c737c80dbbfc08315` |
+| Deterministic composed request stdout; no composed output file is committed | 368,454 | `213578128ea12a94bdc1165e3c38fdcbec3de60ef7a68e59aea075e0ba54d4ff` |
+
+The current in-tree demo/request are visibly SYNTHETIC TEST-ONLY, empty, and
+failing; complete measured-looking animal/human/ex-vivo fixtures are invented
+TEST-ONLY tests, not committed biological examples or results. The source
+table in the native guide motivates gates only and is not software or
+biological validation.
+
+Current verified code HEAD before this documentation commit is
+`48d8994e38073f6bc5d954c55a47a2c5909dec47` on branch
+`wave/delivery-cell-coverage-empirical-2026-12-25`. Independent native and
+ledger adversarial reviews are GO after iterative remediation. Native focused
+tests are **45** (including the 5 inherited publication-regression tests),
+Wave 29 ledger tests are **21**, and shared ledger tests are **159**; Ruff is
+clean; all **31 artifact/request pins** and **13 composed pins** pass. Package
+and runtime version is **`0.11.0`**. Pin inventory is unchanged by this
+documentation commit; no tag, push, or sibling/root manifest is created.
+Wave 29 adapter closure includes D4 direct-genotype and genotype-resolving-assay
+enforcement; D3/D4 allele-state, method-resolution-basis, and denominator
+binding; D2 bound/null contradictions including comparator-only records; D5
+unresolved-region exact-minimum/quantile/uniform rejection; D6 baseline-target
+denominator and clock ordering; target-cell identity orthogonality; multiplex
+fail-closed; ex-vivo product/recipient chains; and raw-source-byte-bound cached
+plans that reject coherent report/pin forgery and recompute resource/raw
+counters. Maximum claim remains exactly `eligible_for_scoped_human_review`
+(research evidence completeness only), otherwise `none`, with no biological
+validation, efficacy, safety, clinical readiness, anti-aging, cosmetic benefit,
+human translation, or commercialization claim.

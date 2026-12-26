@@ -456,3 +456,12 @@ already been pushed. The original Wave 28 checkpoint manifest remains
 historical; a distinct remediation manifest will be written at publication. The
 `origin/main` baseline remains
 `4e74ef6ac5e09f4a900bd1d0cf8004ae190bebf8`.
+
+## Wave 29 — delivery-cell coverage empirical prerequisite (v0.11.0, agent-run)
+
+The offline `basehub assess-delivery-coverage-evidence --dataset examples/delivery_cell_coverage_empirical_demo.json [--out <PATH>]` command adds a separate six-domain declared-record prerequisite D1–D6 for target population/sampling/scope binding, direct target-cell reach, diploid cell-resolved intended edit, exclusive intended-only target partition, regional/spatial mosaicism, and longitudinal/redosing/withdrawal/turnover durability. Animal in-vivo, human observational/interventional, and ex-vivo modified-cell product branches remain separate (no plant/crop scope or cross-species transfer in this wave); ex-vivo product and recipient chains are distinct; multiplex fails closed pending per-locus joint evidence; independent-unit/donor/lot clustering and the two-unit/two-component floor are completeness, not power. Baseline ITT denominators, exclusions/unknowns, below-LOD vs observed-zero, direct cell/nucleus genotype vs bulk VAF, per-arm×stratum controls/regions/times, unresolved regions, and longitudinal denominators/clocks fail closed. The committed demo and ledger request are SYNTHETIC TEST-ONLY empty/failing controls; maximum claim is exactly `eligible_for_scoped_human_review` (otherwise `none`), with no efficacy, safety, biological-validation, clinical-readiness, anti-aging, cosmetic-benefit, human-translation, or commercialization claim. See [`../docs/DELIVERY_CELL_COVERAGE_EMPIRICAL.md`](../docs/DELIVERY_CELL_COVERAGE_EMPIRICAL.md) and [`../docs/CROSS_MODEL_SAFETY_LEDGER.md`](../docs/CROSS_MODEL_SAFETY_LEDGER.md).
+
+```sh
+basehub assess-delivery-coverage-evidence --dataset examples/delivery_cell_coverage_empirical_demo.json [--out <PATH>]
+basehub compose-safety-evidence-ledger --request examples/delivery_cell_coverage_empirical_ledger_demo.json [--out <PATH>]
+```
