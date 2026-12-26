@@ -53,6 +53,10 @@ D2_ROLES = (
     "qualified_cell_resolved_assay_and_lod_loq",
     "treated_comparator_reach_denominator",
 )
+D2_REACH_ROLES = (
+    "target_cell_reach_primary_time",
+    "treated_comparator_reach_denominator",
+)
 D3_ROLES = (
     "cell_resolved_intended_edit",
     "diploid_both_allele_state_separation",
@@ -766,16 +770,16 @@ def _json_exact_equal(left: Any, right: Any) -> bool:
             if _decimal(left_value, "left") != _decimal(right_value, "right"):
                 return False
             continue
-        if type(left_value) is not type(right_value):
-            return False
         if isinstance(left_value, Mapping):
-            if left_value.keys() != right_value.keys():
+            if not isinstance(right_value, Mapping) or left_value.keys() != right_value.keys():
                 return False
             pending.extend((left_value[key], right_value[key], depth + 1) for key in left_value)
         elif isinstance(left_value, list):
-            if len(left_value) != len(right_value):
+            if not isinstance(right_value, list) or len(left_value) != len(right_value):
                 return False
             pending.extend((a, b, depth + 1) for a, b in zip(left_value, right_value, strict=True))
+        elif type(left_value) is not type(right_value):
+            return False
         elif left_value != right_value:
             return False
     return True
@@ -4260,6 +4264,17 @@ def _observations_by_role_location(
     return result
 
 
+def _d2_reach_state(observation: Mapping[str, Any]) -> str:
+    if (
+        observation["detection_status"] in {"below_lod", "below_loq"}
+        or observation["reached_count"] is None
+    ):
+        return "bound_or_null"
+    if observation["reached_count"] > 0:
+        return "positive"
+    return "zero"
+
+
 def _cross_d2_d3_d4_issues(
     document: Mapping[str, Any], registries: Mapping[str, Any],
     observation_issue_map: dict[str, list[tuple[str, str]]] | None = None,
@@ -4279,6 +4294,10 @@ def _cross_d2_d3_d4_issues(
                 )
     d2_reach = _observations_by_role_location(registries, D2, "target_cell_reach_primary_time")
     d2_denominator = _observations_by_role_location(registries, D2, "treated_comparator_reach_denominator")
+    d2_reach_role_maps = (
+        (D2_REACH_ROLES[0], d2_reach),
+        (D2_REACH_ROLES[1], d2_denominator),
+    )
     d3_roles = (
         "cell_resolved_intended_edit",
         "diploid_both_allele_state_separation",
@@ -4298,16 +4317,29 @@ def _cross_d2_d3_d4_issues(
     for key in sorted(d2_primary.keys() & d2_denominator.keys()):
         primary = d2_primary[key][0]
         denominator = d2_denominator[key][0]
-        for field_name in ("target_count", "reached_count"):
-            left, right = primary[field_name], denominator[field_name]
-            if left is not None and right is not None and left != right:
-                result[D2].append((
-                    "d2_role_denominator_mismatch",
-                    f"D2 reach role and comparator-denominator role disagree on {field_name} for "
-                    f"arm {_compact_diagnostic_token(key[0])} unit {_compact_diagnostic_token(key[2])} "
-                    f"at time {_compact_diagnostic_decimal(key[3])}.",
-                ))
-                break
+        primary_state = _d2_reach_state(primary)
+        denominator_state = _d2_reach_state(denominator)
+        if primary_state != denominator_state:
+            add_shared_issue(
+                (D2,), "d2_role_denominator_mismatch",
+                f"D2 reach role and comparator-denominator role have incompatible bound/null/positive states "
+                f"({primary_state} vs {denominator_state}) for "
+                f"arm {_compact_diagnostic_token(key[0])} unit {_compact_diagnostic_token(key[2])} "
+                f"at time {_compact_diagnostic_decimal(key[3])}.",
+                (primary, denominator),
+            )
+        else:
+            for field_name in ("target_count", "reached_count"):
+                left, right = primary[field_name], denominator[field_name]
+                if left is not None and right is not None and left != right:
+                    add_shared_issue(
+                        (D2,), "d2_role_denominator_mismatch",
+                        f"D2 reach role and comparator-denominator role disagree on {field_name} for "
+                        f"arm {_compact_diagnostic_token(key[0])} unit {_compact_diagnostic_token(key[2])} "
+                        f"at time {_compact_diagnostic_decimal(key[3])}.",
+                        (primary, denominator),
+                    )
+                    break
     treated_arms = [arm for arm in registries["arms"] if arm["exposure_group"] == "treated"]
     for arm in treated_arms:
         matched = [
@@ -4336,49 +4368,50 @@ def _cross_d2_d3_d4_issues(
                         f"D3 role {role} does not match the primary cell-resolved intended-edit record on {field_name}.",
                     ))
                     break
-    for key in sorted(d2_primary.keys() & d3_primary.keys()):
-        d2_obs = d2_primary[key][0]
-        d3_obs = d3_primary[key][0]
-        for field_name, code in (
-            ("target_count", "d2_d3_target_denominator_mismatch"),
-            ("reached_count", "d2_d3_reached_denominator_mismatch"),
-        ):
-            left, right = d2_obs[field_name], d3_obs[field_name]
-            if left is not None and right is not None and left != right:
+    for d2_role, d2_role_map in d2_reach_role_maps:
+        for key in sorted(d2_role_map.keys() & d3_primary.keys()):
+            d2_obs = d2_role_map[key][0]
+            d3_obs = d3_primary[key][0]
+            for field_name, code in (
+                ("target_count", "d2_d3_target_denominator_mismatch"),
+                ("reached_count", "d2_d3_reached_denominator_mismatch"),
+            ):
+                left, right = d2_obs[field_name], d3_obs[field_name]
+                if left is not None and right is not None and left != right:
+                    message = (
+                        f"D2 {d2_role} and D3 do not share the same exact baseline {field_name} for arm "
+                        f"{_compact_diagnostic_token(key[0])} unit {_compact_diagnostic_token(key[2])} "
+                        f"at time {_compact_diagnostic_decimal(key[3])}; no subtraction or pooling is allowed."
+                    )
+                    add_shared_issue((D2, D3), code, message, (d2_obs, d3_obs))
+            if (
+                d2_obs["reached_count"] is not None and d3_obs["intended_edited_count"] is not None
+                and d3_obs["intended_edited_count"] > d2_obs["reached_count"]
+            ):
                 message = (
-                    f"D2 and D3 do not share the same exact baseline {field_name} for arm "
+                    f"D3 intended_edited_count exceeds D2 {d2_role} reached_count for arm "
                     f"{_compact_diagnostic_token(key[0])} unit {_compact_diagnostic_token(key[2])} "
-                    f"at time {_compact_diagnostic_decimal(key[3])}; no subtraction or pooling is allowed."
+                    f"at time {_compact_diagnostic_decimal(key[3])}."
                 )
-                result[D2].append((code, message))
-                result[D3].append((code, message))
-        if (
-            d2_obs["reached_count"] is not None and d3_obs["intended_edited_count"] is not None
-            and d3_obs["intended_edited_count"] > d2_obs["reached_count"]
-        ):
-            message = (
-                f"D3 intended_edited_count exceeds D2 reached_count for arm "
-                f"{_compact_diagnostic_token(key[0])} unit {_compact_diagnostic_token(key[2])} "
-                f"at time {_compact_diagnostic_decimal(key[3])}."
+                add_shared_issue(
+                    (D2, D3), "d3_intended_exceeds_d2_reach", message, (d2_obs, d3_obs),
+                )
+            d2_bound_or_null = (
+                d2_obs["detection_status"] in {"below_lod", "below_loq"}
+                or d2_obs["reached_count"] is None
             )
-            result[D2].append(("d3_intended_exceeds_d2_reach", message))
-            result[D3].append(("d3_intended_exceeds_d2_reach", message))
-        d2_bound_or_null = (
-            d2_obs["detection_status"] in {"below_lod", "below_loq"}
-            or d2_obs["reached_count"] is None
-        )
-        d3_positive_reach = (
-            d3_obs["reached_count"] is not None and d3_obs["reached_count"] > 0
-        )
-        if d2_bound_or_null and d3_positive_reach:
-            message = (
-                f"D2 below-LOD/null reached_count cannot coexist with positive D3 reached_count for arm "
-                f"{_compact_diagnostic_token(key[0])} unit {_compact_diagnostic_token(key[2])} "
-                f"at time {_compact_diagnostic_decimal(key[3])}; exact same binding is contradicted."
+            d3_positive_reach = (
+                d3_obs["reached_count"] is not None and d3_obs["reached_count"] > 0
             )
-            add_shared_issue(
-                (D2, D3), "d2_d3_bound_null_vs_positive_reach", message, (d2_obs, d3_obs),
-            )
+            if d2_bound_or_null and d3_positive_reach:
+                message = (
+                    f"D2 {d2_role} below-LOD/null reached_count cannot coexist with positive D3 reached_count for arm "
+                    f"{_compact_diagnostic_token(key[0])} unit {_compact_diagnostic_token(key[2])} "
+                    f"at time {_compact_diagnostic_decimal(key[3])}; exact same binding is contradicted."
+                )
+                add_shared_issue(
+                    (D2, D3), "d2_d3_bound_null_vs_positive_reach", message, (d2_obs, d3_obs),
+                )
     for role in d4_count_roles[1:]:
         for key in sorted(d4_primary.keys() & d4_maps[role].keys()):
             primary = d4_primary[key][0]
@@ -4395,39 +4428,39 @@ def _cross_d2_d3_d4_issues(
                         f"D4 role {role} does not match the primary exclusive target partition on {field_name}.",
                     ))
                     break
-    for key in sorted(d2_primary.keys() & d4_primary.keys()):
-        d2_obs = d2_primary[key][0]
-        d4_obs = d4_primary[key][0]
-        for d2_field, d4_field, code in (
-            ("target_count", "partition_target_count", "d2_d4_target_denominator_mismatch"),
-            ("reached_count", "partition_reached_count", "d2_d4_reached_denominator_mismatch"),
-        ):
-            left, right = d2_obs[d2_field], d4_obs[d4_field]
-            if left is not None and right is not None and left != right:
+    for d2_role, d2_role_map in d2_reach_role_maps:
+        for key in sorted(d2_role_map.keys() & d4_primary.keys()):
+            d2_obs = d2_role_map[key][0]
+            d4_obs = d4_primary[key][0]
+            for d2_field, d4_field, code in (
+                ("target_count", "partition_target_count", "d2_d4_target_denominator_mismatch"),
+                ("reached_count", "partition_reached_count", "d2_d4_reached_denominator_mismatch"),
+            ):
+                left, right = d2_obs[d2_field], d4_obs[d4_field]
+                if left is not None and right is not None and left != right:
+                    message = (
+                        f"D2 {d2_role} and D4 do not share the same exact baseline {d2_field} for arm "
+                        f"{_compact_diagnostic_token(key[0])} unit {_compact_diagnostic_token(key[2])} "
+                        f"at time {_compact_diagnostic_decimal(key[3])}."
+                    )
+                    add_shared_issue((D2, D4), code, message, (d2_obs, d4_obs))
+            d2_bound_or_null = (
+                d2_obs["detection_status"] in {"below_lod", "below_loq"}
+                or d2_obs["reached_count"] is None
+            )
+            d4_positive_reach = (
+                d4_obs["partition_reached_count"] is not None
+                and d4_obs["partition_reached_count"] > 0
+            )
+            if d2_bound_or_null and d4_positive_reach:
                 message = (
-                    f"D2 and D4 do not share the same exact baseline {d2_field} for arm "
+                    f"D2 {d2_role} below-LOD/null reached_count cannot coexist with positive D4 partition_reached_count for arm "
                     f"{_compact_diagnostic_token(key[0])} unit {_compact_diagnostic_token(key[2])} "
-                    f"at time {_compact_diagnostic_decimal(key[3])}."
+                    f"at time {_compact_diagnostic_decimal(key[3])}; exact same binding is contradicted."
                 )
-                result[D2].append((code, message))
-                result[D4].append((code, message))
-        d2_bound_or_null = (
-            d2_obs["detection_status"] in {"below_lod", "below_loq"}
-            or d2_obs["reached_count"] is None
-        )
-        d4_positive_reach = (
-            d4_obs["partition_reached_count"] is not None
-            and d4_obs["partition_reached_count"] > 0
-        )
-        if d2_bound_or_null and d4_positive_reach:
-            message = (
-                f"D2 below-LOD/null reached_count cannot coexist with positive D4 partition_reached_count for arm "
-                f"{_compact_diagnostic_token(key[0])} unit {_compact_diagnostic_token(key[2])} "
-                f"at time {_compact_diagnostic_decimal(key[3])}; exact same binding is contradicted."
-            )
-            add_shared_issue(
-                (D2, D4), "d2_d4_bound_null_vs_positive_reach", message, (d2_obs, d4_obs),
-            )
+                add_shared_issue(
+                    (D2, D4), "d2_d4_bound_null_vs_positive_reach", message, (d2_obs, d4_obs),
+                )
     for key in sorted(d3_primary.keys() & d4_primary.keys()):
         d3_obs = d3_primary[key][0]
         d4_obs = d4_primary[key][0]
@@ -5771,16 +5804,29 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
             "blocking_reasons": reasons,
         })
     qc_assessments = _qc_assessment_rows(registries, indexes)
-    treated_scope_measured = any(
+    treated_primary_reach_measured = any(
         arm["exposure_group"] == "treated"
         and observation["domain"] == D2
-        and observation["role"] == "target_cell_reach_primary_time"
+        and observation["role"] == D2_REACH_ROLES[0]
         and observation["status"] == "measured"
         and not observation_issue_map.get(observation["observation_id"])
         and not req_base_issues.get(observation["requirement_id"])
         for observation in registries["observations"]
         for arm in (indexes["arms"][observation["arm_id"]],)
     )
+    treated_reach_scope_clean = not any(
+        arm["exposure_group"] == "treated"
+        and observation["domain"] == D2
+        and observation["role"] in D2_REACH_ROLES
+        and (
+            observation["status"] != "measured"
+            or observation_issue_map.get(observation["observation_id"])
+            or req_base_issues.get(observation["requirement_id"])
+        )
+        for observation in registries["observations"]
+        for arm in (indexes["arms"][observation["arm_id"]],)
+    )
+    treated_scope_measured = treated_primary_reach_measured and treated_reach_scope_clean
     native_eligible_design = (
         scoped["model_class"] in NATIVE_MODEL_CLASSES and scoped["design_class"] in NATIVE_DESIGN_CLASSES
     )

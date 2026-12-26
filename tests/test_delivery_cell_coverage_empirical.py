@@ -2644,6 +2644,75 @@ class DeliveryCoverageWave29RemediationTests(unittest.TestCase):
             self.assertIn("d2_d3_bound_null_vs_positive_reach", assessment["blocking_codes"])
             self.assertIn("d2_d4_bound_null_vs_positive_reach", assessment["blocking_codes"])
 
+    def test_wave29_remediation_d2_comparator_only_bound_null_all_single_units_and_control(self):
+        control = self.assert_eligible(self.animal)
+        self.assertTrue(control["research_completeness"]["treated_scope_measured"])
+        for mode in ("all_units", "single_unit"):
+            with self.subTest(mode=mode):
+                document = copy.deepcopy(self.animal)
+                comparators = [
+                    observation for observation in document["observations"]
+                    if observation["domain"] == D2
+                    and observation["role"] == "treated_comparator_reach_denominator"
+                ]
+                self.assertTrue(comparators)
+                targets = comparators if mode == "all_units" else comparators[:1]
+                target_keys = {
+                    (
+                        observation["arm_id"], observation["stratum_id"],
+                        observation["unit_id"], observation["scheduled_time"],
+                    )
+                    for observation in targets
+                }
+                for observation in targets:
+                    observation.update({
+                        "detection_status": "below_lod",
+                        "native_value": None,
+                        "reached_count": None,
+                    })
+                report = self.assert_domain_blocked(
+                    document, D2, "d2_role_denominator_mismatch"
+                )
+                for domain in (D2, D3, D4):
+                    codes = report["evidence_gates"][domain]["blocking_codes"]
+                    if domain == D2:
+                        self.assertIn("d2_d3_bound_null_vs_positive_reach", codes)
+                        self.assertIn("d2_d4_bound_null_vs_positive_reach", codes)
+                    elif domain == D3:
+                        self.assertIn("d2_d3_bound_null_vs_positive_reach", codes)
+                    else:
+                        self.assertIn("d2_d4_bound_null_vs_positive_reach", codes)
+                self.assertFalse(report["research_completeness"]["treated_scope_measured"])
+                assessments = {
+                    item["observation_id"]: item for item in report["observation_assessments"]
+                }
+                targets_by_id = {observation["observation_id"]: observation for observation in targets}
+                for observation in document["observations"]:
+                    key = (
+                        observation["arm_id"], observation["stratum_id"],
+                        observation["unit_id"], observation["scheduled_time"],
+                    )
+                    if key not in target_keys:
+                        continue
+                    if observation["domain"] == D2 and observation["role"] == "target_cell_reach_primary_time":
+                        assessment = assessments[observation["observation_id"]]
+                        self.assertEqual("not_measured_or_ineligible", assessment["empirical_status"])
+                        self.assertIn("d2_role_denominator_mismatch", assessment["blocking_codes"])
+                    if observation["observation_id"] in targets_by_id:
+                        assessment = assessments[observation["observation_id"]]
+                        self.assertEqual("not_measured_or_ineligible", assessment["empirical_status"])
+                        self.assertIn("d2_role_denominator_mismatch", assessment["blocking_codes"])
+                        self.assertIn("d2_d3_bound_null_vs_positive_reach", assessment["blocking_codes"])
+                        self.assertIn("d2_d4_bound_null_vs_positive_reach", assessment["blocking_codes"])
+                    if observation["domain"] == D3 and observation["role"] == "cell_resolved_intended_edit":
+                        assessment = assessments[observation["observation_id"]]
+                        self.assertEqual("not_measured_or_ineligible", assessment["empirical_status"])
+                        self.assertIn("d2_d3_bound_null_vs_positive_reach", assessment["blocking_codes"])
+                    if observation["domain"] == D4 and observation["role"] == "mutually_exclusive_target_partition":
+                        assessment = assessments[observation["observation_id"]]
+                        self.assertEqual("not_measured_or_ineligible", assessment["empirical_status"])
+                        self.assertIn("d2_d4_bound_null_vs_positive_reach", assessment["blocking_codes"])
+
     def test_wave29_remediation_genotype_method_resolution_basis_swaps_and_controls(self):
         def configure(document, method, resolution, basis):
             for requirement in document["requirements"]:

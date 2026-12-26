@@ -11360,12 +11360,50 @@ def _delivery_plan_snapshot(
     }
 
 
+def _delivery_current_document_digests(
+    document: Mapping[str, Any], source_id: str,
+) -> tuple[tuple[int, str], ...]:
+    try:
+        encoded = _canonical_delivery_json(document)
+    except (
+        TypeError, ValueError, KeyError, IndexError,
+        OverflowError, RecursionError, ArithmeticError, UnicodeError,
+    ) as error:
+        raise ValueError(
+            f"source {source_id} delivery-coverage current document cannot be canonicalized: {error}"
+        ) from error
+    return (
+        (len(encoded), hashlib.sha256(encoded).hexdigest()),
+        (len(encoded) + 1, hashlib.sha256(encoded + b"\n").hexdigest()),
+    )
+
+
+def _delivery_validate_canonical_pin(
+    document: Mapping[str, Any], pin: Mapping[str, Any], source_id: str,
+) -> None:
+    candidates = _delivery_current_document_digests(document, source_id)
+    if any(pin["bytes"] == size and pin["sha256"] == digest for size, digest in candidates):
+        return
+    canonical_lengths = sorted({size for size, _digest in candidates})
+    if pin["bytes"] not in canonical_lengths:
+        raise ValueError(
+            f"source {source_id} delivery-coverage current pin bytes {pin['bytes']} "
+            f"do not match canonical current document bytes {canonical_lengths}"
+        )
+    raise ValueError(
+        f"source {source_id} delivery-coverage current pin sha256 does not match "
+        f"canonical current document sha256"
+    )
+
+
 def _delivery_cached_plan_state(
     document: Any,
     cached_plan: Mapping[str, Any],
     source_id: str,
     scope_id: str,
     pin: Any,
+    *,
+    _internal_validated: bool = False,
 ) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
     if not isinstance(document, Mapping):
         raise ValueError(f"source {source_id} report must be a JSON object")
@@ -11459,16 +11497,7 @@ def _delivery_cached_plan_state(
                 f"source {source_id} delivery-coverage cached plan native_report does not match "
                 f"current document{native_detail}"
             )
-        resolved_report = copy.deepcopy(binding_report)
-        resolved_pin = copy.deepcopy(binding_pin)
-        resolved_binding = {
-            "source_id": source_id,
-            "scope_id": scope_id,
-            "native_report": copy.deepcopy(binding_report),
-            "pin": copy.deepcopy(binding_pin),
-        }
-        return resolved_report, resolved_pin, resolved_binding
-    if not report_matches_document:
+    elif not report_matches_document:
         native_detail = ""
         try:
             _delivery_validate_native_report(cached_report, source_id)
@@ -11478,7 +11507,12 @@ def _delivery_cached_plan_state(
             f"source {source_id} delivery-coverage cached plan native_report does not match "
             f"current document{native_detail}"
         )
-    validated_report = _delivery_validate_native_report(cached_report, source_id)
+    if _internal_validated:
+        validated_report = document
+    else:
+        _delivery_validate_report_header(document, source_id, scope_id)
+        validated_report = _delivery_validate_native_report(document, source_id)
+        _delivery_validate_canonical_pin(document, current_pin, source_id)
     resolved_report = copy.deepcopy(validated_report)
     resolved_pin = copy.deepcopy(current_pin)
     resolved_binding = _delivery_plan_snapshot(source_id, scope_id, resolved_report, resolved_pin)
@@ -11664,6 +11698,7 @@ def _adapt_delivery_cell_coverage_empirical(
     _preflight_only: bool = False,
     _cached_plan: Mapping[str, Any] | None = None,
     _accounting_only: bool = False,
+    _internal_validated_plan: bool = False,
 ) -> dict[str, Any]:
     """Account raw bytes first, exact-plan, then materialize after aggregate acceptance."""
     if not _preflight_only and _cached_plan is None:
@@ -11672,6 +11707,7 @@ def _adapt_delivery_cell_coverage_empirical(
         )
         return _adapt_delivery_cell_coverage_empirical(
             source_id, document, pin, scope_id, _cached_plan=plan,
+            _internal_validated_plan=True,
         )
     clone = (lambda value: value) if _preflight_only else copy.deepcopy
     raw_accounting: dict[str, int] | None = None
@@ -11679,6 +11715,7 @@ def _adapt_delivery_cell_coverage_empirical(
     if _cached_plan is not None:
         report, verified_pin, plan_binding = _delivery_cached_plan_state(
             document, _cached_plan, source_id, scope_id, pin,
+            _internal_validated=_internal_validated_plan,
         )
         pin = verified_pin
         raw_accounting = _delivery_raw_accounting(report, source_id)
@@ -11695,6 +11732,7 @@ def _adapt_delivery_cell_coverage_empirical(
         _delivery_validate_report_header(document, source_id, scope_id)
         report = _delivery_validate_native_report(document, source_id)
         verified_pin = _delivery_pin_copy(pin, source_id, "current")
+        _delivery_validate_canonical_pin(document, verified_pin, source_id)
         plan_binding = _delivery_plan_snapshot(source_id, scope_id, report, verified_pin)
 
     def indexes(registry: str, id_field: str) -> dict[str, int]:
