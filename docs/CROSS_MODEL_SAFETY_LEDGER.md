@@ -381,8 +381,20 @@ The accepted native domains are:
 - `combination_interaction_empirical.component_resolved_design_allocation_and_exposure_attribution`;
 - `combination_interaction_empirical.component_specific_pharmacology_and_overlap_exposure`;
 - `combination_interaction_empirical.genomic_instability_clonal_expansion_and_neoplasia`;
-- `combination_interaction_empirical.multi_system_adverse_outcomes_and_functional_harm`; and
-- `combination_interaction_empirical.post_cessation_resolution_rechallenge_and_late_onset_surveillance`.
+- `combination_interaction_empirical.multi_system_adverse_outcomes_and_functional_harm`;
+- `combination_interaction_empirical.post_cessation_resolution_rechallenge_and_late_onset_surveillance`;
+- `genomic_instability_oncogenic_empirical.exposure_persistence_baseline_and_independent_unit_denominator`;
+- `genomic_instability_oncogenic_empirical.chromosomal_structural_instability`;
+- `genomic_instability_oncogenic_empirical.somatic_sequence_mutation_and_off_target_editing`;
+- `genomic_instability_oncogenic_empirical.clonal_selection_and_expansion`;
+- `genomic_instability_oncogenic_empirical.pathology_confirmed_neoplasia_and_tissue_incidence`;
+- `genomic_instability_oncogenic_empirical.post_cessation_latency_and_late_surveillance_denominator`;
+- `delivery_cell_coverage_empirical.target_population_sampling_frame_and_scope_binding`;
+- `delivery_cell_coverage_empirical.direct_target_cell_reach_primary_time`;
+- `delivery_cell_coverage_empirical.cell_resolved_intended_edit`;
+- `delivery_cell_coverage_empirical.intended_only_target_partition`;
+- `delivery_cell_coverage_empirical.spatial_regional_uniformity_mosaicism`; and
+- `delivery_cell_coverage_empirical.longitudinal_coverage_redosing_durability`.
 
 ### Exact supported report versions
 
@@ -403,8 +415,10 @@ Only these source schemas are accepted, with a secondary exact
 - `baseevidence-reproductive-developmental-empirical/1`;
 - `baseevidence-plant-regeneration-generational-empirical/1`;
 - `baseevidence-longevity-aging-empirical/1`;
-- `baseevidence-regenerative-repair-empirical/1`; and
-- `baseevidence-combination-interaction-empirical/1`.
+- `baseevidence-regenerative-repair-empirical/1`;
+- `baseevidence-combination-interaction-empirical/1`;
+- `baseevidence-genomic-instability-oncogenic-empirical/1`; and
+- `baseevidence-delivery-coverage-empirical/1`.
 
 Unknown versions do not degrade into approximate adapters. Consumed native
 IDs, scope inventories, evidence statuses, provenance kinds, gate booleans,

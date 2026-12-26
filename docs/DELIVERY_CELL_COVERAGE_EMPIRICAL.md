@@ -106,15 +106,20 @@ Native branches are strictly separate:
   "animal_in_vivo"`.
 - Human scope requires `unit_kind: "participant"` with `design_class`
   `human_observational` or `human_interventional`. Human observational scope
-  requires an explicit `observational_design` with new-user/incident status,
-  aligned time zero/follow-up, confounding control, observed exposure,
+  requires an explicit `observational_design` whose `design_type` is one of
+  `incident_new_user_cohort`, `prevalent_user_cohort`,
+  `target_trial_emulation`, `nested_case_control`,
+  `self_controlled_case_series`, or `other_declared_native_observational`,
+  with aligned time zero/follow-up, confounding control, observed exposure,
   comparator/index/calendar-time definitions, and no invented randomization.
   Human interventional scope requires researcher-assigned arms and no
   observational design.
-- Ex-vivo modified-cell-product scope requires `unit_kind: "construct"`,
-  `design_class: "ex_vivo_modified_cell_product"`, and a declared `cell_product`
-  component. D1–D4 require `ex_vivo_product` assay context with cell-product
-  matrix and `post_administration_in_vivo: false`; D5–D6 require `in_vivo`
+- Ex-vivo modified-cell-product scope requires
+  `design_class: "ex_vivo_modified_cell_product"` and `unit_kind: "construct"`;
+  a declared `cell_product` component is required when `product_mode` is
+  `ex_vivo_modified_cell_recipient`. D1–D4 require `ex_vivo_product` assay
+  context with matrix `cell_product` or `other_ex_vivo` and
+  `post_administration_in_vivo: false`; D5–D6 require `in_vivo`
   post-administration recipient context with in-vivo matrix. Both product and
   recipient chains must contain eligible measured evidence, and neither chain
   substitutes for the other.
