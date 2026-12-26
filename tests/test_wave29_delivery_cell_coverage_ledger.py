@@ -1057,6 +1057,230 @@ class Wave29DeliveryCellCoverageLedgerTests(unittest.TestCase):
             self.assertTrue(all(value is False for value in materialized["native_claim_flags"].values()))
             self.assertTrue(all(item["evidence_status"] == "measured_complete_for_research_evidence" for item in materialized["native_domains"]))
 
+    def test_cached_delivery_plan_binding_report_pin_and_independent_forgery(self):
+        demo_raw = NEW_ARTIFACT.read_bytes()
+        demo_parsed = ledger_module._parse_report_json(demo_raw, "TEST-WAVE29-BIND-DEMO")
+        demo_pin = {
+            "path": "report.json", "bytes": len(demo_raw),
+            "sha256": hashlib.sha256(demo_raw).hexdigest(),
+        }
+        scope = demo_parsed["scope_id"]
+        accounting = ledger_module._adapt_delivery_cell_coverage_empirical(
+            "TEST-WAVE29-BIND", demo_parsed, demo_pin, scope,
+            _preflight_only=True, _accounting_only=True,
+        )
+        forged_report_plan = copy.deepcopy(accounting)
+        forged_report_plan["native_report"]["evidence_gates"][empirical.D1][
+            "gate_passed_for_research_evidence"
+        ] = True
+        forged_report_plan["native_report"]["research_completeness"][
+            "maximum_positive_claim"
+        ] = "clinical_ready"
+        with self.assertRaisesRegex(ValueError, "claim ceiling|native_report|inconsistent"):
+            ledger_module._adapt_delivery_cell_coverage_empirical(
+                "TEST-WAVE29-BIND", demo_parsed, demo_pin, scope,
+                _cached_plan=forged_report_plan,
+            )
+        forged_gate_plan = copy.deepcopy(accounting)
+        forged_gate_plan["native_report"]["evidence_gates"][empirical.D1][
+            "gate_passed_for_research_evidence"
+        ] = True
+        with self.assertRaisesRegex(ValueError, "native_report does not match"):
+            ledger_module._adapt_delivery_cell_coverage_empirical(
+                "TEST-WAVE29-BIND", demo_parsed, demo_pin, scope,
+                _cached_plan=forged_gate_plan,
+            )
+
+        alias_parsed = copy.deepcopy(demo_parsed)
+        alias_accounting = ledger_module._adapt_delivery_cell_coverage_empirical(
+            "TEST-WAVE29-ALIAS", alias_parsed, demo_pin, scope,
+            _preflight_only=True, _accounting_only=True,
+        )
+        alias_full = ledger_module._adapt_delivery_cell_coverage_empirical(
+            "TEST-WAVE29-ALIAS", alias_parsed, demo_pin, scope,
+            _preflight_only=True, _cached_plan=alias_accounting,
+        )
+        alias_parsed["evidence_gates"][empirical.D1]["gate_passed_for_research_evidence"] = True
+        alias_parsed["research_completeness"]["maximum_positive_claim"] = "clinical_ready"
+        with self.assertRaisesRegex(ValueError, "native_report does not match"):
+            ledger_module._adapt_delivery_cell_coverage_empirical(
+                "TEST-WAVE29-ALIAS", alias_parsed, demo_pin, scope,
+                _cached_plan=alias_full,
+            )
+
+        full = ledger_module._adapt_delivery_cell_coverage_empirical(
+            "TEST-WAVE29-BIND", demo_parsed, demo_pin, scope,
+            _preflight_only=True, _cached_plan=copy.deepcopy(accounting),
+        )
+        independent_forged = copy.deepcopy(demo_parsed)
+        independent_forged["independent_forged_field"] = {"forged": True}
+        independent_from_bound = copy.deepcopy(full)
+        independent_from_bound["native_report"] = copy.deepcopy(independent_forged)
+        with self.assertRaisesRegex(ValueError, "native_report|inconsistent"):
+            ledger_module._adapt_delivery_cell_coverage_empirical(
+                "TEST-WAVE29-BIND", independent_forged, demo_pin, scope,
+                _cached_plan=independent_from_bound,
+            )
+        independent_from_legacy = copy.deepcopy(full)
+        independent_from_legacy.pop(ledger_module.DELIVERY_PLAN_BINDING_FIELD)
+        independent_from_legacy["native_report"] = copy.deepcopy(independent_forged)
+        with self.assertRaisesRegex(ValueError, "delivery-coverage native identities.*inconsistent"):
+            ledger_module._adapt_delivery_cell_coverage_empirical(
+                "TEST-WAVE29-BIND", independent_forged, demo_pin, scope,
+                _cached_plan=independent_from_legacy,
+            )
+
+        animal_report, animal_raw, animal_composed, _document = self.complete["animal"]
+        animal_parsed = ledger_module._parse_report_json(animal_raw, "TEST-WAVE29-BIND-PIN")
+        animal_scope = animal_composed["sources"][0]["scope_id"]
+        shared_pin = {
+            "path": "animal.json", "bytes": len(animal_raw),
+            "sha256": hashlib.sha256(animal_raw).hexdigest(),
+        }
+        baseline = ledger_module._adapt_delivery_cell_coverage_empirical(
+            "TEST-WAVE29-BIND-PIN", animal_parsed, shared_pin, animal_scope,
+        )
+        shared_accounting = ledger_module._adapt_delivery_cell_coverage_empirical(
+            "TEST-WAVE29-BIND-PIN", animal_parsed, shared_pin, animal_scope,
+            _preflight_only=True, _accounting_only=True,
+        )
+        original_pin = copy.deepcopy(shared_pin)
+        shared_pin["bytes"] = 1
+        shared_pin["sha256"] = "f" * 64
+        with self.assertRaisesRegex(ValueError, "pin does not match"):
+            ledger_module._adapt_delivery_cell_coverage_empirical(
+                "TEST-WAVE29-BIND-PIN", animal_parsed, shared_pin, animal_scope,
+                _preflight_only=True, _cached_plan=shared_accounting,
+            )
+        via_snapshot_pin = ledger_module._adapt_delivery_cell_coverage_empirical(
+            "TEST-WAVE29-BIND-PIN", animal_parsed, shared_accounting["pin"], animal_scope,
+            _preflight_only=True, _cached_plan=shared_accounting,
+        )
+        self.assertEqual(via_snapshot_pin["pin"], original_pin)
+        materialized = ledger_module._adapt_delivery_cell_coverage_empirical(
+            "TEST-WAVE29-BIND-PIN", animal_parsed, shared_accounting["pin"], animal_scope,
+            _cached_plan=shared_accounting,
+        )
+        self.assertEqual(materialized["bytes"], original_pin["bytes"])
+        self.assertEqual(materialized["sha256"], original_pin["sha256"])
+        self.assertEqual(
+            ledger_module._canonical_delivery_json(materialized),
+            ledger_module._canonical_delivery_json(baseline),
+        )
+        for label, mutate in (
+            ("bytes", lambda pin: pin.__setitem__("bytes", 1)),
+            ("sha", lambda pin: pin.__setitem__("sha256", "f" * 64)),
+            ("path", lambda pin: pin.__setitem__("path", "other.json")),
+            ("extra", lambda pin: pin.__setitem__("forged_metadata", "x")),
+        ):
+            with self.subTest(pin_tamper=label):
+                tampered_plan = copy.deepcopy(shared_accounting)
+                mutate(tampered_plan["pin"])
+                with self.assertRaisesRegex(ValueError, "pin does not match"):
+                    ledger_module._adapt_delivery_cell_coverage_empirical(
+                        "TEST-WAVE29-BIND-PIN", animal_parsed, original_pin, animal_scope,
+                        _cached_plan=tampered_plan,
+                    )
+                with self.assertRaisesRegex(ValueError, "pin does not match"):
+                    ledger_module._adapt_delivery_cell_coverage_empirical(
+                        "TEST-WAVE29-BIND-PIN", animal_parsed, tampered_plan["pin"], animal_scope,
+                        _cached_plan=tampered_plan,
+                    )
+
+    def test_cached_delivery_plan_recomputes_resource_usage_and_raw_accounting(self):
+        animal_report, animal_raw, animal_composed, _document = self.complete["animal"]
+        parsed = ledger_module._parse_report_json(animal_raw, "TEST-WAVE29-RECOMPUTE")
+        pin = {
+            "path": "animal.json", "bytes": len(animal_raw),
+            "sha256": hashlib.sha256(animal_raw).hexdigest(),
+        }
+        scope = animal_composed["sources"][0]["scope_id"]
+        accounting = ledger_module._adapt_delivery_cell_coverage_empirical(
+            "TEST-WAVE29-RECOMPUTE", parsed, pin, scope,
+            _preflight_only=True, _accounting_only=True,
+        )
+        expected_raw = copy.deepcopy(accounting["raw_accounting"])
+        full = ledger_module._adapt_delivery_cell_coverage_empirical(
+            "TEST-WAVE29-RECOMPUTE", parsed, pin, scope,
+            _preflight_only=True, _cached_plan=copy.deepcopy(accounting),
+        )
+        expected_preflight_status = full["resource_usage"]["preflight_status_records"]["used"]
+        baseline = ledger_module._adapt_delivery_cell_coverage_empirical(
+            "TEST-WAVE29-RECOMPUTE", parsed, pin, scope,
+            _cached_plan=copy.deepcopy(full),
+        )
+        expected_adapter_usage = copy.deepcopy(baseline["delivery_adapter_resource_usage"])
+        self.assertEqual(expected_adapter_usage["json_nodes"]["used"], expected_raw["json_nodes"])
+        self.assertNotEqual(expected_adapter_usage["json_nodes"]["used"], 1)
+        self.assertEqual(expected_adapter_usage["source_bytes"]["used"], len(animal_raw))
+
+        for label, mutate in (
+            ("resource_usage", lambda plan: (
+                plan["resource_usage"]["json_nodes"].__setitem__("used", 1),
+                plan["resource_usage"]["source_bytes"].__setitem__("used", 1),
+            )),
+            ("raw_accounting", lambda plan: (
+                plan["raw_accounting"].__setitem__("json_nodes", 0),
+                plan["raw_accounting"].__setitem__("raw_registry_items", 5),
+            )),
+            ("both", lambda plan: (
+                plan["resource_usage"]["json_nodes"].__setitem__("used", 1),
+                plan["resource_usage"]["source_bytes"].__setitem__("used", 1),
+                plan["raw_accounting"].__setitem__("json_nodes", 0),
+                plan["raw_accounting"].__setitem__("raw_registry_items", 5),
+            )),
+        ):
+            with self.subTest(tamper=label):
+                tampered = copy.deepcopy(full)
+                mutate(tampered)
+                materialized = ledger_module._adapt_delivery_cell_coverage_empirical(
+                    "TEST-WAVE29-RECOMPUTE", parsed, pin, scope,
+                    _cached_plan=tampered,
+                )
+                self.assertEqual(
+                    materialized["delivery_adapter_resource_usage"],
+                    expected_adapter_usage,
+                )
+
+        tampered_accounting = copy.deepcopy(accounting)
+        tampered_accounting["resource_usage"]["json_nodes"]["used"] = 1
+        tampered_accounting["resource_usage"]["source_bytes"]["used"] = 1
+        tampered_accounting["resource_usage"]["preflight_status_records"]["used"] = 0
+        tampered_accounting["raw_accounting"]["json_nodes"] = 0
+        tampered_accounting["raw_accounting"]["raw_registry_items"] = 5
+        preflight = ledger_module._adapt_delivery_cell_coverage_empirical(
+            "TEST-WAVE29-RECOMPUTE", parsed, pin, scope,
+            _preflight_only=True, _cached_plan=tampered_accounting,
+        )
+        self.assertEqual(preflight["raw_accounting"], expected_raw)
+        self.assertEqual(preflight["resource_usage"]["json_nodes"]["used"], expected_raw["json_nodes"])
+        self.assertEqual(preflight["resource_usage"]["source_bytes"]["used"], len(animal_raw))
+        self.assertEqual(
+            preflight["resource_usage"]["preflight_status_records"]["used"],
+            expected_preflight_status,
+        )
+        self.assertEqual(
+            tampered_accounting["resource_usage"],
+            preflight["resource_usage"],
+        )
+        recomputed_status = preflight["resource_usage"]["preflight_status_records"]["used"]
+        ledger_module._enforce_delivery_aggregate_preflight([
+            preflight["resource_usage"], preflight["resource_usage"],
+        ])
+        with mock.patch.object(
+            ledger_module, "MAX_DELIVERY_ADAPTER_STATUS_RECORDS", 2 * recomputed_status,
+        ):
+            ledger_module._enforce_delivery_aggregate_preflight([
+                preflight["resource_usage"], preflight["resource_usage"],
+            ])
+        with mock.patch.object(
+            ledger_module, "MAX_DELIVERY_ADAPTER_STATUS_RECORDS", 2 * recomputed_status - 1,
+        ):
+            with self.assertRaisesRegex(ValueError, "aggregate delivery-coverage adapter status records exceed"):
+                ledger_module._enforce_delivery_aggregate_preflight([
+                    preflight["resource_usage"], preflight["resource_usage"],
+                ])
+
     def test_resource_preflight_caps_symbolic_sizing_and_output_projection(self):
         schema = ledger_module.DELIVERY_CELL_COVERAGE_EMPIRICAL_SCHEMA.encode("ascii")
         hostile = b'{"schema_id":"' + schema + b'","padding":[[],[],[]]}'

@@ -2954,6 +2954,26 @@ def _assay_issues(assay: Mapping[str, Any], document: Mapping[str, Any]) -> list
                     f"{label} validated-equivalent declaration belongs only to D3 intended-edit assays.",
                 )
             )
+    if kind in {
+        "cell_intended_edit", "allele_state", "proxy_exclusion",
+        "cell_partition", "allele_partition", "detection_visibility",
+    }:
+        method = assay["method_class"]
+        resolution = assay["cellular_resolution"]
+        compatible_resolutions = {
+            "single_nucleus_genotyping": frozenset({"single_nucleus"}),
+            "single_cell_genotyping": frozenset({"single_cell", "cell_resolved"}),
+            "cell_resolved_genotyping": frozenset({"single_cell", "cell_resolved"}),
+            "validated_equivalent_cell_assay": frozenset({"cell_resolved_validated_equivalent"}),
+        }.get(method)
+        if compatible_resolutions is not None and resolution not in compatible_resolutions:
+            issues.append(
+                (
+                    "assay_method_resolution_mismatch",
+                    f"{label} method_class {method} requires compatible cellular_resolution "
+                    f"{sorted(compatible_resolutions)}, not {resolution}.",
+                )
+            )
     return issues
 
 
@@ -3301,6 +3321,21 @@ def _intended_genotype_basis_issues(
                 "genotype_basis_resolution_mismatch",
                 f"{label} per-cell genotype basis conflicts with assay resolution {assay['cellular_resolution']}.",
             ))
+        method = assay["method_class"]
+        compatible_bases = {
+            "single_nucleus_genotyping": frozenset({"single_nucleus_genotype"}),
+            "single_cell_genotyping": frozenset({"direct_per_cell_genotype"}),
+            "cell_resolved_genotyping": frozenset({
+                "direct_per_cell_genotype", "cell_resolved_genotype",
+            }),
+            "validated_equivalent_cell_assay": frozenset({"cell_resolved_validated_equivalent"}),
+        }.get(method)
+        if compatible_bases is not None and basis not in compatible_bases:
+            issues.append((
+                "genotype_method_basis_mismatch",
+                f"{label} method_class {method} requires compatible intended_genotype_basis "
+                f"{sorted(compatible_bases)}, not {basis}.",
+            ))
     return issues
 
 
@@ -3637,16 +3672,29 @@ def _d5_observation_issues(
         observed_min = observation["observed_minimum_fraction"]
         quantiles = observation["quantile_values"]
         levels = scope["reported_quantile_levels"]
-        if observed_min is None:
+        detection = observation["detection_status"]
+        explicit_unresolved = (
+            detection in {"below_lod", "below_loq"}
+            and observed_min is None
+            and not quantiles
+        )
+        if observed_min is None and not explicit_unresolved:
             issues.append(("d5_observed_minimum_missing", f"{label} D5 requires visible observed_minimum_fraction."))
-        if len(quantiles) != len(levels):
-            issues.append(("d5_quantile_count_mismatch", f"{label} quantile_values must match the declared reported_quantile_levels."))
-        if any(later < earlier for earlier, later in zip(quantiles, quantiles[1:])):
-            issues.append(("d5_quantile_order_invalid", f"{label} quantile_values must be nondecreasing."))
-        if observed_min is not None and any(value < observed_min for value in quantiles):
-            issues.append(("d5_quantile_below_minimum", f"{label} no declared quantile can fall below observed_minimum_fraction."))
-        if observation["detection_status"] != "assessed":
-            issues.append(("d5_quantile_detection_invalid", f"{label} D5 declared minimum/quantiles record requires detection_status=assessed."))
+        if not explicit_unresolved:
+            if len(quantiles) != len(levels):
+                issues.append(("d5_quantile_count_mismatch", f"{label} quantile_values must match the declared reported_quantile_levels."))
+            if any(later < earlier for earlier, later in zip(quantiles, quantiles[1:])):
+                issues.append(("d5_quantile_order_invalid", f"{label} quantile_values must be nondecreasing."))
+            if observed_min is not None and any(value < observed_min for value in quantiles):
+                issues.append(("d5_quantile_below_minimum", f"{label} no declared quantile can fall below observed_minimum_fraction."))
+            if detection != "assessed":
+                issues.append(("d5_quantile_detection_invalid", f"{label} D5 declared minimum/quantiles record requires detection_status=assessed."))
+        if observed_min is not None and observed_min < scope["minimum_region_fraction"]:
+            issues.append((
+                "d5_declared_minimum_not_met",
+                f"{label} D5 observed_minimum_fraction is below the declared minimum_region_fraction "
+                f"{_compact_diagnostic_decimal(scope['minimum_region_fraction'])}.",
+            ))
     elif role == "sectoral_skip_heterogeneity_visibility":
         pattern = observation["regional_pattern"]
         affected = observation["affected_region_ids"]
@@ -4214,8 +4262,21 @@ def _observations_by_role_location(
 
 def _cross_d2_d3_d4_issues(
     document: Mapping[str, Any], registries: Mapping[str, Any],
+    observation_issue_map: dict[str, list[tuple[str, str]]] | None = None,
 ) -> dict[str, list[tuple[str, str]]]:
     result: dict[str, list[tuple[str, str]]] = {D2: [], D3: [], D4: []}
+
+    def add_shared_issue(
+        domains: tuple[str, ...], code: str, message: str,
+        observations: Sequence[Mapping[str, Any]],
+    ) -> None:
+        for domain in domains:
+            result[domain].append((code, message))
+        if observation_issue_map is not None:
+            for observation in observations:
+                observation_issue_map.setdefault(observation["observation_id"], []).append(
+                    (code, message)
+                )
     d2_reach = _observations_by_role_location(registries, D2, "target_cell_reach_primary_time")
     d2_denominator = _observations_by_role_location(registries, D2, "treated_comparator_reach_denominator")
     d3_roles = (
@@ -4302,6 +4363,22 @@ def _cross_d2_d3_d4_issues(
             )
             result[D2].append(("d3_intended_exceeds_d2_reach", message))
             result[D3].append(("d3_intended_exceeds_d2_reach", message))
+        d2_bound_or_null = (
+            d2_obs["detection_status"] in {"below_lod", "below_loq"}
+            or d2_obs["reached_count"] is None
+        )
+        d3_positive_reach = (
+            d3_obs["reached_count"] is not None and d3_obs["reached_count"] > 0
+        )
+        if d2_bound_or_null and d3_positive_reach:
+            message = (
+                f"D2 below-LOD/null reached_count cannot coexist with positive D3 reached_count for arm "
+                f"{_compact_diagnostic_token(key[0])} unit {_compact_diagnostic_token(key[2])} "
+                f"at time {_compact_diagnostic_decimal(key[3])}; exact same binding is contradicted."
+            )
+            add_shared_issue(
+                (D2, D3), "d2_d3_bound_null_vs_positive_reach", message, (d2_obs, d3_obs),
+            )
     for role in d4_count_roles[1:]:
         for key in sorted(d4_primary.keys() & d4_maps[role].keys()):
             primary = d4_primary[key][0]
@@ -4334,6 +4411,23 @@ def _cross_d2_d3_d4_issues(
                 )
                 result[D2].append((code, message))
                 result[D4].append((code, message))
+        d2_bound_or_null = (
+            d2_obs["detection_status"] in {"below_lod", "below_loq"}
+            or d2_obs["reached_count"] is None
+        )
+        d4_positive_reach = (
+            d4_obs["partition_reached_count"] is not None
+            and d4_obs["partition_reached_count"] > 0
+        )
+        if d2_bound_or_null and d4_positive_reach:
+            message = (
+                f"D2 below-LOD/null reached_count cannot coexist with positive D4 partition_reached_count for arm "
+                f"{_compact_diagnostic_token(key[0])} unit {_compact_diagnostic_token(key[2])} "
+                f"at time {_compact_diagnostic_decimal(key[3])}; exact same binding is contradicted."
+            )
+            add_shared_issue(
+                (D2, D4), "d2_d4_bound_null_vs_positive_reach", message, (d2_obs, d4_obs),
+            )
     for key in sorted(d3_primary.keys() & d4_primary.keys()):
         d3_obs = d3_primary[key][0]
         d4_obs = d4_primary[key][0]
@@ -4469,30 +4563,53 @@ def _add_d5_specific_issues(
             for region_id, observation in regions.items()
             if observation["region_coverage_fraction"] is not None
         }
-        if not regions:
-            continue
+        unresolved_regions = {
+            region_id for region_id in declared_regions
+            if (
+                region_id not in regions
+                or regions[region_id]["status"] != "measured"
+                or regions[region_id]["detection_status"] in {"below_lod", "below_loq"}
+                or regions[region_id]["region_coverage_fraction"] is None
+                or regions[region_id]["region_coverage_count"] is None
+            )
+        }
         for quantile_observation in quantiles_by_key.get(key, []):
             observed_min = quantile_observation["observed_minimum_fraction"]
+            quantile_values = quantile_observation["quantile_values"]
             if observed_min is None:
+                if unresolved_regions and quantile_values:
+                    issues.add(
+                        "d5_unresolved_region_exact_summary",
+                        f"D5 {key_label} has below-LOD/null or unresolved declared regions "
+                        f"{_compact_diagnostic_collection(unresolved_regions)} and cannot claim exact quantiles.",
+                    )
                 continue
+            if observed_min < minimum:
+                issues.add(
+                    "d5_declared_minimum_not_met",
+                    f"D5 {key_label} observed minimum {_compact_diagnostic_decimal(observed_min)} is below "
+                    f"the declared minimum_region_fraction {_compact_diagnostic_decimal(minimum)}.",
+                )
             if any(fraction < minimum for fraction in fractions.values()):
                 issues.add(
                     "d5_declared_minimum_not_met",
                     f"D5 {key_label} has at least one region below the declared minimum_region_fraction "
                     f"{_compact_diagnostic_decimal(minimum)}; no mean rescue is allowed.",
                 )
-            if len(fractions) == len(declared_regions):
+            if unresolved_regions:
+                issues.add(
+                    "d5_unresolved_region_exact_summary",
+                    f"D5 {key_label} has below-LOD/null or unresolved declared regions "
+                    f"{_compact_diagnostic_collection(unresolved_regions)} and cannot claim an exact resolved "
+                    "observed minimum/quantile summary.",
+                )
+            if len(fractions) == len(declared_regions) and not unresolved_regions:
                 exact_min = min(fractions.values())
                 exact_max = max(fractions.values())
                 if observed_min != exact_min:
                     issues.add(
                         "d5_observed_minimum_mismatch",
                         f"D5 {key_label} observed_minimum_fraction must exactly equal the minimum declared-region coverage fraction.",
-                    )
-                if observed_min < minimum:
-                    issues.add(
-                        "d5_declared_minimum_not_met",
-                        f"D5 {key_label} observed minimum is below the declared minimum_region_fraction.",
                     )
                 quantile_values = quantile_observation["quantile_values"]
                 levels = scope["reported_quantile_levels"]
@@ -4522,6 +4639,18 @@ def _add_d5_specific_issues(
         for heterogeneity in heterogeneity_by_key.get(key, []):
             pattern = heterogeneity["regional_pattern"]
             affected = set(heterogeneity["affected_region_ids"])
+            if unresolved_regions and pattern == "uniform":
+                issues.add(
+                    "d5_uniform_with_unresolved_region",
+                    f"D5 {key_label} declares a uniform pattern while below-LOD/null or unresolved regions "
+                    f"{_compact_diagnostic_collection(unresolved_regions)} cannot support exact uniformity.",
+                )
+            if unresolved_regions and pattern in {"sectoral_skip", "heterogeneous"} and not unresolved_regions.issubset(affected):
+                issues.add(
+                    "d5_unresolved_region_affected_missing",
+                    f"D5 {key_label} affected_region_ids do not expose below-LOD/null or unresolved regions "
+                    f"{_compact_diagnostic_collection(unresolved_regions - affected)}.",
+                )
             if low_regions and pattern == "uniform":
                 issues.add(
                     "d5_uniform_with_below_minimum_region",
@@ -4533,11 +4662,14 @@ def _add_d5_specific_issues(
                     f"D5 {key_label} affected_region_ids do not expose regions below the declared minimum "
                     f"{_compact_diagnostic_collection(low_regions - affected)}.",
                 )
-            if pattern == "sectoral_skip" and affected != low_regions:
-                issues.add(
-                    "d5_sectoral_skip_affected_mismatch",
-                    f"D5 {key_label} sectoral_skip affected_region_ids must exactly match regions below the declared minimum.",
-                )
+            if pattern == "sectoral_skip":
+                required_affected = low_regions | unresolved_regions
+                if affected != required_affected:
+                    issues.add(
+                        "d5_sectoral_skip_affected_mismatch",
+                        f"D5 {key_label} sectoral_skip affected_region_ids must exactly match regions below "
+                        "the declared minimum plus any below-LOD/null or unresolved regions.",
+                    )
 
 
 def _add_d6_specific_issues(
@@ -5588,7 +5720,6 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
         req_base_issues[requirement["requirement_id"]] = _requirement_base_issues(
             requirement, assay, normalized, qc_issue_map[requirement["requirement_id"]]
         )
-    cross_issues_by_domain = _cross_d2_d3_d4_issues(normalized, registries)
     d6_coverage_by_location: dict[
         tuple[str, str, str, Decimal], list[Mapping[str, Any]]
     ] = {}
@@ -5608,6 +5739,9 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
         observation_issue_map[observation["observation_id"]] = _observation_issues(
             observation, requirement, assay, arm, unit, normalized, d6_coverage_by_location
         )
+    cross_issues_by_domain = _cross_d2_d3_d4_issues(
+        normalized, registries, observation_issue_map,
+    )
     gates, summaries, domain_resources = {}, {}, {}
     for domain in EMPIRICAL_DOMAINS:
         gate, summary, resource = _domain_gate(

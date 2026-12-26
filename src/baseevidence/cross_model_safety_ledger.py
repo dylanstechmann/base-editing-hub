@@ -11255,6 +11255,272 @@ def _delivery_context_id(prefix: str, value: Any, source_sha256: str) -> str:
     return _schema_context_id(prefix, value, source_sha256, _canonical_delivery_json)
 
 
+DELIVERY_PLAN_BINDING_FIELD = "_delivery_plan_binding"
+
+
+def _delivery_raw_accounting(report: Mapping[str, Any], source_id: str) -> dict[str, int]:
+    try:
+        json_nodes, json_nesting, json_string_bytes = _delivery_json_stats(report)
+        raw_registry_items, raw_structure_work = _delivery_raw_structural_work(report)
+    except (TypeError, KeyError, AttributeError, IndexError, OverflowError, RecursionError) as error:
+        raise ValueError(
+            f"source {source_id} delivery-coverage raw accounting is malformed: {error}"
+        ) from error
+    return {
+        "json_nodes": json_nodes,
+        "json_nesting": json_nesting,
+        "json_string_bytes": json_string_bytes,
+        "raw_registry_items": raw_registry_items,
+        "raw_structure_work": raw_structure_work,
+    }
+
+
+def _delivery_pin_copy(pin: Any, source_id: str, label: str) -> dict[str, Any]:
+    if not isinstance(pin, Mapping):
+        raise ValueError(f"source {source_id} {label} pin must be an object")
+    try:
+        copied = copy.deepcopy(dict(pin))
+    except Exception as error:
+        raise ValueError(f"source {source_id} {label} pin cannot be copied: {error}") from error
+    bytes_value = copied.get("bytes")
+    sha_value = copied.get("sha256")
+    path_value = copied.get("path")
+    if type(bytes_value) is not int or bytes_value < 0:
+        raise ValueError(
+            f"source {source_id} {label} pin bytes must be a nonnegative integer"
+        )
+    if not isinstance(sha_value, str) or SHA256_RE.fullmatch(sha_value) is None:
+        raise ValueError(
+            f"source {source_id} {label} pin sha256 must be 64 lowercase hexadecimal characters"
+        )
+    if path_value is not None and not isinstance(path_value, str):
+        raise ValueError(f"source {source_id} {label} pin path must be a string")
+    return copied
+
+
+def _delivery_validate_report_header(
+    report: Any, source_id: str, scope_id: str,
+) -> None:
+    if not isinstance(report, Mapping):
+        raise ValueError(f"source {source_id} report must be a JSON object")
+    if report.get("schema_id") != DELIVERY_CELL_COVERAGE_EMPIRICAL_SCHEMA:
+        raise ValueError(f"source {source_id} has unsupported delivery-coverage empirical schema")
+    if report.get("scope_id") != scope_id:
+        raise ValueError(
+            f"source {source_id} scope_id does not match its declared request scope label"
+        )
+    if (
+        report.get("analysis_kind") != DELIVERY_CELL_COVERAGE_EMPIRICAL_ANALYSIS_KIND
+        or report.get("scope_key") != DELIVERY_CELL_COVERAGE_SCOPE_KEY
+        or report.get("research_only") is not True
+        or report.get("scope_provenance") != "declared_unverified"
+        or report.get("scope_authenticated") is not False
+        or report.get("nonclaims") != DELIVERY_CELL_COVERAGE_EMPIRICAL_NONCLAIMS
+    ):
+        raise ValueError(
+            f"source {source_id} has inconsistent delivery-coverage empirical identity/nonclaims"
+        )
+    completeness = report.get("research_completeness")
+    claim_flags = report.get("claim_flags")
+    if (
+        not isinstance(completeness, Mapping)
+        or completeness.get("maximum_positive_claim")
+        not in ("none", DELIVERY_CELL_COVERAGE_MAXIMUM_POSITIVE_CLAIM)
+        or not isinstance(claim_flags, Mapping)
+        or not claim_flags
+        or any(value is not False for value in claim_flags.values())
+    ):
+        raise ValueError(
+            f"source {source_id} has inconsistent delivery-coverage readiness or claim ceilings"
+        )
+
+
+def _delivery_validate_native_report(
+    report: Mapping[str, Any], source_id: str,
+) -> dict[str, Any]:
+    try:
+        return _validate_delivery_cell_coverage_empirical_report(report, source_id=source_id)
+    except (
+        TypeError, AttributeError, KeyError, IndexError,
+        OverflowError, RecursionError, ArithmeticError,
+    ) as error:
+        raise ValueError(
+            f"source {source_id} delivery-coverage report is malformed: {error}"
+        ) from error
+
+
+def _delivery_plan_snapshot(
+    source_id: str, scope_id: str, report: Mapping[str, Any], pin: Mapping[str, Any],
+) -> dict[str, Any]:
+    return {
+        "source_id": source_id,
+        "scope_id": scope_id,
+        "native_report": copy.deepcopy(report),
+        "pin": copy.deepcopy(dict(pin)),
+    }
+
+
+def _delivery_cached_plan_state(
+    document: Any,
+    cached_plan: Mapping[str, Any],
+    source_id: str,
+    scope_id: str,
+    pin: Any,
+) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+    if not isinstance(document, Mapping):
+        raise ValueError(f"source {source_id} report must be a JSON object")
+    if not isinstance(cached_plan, Mapping):
+        raise ValueError(f"source {source_id} delivery-coverage cached plan must be an object")
+    if not isinstance(source_id, str):
+        raise ValueError(f"source {source_id} delivery-coverage source_id must be a string")
+    if not isinstance(scope_id, str):
+        raise ValueError(f"source {source_id} delivery-coverage scope_id must be a string")
+    if cached_plan.get("source_id") != source_id or not isinstance(cached_plan.get("source_id"), str):
+        raise ValueError(
+            f"source {source_id} delivery-coverage cached plan source_id does not match current source"
+        )
+    if cached_plan.get("scope_id") != scope_id or not isinstance(cached_plan.get("scope_id"), str):
+        raise ValueError(
+            f"source {source_id} delivery-coverage cached plan scope_id does not match current scope"
+        )
+    if document.get("scope_id") != scope_id:
+        raise ValueError(
+            f"source {source_id} delivery-coverage document scope_id does not match current scope"
+        )
+    current_pin = _delivery_pin_copy(pin, source_id, "current")
+    if "pin" not in cached_plan:
+        raise ValueError(f"source {source_id} delivery-coverage cached plan pin must be an object")
+    cached_pin = _delivery_pin_copy(cached_plan.get("pin"), source_id, "cached plan")
+    if not _json_exact_equal(current_pin, cached_pin):
+        raise ValueError(
+            f"source {source_id} delivery-coverage cached plan pin does not match current pin"
+        )
+    binding = cached_plan.get(DELIVERY_PLAN_BINDING_FIELD)
+    binding_report: Mapping[str, Any] | None = None
+    binding_pin: dict[str, Any] | None = None
+    if binding is not None:
+        if not isinstance(binding, Mapping):
+            raise ValueError(
+                f"source {source_id} delivery-coverage cached plan immutable binding must be an object"
+            )
+        if (
+            not isinstance(binding.get("source_id"), str)
+            or binding.get("scope_id") != scope_id
+            or not isinstance(binding.get("scope_id"), str)
+        ):
+            raise ValueError(
+                f"source {source_id} delivery-coverage cached plan immutable binding metadata mismatch"
+            )
+        if binding.get("source_id") != source_id and not (
+            cached_plan.get("accounting_only") is True
+            and cached_plan.get("source_id") == source_id
+        ):
+            raise ValueError(
+                f"source {source_id} delivery-coverage cached plan immutable binding metadata mismatch"
+            )
+        if "native_report" not in binding or not isinstance(binding.get("native_report"), Mapping):
+            raise ValueError(
+                f"source {source_id} delivery-coverage cached plan immutable native_report must be an object"
+            )
+        binding_report = binding["native_report"]
+        binding_pin = _delivery_pin_copy(binding.get("pin"), source_id, "immutable snapshot")
+        if not _json_exact_equal(current_pin, binding_pin):
+            raise ValueError(
+                f"source {source_id} delivery-coverage cached plan pin does not match immutable snapshot"
+            )
+        if not _json_exact_equal(cached_pin, binding_pin):
+            raise ValueError(
+                f"source {source_id} delivery-coverage cached plan pin does not match immutable snapshot"
+            )
+    if "native_report" not in cached_plan:
+        raise ValueError(f"source {source_id} delivery-coverage cached plan is missing native_report")
+    cached_report = cached_plan["native_report"]
+    if not isinstance(cached_report, Mapping):
+        raise ValueError(
+            f"source {source_id} delivery-coverage cached plan native_report must be an object"
+        )
+    _delivery_validate_report_header(cached_report, source_id, scope_id)
+    report_matches_document = _json_exact_equal(cached_report, document)
+    if binding_report is not None:
+        report_matches_binding = _json_exact_equal(cached_report, binding_report)
+        document_matches_binding = _json_exact_equal(document, binding_report)
+        if not (report_matches_document and report_matches_binding and document_matches_binding):
+            native_detail = ""
+            try:
+                _delivery_validate_native_report(cached_report, source_id)
+            except ValueError as error:
+                native_detail = f" ({error})"
+            if not report_matches_binding:
+                raise ValueError(
+                    f"source {source_id} delivery-coverage cached plan native_report does not match "
+                    f"immutable snapshot; inconsistent or forged native report{native_detail}"
+                )
+            raise ValueError(
+                f"source {source_id} delivery-coverage cached plan native_report does not match "
+                f"current document{native_detail}"
+            )
+        resolved_report = copy.deepcopy(binding_report)
+        resolved_pin = copy.deepcopy(binding_pin)
+        resolved_binding = {
+            "source_id": source_id,
+            "scope_id": scope_id,
+            "native_report": copy.deepcopy(binding_report),
+            "pin": copy.deepcopy(binding_pin),
+        }
+        return resolved_report, resolved_pin, resolved_binding
+    if not report_matches_document:
+        native_detail = ""
+        try:
+            _delivery_validate_native_report(cached_report, source_id)
+        except ValueError as error:
+            native_detail = f" ({error})"
+        raise ValueError(
+            f"source {source_id} delivery-coverage cached plan native_report does not match "
+            f"current document{native_detail}"
+        )
+    validated_report = _delivery_validate_native_report(cached_report, source_id)
+    resolved_report = copy.deepcopy(validated_report)
+    resolved_pin = copy.deepcopy(current_pin)
+    resolved_binding = _delivery_plan_snapshot(source_id, scope_id, resolved_report, resolved_pin)
+    return resolved_report, resolved_pin, resolved_binding
+
+
+def _delivery_usage_record(
+    pin: Mapping[str, Any],
+    raw_accounting: Mapping[str, int],
+    report: Mapping[str, Any],
+    planned_status_records: int,
+    planned_occurrence_total: int,
+) -> dict[str, Any]:
+    preflight_status_work = planned_status_records + planned_occurrence_total
+    usage = {
+        "source_bytes": {"used": int(pin["bytes"]), "charged_before_occurrence_materialization": True},
+        "json_nodes": {"used": raw_accounting["json_nodes"], "charged_before_occurrence_materialization": True},
+        "json_nesting": {"used": raw_accounting["json_nesting"], "charged_before_occurrence_materialization": True},
+        "json_string_bytes": {"used": raw_accounting["json_string_bytes"], "charged_before_occurrence_materialization": True},
+        "raw_registry_items": {"used": raw_accounting["raw_registry_items"], "charged_before_occurrence_materialization": True},
+        "raw_structure_work": {"used": raw_accounting["raw_structure_work"], "charged_before_occurrence_materialization": True},
+        "candidate_scopes": {"used": report["resource_usage"]["budget"]["candidate_scopes"], "charged_before_occurrence_materialization": True},
+        "occurrences": {"used": planned_occurrence_total + len(report["inventory_records"]), "charged_before_occurrence_materialization": True},
+        "comparisons": {"used": report["resource_usage"]["budget"]["required_combinations"], "charged_before_occurrence_materialization": True},
+        "units_assignments": {"used": len(report["units"]) + len(report["assignment_components"]), "charged_before_occurrence_materialization": True},
+        "arms_strata": {"used": len(report["arms"]) + len(report["strata"]), "charged_before_occurrence_materialization": True},
+        "requirements_schedules": {"used": len(report["requirements"]) + sum(len(item["schedule"]) for item in report["requirements"]), "charged_before_occurrence_materialization": True},
+        "assay_qc": {"used": len(report["assays"]) + len(report["qc_records"]), "charged_before_occurrence_materialization": True},
+        "observations": {"used": len(report["observations"]), "charged_before_occurrence_materialization": True},
+        "preflight_status_records": {"used": planned_status_records, "charged_before_status_materialization": True},
+        "preflight_status_work": {"used": preflight_status_work, "charged_before_occurrence_materialization": True},
+        "serialized_lower_bound_bytes": {"used": 0, "charged_before_occurrence_materialization": True, "conservative_lower_bound": True, "strict_non_underestimating": True},
+    }
+    for usage_key, limit_name in _DELIVERY_SCHEMA_CONFIG["adapter_limits"]:
+        usage[usage_key]["limit"] = _limit_value(limit_name)
+        if usage_key != "serialized_lower_bound_bytes" and usage[usage_key]["used"] > usage[usage_key]["limit"]:
+            raise ValueError(
+                f"delivery-coverage adapter {usage_key} exceeds {usage[usage_key]['limit']} before occurrence/status materialization"
+            )
+    return usage
+
+
 def _delivery_source_fields(
     source_id: str,
     report: Mapping[str, Any],
@@ -11409,11 +11675,13 @@ def _adapt_delivery_cell_coverage_empirical(
         )
     clone = (lambda value: value) if _preflight_only else copy.deepcopy
     raw_accounting: dict[str, int] | None = None
+    plan_binding: dict[str, Any] | None = None
     if _cached_plan is not None:
-        report = _cached_plan_current_report(
-            document, _cached_plan, source_id, scope_id, pin, "delivery-coverage",
+        report, verified_pin, plan_binding = _delivery_cached_plan_state(
+            document, _cached_plan, source_id, scope_id, pin,
         )
-        raw_accounting = _cached_plan.get("raw_accounting")
+        pin = verified_pin
+        raw_accounting = _delivery_raw_accounting(report, source_id)
     else:
         if not isinstance(document, Mapping):
             raise ValueError(f"source {source_id} report must be a JSON object")
@@ -11421,54 +11689,13 @@ def _adapt_delivery_cell_coverage_empirical(
             raise ValueError(
                 f"delivery-coverage adapter source_bytes exceeds {_schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'source_bytes')} before native validation"
             )
-        try:
-            json_nodes, json_nesting, json_string_bytes = _delivery_json_stats(document)
-            raw_registry_items, raw_structure_work = _delivery_raw_structural_work(document)
-        except (TypeError, KeyError, AttributeError, IndexError, OverflowError, RecursionError) as error:
-            raise ValueError(
-                f"source {source_id} delivery-coverage raw accounting is malformed: {error}"
-            ) from error
-        raw_accounting = {
-            "json_nodes": json_nodes,
-            "json_nesting": json_nesting,
-            "json_string_bytes": json_string_bytes,
-            "raw_registry_items": raw_registry_items,
-            "raw_structure_work": raw_structure_work,
-        }
+        raw_accounting = _delivery_raw_accounting(document, source_id)
         if document.get("schema_id") != DELIVERY_CELL_COVERAGE_EMPIRICAL_SCHEMA:
             raise ValueError(f"source {source_id} has unsupported delivery-coverage empirical schema")
-        if document.get("scope_id") != scope_id:
-            raise ValueError(f"source {source_id} scope_id does not match its declared request scope label")
-        if (
-            document.get("analysis_kind") != DELIVERY_CELL_COVERAGE_EMPIRICAL_ANALYSIS_KIND
-            or document.get("scope_key") != DELIVERY_CELL_COVERAGE_SCOPE_KEY
-            or document.get("research_only") is not True
-            or document.get("scope_provenance") != "declared_unverified"
-            or document.get("scope_authenticated") is not False
-            or document.get("nonclaims") != DELIVERY_CELL_COVERAGE_EMPIRICAL_NONCLAIMS
-        ):
-            raise ValueError(
-                f"source {source_id} has inconsistent delivery-coverage empirical identity/nonclaims"
-            )
-        completeness = document.get("research_completeness")
-        claim_flags = document.get("claim_flags")
-        if (
-            not isinstance(completeness, Mapping)
-            or completeness.get("maximum_positive_claim")
-            not in ("none", DELIVERY_CELL_COVERAGE_MAXIMUM_POSITIVE_CLAIM)
-            or not isinstance(claim_flags, Mapping)
-            or not claim_flags
-            or any(value is not False for value in claim_flags.values())
-        ):
-            raise ValueError(
-                f"source {source_id} has inconsistent delivery-coverage readiness or claim ceilings"
-            )
-        try:
-            report = _validate_delivery_cell_coverage_empirical_report(document, source_id=source_id)
-        except (TypeError, AttributeError, KeyError, IndexError, OverflowError, RecursionError, ArithmeticError) as error:
-            raise ValueError(
-                f"source {source_id} delivery-coverage report is malformed: {error}"
-            ) from error
+        _delivery_validate_report_header(document, source_id, scope_id)
+        report = _delivery_validate_native_report(document, source_id)
+        verified_pin = _delivery_pin_copy(pin, source_id, "current")
+        plan_binding = _delivery_plan_snapshot(source_id, scope_id, report, verified_pin)
 
     def indexes(registry: str, id_field: str) -> dict[str, int]:
         return {item[id_field]: index for index, item in enumerate(report[registry])}
@@ -12180,13 +12407,11 @@ def _adapt_delivery_cell_coverage_empirical(
         return _coverage_eligibility_fields(native_status, eligible, codes, coverage_status)
 
     early_status_records = 0
+    early_status_work = 0
     early_occurrence_total = 0
     native_serialized_floor = 0
     early_native_usage: dict[str, tuple[int, int]] = {}
-    if _cached_plan is not None and not _cached_plan.get("accounting_only"):
-        early_status_records = _cached_plan["resource_usage"]["preflight_status_records"]["used"]
-        early_occurrence_total = len(report["observations"])
-    if _cached_plan is None or _cached_plan.get("accounting_only"):
+    if _cached_plan is None or _cached_plan.get("accounting_only") or _preflight_only:
         native_serialized_floor = _strict_json_serialized_size(
             report, 1, _canonical_delivery_number,
         ) + MAX_DELIVERY_SERIALIZED_MARGIN_BYTES
@@ -12217,47 +12442,43 @@ def _adapt_delivery_cell_coverage_empirical(
                 raise ValueError(
                     f"delivery-coverage adapter {usage_key} exceeds {limit} before occurrence/status materialization"
                 )
-        if _cached_plan is None:
-            for domain in DELIVERY_CELL_COVERAGE_EMPIRICAL_DOMAINS.values():
-                all_identifiers = {kind: set() for kind in DELIVERY_SELECTOR_KINDS}
-                covered_identifiers = {kind: set() for kind in DELIVERY_SELECTOR_KINDS}
+        for domain in DELIVERY_CELL_COVERAGE_EMPIRICAL_DOMAINS.values():
+            all_identifiers = {kind: set() for kind in DELIVERY_SELECTOR_KINDS}
+            covered_identifiers = {kind: set() for kind in DELIVERY_SELECTOR_KINDS}
 
-                def inventory_early(kind: str, identifier: Any, pointer: str | None) -> None:
-                    if identifier is not None and pointer is not None:
-                        all_identifiers[kind].add(identifier)
+            def inventory_early(kind: str, identifier: Any, pointer: str | None) -> None:
+                if identifier is not None and pointer is not None:
+                    all_identifiers[kind].add(identifier)
 
-                def account_early(values: Sequence[tuple[str, Any, str | None]]) -> int:
-                    unique = {
-                        (kind, identifier, pointer)
-                        for kind, identifier, pointer in values
-                        if identifier is not None and pointer is not None
-                    }
-                    for kind, identifier, _pointer in unique:
-                        all_identifiers[kind].add(identifier)
-                        covered_identifiers[kind].add(identifier)
-                    return len(unique)
+            def account_early(values: Sequence[tuple[str, Any, str | None]]) -> int:
+                unique = {
+                    (kind, identifier, pointer)
+                    for kind, identifier, pointer in values
+                    if identifier is not None and pointer is not None
+                }
+                for kind, identifier, _pointer in unique:
+                    all_identifiers[kind].add(identifier)
+                    covered_identifiers[kind].add(identifier)
+                return len(unique)
 
-                inventory_domain_identifiers(domain, inventory_early)
-                for record in report["observations"]:
-                    if record["domain"] == domain:
-                        early_status_records += account_early(observation_identifiers(record))
-                early_status_records += sum(
-                    len(all_identifiers[kind] - covered_identifiers[kind])
-                    for kind in DELIVERY_SELECTOR_KINDS
-                    if kind not in DELIVERY_SOURCE_LEVEL_SELECTOR_KINDS
-                )
-            early_status_work = early_status_records + len(report["observations"])
-            if early_status_records > _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'preflight_status_records'):
-                raise ValueError(
-                    f"delivery-coverage adapter preflight_status_records exceeds {_schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'preflight_status_records')} before occurrence/status materialization"
-                )
-            if early_status_work > _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'preflight_status_work'):
-                raise ValueError(
-                    f"delivery-coverage adapter preflight_status_work exceeds {_schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'preflight_status_work')} before occurrence/status materialization"
-                )
-        else:
-            early_status_records = _cached_plan["resource_usage"]["preflight_status_records"]["used"]
-            early_status_work = _cached_plan["resource_usage"]["preflight_status_work"]["used"]
+            inventory_domain_identifiers(domain, inventory_early)
+            for record in report["observations"]:
+                if record["domain"] == domain:
+                    early_status_records += account_early(observation_identifiers(record))
+            early_status_records += sum(
+                len(all_identifiers[kind] - covered_identifiers[kind])
+                for kind in DELIVERY_SELECTOR_KINDS
+                if kind not in DELIVERY_SOURCE_LEVEL_SELECTOR_KINDS
+            )
+        early_status_work = early_status_records + len(report["observations"])
+        if early_status_records > _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'preflight_status_records'):
+            raise ValueError(
+                f"delivery-coverage adapter preflight_status_records exceeds {_schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'preflight_status_records')} before occurrence/status materialization"
+            )
+        if early_status_work > _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'preflight_status_work'):
+            raise ValueError(
+                f"delivery-coverage adapter preflight_status_work exceeds {_schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'preflight_status_work')} before occurrence/status materialization"
+            )
         if _accounting_only:
             early_usage = {
                 "source_bytes": {"used": int(pin["bytes"]), "limit": _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'source_bytes'), "charged_before_occurrence_materialization": True},
@@ -12273,17 +12494,17 @@ def _adapt_delivery_cell_coverage_empirical(
                 "serialized_lower_bound_bytes": {"used": native_serialized_floor, "limit": _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'serialized_lower_bound_bytes'), "charged_before_occurrence_materialization": True, "conservative_lower_bound": True, "strict_non_underestimating": True},
             }
             return {
-                "_delivery_plan": True, "accounting_only": True, "native_report": report,
-                "source_id": source_id, "pin": pin, "scope_id": scope_id,
-                "resource_usage": early_usage, "raw_accounting": raw_accounting,
+                "_delivery_plan": True, "accounting_only": True,
+                "native_report": copy.deepcopy(report),
+                "source_id": source_id, "pin": copy.deepcopy(pin), "scope_id": scope_id,
+                "resource_usage": early_usage, "raw_accounting": copy.deepcopy(raw_accounting),
                 "identifier_cache": identifier_cache,
+                DELIVERY_PLAN_BINDING_FIELD: copy.deepcopy(plan_binding),
             }
     domain_preflight_plans: dict[str, Any] = (
         {} if _cached_plan is None or _cached_plan.get("accounting_only") else _cached_plan["domains"]
     )
-    adapter_resource_usage = (
-        None if _cached_plan is None or _cached_plan.get("accounting_only") else _cached_plan["resource_usage"]
-    )
+    adapter_resource_usage = None
     planned_status_records = 0
     planned_occurrence_total = 0
     inventory_by_domain: dict[str, dict[str, set[str]]] = {}
@@ -12707,53 +12928,29 @@ def _adapt_delivery_cell_coverage_empirical(
         domain_record["native_identifier_pointers"] = pointers_sorted
         domains.append(domain_record)
 
+    native_inventory = {
+        kind: sorted(set().union(*(values[kind] for values in inventory_by_domain.values())))
+        for kind in DELIVERY_SELECTOR_KINDS
+    }
+
+    def sizing_adapter_usage(usage: Mapping[str, Any]) -> dict[str, Any]:
+        result = {key: dict(value) for key, value in usage.items()}
+        for value in result.values():
+            if "limit" in value:
+                value["limit"] = 10 ** 18
+        return result
+
     if _preflight_only:
         if planned_status_records != early_status_records or planned_occurrence_total != early_occurrence_total:
             raise RuntimeError("delivery-coverage early status/work accounting drift")
-        preflight_status_work = planned_status_records + planned_occurrence_total
-        preflight_usage = {
-            "source_bytes": {"used": int(pin["bytes"]), "charged_before_occurrence_materialization": True},
-            "json_nodes": {"used": raw_accounting["json_nodes"], "charged_before_occurrence_materialization": True},
-            "json_nesting": {"used": raw_accounting["json_nesting"], "charged_before_occurrence_materialization": True},
-            "json_string_bytes": {"used": raw_accounting["json_string_bytes"], "charged_before_occurrence_materialization": True},
-            "raw_registry_items": {"used": raw_accounting["raw_registry_items"], "charged_before_occurrence_materialization": True},
-            "raw_structure_work": {"used": raw_accounting["raw_structure_work"], "charged_before_occurrence_materialization": True},
-            "candidate_scopes": {"used": report["resource_usage"]["budget"]["candidate_scopes"], "charged_before_occurrence_materialization": True},
-            "occurrences": {"used": planned_occurrence_total + len(report["inventory_records"]), "charged_before_occurrence_materialization": True},
-            "comparisons": {"used": report["resource_usage"]["budget"]["required_combinations"], "charged_before_occurrence_materialization": True},
-            "units_assignments": {"used": len(report["units"]) + len(report["assignment_components"]), "charged_before_occurrence_materialization": True},
-            "arms_strata": {"used": len(report["arms"]) + len(report["strata"]), "charged_before_occurrence_materialization": True},
-            "requirements_schedules": {"used": len(report["requirements"]) + sum(len(item["schedule"]) for item in report["requirements"]), "charged_before_occurrence_materialization": True},
-            "assay_qc": {"used": len(report["assays"]) + len(report["qc_records"]), "charged_before_occurrence_materialization": True},
-            "observations": {"used": len(report["observations"]), "charged_before_occurrence_materialization": True},
-            "preflight_status_records": {"used": planned_status_records, "charged_before_status_materialization": True},
-            "preflight_status_work": {"used": preflight_status_work, "charged_before_occurrence_materialization": True},
-            "serialized_lower_bound_bytes": {"used": 0, "charged_before_occurrence_materialization": True, "conservative_lower_bound": True, "strict_non_underestimating": True},
-        }
-        for usage_key, limit_name in _DELIVERY_SCHEMA_CONFIG["adapter_limits"]:
-            limit = _limit_value(limit_name)
-            preflight_usage[usage_key]["limit"] = limit
-            if usage_key != "serialized_lower_bound_bytes" and preflight_usage[usage_key]["used"] > limit:
-                raise ValueError(
-                    f"delivery-coverage adapter {usage_key} exceeds {limit} before occurrence/status materialization"
-                )
-        native_inventory_preview = {
-            kind: sorted(set().union(*(values[kind] for values in inventory_by_domain.values())))
-            for kind in DELIVERY_SELECTOR_KINDS
-        }
-
-        def sizing_adapter_usage(usage: Mapping[str, Any]) -> dict[str, Any]:
-            result = {key: dict(value) for key, value in usage.items()}
-            for value in result.values():
-                if "limit" in value:
-                    value["limit"] = 10 ** 18
-            return result
-
+        preflight_usage = _delivery_usage_record(
+            pin, raw_accounting, report, planned_status_records, planned_occurrence_total,
+        )
         strict_bound = 0
         for _iteration in range(8):
             candidate = _delivery_source_symbolic_size(
                 source_id, report, pin, scope_id, preview_domains,
-                sizing_adapter_usage(preflight_usage), native_inventory_preview, 2,
+                sizing_adapter_usage(preflight_usage), native_inventory, 2,
             ) + MAX_DELIVERY_SERIALIZED_MARGIN_BYTES
             preflight_usage["serialized_lower_bound_bytes"]["used"] = candidate
             if candidate == strict_bound:
@@ -12768,24 +12965,46 @@ def _adapt_delivery_cell_coverage_empirical(
         final_plan = {
             "_delivery_plan": True,
             "accounting_only": False,
-            "native_report": report,
+            "native_report": copy.deepcopy(report),
             "source_id": source_id,
-            "pin": pin,
+            "pin": copy.deepcopy(pin),
             "scope_id": scope_id,
             "domains": domain_preflight_plans,
             "resource_usage": preflight_usage,
-            "raw_accounting": raw_accounting,
+            "raw_accounting": copy.deepcopy(raw_accounting),
             "identifier_cache": identifier_cache,
+            DELIVERY_PLAN_BINDING_FIELD: copy.deepcopy(plan_binding),
         }
         if _cached_plan is not None and _cached_plan.get("accounting_only"):
             _cached_plan.clear()
             _cached_plan.update(final_plan)
             return _cached_plan
         return final_plan
-    native_inventory = {
-        kind: sorted(set().union(*(values[kind] for values in inventory_by_domain.values())))
-        for kind in DELIVERY_SELECTOR_KINDS
-    }
+    planned_status_records = sum(
+        domain["native_selector_status_count"] for domain in domains
+    )
+    planned_occurrence_total = sum(
+        domain["native_selector_occurrence_count"] for domain in domains
+    )
+    adapter_resource_usage = _delivery_usage_record(
+        pin, raw_accounting, report, planned_status_records, planned_occurrence_total,
+    )
+    strict_bound = 0
+    for _iteration in range(8):
+        candidate = _delivery_source_symbolic_size(
+            source_id, report, pin, scope_id, domains,
+            sizing_adapter_usage(adapter_resource_usage), native_inventory, 2,
+        ) + MAX_DELIVERY_SERIALIZED_MARGIN_BYTES
+        adapter_resource_usage["serialized_lower_bound_bytes"]["used"] = candidate
+        if candidate == strict_bound:
+            break
+        strict_bound = candidate
+    else:
+        raise RuntimeError("delivery-coverage serialized bound did not converge")
+    if strict_bound > _schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'serialized_lower_bound_bytes'):
+        raise ValueError(
+            f"delivery-coverage adapter serialized lower bound exceeds {_schema_limit_value(_DELIVERY_SCHEMA_CONFIG, 'serialized_lower_bound_bytes')} before occurrence/status materialization"
+        )
     return _delivery_source_result(
         source_id, report, pin, scope_id, domains, adapter_resource_usage, native_inventory, clone,
     )

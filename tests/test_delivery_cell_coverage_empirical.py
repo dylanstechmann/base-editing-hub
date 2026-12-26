@@ -2536,6 +2536,161 @@ class DeliveryCoverageWave29RemediationTests(unittest.TestCase):
         self.assertLessEqual(len(message.encode("utf-8")), 1024)
         self.assertNotIn("1" * 100, message)
 
+    def test_wave29_remediation_d5_unresolved_regions_fail_exact_min_quantile_uniform(self):
+        for mode in ("all_regions", "one_region"):
+            with self.subTest(mode=mode):
+                document = copy.deepcopy(self.animal)
+                document["research_scope"]["spatial_scope"]["minimum_region_fraction"] = Decimal("0.75")
+                for observation in document["observations"]:
+                    if observation["domain"] != D5:
+                        continue
+                    if observation["role"] == "per_region_compartment_niche_construct_coverage":
+                        if mode == "all_regions" or observation["region_id"] == "TEST-region-A":
+                            observation.update({
+                                "detection_status": "below_lod",
+                                "native_value": None,
+                                "region_coverage_count": None,
+                                "region_coverage_fraction": None,
+                                "lod": Decimal("0.01"),
+                            })
+                    elif observation["role"] == "declared_minimum_and_quantiles":
+                        observation.update({
+                            "observed_minimum_fraction": Decimal("0.10"),
+                            "quantile_values": [
+                                Decimal("0.10"), Decimal("0.20"), Decimal("0.30"),
+                            ],
+                        })
+                report = self.assert_domain_blocked(document, D5, "d5_declared_minimum_not_met")
+                codes = report["evidence_gates"][D5]["blocking_codes"]
+                self.assertIn("d5_unresolved_region_exact_summary", codes)
+                self.assertIn("d5_uniform_with_unresolved_region", codes)
+
+        document = copy.deepcopy(self.animal)
+        for observation in document["observations"]:
+            if (
+                observation["domain"] == D5
+                and observation["role"] == "per_region_compartment_niche_construct_coverage"
+                and observation["region_id"] == "TEST-region-A"
+            ):
+                observation.update({
+                    "detection_status": "below_lod",
+                    "native_value": None,
+                    "region_coverage_count": None,
+                    "region_coverage_fraction": None,
+                    "lod": Decimal("0.01"),
+                })
+        report = self.assert_domain_blocked(document, D5, "d5_unresolved_region_exact_summary")
+        self.assertNotIn("d5_declared_minimum_not_met", report["evidence_gates"][D5]["blocking_codes"])
+
+        document = copy.deepcopy(self.animal)
+        for observation in document["observations"]:
+            if observation["domain"] != D5:
+                continue
+            if observation["role"] == "per_region_compartment_niche_construct_coverage":
+                observation.update({
+                    "detection_status": "below_lod",
+                    "native_value": None,
+                    "region_coverage_count": None,
+                    "region_coverage_fraction": None,
+                    "lod": Decimal("0.01"),
+                })
+            elif observation["role"] == "declared_minimum_and_quantiles":
+                observation.update({
+                    "detection_status": "below_lod",
+                    "native_value": None,
+                    "observed_minimum_fraction": None,
+                    "quantile_values": [],
+                    "lod": Decimal("0.01"),
+                })
+            elif observation["role"] == "sectoral_skip_heterogeneity_visibility":
+                observation.update({
+                    "regional_pattern": "heterogeneous",
+                    "affected_region_ids": ["TEST-region-A", "TEST-region-B"],
+                })
+        self.assert_eligible(document)
+
+    def test_wave29_remediation_d2_bound_null_reach_contradicts_d3_d4_same_binding(self):
+        document = copy.deepcopy(self.animal)
+        target_observations = []
+        for observation in document["observations"]:
+            if (
+                observation["domain"] == D2
+                and observation["role"] in (
+                    "target_cell_reach_primary_time",
+                    "treated_comparator_reach_denominator",
+                )
+                and observation["arm_id"] == "TEST-ARM-TREATED-1"
+            ):
+                observation.update({
+                    "detection_status": "below_lod",
+                    "native_value": None,
+                    "reached_count": None,
+                    "lod": Decimal("0.01"),
+                })
+                if observation["role"] == "target_cell_reach_primary_time":
+                    target_observations.append(observation)
+        self.assertTrue(target_observations)
+        report = self.assert_domain_blocked(document, D2, "d2_d3_bound_null_vs_positive_reach")
+        self.assertIn("d2_d4_bound_null_vs_positive_reach", report["evidence_gates"][D2]["blocking_codes"])
+        self.assertIn("d2_d3_bound_null_vs_positive_reach", report["evidence_gates"][D3]["blocking_codes"])
+        self.assertIn("d2_d4_bound_null_vs_positive_reach", report["evidence_gates"][D4]["blocking_codes"])
+        self.assertFalse(report["research_completeness"]["treated_scope_measured"])
+        assessments = {
+            item["observation_id"]: item for item in report["observation_assessments"]
+        }
+        for observation in target_observations:
+            assessment = assessments[observation["observation_id"]]
+            self.assertEqual("not_measured_or_ineligible", assessment["empirical_status"])
+            self.assertIn("d2_d3_bound_null_vs_positive_reach", assessment["blocking_codes"])
+            self.assertIn("d2_d4_bound_null_vs_positive_reach", assessment["blocking_codes"])
+
+    def test_wave29_remediation_genotype_method_resolution_basis_swaps_and_controls(self):
+        def configure(document, method, resolution, basis):
+            for requirement in document["requirements"]:
+                if requirement["domain"] not in (D3, D4):
+                    continue
+                assay = next(
+                    item for item in document["assays"]
+                    if item["assay_id"] == requirement["assay_id"]
+                )
+                if assay["method_class"] in {
+                    "single_cell_genotyping", "single_nucleus_genotyping",
+                    "cell_resolved_genotyping",
+                }:
+                    assay["method_class"] = method
+                    assay["cellular_resolution"] = resolution
+            for observation in document["observations"]:
+                if observation["domain"] == D3 or (
+                    observation["domain"] == D4 and observation["role"] in empirical.D4_COUNT_ROLES
+                ):
+                    if observation["intended_genotype_basis"] not in {
+                        "not_applicable", "bulk_vaf_proxy", "bulk_ngs_read_fraction", "inferred",
+                    }:
+                        observation["intended_genotype_basis"] = basis
+
+        for method, resolution, basis in (
+            ("single_nucleus_genotyping", "single_cell", "direct_per_cell_genotype"),
+            ("single_cell_genotyping", "single_nucleus", "single_nucleus_genotype"),
+        ):
+            with self.subTest(swapped=(method, resolution, basis)):
+                document = copy.deepcopy(self.animal)
+                configure(document, method, resolution, basis)
+                report = self.assert_domain_blocked(document, D3, "assay_method_resolution_mismatch")
+                self.assertIn("genotype_method_basis_mismatch", report["evidence_gates"][D3]["blocking_codes"])
+                self.assertIn("assay_method_resolution_mismatch", report["evidence_gates"][D4]["blocking_codes"])
+                self.assertIn("genotype_method_basis_mismatch", report["evidence_gates"][D4]["blocking_codes"])
+
+        for method, resolution, basis in (
+            ("single_nucleus_genotyping", "single_nucleus", "single_nucleus_genotype"),
+            ("single_cell_genotyping", "cell_resolved", "direct_per_cell_genotype"),
+            ("cell_resolved_genotyping", "cell_resolved", "cell_resolved_genotype"),
+            ("cell_resolved_genotyping", "cell_resolved", "direct_per_cell_genotype"),
+        ):
+            with self.subTest(valid=(method, resolution, basis)):
+                document = copy.deepcopy(self.animal)
+                configure(document, method, resolution, basis)
+                self.assert_eligible(document)
+
 class DeliveryCoverageCliTests(unittest.TestCase):
     def setUp(self):
         self.environment = dict(
