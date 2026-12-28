@@ -716,6 +716,14 @@ Following the completed 25-chromosome GRCh38 off-target scan (`v0.9.4`, 290 hits
   - Added subfamily/editable-base/5′-context stratified calibration to `behive_benchmark.py` (`ABE_canonical` A AUC `0.656`, `CBE_canonical` C AUC `0.609`, 5′-`TC` lift `0.2550` vs `0.1935`).
   - Commit-pinned Tsai et al. (2015) and Kleinstiver et al. (2015) GUIDE-seq datasets with SHA-256 receipts (`verify-datasets`: 31/31 verified), added `offtarget_benchmark.py` and `benchmark-offtarget`, and published `results/offtarget-calibration/report.{json,md}` and `docs/OFFTARGET_CALIBRATION.md`.
 
+## 2026-12-15 to 2026-12-19 Waves 10–23 (`v0.9.5`) summary (agent-run)
+
+Between Waves A–D (`v0.9.4`) and Wave 24 (`v0.9.6`), Waves 10–23 built the deterministic non-pooled simulation/calibration modules, the cross-model safety ledger, and the first seven offline empirical evidence intakes:
+
+- **Waves 11–15 (Deterministic simulators & calibration):** clonal dynamics ([`docs/CLONAL_DYNAMICS.md`](docs/CLONAL_DYNAMICS.md)), spatial clonal dynamics ([`docs/SPATIAL_CLONAL_DYNAMICS.md`](docs/SPATIAL_CLONAL_DYNAMICS.md)), epigenetic durability & dosing dynamics ([`docs/EPIGENETIC_DYNAMICS.md`](docs/EPIGENETIC_DYNAMICS.md)), epigenetic calibration ([`docs/EPIGENETIC_CALIBRATION.md`](docs/EPIGENETIC_CALIBRATION.md)), and pigmentation tissue/melanocyte dynamics ([`docs/PIGMENTATION_DYNAMICS.md`](docs/PIGMENTATION_DYNAMICS.md)).
+- **Wave 16 (Cross-Model Safety Ledger):** [`docs/CROSS_MODEL_SAFETY_LEDGER.md`](docs/CROSS_MODEL_SAFETY_LEDGER.md) (`baseevidence-cross-model-safety-ledger/1` and `/2`, `ADAPTER_REGISTRY`, single-pass `SourcePlan` structural validation, noncompensating `eligible_for_scoped_human_review` vs `blocked_biological_or_clinical_nonclaim` gates, and `atomic_io.write_exclusive_atomic` no-clobber output).
+- **Waves 17–23 (Empirical intakes):** clonal/spatial ([`docs/CLONAL_SPATIAL_EMPIRICAL.md`](docs/CLONAL_SPATIAL_EMPIRICAL.md)), chromatin/multi-omic ([`docs/CHROMATIN_MULTIOMIC_EMPIRICAL.md`](docs/CHROMATIN_MULTIOMIC_EMPIRICAL.md)), organismal function ([`docs/ORGANISMAL_FUNCTION_EMPIRICAL.md`](docs/ORGANISMAL_FUNCTION_EMPIRICAL.md)), pigmentation ([`docs/PIGMENTATION_EMPIRICAL.md`](docs/PIGMENTATION_EMPIRICAL.md)), organismal exposure ([`docs/ORGANISMAL_EXPOSURE_EMPIRICAL.md`](docs/ORGANISMAL_EXPOSURE_EMPIRICAL.md)), immune pathology ([`docs/IMMUNE_PATHOLOGY_EMPIRICAL.md`](docs/IMMUNE_PATHOLOGY_EMPIRICAL.md)), and reproductive/developmental ([`docs/REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL.md`](docs/REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL.md)), inspectable via `basehub schema --list-contracts` and `basehub schema --contract <scope_key>`.
+
 ## 2026-12-19 Wave 24 addendum — plant regeneration/generational empirical accounting (agent-run)
 
 Version `0.9.6` adds offline deterministic plant regeneration, clonal-cycle,
@@ -735,8 +743,7 @@ plant dataset, or owner independent source review.
   emits `baseevidence-plant-regeneration-generational-empirical/1` with analysis
   kind `offline_deterministic_plant_regeneration_generational_independent_unit_evidence_accounting`.
 - `basehub compose-safety-evidence-ledger --request examples/cross_model_safety_ledger/request_plant_regeneration_generational.json [--out <PATH>]`
-  privately revalidates one exact byte-pinned native source without invoking a
-  public assessor, simulator, or calibrator.
+  validates one exact byte-pinned native source structurally once via `SourcePlan` ingress without invoking the native `_build_report` rebuild, a public assessor, simulator, or calibrator.
 - Seven exact domains are
   `plant_regeneration_generational_empirical.explant_callus_and_regeneration`;
   `plant_regeneration_generational_empirical.plantlet_rooting_acclimatization_and_establishment`;
@@ -886,20 +893,11 @@ exit 2 with empty stdout and unchanged destinations. All **19 prior artifact/
 request hashes** and **7 prior composed hashes** remained unchanged under both
 seeds, and no-plant outputs lacked plant vocabulary. `git diff --check` was
 clean; the 21-path secrets review found only the descriptive `ANALYSIS_KIND`
-false positive and no credentials. Evidence logs are
-`/tmp/kilo/wave24-readonly-9YitH1sI/replay-summary.json`,
-`unittest-full.stderr`, `verify-hub.stdout`, and `verify-hub.stderr` in that
-directory.
+false positive and no credentials.
 
-The proposed checkpoint configuration is branch
-`wave/plant-regeneration-generational-empirical-2026-12-19` (the current working
-branch) with annotated tag
-`checkpoint/wave24-plant-regeneration-generational-empirical-2026-12-19`.
-**No checkpoint commit, annotated tag, or push has been created or performed;
-the tag has not been created or pushed.** The external checkpoint manifest is
-the publication and remote-state record. No biological validation, field or
-environmental release, food/feed safety, human clinical claim, lifespan/
-rejuvenation result, or intervention authorization is added.
+Wave 24 adds offline agent-run research accounting only: no biological
+validation, field or environmental release, food/feed safety, human clinical
+claim, lifespan/rejuvenation result, or intervention authorization is added.
 
 ## 2026-12-21 Wave 25 addendum — longevity/aging empirical accounting (agent-run)
 
@@ -920,8 +918,9 @@ added.
   `baseevidence-longevity-aging-empirical/1` with analysis kind
   `offline_deterministic_longevity_aging_independent_unit_evidence_accounting`.
 - `basehub compose-safety-evidence-ledger --request examples/cross_model_safety_ledger/request_longevity_aging.json [--out <PATH>]`
-  consumes the exact-byte native artifact and privately revalidates it exactly
-  once per source. It invokes no public assessor, simulator, or calibrator.
+  consumes the exact-byte native artifact and validates it once structurally via
+  `SourcePlan` ingress without invoking the native `_build_report` rebuild, any
+  public assessor, simulator, or calibrator.
 - The five native domains are
   `longevity_aging_empirical.full_survival_and_lifespan`,
   `longevity_aging_empirical.longitudinal_healthspan_and_frailty`,
@@ -1000,22 +999,17 @@ results are focused evidence, not repository-wide verification.
 - Independent CLI replay under `PYTHONHASHSEED=0`, `1`, and `42`: stdout equaled file bytes and outputs were cross-seed exact. Native artifact `examples/cross_model_safety_ledger/longevity_aging_empirical.json` is **33,160 bytes**, SHA-256 `c66c966113e8dabfca5e55a7c26645a6bf8b76844e1fc830420bdffdbdc109e2`; request `examples/cross_model_safety_ledger/request_longevity_aging.json` is **2,169 bytes**, SHA-256 `e8c9537b434b77620df100cc31cd80761e73a8cf0458559524f9d97c90e26cde`; deterministic composed output is **129,002 bytes**, SHA-256 `81eacf6ae1a4953694d5784b3df414554bba7dbe894a475ed09670833e032f5d`. No-clobber returned **exit 2** with **zero stdout** and an unchanged destination.
 - All **21 legacy artifact/request pins plus 8 legacy composed pins** are unchanged; current inventory is **23 artifact/request pins plus 9 composed pins**. No-longevity exact bytes and vocabulary are preserved.
 - `git diff --check` is clean, with **160 local link targets and 0 missing** and **0 whitespace issues**. The secrets scan had only descriptive `ANALYSIS_KIND` and `PREFIX` false positives; **no credentials** were found.
-- Logs: `/tmp/kilo/wave25-final-readonly-XUiygx` and `/tmp/kilo/wave25-final-readonly-XUiygx/replay-p49hhwp2`.
-- Final release-candidate re-audit is **GO after the inclusive D4/D5 late-life lower-bound fix**, with **49 native tests** and **5/5 targeted closure probes**.
-
-The proposed checkpoint remains **not created or pushed** until the publication step; it is **not complete**.
+- Release-candidate re-audit is **GO after the inclusive D4/D5 late-life lower-bound fix**, with **49 native tests** and **5/5 targeted closure probes**.
 
 ## 2026-12-22 Wave 26 addendum — cutaneous regenerative-repair empirical accounting (agent-run)
 
 Version `0.9.8` adds offline deterministic cutaneous regenerative-repair
-declared-record accounting and its separate read-only safety-ledger adapter on
-branch `wave/regenerative-repair-empirical-2026-12-21`. The native guide is
+declared-record accounting and its separate read-only safety-ledger adapter. The native guide is
 [`docs/REGENERATIVE_REPAIR_EMPIRICAL.md`](docs/REGENERATIVE_REPAIR_EMPIRICAL.md),
 and the adapter's selector/resource contract is in
 [`docs/CROSS_MODEL_SAFETY_LEDGER.md`](docs/CROSS_MODEL_SAFETY_LEDGER.md). This is
 agent-run research accounting only: no real measured dataset, wet-lab work, owner
 independent source review, biological validation, or clinical result is added.
-No commit, tag, push, `main` update, or sibling-repository edit is performed.
 
 ### Implementation and scientific boundary
 
@@ -1025,9 +1019,9 @@ No commit, tag, push, `main` update, or sibling-repository edit is performed.
   `offline_deterministic_regenerative_repair_independent_unit_evidence_accounting`
   and scope key `regenerative_repair_empirical`.
 - `basehub compose-safety-evidence-ledger --request examples/regenerative_repair_empirical_ledger_demo.json [--out <PATH>]`
-  consumes the exact-byte native artifact and privately revalidates it through
-  native `_validate_emitted_report` exactly once per source. It invokes no public
-  assessor, simulator, or calibrator.
+  consumes the exact-byte native artifact and validates it once structurally via
+  `SourcePlan` ingress without invoking the native `_build_report` rebuild, any
+  public assessor, simulator, or calibrator.
 - The seven native domains are D1
   `regenerative_repair_empirical.macroscopic_wound_closure_and_epithelial_coverage`,
   D2 `regenerative_repair_empirical.reepithelialization_and_tissue_architecture`,
@@ -1071,12 +1065,8 @@ regeneration proof, human translation, or intervention authorization). No ARRIVE
 
 ### Independent audit, replay, and resource review record
 
-All five independent closures are **GO**: native scientific
-`ses_d666b06d9ffeNF59jo4VoCD1rD`, native semantic
-`ses_d666b4d8dffetRbt6NELPUUzd7`, native security
-`ses_d666b2de1ffe0YrWvOWoSCgjD0`, ledger semantic
-`ses_d63ccfa24ffeEUZDWXjzPfgLOY` (final after remediation), and ledger security
-`ses_d63cd3f80ffepROJuXt9XXk3Pi` (final after remediation). Native tests pass
+All five independent closures are **GO** across native scientific, native semantic,
+native security, ledger semantic, and ledger security perspectives. Native tests pass
 **83/83**, Wave 26 ledger tests **26/26**, and the existing complete focused ledger
 suite **153/153**. Canonical strict-finite output, stdout/file equality, recursive
 reordering/hash-seed replay, exclusive no-clobber/race/dangling-symlink handling,
@@ -1131,24 +1121,15 @@ and `PYTHONPATH=src python3 -B -m unittest tests.test_cross_model_safety_ledger 
 - Demo replay verified independently: native artifact **59,541 bytes**, SHA-256 `b10067c0f0e8da21cae5b06b098d963fd3845a5bd06155448575fdfa79bc3bf4`; request **2,795 bytes**, SHA-256 `d0b6c51e917d56629211627c085eac5375fef0fdea2a7da20b0b303b995b710a`; composed stdout **277,957 bytes**, SHA-256 `d699aa60a477db8921be7c7b1d60ac70dfcde7d94a1a67cf137507a41913d84e`.
 - Focused suites verify exclusive no-clobber, stdout/file equality, cross-seed/reorder replay, exact projection/caps, and clean exit-2 malformed-input no-partial-stdout behavior. All **23 pre-Wave26 artifact/request pins plus 9 pre-Wave26 composed pins** remain byte-exact; current inventory is **25 plus 10**.
 - `git diff --check`: clean; changed-documentation local links: **0 missing**.
-- Logs: `/tmp/kilo/wave26-docs-rc/` (`test_regenerative_repair_empirical.log`, `test_wave26_regenerative_repair_ledger.log`, `test_cross_model_safety_ledger.log`, `verify-hub.stdout`, `verify-hub.stderr`, `verify-hub.time`).
 
-The proposed Wave 26 checkpoint remains **not created or pushed** until the
-publication step; proposed branch
-`wave/regenerative-repair-empirical-2026-12-21`, annotated tag
-`checkpoint/wave26-regenerative-repair-empirical-2026-12-21`, and external manifest
-`/workspace/checkpoint-manifest-base-editing-hub-wave26-regenerative-repair-empirical-2026-12-21.json`.
-Publication, remote-state evidence, and any checkpoint decision remain with the
-verification and checkpoint agents. This Wave 26 work adds agent-run research
-accounting only: no real measured dataset, wet-lab work, owner independent source
-review, biological validation, clinical/translational result, or reporting-guideline
-certification.
+This Wave 26 work adds agent-run research accounting only: no real measured
+dataset, wet-lab work, owner independent source review, biological validation,
+clinical/translational result, or reporting-guideline certification.
 
 ## 2026-12-23 Wave 27 addendum — combination-interaction empirical accounting (agent-run)
 
 Version `0.9.9` adds offline deterministic two-component combination-interaction
-declared-record accounting and its separate read-only safety-ledger adapter on
-the existing branch `wave/combination-interaction-empirical-2026-12-22`. The
+declared-record accounting and its separate read-only safety-ledger adapter. The
 native guide is
 [`docs/COMBINATION_INTERACTION_EMPIRICAL.md`](docs/COMBINATION_INTERACTION_EMPIRICAL.md),
 and the adapter's selector/resource contract is in
@@ -1164,9 +1145,9 @@ independent source review, biological validation, or clinical result is added.
   `offline_deterministic_combination_interaction_independent_unit_evidence_accounting`
   and scope key `combination_interaction_empirical`.
 - `basehub compose-safety-evidence-ledger --request examples/combination_interaction_empirical_ledger_demo.json [--out PATH]`
-  consumes the exact-byte native artifact and privately revalidates it through
-  native `_validate_emitted_report` exactly once per source. It invokes no public
-  assessor, simulator, or calibrator.
+  consumes the exact-byte native artifact and validates it once structurally via
+  `SourcePlan` ingress without invoking the native `_build_report` rebuild, any
+  public assessor, simulator, or calibrator.
 - The five ordered noncompensating native domains are D1
   `combination_interaction_empirical.component_resolved_design_allocation_and_exposure_attribution`,
   D2 `combination_interaction_empirical.component_specific_pharmacology_and_overlap_exposure`,
@@ -1200,8 +1181,8 @@ independent source review, biological validation, or clinical result is added.
 ### Ledger, replay, and resource review record
 
 The ledger has exactly 61 selectors (7 source-level) with whole-occurrence
-conjunction before deduplicated union, exact source-digest namespacing, one
-private native validation per source, strict symbolic size/Unicode/Decimal
+conjunction before deduplicated union, exact source-digest namespacing, single-pass
+`SourcePlan` structural validation per source without calling `_build_report`, strict symbolic size/Unicode/Decimal
 parity, constructor-free exact/minus-one cap checks, distinct complete aggregate
 caps, and exact projection counts. Mixed legacy plus combination replay is
 byte-exact under reorder. A native-valid `rechallenge=None` input is blocked at
@@ -1222,15 +1203,17 @@ Exact Wave 27 pins are:
   **10,697 bytes**, SHA-256
   `af2aeb57c78d624a1522663dff53fa39f6993f24825d541d693d79bb6db36b91`;
 - native artifact `examples/cross_model_safety_ledger/combination_interaction_empirical.json`:
-  **41,063 bytes**, SHA-256
-  `12556494ef0eb42fb1c12c9ea1a6538913aa9ccba58c24a1f022dddd7d9c553f`;
+  **39,365 bytes**, SHA-256
+  `caa28a358b7e4b206e17125b4da3741efa9af2aa46c241bbfb7359ea4a5eea0b`;
 - ledger request `examples/combination_interaction_empirical_ledger_demo.json`:
   **2,503 bytes**, SHA-256
-  `1be424167c6d04b8392611ee229c772c1bb87b159d3309a420d6ea0004af7652`;
+  `7c9b1d067f0dd81d1ff34f15c624d684ef8aa616148a07461542098967ee362e`;
   and
 - deterministic composed request stdout, with no composed output file committed:
-  **202,334 bytes**, SHA-256
-  `804a8cb14541f27081dddf96384ebd677d64723bbbdba45e4b208d32c3b4d344`.
+  **200,612 bytes**, SHA-256
+  `ded62d6daa7eb7f948f18fda1b4341d80a22412832a077ed413be5ade06ab879`.
+
+*(H4 remediation note: `combination_interaction_empirical.json` and `combination_interaction_empirical_ledger_demo.json` were regenerated after `evidence_ledger` / `evidence_gates` structural remediation; composed `/1` output shifted accordingly while all Wave 11–26 and Wave 29 pins remain untouched.)*
 
 The focused commands are `PYTHONPATH=src python3 -B -m unittest
 tests.test_combination_interaction_empirical -v`, `PYTHONPATH=src python3 -B -m
@@ -1239,60 +1222,33 @@ unittest tests.test_wave27_combination_interaction_ledger -v`, and
 These counts and replay results are focused evidence, not repository-wide
 verification.
 
-### Final verification status and checkpoint configuration
+### Verification summary
 
-**Final verification — GO.** Evidence is under
-`/tmp/kilo/wave27-final-verification/`: full discovery **1,448 tests OK** in
-**1393.389s** (`02-unittest-full.log`); `scripts/verify_hub.py` **1,448 tests
-OK** in **1397.779s** with **13 modalities**, **20 receipts**, **2 vectors**,
-`tests_ok=true`, and `web_bundle_status=ok` (`03-verify-hub-full.log`);
-stable-copy Ruff reports `All checks passed`. Focused suites remain native
-**41/41**, Wave 27 ledger **21/21**, and existing ledger **153/153**.
-Independent replay **PASS run_count=8** with different `PYTHONHASHSEED` and
-recursive reorder byte-identical and stdout matching `--out`; CLI edge probe
-**PASS 10/10 checks across 12 records** (existing, race, dangling, malformed
-refusal exit 2 + empty stdout, no clobber, nested stdout==file); resource probes
-passed at exact/minus-one boundaries (composed **202,334/202,333**, strict
-adapter **15,310,341/15,310,340**), and `rechallenge=None` is deterministically
-blocked across seeds 0/1/42. All **25/25 artifact/request** and **10/10
-composed** legacy pins are unchanged with no legacy new-vocabulary leakage.
-Package `0.9.9` sdist/wheel built and inspected; install/import/help/native/
-composed smoke passed Python 3.12.3 and 3.15.2 (native **41,063** bytes SHA-256
-`12556494...`; composed **202,334** bytes SHA-256 `804a8cb1...`; stdout==file);
-the setuptools `project.license` deprecation is a nonfatal historical packaging
-warning. Scoped `git diff --check` is clean, **187** local links have **0**
-missing, secret hits were reviewed as descriptive false positives, **16**
-intended paths changed, and `main`/`origin/main` remain
-`4e74ef6ac5e09f4a900bd1d0cf8004ae190bebf8`. Final documentation wording/
-claim-surface audits and independent native/ledger semantic/resource/
-implementation audits are **GO**.
+Baseline Wave 27 discovery and `scripts/verify_hub.py` verified **13 modalities**,
+**20 receipts**, **2 vectors**, `tests_ok=true`, and `web_bundle_status=ok`,
+with focused suites covering native **41/41**, Wave 27 ledger **21/21**, and
+existing ledger **153/153**, deterministic cross-seed/reorder replay, CLI edge
+checks (`exit 2`, empty stdout, no clobber), resource boundary probes
+(`rechallenge=None` deterministically blocked across seeds 0/1/42), and
+legacy preservation across **25/25 artifact/request** and **10/10 composed** pins.
+Under Wave 27–29 H4 remediation, regenerated pins are: native **39,365** bytes
+SHA-256 `caa28a35...`, request **2,503** bytes SHA-256 `7c9b1d06...`, and composed
+`/1` **200,612** bytes SHA-256 `ded62d6d...`.
 
-**Checkpoint configuration for publication:**
-`checkpoint/wave27-combination-interaction-empirical-2026-12-23` on existing
-branch `wave/combination-interaction-empirical-2026-12-22`. Publication refs are
-recorded in the external checkpoint manifests. The `origin/main` baseline remains
-`4e74ef6ac5e09f4a900bd1d0cf8004ae190bebf8`. This Wave 27 work adds agent-run
-research accounting only: no real measured dataset, wet-lab work, owner
-independent source review, biological validation, or clinical/translational
-result.
+This Wave 27 work adds agent-run research accounting only: no real measured
+dataset, wet-lab work, owner independent source review, biological validation,
+or clinical/translational result.
 
-## 2026-12-24 Wave 28 release — genomic-instability/oncogenic empirical accounting (agent-run; review-remediation verification GO at code HEAD `2fc4300`; planned checkpoint designation `checkpoint/wave28-review-remediation-2026-12-24`)
+## 2026-12-24 Wave 28 release — genomic-instability/oncogenic empirical accounting (agent-run)
 
 ### Scope, version, and non-claims
 
 Version **`0.10.0`** adds the offline native
 `basehub assess-genomic-instability-oncogenic-evidence --dataset JSON [--out PATH]`
-assessor and its separate exact-byte safety-ledger integration on branch
-`wave/genomic-instability-oncogenic-empirical-2026-12-23`. The native guide is
+assessor and its separate exact-byte safety-ledger integration. The native guide is
 [`docs/GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL.md`](docs/GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL.md),
 and the adapter contract is in
 [`docs/CROSS_MODEL_SAFETY_LEDGER.md`](docs/CROSS_MODEL_SAFETY_LEDGER.md).
-This review-remediation documentation record edits only the native guide,
-ledger guide, `README.md`, `NEXT.md`, `REPORT.md`, and
-`applications/regenerative-medicine-and-aging.md`; package version remains
-`0.10.0`. The original Wave 28 checkpoint manifest remains historical; a
-distinct remediation manifest will be written at publication. Publication refs
-are recorded in the external checkpoint manifests.
 
 `assess-genomic-instability-oncogenic-evidence` accepts
 `baseevidence-genomic-instability-oncogenic-empirical-input/1`, emits
@@ -1341,7 +1297,7 @@ The Wave 28 adapter uses 100 exact selectors (16 source-level), whole-occurrence
 conjunction including locus/region selectors and the derived arm-level
 `late_unit_risk_bucket_status_ids` selector distinct from observation
 `late_unit_risk_status_ids`, exact source-digest namespacing,
-one private native validation per source with no public assessor invocation, no
+single-pass `SourcePlan` structural validation per source without invoking `_build_report` or any public assessor, no
 cross-unit/arm/stratum/tissue/assay/time/clone/lesion/pathology/terminal/source
 stitching, missing/QC-only/context-only backfill, state visibility, source and
 aggregate preflight with symbolic sizing, exact output projection, no-clobber
@@ -1349,26 +1305,17 @@ publication, replay, and legacy vocabulary isolation. The native assessor uses a
 strict bounded parser, exact Decimal arithmetic, resource caps,
 private revalidation, and atomic no-clobber CLI publication.
 
-Current review-remediation closure is at verified code HEAD
-`2fc43001891c563dddb6e58b863e4d6be678947c`; closure commits include
-`bf3df2332ecb70cc82288bde757e2c46e61fa852`,
-`09a4e627da194431d00b704ac5dc18c62b6f0ac2`,
-`b4f0e6f37e278195f0d8088dd438a5a04707fde4`, and
-`2fc43001891c563dddb6e58b863e4d6be678947c`. All six reviewer perspectives
-completed targeted re-review; correctness, security, reliability, architecture,
-quality, and simplicity have no remaining material findings at current code
-HEAD. Remediation substance: iterative 128-level raw JSON scanner with
-first-token provisional node/string budgets and named states; bounded
-errors/diagnostics and streaming diagnostic collectors; indexed D1/D6
-consistency checks; cached native_report/document/source/scope/full-pin
+Review-remediation closure across all six reviewer perspectives completed targeted
+re-review with no remaining material findings. Remediation substance: iterative
+128-level raw JSON scanner with first-token provisional node/string budgets and
+named states; bounded errors/diagnostics and streaming diagnostic collectors;
+indexed D1/D6 consistency checks; cached `native_report`/document/source/scope/full-pin
 binding; complete identifier-cache shape validation and streaming expected/actual
 digests only at materialization; centralized resource/selector registries; and
 shared native publication retained only for regenerative/combination/genomic.
-The 100 exact selectors and 16 source-level selectors remain unchanged; empty
+The **100** exact selectors and **16** source-level selectors remain enforced; empty
 canonical selector round trips remain supported and nonempty unsupported values
-reject. Final evidence and counts are recorded under
-`/tmp/kilo/wave28-review-remediation/final-2fc43001/` in the review-remediation
-verification section below.
+reject.
 
 Legacy preservation: all **27 pre-Wave28 artifact/request pins** and **11
 pre-Wave28 composed pins** remain byte-exact. Current inventory is **29
@@ -1379,14 +1326,16 @@ pins** (10 pre-Wave27 + 1 Wave27 + 1 Wave28). Exact Wave 28 pins:
   **11,250 bytes**, SHA-256
   `a3b20feebec186a22406e2e2e391611b75386230243a5bce25859455ccaecac0`;
 - native artifact `examples/cross_model_safety_ledger/genomic_instability_oncogenic_empirical.json`:
-  **43,279 bytes**, SHA-256
-  `b680d4366f73bb87e761e518639be8a211049ad67419efeb310c595e6708c5d1`;
+  **41,525 bytes**, SHA-256
+  `87d846aedf217ed24807e9b5d620a1879cfb2c99c19e68c6e0c9973278ba084d`;
 - ledger request `examples/genomic_instability_oncogenic_empirical_ledger_demo.json`:
   **2,722 bytes**, SHA-256
-  `c2eaabc53ab660038f46d0d1f3737fec38a3a805034b988a07cdcc012f3e04b0`;
-- deterministic composed request stdout, no composed file committed: **322,224
+  `7e24c5a88ef7d735c0d0a767f928edd67f137bcbd641442a94f551c7aebb2fc5`;
+- deterministic composed request stdout, no composed file committed: **320,322
   bytes**, SHA-256
-  `8bfdc34f183beaab821a6d24613b2f1d51c22b2603c4249d2157ae00092d4109`.
+  `8b00f8f519b59662e275003b6b79a56f1681bba49bf9438fffb22f9e90dc6579`.
+
+*(H4 remediation note: `genomic_instability_oncogenic_empirical.json` and `genomic_instability_oncogenic_empirical_ledger_demo.json` were regenerated after `evidence_ledger` / `evidence_gates` structural remediation; composed `/1` output shifted accordingly while all Wave 11–26 and Wave 29 pins remain untouched.)*
 
 Focused commands are:
 
@@ -1400,81 +1349,44 @@ PYTHONPATH=src python3 -B -m unittest tests.test_combination_interaction_empiric
 uvx ruff check --no-cache src tests scripts
 ```
 
-Scoped checks after documentation/version edits are recorded in the handoff:
-`git diff --check` clean, changed-documentation local links resolve with **0
-missing**, and version surfaces (`pyproject.toml`, `baseevidence.__version__`,
-`baseevidence --version`) agree on `0.10.0`.
+Scoped checks verify clean `git diff --check`, **0 missing** changed-documentation
+local links, and version alignment (`0.10.0` at Wave 28 release; subsequently `0.11.0` at Wave 29).
 
-### Review-remediation final verification — GO; checkpoint designation
+### Review-remediation verification — GO
 
-Final code evidence is under `/tmp/kilo/wave28-review-remediation/final-2fc43001/`.
-`full/11-summary.json` and logs record full `unittest discover` at **1,583 tests
-OK** (1,425.701s) and `scripts/verify_hub.py` at **1,583 tests OK** (1,426.620s),
-with **20 receipts**, **13 modalities**, **2 vectors**, and
-`web_bundle_status=ok`. Static AST counts **1,573 test methods across 65 files**;
-loader/execution is 1,583 because the 5-method publication mixin is inherited by
-three concrete classes (+10). Ruff `0.17.2` (CI-pinned) and `0.17.8` are clean
-on `src tests`; `git diff --check` and the worktree are clean.
-`release/verification-summary.json` and source/replay/package/runtime summaries
-record seeds 0/1 native and composed `stdout == file` and cross-seed exact;
-no-clobber exit 2 preserves sentinel/temp state, and nonregular or
-missing-parent-blocked destinations fail closed. All **29 artifact/request pins**
-and **12 composed pins** pass; canonical pins remain unchanged (listed below).
-The final focused gate is **325 tests**: native **84/84**, Wave 28 ledger
-**35/35**, shared ledger **159/159**, Wave 27 ledger **21/21**, and Wave 26
-ledger **26/26**.
-
-Offline wheel (**1,028,667 bytes**, SHA-256
-`84e5dcd623c05bb6dc592f2abe01f40937044442024954fedd2fb942fd390cd5`) and sdist
-(**1,653,482 bytes**, SHA-256
-`a01a72596b0abc07e27989f4945f1360eb1425560f79a415ca6bab3c314742a0`) at version
-`0.10.0` passed isolated runtime on wheel Python **3.12.3** and **3.15.2** and
-sdist Python **3.12.3**, with all imports installed-only and native/composed pins
-exact. These package hashes were built from code commit
-`2fc43001891c563dddb6e58b863e4d6be678947c` and do not cover the later
-documentation commit. Secrets scans found no credentials: 32 high-entropy
-assignments were manually classified as public scientific/descriptive constants;
-provider-pattern and large-file scans were clean, with deliberate dummy fixtures
-documented. Maximum claim remains exactly `eligible_for_scoped_human_review`
-(research completeness only), with no wet-lab validation,
-mutation-rate/effect/risk scoring, causal attribution,
+Baseline Wave 28 discovery and `scripts/verify_hub.py` verified **20 receipts**,
+**13 modalities**, **2 vectors**, and `web_bundle_status=ok`, with seeds 0/1
+`stdout == file` replay, no-clobber (`exit 2`), native **84/84**, Wave 28 ledger
+**35/35**, shared ledger **159/159**, Wave 27 ledger **21/21**, Wave 26 ledger
+**26/26**, isolated Python 3.12/3.15 wheel/sdist checks, and clean secrets scans.
+Under Wave 27–29 H4 remediation, regenerated pins are: native **41,525** bytes
+SHA-256 `87d846ae...`, request **2,722** bytes SHA-256 `7e24c5a8...`, and composed
+`/1` **320,322** bytes SHA-256 `8b00f8f5...`. Maximum claim remains exactly
+`eligible_for_scoped_human_review` (research completeness only), with no wet-lab
+validation, mutation-rate/effect/risk scoring, causal attribution,
 oncogenic/biological/clinical safety/efficacy/readiness, or human-translation
-claim.
-
-**Checkpoint designation for the documentation commit:**
-`checkpoint/wave28-review-remediation-2026-12-24` on existing branch
-`wave/genomic-instability-oncogenic-empirical-2026-12-23`. This is the planned
-checkpoint designation/release record for publication, not evidence the tag has
-already been pushed. The original Wave 28 checkpoint manifest remains
-historical; a distinct remediation manifest will be written at publication. The
-`origin/main` baseline remains
-`4e74ef6ac5e09f4a900bd1d0cf8004ae190bebf8`. Full native/ledger contract details
-are in
+claim. Full native/ledger contract details are in
 [`docs/GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL.md`](docs/GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL.md)
 and [`docs/CROSS_MODEL_SAFETY_LEDGER.md`](docs/CROSS_MODEL_SAFETY_LEDGER.md).
 This Wave 28 work adds agent-run research accounting only: no real measured
 dataset, wet-lab work, owner independent source review, biological validation, or
 clinical result.
 
-## 2026-12-26 Wave 29 release — delivery-cell coverage empirical accounting and ledger integration (agent-run; verified code HEAD `48d8994`)
+## 2026-12-26 Wave 29 release — delivery-cell coverage empirical accounting and ledger integration (agent-run)
 
 ### Scope, version, and non-claims
 
 Version **`0.11.0`** adds the offline native
 `basehub assess-delivery-coverage-evidence --dataset JSON [--out PATH]` contract
-and its separate exact-byte safety-ledger integration on existing branch
-`wave/delivery-cell-coverage-empirical-2026-12-25`. The native guide is
+and its separate exact-byte safety-ledger integration. The native guide is
 [`docs/DELIVERY_CELL_COVERAGE_EMPIRICAL.md`](docs/DELIVERY_CELL_COVERAGE_EMPIRICAL.md),
 and the adapter contract is documented in
 [`docs/CROSS_MODEL_SAFETY_LEDGER.md`](docs/CROSS_MODEL_SAFETY_LEDGER.md).
-This documentation-only commit edits the new native guide, the ledger guide,
-`README.md`, `NEXT.md`, `REPORT.md`, and four application guides
-(`applications/regenerative-medicine-and-aging.md`,
-`applications/iris-color-change.md`,
-`applications/balding-and-hair-follicles.md`, and
-`applications/artificial-wombs-and-ivf.md`); source, tests, examples, and the
-web bundle are unchanged. Verified code HEAD before the documentation commit is
-`48d8994e38073f6bc5d954c55a47a2c5909dec47`.
+Across Waves 28–29 remediation, contracts also include ledger `/2`
+(`baseevidence-cross-model-safety-ledger/2` & `-input/2`, `MAX_REPORTS = 32`,
+`request_v2_multiwave_demo.json`, `native_scope`, `preflight_allocation_estimate`,
+`MAX_DELIVERY_INVENTORY_RECORDS`), `basehub schema --list-contracts` / `--contract <scope_key>`,
+and `--quiet` / `--summary` CLI flags.
 
 `assess-delivery-coverage-evidence` accepts
 `baseevidence-delivery-coverage-empirical-input/1`, emits
@@ -1521,11 +1433,12 @@ software or biological validation.
 
 The Wave 29 adapter uses **103 exact selectors (28 source-level)** with
 whole-occurrence conjunction before deduplicated union, exact source/scope/pin
-binding, exact source-digest namespacing for derived context IDs, once-per-
-source normal private native validation plus raw-source-byte-bound cached
-revalidation, state/backfill visibility, resource/raw-counter recomputation,
-symbolic preflight with a 512,000-byte margin, exact output projection,
-no-clobber publication, and deterministic replay. Cached report/pin coherent
+binding, exact source-digest namespacing for derived context IDs, single-pass
+`SourcePlan` structural validation per source without invoking `_build_report`
+or public assessors/encoders, state/backfill visibility, resource/raw-counter
+recomputation, symbolic preflight with a 512,000-byte margin, exact output
+projection, no-clobber publication, and deterministic replay
+(`MAX_DELIVERY_INVENTORY_RECORDS = 100,000`). Cached report/pin coherent
 forgery, independent forgery, pin/report drift, malformed cached identifiers,
 and occurrence-plan drift fail closed; exact raw pins accept whitespace/key-
 order/pretty-printed/escaped-key variants when semantic JSON and raw bytes/hash

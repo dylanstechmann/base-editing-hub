@@ -7,11 +7,32 @@ clinical predictions.
 
 from __future__ import annotations
 
-import json
 import math
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
+
+from ._simulator_core import (
+    ACTIVE_ID_JSON_DELIMITER_BYTES as _ACTIVE_ID_JSON_DELIMITER_BYTES,
+)
+from ._simulator_core import (
+    bounded_missing_extra_message,
+    compensated_add,
+    decay_and_integrated_fraction,
+    encode_simulator_report,
+    load_simulator_json,
+    preflight_active_id_budgets,
+    require_fraction,
+    require_keys,
+    require_mapping,
+    require_nonnegative,
+    require_sequence,
+    require_text,
+    validate_simulator_input_limits,
+    validate_time_grid,
+    validate_window_bounds,
+)
+from ._strict_json import bounded_repr
 
 SCHEMA_ID = "baseevidence-epigenetic-dynamics-simulation/1"
 INPUT_SCHEMA_ID = "baseevidence-epigenetic-dynamics-input/1"
@@ -36,8 +57,7 @@ MAX_SAMPLED_ACTIVE_ID_REFERENCES = 250_000
 MAX_SAMPLED_ACTIVE_ID_JSON_BYTES = 20_000_000
 MAX_HORIZON_YEARS = 1_000.0
 MAX_INPUT_BYTES = 10_000_000
-_GRID_TOLERANCE = 1e-9
-_ACTIVE_ID_JSON_DELIMITER_BYTES = 4
+MAX_OUTPUT_BYTES = 64_000_000
 
 LIMITATIONS = (
     "Abstract independent normalized scalar axes only; states are not aggregated into a youth, rejuvenation, efficacy, or safety score.",
@@ -58,127 +78,18 @@ _RAW_RETENTION_NOTE = (
 )
 
 
-def _reject_constant(value: str) -> None:
-    raise ValueError(f"non-finite JSON number is not allowed: {value}")
-
-
-def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-    result: dict[str, Any] = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError(f"duplicate JSON object key: {key}")
-        result[key] = value
-    return result
-
-
 def load_epigenetic_dynamics_input(path: str | Path) -> dict[str, Any]:
-    """Load bounded UTF-8 JSON, rejecting duplicate keys and NaN/Infinity."""
-    source = Path(path)
-    raw = source.read_bytes()
-    if len(raw) > MAX_INPUT_BYTES:
-        raise ValueError(f"epigenetic-dynamics input exceeds {MAX_INPUT_BYTES} bytes")
-    try:
-        document = json.loads(
-            raw.decode("utf-8"),
-            object_pairs_hook=_unique_object,
-            parse_constant=_reject_constant,
-        )
-    except UnicodeDecodeError as error:
-        raise ValueError("epigenetic-dynamics input must be UTF-8 JSON") from error
-    except RecursionError as error:
-        raise ValueError("epigenetic-dynamics input JSON nesting is too deep") from error
-    if not isinstance(document, dict):
-        raise ValueError("epigenetic-dynamics input must be a JSON object")
-    return document
-
-
-def _mapping(value: Any, name: str) -> Mapping[str, Any]:
-    if not isinstance(value, Mapping) or any(not isinstance(key, str) for key in value):
-        raise ValueError(f"{name} must be an object with string keys")
-    return value
-
-
-def _sequence(value: Any, name: str) -> Sequence[Any]:
-    if isinstance(value, (str, bytes, bytearray)) or not isinstance(value, Sequence):
-        raise ValueError(f"{name} must be a sequence")
-    return value
-
-
-def _keys(
-    value: Mapping[str, Any],
-    *,
-    required: set[str],
-    optional: set[str] = frozenset(),
-    name: str,
-) -> None:
-    missing = sorted(required - value.keys())
-    unknown = sorted(value.keys() - required - optional)
-    if missing:
-        raise ValueError(f"{name} is missing required field(s): {', '.join(missing)}")
-    if unknown:
-        raise ValueError(f"{name} has unknown field(s): {', '.join(unknown)}")
-
-
-def _text(value: Any, name: str, *, maximum: int = 200, allow_empty: bool = False) -> str:
-    if not isinstance(value, str) or (not allow_empty and not value.strip()):
-        raise ValueError(f"{name} must be a {'string' if allow_empty else 'nonempty string'}")
-    if len(value) > maximum:
-        raise ValueError(f"{name} exceeds {maximum} characters")
-    return value
-
-
-def _number(value: Any, name: str) -> float:
-    if type(value) not in (int, float):
-        raise ValueError(f"{name} must be a finite number (booleans are not numbers)")
-    try:
-        number = float(value)
-    except (OverflowError, ValueError) as error:
-        raise ValueError(f"{name} must be a finite number") from error
-    if not math.isfinite(number):
-        raise ValueError(f"{name} must be a finite number (booleans are not numbers)")
-    return number
-
-
-def _fraction(value: Any, name: str) -> float:
-    number = _number(value, name)
-    if not 0.0 <= number <= 1.0:
-        raise ValueError(f"{name} must be between 0 and 1")
-    return number
-
-
-def _nonnegative(value: Any, name: str) -> float:
-    number = _number(value, name)
-    if number < 0.0:
-        raise ValueError(f"{name} must be nonnegative")
-    return number
-
-
-def _grid_index(value: float, step: float, name: str) -> int:
-    quotient = value / step
-    if not math.isfinite(quotient):
-        raise ValueError(f"{name} / step_years must be a finite grid index")
-    nearest = round(quotient)
-    if not math.isclose(quotient, nearest, rel_tol=0.0, abs_tol=_GRID_TOLERANCE):
-        raise ValueError(f"{name} must align with the step_years grid")
-    return int(nearest)
-
-
-def _validate_time(horizon_years: Any, step_years: Any) -> tuple[float, float, int]:
-    horizon = _number(horizon_years, "horizon_years")
-    step = _number(step_years, "step_years")
-    if not 0.0 < horizon <= MAX_HORIZON_YEARS:
-        raise ValueError(f"horizon_years must be greater than 0 and at most {MAX_HORIZON_YEARS}")
-    if not 0.0 < step <= horizon:
-        raise ValueError("step_years must be greater than 0 and no greater than horizon_years")
-    step_count = _grid_index(horizon, step, "horizon_years")
-    if step_count < 1 or step_count > MAX_STEPS:
-        raise ValueError(f"horizon_years / step_years must produce 1..{MAX_STEPS} steps")
-    return horizon, step, step_count
+    """Load bounded UTF-8 JSON, rejecting duplicates, pipes/non-regular files, and NaN/Infinity."""
+    return load_simulator_json(
+        path,
+        max_bytes=MAX_INPUT_BYTES,
+        label="epigenetic-dynamics input",
+    )
 
 
 def _validate_state(value: Any, name: str) -> dict[str, Any]:
-    state = _mapping(value, name)
-    _keys(
+    state = require_mapping(value, name)
+    require_keys(
         state,
         required={
             "id",
@@ -190,19 +101,19 @@ def _validate_state(value: Any, name: str) -> dict[str, Any]:
         },
         name=name,
     )
-    state_id = _text(state["id"], f"{name}.id")
+    state_id = require_text(state["id"], f"{name}.id")
     kind = state["kind"]
     if kind not in STATE_KINDS:
-        raise ValueError(f"{name}.kind must be one of {', '.join(STATE_KINDS)}")
+        raise ValueError(f"{name}.kind must be one of {', '.join(STATE_KINDS)} (got {bounded_repr(kind)})")
     return {
         "id": state_id,
         "kind": kind,
-        "initial_value": _fraction(state["initial_value"], f"{name}.initial_value"),
-        "drift_setpoint": _fraction(state["drift_setpoint"], f"{name}.drift_setpoint"),
-        "baseline_drift_rate_per_year": _nonnegative(
+        "initial_value": require_fraction(state["initial_value"], f"{name}.initial_value"),
+        "drift_setpoint": require_fraction(state["drift_setpoint"], f"{name}.drift_setpoint"),
+        "baseline_drift_rate_per_year": require_nonnegative(
             state["baseline_drift_rate_per_year"], f"{name}.baseline_drift_rate_per_year"
         ),
-        "notes": _text(state["notes"], f"{name}.notes", maximum=4000, allow_empty=True),
+        "notes": require_text(state["notes"], f"{name}.notes", maximum=4000, allow_empty=True),
     }
 
 
@@ -214,16 +125,17 @@ def _window_bounds(
     step_count: int,
     name: str,
 ) -> tuple[str, float, float, int, int, str]:
-    window_id = _text(window["id"], f"{name}.id")
-    start = _number(window["start_year"], f"{name}.start_year")
-    end = _number(window["end_year"], f"{name}.end_year")
-    if start < 0.0 or end > horizon or not start < end:
-        raise ValueError(f"{name} requires 0 <= start_year < end_year <= horizon_years")
-    start_step = _grid_index(start, step, f"{name}.start_year")
-    end_step = _grid_index(end, step, f"{name}.end_year")
-    if not 0 <= start_step < end_step <= step_count:
-        raise ValueError(f"{name} boundaries must describe a nonempty aligned interval")
-    notes = _text(window.get("notes", ""), f"{name}.notes", maximum=4000, allow_empty=True)
+    window_id = require_text(window["id"], f"{name}.id")
+    start, end, start_step, end_step = validate_window_bounds(
+        window,
+        horizon=horizon,
+        step=step,
+        step_count=step_count,
+        name=name,
+        horizon_field="horizon_years",
+        step_field="step_years",
+    )
+    notes = require_text(window.get("notes", ""), f"{name}.notes", maximum=4000, allow_empty=True)
     return window_id, start, end, start_step, end_step, notes
 
 
@@ -236,8 +148,8 @@ def _validate_intervention(
     step_count: int,
     name: str,
 ) -> dict[str, Any]:
-    intervention = _mapping(value, name)
-    _keys(
+    intervention = require_mapping(value, name)
+    require_keys(
         intervention,
         required={"id", "start_year", "end_year", "state_targets"},
         optional={"notes"},
@@ -246,19 +158,23 @@ def _validate_intervention(
     intervention_id, start, end, start_step, end_step, notes = _window_bounds(
         intervention, horizon=horizon, step=step, step_count=step_count, name=name
     )
-    raw_targets = _mapping(intervention["state_targets"], f"{name}.state_targets")
+    raw_targets = require_mapping(intervention["state_targets"], f"{name}.state_targets")
     if set(raw_targets) != state_ids:
-        missing = sorted(state_ids - raw_targets.keys())
-        extra = sorted(raw_targets.keys() - state_ids)
-        raise ValueError(f"{name}.state_targets must cover every state exactly (missing={missing}, unknown={extra})")
+        raise ValueError(
+            bounded_missing_extra_message(
+                f"{name}.state_targets must cover every state exactly",
+                state_ids - raw_targets.keys(),
+                raw_targets.keys() - state_ids,
+            )
+        )
     targets: dict[str, Any] = {}
     for state_id in sorted(state_ids):
-        target_name = f"{name}.state_targets.{state_id}"
-        target = _mapping(raw_targets[state_id], target_name)
-        _keys(target, required={"target_value", "rate_per_year"}, name=target_name)
+        target_name = f"{name}.state_targets.{bounded_repr(state_id)}"
+        target = require_mapping(raw_targets[state_id], target_name)
+        require_keys(target, required={"target_value", "rate_per_year"}, name=target_name)
         targets[state_id] = {
-            "target_value": _fraction(target["target_value"], f"{target_name}.target_value"),
-            "rate_per_year": _nonnegative(target["rate_per_year"], f"{target_name}.rate_per_year"),
+            "target_value": require_fraction(target["target_value"], f"{target_name}.target_value"),
+            "rate_per_year": require_nonnegative(target["rate_per_year"], f"{target_name}.rate_per_year"),
         }
     return {
         "id": intervention_id,
@@ -280,8 +196,8 @@ def _validate_exposure(
     step_count: int,
     name: str,
 ) -> dict[str, Any]:
-    exposure = _mapping(value, name)
-    _keys(
+    exposure = require_mapping(value, name)
+    require_keys(
         exposure,
         required={"id", "start_year", "end_year", "state_effects"},
         optional={"notes"},
@@ -290,21 +206,25 @@ def _validate_exposure(
     exposure_id, start, end, start_step, end_step, notes = _window_bounds(
         exposure, horizon=horizon, step=step, step_count=step_count, name=name
     )
-    raw_effects = _mapping(exposure["state_effects"], f"{name}.state_effects")
+    raw_effects = require_mapping(exposure["state_effects"], f"{name}.state_effects")
     if set(raw_effects) != state_ids:
-        missing = sorted(state_ids - raw_effects.keys())
-        extra = sorted(raw_effects.keys() - state_ids)
-        raise ValueError(f"{name}.state_effects must cover every state exactly (missing={missing}, unknown={extra})")
+        raise ValueError(
+            bounded_missing_extra_message(
+                f"{name}.state_effects must cover every state exactly",
+                state_ids - raw_effects.keys(),
+                raw_effects.keys() - state_ids,
+            )
+        )
     effects: dict[str, Any] = {}
     for state_id in sorted(state_ids):
-        effect_name = f"{name}.state_effects.{state_id}"
-        effect = _mapping(raw_effects[state_id], effect_name)
-        _keys(effect, required={"drift_rate_multiplier", "drift_setpoint"}, name=effect_name)
+        effect_name = f"{name}.state_effects.{bounded_repr(state_id)}"
+        effect = require_mapping(raw_effects[state_id], effect_name)
+        require_keys(effect, required={"drift_rate_multiplier", "drift_setpoint"}, name=effect_name)
         effects[state_id] = {
-            "drift_rate_multiplier": _nonnegative(
+            "drift_rate_multiplier": require_nonnegative(
                 effect["drift_rate_multiplier"], f"{effect_name}.drift_rate_multiplier"
             ),
-            "drift_setpoint": _fraction(effect["drift_setpoint"], f"{effect_name}.drift_setpoint"),
+            "drift_setpoint": require_fraction(effect["drift_setpoint"], f"{effect_name}.drift_setpoint"),
         }
     return {
         "id": exposure_id,
@@ -331,8 +251,8 @@ def _validate_exposure_setpoint_overlaps(
                 right_setpoint = right["state_effects"][state_id]["drift_setpoint"]
                 if left_setpoint != right_setpoint:
                     raise ValueError(
-                        f"{scenario_name} exposures {left['id']} and {right['id']} overlap with different "
-                        f"drift_setpoint values for state {state_id}; overlapping overrides must be identical"
+                        f"{scenario_name} exposures {bounded_repr(left['id'])} and {bounded_repr(right['id'])} overlap with different "
+                        f"drift_setpoint values for state {bounded_repr(state_id)}; overlapping overrides must be identical"
                     )
 
 
@@ -348,19 +268,19 @@ def _validate_scenarios(
     reference_states: list[dict[str, Any]] | None = None
     for scenario_index, raw_scenario in enumerate(scenarios):
         name = f"scenarios[{scenario_index}]"
-        scenario = _mapping(raw_scenario, name)
-        _keys(
+        scenario = require_mapping(raw_scenario, name)
+        require_keys(
             scenario,
             required={"id", "description", "states"},
             optional={"intervention_windows", "environmental_exposure_windows"},
             name=name,
         )
-        scenario_id = _text(scenario["id"], f"{name}.id")
+        scenario_id = require_text(scenario["id"], f"{name}.id")
         if scenario_id in scenario_ids:
-            raise ValueError(f"duplicate scenario id: {scenario_id}")
+            raise ValueError(f"duplicate scenario id: {bounded_repr(scenario_id)}")
         scenario_ids.add(scenario_id)
-        description = _text(scenario["description"], f"{name}.description", maximum=4000)
-        raw_states = _sequence(scenario["states"], f"{name}.states")
+        description = require_text(scenario["description"], f"{name}.description", maximum=4000)
+        raw_states = require_sequence(scenario["states"], f"{name}.states")
         if not raw_states:
             raise ValueError(f"{name}.states must be nonempty")
         if len(raw_states) > MAX_STATES_PER_SCENARIO:
@@ -370,7 +290,7 @@ def _validate_scenarios(
         for state_index, raw_state in enumerate(raw_states):
             state = _validate_state(raw_state, f"{name}.states[{state_index}]")
             if state["id"] in state_ids:
-                raise ValueError(f"{name} has duplicate state id: {state['id']}")
+                raise ValueError(f"{name} has duplicate state id: {bounded_repr(state['id'])}")
             state_ids.add(state["id"])
             states.append(state)
         if reference_states is None:
@@ -381,7 +301,7 @@ def _validate_scenarios(
                 "(IDs, kinds, initial values, drift parameters, and notes); only windows may differ"
             )
 
-        raw_interventions = _sequence(
+        raw_interventions = require_sequence(
             scenario.get("intervention_windows", []), f"{name}.intervention_windows"
         )
         if len(raw_interventions) > MAX_INTERVENTION_WINDOWS_PER_SCENARIO:
@@ -398,11 +318,11 @@ def _validate_scenarios(
                 name=f"{name}.intervention_windows[{intervention_index}]",
             )
             if intervention["id"] in intervention_ids:
-                raise ValueError(f"{name} has duplicate intervention id: {intervention['id']}")
+                raise ValueError(f"{name} has duplicate intervention id: {bounded_repr(intervention['id'])}")
             intervention_ids.add(intervention["id"])
             interventions.append(intervention)
 
-        raw_exposures = _sequence(
+        raw_exposures = require_sequence(
             scenario.get("environmental_exposure_windows", []),
             f"{name}.environmental_exposure_windows",
         )
@@ -420,7 +340,7 @@ def _validate_scenarios(
                 name=f"{name}.environmental_exposure_windows[{exposure_index}]",
             )
             if exposure["id"] in exposure_ids:
-                raise ValueError(f"{name} has duplicate exposure id: {exposure['id']}")
+                raise ValueError(f"{name} has duplicate exposure id: {bounded_repr(exposure['id'])}")
             exposure_ids.add(exposure["id"])
             exposures.append(exposure)
         _validate_exposure_setpoint_overlaps(exposures, state_ids, name)
@@ -441,17 +361,12 @@ def _output_budget(scenarios: Sequence[Mapping[str, Any]], step_count: int) -> d
     """Preflight all repeated sample IDs and other bounded output collections."""
     state_samples = 0
     post_withdrawal_records = 0
-    active_id_references = 0
-    active_id_json_bytes = 0
+    window_collections = []
     for scenario in scenarios:
         state_samples += (step_count + 1) * len(scenario["states"])
         post_withdrawal_records += len(scenario["intervention_windows"]) * len(scenario["states"])
-        for windows in (scenario["intervention_windows"], scenario["environmental_exposure_windows"]):
-            for window in windows:
-                duration = window["end_step"] - window["start_step"]
-                active_id_references += duration
-                encoded_id_bytes = len(json.dumps(window["id"], ensure_ascii=True))
-                active_id_json_bytes += duration * (encoded_id_bytes + _ACTIVE_ID_JSON_DELIMITER_BYTES)
+        window_collections.append(scenario["intervention_windows"])
+        window_collections.append(scenario["environmental_exposure_windows"])
     if state_samples > MAX_STATE_SAMPLES:
         raise ValueError(
             f"simulation would exceed {MAX_STATE_SAMPLES} state samples; reduce scenarios, states, or steps"
@@ -461,16 +376,19 @@ def _output_budget(scenarios: Sequence[Mapping[str, Any]], step_count: int) -> d
             f"simulation would exceed {MAX_POST_WITHDRAWAL_RECORDS} post-withdrawal records; "
             "reduce scenarios, states, or intervention windows"
         )
-    if active_id_references > MAX_SAMPLED_ACTIVE_ID_REFERENCES:
-        raise ValueError(
+    id_usage = preflight_active_id_budgets(
+        window_collections,
+        max_references=MAX_SAMPLED_ACTIVE_ID_REFERENCES,
+        max_json_bytes=MAX_SAMPLED_ACTIVE_ID_JSON_BYTES,
+        reference_error=(
             f"simulation would exceed {MAX_SAMPLED_ACTIVE_ID_REFERENCES} sampled active-ID references; "
             "reduce window durations, overlaps, scenarios, or steps"
-        )
-    if active_id_json_bytes > MAX_SAMPLED_ACTIVE_ID_JSON_BYTES:
-        raise ValueError(
+        ),
+        json_bytes_error=(
             f"simulation would exceed {MAX_SAMPLED_ACTIVE_ID_JSON_BYTES} approximate JSON bytes for "
             "sampled active IDs; use shorter IDs or reduce window durations, overlaps, scenarios, or steps"
-        )
+        ),
+    )
     return {
         "state_samples": {"used": state_samples, "limit": MAX_STATE_SAMPLES},
         "post_withdrawal_records": {
@@ -478,11 +396,11 @@ def _output_budget(scenarios: Sequence[Mapping[str, Any]], step_count: int) -> d
             "limit": MAX_POST_WITHDRAWAL_RECORDS,
         },
         "sampled_active_id_references": {
-            "used": active_id_references,
+            "used": id_usage["active_id_references"],
             "limit": MAX_SAMPLED_ACTIVE_ID_REFERENCES,
         },
         "sampled_active_id_approximate_json_bytes": {
-            "used": active_id_json_bytes,
+            "used": id_usage["active_id_json_bytes"],
             "limit": MAX_SAMPLED_ACTIVE_ID_JSON_BYTES,
             "delimiter_allowance_per_reference": _ACTIVE_ID_JSON_DELIMITER_BYTES,
         },
@@ -517,22 +435,25 @@ def _advance_state(
         effect = exposure["state_effects"][state_id]
         multiplier *= effect["drift_rate_multiplier"]
         if not math.isfinite(multiplier):
-            raise ValueError(f"non-finite environmental multiplier product for state {state_id} at step {step_index}")
+            raise ValueError(
+                f"non-finite environmental multiplier product for state {bounded_repr(state_id)} at step {step_index}"
+            )
         setpoint = effect["drift_setpoint"]
     drift_rate = state["baseline_drift_rate_per_year"] * multiplier
     if not math.isfinite(drift_rate):
-        raise ValueError(f"non-finite effective drift rate for state {state_id} at step {step_index}")
+        raise ValueError(f"non-finite effective drift rate for state {bounded_repr(state_id)} at step {step_index}")
     rates_and_targets = [(drift_rate, setpoint)]
     rates_and_targets.extend(
-        (intervention["state_targets"][state_id]["rate_per_year"],
-         intervention["state_targets"][state_id]["target_value"])
+        (
+            intervention["state_targets"][state_id]["rate_per_year"],
+            intervention["state_targets"][state_id]["target_value"],
+        )
         for intervention in interventions
     )
     maximum_rate = max(rate for rate, _ in rates_and_targets)
     if maximum_rate == 0.0:
         return value, value * step
 
-    # Normalized weights avoid overflow in lambda and in sum(rate * target).
     normalized_rates = [rate / maximum_rate for rate, _ in rates_and_targets]
     scaled_lambda = math.fsum(normalized_rates)
     equilibrium = math.fsum(
@@ -540,37 +461,18 @@ def _advance_state(
         for normalized_rate, (_, target) in zip(normalized_rates, rates_and_targets, strict=True)
     ) / scaled_lambda
     if not math.isfinite(scaled_lambda) or not math.isfinite(equilibrium):
-        raise ValueError(f"non-finite equilibrium for state {state_id} at step {step_index}")
+        raise ValueError(f"non-finite equilibrium for state {bounded_repr(state_id)} at step {step_index}")
 
-    # The decay exponent may overflow to +inf for extreme finite rates. That is
-    # the limiting zero decay factor, not an output Infinity or NaN.
     decay_exponent = maximum_rate * step * scaled_lambda
-    if math.isinf(decay_exponent):
-        relaxation = 1.0
-        integrated_fraction = 0.0
-    else:
-        relaxation = -math.expm1(-decay_exponent)
-        # If positive-rate multiplication underflowed to zero, use the exact
-        # small-exponent limit for the integral rather than dividing 0 by 0.
-        integrated_fraction = 1.0 if decay_exponent == 0.0 else relaxation / decay_exponent
+    _, integrated_fraction = decay_and_integrated_fraction(decay_exponent)
+    relaxation = 1.0 if math.isinf(decay_exponent) else -math.expm1(-decay_exponent)
     next_value = value + (equilibrium - value) * relaxation
     area = step * (equilibrium + (value - equilibrium) * integrated_fraction)
-    # These are convex combinations; clamp only possible last-bit excursions.
     next_value = min(1.0, max(0.0, next_value))
     area = min(step, max(0.0, area))
     if not math.isfinite(next_value) or not math.isfinite(area):
-        raise ValueError(f"non-finite state equation result for state {state_id} at step {step_index}")
+        raise ValueError(f"non-finite state equation result for state {bounded_repr(state_id)} at step {step_index}")
     return next_value, area
-
-
-def _compensated_add(total: float, compensation: float, value: float) -> tuple[float, float]:
-    """Neumaier accumulation; retain the raw total and compensation separately."""
-    updated = total + value
-    if abs(total) >= abs(value):
-        compensation += (total - updated) + value
-    else:
-        compensation += (value - updated) + total
-    return updated, compensation
 
 
 def _sample(
@@ -656,7 +558,6 @@ def _post_withdrawal_record(
             retention = candidate
             status = "defined"
         else:
-            # Do not leak Infinity into strict JSON for a subnormal denominator.
             retention = None
             status = "overflow"
     return {
@@ -708,9 +609,16 @@ def simulate_epigenetic_dynamics(
     implementation uses the exact exponential relaxation and matching exact
     integral on each piecewise-constant interval, never trapezoidal AUC.
     """
-    horizon, step, step_count = _validate_time(horizon_years, step_years)
+    horizon, step, step_count = validate_time_grid(
+        horizon_years,
+        step_years,
+        horizon_field="horizon_years",
+        step_field="step_years",
+        max_horizon=MAX_HORIZON_YEARS,
+        max_steps=MAX_STEPS,
+    )
     validated = _validate_scenarios(
-        _sequence(scenarios, "scenarios"), horizon=horizon, step=step, step_count=step_count
+        require_sequence(scenarios, "scenarios"), horizon=horizon, step=step, step_count=step_count
     )
     output_budget = _output_budget(validated, step_count)
     scenario_reports: list[dict[str, Any]] = []
@@ -740,7 +648,7 @@ def simulate_epigenetic_dynamics(
                 next_value, area = _advance_state(
                     state, active_interventions, active_exposures, values[state_id], step, step_index
                 )
-                area_totals[state_id], area_compensations[state_id] = _compensated_add(
+                area_totals[state_id], area_compensations[state_id] = compensated_add(
                     area_totals[state_id], area_compensations[state_id], area
                 )
                 values[state_id] = next_value
@@ -813,8 +721,9 @@ def simulate_epigenetic_dynamics(
 
 def simulate_epigenetic_dynamics_input(document: Mapping[str, Any]) -> dict[str, Any]:
     """Validate a schemaed input object and run the epigenetic-state simulator."""
-    document = _mapping(document, "epigenetic-dynamics input")
-    _keys(
+    validate_simulator_input_limits(document, "epigenetic-dynamics input")
+    document = require_mapping(document, "epigenetic-dynamics input")
+    require_keys(
         document,
         required={"schema_id", "horizon_years", "step_years", "scenarios"},
         name="epigenetic-dynamics input",
@@ -827,5 +736,9 @@ def simulate_epigenetic_dynamics_input(document: Mapping[str, Any]) -> dict[str,
 
 
 def encode_epigenetic_dynamics(report: Mapping[str, Any]) -> bytes:
-    """Encode one deterministic strict-finite JSON report with a trailing newline."""
-    return (json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
+    """Stream deterministic bounded strict-finite JSON with a trailing newline."""
+    return encode_simulator_report(
+        report,
+        max_bytes=MAX_OUTPUT_BYTES,
+        label="epigenetic-dynamics report",
+    )

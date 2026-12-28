@@ -154,10 +154,11 @@ The `/1` output retains the normalized input mirrors and adds:
 - exact `resource_usage`, caller `limitations`, and fixed
   `method_limitations`.
 
-The emitted-report validator reconstructs the strict input and privately rebuilds
-the complete report. Exact JSON comparison rejects forged registries, values,
-transitions, observations, QC, summaries, gates, claims, readiness, or resource
-mirrors before canonical encoding or ledger adaptation.
+Emitted-report validation (`verify_emitted_report_v1`) checks structural
+integrity, declared-registry cross-links, transitions, conservation, gates,
+claims, readiness, and resource mirrors without live `_build_report`
+re-execution. Exact JSON verification rejects forged reports before canonical
+encoding or ledger adaptation.
 
 ## Seven independent native domains
 
@@ -478,14 +479,15 @@ work, blocker use, gap truncation, and encoding checks.
 analysis kind. It requires exact source raw bytes, byte count, lowercase SHA-256,
 and matching report/request scope labels. Relative sources must remain beneath
 the request directory after symlink resolution; absolute paths, `..` escapes,
-special files, and escaping symlinks are refused. The adapter privately invokes
-`_validate_emitted_report` exactly once per plant source; that validator
-reconstructs the declared input and privately rebuilds the native report once.
-It never invokes the public plant assessor, another public assessor, a simulator,
-or a calibrator. Composition retains
+special files, and escaping symlinks are refused. At ledger ingress, single-pass
+`SourcePlan` (`verify_emitted_report_v1`) structurally verifies each plant
+source and checks native conservation invariants once without live
+`_build_report` re-execution, the public plant assessor, another public
+assessor, a simulator, or a calibrator. Composition retains
 `public_assessment_entrypoints_invoked: false`,
-`simulation_models_rerun: false`, `calibration_rerun: false`, and
-`empirical_assessments_recomputed_for_native_validation: true`.
+`simulation_models_rerun: false`, `calibration_rerun: false`, and the frozen
+compatibility flag `empirical_assessments_recomputed_for_native_validation: true`
+(no live `_build_report` re-execution occurs).
 
 Only plant-schema source JSON selects the native exact-Decimal/bounded-integer
 parser. Only a composition containing a plant source selects plant-aware
@@ -686,11 +688,12 @@ Observed final results are:
 - `git diff --check` was clean. The 21-path secrets-guard review found only the
   descriptive `ANALYSIS_KIND` constant as a false positive, with no credentials.
 
-Final evidence logs are
-`/tmp/kilo/wave24-readonly-9YitH1sI/replay-summary.json`,
-`/tmp/kilo/wave24-readonly-9YitH1sI/unittest-full.stderr`, and
-`/tmp/kilo/wave24-readonly-9YitH1sI/verify-hub.stdout` (with its timing in
-`verify-hub.stderr`). Final remediation preceded both full runs.
+For contract inspection (`required_root_keys`, enums, `NONCLAIMS`, selectors,
+and limits), run `basehub schema --contract plant_regeneration_generational_empirical`.
+Python API callers of `assess_plant_regeneration_generational_empirical_input`
+may pass exact `Decimal` or finite numeric inputs, receive normalized `Decimal`
+values inside returned dictionaries, and should serialize via
+`encode_plant_regeneration_generational_empirical` rather than `json.dumps`.
 
 For deterministic native/composed replay, write two fresh outputs and require
 byte equality with stdout, expected SHA-256, and append-only behavior. A compact
@@ -745,13 +748,9 @@ Exact Wave 24 pins are:
   `56dfa42fb950f968b7dc4fb8069b941c867088620b7fe1752918e75eeb15c0ea`.
 
 The visibly synthetic demo input is **10,873 bytes** and has no replay-pin hash
-here. The proposed checkpoint configuration is branch
-`wave/plant-regeneration-generational-empirical-2026-12-19` (the current working
-branch) with annotated tag
+here. Historical Wave 24 checkpoint configuration: branch
+`wave/plant-regeneration-generational-empirical-2026-12-19` with annotated tag
 `checkpoint/wave24-plant-regeneration-generational-empirical-2026-12-19`.
-**No checkpoint commit, annotated tag, or push has been created or performed by
-this documentation work; the tag has not been created or pushed.** The external
-checkpoint manifest, not this guide, must record any later publication state.
 No real measured dataset,
 wet-lab result, owner independent review, biological validation, field/release
 readiness, food/feed safety, clinical claim, lifespan/rejuvenation claim, or

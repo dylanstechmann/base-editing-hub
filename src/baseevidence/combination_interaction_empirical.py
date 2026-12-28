@@ -9,15 +9,13 @@ authenticated.
 
 from __future__ import annotations
 
-import json
-import math
-import os
-import re
-import stat
 from collections.abc import Mapping, Sequence
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, localcontext
 from pathlib import Path
 from typing import Any
+
+from . import _empirical_core as _core
+from . import _strict_json as _strict_json
 
 SCHEMA_ID = "baseevidence-combination-interaction-empirical/1"
 INPUT_SCHEMA_ID = "baseevidence-combination-interaction-empirical-input/1"
@@ -31,7 +29,6 @@ D4 = f"{PREFIX}.multi_system_adverse_outcomes_and_functional_harm"
 D5 = f"{PREFIX}.post_cessation_resolution_rechallenge_and_late_onset_surveillance"
 EMPIRICAL_DOMAINS = (D1, D2, D3, D4, D5)
 DOMAIN_CODES = {f"D{index}": domain for index, domain in enumerate(EMPIRICAL_DOMAINS, 1)}
-DOMAIN_BY_CODE = dict(DOMAIN_CODES)
 DOMAIN_LEDGER_KEYS = {
     D1: "component_resolved_design_allocation_and_exposure_attribution",
     D2: "component_specific_pharmacology_and_overlap_exposure",
@@ -40,7 +37,6 @@ DOMAIN_LEDGER_KEYS = {
     D5: "post_cessation_resolution_rechallenge_and_late_onset_surveillance",
 }
 CORE_CODES = frozenset({"D1", "D2", "D3", "D4", "D5"})
-CORE_DOMAINS = frozenset(DOMAIN_BY_CODE[code] for code in CORE_CODES)
 DOMAIN_ROLES = {
     D1: ("allocation_and_terminal_conservation_audit", "component_resolved_exposure_attribution_audit"),
     D2: (
@@ -157,12 +153,10 @@ REQUIRES_LOD_KINDS = frozenset({
     "cross_target", "genome_integrity", "clonal_tracking", "tumor_pathology", "blinded_pathology",
     "late_surveillance",
 })
-PATHOLOGY_ENDPOINT_KINDS = frozenset({"tumor_pathology", "blinded_pathology", "late_surveillance"})
 D2_ENDPOINT_KINDS = frozenset({
     "exposure_timeline", "systemic_exposure", "target_site_exposure", "pk_toxicokinetic",
     "pd_target_engagement", "cross_target",
 })
-D3_ENDPOINT_KINDS = frozenset({"genome_integrity", "clonal_tracking", "tumor_pathology", "blinded_pathology"})
 MODEL_CLASSES = frozenset({"animal", "human", "ex_vivo", "organoid", "plant", "in_silico", "in_vitro", "other_non_native"})
 NATIVE_MODEL_CLASSES = frozenset({"animal", "human"})
 DESIGN_CLASSES = frozenset({
@@ -230,7 +224,6 @@ COMPONENT_KINDS = frozenset({
 })
 ANIMAL_COMPONENT_KINDS = frozenset({"cage", "litter", "housing", "site", "operator", "assay_batch", "husbandry_run", "other"})
 HUMAN_COMPONENT_KINDS = frozenset({"site", "clinic", "cohort", "operator", "assay_batch", "household", "other"})
-NON_NATIVE_COMPONENT_KINDS = COMPONENT_KINDS
 CLUSTERING_COMPONENT_KINDS = frozenset({"cage", "litter", "housing", "husbandry_run", "household", "culture_vessel"})
 NON_CLUSTERING_COMPONENT_KINDS = frozenset({"site", "clinic", "operator", "assay_batch"})
 OVERLAP_RELATIONS = frozenset({
@@ -323,7 +316,6 @@ MAX_JSON_INTEGER_DIGITS = 4000
 MAX_DECIMAL_DIGITS = 4000
 MAX_JSON_STRING_CHARS = 4000
 MAX_JSON_KEY_CHARS = 256
-READ_CHUNK_BYTES = 1_048_576
 MAX_STRATA = 128
 MAX_ARMS = 128
 MAX_ASSIGNMENT_COMPONENTS = 4096
@@ -337,51 +329,29 @@ MAX_OBSERVATIONS_PER_UNIT = 4096
 MAX_SCHEDULE_ASSESSMENTS = 128
 MAX_REQUIRED_COMBINATIONS = 1_000_000
 MAX_CANDIDATE_SCOPES = 1_000_000
+MAX_INDEX_WORK = 1_000_000
 MAX_GRAPH_WORK = 1_000_000
 MAX_BLOCKING_REASONS = 20_000
+MAX_BLOCKING_REASON_BYTES = 4_000_000
+MAX_BLOCKING_REASON_TEXT_BYTES = 1_024
+DIAGNOSTIC_SAMPLE_LIMIT = 8
 MAX_GAPS_RETAINED = 512
 MAX_NATIVE_NUMBER = Decimal("1e300")
 
 
-class _Issues:
+class _Issues(_core.Issues):
     def __init__(self, budget: _WorkBudget | None = None) -> None:
-        self.codes: list[str] = []
-        self.reasons: list[str] = []
-        self._reason_set: set[str] = set()
-        self.budget = budget
-
-    def add(self, code: str, message: str) -> None:
-        if message not in self._reason_set and self.budget is not None:
-            self.budget.charge_blocking(1)
-        if message not in self._reason_set:
-            self._reason_set.add(message)
-            self.reasons.append(message)
-        if code not in self.codes:
-            self.codes.append(code)
-        if len(self.reasons) > MAX_BLOCKING_REASONS:
-            raise ValueError(f"blocking reasons exceed {MAX_BLOCKING_REASONS}")
-
-    def extend(self, items: Sequence[tuple[str, str]]) -> None:
-        for code, message in items:
-            self.add(code, message)
+        super().__init__(
+            budget,
+            max_reasons=MAX_BLOCKING_REASONS,
+            max_reason_bytes=MAX_BLOCKING_REASON_BYTES,
+            max_reason_text_bytes=MAX_BLOCKING_REASON_TEXT_BYTES,
+        )
 
 
-class _Gaps:
+class _Gaps(_core.Gaps):
     def __init__(self) -> None:
-        self.count = 0
-        self.retained: list[dict[str, Any]] = []
-
-    def add(self, gap: dict[str, Any]) -> None:
-        self.count += 1
-        if len(self.retained) < MAX_GAPS_RETAINED:
-            self.retained.append(gap)
-
-    def payload(self) -> dict[str, Any]:
-        return {
-            "gap_count": self.count,
-            "gaps": sorted(self.retained, key=_canonical_json),
-            "gaps_truncated": self.count > len(self.retained),
-        }
+        super().__init__(max_retained=MAX_GAPS_RETAINED, sort_key=_canonical_json)
 
 
 class _WorkBudget:
@@ -391,6 +361,7 @@ class _WorkBudget:
         self.graph = 0
         self.index = 0
         self.blocking_reasons = 0
+        self.blocking_reason_bytes = 0
         self.by_domain = {domain: 0 for domain in EMPIRICAL_DOMAINS}
         self.candidates_by_domain = {domain: 0 for domain in EMPIRICAL_DOMAINS}
 
@@ -412,8 +383,8 @@ class _WorkBudget:
         self.graph += count
 
     def charge_index(self, count: int) -> None:
-        if self.index + count > MAX_GRAPH_WORK:
-            raise ValueError(f"registry indexing exceeds pre-index budget {MAX_GRAPH_WORK}")
+        if self.index + count > MAX_INDEX_WORK:
+            raise ValueError(f"registry indexing exceeds pre-index budget {MAX_INDEX_WORK}")
         self.index += count
 
     def charge_blocking(self, count: int) -> None:
@@ -421,70 +392,44 @@ class _WorkBudget:
             raise ValueError(f"blocking reasons exceed {MAX_BLOCKING_REASONS}")
         self.blocking_reasons += count
 
-
-def _contains_surrogate(value: str) -> bool:
-    return any(0xD800 <= ord(character) <= 0xDFFF for character in value)
+    def charge_blocking_reason(self, message_bytes: int) -> None:
+        if self.blocking_reason_bytes + message_bytes > MAX_BLOCKING_REASON_BYTES:
+            raise ValueError(f"blocking reason bytes exceed {MAX_BLOCKING_REASON_BYTES}")
+        if self.blocking_reasons + 1 > MAX_BLOCKING_REASONS:
+            raise ValueError(f"blocking reasons exceed {MAX_BLOCKING_REASONS}")
+        self.blocking_reasons += 1
+        self.blocking_reason_bytes += message_bytes
 
 
 def _mapping(value: Any, name: str) -> Mapping[str, Any]:
-    if not isinstance(value, Mapping) or any(not isinstance(key, str) or _contains_surrogate(key) for key in value):
-        raise ValueError(f"{name} must be an object with string keys containing Unicode scalar values")
-    return value
+    return _core.require_mapping(value, name)
 
 
 def _sequence(value: Any, name: str) -> Sequence[Any]:
-    if isinstance(value, (str, bytes, bytearray)) or not isinstance(value, Sequence):
-        raise ValueError(f"{name} must be an array")
-    return value
+    return _core.require_sequence(value, name)
 
 
 def _keys(value: Mapping[str, Any], *, required: set[str], name: str) -> None:
-    missing = sorted(required - value.keys())
-    unknown = sorted(value.keys() - required)
-    if missing:
-        raise ValueError(f"{name} is missing required field(s): {', '.join(missing)}")
-    if unknown:
-        raise ValueError(f"{name} has unknown field(s): {', '.join(unknown)}")
+    _core.require_keys(value, required=required, name=name)
 
 
 def _text(value: Any, name: str, *, maximum: int = 200) -> str:
-    if not isinstance(value, str) or not value.strip() or len(value) > maximum or _contains_surrogate(value):
-        raise ValueError(f"{name} must be a nonempty Unicode-scalar string of at most {maximum} characters")
-    return value
+    return _core.require_text(value, name, maximum=maximum)
 
 
 def _nullable_text(value: Any, name: str, *, maximum: int = 4000) -> str | None:
-    return None if value is None else _text(value, name, maximum=maximum)
+    return _core.require_nullable_text(value, name, maximum=maximum)
 
 
 def _boolean(value: Any, name: str) -> bool:
-    if type(value) is not bool:
-        raise ValueError(f"{name} must be a boolean")
-    return value
+    return _core.require_boolean(value, name)
 
 
 def _decimal(value: Any, name: str, *, nullable: bool = False, nonnegative: bool = False, positive: bool = False) -> Decimal | None:
-    if value is None and nullable:
-        return None
-    if type(value) is bool or type(value) not in (int, float, Decimal):
-        raise ValueError(f"{name} must be a finite decimal number (booleans are not numbers)")
-    if type(value) is int:
-        result = Decimal(value)
-    elif type(value) is float:
-        if not math.isfinite(value):
-            raise ValueError(f"{name} must be finite")
-        result = Decimal.from_float(0.0 if value == 0.0 else value)
-    else:
-        result = value
-    if not result.is_finite() or len(result.as_tuple().digits) > MAX_DECIMAL_DIGITS or abs(result.as_tuple().exponent) > MAX_DECIMAL_DIGITS or result.copy_abs() > MAX_NATIVE_NUMBER:
-        raise ValueError(f"{name} must be finite within the native decimal/digit bound")
-    if result == 0:
-        result = Decimal(0)
-    if nonnegative and result < 0:
-        raise ValueError(f"{name} must be nonnegative")
-    if positive and result <= 0:
-        raise ValueError(f"{name} must be positive")
-    return result
+    return _core.require_decimal(
+        value, name, nullable=nullable, nonnegative=nonnegative, positive=positive,
+        max_digits=MAX_DECIMAL_DIGITS, max_number=MAX_NATIVE_NUMBER,
+    )
 
 
 def _decimal_output_width(value: int | float | Decimal) -> int:
@@ -500,63 +445,23 @@ def _decimal_output_width(value: int | float | Decimal) -> int:
 
 
 def _integer(value: Any, name: str, *, nullable: bool = False, positive: bool = False) -> int | None:
-    if value is None and nullable:
-        return None
-    if type(value) is not int:
-        raise ValueError(f"{name} must be an integer (booleans are not integers)")
-    if value < 0 or positive and value == 0:
-        raise ValueError(f"{name} must be {'positive' if positive else 'nonnegative'}")
-    if value > MAX_NATIVE_NUMBER:
-        raise ValueError(f"{name} exceeds the native integer bound")
-    return value
-
-
-def _exact_sum(values: Sequence[tuple[Decimal, int]]) -> tuple[int, int]:
-    scaled = []
-    for value, sign in values:
-        if sign not in (-1, 1):
-            raise ValueError("exact decimal sum coefficients must be -1 or 1")
-        parts = value.as_tuple()
-        coefficient = int("".join(str(digit) for digit in parts.digits)) or 0
-        scaled.append(((-coefficient if parts.sign else coefficient) * sign, parts.exponent))
-    exponent = min(item[1] for item in scaled)
-    return sum(coefficient * 10 ** (part_exponent - exponent) for coefficient, part_exponent in scaled), exponent
+    return _core.require_integer(value, name, nullable=nullable, positive=positive, max_number=MAX_NATIVE_NUMBER)
 
 
 def _exact_ge_gap(next_value: Decimal, previous_value: Decimal, gap: Decimal) -> bool:
-    coefficient, _ = _exact_sum([(next_value, 1), (previous_value, -1), (gap, -1)])
-    return coefficient >= 0
+    with localcontext() as ctx:
+        ctx.prec = max(28, MAX_DECIMAL_DIGITS * 2)
+        return _core.decimal_ge_gap(next_value, previous_value, gap)
 
 
 def _exact_difference_equals(left: Decimal, right: Decimal, actual: Decimal) -> bool:
-    coefficient, _ = _exact_sum([(left, 1), (right, -1), (actual, -1)])
-    return coefficient == 0
+    with localcontext() as ctx:
+        ctx.prec = max(28, MAX_DECIMAL_DIGITS * 2)
+        return (_core.to_exact_decimal(left, "left") - _core.to_exact_decimal(right, "right")) == _core.to_exact_decimal(actual, "actual")
 
 
 def _json_exact_equal(left: Any, right: Any) -> bool:
-    numeric = (int, float, Decimal)
-    pending = [(left, right, 1)]
-    while pending:
-        left_value, right_value, depth = pending.pop()
-        if depth > MAX_JSON_NESTING:
-            raise ValueError(f"exact JSON comparison nesting exceeds {MAX_JSON_NESTING}")
-        if type(left_value) in numeric and type(right_value) in numeric and type(left_value) is not bool and type(right_value) is not bool:
-            if _decimal(left_value, "left") != _decimal(right_value, "right"):
-                return False
-            continue
-        if type(left_value) is not type(right_value):
-            return False
-        if isinstance(left_value, Mapping):
-            if left_value.keys() != right_value.keys():
-                return False
-            pending.extend((left_value[key], right_value[key], depth + 1) for key in left_value)
-        elif isinstance(left_value, list):
-            if len(left_value) != len(right_value):
-                return False
-            pending.extend((a, b, depth + 1) for a, b in zip(left_value, right_value, strict=True))
-        elif left_value != right_value:
-            return False
-    return True
+    return _strict_json.json_exact_equal(left, right, max_nesting=MAX_JSON_NESTING)
 
 
 def _ids(value: Any, name: str, *, maximum: int = 4096) -> list[str]:
@@ -606,265 +511,24 @@ def _registry(value: Any, name: str, id_field: str, maximum: int) -> list[Mappin
     return items
 
 
-def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-    result: dict[str, Any] = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError(f"duplicate JSON object key: {key}")
-        result[key] = value
-    return result
-
-
-def _reject_constant(value: str) -> None:
-    raise ValueError(f"non-finite JSON number is not allowed: {value}")
-
-
-def _finite_int(value: str) -> int:
-    negative = value.startswith("-")
-    digits = value[1:] if negative else value
-    if len(digits) > MAX_JSON_INTEGER_DIGITS:
-        raise ValueError(f"combination-interaction input JSON integer exceeds {MAX_JSON_INTEGER_DIGITS} digits")
-    result = 0
-    for start in range(0, len(digits), 9):
-        chunk = digits[start:start + 9]
-        result = result * 10 ** len(chunk) + int(chunk)
-    result = -result if negative else result
-    if abs(result) > MAX_NATIVE_NUMBER:
-        raise ValueError("combination-interaction input JSON integer exceeds the native bound")
-    return result
-
-
-def _finite_decimal(value: str) -> Decimal:
-    if len(value) > MAX_DECIMAL_DIGITS + 32:
-        raise ValueError("combination-interaction input JSON decimal exceeds its lexical bound")
-    try:
-        result = Decimal(value)
-    except InvalidOperation as error:
-        raise ValueError("combination-interaction input JSON decimal is invalid") from error
-    if not result.is_finite():
-        raise ValueError(f"non-finite JSON number is not allowed: {value}")
-    return _decimal(result, "combination-interaction input JSON decimal")
-
-
-_JSON_NUMBER = re.compile(r"-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?")
-
-
-def _bounded_json_string(text: str, position: int, maximum: int, label: str) -> tuple[str, int]:
-    """Scan lexical/decoded bounds before scanstring can allocate the full value."""
-    decoded = 0
-    index = position + 1
-    while index < len(text):
-        char = text[index]
-        if char == '"':
-            try:
-                decoded_value, end = json.decoder.scanstring(text, position + 1, True)
-            except json.JSONDecodeError as error:
-                raise ValueError(f"{label} has an invalid JSON string: {error.msg}") from error
-            if _contains_surrogate(decoded_value):
-                raise ValueError(f"{label} contains an unpaired escaped surrogate")
-            return decoded_value, end
-        if ord(char) < 0x20:
-            raise ValueError(f"{label} contains an unescaped control character")
-        if char == "\\":
-            if index + 1 >= len(text):
-                raise ValueError(f"{label} ends in an incomplete escape")
-            escape = text[index + 1]
-            if escape == "u":
-                if index + 5 >= len(text) or any(character not in "0123456789abcdefABCDEF" for character in text[index + 2:index + 6]):
-                    raise ValueError(f"{label} has an invalid Unicode escape")
-                index += 6
-            else:
-                if escape not in '"\\/bfnrt':
-                    raise ValueError(f"{label} has an invalid escape")
-                index += 2
-        else:
-            index += 1
-        decoded += 1
-        if decoded > maximum:
-            raise ValueError(f"{label} decoded string exceeds {maximum} characters")
-    raise ValueError(f"{label} has an unterminated JSON string")
-
-
 def _bounded_json_loads(raw: bytes) -> Any:
-    """Parse strict JSON iteratively with depth/node/frontier caps during reading."""
-    try:
-        text = raw.decode("utf-8")
-    except UnicodeDecodeError as error:
-        raise ValueError("combination-interaction empirical input must be UTF-8 JSON") from error
-    length = len(text)
-    nodes = 0
-    stack: list[dict[str, Any]] = []
-    document = _missing = object()
-    pos = 0
-
-    def whitespace(position: int) -> int:
-        while position < length and text[position] in " \t\r\n":
-            position += 1
-        return position
-
-    def charge() -> None:
-        nonlocal nodes
-        nodes += 1
-        if nodes > MAX_JSON_NODES:
-            raise ValueError(f"combination-interaction input JSON exceeds {MAX_JSON_NODES} nodes")
-
-    def scalar(position: int) -> tuple[Any, int]:
-        char = text[position]
-        for constant in ("-Infinity", "Infinity", "NaN"):
-            if text.startswith(constant, position):
-                _reject_constant(constant)
-        if char == '"':
-            return _bounded_json_string(text, position, MAX_JSON_STRING_CHARS, "combination-interaction empirical input value")
-        for literal, value in (("null", None), ("true", True), ("false", False)):
-            if text.startswith(literal, position):
-                return value, position + len(literal)
-        match = _JSON_NUMBER.match(text, position)
-        if match is None:
-            raise ValueError(f"combination-interaction empirical input must be valid strict JSON near character {position}")
-        token = match.group(0)
-        value = _finite_decimal(token) if any(marker in token for marker in ".eE") else _finite_int(token)
-        return value, match.end()
-
-    def attach(value: Any) -> None:
-        nonlocal document
-        if not stack:
-            document = value
-            return
-        frame = stack[-1]
-        if frame["kind"] == "array":
-            if len(frame["value"]) >= MAX_JSON_NODES:
-                raise ValueError("JSON array frontier exceeds the bounded node budget")
-            frame["value"].append(value)
-        else:
-            if len(frame["value"]) >= MAX_JSON_NODES:
-                raise ValueError("JSON object frontier exceeds the bounded node budget")
-            frame["value"][frame["key"]] = value
-            frame["key"] = None
-        frame["state"] = "comma"
-
-    while document is _missing:
-        pos = whitespace(pos)
-        if pos >= length:
-            raise ValueError("combination-interaction empirical input must be valid strict JSON: unexpected end of input")
-        if not stack:
-            if text[pos] == "[":
-                if MAX_JSON_NESTING < 1:
-                    raise ValueError(f"combination-interaction input JSON nesting exceeds {MAX_JSON_NESTING}")
-                charge()
-                pos = whitespace(pos + 1)
-                if pos < length and text[pos] == "]":
-                    pos += 1
-                    attach([])
-                else:
-                    stack.append({"kind": "array", "state": "value", "value": [], "key": None})
-                continue
-            if text[pos] == "{":
-                if MAX_JSON_NESTING < 1:
-                    raise ValueError(f"combination-interaction input JSON nesting exceeds {MAX_JSON_NESTING}")
-                charge()
-                pos = whitespace(pos + 1)
-                if pos < length and text[pos] == "}":
-                    pos += 1
-                    attach({})
-                else:
-                    stack.append({"kind": "object", "state": "key", "value": {}, "keys": set(), "key": None})
-                continue
-            value, pos = scalar(pos)
-            charge()
-            attach(value)
-            continue
-        frame = stack[-1]
-        state = frame["state"]
-        if state in ("key", "key_after_comma"):
-            if state == "key" and text[pos] == "}":
-                stack.pop()
-                pos += 1
-                attach(frame["value"])
-                continue
-            if text[pos] != '"':
-                raise ValueError(f"combination-interaction empirical input requires a JSON object key near character {pos}")
-            key, pos = _bounded_json_string(text, pos, MAX_JSON_KEY_CHARS, "combination-interaction empirical input object key")
-            if key in frame["keys"]:
-                raise ValueError(f"duplicate JSON object key: {key}")
-            frame["keys"].add(key)
-            frame["key"] = key
-            pos = whitespace(pos)
-            if pos >= length or text[pos] != ":":
-                raise ValueError("combination-interaction empirical input object key requires a colon")
-            frame["state"] = "value"
-            pos += 1
-            continue
-        if state == "value":
-            if text[pos] == "[":
-                if len(stack) + 1 > MAX_JSON_NESTING:
-                    raise ValueError(f"combination-interaction input JSON nesting exceeds {MAX_JSON_NESTING}")
-                charge()
-                pos = whitespace(pos + 1)
-                if pos < length and text[pos] == "]":
-                    pos += 1
-                    attach([])
-                else:
-                    stack.append({"kind": "array", "state": "value", "value": [], "key": None})
-                continue
-            if text[pos] == "{":
-                if len(stack) + 1 > MAX_JSON_NESTING:
-                    raise ValueError(f"combination-interaction input JSON nesting exceeds {MAX_JSON_NESTING}")
-                charge()
-                pos = whitespace(pos + 1)
-                if pos < length and text[pos] == "}":
-                    pos += 1
-                    attach({})
-                else:
-                    stack.append({"kind": "object", "state": "key", "value": {}, "keys": set(), "key": None})
-                continue
-            value, pos = scalar(pos)
-            charge()
-            attach(value)
-            continue
-        if text[pos] == ",":
-            frame["state"] = "key_after_comma" if frame["kind"] == "object" else "value"
-            pos += 1
-            continue
-        expected = "}" if frame["kind"] == "object" else "]"
-        if text[pos] != expected:
-            raise ValueError(f"combination-interaction empirical input expected comma or {expected} near character {pos}")
-        stack.pop()
-        pos += 1
-        attach(frame["value"])
-    pos = whitespace(pos)
-    if pos != length:
-        raise ValueError(f"combination-interaction empirical input has trailing JSON content near character {pos}")
-    return document
+    """Parse strict JSON with depth/node/frontier caps during reading."""
+    return _strict_json.parse_bounded_json(
+        raw,
+        label="combination-interaction empirical input",
+        max_nesting=MAX_JSON_NESTING,
+        max_nodes=MAX_JSON_NODES,
+        max_key_chars=MAX_JSON_KEY_CHARS,
+        max_string_chars=MAX_JSON_STRING_CHARS,
+        max_int_digits=MAX_JSON_INTEGER_DIGITS,
+        max_decimal_digits=MAX_DECIMAL_DIGITS,
+        max_native_number=MAX_NATIVE_NUMBER,
+    )
 
 
 def load_combination_interaction_empirical_input(path: str | Path) -> dict[str, Any]:
     """Load bounded strict regular-file UTF-8 JSON with exact decimals/integers."""
-    input_path = Path(path)
-    descriptor = None
-    try:
-        descriptor = os.open(input_path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))
-        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
-            raise ValueError("combination-interaction empirical input must be a regular file")
-        with os.fdopen(descriptor, "rb") as handle:
-            descriptor = None
-            chunks = []
-            total = 0
-            while total <= MAX_INPUT_BYTES:
-                chunk = handle.read(min(READ_CHUNK_BYTES, MAX_INPUT_BYTES + 1 - total))
-                if not chunk:
-                    break
-                chunks.append(chunk)
-                total += len(chunk)
-    except ValueError:
-        raise
-    except (OSError, RuntimeError) as error:
-        raise ValueError(f"cannot read combination-interaction empirical input {path}: {error}") from error
-    finally:
-        if descriptor is not None:
-            os.close(descriptor)
-    raw = b"".join(chunks)
-    if len(raw) > MAX_INPUT_BYTES:
-        raise ValueError(f"combination-interaction empirical input exceeds {MAX_INPUT_BYTES} bytes")
+    raw = _strict_json.read_regular_bounded(path, MAX_INPUT_BYTES, "combination-interaction empirical input")
     document = _bounded_json_loads(raw)
     if not isinstance(document, dict):
         raise ValueError("combination-interaction empirical input must be a JSON object")
@@ -872,114 +536,35 @@ def load_combination_interaction_empirical_input(path: str | Path) -> dict[str, 
 
 
 def _canonical_number(value: int | float | Decimal) -> str:
-    if type(value) is bool:
-        raise ValueError("booleans are not JSON numbers in canonical numeric fields")
-    number = _decimal(value, "canonical number")
-    if number == number.to_integral_value():
-        return str(int(number))
-    text = format(number, "f")
-    if "." in text:
-        text = text.rstrip("0").rstrip(".")
-    return "0" if text in ("-0", "") else text
+    return _strict_json.canonical_number(value)
 
 
-class _CanonicalSizeWriter:
+class _CanonicalSizeWriter(_strict_json.CanonicalSizeWriter):
     """Exact canonical byte counter; avoids materializing the report before cap checks."""
 
     def __init__(self, limit: int) -> None:
-        self.limit = limit
-        self.size = 0
-
-    def write(self, chunk: bytes) -> None:
-        self.size += len(chunk)
-        if self.size > self.limit:
-            raise ValueError(f"combination-interaction empirical report exceeds {self.limit} serialized bytes plus newline")
-
-    def check_string(self, value: str, *, extra_bytes: int = 0) -> None:
-        return None
-
-    def finish(self) -> int:
-        return self.size
+        super().__init__(limit, ensure_ascii=False, indent=None, label="combination-interaction empirical report")
 
 
-class _CanonicalWriter:
+class _CanonicalWriter(_strict_json.CanonicalWriter):
     def __init__(self, limit: int | None) -> None:
-        self.limit = limit
-        self.buffer = bytearray()
-
-    def write(self, chunk: bytes) -> None:
-        if self.limit is not None and len(self.buffer) + len(chunk) > self.limit:
-            remaining = max(0, self.limit - len(self.buffer))
-            self.buffer.extend(chunk[:remaining])
-            raise ValueError(f"combination-interaction empirical report exceeds {self.limit} serialized bytes")
-        self.buffer.extend(chunk)
-
-    def check_string(self, value: str, *, extra_bytes: int = 0) -> None:
-        if self.limit is not None and len(value) + 2 + extra_bytes > self.limit - len(self.buffer):
-            raise ValueError(f"combination-interaction empirical report exceeds {self.limit} serialized bytes")
-
-    def finish(self) -> bytes:
-        return bytes(self.buffer)
+        super().__init__(limit, ensure_ascii=False, indent=None, label="combination-interaction empirical report")
 
 
 def _emit_canonical(value: Any, writer: _CanonicalWriter | _CanonicalSizeWriter) -> None:
-    pending = [("value", value, 1)]
-    exhausted = object()
-    while pending:
-        entry = pending.pop()
-        action, current, depth = entry[0], entry[1], entry[2]
-        if action == "raw":
-            writer.write(current)
-            continue
-        if action in ("mapping_items", "sequence_items"):
-            iterator, index = current, entry[3]
-            item = next(iterator, exhausted)
-            if item is exhausted:
-                continue
-            pending.append((action, iterator, depth, index + 1))
-            if action == "mapping_items":
-                key, child = item
-                writer.check_string(key, extra_bytes=1 + (1 if index else 0))
-                prefix = (b"," if index else b"") + json.dumps(key, ensure_ascii=False).encode("utf-8") + b":"
-                pending.append(("value", child, depth + 1))
-                pending.append(("raw", prefix, depth))
-            else:
-                pending.append(("value", item, depth + 1))
-                if index:
-                    pending.append(("raw", b",", depth))
-            continue
-        if depth > MAX_JSON_NESTING:
-            raise ValueError(f"canonical JSON nesting exceeds {MAX_JSON_NESTING}")
-        if current is None:
-            writer.write(b"null")
-        elif current is True:
-            writer.write(b"true")
-        elif current is False:
-            writer.write(b"false")
-        elif type(current) in (int, float, Decimal):
-            writer.write(_canonical_number(current).encode("ascii"))
-        elif isinstance(current, str):
-            writer.check_string(current)
-            writer.write(json.dumps(current, ensure_ascii=False, allow_nan=False).encode("utf-8"))
-        elif isinstance(current, Mapping):
-            if any(not isinstance(key, str) for key in current):
-                raise ValueError("canonical JSON object keys must be strings")
-            items = iter([(key, current[key]) for key in sorted(current)])
-            writer.write(b"{")
-            pending.append(("raw", b"}", depth))
-            pending.append(("mapping_items", items, depth, 0))
-        elif isinstance(current, Sequence) and not isinstance(current, (str, bytes, bytearray)):
-            writer.write(b"[")
-            pending.append(("raw", b"]", depth))
-            pending.append(("sequence_items", iter(current), depth, 0))
-        else:
-            raise ValueError(f"unsupported canonical JSON value type: {type(current).__name__}")
+    _strict_json.emit_canonical(value, writer, max_nesting=MAX_JSON_NESTING)
 
 
 def _canonical_json(value: Any) -> bytes:
-    writer = _CanonicalWriter(None)
-    _emit_canonical(value, writer)
-    return writer.finish()
+    return _strict_json.encode_canonical_json(
+        value,
+        max_bytes=None,
+        ensure_ascii=False,
+        indent=None,
+        max_nesting=MAX_JSON_NESTING,
+        trailing_newline=False,
+        label="combination-interaction empirical report",
+    )
 
 
 def _norm_component(raw: Any, name: str) -> dict[str, Any]:
@@ -2243,16 +1828,17 @@ def _validate_design_identity(document: Mapping[str, Any], registries: Mapping[s
         present = sorted(key for key in ("A", "B") if identity["components"][key] is not None)
         if present != expected_keys:
             raise ValueError(f"arm {arm['arm_id']} structured component exposure identities contradict exposure_group {group}")
-        for key in present:
-            declared = identity["components"][key]
-            component = registries["regimen"]["components"][key]
-            expected_identity = {
+        expected_component_identities = {
+            comp_key: {
                 "dose": component["dose"], "dose_unit": component["dose_unit"], "route": component["route"],
                 "formulation_id": component["formulation_id"], "vehicle_id": component["vehicle_id"],
                 "coformulation_id": component["coformulation_id"], "background_id": component["background_id"],
                 "sequence_id": component["sequence_id"], "administration_times": component["schedule"]["administration_times"],
             }
-            if declared != expected_identity:
+            for comp_key, component in registries["regimen"]["components"].items()
+        }
+        for key in present:
+            if identity["components"][key] != expected_component_identities[key]:
                 raise ValueError(f"arm {arm['arm_id']} component {key} dose/route/formulation/vehicle/background/sequence/schedule identity mismatch")
         if group in ("A", "B", "AB"):
             if arm["control_kind"] is not None:
@@ -2608,6 +2194,7 @@ def _artifact_issues(record: Mapping[str, Any], label: str) -> list[tuple[str, s
 def _measurement_issues(
     observation: Mapping[str, Any], assay: Mapping[str, Any], requirement: Mapping[str, Any],
     arm: Mapping[str, Any], unit: Mapping[str, Any], model_class: str,
+    schedule_set: frozenset[tuple[Decimal, str]] | None = None,
 ) -> list[tuple[str, str]]:
     issues: list[tuple[str, str]] = []
     label = f"Observation {observation['observation_id']}"
@@ -2629,16 +2216,21 @@ def _measurement_issues(
         )
         if not native_baseline:
             issues.append(("observation_before_followup_start", f"{label} incident/on-treatment observation precedes follow-up; only native baseline/predisposition records may precede coexposure."))
-    schedule_entry = {"time": observation["scheduled_time"], "phase": observation["phase"]}
+    sched_pair = (observation["scheduled_time"], observation["phase"])
+    in_schedule = (
+        sched_pair in schedule_set
+        if schedule_set is not None
+        else {"time": observation["scheduled_time"], "phase": observation["phase"]} in requirement["schedule"]
+    )
     if observation["evaluation_context"] == "protocol_scheduled":
-        schedule_mismatch = schedule_entry not in requirement["schedule"] or observation["actual_time"] != observation["scheduled_time"]
+        schedule_mismatch = not in_schedule or observation["actual_time"] != observation["scheduled_time"]
         if schedule_mismatch:
             issues.append(("schedule_mismatch", f"{label} actual_time/phase does not exactly match its prespecified schedule."))
     else:
         if (
             requirement["domain"] != D3
             or requirement["role"] not in {"tumor_incidence_latency_multiplicity", "blinded_multi_organ_pathology_metastasis_and_cause"}
-            or schedule_entry not in requirement["schedule"]
+            or not in_schedule
             or unit["terminal_disposition"] not in {"died", "euthanized_morbid", "lost_to_followup", "withdrawn"}
             or unit["terminal_time"] is None or observation["actual_time"] != unit["terminal_time"]
             or observation["actual_time"] > observation["scheduled_time"]
@@ -2769,18 +2361,24 @@ def _measurement_issues(
 def _observation_issues(
     observation: Mapping[str, Any], requirement: Mapping[str, Any], assay: Mapping[str, Any],
     arm: Mapping[str, Any], unit: Mapping[str, Any], model_class: str,
+    schedule_set: frozenset[tuple[Decimal, str]] | None = None,
+    *,
+    analyzed_set: frozenset[str] | None = None,
+    evaluated_set: frozenset[str] | None = None,
 ) -> list[tuple[str, str]]:
     issues: list[tuple[str, str]] = []
     label = f"Observation {observation['observation_id']}"
     if not _provenance_is_measured(observation) or not observation["direct_empirical"] or not observation["direct_measurement"]:
         issues.append(("nonmeasured_or_indirect_record", f"{label} lacks direct measured provenance/flags."))
-    if observation["unit_id"] not in arm["analyzed_unit_ids"]:
-        competing_evaluated = observation["unit_id"] in arm["evaluated_unit_ids"] and unit["terminal_disposition"] in {"died", "euthanized_morbid", "lost_to_followup", "withdrawn"}
+    analyzed_units = analyzed_set if analyzed_set is not None else arm["analyzed_unit_ids"]
+    evaluated_units = evaluated_set if evaluated_set is not None else arm["evaluated_unit_ids"]
+    if observation["unit_id"] not in analyzed_units:
+        competing_evaluated = observation["unit_id"] in evaluated_units and unit["terminal_disposition"] in {"died", "euthanized_morbid", "lost_to_followup", "withdrawn"}
         if not competing_evaluated:
             issues.append(("observation_unit_not_analyzed", f"{label} unit {observation['unit_id']} is not in arm {arm['arm_id']} analyzed set or evaluated competing-terminal set."))
     if unit["terminal_time"] is not None and unit["terminal_disposition"] != "survived_to_horizon" and observation["actual_time"] > unit["terminal_time"]:
         issues.append(("observation_after_terminal_disposition", f"{label} occurs after unit terminal disposition time."))
-    issues.extend(_measurement_issues(observation, assay, requirement, arm, unit, model_class))
+    issues.extend(_measurement_issues(observation, assay, requirement, arm, unit, model_class, schedule_set))
     if (
         requirement["domain"] == D3 and requirement["role"] == "blinded_multi_organ_pathology_metastasis_and_cause"
         and model_class == "animal" and unit["necropsied"] is not True
@@ -2792,13 +2390,19 @@ def _observation_issues(
 def _adverse_issues(
     record: Mapping[str, Any], requirement: Mapping[str, Any], assay: Mapping[str, Any],
     arm: Mapping[str, Any], unit: Mapping[str, Any], model_class: str, cessation_time: Decimal | None,
+    *,
+    analyzed_set: frozenset[str] | None = None,
+    evaluated_set: frozenset[str] | None = None,
+    schedule_set: frozenset[tuple[Decimal, str]] | None = None,
 ) -> list[tuple[str, str]]:
     issues: list[tuple[str, str]] = []
     label = f"Adverse record {record['adverse_id']}"
     if not _provenance_is_measured(record) or not record["direct_empirical"] or not record["direct_measurement"]:
         issues.append(("nonmeasured_or_indirect_record", f"{label} lacks direct measured provenance/flags."))
-    if record["unit_id"] not in arm["analyzed_unit_ids"] and not (
-        record["unit_id"] in arm["evaluated_unit_ids"] and unit["terminal_disposition"] in {"died", "euthanized_morbid", "lost_to_followup", "withdrawn"}
+    analyzed_units = analyzed_set if analyzed_set is not None else frozenset(arm["analyzed_unit_ids"])
+    evaluated_units = evaluated_set if evaluated_set is not None else frozenset(arm["evaluated_unit_ids"])
+    if record["unit_id"] not in analyzed_units and not (
+        record["unit_id"] in evaluated_units and unit["terminal_disposition"] in {"died", "euthanized_morbid", "lost_to_followup", "withdrawn"}
     ):
         issues.append(("adverse_unit_not_analyzed", f"{label} unit {record['unit_id']} is not in arm {arm['arm_id']} analyzed or evaluated competing set."))
     if record["category"] != requirement["role"]:
@@ -2807,9 +2411,14 @@ def _adverse_issues(
         issues.append(("adverse_assay_mismatch", f"{label} assay_id does not mirror its requirement assay."))
     if arm["exposure_window"] is not None and record["actual_time"] < arm["exposure_window"]["followup_start"]:
         issues.append(("observation_before_followup_start", f"{label} actual adverse assessment precedes the declared observational follow-up anchor."))
-    schedule_entry = {"time": record["scheduled_time"], "phase": record["phase"]}
+    sched_pair = (record["scheduled_time"], record["phase"])
+    in_schedule = (
+        sched_pair in schedule_set
+        if schedule_set is not None
+        else {"time": record["scheduled_time"], "phase": record["phase"]} in requirement["schedule"]
+    )
     if record["occurrence_kind"] == "protocol_scheduled" and (
-        schedule_entry not in requirement["schedule"] or record["actual_time"] != record["scheduled_time"]
+        not in_schedule or record["actual_time"] != record["scheduled_time"]
     ):
         issues.append(("schedule_mismatch", f"{label} actual_time/phase does not exactly match its prespecified schedule."))
     expected_endpoint_role = (
@@ -2837,8 +2446,8 @@ def _adverse_issues(
     if record["harm_outcome"] == "unknown":
         issues.append(("measured_harm_outcome_unknown", f"{label} measured record requires a typed harm_outcome."))
         return issues
-    analyzed = set(arm["analyzed_unit_ids"])
-    competing_units = set(arm["evaluated_unit_ids"]) - analyzed
+    analyzed = analyzed_units
+    competing_units = evaluated_units - analyzed
     expected_at_risk = analyzed | competing_units
     if set(record["at_risk_unit_ids"]) != expected_at_risk:
         issues.append(("adverse_at_risk_denominator_mismatch", f"{label} at-risk denominator must exactly match analyzed units plus any evaluated competing event unit."))
@@ -3173,6 +2782,14 @@ def _build_indexes(registries: Mapping[str, Any], budget: _WorkBudget) -> dict[s
             continue
         key = (record["requirement_id"], record["unit_id"], record["scheduled_time"])
         adverse_by_key.setdefault(key, []).append(record)
+    analyzed_unit_sets = {arm["arm_id"]: frozenset(arm["analyzed_unit_ids"]) for arm in registries["arms"]}
+    allocated_unit_sets = {arm["arm_id"]: frozenset(arm["allocated_unit_ids"]) for arm in registries["arms"]}
+    evaluated_unit_sets = {arm["arm_id"]: frozenset(arm["evaluated_unit_ids"]) for arm in registries["arms"]}
+    schedule_sets = {
+        req["requirement_id"]: frozenset((entry["time"], entry["phase"]) for entry in req["schedule"])
+        for req in registries["requirements"]
+    }
+    component_signatures = {arm["arm_id"]: tuple(arm["component_keys"]) for arm in registries["arms"]}
     return {
         "strata": strata,
         "arms": arms,
@@ -3184,6 +2801,11 @@ def _build_indexes(registries: Mapping[str, Any], budget: _WorkBudget) -> dict[s
         "adverse_records": adverse,
         "observations_by_key": observations_by_key,
         "adverse_by_key": adverse_by_key,
+        "analyzed_unit_sets": analyzed_unit_sets,
+        "allocated_unit_sets": allocated_unit_sets,
+        "evaluated_unit_sets": evaluated_unit_sets,
+        "schedule_sets": schedule_sets,
+        "component_signatures": component_signatures,
     }
 
 
@@ -3834,11 +3456,315 @@ def _requirement_identity_key(requirement: Mapping[str, Any]) -> tuple[str, str,
     return (requirement["arm_id"], requirement["stratum_id"], requirement["role"], requirement["component_key"])
 
 
+def _domain_non_applicable_gate(
+    domain: str,
+    code: str,
+    entry: Mapping[str, Any],
+    applicability: Mapping[str, Any],
+    issues: _Issues,
+    gaps: _Gaps,
+    *,
+    populated: bool,
+    native_eligible_design: bool,
+) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+    if code in CORE_CODES:
+        issues.add(
+            "core_domain_not_applicable",
+            f"{domain} is a core ordered domain and cannot be marked not applicable; all five domains are noncompensating.",
+        )
+    if (
+        populated
+        or entry["status"] != "not_assessed"
+        or entry["arm_ids"]
+        or entry["stratum_ids"]
+        or entry["required_requirement_ids"]
+    ):
+        issues.add(
+            "populated_domain_marked_not_applicable",
+            f"{domain} has populated/declared evidence while marked not applicable; retrospective N/A cannot hide records.",
+        )
+    if not native_eligible_design:
+        status = "ineligible"
+    elif not populated and entry["status"] == "not_assessed":
+        status = "not_assessed"
+    else:
+        status = "insufficient"
+    gate = {
+        "domain": domain,
+        "domain_code": code,
+        "applicable": False,
+        "evidence_status": status,
+        "gate_passed_for_research_evidence": False,
+        "blocking_codes": sorted(issues.codes),
+        "blocking_reasons": sorted(issues.reasons),
+        "limitations": entry["limitations"],
+        "applicability": applicability,
+    }
+    summary = {
+        "domain": domain, "domain_code": code, "applicable": False,
+        "requirement_rows": [], "missing_role_slots": [], "positive_detection_record_ids": [],
+        "negative_or_zero_detection_record_ids": [], "below_lod_or_loq_record_ids": [], "unknown_or_nonmeasured_record_ids": [],
+        "measured_record_ids": [], "rechallenge_context_only_record_ids": [], "adverse_outcome_counts": {}, "adverse_occurrence_counts": {},
+        "unexpected_or_additional_adverse_record_ids": [], "scheduled_coverage_record_ids": [], "terminal_disposition_mirror_by_arm": [],
+        "required_role_slot_count": 0, "fulfilled_role_slot_count": 0,
+        **gaps.payload(),
+    }
+    return gate, summary, {"required_combinations": 0, "candidate_scopes": 0, "blocking_reasons": len(gate["blocking_reasons"])}
+
+
+def _domain_process_requirement(
+    domain: str,
+    requirement: Mapping[str, Any],
+    arm: Mapping[str, Any],
+    indexes: Mapping[str, Any],
+    independence_by_arm: Mapping[str, Mapping[str, Any]],
+    req_base_issues: Mapping[str, list[tuple[str, str]]],
+    observation_issue_map: Mapping[str, list[tuple[str, str]]],
+    adverse_issue_map: Mapping[str, list[tuple[str, str]]],
+    eligible_rechallenge_set: frozenset[str] | None,
+    issues: _Issues,
+    gaps: _Gaps,
+    *,
+    duplicate_key: bool = False,
+) -> tuple[dict[str, Any], list[str], bool]:
+    label = f"Requirement {requirement['requirement_id']}"
+    base_issues = list(req_base_issues[requirement["requirement_id"]])
+    if not _provenance_is_measured(arm):
+        base_issues.append(("nonmeasured_provenance", f"Arm {arm['arm_id']} provenance is not measured."))
+    row_codes: set[str] = {code for code, _ in base_issues}
+    row_reasons: list[str] = [message for _, message in base_issues]
+    if duplicate_key:
+        row_codes.add("duplicate_requirement_scope")
+        row_reasons.append(f"{label} duplicates the exact domain/role/component/arm/stratum identity.")
+    issues.extend(base_issues)
+    for code_item in sorted(row_codes):
+        gaps.add({
+            "domain": domain, "code": code_item, "requirement_id": requirement["requirement_id"],
+            "arm_id": requirement["arm_id"], "stratum_id": requirement["stratum_id"], "role": requirement["role"],
+            "component_key": requirement["component_key"],
+        })
+    analyzed_set = indexes["analyzed_unit_sets"][arm["arm_id"]]
+    if domain == D5 and requirement["role"] == "rechallenge_response" and eligible_rechallenge_set is not None:
+        analyzed_units = sorted(analyzed_set & eligible_rechallenge_set)
+    else:
+        analyzed_units = sorted(analyzed_set)
+    time_rows = []
+    included_sets: list[set[str]] = []
+    is_adverse = domain == D4
+    record_map = adverse_issue_map if is_adverse else observation_issue_map
+    lookup = indexes["adverse_by_key"] if is_adverse else indexes["observations_by_key"]
+    cluster_map = independence_by_arm.get(arm["arm_id"], {}).get("unit_cluster_ids", {})
+    base_codes = {code for code, _ in base_issues}
+    for schedule_entry in requirement["schedule"]:
+        time = schedule_entry["time"]
+        phase = schedule_entry["phase"]
+        record_ids: list[str] = []
+        included_record_ids: list[str] = []
+        included_units: list[str] = []
+        missing_units: list[str] = []
+        invalid_units: list[str] = []
+        time_codes: set[str] = set()
+        for unit_id in analyzed_units:
+            matches = lookup.get((requirement["requirement_id"], unit_id, time), [])
+            if len(matches) != 1:
+                code_item = "missing_required_record" if not matches else "duplicate_record_best_of_n"
+                message = (
+                    f"{domain} requirement {requirement['requirement_id']} unit {unit_id} at time {time} "
+                    f"has {len(matches)} records; exactly one bound measured record is required."
+                )
+                issues.add(code_item, message)
+                gaps.add({
+                    "domain": domain, "code": code_item, "requirement_id": requirement["requirement_id"],
+                    "arm_id": arm["arm_id"], "stratum_id": arm["stratum_id"], "unit_id": unit_id, "time": time,
+                })
+                time_codes.add(code_item)
+                row_codes.add(code_item)
+                row_reasons.append(message)
+                if matches:
+                    invalid_units.append(unit_id)
+                    record_ids.extend(item[("adverse_id" if is_adverse else "observation_id")] for item in matches)
+                else:
+                    missing_units.append(unit_id)
+                continue
+            record = matches[0]
+            record_id = record["adverse_id"] if is_adverse else record["observation_id"]
+            record_ids.append(record_id)
+            record_issues = record_map[record_id]
+            codes_for_record = {code for code, _ in record_issues}
+            reasons_for_record = [message for _, message in record_issues]
+            if record["status"] != "measured":
+                codes_for_record.add("nonmeasured_required_record")
+                reasons_for_record.append(f"{label} record {record_id} status is {record['status']}, not measured; unknown/missing is not zero.")
+            if base_codes:
+                codes_for_record.update(base_codes)
+            if codes_for_record:
+                invalid_units.append(unit_id)
+                issues.extend(record_issues)
+                if record["status"] != "measured" and "nonmeasured_required_record" not in {code for code, _ in record_issues}:
+                    msg = (
+                        f"{label} record {record_id} status is {record['status']}, not measured."
+                        if not record_issues
+                        else f"{label} record {record_id} is not measured."
+                    )
+                    issues.add("nonmeasured_required_record", msg)
+                time_codes.update(codes_for_record)
+                row_codes.update(codes_for_record)
+                row_reasons.extend(reasons_for_record)
+                gaps.add({
+                    "domain": domain, "code": sorted(codes_for_record)[0], "requirement_id": requirement["requirement_id"],
+                    "arm_id": arm["arm_id"], "stratum_id": arm["stratum_id"], "unit_id": unit_id, "time": time,
+                })
+            else:
+                included_units.append(unit_id)
+                included_record_ids.append(record_id)
+        included_clusters = {cluster_map.get(unit_id, f"cluster:{unit_id}") for unit_id in included_units}
+        time_complete = not time_codes and len(included_units) == len(analyzed_units) and not base_issues
+        time_rows.append({
+            "scheduled_time": time,
+            "phase": phase,
+            "record_ids": sorted(record_ids),
+            "included_unit_ids": sorted(included_units),
+            "included_record_ids": sorted(included_record_ids),
+            "missing_unit_ids": sorted(missing_units),
+            "invalid_unit_ids": sorted(invalid_units),
+            "included_independent_component_ids": sorted(included_clusters),
+            "included_independent_component_n": len(included_clusters),
+            "analysis_status": "complete" if time_complete else ("insufficient" if included_units else "missing_or_invalid"),
+        })
+        included_sets.append(set(included_units))
+    common = sorted(set.intersection(*included_sets)) if included_sets else []
+    common_clusters = {cluster_map.get(unit_id, f"cluster:{unit_id}") for unit_id in common}
+    if len(common) < 2 or len(common_clusters) < 2:
+        code_item = "common_completer_floor"
+        message = (
+            f"{label} has {len(common)} common completers across schedule visits with "
+            f"{len(common_clusters)} independent components; two independent units are a completeness floor, never power."
+        )
+        issues.add(code_item, message)
+        gaps.add({
+            "domain": domain, "code": code_item, "requirement_id": requirement["requirement_id"],
+            "arm_id": arm["arm_id"], "stratum_id": arm["stratum_id"],
+        })
+        row_codes.add(code_item)
+        row_reasons.append(message)
+    record_complete = not row_codes and all(row["analysis_status"] == "complete" for row in time_rows)
+    if not record_complete:
+        issues.add("requirement_incomplete", f"{label} is not complete across every analyzed unit/schedule visit.")
+        row_codes.add("requirement_incomplete")
+    row = {
+        "requirement_id": requirement["requirement_id"],
+        "role": requirement["role"],
+        "component_key": requirement["component_key"],
+        "arm_id": requirement["arm_id"],
+        "stratum_id": requirement["stratum_id"],
+        "cohort_id": requirement["cohort_id"],
+        "assay_id": requirement["assay_id"],
+        "schedule": requirement["schedule"],
+        "expected_analyzed_unit_ids": analyzed_units,
+        "time_rows": time_rows,
+        "common_completer_unit_ids": common,
+        "common_completer_independent_component_n": len(common_clusters),
+        "blocking_codes": sorted(row_codes),
+        "blocking_reasons": sorted(set(row_reasons)),
+        "record_complete": record_complete,
+    }
+    return row, common, bool(record_complete and not duplicate_key)
+
+
+def _domain_build_summary(
+    domain: str,
+    code: str,
+    requirement_rows: list[dict[str, Any]],
+    missing_role_slots: list[dict[str, Any]],
+    common_completer_map: dict[str, list[str]],
+    domain_observations: Sequence[Mapping[str, Any]],
+    domain_adverse: Sequence[Mapping[str, Any]],
+    allocation_rows: Sequence[Mapping[str, Any]],
+    expected_by_arm: Mapping[str, Sequence[tuple[str, str | None]]],
+    fulfilled_slot_count: int,
+    gaps: _Gaps,
+) -> dict[str, Any]:
+    eligible_observations = [
+        item for item in domain_observations if item["rechallenge_evidence_role"] != "context_only_persistent"
+    ]
+    context_only_rechallenge_ids = sorted(
+        item["observation_id"] for item in domain_observations
+        if item["rechallenge_evidence_role"] == "context_only_persistent"
+    )
+    positive_ids = sorted(
+        [item["observation_id"] for item in eligible_observations if item["detection_status"] == "positive"]
+        + [item["adverse_id"] for item in domain_adverse if item["harm_outcome"] == "worse_or_adverse"]
+    )
+    negative_zero_ids = sorted(
+        item["observation_id"] for item in eligible_observations
+        if item["detection_status"] in ("negative", "observed_zero")
+    )
+    unknown_ids = sorted(
+        [item["observation_id"] for item in domain_observations if item["status"] != "measured"]
+        + [item["adverse_id"] for item in domain_adverse if item["status"] != "measured"]
+    )
+    measured_ids = sorted(
+        [item["observation_id"] for item in eligible_observations if item["status"] == "measured"]
+        + [item["adverse_id"] for item in domain_adverse if item["status"] == "measured"]
+    )
+    adverse_counts: dict[str, int] = {}
+    occurrence_counts: dict[str, int] = {}
+    for record in domain_adverse:
+        adverse_counts[record["harm_outcome"]] = adverse_counts.get(record["harm_outcome"], 0) + 1
+        occurrence_counts[record["occurrence_kind"]] = occurrence_counts.get(record["occurrence_kind"], 0) + 1
+    terminal_mirror = [
+        {
+            "arm_id": row["arm_id"], "stratum_id": row["stratum_id"],
+            "terminal_disposition_counts": row["terminal_disposition_counts"],
+            "terminal_disposition_ids": row["terminal_disposition_ids"],
+            "terminal_time_missing_unit_ids": row["terminal_time_missing_unit_ids"],
+            "necropsied_true_unit_ids": row["necropsied_true_unit_ids"],
+        }
+        for row in allocation_rows if domain == D5
+    ]
+    return {
+        "domain": domain,
+        "domain_code": code,
+        "applicable": True,
+        "requirement_rows": sorted(requirement_rows, key=lambda row: row["requirement_id"]),
+        "missing_role_slots": sorted(missing_role_slots, key=lambda row: (row["arm_id"], row["role"], row["component_key"] or "")),
+        "common_completer_unit_ids_by_requirement": {key_id: common_completer_map[key_id] for key_id in sorted(common_completer_map)},
+        "positive_detection_record_ids": positive_ids,
+        "negative_or_zero_detection_record_ids": negative_zero_ids,
+        "below_lod_or_loq_record_ids": sorted(
+            item["observation_id"] for item in eligible_observations
+            if item["detection_status"] in ("below_lod", "below_loq")
+        ),
+        "unknown_or_nonmeasured_record_ids": unknown_ids,
+        "measured_record_ids": measured_ids,
+        "rechallenge_context_only_record_ids": context_only_rechallenge_ids,
+        "adverse_outcome_counts": {key_id: adverse_counts[key_id] for key_id in sorted(adverse_counts)},
+        "adverse_occurrence_counts": {key_id: occurrence_counts[key_id] for key_id in sorted(occurrence_counts)},
+        "unexpected_or_additional_adverse_record_ids": sorted(
+            record["adverse_id"] for record in domain_adverse if record["occurrence_kind"] != "protocol_scheduled"
+        ),
+        "scheduled_coverage_record_ids": sorted(
+            record["adverse_id"] for record in domain_adverse if record["occurrence_kind"] == "protocol_scheduled"
+        ),
+        "terminal_disposition_mirror_by_arm": terminal_mirror,
+        "required_role_slot_count": sum(len(values) for values in expected_by_arm.values()),
+        "fulfilled_role_slot_count": fulfilled_slot_count,
+        "independent_unit_floor": 2,
+        "completeness_floor_is_not_power": True,
+        **gaps.payload(),
+    }
+
+
 def _domain_gate(
     domain: str, document: Mapping[str, Any], registries: Mapping[str, Any], indexes: Mapping[str, Any],
     independence_by_arm: Mapping[str, Mapping[str, Any]], req_base_issues: Mapping[str, list[tuple[str, str]]],
     observation_issue_map: Mapping[str, list[tuple[str, str]]], adverse_issue_map: Mapping[str, list[tuple[str, str]]],
     allocation_rows: Sequence[Mapping[str, Any]], budget: _WorkBudget,
+    *,
+    domain_requirements: Sequence[Mapping[str, Any]] | None = None,
+    domain_observations: Sequence[Mapping[str, Any]] | None = None,
+    domain_adverse: Sequence[Mapping[str, Any]] | None = None,
+    context_issues: Sequence[tuple[str, str]] | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
     key = DOMAIN_LEDGER_KEYS[domain]
     code = next(code for code, value in DOMAIN_CODES.items() if value == domain)
@@ -3846,9 +3772,12 @@ def _domain_gate(
     applicability = document["research_scope"]["domain_applicability"][code]
     arms = registries["arms"]
     strata = registries["strata"]
-    domain_requirements = [item for item in registries["requirements"] if item["domain"] == domain]
-    domain_observations = [item for item in registries["observations"] if item["domain"] == domain]
-    domain_adverse = [item for item in registries["adverse_records"] if item["domain"] == domain]
+    if domain_requirements is None:
+        domain_requirements = [item for item in registries["requirements"] if item["domain"] == domain]
+    if domain_observations is None:
+        domain_observations = [item for item in registries["observations"] if item["domain"] == domain]
+    if domain_adverse is None:
+        domain_adverse = [item for item in registries["adverse_records"] if item["domain"] == domain]
     populated = bool(domain_requirements or domain_observations or domain_adverse)
     native_eligible_design = (
         document["model_class"] in NATIVE_MODEL_CLASSES
@@ -3860,39 +3789,12 @@ def _domain_gate(
             "non_native_model_or_design_ineligible",
             f"{domain} non-native/ex-vivo/organoid/plant/in-silico/model records are inventoried but cannot satisfy native eligible gates.",
         )
-    issues.extend(_context_provenance_issues(document, registries))
+    issues.extend(context_issues if context_issues is not None else _context_provenance_issues(document, registries))
     if not applicability["applicable"]:
-        if code in CORE_CODES:
-            issues.add("core_domain_not_applicable", f"{domain} is a core ordered domain and cannot be marked not applicable; all five domains are noncompensating.")
-        if populated or entry["status"] != "not_assessed" or entry["arm_ids"] or entry["stratum_ids"] or entry["required_requirement_ids"]:
-            issues.add("populated_domain_marked_not_applicable", f"{domain} has populated/declared evidence while marked not applicable; retrospective N/A cannot hide records.")
-        if not native_eligible_design:
-            status = "ineligible"
-        elif not populated and entry["status"] == "not_assessed":
-            status = "not_assessed"
-        else:
-            status = "insufficient"
-        gate = {
-            "domain": domain,
-            "domain_code": code,
-            "applicable": False,
-            "evidence_status": status,
-            "gate_passed_for_research_evidence": False,
-            "blocking_codes": sorted(issues.codes),
-            "blocking_reasons": sorted(issues.reasons),
-            "limitations": entry["limitations"],
-            "applicability": applicability,
-        }
-        summary = {
-            "domain": domain, "domain_code": code, "applicable": False,
-            "requirement_rows": [], "missing_role_slots": [], "positive_detection_record_ids": [],
-            "negative_or_zero_detection_record_ids": [], "below_lod_or_loq_record_ids": [], "unknown_or_nonmeasured_record_ids": [],
-            "measured_record_ids": [], "rechallenge_context_only_record_ids": [], "adverse_outcome_counts": {}, "adverse_occurrence_counts": {},
-            "unexpected_or_additional_adverse_record_ids": [], "scheduled_coverage_record_ids": [], "terminal_disposition_mirror_by_arm": [],
-            "required_role_slot_count": 0, "fulfilled_role_slot_count": 0,
-            **gaps.payload(),
-        }
-        return gate, summary, {"required_combinations": 0, "candidate_scopes": 0, "blocking_reasons": len(gate["blocking_reasons"])}
+        return _domain_non_applicable_gate(
+            domain, code, entry, applicability, issues, gaps,
+            populated=populated, native_eligible_design=native_eligible_design,
+        )
 
     if not arms or not strata:
         issues.add("no_declared_native_arms_or_strata", f"{domain} requires declared native arms and strata; empty structure cannot pass.")
@@ -3942,170 +3844,21 @@ def _domain_gate(
     for requirement in domain_requirements:
         requirements_by_key.setdefault(_requirement_identity_key(requirement), []).append(requirement)
 
+    cessation = registries["cessation_design"]
+    eligible_rechallenge_set = (
+        frozenset(cessation["rechallenge"]["eligible_unit_ids"])
+        if cessation is not None and cessation["rechallenge"] is not None and cessation["rechallenge"]["applicable"]
+        else None
+    )
     requirement_rows: list[dict[str, Any]] = []
     missing_role_slots: list[dict[str, Any]] = []
     fulfilled_slot_count = 0
     common_completer_map: dict[str, list[str]] = {}
     used_requirement_ids: set[str] = set()
-    processed_expected = set()
-
-    def process_requirement(
-        requirement: Mapping[str, Any], arm: Mapping[str, Any], duplicate_key: bool = False,
-    ) -> dict[str, Any]:
-        nonlocal fulfilled_slot_count
-        label = f"Requirement {requirement['requirement_id']}"
-        base_issues = list(req_base_issues[requirement["requirement_id"]])
-        if not _provenance_is_measured(arm):
-            base_issues.append(("nonmeasured_provenance", f"Arm {arm['arm_id']} provenance is not measured."))
-        row_codes: set[str] = {code for code, _ in base_issues}
-        row_reasons: list[str] = [message for _, message in base_issues]
-        if duplicate_key:
-            row_codes.add("duplicate_requirement_scope")
-            row_reasons.append(f"{label} duplicates the exact domain/role/component/arm/stratum identity.")
-        issues.extend(base_issues)
-        for code_item in sorted(row_codes):
-            gaps.add({
-                "domain": domain, "code": code_item, "requirement_id": requirement["requirement_id"],
-                "arm_id": arm["arm_id"], "stratum_id": arm["stratum_id"], "role": requirement["role"],
-                "component_key": requirement["component_key"],
-            })
-        analyzed_units = sorted(arm["analyzed_unit_ids"])
-        cessation = registries["cessation_design"]
-        if domain == D5 and requirement["role"] == "rechallenge_response" and cessation is not None and cessation["rechallenge"] is not None and cessation["rechallenge"]["applicable"]:
-            analyzed_units = sorted(set(analyzed_units).intersection(cessation["rechallenge"]["eligible_unit_ids"]))
-        time_rows = []
-        included_sets: list[set[str]] = []
-        is_adverse = domain == D4
-        record_map = adverse_issue_map if is_adverse else observation_issue_map
-        lookup = indexes["adverse_by_key"] if is_adverse else indexes["observations_by_key"]
-        for schedule_entry in requirement["schedule"]:
-            time = schedule_entry["time"]
-            phase = schedule_entry["phase"]
-            record_ids: list[str] = []
-            included_record_ids: list[str] = []
-            included_units: list[str] = []
-            missing_units: list[str] = []
-            invalid_units: list[str] = []
-            time_codes: set[str] = set()
-            time_reasons: list[str] = []
-            for unit_id in analyzed_units:
-                matches = lookup.get((requirement["requirement_id"], unit_id, time), [])
-                if len(matches) != 1:
-                    code_item = "missing_required_record" if not matches else "duplicate_record_best_of_n"
-                    message = (
-                        f"{domain} requirement {requirement['requirement_id']} unit {unit_id} at time {time} "
-                        f"has {len(matches)} records; exactly one bound measured record is required."
-                    )
-                    issues.add(code_item, message)
-                    gaps.add({
-                        "domain": domain, "code": code_item, "requirement_id": requirement["requirement_id"],
-                        "arm_id": arm["arm_id"], "stratum_id": arm["stratum_id"], "unit_id": unit_id, "time": time,
-                    })
-                    time_codes.add(code_item)
-                    time_reasons.append(message)
-                    row_codes.add(code_item)
-                    row_reasons.append(message)
-                    if matches:
-                        invalid_units.append(unit_id)
-                        record_ids.extend(item[("adverse_id" if is_adverse else "observation_id")] for item in matches)
-                    else:
-                        missing_units.append(unit_id)
-                    continue
-                record = matches[0]
-                record_id = record["adverse_id"] if is_adverse else record["observation_id"]
-                record_ids.append(record_id)
-                record_issues = record_map[record_id]
-                codes_for_record = {code for code, _ in record_issues}
-                reasons_for_record = [message for _, message in record_issues]
-                if record["status"] != "measured":
-                    codes_for_record.add("nonmeasured_required_record")
-                    reasons_for_record.append(f"{label} record {record_id} status is {record['status']}, not measured; unknown/missing is not zero.")
-                if base_issues:
-                    codes_for_record.update(code for code, _ in base_issues)
-                if codes_for_record:
-                    invalid_units.append(unit_id)
-                    issues.extend(record_issues)
-                    for code_item in sorted(codes_for_record):
-                        if code_item == "nonmeasured_required_record" and code_item not in {code for code, _ in record_issues}:
-                            issues.add(code_item, f"{label} record {record_id} is not measured.")
-                    if record["status"] != "measured" and not record_issues:
-                        issues.add("nonmeasured_required_record", f"{label} record {record_id} status is {record['status']}, not measured.")
-                    for code_item in sorted(codes_for_record):
-                        time_codes.add(code_item)
-                        row_codes.add(code_item)
-                    for message in reasons_for_record:
-                        time_reasons.append(message)
-                        row_reasons.append(message)
-                    gaps.add({
-                        "domain": domain, "code": sorted(codes_for_record)[0], "requirement_id": requirement["requirement_id"],
-                        "arm_id": arm["arm_id"], "stratum_id": arm["stratum_id"], "unit_id": unit_id, "time": time,
-                    })
-                else:
-                    included_units.append(unit_id)
-                    included_record_ids.append(record_id)
-            cluster_map = independence_by_arm.get(arm["arm_id"], {}).get("unit_cluster_ids", {})
-            included_clusters = {cluster_map.get(unit_id, f"cluster:{unit_id}") for unit_id in included_units}
-            time_complete = not time_codes and len(included_units) == len(analyzed_units) and not base_issues
-            time_rows.append({
-                "scheduled_time": time,
-                "phase": phase,
-                "record_ids": sorted(record_ids),
-                "included_unit_ids": sorted(included_units),
-                "included_record_ids": sorted(included_record_ids),
-                "missing_unit_ids": sorted(missing_units),
-                "invalid_unit_ids": sorted(invalid_units),
-                "included_independent_component_ids": sorted(included_clusters),
-                "included_independent_component_n": len(included_clusters),
-                "analysis_status": "complete" if time_complete else ("insufficient" if included_units else "missing_or_invalid"),
-            })
-            included_sets.append(set(included_units))
-        common = sorted(set.intersection(*included_sets)) if included_sets else []
-        cluster_map = independence_by_arm.get(arm["arm_id"], {}).get("unit_cluster_ids", {})
-        common_clusters = {cluster_map.get(unit_id, f"cluster:{unit_id}") for unit_id in common}
-        if len(common) < 2 or len(common_clusters) < 2:
-            code_item = "common_completer_floor"
-            message = (
-                f"{label} has {len(common)} common completers across schedule visits with "
-                f"{len(common_clusters)} independent components; two independent units are a completeness floor, never power."
-            )
-            issues.add(code_item, message)
-            gaps.add({
-                "domain": domain, "code": code_item, "requirement_id": requirement["requirement_id"],
-                "arm_id": arm["arm_id"], "stratum_id": arm["stratum_id"],
-            })
-            row_codes.add(code_item)
-            row_reasons.append(message)
-        record_complete = not row_codes and all(row["analysis_status"] == "complete" for row in time_rows)
-        if not record_complete:
-            issues.add("requirement_incomplete", f"{label} is not complete across every analyzed unit/schedule visit.")
-            row_codes.add("requirement_incomplete")
-        if record_complete and not duplicate_key:
-            fulfilled_slot_count += 1
-        if common:
-            common_completer_map[requirement["requirement_id"]] = common
-        used_requirement_ids.add(requirement["requirement_id"])
-        return {
-            "requirement_id": requirement["requirement_id"],
-            "role": requirement["role"],
-            "component_key": requirement["component_key"],
-            "arm_id": requirement["arm_id"],
-            "stratum_id": requirement["stratum_id"],
-            "cohort_id": requirement["cohort_id"],
-            "assay_id": requirement["assay_id"],
-            "schedule": requirement["schedule"],
-            "expected_analyzed_unit_ids": analyzed_units,
-            "time_rows": time_rows,
-            "common_completer_unit_ids": common,
-            "common_completer_independent_component_n": len(common_clusters),
-            "blocking_codes": sorted(row_codes),
-            "blocking_reasons": sorted(set(row_reasons)),
-            "record_complete": record_complete,
-        }
 
     for arm in arms:
         for role, component_key in expected_by_arm[arm["arm_id"]]:
             identity = (arm["arm_id"], arm["stratum_id"], role, component_key)
-            processed_expected.add(identity)
             matches = requirements_by_key.get(identity, [])
             if not matches:
                 message = (
@@ -4129,16 +3882,29 @@ def _domain_gate(
                     "stratum_id": arm["stratum_id"], "role": role, "component_key": component_key,
                 })
             for requirement in matches:
-                requirement_rows.append(process_requirement(requirement, arm, duplicate_key=len(matches) > 1))
+                row, common, fulfilled = _domain_process_requirement(
+                    domain, requirement, arm, indexes, independence_by_arm, req_base_issues,
+                    observation_issue_map, adverse_issue_map, eligible_rechallenge_set, issues, gaps,
+                    duplicate_key=len(matches) > 1,
+                )
+                requirement_rows.append(row)
+                used_requirement_ids.add(requirement["requirement_id"])
+                if common:
+                    common_completer_map[requirement["requirement_id"]] = common
+                if fulfilled:
+                    fulfilled_slot_count += 1
     arm_map = indexes["arms"]
-    for requirement in domain_requirements:
-        identity = _requirement_identity_key(requirement)
-        arm = arm_map[requirement["arm_id"]]
-        expected_identities = {
+    expected_identity_by_arm = {
+        arm["arm_id"]: {
             (arm["arm_id"], arm["stratum_id"], role, component_key)
             for role, component_key in expected_by_arm[arm["arm_id"]]
         }
-        if identity not in expected_identities:
+        for arm in arms
+    }
+    for requirement in domain_requirements:
+        identity = _requirement_identity_key(requirement)
+        arm = arm_map[requirement["arm_id"]]
+        if identity not in expected_identity_by_arm[arm["arm_id"]]:
             message = (
                 f"{domain} requirement {requirement['requirement_id']} role {requirement['role']} component "
                 f"{requirement['component_key']} is not expected for arm {arm['arm_id']}."
@@ -4149,10 +3915,18 @@ def _domain_gate(
                 "requirement_id": requirement["requirement_id"], "arm_id": arm["arm_id"],
             })
             if requirement["requirement_id"] not in used_requirement_ids:
-                requirement_rows.append(process_requirement(requirement, arm))
+                row, common, fulfilled = _domain_process_requirement(
+                    domain, requirement, arm, indexes, independence_by_arm, req_base_issues,
+                    observation_issue_map, adverse_issue_map, eligible_rechallenge_set, issues, gaps,
+                )
+                requirement_rows.append(row)
+                used_requirement_ids.add(requirement["requirement_id"])
+                if common:
+                    common_completer_map[requirement["requirement_id"]] = common
+                if fulfilled:
+                    fulfilled_slot_count += 1
     for observation in domain_observations:
-        requirement_id = observation["requirement_id"]
-        if requirement_id not in used_requirement_ids:
+        if observation["requirement_id"] not in used_requirement_ids:
             issues.add("unselected_observation_record", f"{domain} observation {observation['observation_id']} is outside selected requirement scope.")
         issues.extend(observation_issue_map[observation["observation_id"]])
     for record in domain_adverse:
@@ -4160,44 +3934,6 @@ def _domain_gate(
             issues.add("unselected_adverse_record", f"{domain} adverse record {record['adverse_id']} is outside selected requirement scope.")
         issues.extend(adverse_issue_map[record["adverse_id"]])
 
-    eligible_observations = [
-        item for item in domain_observations if item["rechallenge_evidence_role"] != "context_only_persistent"
-    ]
-    context_only_rechallenge_ids = sorted(
-        item["observation_id"] for item in domain_observations
-        if item["rechallenge_evidence_role"] == "context_only_persistent"
-    )
-    positive_ids = sorted(
-        [item["observation_id"] for item in eligible_observations if item["detection_status"] == "positive"]
-        + [item["adverse_id"] for item in domain_adverse if item["harm_outcome"] == "worse_or_adverse"]
-    )
-    negative_zero_ids = sorted(
-        item["observation_id"] for item in eligible_observations
-        if item["detection_status"] in ("negative", "observed_zero")
-    )
-    unknown_ids = sorted(
-        [item["observation_id"] for item in domain_observations if item["status"] != "measured"]
-        + [item["adverse_id"] for item in domain_adverse if item["status"] != "measured"]
-    )
-    measured_ids = sorted(
-        [item["observation_id"] for item in eligible_observations if item["status"] == "measured"]
-        + [item["adverse_id"] for item in domain_adverse if item["status"] == "measured"]
-    )
-    adverse_counts: dict[str, int] = {}
-    occurrence_counts: dict[str, int] = {}
-    for record in domain_adverse:
-        adverse_counts[record["harm_outcome"]] = adverse_counts.get(record["harm_outcome"], 0) + 1
-        occurrence_counts[record["occurrence_kind"]] = occurrence_counts.get(record["occurrence_kind"], 0) + 1
-    terminal_mirror = [
-        {
-            "arm_id": row["arm_id"], "stratum_id": row["stratum_id"],
-            "terminal_disposition_counts": row["terminal_disposition_counts"],
-            "terminal_disposition_ids": row["terminal_disposition_ids"],
-            "terminal_time_missing_unit_ids": row["terminal_time_missing_unit_ids"],
-            "necropsied_true_unit_ids": row["necropsied_true_unit_ids"],
-        }
-        for row in allocation_rows if domain == D5
-    ]
     if not native_eligible_design:
         status = "ineligible"
     elif not populated and entry["status"] == "not_assessed":
@@ -4206,37 +3942,10 @@ def _domain_gate(
         status = "insufficient"
     else:
         status = "measured_complete_for_research_evidence"
-    summary = {
-        "domain": domain,
-        "domain_code": code,
-        "applicable": True,
-        "requirement_rows": sorted(requirement_rows, key=lambda row: row["requirement_id"]),
-        "missing_role_slots": sorted(missing_role_slots, key=lambda row: (row["arm_id"], row["role"], row["component_key"] or "")),
-        "common_completer_unit_ids_by_requirement": {key_id: common_completer_map[key_id] for key_id in sorted(common_completer_map)},
-        "positive_detection_record_ids": positive_ids,
-        "negative_or_zero_detection_record_ids": negative_zero_ids,
-        "below_lod_or_loq_record_ids": sorted(
-            item["observation_id"] for item in eligible_observations
-            if item["detection_status"] in ("below_lod", "below_loq")
-        ),
-        "unknown_or_nonmeasured_record_ids": unknown_ids,
-        "measured_record_ids": measured_ids,
-        "rechallenge_context_only_record_ids": context_only_rechallenge_ids,
-        "adverse_outcome_counts": {key_id: adverse_counts[key_id] for key_id in sorted(adverse_counts)},
-        "adverse_occurrence_counts": {key_id: occurrence_counts[key_id] for key_id in sorted(occurrence_counts)},
-        "unexpected_or_additional_adverse_record_ids": sorted(
-            record["adverse_id"] for record in domain_adverse if record["occurrence_kind"] != "protocol_scheduled"
-        ),
-        "scheduled_coverage_record_ids": sorted(
-            record["adverse_id"] for record in domain_adverse if record["occurrence_kind"] == "protocol_scheduled"
-        ),
-        "terminal_disposition_mirror_by_arm": terminal_mirror,
-        "required_role_slot_count": sum(len(values) for values in expected_by_arm.values()),
-        "fulfilled_role_slot_count": fulfilled_slot_count,
-        "independent_unit_floor": 2,
-        "completeness_floor_is_not_power": True,
-        **gaps.payload(),
-    }
+    summary = _domain_build_summary(
+        domain, code, requirement_rows, missing_role_slots, common_completer_map,
+        domain_observations, domain_adverse, allocation_rows, expected_by_arm, fulfilled_slot_count, gaps,
+    )
     gate = {
         "domain": domain,
         "domain_code": code,
@@ -4327,7 +4036,11 @@ def _claim_gates_dict() -> dict[str, Any]:
     }
 
 
-def _qc_assessment_rows(registries: Mapping[str, Any], indexes: Mapping[str, Mapping[str, Any]]) -> list[dict[str, Any]]:
+def _qc_assessment_rows(
+    registries: Mapping[str, Any],
+    indexes: Mapping[str, Mapping[str, Any]],
+    assessment_issues: _Issues | None = None,
+) -> list[dict[str, Any]]:
     rows = []
     for qc in registries["qc_records"]:
         requirement = indexes["requirements"][qc["requirement_id"]]
@@ -4349,6 +4062,10 @@ def _qc_assessment_rows(registries: Mapping[str, Any], indexes: Mapping[str, Map
         if not _provenance_is_measured(qc) or not qc["direct_empirical"] or not qc["direct_measurement"]:
             codes.append("invalid_qc")
             reasons.append(f"QC {qc['qc_id']} lacks direct measured provenance/flags.")
+        if assessment_issues is not None:
+            for code_item in codes:
+                for reason_item in reasons:
+                    assessment_issues.add(code_item, reason_item)
         rows.append({
             **qc,
             "declared_status": qc["status"],
@@ -4357,6 +4074,49 @@ def _qc_assessment_rows(registries: Mapping[str, Any], indexes: Mapping[str, Map
             "blocking_reasons": sorted(set(reasons)),
         })
     return rows
+
+
+def _count_record_kinds(report_or_parts: Mapping[str, Any]) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    records: list[Any] = [
+        report_or_parts.get("regimen"),
+        report_or_parts.get("research_scope"),
+        report_or_parts.get("design_reporting_inventory", report_or_parts.get("design_reporting")),
+        report_or_parts.get("dataset_provenance", report_or_parts.get("provenance")),
+    ]
+    regimen = report_or_parts.get("regimen")
+    if isinstance(regimen, Mapping):
+        components = regimen.get("components")
+        if isinstance(components, Mapping):
+            records.extend(components.values())
+        records.append(regimen.get("overlap"))
+    for name in (
+        "strata", "arms", "assignment_components", "units", "requirements", "assays", "qc_records",
+        "observations", "adverse_records",
+    ):
+        seq = report_or_parts.get(name)
+        if isinstance(seq, Sequence) and not isinstance(seq, (str, bytes, bytearray)):
+            records.extend(seq)
+    evidence_ledger = report_or_parts.get("evidence_ledger")
+    if isinstance(evidence_ledger, Mapping):
+        records.extend(evidence_ledger.values())
+    for opt_key in ("observational_design", "within_unit_design", "cessation_design"):
+        opt = report_or_parts.get(opt_key)
+        if isinstance(opt, Mapping):
+            records.append(opt)
+            if opt_key == "cessation_design" and isinstance(opt.get("rechallenge"), Mapping):
+                records.append(opt["rechallenge"])
+    for record in records:
+        if not isinstance(record, Mapping):
+            continue
+        if "record_kind" in record:
+            kind = record.get("record_kind", "unknown")
+        elif isinstance(record.get("provenance"), Mapping):
+            kind = record["provenance"].get("record_kind", "unknown")
+        else:
+            continue
+        counts[kind] = counts.get(kind, 0) + 1
+    return {key: counts[key] for key in sorted(counts)}
 
 
 def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
@@ -4454,7 +4214,12 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
         assay = indexes["assays"][observation["assay_id"]]
         arm = indexes["arms"][observation["arm_id"]]
         unit = indexes["units"][observation["unit_id"]]
-        record_issues = _observation_issues(observation, requirement, assay, arm, unit, model_class)
+        record_issues = _observation_issues(
+            observation, requirement, assay, arm, unit, model_class,
+            indexes["schedule_sets"][observation["requirement_id"]],
+            analyzed_set=indexes["analyzed_unit_sets"][arm["arm_id"]],
+            evaluated_set=indexes["evaluated_unit_sets"][arm["arm_id"]],
+        )
         if requirement["domain"] == D5 and requirement["role"] == "rechallenge_response":
             cessation = registries["cessation_design"]
             eligible_ids = set() if cessation is None or cessation["rechallenge"] is None or not cessation["rechallenge"]["applicable"] else set(cessation["rechallenge"]["eligible_unit_ids"])
@@ -4474,16 +4239,35 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
         adverse_issue_map[record["adverse_id"]] = _adverse_issues(
             record, requirement, assay, arm, unit, model_class,
             None if registries["cessation_design"] is None else registries["cessation_design"]["administration_cessation_time"],
+            analyzed_set=indexes["analyzed_unit_sets"][arm["arm_id"]],
+            evaluated_set=indexes["evaluated_unit_sets"][arm["arm_id"]],
+            schedule_set=indexes["schedule_sets"][record["requirement_id"]],
         )
+
+    requirements_by_domain = {domain: [] for domain in EMPIRICAL_DOMAINS}
+    for req in registries["requirements"]:
+        requirements_by_domain[req["domain"]].append(req)
+    observations_by_domain = {domain: [] for domain in EMPIRICAL_DOMAINS}
+    for obs in registries["observations"]:
+        observations_by_domain[obs["domain"]].append(obs)
+    adverse_by_domain = {domain: [] for domain in EMPIRICAL_DOMAINS}
+    for adv in registries["adverse_records"]:
+        adverse_by_domain[adv["domain"]].append(adv)
+    context_issues = _context_provenance_issues(scoped, registries)
 
     gates, summaries, domain_resources = {}, {}, {}
     for domain in EMPIRICAL_DOMAINS:
         gate, summary, resource = _domain_gate(
             domain, scoped, registries, indexes, independence_by_arm, req_base_issues,
             observation_issue_map, adverse_issue_map, allocation_rows, budget,
+            domain_requirements=requirements_by_domain[domain],
+            domain_observations=observations_by_domain[domain],
+            domain_adverse=adverse_by_domain[domain],
+            context_issues=context_issues,
         )
         gates[domain], summaries[domain], domain_resources[domain] = gate, summary, resource
 
+    assessment_issues = _Issues(budget)
     observation_assessments = []
     for observation in registries["observations"]:
         record_issues = observation_issue_map[observation["observation_id"]]
@@ -4500,6 +4284,10 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
             {message for _, message in record_issues} | {message for _, message in base_issues}
             | ({exclusion_reason} if context_only else set())
         )
+        if reasons:
+            primary_code = codes[0] if codes else "observation_blocked"
+            for reason in reasons:
+                assessment_issues.add(primary_code, reason)
         if context_only:
             empirical_status = "measured_context_only_ineligible_for_naive_rechallenge"
         else:
@@ -4516,13 +4304,17 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
         base_issues = req_base_issues[record["requirement_id"]]
         codes = sorted({code for code, _ in record_issues} | {code for code, _ in base_issues})
         reasons = sorted({message for _, message in record_issues} | {message for _, message in base_issues})
+        if reasons:
+            primary_code = codes[0] if codes else "adverse_blocked"
+            for reason in reasons:
+                assessment_issues.add(primary_code, reason)
         adverse_assessments.append({
             **record,
             "empirical_status": "measured_eligible" if record["status"] == "measured" and not codes else "not_measured_or_ineligible",
             "blocking_codes": codes,
             "blocking_reasons": reasons,
         })
-    qc_assessments = _qc_assessment_rows(registries, indexes)
+    qc_assessments = _qc_assessment_rows(registries, indexes, assessment_issues)
     active_arm_ids = {arm["arm_id"] for arm in registries["arms"] if arm["component_keys"]}
     any_observation_treated = any(
         observation["status"] == "measured"
@@ -4569,28 +4361,7 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
         overall_status = "insufficient"
     maximum_claim = "eligible_for_scoped_human_review" if overall_complete else "none"
     claim_flags = {key: False for key in CLAIM_KEYS}
-    record_kind_counts: dict[str, int] = {}
-    for record in (
-        [scoped["regimen"], scoped["research_scope"], scoped["design_reporting"], scoped["provenance"]]
-        + list(registries["strata"]) + list(registries["arms"]) + list(registries["assignment_components"])
-        + list(registries["units"]) + list(registries["requirements"]) + list(registries["assays"])
-        + list(registries["qc_records"]) + list(registries["observations"]) + list(registries["adverse_records"])
-    ):
-        if isinstance(record, Mapping) and isinstance(record.get("provenance"), Mapping):
-            kind = record["provenance"].get("record_kind", "unknown")
-            record_kind_counts[kind] = record_kind_counts.get(kind, 0) + 1
-    for key, entry in registries["evidence_ledger"].items():
-        kind = entry["provenance"]["record_kind"]
-        record_kind_counts[kind] = record_kind_counts.get(kind, 0) + 1
-    if scoped["observational_design"] is not None:
-        kind = scoped["observational_design"]["provenance"]["record_kind"]
-        record_kind_counts[kind] = record_kind_counts.get(kind, 0) + 1
-    if scoped["within_unit_design"] is not None:
-        kind = scoped["within_unit_design"]["provenance"]["record_kind"]
-        record_kind_counts[kind] = record_kind_counts.get(kind, 0) + 1
-    if scoped["cessation_design"] is not None:
-        kind = scoped["cessation_design"]["provenance"]["record_kind"]
-        record_kind_counts[kind] = record_kind_counts.get(kind, 0) + 1
+    record_kind_counts = _count_record_kinds({**scoped, **registries})
     registry_counts = {
         name: len(registries[name]) for name in (
             "strata", "arms", "assignment_components", "units", "requirements", "assays", "qc_records",
@@ -4599,13 +4370,14 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
     }
     resource_usage = {
         "registry_counts": registry_counts,
-        "record_kind_counts": {key: record_kind_counts[key] for key in sorted(record_kind_counts)},
+        "record_kind_counts": record_kind_counts,
         "budget": {
             "required_combinations": budget.required,
             "candidate_scopes": budget.candidates,
             "graph_work": budget.graph,
             "index_work": budget.index,
             "blocking_reasons": budget.blocking_reasons,
+            "blocking_reason_bytes": budget.blocking_reason_bytes,
             "required_combinations_by_domain": {DOMAIN_CODES[code]: budget.by_domain[DOMAIN_CODES[code]] for code in sorted(DOMAIN_CODES)},
             "candidate_scopes_by_domain": {DOMAIN_CODES[code]: budget.candidates_by_domain[DOMAIN_CODES[code]] for code in sorted(DOMAIN_CODES)},
         },
@@ -4615,10 +4387,29 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
             "max_output_bytes": MAX_OUTPUT_BYTES,
             "max_json_nesting": MAX_JSON_NESTING,
             "max_json_nodes": MAX_JSON_NODES,
+            "max_json_integer_digits": MAX_JSON_INTEGER_DIGITS,
+            "max_decimal_digits": MAX_DECIMAL_DIGITS,
+            "max_json_string_chars": MAX_JSON_STRING_CHARS,
+            "max_json_key_chars": MAX_JSON_KEY_CHARS,
+            "max_strata": MAX_STRATA,
+            "max_arms": MAX_ARMS,
+            "max_assignment_components": MAX_ASSIGNMENT_COMPONENTS,
+            "max_units": MAX_UNITS,
+            "max_requirements": MAX_REQUIREMENTS,
+            "max_assays": MAX_ASSAYS,
+            "max_qc_records": MAX_QC_RECORDS,
+            "max_observations": MAX_OBSERVATIONS,
+            "max_adverse_records": MAX_ADVERSE_RECORDS,
+            "max_observations_per_unit": MAX_OBSERVATIONS_PER_UNIT,
+            "max_schedule_assessments": MAX_SCHEDULE_ASSESSMENTS,
             "max_required_combinations": MAX_REQUIRED_COMBINATIONS,
             "max_candidate_scopes": MAX_CANDIDATE_SCOPES,
+            "max_index_work": MAX_INDEX_WORK,
             "max_graph_work": MAX_GRAPH_WORK,
             "max_blocking_reasons": MAX_BLOCKING_REASONS,
+            "max_blocking_reason_bytes": MAX_BLOCKING_REASON_BYTES,
+            "max_blocking_reason_text_bytes": MAX_BLOCKING_REASON_TEXT_BYTES,
+            "max_diagnostic_sample_limit": DIAGNOSTIC_SAMPLE_LIMIT,
             "max_gaps_retained": MAX_GAPS_RETAINED,
         },
         "independent_unit_floor": 2,
@@ -4670,8 +4461,8 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
         "no_interaction_or_safety_score": True,
         "no_treatment_recommendation": True,
         "blocking_reasons": sorted(
-            [reason for gate in gates.values() for reason in gate["blocking_reasons"]]
-            + ([] if treated_scope_measured else ["No measured eligible treated A/B/AB scope record exists."])
+            {reason for gate in gates.values() for reason in gate["blocking_reasons"]}
+            | (set() if treated_scope_measured else {"No measured eligible treated A/B/AB scope record exists."})
         )[:MAX_BLOCKING_REASONS],
     }
     report = {
@@ -4747,82 +4538,242 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def assess_combination_interaction_empirical_input(document: Mapping[str, Any]) -> dict[str, Any]:
-    """Validate native records and return fail-closed pairwise accounting."""
+    """Validate native records and return fail-closed pairwise accounting.
+
+    Numeric contract: inputs should provide finite ``int``, ``float``, or
+    ``Decimal`` values (never ``bool``); ``Decimal`` is preserved natively on
+    parsed inputs and emitted output reports until canonical JSON encoding.
+    """
+    return _build_report(document)
+
+
+def _verify_wave27_extras(report: Mapping[str, Any]) -> None:
+    label = "combination-interaction empirical"
+    input_summary = _mapping(report.get("input_summary"), "input_summary")
+    expected_summary_keys = {
+        "registry_counts",
+        "record_kind_counts",
+        "pairwise_component_limit",
+        "declared_active_component_keys",
+        "three_or_more_component_regimens",
+        "native_eligible_design",
+        "in_vitro_ddi_can_satisfy_native_d2",
+        "non_native_records_inventoried_only",
+        "no_cross_species_model_population_regimen_time_origin_unit_transfer",
+        "nested_artifacts_never_inflate_independent_n",
+    }
+    if not expected_summary_keys.issubset(input_summary.keys()):
+        raise ValueError(f"source native report {label} input_summary keys inconsistent")
+    resource_usage = _mapping(report.get("resource_usage"), "resource_usage")
+    expected_ru_keys = {
+        "registry_counts",
+        "record_kind_counts",
+        "budget",
+        "domain_resource_accounting",
+        "limits",
+        "independent_unit_floor",
+        "completeness_floor_is_not_power",
+    }
+    if not expected_ru_keys.issubset(resource_usage.keys()):
+        raise ValueError(f"source native report {label} resource_usage keys inconsistent")
+    gates = _mapping(report.get("evidence_gates"), "evidence_gates")
+    summaries = _mapping(report.get("domain_summaries"), "domain_summaries")
+    for domain in EMPIRICAL_DOMAINS:
+        summary = _mapping(summaries.get(domain), f"domain_summaries.{domain}")
+        gap_count = summary.get("gap_count")
+        gaps = summary.get("gaps")
+        if type(gap_count) is not int or not isinstance(gaps, list) or summary.get("gaps_truncated") is not (gap_count > len(gaps)):
+            raise ValueError(f"source native report {label} domain_summaries.{domain} gap mirror inconsistent")
+        if gates[domain].get("gate_passed_for_research_evidence") and (gap_count != 0 or summary.get("missing_role_slots")):
+            raise ValueError(f"source native report {label} domain_summaries.{domain} passing gap mirror inconsistent")
+
+    units_by_id = {u["unit_id"]: u for u in report["units"] if isinstance(u, Mapping) and "unit_id" in u}
+    comps_by_id = {c["component_id"]: c for c in report["assignment_components"] if isinstance(c, Mapping) and "component_id" in c}
+    arm_by_id = {a["arm_id"]: a for a in report["arms"] if isinstance(a, Mapping) and "arm_id" in a}
     try:
-        return _build_report(document)
-    except (TypeError, AttributeError, KeyError, IndexError) as error:
-        raise ValueError(f"invalid combination-interaction empirical structure: {error}") from error
+        expected_alloc = [_allocation_conservation_row(arm, units_by_id) for arm in report["arms"]]
+    except (KeyError, TypeError, AttributeError) as error:
+        raise ValueError(f"source native report {label} allocation_conservation inconsistent: {error}") from error
+    if report.get("allocation_conservation") != expected_alloc:
+        raise ValueError(f"source native report {label} allocation_conservation inconsistent")
+    for domain in (D1, D2, D3, D4):
+        if summaries[domain].get("terminal_disposition_mirror_by_arm") != []:
+            raise ValueError(f"source native report {label} domain_summaries.{domain}.terminal_disposition_mirror_by_arm inconsistent")
+    expected_terminal_mirror = (
+        [
+            {
+                "arm_id": row["arm_id"],
+                "stratum_id": row["stratum_id"],
+                "terminal_disposition_counts": row["terminal_disposition_counts"],
+                "terminal_disposition_ids": row["terminal_disposition_ids"],
+                "terminal_time_missing_unit_ids": row["terminal_time_missing_unit_ids"],
+                "necropsied_true_unit_ids": row["necropsied_true_unit_ids"],
+            }
+            for row in expected_alloc
+        ]
+        if gates[D5].get("applicable")
+        else []
+    )
+    if summaries[D5].get("terminal_disposition_mirror_by_arm") != expected_terminal_mirror:
+        raise ValueError(f"source native report {label} domain_summaries.{D5}.terminal_disposition_mirror_by_arm inconsistent")
+    for ind_row in report["independence_accounting"]:
+        arm = arm_by_id.get(ind_row.get("arm_id"))
+        if arm is None:
+            raise ValueError(f"source native report {label} independence_accounting arm_id inconsistent")
+        for field_ids, field_n in (("allocated_unit_ids", "allocated_independent_component_n"), ("analyzed_unit_ids", "analyzed_independent_component_n")):
+            unit_ids = sorted(set(arm.get(field_ids, ())))
+            parent = {u: u for u in unit_ids}
+
+            def _find(x: str) -> str:
+                while parent[x] != x:
+                    parent[x] = parent[parent[x]]
+                    x = parent[x]
+                return x
+
+            first_by_comp: dict[str, str] = {}
+            for uid in unit_ids:
+                for cid in units_by_id.get(uid, {}).get("assignment_component_ids", ()):
+                    if comps_by_id.get(cid, {}).get("clusters_units"):
+                        if cid in first_by_comp:
+                            r1, r2 = _find(first_by_comp[cid]), _find(uid)
+                            if r1 != r2:
+                                parent[max(r1, r2)] = min(r1, r2)
+                        else:
+                            first_by_comp[cid] = uid
+            expected_n = len({_find(u) for u in unit_ids})
+            if ind_row.get(field_n) != expected_n:
+                raise ValueError(f"source native report {label} independence_accounting.{field_n} inconsistent")
+
+    obs_by_id = {o["observation_id"]: o for o in report["observations"] if isinstance(o, Mapping) and "observation_id" in o}
+    for domain in EMPIRICAL_DOMAINS:
+        dom_obs = [o for o in report["observations"] if isinstance(o, Mapping) and o.get("domain") == domain]
+        expected_ctx = sorted(
+            o["observation_id"] for o in dom_obs if o.get("rechallenge_evidence_role") == "context_only_persistent"
+        )
+        if summaries[domain].get("rechallenge_context_only_record_ids") != expected_ctx:
+            raise ValueError(f"source native report {label} domain_summaries.{domain}.rechallenge_context_only_record_ids inconsistent")
+
+    for row in report["observation_assessments"]:
+        orig = obs_by_id.get(row.get("observation_id"), {})
+        if row.get("rechallenge_evidence_role") != orig.get("rechallenge_evidence_role"):
+            raise ValueError(f"source native report {label} observation_assessments.rechallenge_evidence_role inconsistent")
+        context_only = row.get("rechallenge_evidence_role") == "context_only_persistent"
+        expected_status = (
+            "measured_context_only_ineligible_for_naive_rechallenge"
+            if context_only
+            else ("measured_eligible" if row.get("status") == "measured" and not row.get("blocking_codes") else "not_measured_or_ineligible")
+        )
+        if row.get("empirical_status") != expected_status:
+            raise ValueError(f"source native report {label} observation_assessments.empirical_status inconsistent")
+
+    for row in report["adverse_assessments"]:
+        expected_status = "measured_eligible" if row.get("status") == "measured" and not row.get("blocking_codes") else "not_measured_or_ineligible"
+        if row.get("empirical_status") != expected_status:
+            raise ValueError(f"source native report {label} adverse_assessments.empirical_status inconsistent")
+
+
+_REPORT_SPEC = _core.EmpiricalReportSpec(
+    schema_id=SCHEMA_ID,
+    label="combination-interaction empirical",
+    analysis_kind=ANALYSIS_KIND,
+    domains=EMPIRICAL_DOMAINS,
+    domain_codes=DOMAIN_CODES,
+    domain_ledger_keys=DOMAIN_LEDGER_KEYS,
+    core_domain_codes=CORE_CODES,
+    required_report_keys=(
+        "schema_id", "analysis_kind", "scope_key", "research_only", "dataset_id", "scope_id",
+        "scope_provenance", "scope_authenticated", "species_id", "taxonomic_class", "model_id",
+        "population_id", "population_description", "model_class", "design_class", "unit_kind",
+        "time_origin_id", "time_unit", "maximum_followup", "design_structure", "claim_target",
+        "interaction_scale", "contrast_support", "regimen", "research_scope",
+        "design_reporting_inventory", "observational_design", "within_unit_design",
+        "cessation_design", "cessation_summary", "dataset_provenance", "strata", "arms",
+        "assignment_components", "units", "requirements", "assays", "qc_records", "observations",
+        "adverse_records", "evidence_ledger", "input_summary", "independence_accounting",
+        "allocation_conservation", "domain_summaries", "evidence_gates",
+        "observation_assessments", "adverse_assessments", "qc_assessments",
+        "research_completeness", "claim_flags", "readiness", "nonclaims", "resource_usage",
+        "limitations", "method_limitations",
+    ),
+    registry_fields=(
+        "strata", "arms", "assignment_components", "units", "requirements", "assays", "qc_records",
+        "observations", "adverse_records",
+    ),
+    object_fields=(
+        "contrast_support", "regimen", "research_scope", "design_reporting_inventory",
+        "dataset_provenance",
+    ),
+    claim_keys=CLAIM_KEYS,
+    nonclaims=NONCLAIMS,
+    method_limitations=LIMITATIONS,
+    expected_readiness_reasons=(NONCLAIMS["scoped_review_only"], NONCLAIMS["declared_provenance_unverified"]),
+    native_model_classes=NATIVE_MODEL_CLASSES,
+    native_design_classes=NATIVE_DESIGN_CLASSES,
+    registry_count_fields=(
+        "strata", "arms", "assignment_components", "units", "requirements", "assays", "qc_records",
+        "observations", "adverse_records",
+    ),
+    limit_keys={"max_diagnostic_sample_limit": "DIAGNOSTIC_SAMPLE_LIMIT"},
+    record_kind_extractor=_count_record_kinds,
+    check_contrast_support_vs_arms=True,
+    extra_verifier=_verify_wave27_extras,
+)
 
 
 def _validate_emitted_report(document: Mapping[str, Any], *, source_id: str = "native report") -> dict[str, Any]:
-    """Privately reconstruct and exactly rebuild every native mirror before emission."""
-    report = _mapping(document, f"source {source_id}")
-    if report.get("schema_id") != SCHEMA_ID:
-        raise ValueError(f"source {source_id} has unsupported combination-interaction empirical schema")
-    required = {
-        "dataset_id", "scope_id", "model_class", "design_class", "species_id", "taxonomic_class", "model_id",
-        "population_id", "population_description", "unit_kind", "time_origin_id", "time_unit", "maximum_followup",
-        "design_structure", "claim_target", "interaction_scale", "contrast_support", "regimen", "research_scope", "design_reporting_inventory", "observational_design",
-        "within_unit_design", "cessation_design", "dataset_provenance", "strata", "arms", "assignment_components",
-        "units", "requirements", "assays", "qc_records", "observations", "adverse_records", "evidence_ledger",
-        "limitations",
-    }
-    missing = sorted(required - report.keys())
-    if missing:
-        raise ValueError(f"source {source_id} is missing native report fields: {', '.join(missing)}")
-    reconstructed = {
-        "schema_id": INPUT_SCHEMA_ID,
-        "dataset_id": report["dataset_id"],
-        "scope_id": report["scope_id"],
-        "model_class": report["model_class"],
-        "design_class": report["design_class"],
-        "species_id": report["species_id"],
-        "taxonomic_class": report["taxonomic_class"],
-        "model_id": report["model_id"],
-        "population_id": report["population_id"],
-        "population_description": report["population_description"],
-        "unit_kind": report["unit_kind"],
-        "time_origin_id": report["time_origin_id"],
-        "time_unit": report["time_unit"],
-        "maximum_followup": report["maximum_followup"],
-        "design_structure": report["design_structure"],
-        "claim_target": report["claim_target"],
-        "interaction_scale": report["interaction_scale"],
-        "contrast_support": report["contrast_support"],
-        "regimen": report["regimen"],
-        "research_scope": report["research_scope"],
-        "design_reporting": report["design_reporting_inventory"],
-        "observational_design": report["observational_design"],
-        "within_unit_design": report["within_unit_design"],
-        "cessation_design": report["cessation_design"],
-        "provenance": report["dataset_provenance"],
-        **{name: report[name] for name in (
-            "strata", "arms", "assignment_components", "units", "requirements", "assays", "qc_records",
-            "observations", "adverse_records", "evidence_ledger",
-        )},
-        "limitations": report["limitations"],
-    }
-    _preflight_serialized_ceiling(reconstructed)
-    try:
-        expected = _build_report(reconstructed)
-    except (TypeError, AttributeError, KeyError, IndexError) as error:
-        raise ValueError(f"source {source_id} has invalid native reconstruction structure: {error}") from error
-    if not _json_exact_equal(report, expected):
-        raise ValueError(
-            f"source {source_id} combination-interaction native identities, conservation, counts, gates, claims, readiness, or resource mirrors are inconsistent"
-        )
-    return report
+    """Structurally verify emitted combination-interaction report without re-running _build_report."""
+    _core.verify_emitted_report_v1(
+        document,
+        _REPORT_SPEC,
+        source_id=source_id,
+        limits={
+            "MAX_INPUT_BYTES": MAX_INPUT_BYTES,
+            "MAX_OUTPUT_BYTES": MAX_OUTPUT_BYTES,
+            "MAX_JSON_NESTING": MAX_JSON_NESTING,
+            "MAX_JSON_NODES": MAX_JSON_NODES,
+            "MAX_JSON_INTEGER_DIGITS": MAX_JSON_INTEGER_DIGITS,
+            "MAX_DECIMAL_DIGITS": MAX_DECIMAL_DIGITS,
+            "MAX_JSON_STRING_CHARS": MAX_JSON_STRING_CHARS,
+            "MAX_JSON_KEY_CHARS": MAX_JSON_KEY_CHARS,
+            "MAX_STRATA": MAX_STRATA,
+            "MAX_ARMS": MAX_ARMS,
+            "MAX_ASSIGNMENT_COMPONENTS": MAX_ASSIGNMENT_COMPONENTS,
+            "MAX_UNITS": MAX_UNITS,
+            "MAX_REQUIREMENTS": MAX_REQUIREMENTS,
+            "MAX_ASSAYS": MAX_ASSAYS,
+            "MAX_QC_RECORDS": MAX_QC_RECORDS,
+            "MAX_OBSERVATIONS": MAX_OBSERVATIONS,
+            "MAX_ADVERSE_RECORDS": MAX_ADVERSE_RECORDS,
+            "MAX_OBSERVATIONS_PER_UNIT": MAX_OBSERVATIONS_PER_UNIT,
+            "MAX_SCHEDULE_ASSESSMENTS": MAX_SCHEDULE_ASSESSMENTS,
+            "MAX_REQUIRED_COMBINATIONS": MAX_REQUIRED_COMBINATIONS,
+            "MAX_CANDIDATE_SCOPES": MAX_CANDIDATE_SCOPES,
+            "MAX_INDEX_WORK": MAX_INDEX_WORK,
+            "MAX_GRAPH_WORK": MAX_GRAPH_WORK,
+            "MAX_BLOCKING_REASONS": MAX_BLOCKING_REASONS,
+            "MAX_BLOCKING_REASON_BYTES": MAX_BLOCKING_REASON_BYTES,
+            "MAX_BLOCKING_REASON_TEXT_BYTES": MAX_BLOCKING_REASON_TEXT_BYTES,
+            "DIAGNOSTIC_SAMPLE_LIMIT": DIAGNOSTIC_SAMPLE_LIMIT,
+            "MAX_GAPS_RETAINED": MAX_GAPS_RETAINED,
+        },
+        nonclaims=NONCLAIMS,
+        limitations=LIMITATIONS,
+    )
+    return document
 
 
-def encode_combination_interaction_empirical(report: Mapping[str, Any]) -> bytes:
-    """Exactly size, privately rebuild/validate, then emit canonical JSON plus newline."""
+def encode_combination_interaction_empirical(report: Mapping[str, Any], *, validate: bool = True) -> bytes:
+    """Single-pass bounded canonical encode plus newline, structurally validating emitted output when enabled."""
     if MAX_OUTPUT_BYTES < 1:
         raise ValueError("combination-interaction empirical report cannot fit a trailing newline")
-    size_writer = _CanonicalSizeWriter(MAX_OUTPUT_BYTES - 1)
-    _emit_canonical(report, size_writer)
-    size_writer.finish()
-    _validate_emitted_report(report)
-    writer = _CanonicalWriter(MAX_OUTPUT_BYTES)
-    _emit_canonical(report, writer)
-    writer.write(b"\n")
-    return writer.finish()
+    writer = _CanonicalWriter(MAX_OUTPUT_BYTES - 1)
+    try:
+        _emit_canonical(report, writer)
+    except ValueError as error:
+        if "serialized bytes" in str(error):
+            raise ValueError(f"{error} plus newline") from error
+        raise
+    data = writer.finish() + b"\n"
+    if validate:
+        _validate_emitted_report(report)
+    return data

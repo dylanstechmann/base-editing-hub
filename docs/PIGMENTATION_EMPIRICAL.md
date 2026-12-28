@@ -525,8 +525,8 @@ pigmentation-empirical adapter (`baseevidence-pigmentation-evidence/1`) without
 changing original request or artifact pins. The adapter checks exact scope
 equality, analysis kind, `research_only`, `declared_unverified`/
 `scope_authenticated: false`, and `biological_validation_status:
-not_established_by_this_tool`, then privately revalidates the emitted report
-exactly once (no public assessor, simulator, or calibrator) and retains native
+not_established_by_this_tool`, then validates the emitted report once structurally
+via `SourcePlan` ingress (no `_build_report`, public assessor, simulator, or calibrator) and retains native
 summaries, observations, assessments, ledger, native `resource_usage` exactly
 (including the 500,000 observation-lookup budget charged before every bucket
 match with `limit`/`used`/`by_domain`/charge scope and the separate 200,000
@@ -596,12 +596,17 @@ uvx ruff check src/baseevidence/pigmentation_empirical.py \
 - Deterministic ledger replay: stdout/file byte-identical; no-clobber exits 2
   without modifying existing bytes.
 - All **11 prior ledger artifact pins** and the **3 prior composed hashes**
-  below are preserved. Independent focused closure is complete (**all current
-  findings closed, including endpoint coverage, with no material regression**);
-  publication/checkpoint manifest/tag/push is the only remaining step and is
-  not yet completed.
+  below are preserved (historical Wave 20 checkpoint
+  `checkpoint/wave20-pigmentation-empirical-endpoint-coverage-remediation-2026-12-18`).
 
-Current pins (all uncommitted; repin intentionally only after a real change):
+Inspect the machine-generated contract (`required_root_keys`, enums, `NONCLAIMS`,
+selectors, and limits) via `basehub schema --contract pigmentation_evidence`.
+Python API callers of `assess_pigmentation_empirical_input` may pass exact
+`Decimal` or finite numeric inputs, receive normalized `Decimal` values inside
+returned dictionaries, and should serialize via `encode_pigmentation_empirical`
+rather than `json.dumps`.
+
+Wave 20 pins (repin intentionally only after a real change):
 
 | Artifact | Bytes | SHA-256 |
 | --- | --- | --- |

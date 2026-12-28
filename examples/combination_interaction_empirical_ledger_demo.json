@@ -48,10 +48,10 @@
   "ledger_id": "SYNTHETIC-TEST-ONLY-combination-interaction-empirical-safety-ledger-nonbiological-unverified",
   "reports": [
     {
-      "bytes": 41063,
+      "bytes": 39365,
       "path": "cross_model_safety_ledger/combination_interaction_empirical.json",
       "scope_id": "SYNTHETIC-TEST-ONLY-empty-combination-interaction-scope",
-      "sha256": "12556494ef0eb42fb1c12c9ea1a6538913aa9ccba58c24a1f022dddd7d9c553f",
+      "sha256": "caa28a358b7e4b206e17125b4da3741efa9af2aa46c241bbfb7359ea4a5eea0b",
       "source_id": "SYNTHETIC-TEST-ONLY-combination-interaction-empirical-nonbiological-unverified"
     }
   ],

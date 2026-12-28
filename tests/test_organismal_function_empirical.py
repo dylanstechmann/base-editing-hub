@@ -1833,11 +1833,19 @@ class OrganismalFunctionEmpiricalChecks(unittest.TestCase):
         with mock.patch.object(empirical, "assess_organismal_function_empirical_input") as public:
             with mock.patch.object(empirical, "_build_report", wraps=empirical._build_report) as private:
                 validated = empirical._validate_emitted_report(copy.deepcopy(report))
-            private.assert_called_once()
+            private.assert_not_called()
         public.assert_not_called()
         self.assertEqual(validated, report)
         for key in ("observations", "evidence_ledger", "domain_summaries", "evidence_gates", "research_completeness"):
             self.assertIn(key, validated)
+        forged_readiness = copy.deepcopy(report)
+        forged_readiness["readiness"]["clinical_ready"] = True
+        with self.assertRaisesRegex(ValueError, "inconsistent"):
+            empirical._validate_emitted_report(forged_readiness)
+        forged_summary = copy.deepcopy(report)
+        forged_summary["input_summary"]["observation_count"] = 0
+        with self.assertRaisesRegex(ValueError, "inconsistent"):
+            empirical._validate_emitted_report(forged_summary)
 
 
     def test_durability_proxy_endpoint_roles_fail_closed(self):

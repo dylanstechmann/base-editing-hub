@@ -54,10 +54,10 @@
   "ledger_id": "SYNTHETIC-TEST-ONLY-genomic-instability-oncogenic-empirical-safety-ledger-nonbiological-unverified",
   "reports": [
     {
-      "bytes": 43279,
+      "bytes": 41525,
       "path": "cross_model_safety_ledger/genomic_instability_oncogenic_empirical.json",
       "scope_id": "SYNTHETIC-TEST-ONLY-scope-not-biological",
-      "sha256": "b680d4366f73bb87e761e518639be8a211049ad67419efeb310c595e6708c5d1",
+      "sha256": "87d846aedf217ed24807e9b5d620a1879cfb2c99c19e68c6e0c9973278ba084d",
       "source_id": "SYNTHETIC-TEST-ONLY-genomic-instability-oncogenic-empirical-nonbiological-unverified"
     }
   ],

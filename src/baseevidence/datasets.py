@@ -27,6 +27,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import unquote, urlparse
 from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
+from baseevidence import atomic_io
 from baseevidence.audit import parse_json
 
 HEX64 = re.compile(r"[0-9a-f]{64}")
@@ -134,32 +135,42 @@ def _contained_file(base, relative, name):
 
 def _write_atomic(path, block):
     """Create a same-directory temp file and replace the target only on full write."""
-    fd, temp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    path = Path(path)
+    temp_dir = Path(tempfile.mkdtemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp"))
+    temp_file = temp_dir / path.name
+    o_binary = getattr(os, "O_BINARY", 0)
+    fd = None
     try:
+        fd = os.open(temp_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL | o_binary, 0o666)
         with os.fdopen(fd, "wb") as stream:
+            fd = None
             stream.write(block)
-        os.chmod(temp_name, 0o644)
-        os.replace(temp_name, path)
-    except BaseException:
-        Path(temp_name).unlink(missing_ok=True)
-        raise
+        os.replace(temp_file, path)
+    finally:
+        if fd is not None:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+        try:
+            temp_file.unlink(missing_ok=True)
+        except OSError:
+            pass
+        try:
+            temp_dir.rmdir()
+        except OSError:
+            pass
 
 
 def _write_exclusive(path, block):
-    """Write a temp file, then hard-link it into place so an existing receipt is never replaced."""
-    fd, temp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    """Write exclusively without replacing an existing receipt or overriding umask."""
+    path = Path(path)
     try:
-        with os.fdopen(fd, "wb") as stream:
-            stream.write(block)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.chmod(temp_name, 0o644)
-        try:
-            os.link(temp_name, path)
-        except FileExistsError as error:
+        atomic_io.write_exclusive_atomic(path, block, label="dataset artifact")
+    except ValueError as error:
+        if "already exists" in str(error) or "append-only" in str(error):
             raise ValueError(f"dataset artifact exists already; receipts are append-only: {path}") from error
-    finally:
-        Path(temp_name).unlink(missing_ok=True)
+        raise
 
 
 def _rows_bytes(rows):

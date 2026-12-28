@@ -1,10 +1,10 @@
 import copy
 import hashlib
+import importlib
 import io
 import json
 import os
 import random
-import runpy
 import shutil
 import subprocess
 import sys
@@ -23,6 +23,8 @@ from baseevidence.cli import main
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 TEST_DIR = Path(__file__).resolve().parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 EXAMPLE_DIR = REPO_ROOT / "examples" / "cross_model_safety_ledger"
 DEMO_INPUT = REPO_ROOT / "examples" / "genomic_instability_oncogenic_empirical_demo.json"
 NEW_ARTIFACT = EXAMPLE_DIR / "genomic_instability_oncogenic_empirical.json"
@@ -30,7 +32,10 @@ NEW_REQUEST = REPO_ROOT / "examples" / "genomic_instability_oncogenic_empirical_
 SCOPE = "SYNTHETIC-TEST-ONLY-scope-not-biological"
 DOMAINS = tuple(ledger_module.GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_DOMAINS.values())
 SELECTORS = tuple(ledger_module.GENOMIC_SELECTOR_KINDS)
-NATIVE = runpy.run_path(str(TEST_DIR / "test_genomic_instability_oncogenic_empirical.py"))
+NATIVE = vars(
+    sys.modules.get("test_genomic_instability_oncogenic_empirical")
+    or importlib.import_module("tests.test_genomic_instability_oncogenic_empirical")
+)
 
 
 class CountingList(list):
@@ -314,12 +319,12 @@ class Wave28GenomicInstabilityOncogenicLedgerBasicChecks(unittest.TestCase):
         demo_input_raw = DEMO_INPUT.read_bytes()
         self.assertEqual(len(demo_input_raw), 11250)
         self.assertEqual(hashlib.sha256(demo_input_raw).hexdigest(), "a3b20feebec186a22406e2e2e391611b75386230243a5bce25859455ccaecac0")
-        self.assertEqual(len(self.demo_raw), 43279)
-        self.assertEqual(hashlib.sha256(self.demo_raw).hexdigest(), "b680d4366f73bb87e761e518639be8a211049ad67419efeb310c595e6708c5d1")
+        self.assertEqual(len(self.demo_raw), 41525)
+        self.assertEqual(hashlib.sha256(self.demo_raw).hexdigest(), "87d846aedf217ed24807e9b5d620a1879cfb2c99c19e68c6e0c9973278ba084d")
         self.assertEqual(self.demo_raw, NEW_ARTIFACT.read_bytes())
         request_raw = NEW_REQUEST.read_bytes()
         self.assertEqual(len(request_raw), 2722)
-        self.assertEqual(hashlib.sha256(request_raw).hexdigest(), "c2eaabc53ab660038f46d0d1f3737fec38a3a805034b988a07cdcc012f3e04b0")
+        self.assertEqual(hashlib.sha256(request_raw).hexdigest(), "7e24c5a88ef7d735c0d0a767f928edd67f137bcbd641442a94f551c7aebb2fc5")
         request_document = json.loads(request_raw)
         self.assertEqual(request_document["reports"][0]["path"], "cross_model_safety_ledger/genomic_instability_oncogenic_empirical.json")
         self.assertEqual(request_document["reports"][0]["bytes"], len(self.demo_raw))
@@ -335,8 +340,8 @@ class Wave28GenomicInstabilityOncogenicLedgerBasicChecks(unittest.TestCase):
         self.assertEqual(code1, 0, stderr1)
         self.assertEqual(code2, 0, stderr2)
         self.assertEqual(stdout1, stdout2)
-        self.assertEqual(len(stdout1), 322224)
-        self.assertEqual(hashlib.sha256(stdout1).hexdigest(), "8bfdc34f183beaab821a6d24613b2f1d51c22b2603c4249d2157ae00092d4109")
+        self.assertEqual(len(stdout1), 320322)
+        self.assertEqual(hashlib.sha256(stdout1).hexdigest(), "8b00f8f519b59662e275003b6b79a56f1681bba49bf9438fffb22f9e90dc6579")
         self.assertTrue(stdout1.endswith(b"\n"))
         report = json.loads(stdout1)
         self.assertEqual(len(report["sources"]), 1)
@@ -418,8 +423,8 @@ class Wave28GenomicInstabilityOncogenicLedgerBasicChecks(unittest.TestCase):
             report = ledger_module.compose_safety_evidence_ledger(NEW_REQUEST)
             self.assertEqual(validator.call_count, 1)
             encoded = ledger_module.encode_safety_evidence_ledger(report)
-            self.assertEqual(len(encoded), 322224)
-            self.assertEqual(hashlib.sha256(encoded).hexdigest(), "8bfdc34f183beaab821a6d24613b2f1d51c22b2603c4249d2157ae00092d4109")
+            self.assertEqual(len(encoded), 320322)
+            self.assertEqual(hashlib.sha256(encoded).hexdigest(), "8b00f8f519b59662e275003b6b79a56f1681bba49bf9438fffb22f9e90dc6579")
         document = NATIVE["measured_animal_document"]()
         report, raw = native_report(document)
         self.assertEqual(report["research_completeness"]["maximum_positive_claim"], empirical.MAXIMUM_POSITIVE_CLAIM)
@@ -551,8 +556,8 @@ class Wave28GenomicInstabilityOncogenicLedgerBasicChecks(unittest.TestCase):
             "chromatin_multiomic_empirical.json": "108f9eacf549265d397b01bd831f9b18761bae2712e240443c707f4f99f687ab",
             "clonal.json": "82b2c9a8d0c964e2362e370b4f4232cb1965a40bacbc982fb74fb81d71bca900",
             "clonal_spatial_empirical.json": "f82108b4c621b5702226181640dae464236b5a219598bcc72e7125a0ba51dc08",
-            "combination_interaction_empirical.json": "12556494ef0eb42fb1c12c9ea1a6538913aa9ccba58c24a1f022dddd7d9c553f",
-            "combination_interaction_empirical_ledger_demo.json": "1be424167c6d04b8392611ee229c772c1bb87b159d3309a420d6ea0004af7652",
+            "combination_interaction_empirical.json": "caa28a358b7e4b206e17125b4da3741efa9af2aa46c241bbfb7359ea4a5eea0b",
+            "combination_interaction_empirical_ledger_demo.json": "7c9b1d067f0dd81d1ff34f15c624d684ef8aa616148a07461542098967ee362e",
             "epigenetic.json": "7737c956a50afce7331e3425ebe8099a1cc4ae764861c97c0cfef20547a613f5",
             "immune_pathology_empirical.json": "40dc8fc0ce96bbba1363ea1408e9e0ee8b5b3cf357dd89694ef85725a95e38e2",
             "organismal_exposure_empirical.json": "452f543d3d2b99ff6ba2e9e5d84c058e7e7a25aa9b1cf4754e6e42ac5e1c9070",
@@ -576,8 +581,8 @@ class Wave28GenomicInstabilityOncogenicLedgerBasicChecks(unittest.TestCase):
             "regenerative_repair_empirical_ledger_demo.json": "d0b6c51e917d56629211627c085eac5375fef0fdea2a7da20b0b303b995b710a",
         }
         wave28_artifact_request_pins = {
-            "genomic_instability_oncogenic_empirical.json": "b680d4366f73bb87e761e518639be8a211049ad67419efeb310c595e6708c5d1",
-            "genomic_instability_oncogenic_empirical_ledger_demo.json": "c2eaabc53ab660038f46d0d1f3737fec38a3a805034b988a07cdcc012f3e04b0",
+            "genomic_instability_oncogenic_empirical.json": "87d846aedf217ed24807e9b5d620a1879cfb2c99c19e68c6e0c9973278ba084d",
+            "genomic_instability_oncogenic_empirical_ledger_demo.json": "7e24c5a88ef7d735c0d0a767f928edd67f137bcbd641442a94f551c7aebb2fc5",
         }
         root_demo_names = {
             "combination_interaction_empirical_ledger_demo.json",
@@ -617,11 +622,11 @@ class Wave28GenomicInstabilityOncogenicLedgerBasicChecks(unittest.TestCase):
             "request_reproductive_developmental.json": "4abec5bb42d125b7a927d041a21189751d0e632d298301afd884e70f1446dd64",
             "request_plant_regeneration_generational.json": "56dfa42fb950f968b7dc4fb8069b941c867088620b7fe1752918e75eeb15c0ea",
             "request_longevity_aging.json": "81eacf6ae1a4953694d5784b3df414554bba7dbe894a475ed09670833e032f5d",
-            "combination_interaction_empirical_ledger_demo.json": "804a8cb14541f27081dddf96384ebd677d64723bbbdba45e4b208d32c3b4d344",
+            "combination_interaction_empirical_ledger_demo.json": "ded62d6daa7eb7f948f18fda1b4341d80a22412832a077ed413be5ade06ab879",
             "regenerative_repair_empirical_ledger_demo.json": "d699aa60a477db8921be7c7b1d60ac70dfcde7d94a1a67cf137507a41913d84e",
         }
         wave28_composed_pins = {
-            "genomic_instability_oncogenic_empirical_ledger_demo.json": "8bfdc34f183beaab821a6d24613b2f1d51c22b2603c4249d2157ae00092d4109",
+            "genomic_instability_oncogenic_empirical_ledger_demo.json": "8b00f8f519b59662e275003b6b79a56f1681bba49bf9438fffb22f9e90dc6579",
         }
         self.assertEqual(len(pre_wave28_composed_pins), 11)
         self.assertEqual(len(wave28_composed_pins), 1)
@@ -659,7 +664,7 @@ class Wave28GenomicInstabilityOncogenicLedgerBasicChecks(unittest.TestCase):
             request_path.write_bytes(NEW_REQUEST.read_bytes())
             code, expected, stderr = invoke_cli(["compose-safety-evidence-ledger", "--request", str(request_path)])
             self.assertEqual(code, 0, stderr)
-            self.assertEqual(len(expected), 322224)
+            self.assertEqual(len(expected), 320322)
             output = root / "out.json"
             code, printed, stderr = invoke_cli(["compose-safety-evidence-ledger", "--request", str(request_path), "--out", str(output)])
             self.assertEqual(code, 0, stderr)
@@ -1668,10 +1673,10 @@ class Wave28GenomicInstabilityOncogenicLedgerBasicChecks(unittest.TestCase):
         expected = ledger_module.encode_safety_evidence_ledger(
             ledger_module.compose_safety_evidence_ledger(NEW_REQUEST)
         )
-        self.assertEqual(len(expected), 322224)
+        self.assertEqual(len(expected), 320322)
         self.assertEqual(
             hashlib.sha256(expected).hexdigest(),
-            "8bfdc34f183beaab821a6d24613b2f1d51c22b2603c4249d2157ae00092d4109",
+            "8b00f8f519b59662e275003b6b79a56f1681bba49bf9438fffb22f9e90dc6579",
         )
         normal_number = ledger_module._canonical_genomic_number(Decimal("1.2500"))
         normal_complete = ledger_module.encode_safety_evidence_ledger(self.complete["animal"][2])
@@ -1810,10 +1815,10 @@ class Wave28GenomicInstabilityOncogenicLedgerBasicChecks(unittest.TestCase):
             request_path.write_bytes(NEW_REQUEST.read_bytes())
             code, expected, stderr = invoke_cli(["compose-safety-evidence-ledger", "--request", str(request_path)])
             self.assertEqual(code, 0, stderr)
-            self.assertEqual(len(expected), 322224)
+            self.assertEqual(len(expected), 320322)
             self.assertEqual(
                 hashlib.sha256(expected).hexdigest(),
-                "8bfdc34f183beaab821a6d24613b2f1d51c22b2603c4249d2157ae00092d4109",
+                "8b00f8f519b59662e275003b6b79a56f1681bba49bf9438fffb22f9e90dc6579",
             )
             self.assertNotIn("Traceback", stderr)
             output = root / "out.json"
@@ -2978,6 +2983,110 @@ class Wave28GenomicInstabilityOncogenicLedgerBasicChecks(unittest.TestCase):
             ledger_module._canonical_genomic_json(plain),
         )
         self.assertEqual(len(via_empty_cache["native_domains"]), 6)
+
+    def test_m2_2_cross_source_synthetic_and_same_source_failed_not_suppressed(self):
+        doc_a = NATIVE["measured_animal_document"]()
+        scope_a = doc_a["scope_id"]
+        _rep_a, raw_a = native_report(doc_a)
+        obs_id = doc_a["observations"][0]["observation_id"]
+
+        doc_b = copy.deepcopy(doc_a)
+        doc_b["observations"][0]["provenance"]["record_kind"] = "synthetic"
+        _rep_b, raw_b = native_report(doc_b)
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "a.json").write_bytes(raw_a)
+            (root / "b.json").write_bytes(raw_b)
+            req = {
+                "schema_id": ledger_module.INPUT_SCHEMA_ID,
+                "ledger_id": "TEST-WAVE28-M22",
+                "reports": [
+                    {"source_id": "SRC-A", "path": "a.json", "bytes": len(raw_a), "sha256": hashlib.sha256(raw_a).hexdigest(), "scope_id": scope_a},
+                    {"source_id": "SRC-B", "path": "b.json", "bytes": len(raw_b), "sha256": hashlib.sha256(raw_b).hexdigest(), "scope_id": scope_a},
+                ],
+                "claims": [{
+                    "claim_id": "TEST-WAVE28-M22-CLAIM",
+                    "claim_kind": "research_evidence_completeness",
+                    "scope_id": scope_a,
+                    "requirements": [{"domain": empirical.D1, "observation_ids": [obs_id]}],
+                }],
+            }
+            req_path = root / "req.json"
+            req_path.write_text(json.dumps(req))
+            with (
+                mock.patch.object(ledger_module, "MAX_GENOMIC_ADAPTER_SERIALIZED_BYTES", 100_000_000),
+                mock.patch.object(ledger_module, "MAX_GENOMIC_OUTPUT_BYTES", 100_000_000),
+                mock.patch.object(ledger_module, "MAX_OUTPUT_BYTES", 100_000_000),
+            ):
+                composed = ledger_module.compose_safety_evidence_ledger(req_path)
+            cov = composed["coverage"][0]
+            self.assertNotEqual(cov["status"], "satisfied_measured_complete")
+            self.assertIn("unresolved_evidence_status_conflict", cov["blocking_codes"])
+
+            # Same-source non-measured (unevaluable) observation is not suppressed by eligible_over_context
+            doc_fail = copy.deepcopy(doc_a)
+            doc_fail["observations"][0].update(
+                status="unevaluable",
+                status_reason="TEST-ONLY unevaluable assay",
+                detection_status="not_applicable",
+                native_value=None,
+                native_text=None,
+                lod=None,
+                loq=None,
+            )
+            _rep_f, raw_f = native_report(doc_fail)
+            failed_composed = compose_single(
+                raw_f, scope_a, [{"domain": empirical.D1, "observation_ids": [obs_id]}],
+                source_id="SRC-FAIL",
+            )
+            self.assertEqual(failed_composed["coverage"][0]["status"], "blocked_unevaluable")
+
+    def test_h8_2_end_to_end_caps_through_compose_and_non_ascii_ascii_cli(self):
+        doc = NATIVE["measured_animal_document"]()
+        scope_id = doc["scope_id"]
+        _rep, raw = native_report(doc)
+        obs_ids = [item["observation_id"] for item in doc["observations"][:3]]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "report.json").write_bytes(raw)
+            req_path = root / "request.json"
+            req_path.write_text(json.dumps(request_for(
+                "TEST-WAVE28-E2E-CAP", "report.json", raw, scope_id,
+                [{"domain": empirical.D1, "observation_ids": obs_ids}],
+            )))
+            for const_name, value, expected_msg in (
+                ("MAX_GENOMIC_JSON_NODES", 5, "raw JSON nodes exceed"),
+                ("MAX_GENOMIC_RAW_REGISTRY_ITEMS", 1, "raw registry items exceed"),
+                ("MAX_GENOMIC_ADAPTER_STATUS_RECORDS", 1, "adapter preflight_status_records exceeds"),
+                ("MAX_GENOMIC_ADAPTER_SERIALIZED_BYTES", 100, "adapter serialized lower bound exceeds"),
+                ("MAX_GENOMIC_SELECTOR_OCCURRENCES", 1, "selector occurrence work exceeds"),
+                ("MAX_GENOMIC_OUTPUT_BYTES", 100, "projected serialized output exceeds 100 bytes"),
+            ):
+                with self.subTest(cap=const_name), mock.patch.object(ledger_module, const_name, value):
+                    with self.assertRaisesRegex(ValueError, expected_msg):
+                        ledger_module.compose_safety_evidence_ledger(req_path)
+
+            # Non-ASCII UTF-8 input in PYTHONIOENCODING=ascii CLI run
+            nonascii_doc = copy.deepcopy(doc)
+            nonascii_doc["provenance"]["source_description"] = "SYNTHETIC TEST-ONLY Δ漢字🙂 provenance"
+            _na_rep, nonascii_raw = native_report(nonascii_doc)
+            (root / "nonascii.json").write_bytes(nonascii_raw)
+            na_req = root / "na_request.json"
+            na_req.write_text(json.dumps(request_for(
+                "TEST-WAVE28-NONASCII", "nonascii.json", nonascii_raw, scope_id,
+                [{"domain": empirical.D1}],
+            )))
+            na_out = root / "na_out.json"
+            env = dict(os.environ, PYTHONPATH=str(REPO_ROOT / "src"), PYTHONIOENCODING="ascii")
+            completed = subprocess.run(
+                [sys.executable, "-B", "-m", "baseevidence.cli", "compose-safety-evidence-ledger",
+                 "--request", str(na_req), "--out", str(na_out)],
+                cwd=REPO_ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False,
+            )
+            self.assertEqual(0, completed.returncode, completed.stderr.decode("utf-8", "replace"))
+            self.assertEqual(completed.stdout, na_out.read_bytes())
+            self.assertEqual(json.loads(completed.stdout)["sources"][0]["dataset_provenance"]["source_description"], "SYNTHETIC TEST-ONLY Δ漢字🙂 provenance")
 
 
 if __name__ == "__main__":

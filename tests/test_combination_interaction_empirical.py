@@ -1,9 +1,9 @@
 import copy
 import hashlib
+import importlib
 import io
 import json
 import os
-import runpy
 import subprocess
 import sys
 import tempfile
@@ -31,16 +31,18 @@ from baseevidence.combination_interaction_empirical import (
     load_combination_interaction_empirical_input,
 )
 
-CLI_WIRING = runpy.run_path(Path(__file__).resolve().parent / "test_cli_wiring.py")
-NativeOutputPublicationRegressionMixin = CLI_WIRING["NativeOutputPublicationRegressionMixin"]
-
 REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+_CLI_WIRING_MOD = sys.modules.get("test_cli_wiring") or importlib.import_module("tests.test_cli_wiring")
+NativeOutputPublicationRegressionMixin = _CLI_WIRING_MOD.NativeOutputPublicationRegressionMixin
+
 EXAMPLE_PATH = REPO_ROOT / "examples" / "combination_interaction_empirical_demo.json"
 TEST_ORGAN_IDS = ["TEST-organ-1", "TEST-organ-2"]
 DEMO_INPUT_SIZE = 10697
 DEMO_INPUT_SHA256 = "af2aeb57c78d624a1522663dff53fa39f6993f24825d541d693d79bb6db36b91"
-DEMO_REPORT_SIZE = 41063
-DEMO_REPORT_SHA256 = "12556494ef0eb42fb1c12c9ea1a6538913aa9ccba58c24a1f022dddd7d9c553f"
+DEMO_REPORT_SIZE = 39365
+DEMO_REPORT_SHA256 = "caa28a358b7e4b206e17125b4da3741efa9af2aa46c241bbfb7359ea4a5eea0b"
 
 
 def provenance(kind="measured"):
@@ -2484,7 +2486,109 @@ class CombinationInteractionRobustnessTests(unittest.TestCase):
                 self.assertEqual(2, caught.exception.code)
             self.assertTrue(published.exists())
             self.assertEqual(expected, published.read_bytes())
-            self.assertFalse(any(temporary.name.startswith(".wave27-native-") for temporary in root.iterdir()))
+            self.assertFalse(any(
+                temporary.name.startswith(f".{name}.tmp-")
+                for name in ("failed.json", "raced.json", "stdout-broken.json")
+                for temporary in root.iterdir()
+            ))
+
+    def test_non_ascii_utf8_cli_under_ascii_stdio_encoding(self):
+        document = copy.deepcopy(load_combination_interaction_empirical_input(EXAMPLE_PATH))
+        document["provenance"]["source_description"] = "TEST-ONLY non-ASCII Δ漢字🙂 provenance"
+        expected = encode_combination_interaction_empirical(
+            assess_combination_interaction_empirical_input(document)
+        )
+        self.assertIn("Δ漢字🙂".encode("utf-8"), expected)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "nonascii-input.json"
+            target = root / "nonascii-report.json"
+            source.write_bytes(encoded(document))
+            env = dict(os.environ, PYTHONPATH=str(REPO_ROOT / "src"), PYTHONIOENCODING="ascii")
+            run = subprocess.run(
+                [sys.executable, "-B", "-m", "baseevidence.cli", "assess-combination-interaction-evidence",
+                 "--dataset", str(source), "--out", str(target)],
+                env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False,
+            )
+            self.assertEqual(0, run.returncode, run.stderr.decode("utf-8", "replace"))
+            self.assertEqual(expected, run.stdout)
+            self.assertEqual(expected, target.read_bytes())
+
+    def test_h4_provenance_record_kind_counts_and_m4_unique_blocking_reasons(self):
+        demo_doc = load_combination_interaction_empirical_input(EXAMPLE_PATH)
+        demo_report = assess_combination_interaction_empirical_input(demo_doc)
+        self.assertEqual({"synthetic": 11}, demo_report["resource_usage"]["record_kind_counts"])
+        self.assertEqual(
+            len(demo_report["research_completeness"]["blocking_reasons"]),
+            len(set(demo_report["research_completeness"]["blocking_reasons"])),
+        )
+        measured_root = copy.deepcopy(demo_doc)
+        measured_root["provenance"]["record_kind"] = "measured"
+        measured_report = assess_combination_interaction_empirical_input(measured_root)
+        self.assertEqual(
+            {"measured": 1, "synthetic": 10},
+            measured_report["resource_usage"]["record_kind_counts"],
+        )
+
+    def test_design_reporting_negative_gates_and_d5_cessation_washout_horizon_boundaries(self):
+        base = measured_document("animal")
+        for field, value, expected_code in (
+            ("provenance", provenance("synthetic"), "design_reporting_provenance_not_measured"),
+            ("sample_size_rationale_status", "incomplete", "missing_sample_size_rationale"),
+            ("allocation_reporting_status", "incomplete", "missing_allocation_reporting"),
+            ("blinding_reporting_status", "incomplete", "missing_blinding_reporting"),
+        ):
+            with self.subTest(design_reporting_field=field):
+                doc = copy.deepcopy(base)
+                doc["design_reporting"][field] = value
+                report = assess_combination_interaction_empirical_input(doc)
+                self.assertFalse(report["evidence_gates"][D1]["gate_passed_for_research_evidence"])
+                self.assertIn(expected_code, report["evidence_gates"][D1]["blocking_codes"])
+
+        exact_doc = copy.deepcopy(base)
+        exact_doc["maximum_followup"] = Decimal("7")
+        exact_doc["cessation_design"]["administration_cessation_time"] = Decimal("2.1")
+        for comp_key in ("A", "B"):
+            exact_doc["cessation_design"]["component_administration_cessation"][comp_key]["cessation_time"] = Decimal("2.1")
+        exact_doc["cessation_design"]["washout_time"] = Decimal("0.2")
+        exact_doc["cessation_design"]["post_cessation_measurement_times"] = [Decimal("4"), Decimal("5")]
+        exact_doc["cessation_design"]["post_cessation_horizon"] = Decimal("5")
+        exact_doc["cessation_design"]["late_onset_horizon"] = Decimal("5")
+        exact_doc["cessation_design"]["rechallenge"]["rechallenge_time"] = Decimal("2.3")
+        exact_doc["cessation_design"]["rechallenge"]["horizon"] = Decimal("7")
+        for req in exact_doc["requirements"]:
+            if req["domain"] == D5 and req["role"] == "rechallenge_response":
+                req["schedule"] = [{"time": Decimal("2.3"), "phase": "rechallenge"}]
+        for obs in exact_doc["observations"]:
+            if obs["domain"] == D5 and obs["phase"] == "rechallenge":
+                obs["scheduled_time"] = Decimal("2.3")
+                obs["actual_time"] = Decimal("2.3")
+        for adv in exact_doc["adverse_records"]:
+            if adv["domain"] == D5 and adv.get("phase") == "rechallenge":
+                adv["scheduled_time"] = Decimal("2.3")
+                if "actual_time" in adv:
+                    adv["actual_time"] = Decimal("2.3")
+        # Exact Decimal 2.1 + 0.2 == 2.3 washout and horizon == maximum_followup pass _d5_cessation_issues
+        exact_report = assess_combination_interaction_empirical_input(exact_doc)
+        self.assertTrue(exact_report["evidence_gates"][D5]["gate_passed_for_research_evidence"])
+
+        boundary_cases = (
+            ("post_cessation_horizon_eq_cessation", lambda d: d["cessation_design"].__setitem__("post_cessation_horizon", Decimal("2.1")), "post_cessation_horizon_invalid"),
+            ("late_onset_horizon_eq_cessation", lambda d: d["cessation_design"].__setitem__("late_onset_horizon", Decimal("2.1")), "late_onset_horizon_invalid"),
+            ("post_cessation_horizon_gt_max", lambda d: d["cessation_design"].__setitem__("post_cessation_horizon", Decimal("7.1")), "post_horizon_exceeds_followup"),
+            ("late_onset_horizon_gt_max", lambda d: d["cessation_design"].__setitem__("late_onset_horizon", Decimal("7.1")), "late_horizon_exceeds_followup"),
+            ("rechallenge_time_eq_cessation", lambda d: d["cessation_design"]["rechallenge"].__setitem__("rechallenge_time", Decimal("2.1")), "rechallenge_schedule_invalid"),
+            ("rechallenge_before_washout", lambda d: d["cessation_design"]["rechallenge"].__setitem__("rechallenge_time", Decimal("2.29")), "rechallenge_washout_incomplete"),
+            ("rechallenge_horizon_eq_time", lambda d: d["cessation_design"]["rechallenge"].__setitem__("horizon", Decimal("2.3")), "rechallenge_schedule_invalid"),
+            ("rechallenge_horizon_gt_max", lambda d: d["cessation_design"]["rechallenge"].__setitem__("horizon", Decimal("7.1")), "rechallenge_schedule_invalid"),
+        )
+        for name, mutate, expected_code in boundary_cases:
+            with self.subTest(boundary=name):
+                mutated = copy.deepcopy(exact_doc)
+                mutate(mutated)
+                report = assess_combination_interaction_empirical_input(mutated)
+                self.assertFalse(report["evidence_gates"][D5]["gate_passed_for_research_evidence"])
+                self.assertIn(expected_code, report["evidence_gates"][D5]["blocking_codes"])
 
     def test_demo_complete_document_pin_and_cross_seed_cli_replay(self):
         source_bytes = EXAMPLE_PATH.read_bytes()
@@ -2525,7 +2629,7 @@ class CombinationInteractionNativeOutputPublicationTests(
 ):
     native_command = "assess-combination-interaction-evidence"
     native_dataset = EXAMPLE_PATH
-    native_temporary_prefix = ".wave27-native-"
+    native_temporary_prefix = ""
 
 
 if __name__ == "__main__":

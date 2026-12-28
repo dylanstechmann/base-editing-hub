@@ -55,7 +55,10 @@ validation, or clinical results.
 ## Command, exact bytes, and replay
 
 ```sh
-basehub assess-genomic-instability-oncogenic-evidence --dataset <JSON> [--out <PATH>]
+basehub assess-genomic-instability-oncogenic-evidence --dataset <JSON> [--out <PATH>] [--quiet | --summary]
+
+# Inspect exact required root keys, enums, nonclaims, ledger selectors, and limits:
+basehub schema --contract genomic_instability_oncogenic_empirical
 ```
 
 The loader accepts a bounded regular-file UTF-8 strict-JSON object only.
@@ -69,20 +72,34 @@ strict-finite UTF-8 JSON with exact numeric lexemes and one trailing newline.
 
 Before destination creation, the CLI performs loading, conservative output
 preflight, normalization, bounded graph/candidate/required-work accounting,
-assessment, private report reconstruction, exact comparison, and bounded
-canonical encoding. With `--out`, bytes go to an invocation-private temporary
-directory/file in the destination parent, are flushed and fsynced, atomically
-hard-linked without replacement, and revalidated before stdout success. Existing
-files, dangling symlinks, and race winners are never overwritten. Failures exit
-2 without a traceback or partial stdout. The emitted report is deterministic
-across `PYTHONHASHSEED`, recursive object-key order, and decimal-context
-independence; `--out` bytes equal stdout bytes.
+assessment, structural verification, and bounded canonical encoding. With
+`--out`, bytes are published via `atomic_io.write_exclusive_atomic` (staged in
+a private `0o700` temporary directory respecting process `umask` with mode
+`0o666`, `fsync`ed, atomically hard-linked via `dir_fd` with `O_CREAT | O_EXCL`
+fallback on non-hardlink/non-`dir_fd` filesystems, `fsync`ed on parent, and
+revalidated across two full content passes with inode-checked unlink only if
+post-link `fsync`/revalidation fails). Existing files, dangling symlinks, and
+race winners are never overwritten. Failures exit 2 without a traceback or
+partial stdout. Passing `--quiet` suppresses stdout when `--out` is provided;
+`--summary` prints a compact status JSON summary while `--out` receives the
+full canonical report. The emitted report is deterministic across
+`PYTHONHASHSEED`, recursive object-key order, and decimal-context independence;
+`--out` bytes equal stdout bytes.
 
-Encoding privately reconstructs the input from the emitted report, reruns the
-native builder, and requires exact JSON equality, including identities,
-conservation, counts, gates, claims, readiness, and resource mirrors. Forged
-reports or tampered mirrors therefore fail even when the JSON is syntactically
-valid.
+Python API callers of `assess_genomic_instability_oncogenic_empirical_input`
+may pass exact `Decimal` or finite numeric inputs, receive normalized `Decimal`
+values inside returned dictionaries, and should serialize via
+`encode_genomic_instability_oncogenic_empirical` rather than `json.dumps`.
+Callers should also distinguish `evidence_ledger[domain].status` (the caller's
+input declaration echoed verbatim) from `evidence_gates[domain].evidence_status`
+(the computed gate outcome after verifying provenance, requirements,
+observations, QC, and cross-domain rules).
+
+`encode_genomic_instability_oncogenic_empirical` (`validate=True` default;
+`validate=False` fast path after `assess_*`) verifies emitted headers,
+registry mirrors, conservation, budgets, and domain summaries structurally via
+`verify_emitted_report_v1` without re-running `_build_report`. Forged reports
+or tampered mirrors therefore fail even when the JSON is syntactically valid.
 
 ## Single versioned index exposure and native branches
 
@@ -350,6 +367,55 @@ provenance, not evidence authority.
 | Austin et al. (2016), survival analysis with competing risks | <https://doi.org/10.1161/CIRCULATIONAHA.115.017719> | Motivates explicit late risk-set buckets for deaths, loss, withdrawal, and competing events rather than treating all units as at risk; no hazard model is fitted. |
 | Hernán et al. (2016), target-trial specification and immortal-time bias | <https://doi.org/10.1016/j.jclinepi.2016.04.014> | Motivates human observational new-user/incident status, aligned time zero/follow-up, confounding control, and immortal-time handling declarations. |
 
+## Exact input schema, `DOMAIN_ROLES`, `QC_COMPONENTS`, and `NONCLAIMS`
+
+Inspect live contract metadata via `basehub schema --contract genomic_instability_oncogenic_empirical`.
+
+### Root and record schemas
+
+| Object / Array | Exact required keys |
+| --- | --- |
+| Root input (`33` keys) | `schema_id`, `dataset_id`, `scope_id`, `model_class`, `design_class`, `species_id`, `taxonomic_class`, `model_id`, `branch_id`, `population_id`, `population_description`, `tissue_or_organ_id`, `unit_kind`, `time_origin_id`, `time_unit`, `maximum_followup`, `index_exposure`, `research_scope`, `design_reporting`, `observational_design`, `cessation_design`, `provenance`, `strata`, `arms`, `assignment_components`, `units`, `requirements`, `assays`, `qc_records`, `observations`, `inventory_records`, `evidence_ledger`, `limitations` |
+| `arms[]` (`20` keys) | `arm_id`, `stratum_id`, `cohort_id`, `exposure_group`, `control_kind`, `component_keys`, `allocation_basis`, `randomization_declared`, `allocation_blinding_declared`, `rationale`, `enrolled_unit_ids`, `allocated_unit_ids`, `dosed_unit_ids`, `examined_unit_ids`, `necropsied_unit_ids`, `exclusions`, `analyzed_unit_ids`, `unknown_analysis_unit_ids`, `provenance`, `description` |
+| `units[]` (`10` keys) | `unit_id`, `stratum_id`, `cohort_id`, `time_origin_id`, `assignment_component_ids`, `terminal_disposition`, `terminal_time`, `necropsied`, `provenance`, `description` |
+| `requirements[]` (`11` keys) | `requirement_id`, `domain`, `role`, `arm_id`, `stratum_id`, `cohort_id`, `assay_id`, `native_unit`, `schedule`, `provenance`, `description` (`schedule[]` items: `time`, `phase`) |
+| `assays[]` (`38` keys) | `assay_id`, `endpoint_kind`, `measurement_class`, `system_context`, `post_administration_in_vivo`, `matrix`, `assay_scope`, `cellular_resolution`, `genome_wide_coverage`, `callable_scope`, `callable_quantity`, `depth`, `lod`, `loq`, `sensitivity_declared`, `qualified`, `blinded`, `review_mode`, `review_protocol_prespecified`, `taxonomy_system`, `taxonomy_version`, `mechanism`, `method_class`, `measurement_target`, `tissue_or_cell_type`, `baseline_or_post`, `genome_build`, `reference_accession`, `coordinate_scope`, `covered_organ_tissue_ids`, `amplicon_length_bp`, `unit`, `quantitative`, `qc_profile`, `provenance`, `direct_empirical`, `direct_measurement`, `description` |
+| `qc_records[]` (`12` keys) | `qc_id`, `requirement_id`, `assay_id`, `arm_id`, `stratum_id`, `cohort_id`, `component`, `status`, `provenance`, `direct_empirical`, `direct_measurement`, `description` |
+| `inventory_records[]` (`4` keys) | `inventory_id`, `context`, `description`, `provenance` |
+| `observations[]` (`88` keys) | `observation_id`, `domain`, `requirement_id`, `assay_id`, `arm_id`, `stratum_id`, `cohort_id`, `unit_id`, `time_origin_id`, `scheduled_time`, `actual_time`, `phase`, `status`, `status_reason`, `detection_status`, `native_value`, `native_text`, `native_unit`, `lod`, `loq`, `role`, `structural_event_class`, `structural_measurement_basis`, `event_id`, `lesion_class`, `lesion_origin`, `measurement_basis`, `nomination_level`, `confirmation_status`, `confirmed_loci`, `baseline_time_before_exposure`, `baseline_prevalence_status`, `baseline_origin_status`, `sequence_size_bp`, `breakpoint_resolved`, `measurement_kind`, `germline_excluded`, `genome_build`, `reference_accession`, `coordinate_scope`, `vaf`, `ccf`, `purity`, `allele_specific_cn_ploidy`, `mutant_allele_multiplicity`, `clone_id`, `clone_identity_basis`, `clone_edited_state`, `clone_role`, `selection_scope`, `selection_evidence`, `single_cell_wga_dropout`, `single_cell_coverage_uniformity`, `tissue_region_id`, `edited_population_fraction`, `unmodified_population_fraction`, `organ_tissue_id`, `organ_examined`, `ascertainment_source`, `lesion_behaviour`, `lesion_relation`, `pathology_confirmation_status`, `organism_incidence_status`, `disease_temporality`, `lesion_multiplicity`, `latency_time`, `metastasis_present`, `cause_attribution`, `terminal_disposition_observed`, `terminal_disposition_confirmed`, `cessation_status_observed`, `editor_activity_state`, `vector_activity_state`, `persistence_state`, `clone_persistence_state`, `lesion_persistence_state`, `persistence_evidence_basis`, `late_event_type`, `late_unit_risk_status`, `index_linkage_status`, `index_linkage_id`, `bulk_limitation`, `technical_artifact_kind`, `technical_artifact_count`, `provenance`, `direct_empirical`, `direct_measurement`, `description` |
+
+### Exact `DOMAIN_ROLES` and `D4_CLONE_ROLES`
+
+- **D1 (`exposure_persistence_baseline_and_independent_unit_denominator`):** `administration_and_index_exposure`, `baseline_clonal_mosaicism_chip`, `baseline_pre_existing_lesions`, `baseline_somatic_mutation`, `downstream_clone_lesion_persistence`, `edit_persistence`, `editor_biological_activity`, `integration_presence`, `vector_biological_activity`, `vector_genome_presence`.
+- **D2 (`chromosomal_structural_instability`):** `aneuploidy`, `cnv_gain_loss`, `complex_rearrangement`, `damage_marker_supporting_only`, `duplication`, `interchromosomal_translocation`, `intrachromosomal_translocation`, `inversion`, `large_deletion`, `ploidy`, `vector_integration_host_deletion_vector_rearrangement`.
+- **D3 (`somatic_sequence_mutation_and_off_target_editing`):** `baseline_germline_exclusion`, `direct_relevant_cell_confirmation`, `intended_on_target_edit`, `off_target_snv_indel`, `on_target_bystander_edit`, `pre_existing_germline_or_somatic`, `spontaneous_or_de_novo_mutation`, `technical_artifact`, `unintended_on_target_indel`, `unknown_origin`, `variant_nomination_scope`.
+- **D4 (`clonal_selection_and_expansion`):** `cancer_cell_fraction_and_purity`, `clone_identity_and_edited_state`, `driver_and_selection_scope`, `edited_unmodified_population_separation`, `longitudinal_clone_expansion`, `tissue_region_clone_distribution`, `variant_allele_fraction` (`D4_CLONE_ROLES`: `driver`, `not_applicable`, `passenger`, `putative_driver`, `unknown`).
+- **D5 (`pathology_confirmed_neoplasia_and_tissue_incidence`):** `baseline_prevalent_neoplasia`, `incident_neoplasia_incidence`, `metastasis_and_cause`, `multiplicity_latency`, `organ_examined_incidence`, `pathology_taxonomy_and_review`, `terminal_disposition_ascertainment`.
+- **D6 (`post_cessation_latency_and_late_surveillance_denominator`):** `administration_cessation`, `edit_persistence`, `editor_and_vector_activity_clearance`, `late_surveillance_ascertainment`, `lesion_clone_persistence`, `vector_genome_persistence`.
+
+### Exact `QC_COMPONENTS` (23)
+
+`allele_cn_qc`, `baseline_assay`, `cessation_chronology_qc`,
+`comparability_qc`, `denominator_qc`, `depth_qc`,
+`direct_cell_confirmation_qc`, `exposure_timeline`, `germline_control`,
+`late_surveillance_completeness`, `lineage_identity`, `negative_control`,
+`nomination_qc`, `pathology_review_qc`, `persistence_assay`,
+`positive_control`, `provenance_chain`, `purity_qc`, `regional_sampling_qc`,
+`sensitivity_lod`, `structural_call_qc`, `taxonomy_version_qc`,
+`variant_database_version`.
+
+### Exact `NONCLAIMS` (18)
+
+`baseline_prevalent_not_incident`, `bystander_not_off_target`,
+`damage_marker_supporting_only`, `declared_provenance_unverified`,
+`expansion_not_neoplasia`, `independent_unit_floor_not_power`,
+`negative_zero_not_safety`, `no_mutation_rate_or_burden_model`,
+`no_pairwise_interaction_claims`, `no_survival_risk_or_latency_model`,
+`not_recommendation_or_authority`, `pathology_review_dual_mode`,
+`persistent_not_cessation`, `positive_outcomes_are_complete`,
+`scoped_review_only`, `size_convention_no_double_count`,
+`unknown_null_not_zero`, `vaf_not_ccf`.
+
 ## Resource bounds, strict parsing, and adversarial test summary
 
 Input and output are bounded: 32 MB input, 64 MB output, JSON nesting 128, one
@@ -363,76 +429,33 @@ analyzed-unit, common-completer, schedule, clone, lesion, pathology, terminal,
 and organ/tissue work. Gap retention is bounded at 512 retained entries with a
 full count; blocking reasons are capped at 20,000. Caps are charged before
 materialization where applicable and are validated at exact and minus-one
-boundaries. Review remediation makes the 128-level raw JSON scan iterative with
-first-token provisional node/string budgets and named states, and bounds
-errors/diagnostics with streaming diagnostic collectors; identifier-cache shape
-validation is complete and expected/actual digests are streamed only at
-materialization.
+boundaries.
 
-Current verified code HEAD is
-`2fc43001891c563dddb6e58b863e4d6be678947c`; remediation closure commits include
-`bf3df2332ecb70cc82288bde757e2c46e61fa852`,
-`09a4e627da194431d00b704ac5dc18c62b6f0ac2`,
-`b4f0e6f37e278195f0d8088dd438a5a04707fde4`, and
-`2fc43001891c563dddb6e58b863e4d6be678947c`. All six reviewer perspectives
-completed targeted re-review; correctness, security, reliability, architecture,
-quality, and simplicity have no remaining material findings at current code
-HEAD. Remediation substance also includes indexed D1/D6 consistency checks;
-cached native_report/document/source/scope/full-pin binding; centralized
-resource/selector registries; and shared native publication retained only for
-regenerative/combination/genomic. The 100 exact selectors and 16 source-level
-selectors remain unchanged; empty canonical selector round trips remain
-supported and nonempty unsupported values reject.
+Wave 28 demo pins (including the H4 provenance-tally remediation fixing
+root/regimen `record_kind_counts` and deduplicating
+`research_completeness.blocking_reasons`):
 
-Final code evidence is under
-`/tmp/kilo/wave28-review-remediation/final-2fc43001/`. `full/11-summary.json`
-and logs record full `unittest discover` at **1,583 tests OK** (1,425.701s) and
-`scripts/verify_hub.py` at **1,583 tests OK** (1,426.620s), with **20 receipts**,
-**13 modalities**, **2 vectors**, and `web_bundle_status=ok`. Static AST counts
-**1,573 test methods across 65 files**; loader/execution is 1,583 because the
-5-method publication mixin is inherited by three concrete classes (+10). Ruff
-`0.17.2` (CI-pinned) and `0.17.8` are clean on `src tests`; `git diff --check`
-and the worktree are clean. `release/verification-summary.json` and
-source/replay/package/runtime summaries record seeds 0/1 native and composed
-`stdout == file` and cross-seed exact; no-clobber exit 2 preserves sentinel/temp
-state, and nonregular or missing-parent-blocked destinations fail closed. All
-**29 artifact/request pins** and **12 composed pins** pass. The final focused
-gate is **325 tests**: native **84/84**, Wave 28 ledger **35/35**, shared ledger
-**159/159**, Wave 27 ledger **21/21**, and Wave 26 ledger **26/26**. Canonical
-pins are unchanged: native input 11,250 bytes
-`a3b20feebec186a22406e2e2e391611b75386230243a5bce25859455ccaecac0`; native
-report 43,279 bytes
-`b680d4366f73bb87e761e518639be8a211049ad67419efeb310c595e6708c5d1`; request
-2,722 bytes
-`c2eaabc53ab660038f46d0d1f3737fec38a3a805034b988a07cdcc012f3e04b0`; composed
-322,224 bytes
-`8bfdc34f183beaab821a6d24613b2f1d51c22b2603c4249d2157ae00092d4109`.
+- native input `examples/genomic_instability_oncogenic_empirical_demo.json`:
+  **11,250 bytes**, SHA-256
+  `a3b20feebec186a22406e2e2e391611b75386230243a5bce25859455ccaecac0`;
+- native report `examples/cross_model_safety_ledger/genomic_instability_oncogenic_empirical.json`:
+  **41,525 bytes**, SHA-256
+  `87d846aedf217ed24807e9b5d620a1879cfb2c99c19e68c6e0c9973278ba084d`;
+- ledger request `examples/genomic_instability_oncogenic_empirical_ledger_demo.json`:
+  **2,722 bytes**, SHA-256
+  `7e24c5a88ef7d735c0d0a767f928edd67f137bcbd641442a94f551c7aebb2fc5`;
+- composed `/1` ledger stdout: **320,322 bytes**, SHA-256
+  `8b00f8f519b59662e275003b6b79a56f1681bba49bf9438fffb22f9e90dc6579`.
 
-Offline wheel (**1,028,667 bytes**, SHA-256
-`84e5dcd623c05bb6dc592f2abe01f40937044442024954fedd2fb942fd390cd5`) and sdist
-(**1,653,482 bytes**, SHA-256
-`a01a72596b0abc07e27989f4945f1360eb1425560f79a415ca6bab3c314742a0`) at version
-`0.10.0` passed isolated runtime on wheel Python **3.12.3** and **3.15.2** and
-sdist Python **3.12.3**, with all imports installed-only and native/composed pins
-exact. These package hashes were built from code commit
-`2fc43001891c563dddb6e58b863e4d6be678947c` and do not cover the later
-documentation commit. Secrets scans found no credentials: 32 high-entropy
-assignments were manually classified as public scientific/descriptive constants;
-provider-pattern and large-file scans were clean, with deliberate dummy fixtures
-documented. Retained research-only nonclaims remain
-`eligible_for_scoped_human_review` only, with no wet-lab validation,
-mutation-rate/effect/risk scoring, causal attribution,
-oncogenic/biological/clinical safety/efficacy/readiness, or human-translation
-claim.
+Retained research-only nonclaims remain `eligible_for_scoped_human_review`
+only, with no wet-lab validation, mutation-rate/effect/risk scoring, causal
+attribution, oncogenic/biological/clinical safety/efficacy/readiness, or
+human-translation claim.
 
-**Checkpoint designation for the documentation commit:**
-`checkpoint/wave28-review-remediation-2026-12-24` on existing branch
-`wave/genomic-instability-oncogenic-empirical-2026-12-23`. This is the planned
-checkpoint designation/release record for publication, not evidence the tag has
-already been pushed. The original Wave 28 checkpoint manifest remains
-historical; a distinct remediation manifest will be written at publication. The
-`origin/main` baseline remains
-`4e74ef6ac5e09f4a900bd1d0cf8004ae190bebf8`.
+**Historical Wave 28 checkpoint record:**
+`checkpoint/wave28-review-remediation-2026-12-24` on branch
+`wave/genomic-instability-oncogenic-empirical-2026-12-23` (version `0.10.0`;
+`main` unchanged).
 
 Adversarial coverage includes strict parser/file rejection (duplicate keys,
 non-finite numbers, oversized integers/decimals/strings, surrogate pairs/escapes,

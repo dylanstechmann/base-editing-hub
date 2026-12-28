@@ -12,16 +12,14 @@ not authenticated.
 from __future__ import annotations
 
 import heapq
-import json
-import math
-import os
-import re
-import stat
 from collections.abc import Collection, Mapping, Sequence
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from fractions import Fraction
 from pathlib import Path
 from typing import Any
+
+from . import _empirical_core as _core
+from . import _strict_json
 
 SCHEMA_ID = "baseevidence-delivery-coverage-empirical/1"
 INPUT_SCHEMA_ID = "baseevidence-delivery-coverage-empirical-input/1"
@@ -36,7 +34,6 @@ D5 = f"{PREFIX}.spatial_regional_uniformity_mosaicism"
 D6 = f"{PREFIX}.longitudinal_coverage_redosing_durability"
 EMPIRICAL_DOMAINS = (D1, D2, D3, D4, D5, D6)
 DOMAIN_CODES = {f"D{index}": domain for index, domain in enumerate(EMPIRICAL_DOMAINS, 1)}
-DOMAIN_BY_CODE = dict(DOMAIN_CODES)
 DOMAIN_LEDGER_KEYS = {domain: domain for domain in EMPIRICAL_DOMAINS}
 CORE_CODES = frozenset({"D1", "D2", "D3", "D4", "D5", "D6"})
 MAXIMUM_POSITIVE_CLAIM = "eligible_for_scoped_human_review"
@@ -177,10 +174,6 @@ QUANTITATIVE_ENDPOINT_KINDS = frozenset(
 CELL_COUNT_ENDPOINT_KINDS = frozenset(
     kind for kind, value in EXPECTED_MEASUREMENT_CLASS.items() if value == "cell_count"
 )
-CATEGORICAL_ENDPOINT_KINDS = frozenset(
-    kind for kind, value in EXPECTED_MEASUREMENT_CLASS.items() if value == "categorical"
-)
-NON_LOD_ENDPOINT_KINDS = frozenset({"scope_identity"})
 
 QC_PROFILE_BY_ENDPOINT_KIND = {kind: kind for kind in ENDPOINT_KINDS}
 QC_PROFILE_COMPONENTS = {
@@ -446,7 +439,6 @@ MAX_JSON_INTEGER_DIGITS = 4000
 MAX_DECIMAL_DIGITS = 4000
 MAX_JSON_STRING_CHARS = 4000
 MAX_JSON_KEY_CHARS = 256
-READ_CHUNK_BYTES = 1_048_576
 MAX_STRATA = 128
 MAX_ARMS = 128
 MAX_ASSIGNMENT_COMPONENTS = 4096
@@ -480,60 +472,22 @@ MAX_NATIVE_NUMBER = Decimal("1e300")
 
 
 def _truncate_utf8_bytes(value: str) -> str:
-    encoded = value.encode("utf-8")
-    if len(encoded) <= MAX_BLOCKING_REASON_TEXT_BYTES:
-        return value
-    prefix = encoded[: MAX_BLOCKING_REASON_TEXT_BYTES - 3].decode("utf-8", "ignore")
-    return f"{prefix.rstrip()}..."
+    return _strict_json.truncate_utf8_bytes(value, max_bytes=MAX_BLOCKING_REASON_TEXT_BYTES)
 
 
-class _Issues:
+class _Issues(_core.Issues):
     def __init__(self, budget: _WorkBudget | None = None) -> None:
-        self.codes: list[str] = []
-        self.reasons: list[str] = []
-        self._reason_set: set[str] = set()
-        self._reason_bytes = 0
-        self.budget = budget if budget is not None else _WorkBudget()
-
-    @property
-    def reason_bytes(self) -> int:
-        return self._reason_bytes
-
-    def add(self, code: str, message: str) -> None:
-        stored_message = _truncate_utf8_bytes(message)
-        if stored_message in self._reason_set:
-            if code not in self.codes:
-                self.codes.append(code)
-            return
-        message_bytes = len(stored_message.encode("utf-8"))
-        self.budget.charge_blocking_reason(message_bytes)
-        self._reason_set.add(stored_message)
-        self.reasons.append(stored_message)
-        self._reason_bytes += message_bytes
-        if code not in self.codes:
-            self.codes.append(code)
-
-    def extend(self, items: Sequence[tuple[str, str]]) -> None:
-        for code, message in items:
-            self.add(code, message)
+        super().__init__(
+            budget if budget is not None else _WorkBudget(),
+            max_reasons=MAX_BLOCKING_REASONS,
+            max_reason_bytes=MAX_BLOCKING_REASON_BYTES,
+            max_reason_text_bytes=MAX_BLOCKING_REASON_TEXT_BYTES,
+        )
 
 
-class _Gaps:
+class _Gaps(_core.Gaps):
     def __init__(self) -> None:
-        self.count = 0
-        self.retained: list[dict[str, Any]] = []
-
-    def add(self, gap: dict[str, Any]) -> None:
-        self.count += 1
-        if len(self.retained) < MAX_GAPS_RETAINED:
-            self.retained.append(gap)
-
-    def payload(self) -> dict[str, Any]:
-        return {
-            "gap_count": self.count,
-            "gaps": sorted(self.retained, key=_canonical_json),
-            "gaps_truncated": self.count > len(self.retained),
-        }
+        super().__init__(max_retained=MAX_GAPS_RETAINED, sort_key=_canonical_json)
 
 
 class _WorkBudget:
@@ -608,33 +562,16 @@ class _WorkBudget:
         self.longitudinal += count
 
 
-def _contains_surrogate(value: str) -> bool:
-    try:
-        value.encode("utf-8")
-    except UnicodeEncodeError:
-        return True
-    return False
-
-
 def _mapping(value: Any, name: str) -> Mapping[str, Any]:
-    if not isinstance(value, Mapping) or any(not isinstance(key, str) or _contains_surrogate(key) for key in value):
-        raise ValueError(f"{name} must be an object with string keys containing Unicode scalar values")
-    return value
+    return _core.require_mapping(value, name)
 
 
 def _sequence(value: Any, name: str) -> Sequence[Any]:
-    if isinstance(value, (str, bytes, bytearray)) or not isinstance(value, Sequence):
-        raise ValueError(f"{name} must be an array")
-    return value
+    return _core.require_sequence(value, name)
 
 
 def _bounded_key_names(keys: Collection[str]) -> str:
-    sampled = heapq.nsmallest(DIAGNOSTIC_SAMPLE_LIMIT, keys)
-    rendered = ", ".join(repr(_compact_diagnostic_token(key)) for key in sampled)
-    omitted = len(keys) - len(sampled)
-    if omitted:
-        rendered = f"{rendered} ({omitted} omitted; {len(keys)} total)"
-    return rendered
+    return _core.bounded_key_names(keys, sample_limit=DIAGNOSTIC_SAMPLE_LIMIT, token_bytes=160)
 
 
 def _keys(value: Mapping[str, Any], *, required: set[str], name: str) -> None:
@@ -647,54 +584,33 @@ def _keys(value: Mapping[str, Any], *, required: set[str], name: str) -> None:
 
 
 def _text(value: Any, name: str, *, maximum: int = 200) -> str:
-    if not isinstance(value, str) or not value.strip() or len(value) > maximum or _contains_surrogate(value):
-        raise ValueError(f"{name} must be a nonempty Unicode-scalar string of at most {maximum} characters")
-    return value
+    return _core.require_text(value, name, maximum=maximum)
 
 
 def _nullable_text(value: Any, name: str, *, maximum: int = 4000) -> str | None:
-    return None if value is None else _text(value, name, maximum=maximum)
+    return _core.require_nullable_text(value, name, maximum=maximum)
 
 
 def _boolean(value: Any, name: str) -> bool:
-    if type(value) is not bool:
-        raise ValueError(f"{name} must be a boolean")
-    return value
+    return _core.require_boolean(value, name)
 
 
 def _nullable_boolean(value: Any, name: str) -> bool | None:
-    return None if value is None else _boolean(value, name)
+    return _core.require_nullable_boolean(value, name)
 
 
 def _decimal(value: Any, name: str, *, nullable: bool = False, nonnegative: bool = False, positive: bool = False) -> Decimal | None:
-    if value is None and nullable:
-        return None
-    if type(value) is bool or type(value) not in (int, float, Decimal):
-        raise ValueError(f"{name} must be a finite decimal number (booleans are not numbers)")
-    if type(value) is int:
-        result = Decimal(value)
-    elif type(value) is float:
-        if not math.isfinite(value):
-            raise ValueError(f"{name} must be finite")
-        result = Decimal.from_float(0.0 if value == 0.0 else value)
-    else:
-        result = value
-    if not result.is_finite() or len(result.as_tuple().digits) > MAX_DECIMAL_DIGITS or abs(result.as_tuple().exponent) > MAX_DECIMAL_DIGITS or result.copy_abs() > MAX_NATIVE_NUMBER:
-        raise ValueError(f"{name} must be finite within the native decimal/digit bound")
-    if result == 0:
-        result = Decimal(0)
-    if nonnegative and result < 0:
-        raise ValueError(f"{name} must be nonnegative")
-    if positive and result <= 0:
-        raise ValueError(f"{name} must be positive")
-    return result
+    return _core.require_decimal(
+        value, name, nullable=nullable, nonnegative=nonnegative, positive=positive,
+        max_digits=MAX_DECIMAL_DIGITS, max_number=MAX_NATIVE_NUMBER,
+    )
 
 
 def _ratio(value: Any, name: str, *, nullable: bool = False) -> Decimal | None:
-    result = _decimal(value, name, nullable=nullable, nonnegative=True)
-    if result is not None and result > 1:
-        raise ValueError(f"{name} must be between 0 and 1")
-    return result
+    return _core.require_fraction(
+        value, name, nullable=nullable,
+        max_digits=MAX_DECIMAL_DIGITS, max_number=MAX_NATIVE_NUMBER,
+    )
 
 
 def _decimal_output_width(value: int | float | Decimal) -> int:
@@ -710,79 +626,13 @@ def _decimal_output_width(value: int | float | Decimal) -> int:
 
 
 def _integer(value: Any, name: str, *, nullable: bool = False, positive: bool = False) -> int | None:
-    if value is None and nullable:
-        return None
-    if type(value) is not int:
-        raise ValueError(f"{name} must be an integer (booleans are not integers)")
-    if value < 0 or positive and value == 0:
-        raise ValueError(f"{name} must be {'positive' if positive else 'nonnegative'}")
-    if value > MAX_NATIVE_NUMBER:
-        raise ValueError(f"{name} exceeds the native integer bound")
-    return value
-
-
-def _exact_coefficient(value: Decimal) -> tuple[int, int]:
-    parts = value.as_tuple()
-    coefficient = int("".join(str(digit) for digit in parts.digits)) or 0
-    return (-coefficient if parts.sign else coefficient), parts.exponent
-
-
-def _exact_sum(values: Sequence[tuple[Decimal, int]]) -> tuple[int, int]:
-    scaled = []
-    for value, sign in values:
-        if sign not in (-1, 1):
-            raise ValueError("exact decimal sum coefficients must be -1 or 1")
-        coefficient, exponent = _exact_coefficient(value)
-        scaled.append((coefficient * sign, exponent))
-    exponent = min(item[1] for item in scaled)
-    return sum(coefficient * 10 ** (part_exponent - exponent) for coefficient, part_exponent in scaled), exponent
-
-
-def _exact_equals(left: Decimal, right: Decimal) -> bool:
-    coefficient, _ = _exact_sum([(left, 1), (right, -1)])
-    return coefficient == 0
-
-
-def _exact_difference_equals(left: Decimal, right: Decimal, actual: Decimal) -> bool:
-    coefficient, _ = _exact_sum([(left, 1), (right, -1), (actual, -1)])
-    return coefficient == 0
-
-
-def _exact_product_equals(left: Decimal, right: Decimal, actual: Decimal) -> bool:
-    left_coefficient, left_exponent = _exact_coefficient(left)
-    right_coefficient, right_exponent = _exact_coefficient(right)
-    actual_coefficient, actual_exponent = _exact_coefficient(actual)
-    product_exponent = left_exponent + right_exponent
-    exponent = min(product_exponent, actual_exponent)
-    product_scaled = left_coefficient * right_coefficient * 10 ** (product_exponent - exponent)
-    actual_scaled = actual_coefficient * 10 ** (actual_exponent - exponent)
-    return product_scaled == actual_scaled
+    return _core.require_integer(
+        value, name, nullable=nullable, positive=positive, max_number=MAX_NATIVE_NUMBER,
+    )
 
 
 def _json_exact_equal(left: Any, right: Any) -> bool:
-    numeric = (int, float, Decimal)
-    pending = [(left, right, 1)]
-    while pending:
-        left_value, right_value, depth = pending.pop()
-        if depth > MAX_JSON_NESTING:
-            raise ValueError(f"exact JSON comparison nesting exceeds {MAX_JSON_NESTING}")
-        if type(left_value) in numeric and type(right_value) in numeric and type(left_value) is not bool and type(right_value) is not bool:
-            if _decimal(left_value, "left") != _decimal(right_value, "right"):
-                return False
-            continue
-        if isinstance(left_value, Mapping):
-            if not isinstance(right_value, Mapping) or left_value.keys() != right_value.keys():
-                return False
-            pending.extend((left_value[key], right_value[key], depth + 1) for key in left_value)
-        elif isinstance(left_value, list):
-            if not isinstance(right_value, list) or len(left_value) != len(right_value):
-                return False
-            pending.extend((a, b, depth + 1) for a, b in zip(left_value, right_value, strict=True))
-        elif type(left_value) is not type(right_value):
-            return False
-        elif left_value != right_value:
-            return False
-    return True
+    return _strict_json.json_exact_equal(left, right, max_nesting=MAX_JSON_NESTING)
 
 
 def _ids(value: Any, name: str, *, maximum: int = 4096) -> list[str]:
@@ -849,272 +699,29 @@ def _registry(value: Any, name: str, id_field: str, maximum: int) -> list[Mappin
     return items
 
 
-def _reject_constant(value: str) -> None:
-    raise ValueError(f"non-finite JSON number is not allowed: {value}")
-
-
-def _finite_int(value: str) -> int:
-    negative = value.startswith("-")
-    digits = value[1:] if negative else value
-    if len(digits) > MAX_JSON_INTEGER_DIGITS:
-        raise ValueError(f"delivery-coverage input JSON integer exceeds {MAX_JSON_INTEGER_DIGITS} digits")
-    result = 0
-    for start in range(0, len(digits), 9):
-        chunk = digits[start:start + 9]
-        result = result * 10 ** len(chunk) + int(chunk)
-    result = -result if negative else result
-    if abs(result) > MAX_NATIVE_NUMBER:
-        raise ValueError("delivery-coverage input JSON integer exceeds the native bound")
-    return result
-
-
-def _finite_decimal(value: str) -> Decimal:
-    if len(value) > MAX_DECIMAL_DIGITS + 32:
-        raise ValueError("delivery-coverage input JSON decimal exceeds its lexical bound")
-    try:
-        result = Decimal(value)
-    except InvalidOperation as error:
-        raise ValueError("delivery-coverage input JSON decimal is invalid") from error
-    if not result.is_finite():
-        raise ValueError(f"non-finite JSON number is not allowed: {value}")
-    return _decimal(result, "delivery-coverage input JSON decimal")
-
-
-_JSON_NUMBER = re.compile(r"-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?")
-
-
-def _bounded_json_string(text: str, position: int, maximum: int, label: str) -> tuple[str, int]:
-    """Scan lexical/decoded scalar bounds before scanstring can allocate the full value."""
-    decoded = 0
-    index = position + 1
-    while index < len(text):
-        char = text[index]
-        if char == '"':
-            try:
-                decoded_value, end = json.decoder.scanstring(text, position + 1, True)
-            except json.JSONDecodeError as error:
-                raise ValueError(f"{label} has an invalid JSON string: {error.msg}") from error
-            if _contains_surrogate(decoded_value):
-                raise ValueError(f"{label} contains an unpaired escaped surrogate")
-            return decoded_value, end
-        if ord(char) < 0x20:
-            raise ValueError(f"{label} contains an unescaped control character")
-        if char == "\\":
-            if index + 1 >= len(text):
-                raise ValueError(f"{label} ends in an incomplete escape")
-            escape = text[index + 1]
-            if escape == "u":
-                if index + 5 >= len(text) or any(character not in "0123456789abcdefABCDEF" for character in text[index + 2:index + 6]):
-                    raise ValueError(f"{label} has an invalid Unicode escape")
-                first_code = int(text[index + 2:index + 6], 16)
-                next_index = index + 6
-                if 0xD800 <= first_code <= 0xDBFF:
-                    if (
-                        next_index + 6 <= len(text)
-                        and text[next_index:next_index + 2] == "\\u"
-                        and all(character in "0123456789abcdefABCDEF" for character in text[next_index + 2:next_index + 6])
-                    ):
-                        second_code = int(text[next_index + 2:next_index + 6], 16)
-                        if 0xDC00 <= second_code <= 0xDFFF:
-                            index = next_index + 6
-                        else:
-                            index = next_index
-                    else:
-                        index = next_index
-                else:
-                    index = next_index
-            else:
-                if escape not in '"\\/bfnrt':
-                    raise ValueError(f"{label} has an invalid escape")
-                index += 2
-        else:
-            index += 1
-        decoded += 1
-        if decoded > maximum:
-            raise ValueError(f"{label} decoded string exceeds {maximum} characters")
-    raise ValueError(f"{label} has an unterminated JSON string")
-
-
 def _bounded_json_loads(raw: bytes) -> Any:
-    """Parse strict JSON iteratively with depth/node/frontier caps during reading."""
-    try:
-        text = raw.decode("utf-8")
-    except UnicodeDecodeError as error:
-        raise ValueError("delivery-coverage input must be UTF-8 JSON") from error
-    length = len(text)
-    nodes = 0
-    stack: list[dict[str, Any]] = []
-    document = _missing = object()
-    pos = 0
-
-    def whitespace(position: int) -> int:
-        while position < length and text[position] in " \t\r\n":
-            position += 1
-        return position
-
-    def charge() -> None:
-        nonlocal nodes
-        nodes += 1
-        if nodes > MAX_JSON_NODES:
-            raise ValueError(f"delivery-coverage input JSON exceeds {MAX_JSON_NODES} nodes")
-
-    def scalar(position: int) -> tuple[Any, int]:
-        char = text[position]
-        for constant in ("-Infinity", "Infinity", "NaN"):
-            if text.startswith(constant, position):
-                _reject_constant(constant)
-        if char == '"':
-            return _bounded_json_string(text, position, MAX_JSON_STRING_CHARS, "delivery-coverage input value")
-        for literal, value in (("null", None), ("true", True), ("false", False)):
-            if text.startswith(literal, position):
-                return value, position + len(literal)
-        match = _JSON_NUMBER.match(text, position)
-        if match is None:
-            raise ValueError(f"delivery-coverage input must be valid strict JSON near character {position}")
-        token = match.group(0)
-        value = _finite_decimal(token) if any(marker in token for marker in ".eE") else _finite_int(token)
-        return value, match.end()
-
-    def attach(value: Any) -> None:
-        nonlocal document
-        if not stack:
-            document = value
-            return
-        frame = stack[-1]
-        if frame["kind"] == "array":
-            if len(frame["value"]) >= MAX_JSON_NODES:
-                raise ValueError("JSON array frontier exceeds the bounded node budget")
-            frame["value"].append(value)
-        else:
-            if len(frame["value"]) >= MAX_JSON_NODES:
-                raise ValueError("JSON object frontier exceeds the bounded node budget")
-            frame["value"][frame["key"]] = value
-            frame["key"] = None
-        frame["state"] = "comma"
-
-    while document is _missing:
-        pos = whitespace(pos)
-        if pos >= length:
-            raise ValueError("delivery-coverage input must be valid strict JSON: unexpected end of input")
-        if not stack:
-            if text[pos] == "[":
-                if MAX_JSON_NESTING < 1:
-                    raise ValueError(f"delivery-coverage input JSON nesting exceeds {MAX_JSON_NESTING}")
-                charge()
-                pos = whitespace(pos + 1)
-                if pos < length and text[pos] == "]":
-                    pos += 1
-                    attach([])
-                else:
-                    stack.append({"kind": "array", "state": "value", "value": [], "key": None})
-                continue
-            if text[pos] == "{":
-                if MAX_JSON_NESTING < 1:
-                    raise ValueError(f"delivery-coverage input JSON nesting exceeds {MAX_JSON_NESTING}")
-                charge()
-                pos = whitespace(pos + 1)
-                if pos < length and text[pos] == "}":
-                    pos += 1
-                    attach({})
-                else:
-                    stack.append({"kind": "object", "state": "key", "value": {}, "keys": set(), "key": None})
-                continue
-            value, pos = scalar(pos)
-            charge()
-            attach(value)
-            continue
-        frame = stack[-1]
-        state = frame["state"]
-        if state in ("key", "key_after_comma"):
-            if state == "key" and text[pos] == "}":
-                stack.pop()
-                pos += 1
-                attach(frame["value"])
-                continue
-            if text[pos] != '"':
-                raise ValueError(f"delivery-coverage input requires a JSON object key near character {pos}")
-            key, pos = _bounded_json_string(text, pos, MAX_JSON_KEY_CHARS, "delivery-coverage input object key")
-            if key in frame["keys"]:
-                raise ValueError(f"duplicate JSON object key: {key}")
-            frame["keys"].add(key)
-            frame["key"] = key
-            pos = whitespace(pos)
-            if pos >= length or text[pos] != ":":
-                raise ValueError("delivery-coverage input object key requires a colon")
-            frame["state"] = "value"
-            pos += 1
-            continue
-        if state == "value":
-            if text[pos] == "[":
-                if len(stack) + 1 > MAX_JSON_NESTING:
-                    raise ValueError(f"delivery-coverage input JSON nesting exceeds {MAX_JSON_NESTING}")
-                charge()
-                pos = whitespace(pos + 1)
-                if pos < length and text[pos] == "]":
-                    pos += 1
-                    attach([])
-                else:
-                    stack.append({"kind": "array", "state": "value", "value": [], "key": None})
-                continue
-            if text[pos] == "{":
-                if len(stack) + 1 > MAX_JSON_NESTING:
-                    raise ValueError(f"delivery-coverage input JSON nesting exceeds {MAX_JSON_NESTING}")
-                charge()
-                pos = whitespace(pos + 1)
-                if pos < length and text[pos] == "}":
-                    pos += 1
-                    attach({})
-                else:
-                    stack.append({"kind": "object", "state": "key", "value": {}, "keys": set(), "key": None})
-                continue
-            value, pos = scalar(pos)
-            charge()
-            attach(value)
-            continue
-        if text[pos] == ",":
-            frame["state"] = "key_after_comma" if frame["kind"] == "object" else "value"
-            pos += 1
-            continue
-        expected = "}" if frame["kind"] == "object" else "]"
-        if text[pos] != expected:
-            raise ValueError(f"delivery-coverage input expected comma or {expected} near character {pos}")
-        stack.pop()
-        pos += 1
-        attach(frame["value"])
-    pos = whitespace(pos)
-    if pos != length:
-        raise ValueError(f"delivery-coverage input has trailing JSON content near character {pos}")
-    return document
+    """Parse strict JSON iteratively via shared _strict_json bounded parser."""
+    return _strict_json.parse_bounded_json(
+        raw,
+        label="delivery-coverage input",
+        max_nesting=MAX_JSON_NESTING,
+        max_nodes=MAX_JSON_NODES,
+        max_key_chars=MAX_JSON_KEY_CHARS,
+        max_string_chars=MAX_JSON_STRING_CHARS,
+        max_int_digits=MAX_JSON_INTEGER_DIGITS,
+        max_decimal_digits=MAX_DECIMAL_DIGITS,
+        max_native_number=MAX_NATIVE_NUMBER,
+        parse_mode="decimal",
+    )
 
 
 def load_delivery_cell_coverage_empirical_input(path: str | Path) -> dict[str, Any]:
     """Load bounded strict regular-file UTF-8 JSON with exact decimals/integers."""
-    input_path = Path(path)
-    descriptor = None
-    try:
-        descriptor = os.open(input_path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))
-        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
-            raise ValueError("delivery-coverage empirical input must be a regular file")
-        with os.fdopen(descriptor, "rb") as handle:
-            descriptor = None
-            chunks = []
-            total = 0
-            while total <= MAX_INPUT_BYTES:
-                chunk = handle.read(min(READ_CHUNK_BYTES, MAX_INPUT_BYTES + 1 - total))
-                if not chunk:
-                    break
-                chunks.append(chunk)
-                total += len(chunk)
-    except ValueError:
-        raise
-    except (OSError, RuntimeError) as error:
-        raise ValueError(f"cannot read delivery-coverage empirical input {path}: {error}") from error
-    finally:
-        if descriptor is not None:
-            os.close(descriptor)
-    raw = b"".join(chunks)
-    if len(raw) > MAX_INPUT_BYTES:
-        raise ValueError(f"delivery-coverage empirical input exceeds {MAX_INPUT_BYTES} bytes")
+    raw = _strict_json.read_regular_bounded(
+        path,
+        MAX_INPUT_BYTES,
+        "delivery-coverage empirical input",
+    )
     document = _bounded_json_loads(raw)
     if not isinstance(document, dict):
         raise ValueError("delivery-coverage empirical input must be a JSON object")
@@ -1124,123 +731,33 @@ def load_delivery_cell_coverage_empirical_input(path: str | Path) -> dict[str, A
 def _canonical_number(value: int | float | Decimal) -> str:
     if type(value) is bool:
         raise ValueError("booleans are not JSON numbers in canonical numeric fields")
-    number = _decimal(value, "canonical number")
-    if number == number.to_integral_value():
-        return str(int(number))
-    text = format(number, "f")
-    if "." in text:
-        text = text.rstrip("0").rstrip(".")
-    return "0" if text in ("-0", "") else text
+    _decimal(value, "canonical number")
+    return _strict_json.canonical_number(value)
 
 
-class _CanonicalSizeWriter:
+class _CanonicalSizeWriter(_strict_json.CanonicalSizeWriter):
     """Exact canonical byte counter; avoids materializing the report before cap checks."""
 
     def __init__(self, limit: int) -> None:
-        self.limit = limit
-        self.size = 0
-
-    def write(self, chunk: bytes) -> None:
-        self.size += len(chunk)
-        if self.size > self.limit:
-            raise ValueError(f"delivery-coverage empirical report exceeds {self.limit} serialized bytes plus newline")
-
-    def check_string(self, value: str, *, extra_bytes: int = 0) -> None:
-        return None
-
-    def finish(self) -> int:
-        return self.size
+        super().__init__(limit, ensure_ascii=False, label="delivery-coverage empirical report")
 
 
-class _CanonicalWriter:
+class _CanonicalWriter(_strict_json.CanonicalWriter):
     def __init__(self, limit: int | None) -> None:
-        self.limit = limit
-        self.buffer = bytearray()
-
-    def write(self, chunk: bytes) -> None:
-        if self.limit is not None and len(self.buffer) + len(chunk) > self.limit:
-            remaining = max(0, self.limit - len(self.buffer))
-            self.buffer.extend(chunk[:remaining])
-            raise ValueError(f"delivery-coverage empirical report exceeds {self.limit} serialized bytes")
-        self.buffer.extend(chunk)
-
-    def check_string(self, value: str, *, extra_bytes: int = 0) -> None:
-        if self.limit is not None and len(value) + 2 + extra_bytes > self.limit - len(self.buffer):
-            raise ValueError(f"delivery-coverage empirical report exceeds {self.limit} serialized bytes")
-
-    def finish(self) -> bytes:
-        return bytes(self.buffer)
-
-
-def _canonical_string_bytes(value: str, label: str) -> bytes:
-    if not isinstance(value, str):
-        raise ValueError(f"canonical JSON {label} must be a string")
-    if _contains_surrogate(value):
-        raise ValueError(f"canonical JSON {label} contains an unpaired surrogate")
-    try:
-        return json.dumps(value, ensure_ascii=False, allow_nan=False).encode("utf-8")
-    except UnicodeEncodeError as error:
-        raise ValueError(f"canonical JSON {label} is not encodable Unicode scalar text") from error
+        super().__init__(limit, ensure_ascii=False, label="delivery-coverage empirical report")
 
 
 def _emit_canonical(value: Any, writer: _CanonicalWriter | _CanonicalSizeWriter) -> None:
-    pending = [("value", value, 1)]
-    exhausted = object()
-    while pending:
-        entry = pending.pop()
-        action, current, depth = entry[0], entry[1], entry[2]
-        if action == "raw":
-            writer.write(current)
-            continue
-        if action in ("mapping_items", "sequence_items"):
-            iterator, index = current, entry[3]
-            item = next(iterator, exhausted)
-            if item is exhausted:
-                continue
-            pending.append((action, iterator, depth, index + 1))
-            if action == "mapping_items":
-                key, child = item
-                writer.check_string(key, extra_bytes=1 + (1 if index else 0))
-                prefix = (b"," if index else b"") + _canonical_string_bytes(key, "object key") + b":"
-                pending.append(("value", child, depth + 1))
-                pending.append(("raw", prefix, depth))
-            else:
-                pending.append(("value", item, depth + 1))
-                if index:
-                    pending.append(("raw", b",", depth))
-            continue
-        if depth > MAX_JSON_NESTING:
-            raise ValueError(f"canonical JSON nesting exceeds {MAX_JSON_NESTING}")
-        if current is None:
-            writer.write(b"null")
-        elif current is True:
-            writer.write(b"true")
-        elif current is False:
-            writer.write(b"false")
-        elif type(current) in (int, float, Decimal):
-            writer.write(_canonical_number(current).encode("ascii"))
-        elif isinstance(current, str):
-            writer.check_string(current)
-            writer.write(_canonical_string_bytes(current, "string value"))
-        elif isinstance(current, Mapping):
-            if any(not isinstance(key, str) for key in current):
-                raise ValueError("canonical JSON object keys must be strings")
-            items = iter([(key, current[key]) for key in sorted(current)])
-            writer.write(b"{")
-            pending.append(("raw", b"}", depth))
-            pending.append(("mapping_items", items, depth, 0))
-        elif isinstance(current, Sequence) and not isinstance(current, (str, bytes, bytearray)):
-            writer.write(b"[")
-            pending.append(("raw", b"]", depth))
-            pending.append(("sequence_items", iter(current), depth, 0))
-        else:
-            raise ValueError(f"unsupported canonical JSON value type: {type(current).__name__}")
+    _strict_json.emit_canonical(value, writer, max_nesting=MAX_JSON_NESTING)
 
 
 def _canonical_json(value: Any) -> bytes:
-    writer = _CanonicalWriter(None)
-    _emit_canonical(value, writer)
-    return writer.finish()
+    return _strict_json.encode_canonical_json(
+        value,
+        max_nesting=MAX_JSON_NESTING,
+        ensure_ascii=False,
+        label="delivery-coverage empirical report",
+    )
 
 
 def _norm_component(raw: Any, name: str) -> dict[str, Any]:
@@ -1255,24 +772,6 @@ def _norm_component(raw: Any, name: str) -> dict[str, Any]:
         "version": _text(item["version"], f"{name}.version"),
         "provenance": _provenance(item["provenance"], f"{name}.provenance"),
         "description": _text(item["description"], f"{name}.description", maximum=4000),
-    }
-
-
-def _component_signatures(index_exposure: Mapping[str, Any]) -> dict[str, str | None]:
-    grouped: dict[str, list[str]] = {}
-    for component in index_exposure["component_set"].values():
-        grouped.setdefault(component["component_type"], []).append(
-            f"{component['component_id']}|{component['identity']}|{component['version']}"
-        )
-    return {
-        component_type: " ; ".join(sorted(values)) if values else None
-        for component_type, values in (
-            ("editor", grouped.get("editor", [])),
-            ("vector", grouped.get("vector", [])),
-            ("guide_rna", grouped.get("guide_rna", [])),
-            ("cell_product", grouped.get("cell_product", [])),
-            ("formulation", grouped.get("formulation", [])),
-        )
     }
 
 
@@ -2156,7 +1655,6 @@ EXPECTED_MEASUREMENT_TARGET = {
     "persistence_distinction": "longitudinal_coverage",
 }
 CELL_COUNT_OR_QUANTITATIVE_ENDPOINT_KINDS = CELL_COUNT_ENDPOINT_KINDS | QUANTITATIVE_ENDPOINT_KINDS
-NUMERIC_ENDPOINT_KINDS = CELL_COUNT_OR_QUANTITATIVE_ENDPOINT_KINDS
 ALLOWED_METHODS_BY_ENDPOINT_KIND = {
     **{kind: D2_METHODS for kind, roles in ROLE_BY_ENDPOINT_KIND.items() if roles[0] == D2},
     **{kind: D3_METHODS for kind, roles in ROLE_BY_ENDPOINT_KIND.items() if roles[0] == D3},
@@ -2175,12 +1673,7 @@ D1_REQUIRED_SCHEDULE = [{"time": Decimal(0), "phase": "baseline"}]
 
 
 def _compact_diagnostic_token(value: str) -> str:
-    encoded = value.encode("utf-8")
-    if len(encoded) <= 24:
-        return value
-    head = encoded[:10].decode("utf-8", "ignore")
-    tail = encoded[-11:].decode("utf-8", "ignore")
-    return f"{head}...{tail}"
+    return _strict_json.compact_diagnostic_token(value, max_bytes=160)
 
 
 def _compact_diagnostic_decimal(value: Decimal) -> str:
@@ -2204,30 +1697,46 @@ def _compact_diagnostic_decimal(value: Decimal) -> str:
     return f"{prefix}{mantissa}E{adjusted:+d}"
 
 
-def _compact_diagnostic_item(value: Any) -> str:
+def _compact_diagnostic_item(
+    value: Any, *, token_bytes: int = 160, split_composite: bool = False,
+) -> str:
     if isinstance(value, Decimal):
         return _compact_diagnostic_decimal(value)
     if isinstance(value, str):
-        return repr(_compact_diagnostic_token(value))
+        return repr(_strict_json.compact_diagnostic_token(value, max_bytes=token_bytes))
     if isinstance(value, tuple):
-        return "(" + ", ".join(_compact_diagnostic_item(item) for item in value) + ")"
+        per_elem = (
+            max(16, (token_bytes - 4 * len(value)) // max(1, len(value)))
+            if split_composite
+            else token_bytes
+        )
+        return "(" + ", ".join(_compact_diagnostic_item(item, token_bytes=per_elem, split_composite=split_composite) for item in value) + ")"
     if isinstance(value, list):
-        return "[" + ", ".join(_compact_diagnostic_item(item) for item in value) + "]"
-    return repr(_compact_diagnostic_token(repr(value)))
+        per_elem = (
+            max(16, (token_bytes - 4 * len(value)) // max(1, len(value)))
+            if split_composite
+            else token_bytes
+        )
+        return "[" + ", ".join(_compact_diagnostic_item(item, token_bytes=per_elem, split_composite=split_composite) for item in value) + "]"
+    return repr(_strict_json.compact_diagnostic_token(repr(value), max_bytes=token_bytes))
 
 
 def _compact_diagnostic_collection(
-    values: Collection[Any], *, limit: int = DIAGNOSTIC_SAMPLE_LIMIT,
+    values: Collection[Any], *, limit: int = DIAGNOSTIC_SAMPLE_LIMIT, max_total_bytes: int = 560,
 ) -> str:
     total = len(values)
     if not total:
         return "[]"
     sampled = heapq.nsmallest(limit, values)
-    rendered = ", ".join(_compact_diagnostic_item(value) for value in sampled)
     omitted = total - len(sampled)
-    if omitted:
-        return f"[{rendered}] ({total} total, {omitted} omitted)"
-    return f"[{rendered}]"
+    suffix = f" ({total} total, {omitted} omitted)" if omitted else ""
+    rendered = f"[{', '.join(_compact_diagnostic_item(value) for value in sampled)}]{suffix}"
+    if len(rendered.encode("utf-8")) > max_total_bytes:
+        budget = max(24, (max_total_bytes - len(suffix.encode("utf-8")) - 4 * len(sampled)) // len(sampled))
+        rendered = (
+            f"[{', '.join(_compact_diagnostic_item(value, token_bytes=budget, split_composite=True) for value in sampled)}]{suffix}"
+        )
+    return rendered
 
 
 def _index_records(records: Sequence[Mapping[str, Any]], id_field: str) -> dict[str, Mapping[str, Any]]:
@@ -2549,15 +2058,32 @@ def _build_indexes(registries: Mapping[str, Any], budget: _WorkBudget) -> dict[s
         )
         key = (record["requirement_id"], record["unit_id"], record["scheduled_time"], region_key)
         observations_by_key.setdefault(key, []).append(record)
+    analyzed_unit_sets = {
+        arm["arm_id"]: frozenset(arm["analyzed_unit_ids"])
+        for arm in registries["arms"]
+    }
+    schedule_sets = {
+        requirement["requirement_id"]: frozenset(
+            (entry["time"], entry["phase"]) for entry in requirement["schedule"]
+        )
+        for requirement in registries["requirements"]
+    }
+    arm_component_signatures = {
+        arm["arm_id"]: _component_signatures_for_keys(registries["index_exposure"], arm["component_keys"])
+        for arm in registries["arms"]
+    }
     return {
         "strata": _index_records(registries["strata"], "stratum_id"),
         "arms": _index_records(registries["arms"], "arm_id"),
         "assignment_components": _index_records(registries["assignment_components"], "component_id"),
         "units": _index_records(registries["units"], "unit_id"),
-        "requirements": _index_records(registries["requirements"], "requirement_id"),
+        "requirements": requirements_by_id,
         "assays": _index_records(registries["assays"], "assay_id"),
         "observations": _index_records(registries["observations"], "observation_id"),
         "observations_by_key": observations_by_key,
+        "analyzed_unit_sets": analyzed_unit_sets,
+        "schedule_sets": schedule_sets,
+        "arm_component_signatures": arm_component_signatures,
     }
 
 
@@ -3814,6 +3340,7 @@ def _measurement_issues(
     observation: Mapping[str, Any], assay: Mapping[str, Any], requirement: Mapping[str, Any],
     arm: Mapping[str, Any], unit: Mapping[str, Any], document: Mapping[str, Any],
     d6_coverage_by_location: Mapping[tuple[str, str, str, Decimal], Sequence[Mapping[str, Any]]] | None = None,
+    schedule_set: Collection[tuple[Decimal, str]] | None = None,
 ) -> list[tuple[str, str]]:
     issues: list[tuple[str, str]] = []
     label = f"Observation {observation['observation_id']}"
@@ -3828,8 +3355,13 @@ def _measurement_issues(
     if observation["lod"] != assay["lod"] or observation["loq"] != assay["loq"]:
         issues.append(("lod_binding_mismatch", f"{label} LOD/LOQ does not exactly match its assay binding."))
     issues.extend(_artifact_issues(observation, label))
-    schedule_entry = {"time": observation["scheduled_time"], "phase": observation["phase"]}
-    if schedule_entry not in requirement["schedule"]:
+    schedule_pair = (observation["scheduled_time"], observation["phase"])
+    valid_schedule = (
+        schedule_pair in schedule_set
+        if schedule_set is not None
+        else {"time": observation["scheduled_time"], "phase": observation["phase"]} in requirement["schedule"]
+    )
+    if not valid_schedule:
         issues.append(("schedule_mismatch", f"{label} scheduled_time/phase does not exactly match its prespecified schedule."))
     if observation["actual_time"] != observation["scheduled_time"]:
         issues.append(("schedule_mismatch", f"{label} actual_time does not exactly match its prespecified scheduled time."))
@@ -3912,6 +3444,10 @@ def _observation_issues(
     observation: Mapping[str, Any], requirement: Mapping[str, Any], assay: Mapping[str, Any],
     arm: Mapping[str, Any], unit: Mapping[str, Any], document: Mapping[str, Any],
     d6_coverage_by_location: Mapping[tuple[str, str, str, Decimal], Sequence[Mapping[str, Any]]] | None = None,
+    *,
+    analyzed_unit_set: Collection[str] | None = None,
+    schedule_set: Collection[tuple[Decimal, str]] | None = None,
+    expected_signatures: Mapping[str, str | None] | None = None,
 ) -> list[tuple[str, str]]:
     issues: list[tuple[str, str]] = []
     label = f"Observation {observation['observation_id']}"
@@ -3920,7 +3456,7 @@ def _observation_issues(
         or not observation["direct_empirical"] or not observation["direct_measurement"]
     ):
         issues.append(("nonmeasured_or_indirect_record", f"{label} lacks direct measured provenance/flags."))
-    if observation["unit_id"] not in arm["analyzed_unit_ids"]:
+    if observation["unit_id"] not in (analyzed_unit_set if analyzed_unit_set is not None else arm["analyzed_unit_ids"]):
         issues.append(
             ("observation_unit_not_analyzed", f"{label} unit {observation['unit_id']} is not in arm {arm['arm_id']} analyzed set.")
         )
@@ -3943,7 +3479,11 @@ def _observation_issues(
         issues.append(("route_mismatch", f"{label} route does not match index_exposure.route."))
     if observation["administration_times_mirror"] != document["index_exposure"]["administration_times"]:
         issues.append(("administration_times_mirror_mismatch", f"{label} administration_times_mirror does not match index_exposure."))
-    expected_signatures = _component_signatures_for_keys(document["index_exposure"], arm["component_keys"])
+    resolved_signatures = (
+        expected_signatures
+        if expected_signatures is not None
+        else _component_signatures_for_keys(document["index_exposure"], arm["component_keys"])
+    )
     actual_signatures = {
         "editor": observation["editor_component_signature"],
         "vector": observation["vector_component_signature"],
@@ -3951,7 +3491,7 @@ def _observation_issues(
         "cell_product": observation["product_component_signature"],
         "formulation": observation["formulation_component_signature"],
     }
-    if actual_signatures != expected_signatures:
+    if actual_signatures != resolved_signatures:
         issues.append(("component_signature_mismatch", f"{label} component signatures do not match its arm-scoped exposure components."))
     if observation["nested_sampling_declared"] is None:
         issues.append(("nested_sampling_not_declared", f"{label} requires explicit nested_sampling_declared boolean."))
@@ -3972,7 +3512,7 @@ def _observation_issues(
     ):
         issues.append(("observation_after_followup_exit", f"{label} measured observation occurs after the unit follow-up exit time."))
     issues.extend(_measurement_issues(
-        observation, assay, requirement, arm, unit, document, d6_coverage_by_location
+        observation, assay, requirement, arm, unit, document, d6_coverage_by_location, schedule_set
     ))
     return issues
 
@@ -4275,6 +3815,23 @@ def _d2_reach_state(observation: Mapping[str, Any]) -> str:
     return "zero"
 
 
+def _reach_count_state(value: int | None) -> str:
+    if value is None:
+        return "bound_or_null"
+    return "positive" if value > 0 else "zero"
+
+
+def _intended_edit_state(observation: Mapping[str, Any], fields: tuple[str, str, str]) -> str:
+    if observation["detection_status"] in {"below_lod", "below_loq"}:
+        return "bound_or_null"
+    values = [observation[field] for field in fields]
+    if any(value is None for value in values):
+        return "bound_or_null"
+    if any(value > 0 for value in values):
+        return "positive"
+    return "zero"
+
+
 def _cross_d2_d3_d4_issues(
     document: Mapping[str, Any], registries: Mapping[str, Any],
     observation_issue_map: dict[str, list[tuple[str, str]]] | None = None,
@@ -4292,6 +3849,7 @@ def _cross_d2_d3_d4_issues(
                 observation_issue_map.setdefault(observation["observation_id"], []).append(
                     (code, message)
                 )
+
     d2_reach = _observations_by_role_location(registries, D2, "target_cell_reach_primary_time")
     d2_denominator = _observations_by_role_location(registries, D2, "treated_comparator_reach_denominator")
     d2_reach_role_maps = (
@@ -4363,10 +3921,11 @@ def _cross_d2_d3_d4_issues(
                 "allele_state_declared",
             ):
                 if primary[field_name] != other[field_name]:
-                    result[D3].append((
-                        "d3_role_consistency_mismatch",
+                    add_shared_issue(
+                        (D3,), "d3_role_consistency_mismatch",
                         f"D3 role {role} does not match the primary cell-resolved intended-edit record on {field_name}.",
-                    ))
+                        (primary, other),
+                    )
                     break
     for d2_role, d2_role_map in d2_reach_role_maps:
         for key in sorted(d2_role_map.keys() & d3_primary.keys()):
@@ -4396,22 +3955,24 @@ def _cross_d2_d3_d4_issues(
                 add_shared_issue(
                     (D2, D3), "d3_intended_exceeds_d2_reach", message, (d2_obs, d3_obs),
                 )
-            d2_bound_or_null = (
-                d2_obs["detection_status"] in {"below_lod", "below_loq"}
-                or d2_obs["reached_count"] is None
-            )
-            d3_positive_reach = (
-                d3_obs["reached_count"] is not None and d3_obs["reached_count"] > 0
-            )
-            if d2_bound_or_null and d3_positive_reach:
-                message = (
-                    f"D2 {d2_role} below-LOD/null reached_count cannot coexist with positive D3 reached_count for arm "
-                    f"{_compact_diagnostic_token(key[0])} unit {_compact_diagnostic_token(key[2])} "
-                    f"at time {_compact_diagnostic_decimal(key[3])}; exact same binding is contradicted."
-                )
-                add_shared_issue(
-                    (D2, D3), "d2_d3_bound_null_vs_positive_reach", message, (d2_obs, d3_obs),
-                )
+            d2_state = _d2_reach_state(d2_obs)
+            d3_reach_state = _reach_count_state(d3_obs["reached_count"])
+            if d2_state != d3_reach_state:
+                if d2_state == "bound_or_null" and d3_reach_state == "positive":
+                    code = "d2_d3_bound_null_vs_positive_reach"
+                    message = (
+                        f"D2 {d2_role} below-LOD/null reached_count cannot coexist with positive D3 reached_count for arm "
+                        f"{_compact_diagnostic_token(key[0])} unit {_compact_diagnostic_token(key[2])} "
+                        f"at time {_compact_diagnostic_decimal(key[3])}; exact same binding is contradicted."
+                    )
+                else:
+                    code = "d2_d3_reach_state_mismatch"
+                    message = (
+                        f"D2 {d2_role} reach state ({d2_state}) is incompatible with D3 reached_count state ({d3_reach_state}) for arm "
+                        f"{_compact_diagnostic_token(key[0])} unit {_compact_diagnostic_token(key[2])} "
+                        f"at time {_compact_diagnostic_decimal(key[3])}."
+                    )
+                add_shared_issue((D2, D3), code, message, (d2_obs, d3_obs))
     for role in d4_count_roles[1:]:
         for key in sorted(d4_primary.keys() & d4_maps[role].keys()):
             primary = d4_primary[key][0]
@@ -4423,10 +3984,11 @@ def _cross_d2_d3_d4_issues(
                 "partition_biallelic_intended_count", "partition_allele_state_declared",
             ):
                 if primary[field_name] != other[field_name]:
-                    result[D4].append((
-                        "d4_role_partition_mismatch",
+                    add_shared_issue(
+                        (D4,), "d4_role_partition_mismatch",
                         f"D4 role {role} does not match the primary exclusive target partition on {field_name}.",
-                    ))
+                        (primary, other),
+                    )
                     break
     for d2_role, d2_role_map in d2_reach_role_maps:
         for key in sorted(d2_role_map.keys() & d4_primary.keys()):
@@ -4444,23 +4006,24 @@ def _cross_d2_d3_d4_issues(
                         f"at time {_compact_diagnostic_decimal(key[3])}."
                     )
                     add_shared_issue((D2, D4), code, message, (d2_obs, d4_obs))
-            d2_bound_or_null = (
-                d2_obs["detection_status"] in {"below_lod", "below_loq"}
-                or d2_obs["reached_count"] is None
-            )
-            d4_positive_reach = (
-                d4_obs["partition_reached_count"] is not None
-                and d4_obs["partition_reached_count"] > 0
-            )
-            if d2_bound_or_null and d4_positive_reach:
-                message = (
-                    f"D2 {d2_role} below-LOD/null reached_count cannot coexist with positive D4 partition_reached_count for arm "
-                    f"{_compact_diagnostic_token(key[0])} unit {_compact_diagnostic_token(key[2])} "
-                    f"at time {_compact_diagnostic_decimal(key[3])}; exact same binding is contradicted."
-                )
-                add_shared_issue(
-                    (D2, D4), "d2_d4_bound_null_vs_positive_reach", message, (d2_obs, d4_obs),
-                )
+            d2_state = _d2_reach_state(d2_obs)
+            d4_reach_state = _reach_count_state(d4_obs["partition_reached_count"])
+            if d2_state != d4_reach_state:
+                if d2_state == "bound_or_null" and d4_reach_state == "positive":
+                    code = "d2_d4_bound_null_vs_positive_reach"
+                    message = (
+                        f"D2 {d2_role} below-LOD/null reached_count cannot coexist with positive D4 partition_reached_count for arm "
+                        f"{_compact_diagnostic_token(key[0])} unit {_compact_diagnostic_token(key[2])} "
+                        f"at time {_compact_diagnostic_decimal(key[3])}; exact same binding is contradicted."
+                    )
+                else:
+                    code = "d2_d4_reach_state_mismatch"
+                    message = (
+                        f"D2 {d2_role} reach state ({d2_state}) is incompatible with D4 partition_reached_count state ({d4_reach_state}) for arm "
+                        f"{_compact_diagnostic_token(key[0])} unit {_compact_diagnostic_token(key[2])} "
+                        f"at time {_compact_diagnostic_decimal(key[3])}."
+                    )
+                add_shared_issue((D2, D4), code, message, (d2_obs, d4_obs))
     for key in sorted(d3_primary.keys() & d4_primary.keys()):
         d3_obs = d3_primary[key][0]
         d4_obs = d4_primary[key][0]
@@ -4475,8 +4038,7 @@ def _cross_d2_d3_d4_issues(
                     f"{_compact_diagnostic_token(key[0])} unit {_compact_diagnostic_token(key[2])} "
                     f"at time {_compact_diagnostic_decimal(key[3])}."
                 )
-                result[D3].append((code, message))
-                result[D4].append((code, message))
+                add_shared_issue((D3, D4), code, message, (d3_obs, d4_obs))
         if (
             d3_obs["intended_edited_count"] is not None
             and d4_obs["partition_edited_count"] is not None
@@ -4487,8 +4049,7 @@ def _cross_d2_d3_d4_issues(
                 f"{_compact_diagnostic_token(key[0])} unit {_compact_diagnostic_token(key[2])} "
                 f"at time {_compact_diagnostic_decimal(key[3])}; intended_only <= intended_edited is required."
             )
-            result[D3].append(("intended_only_exceeds_intended_edited", message))
-            result[D4].append(("intended_only_exceeds_intended_edited", message))
+            add_shared_issue((D3, D4), "intended_only_exceeds_intended_edited", message, (d3_obs, d4_obs))
         for d3_field, d4_field, label in (
             ("monoallelic_intended_count", "partition_monoallelic_intended_count", "monoallelic"),
             ("biallelic_intended_count", "partition_biallelic_intended_count", "biallelic"),
@@ -4500,8 +4061,7 @@ def _cross_d2_d3_d4_issues(
                     f"{_compact_diagnostic_token(key[0])} unit {_compact_diagnostic_token(key[2])} "
                     f"at time {_compact_diagnostic_decimal(key[3])}; clean subset cannot exceed the corresponding D3 allele state."
                 )
-                result[D3].append(("d4_allele_state_exceeds_d3_allele_state", message))
-                result[D4].append(("d4_allele_state_exceeds_d3_allele_state", message))
+                add_shared_issue((D3, D4), "d4_allele_state_exceeds_d3_allele_state", message, (d3_obs, d4_obs))
         if (
             d3_obs["allele_state_declared"] is not True
             or d4_obs["partition_allele_state_declared"] is not True
@@ -4512,30 +4072,48 @@ def _cross_d2_d3_d4_issues(
                 f"{_compact_diagnostic_token(key[0])} unit {_compact_diagnostic_token(key[2])} "
                 f"at time {_compact_diagnostic_decimal(key[3])}."
             )
-            result[D3].append(("d3_d4_allele_state_declaration_incompatible", message))
-            result[D4].append(("d3_d4_allele_state_declaration_incompatible", message))
-        d3_bound_or_null = (
-            d3_obs["detection_status"] in {"below_lod", "below_loq"}
-            or d3_obs["intended_edited_count"] is None
-            or d3_obs["monoallelic_intended_count"] is None
-            or d3_obs["biallelic_intended_count"] is None
-        )
-        d4_positive_intended = any(
-            value is not None and value > 0
-            for value in (
-                d4_obs["partition_edited_count"],
-                d4_obs["partition_monoallelic_intended_count"],
-                d4_obs["partition_biallelic_intended_count"],
-            )
-        )
-        if d3_bound_or_null and d4_positive_intended:
-            message = (
-                f"D3 below-LOD/null intended counts cannot coexist with D4 positive intended-only counts for arm "
+            add_shared_issue((D3, D4), "d3_d4_allele_state_declaration_incompatible", message, (d3_obs, d4_obs))
+        d3_reach_state = _reach_count_state(d3_obs["reached_count"])
+        d4_reach_state = _reach_count_state(d4_obs["partition_reached_count"])
+        if d3_reach_state != d4_reach_state:
+            add_shared_issue(
+                (D3, D4), "d3_d4_reach_state_mismatch",
+                f"D3 reached_count state ({d3_reach_state}) is incompatible with D4 partition_reached_count state ({d4_reach_state}) for arm "
                 f"{_compact_diagnostic_token(key[0])} unit {_compact_diagnostic_token(key[2])} "
-                f"at time {_compact_diagnostic_decimal(key[3])}."
+                f"at time {_compact_diagnostic_decimal(key[3])}.",
+                (d3_obs, d4_obs),
             )
-            result[D3].append(("d3_d4_bound_null_vs_positive_intended", message))
-            result[D4].append(("d3_d4_bound_null_vs_positive_intended", message))
+        d3_edit_state = _intended_edit_state(
+            d3_obs, ("intended_edited_count", "monoallelic_intended_count", "biallelic_intended_count")
+        )
+        d4_edit_state = _intended_edit_state(
+            d4_obs, (
+                "partition_edited_count",
+                "partition_monoallelic_intended_count",
+                "partition_biallelic_intended_count",
+            ),
+        )
+        bystander_or_indel = (
+            (d4_obs["partition_bystander_count"] or 0) + (d4_obs["partition_indel_count"] or 0) > 0
+        )
+        if d3_edit_state != d4_edit_state and not (
+            d3_edit_state == "positive" and d4_edit_state == "zero" and bystander_or_indel
+        ):
+            if d3_edit_state == "bound_or_null" and d4_edit_state == "positive":
+                code = "d3_d4_bound_null_vs_positive_intended"
+                message = (
+                    f"D3 below-LOD/null intended counts cannot coexist with D4 positive intended-only counts for arm "
+                    f"{_compact_diagnostic_token(key[0])} unit {_compact_diagnostic_token(key[2])} "
+                    f"at time {_compact_diagnostic_decimal(key[3])}."
+                )
+            else:
+                code = "d3_d4_edit_state_mismatch"
+                message = (
+                    f"D3 intended-edit state ({d3_edit_state}) is incompatible with D4 intended-only partition state ({d4_edit_state}) for arm "
+                    f"{_compact_diagnostic_token(key[0])} unit {_compact_diagnostic_token(key[2])} "
+                    f"at time {_compact_diagnostic_decimal(key[3])}."
+                )
+            add_shared_issue((D3, D4), code, message, (d3_obs, d4_obs))
     return result
 
 
@@ -4998,28 +4576,19 @@ def _d6_longitudinal_summary_rows(
     }
 
 
-def _domain_gate(
-    domain: str, document: Mapping[str, Any], registries: Mapping[str, Any], indexes: Mapping[str, Any],
-    independence_by_arm: Mapping[str, Mapping[str, Any]], allocation_rows: Sequence[Mapping[str, Any]],
+def _domain_applicability_and_ledger_issues(
+    domain: str, code: str, key: str, entry: Mapping[str, Any], applicability: Mapping[str, Any],
+    document: Mapping[str, Any], registries: Mapping[str, Any],
+    independence_by_arm: Mapping[str, Mapping[str, Any]],
     req_base_issues: Mapping[str, Sequence[tuple[str, str]]],
     observation_issue_map: Mapping[str, Sequence[tuple[str, str]]],
-    cross_issues: Sequence[tuple[str, str]], budget: _WorkBudget,
-) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
-    key = DOMAIN_LEDGER_KEYS[domain]
-    code = next(item for item, value in DOMAIN_CODES.items() if value == domain)
-    entry = registries["evidence_ledger"][key]
-    applicability = document["research_scope"]["domain_applicability"][code]
-    requirements = [item for item in registries["requirements"] if item["domain"] == domain]
-    observations = [item for item in registries["observations"] if item["domain"] == domain]
-    populated = bool(requirements or observations)
+    cross_issues: Sequence[tuple[str, str]],
+    requirements: Sequence[Mapping[str, Any]],
+    populated: bool, native_eligible_design: bool,
+    budget: _WorkBudget, issues: _Issues,
+) -> None:
     arms = registries["arms"]
     strata = registries["strata"]
-    arms_by_id = indexes["arms"]
-    native_eligible_design = (
-        document["model_class"] in NATIVE_MODEL_CLASSES and document["design_class"] in NATIVE_DESIGN_CLASSES
-    )
-    issues = _Issues(budget)
-    gaps = _Gaps()
     if document["index_exposure"]["multiplex"]:
         issues.add(
             "multiplex_requires_per_locus_joint_observations",
@@ -5078,325 +4647,251 @@ def _domain_gate(
     for issue_code, issue_message in cross_issues:
         issues.add(issue_code, issue_message)
 
-    required_roles = _required_roles_for_domain(document, domain)
-    expected_keys = {
-        (arm["arm_id"], arm["stratum_id"], role)
-        for arm in arms for role in required_roles
-    }
-    requirements_by_key: dict[tuple[str, str, str], list[Mapping[str, Any]]] = {}
-    for requirement in requirements:
-        identity = (requirement["arm_id"], requirement["stratum_id"], requirement["role"])
-        requirements_by_key.setdefault(identity, []).append(requirement)
-        if identity not in expected_keys:
-            issues.add(
-                "unexpected_or_misbound_requirement",
-                f"Requirement {requirement['requirement_id']} role is outside the mandatory/exact role scope.",
-            )
-    for identity, matches in sorted(requirements_by_key.items()):
-        if len(matches) > 1:
-            issues.add(
-                "duplicate_requirement_scope",
-                f"Multiple requirements bind {identity}: "
-                f"{_compact_diagnostic_collection([item['requirement_id'] for item in matches])}.",
-            )
 
-    observations_by_key = indexes["observations_by_key"]
-    requirement_rows: list[dict[str, Any]] = []
-    selected_observation_ids: set[str] = set()
-    declared_regions = document["research_scope"]["spatial_scope"]["region_ids"]
-    units_by_id = indexes["units"]
-    for requirement in requirements:
-        requirement_id = requirement["requirement_id"]
-        arm = arms_by_id[requirement["arm_id"]]
-        expected_units = list(arm["analyzed_unit_ids"])
-        cluster_map = independence_by_arm.get(arm["arm_id"], {}).get("unit_cluster_ids", {})
-        base_issues = [
-            (issue_code, _truncate_utf8_bytes(message))
-            for issue_code, message in req_base_issues.get(requirement_id, [])
-        ]
-        row_codes: list[str] = [issue_code for issue_code, _ in base_issues]
-        row_reasons: list[str] = [message for _, message in base_issues]
-        for issue_code, message in base_issues:
-            issues.add(issue_code, message)
-        time_rows: list[dict[str, Any]] = []
-        included_sets: list[set[str]] = []
-        region_scoped = (
-            domain == D5 and requirement["role"] == "per_region_compartment_niche_construct_coverage"
-        )
-        for entry_schedule in requirement["schedule"]:
-            scheduled_time = entry_schedule["time"]
-            phase = entry_schedule["phase"]
-            included: list[str] = []
-            documented_exit_missing: list[str] = []
-            missing_units: list[str] = []
-            duplicate_units: list[str] = []
-            nonmeasured_units: list[str] = []
-            record_ids: list[str] = []
-            row_record_codes: list[str] = []
-            row_record_reasons: list[str] = []
-            region_results: list[dict[str, Any]] = []
-            expected_regions: list[str | None] = list(declared_regions) if region_scoped else [None]
-            for unit_id in expected_units:
-                unit = units_by_id[unit_id]
-                unit_missing = False
-                unit_duplicate = False
-                unit_nonmeasured = False
-                unit_valid = True
-                unit_measured_valid = True
-                unit_documented_exit = False
-                for region_id in expected_regions:
-                    matches = observations_by_key.get(
-                        (requirement_id, unit_id, scheduled_time, region_id), []
+def _domain_process_requirement(
+    domain: str, requirement: Mapping[str, Any], arm: Mapping[str, Any],
+    cluster_map: Mapping[str, str], declared_regions: Sequence[str],
+    units_by_id: Mapping[str, Mapping[str, Any]],
+    observations_by_key: Mapping[tuple[str, str, Decimal, str | None], Sequence[Mapping[str, Any]]],
+    req_base_issues: Mapping[str, Sequence[tuple[str, str]]],
+    observation_issue_map: Mapping[str, Sequence[tuple[str, str]]],
+    issues: _Issues, gaps: _Gaps, selected_observation_ids: set[str],
+) -> dict[str, Any]:
+    requirement_id = requirement["requirement_id"]
+    expected_units = list(arm["analyzed_unit_ids"])
+    base_issues = [
+        (issue_code, _truncate_utf8_bytes(message))
+        for issue_code, message in req_base_issues.get(requirement_id, [])
+    ]
+    row_codes: list[str] = [issue_code for issue_code, _ in base_issues]
+    row_reasons: list[str] = [message for _, message in base_issues]
+    for issue_code, message in base_issues:
+        issues.add(issue_code, message)
+    time_rows: list[dict[str, Any]] = []
+    included_sets: list[set[str]] = []
+    region_scoped = (
+        domain == D5 and requirement["role"] == "per_region_compartment_niche_construct_coverage"
+    )
+    expected_regions: list[str | None] = list(declared_regions) if region_scoped else [None]
+    for entry_schedule in requirement["schedule"]:
+        scheduled_time = entry_schedule["time"]
+        phase = entry_schedule["phase"]
+        included: list[str] = []
+        documented_exit_missing: list[str] = []
+        missing_units: list[str] = []
+        duplicate_units: list[str] = []
+        nonmeasured_units: list[str] = []
+        record_ids: list[str] = []
+        row_record_codes: list[str] = []
+        row_record_reasons: list[str] = []
+        region_results: list[dict[str, Any]] = []
+        for unit_id in expected_units:
+            unit = units_by_id[unit_id]
+            unit_missing = False
+            unit_duplicate = False
+            unit_nonmeasured = False
+            unit_valid = True
+            unit_measured_valid = True
+            unit_documented_exit = False
+            for region_id in expected_regions:
+                matches = observations_by_key.get(
+                    (requirement_id, unit_id, scheduled_time, region_id), ()
+                )
+                expected_regions_payload = region_id if region_scoped else None
+                if not matches:
+                    unit_missing = True
+                    unit_valid = False
+                    unit_measured_valid = False
+                    code_value = "missing_required_record"
+                    message = _truncate_utf8_bytes(
+                        f"Requirement {_compact_diagnostic_token(requirement_id)} unit {_compact_diagnostic_token(unit_id)} "
+                        f"lacks a scheduled record at {_compact_diagnostic_decimal(scheduled_time)}"
+                        + (
+                            f" for region {_compact_diagnostic_token(region_id)}"
+                            if region_scoped and region_id is not None else ""
+                        )
+                        + "."
                     )
-                    expected_regions_payload = region_id if region_scoped else None
-                    if not matches:
-                        unit_missing = True
-                        unit_valid = False
-                        unit_measured_valid = False
-                        code_value = "missing_required_record"
-                        message = _truncate_utf8_bytes(
-                            f"Requirement {_compact_diagnostic_token(requirement_id)} unit {_compact_diagnostic_token(unit_id)} "
-                            f"lacks a scheduled record at {_compact_diagnostic_decimal(scheduled_time)}"
-                            + (
-                                f" for region {_compact_diagnostic_token(region_id)}"
-                                if region_scoped and region_id is not None else ""
-                            )
-                            + "."
-                        )
-                        row_record_codes.append(code_value)
-                        row_record_reasons.append(message)
-                        issues.add(code_value, message)
-                        gap_record = {
-                            "code": code_value, "domain": domain, "requirement_id": requirement_id,
-                            "unit_id": unit_id, "time": scheduled_time,
-                        }
-                        if region_scoped:
-                            gap_record["region_id"] = region_id
-                        gaps.add(gap_record)
-                        if region_scoped:
-                            region_results.append({
-                                "region_id": expected_regions_payload,
-                                "observation_id": None,
-                                "complete": False,
-                            })
-                        continue
-                    if len(matches) > 1:
-                        unit_duplicate = True
-                        unit_valid = False
-                        unit_measured_valid = False
-                        code_value = "duplicate_record_best_of_n"
-                        message = _truncate_utf8_bytes(
-                            f"Requirement {_compact_diagnostic_token(requirement_id)} unit {_compact_diagnostic_token(unit_id)} "
-                            f"has multiple records at {_compact_diagnostic_decimal(scheduled_time)}"
-                            + (
-                                f" for region {_compact_diagnostic_token(region_id)}"
-                                if region_scoped and region_id is not None else ""
-                            )
-                            + "."
-                        )
-                        row_record_codes.append(code_value)
-                        row_record_reasons.append(message)
-                        issues.add(code_value, message)
-                    observation = matches[0]
-                    record_ids.extend(item["observation_id"] for item in matches)
-                    selected_observation_ids.update(item["observation_id"] for item in matches)
-                    record_issues = [
-                        (issue_code, _truncate_utf8_bytes(message))
-                        for issue_code, message in observation_issue_map.get(observation["observation_id"], [])
-                    ]
-                    combined = base_issues + record_issues
-                    combined_codes = {item[0] for item in combined}
-                    combined_reasons = {item[1] for item in combined}
-                    documented_exit = False
-                    if observation["status"] != "measured":
-                        if (
-                            domain == D6
-                            and requirement["role"] != "common_completers_attrition_loss"
-                            and unit["followup_disposition"] in FOLLOWUP_DISPOSITION_REQUIRING_EXIT
-                            and unit["followup_exit_time"] is not None
-                            and scheduled_time > unit["followup_exit_time"]
-                        ):
-                            documented_exit = True
-                            unit_documented_exit = True
-                            unit_measured_valid = False
-                        else:
-                            unit_nonmeasured = True
-                            unit_valid = False
-                            unit_measured_valid = False
-                            nonmeasured_code = "nonmeasured_required_record"
-                            nonmeasured_reason = _truncate_utf8_bytes(
-                                f"Observation {observation['observation_id']} status is {observation['status']}, not measured."
-                            )
-                            combined_codes.add(nonmeasured_code)
-                            combined_reasons.add(nonmeasured_reason)
-                            row_record_codes.append(nonmeasured_code)
-                            row_record_reasons.append(nonmeasured_reason)
-                            issues.add(nonmeasured_code, nonmeasured_reason)
-                    for issue_code, message in combined:
-                        row_record_codes.append(issue_code)
-                        row_record_reasons.append(message)
-                    if combined:
-                        unit_valid = False
-                        unit_measured_valid = False
-                        for issue_code, message in combined:
-                            issues.add(issue_code, message)
-                        gap_record = {
-                            "code": sorted(combined_codes)[0],
-                            "domain": domain, "requirement_id": requirement_id, "unit_id": unit_id,
-                            "observation_id": observation["observation_id"],
-                        }
-                        if region_scoped:
-                            gap_record["region_id"] = region_id
-                        gaps.add(gap_record)
-                    if len(matches) == 1 and not combined and not (observation["status"] != "measured" and not documented_exit):
-                        pass
-                    elif len(matches) > 1:
-                        unit_valid = False
+                    row_record_codes.append(code_value)
+                    row_record_reasons.append(message)
+                    issues.add(code_value, message)
+                    gap_record = {
+                        "code": code_value, "domain": domain, "requirement_id": requirement_id,
+                        "unit_id": unit_id, "time": scheduled_time,
+                    }
+                    if region_scoped:
+                        gap_record["region_id"] = region_id
+                    gaps.add(gap_record)
                     if region_scoped:
                         region_results.append({
                             "region_id": expected_regions_payload,
-                            "observation_id": observation["observation_id"],
-                            "complete": len(matches) == 1 and not combined and (
-                                observation["status"] == "measured" or documented_exit
-                            ),
-                            "detection_status": observation["detection_status"],
-                            "status": observation["status"],
-                            "documented_exit_missing": documented_exit,
+                            "observation_id": None,
+                            "complete": False,
                         })
-                if unit_missing:
-                    missing_units.append(unit_id)
-                if unit_duplicate:
-                    duplicate_units.append(unit_id)
-                if unit_nonmeasured:
-                    nonmeasured_units.append(unit_id)
-                if unit_valid and unit_measured_valid:
-                    included.append(unit_id)
-                elif unit_valid and unit_documented_exit and not unit_missing:
-                    documented_exit_missing.append(unit_id)
-            included_set = set(included)
-            included_sets.append(included_set)
-            time_codes = sorted(set(row_record_codes))
-            time_reasons = sorted(set(row_record_reasons))
-            complete = (
-                not missing_units and not duplicate_units and not nonmeasured_units
-                and not time_codes and not row_codes
-            )
-            time_rows.append({
-                "scheduled_time": scheduled_time,
-                "phase": phase,
-                "expected_analyzed_unit_ids": sorted(expected_units),
-                "expected_region_ids": list(declared_regions) if region_scoped else [],
-                "included_unit_ids": sorted(included),
-                "included_n": len(included),
-                "documented_exit_missing_unit_ids": sorted(documented_exit_missing),
-                "record_ids": sorted(set(record_ids)),
-                "missing_unit_ids": sorted(missing_units),
-                "duplicate_unit_ids": sorted(duplicate_units),
-                "nonmeasured_unit_ids": sorted(nonmeasured_units),
-                "complete": complete,
-                "blocking_codes": time_codes,
-                "blocking_reasons": time_reasons,
-                **({"region_results": region_results} if region_scoped else {}),
-            })
-            row_codes.extend(time_codes)
-            row_reasons.extend(time_reasons)
-        common = set(expected_units)
-        for included_set in included_sets:
-            common &= included_set
-        common_sorted = sorted(common)
-        common_clusters = sorted({
-            cluster_map.get(unit_id, f"cluster:{unit_id}") for unit_id in common_sorted
-        })
-        floor_ok = len(common_sorted) >= 2 and len(common_clusters) >= 2
-        if not floor_ok:
-            floor_message = _truncate_utf8_bytes(
-                f"Requirement {requirement_id} requires at least two independent common completers across every scheduled occurrence; "
-                f"found units={len(common_sorted)} components={len(common_clusters)}."
-            )
-            issues.add("common_completer_floor", floor_message)
-            gaps.add({
-                "code": "common_completer_floor", "domain": domain, "requirement_id": requirement_id,
-                "arm_id": requirement["arm_id"], "role": requirement["role"],
-            })
-            row_codes.append("common_completer_floor")
-            row_reasons.append(floor_message)
-        row_complete = bool(time_rows) and all(row["complete"] for row in time_rows) and floor_ok and not row_codes
-        requirement_rows.append({
-            "requirement_id": requirement_id,
-            "domain": domain,
-            "role": requirement["role"],
-            "arm_id": requirement["arm_id"],
-            "stratum_id": requirement["stratum_id"],
-            "cohort_id": requirement["cohort_id"],
-            "assay_id": requirement["assay_id"],
-            "native_unit": requirement["native_unit"],
-            "schedule": requirement["schedule"],
+                    continue
+                if len(matches) > 1:
+                    unit_duplicate = True
+                    unit_valid = False
+                    unit_measured_valid = False
+                    code_value = "duplicate_record_best_of_n"
+                    message = _truncate_utf8_bytes(
+                        f"Requirement {_compact_diagnostic_token(requirement_id)} unit {_compact_diagnostic_token(unit_id)} "
+                        f"has multiple records at {_compact_diagnostic_decimal(scheduled_time)}"
+                        + (
+                            f" for region {_compact_diagnostic_token(region_id)}"
+                            if region_scoped and region_id is not None else ""
+                        )
+                        + "."
+                    )
+                    row_record_codes.append(code_value)
+                    row_record_reasons.append(message)
+                    issues.add(code_value, message)
+                observation = matches[0]
+                record_ids.extend(item["observation_id"] for item in matches)
+                selected_observation_ids.update(item["observation_id"] for item in matches)
+                record_issues = [
+                    (issue_code, _truncate_utf8_bytes(message))
+                    for issue_code, message in observation_issue_map.get(observation["observation_id"], ())
+                ]
+                combined = base_issues + record_issues
+                combined_codes = {item[0] for item in combined}
+                documented_exit = False
+                if observation["status"] != "measured":
+                    if (
+                        domain == D6
+                        and requirement["role"] != "common_completers_attrition_loss"
+                        and unit["followup_disposition"] in FOLLOWUP_DISPOSITION_REQUIRING_EXIT
+                        and unit["followup_exit_time"] is not None
+                        and scheduled_time > unit["followup_exit_time"]
+                    ):
+                        documented_exit = True
+                        unit_documented_exit = True
+                        unit_measured_valid = False
+                    else:
+                        unit_nonmeasured = True
+                        unit_valid = False
+                        unit_measured_valid = False
+                        nonmeasured_code = "nonmeasured_required_record"
+                        nonmeasured_reason = _truncate_utf8_bytes(
+                            f"Observation {observation['observation_id']} status is {observation['status']}, not measured."
+                        )
+                        combined_codes.add(nonmeasured_code)
+                        row_record_codes.append(nonmeasured_code)
+                        row_record_reasons.append(nonmeasured_reason)
+                        issues.add(nonmeasured_code, nonmeasured_reason)
+                for issue_code, message in combined:
+                    row_record_codes.append(issue_code)
+                    row_record_reasons.append(message)
+                if combined:
+                    unit_valid = False
+                    unit_measured_valid = False
+                    for issue_code, message in combined:
+                        issues.add(issue_code, message)
+                    gap_record = {
+                        "code": sorted(combined_codes)[0],
+                        "domain": domain, "requirement_id": requirement_id, "unit_id": unit_id,
+                        "observation_id": observation["observation_id"],
+                    }
+                    if region_scoped:
+                        gap_record["region_id"] = region_id
+                    gaps.add(gap_record)
+                if len(matches) > 1:
+                    unit_valid = False
+                if region_scoped:
+                    region_results.append({
+                        "region_id": expected_regions_payload,
+                        "observation_id": observation["observation_id"],
+                        "complete": len(matches) == 1 and not combined and (
+                            observation["status"] == "measured" or documented_exit
+                        ),
+                        "detection_status": observation["detection_status"],
+                        "status": observation["status"],
+                        "documented_exit_missing": documented_exit,
+                    })
+            if unit_missing:
+                missing_units.append(unit_id)
+            if unit_duplicate:
+                duplicate_units.append(unit_id)
+            if unit_nonmeasured:
+                nonmeasured_units.append(unit_id)
+            if unit_valid and unit_measured_valid:
+                included.append(unit_id)
+            elif unit_valid and unit_documented_exit and not unit_missing:
+                documented_exit_missing.append(unit_id)
+        included_sets.append(set(included))
+        time_codes = sorted(set(row_record_codes))
+        time_reasons = sorted(set(row_record_reasons))
+        complete = (
+            not missing_units and not duplicate_units and not nonmeasured_units
+            and not time_codes and not row_codes
+        )
+        time_rows.append({
+            "scheduled_time": scheduled_time,
+            "phase": phase,
             "expected_analyzed_unit_ids": sorted(expected_units),
-            "time_rows": time_rows,
-            "common_completer_unit_ids": common_sorted,
-            "common_completer_n": len(common_sorted),
-            "common_completer_independent_component_ids": common_clusters,
-            "common_completer_independent_component_n": len(common_clusters),
-            "complete": row_complete,
-            "blocking_codes": sorted(set(row_codes)),
-            "blocking_reasons": sorted(set(row_reasons)),
+            "expected_region_ids": list(declared_regions) if region_scoped else [],
+            "included_unit_ids": sorted(included),
+            "included_n": len(included),
+            "documented_exit_missing_unit_ids": sorted(documented_exit_missing),
+            "record_ids": sorted(set(record_ids)),
+            "missing_unit_ids": sorted(missing_units),
+            "duplicate_unit_ids": sorted(duplicate_units),
+            "nonmeasured_unit_ids": sorted(nonmeasured_units),
+            "complete": complete,
+            "blocking_codes": time_codes,
+            "blocking_reasons": time_reasons,
+            **({"region_results": region_results} if region_scoped else {}),
         })
-
-    expected_keys_with_rows = {
-        (row["arm_id"], row["stratum_id"], row["role"]) for row in requirement_rows if row["complete"]
+        row_codes.extend(time_codes)
+        row_reasons.extend(time_reasons)
+    common = set(expected_units)
+    for included_set in included_sets:
+        common &= included_set
+    common_sorted = sorted(common)
+    common_clusters = sorted({
+        cluster_map.get(unit_id, f"cluster:{unit_id}") for unit_id in common_sorted
+    })
+    floor_ok = len(common_sorted) >= 2 and len(common_clusters) >= 2
+    if not floor_ok:
+        floor_message = _truncate_utf8_bytes(
+            f"Requirement {requirement_id} requires at least two independent common completers across every scheduled occurrence; "
+            f"found units={len(common_sorted)} components={len(common_clusters)}."
+        )
+        issues.add("common_completer_floor", floor_message)
+        gaps.add({
+            "code": "common_completer_floor", "domain": domain, "requirement_id": requirement_id,
+            "arm_id": requirement["arm_id"], "role": requirement["role"],
+        })
+        row_codes.append("common_completer_floor")
+        row_reasons.append(floor_message)
+    row_complete = bool(time_rows) and all(row["complete"] for row in time_rows) and floor_ok and not row_codes
+    return {
+        "requirement_id": requirement_id,
+        "domain": domain,
+        "role": requirement["role"],
+        "arm_id": requirement["arm_id"],
+        "stratum_id": requirement["stratum_id"],
+        "cohort_id": requirement["cohort_id"],
+        "assay_id": requirement["assay_id"],
+        "native_unit": requirement["native_unit"],
+        "schedule": requirement["schedule"],
+        "expected_analyzed_unit_ids": sorted(expected_units),
+        "time_rows": time_rows,
+        "common_completer_unit_ids": common_sorted,
+        "common_completer_n": len(common_sorted),
+        "common_completer_independent_component_ids": common_clusters,
+        "common_completer_independent_component_n": len(common_clusters),
+        "complete": row_complete,
+        "blocking_codes": sorted(set(row_codes)),
+        "blocking_reasons": sorted(set(row_reasons)),
     }
-    for identity in sorted(expected_keys):
-        if identity not in requirements_by_key:
-            arm_id, stratum_id, role = identity
-            issues.add(
-                "mandatory_domain_role_missing",
-                f"Arm {arm_id} stratum {stratum_id} lacks mandatory domain role {role}.",
-            )
-            gaps.add({
-                "code": "mandatory_domain_role_missing", "domain": domain,
-                "arm_id": arm_id, "stratum_id": stratum_id, "role": role,
-            })
-    for observation in observations:
-        if observation["observation_id"] not in selected_observation_ids:
-            code_value = "unselected_observation_record"
-            message = f"Observation {observation['observation_id']} is not selected by any exact requirement/unit/time binding."
-            issues.add(code_value, message)
-            gaps.add({"code": code_value, "domain": domain, "observation_id": observation["observation_id"]})
 
-    measured_ids = sorted(item["observation_id"] for item in observations if item["status"] == "measured")
-    nonmeasured_ids = sorted(item["observation_id"] for item in observations if item["status"] != "measured")
-    positive_ids = sorted(
-        item["observation_id"] for item in observations
-        if item["status"] == "measured"
-        and item["detection_status"] == "positive"
-        and not _observation_has_exact_zero_count(item)
-    )
-    negative_ids = sorted(
-        item["observation_id"] for item in observations
-        if item["status"] == "measured" and item["detection_status"] == "negative"
-    )
-    observed_zero_ids = sorted(
-        item["observation_id"] for item in observations
-        if item["status"] == "measured"
-        and (item["detection_status"] == "observed_zero" or _observation_has_exact_zero_count(item))
-    )
-    below_lod_ids = sorted(item["observation_id"] for item in observations if item["detection_status"] == "below_lod")
-    below_loq_ids = sorted(item["observation_id"] for item in observations if item["detection_status"] == "below_loq")
-    assessed_ids = sorted(item["observation_id"] for item in observations if item["detection_status"] == "assessed")
-    not_applicable_detection_ids = sorted(
-        item["observation_id"] for item in observations if item["detection_status"] == "not_applicable"
-    )
-    unknown_or_nonmeasured_ids = sorted(
-        set(nonmeasured_ids)
-        | {item["observation_id"] for item in observations if item["detection_status"] == "unknown"}
-        | set(below_lod_ids) | set(below_loq_ids)
-    )
-    eligible_measured_ids = sorted(
-        item["observation_id"] for item in observations
-        if item["status"] == "measured"
-        and not observation_issue_map.get(item["observation_id"])
-        and not req_base_issues.get(item["requirement_id"])
-    )
+
+def _domain_specific_summary_fields(
+    domain: str, document: Mapping[str, Any], registries: Mapping[str, Any],
+    arms: Sequence[Mapping[str, Any]], observations: Sequence[Mapping[str, Any]],
+    allocation_rows: Sequence[Mapping[str, Any]],
+) -> dict[str, Any]:
     domain_specific: dict[str, Any] = {}
     if domain == D1:
         control_kind_counts: dict[str, int] = {}
@@ -5495,6 +4990,143 @@ def _domain_gate(
         domain_specific["persistence_not_cell_coverage_durability"] = True
         domain_specific["no_locf_or_time_pooling"] = True
         domain_specific["repeated_measured_coverage_required"] = True
+    return domain_specific
+
+
+def _domain_gate(
+    domain: str, document: Mapping[str, Any], registries: Mapping[str, Any], indexes: Mapping[str, Any],
+    independence_by_arm: Mapping[str, Mapping[str, Any]], allocation_rows: Sequence[Mapping[str, Any]],
+    req_base_issues: Mapping[str, Sequence[tuple[str, str]]],
+    observation_issue_map: Mapping[str, Sequence[tuple[str, str]]],
+    cross_issues: Sequence[tuple[str, str]], budget: _WorkBudget,
+    *,
+    domain_requirements: Sequence[Mapping[str, Any]] | None = None,
+    domain_observations: Sequence[Mapping[str, Any]] | None = None,
+) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+    key = DOMAIN_LEDGER_KEYS[domain]
+    code = next(item for item, value in DOMAIN_CODES.items() if value == domain)
+    entry = registries["evidence_ledger"][key]
+    applicability = document["research_scope"]["domain_applicability"][code]
+    requirements = (
+        list(domain_requirements)
+        if domain_requirements is not None
+        else [item for item in registries["requirements"] if item["domain"] == domain]
+    )
+    observations = (
+        list(domain_observations)
+        if domain_observations is not None
+        else [item for item in registries["observations"] if item["domain"] == domain]
+    )
+    populated = bool(requirements or observations)
+    arms = registries["arms"]
+    arms_by_id = indexes["arms"]
+    native_eligible_design = (
+        document["model_class"] in NATIVE_MODEL_CLASSES and document["design_class"] in NATIVE_DESIGN_CLASSES
+    )
+    issues = _Issues(budget)
+    gaps = _Gaps()
+    _domain_applicability_and_ledger_issues(
+        domain, code, key, entry, applicability, document, registries, independence_by_arm,
+        req_base_issues, observation_issue_map, cross_issues, requirements,
+        populated, native_eligible_design, budget, issues,
+    )
+
+    required_roles = _required_roles_for_domain(document, domain)
+    expected_keys = {
+        (arm["arm_id"], arm["stratum_id"], role)
+        for arm in arms for role in required_roles
+    }
+    requirements_by_key: dict[tuple[str, str, str], list[Mapping[str, Any]]] = {}
+    for requirement in requirements:
+        identity = (requirement["arm_id"], requirement["stratum_id"], requirement["role"])
+        requirements_by_key.setdefault(identity, []).append(requirement)
+        if identity not in expected_keys:
+            issues.add(
+                "unexpected_or_misbound_requirement",
+                f"Requirement {requirement['requirement_id']} role is outside the mandatory/exact role scope.",
+            )
+    for identity, matches in sorted(requirements_by_key.items()):
+        if len(matches) > 1:
+            issues.add(
+                "duplicate_requirement_scope",
+                f"Multiple requirements bind {identity}: "
+                f"{_compact_diagnostic_collection([item['requirement_id'] for item in matches])}.",
+            )
+
+    observations_by_key = indexes["observations_by_key"]
+    requirement_rows: list[dict[str, Any]] = []
+    selected_observation_ids: set[str] = set()
+    declared_regions = document["research_scope"]["spatial_scope"]["region_ids"]
+    units_by_id = indexes["units"]
+    for requirement in requirements:
+        arm = arms_by_id[requirement["arm_id"]]
+        cluster_map = independence_by_arm.get(arm["arm_id"], {}).get("unit_cluster_ids", {})
+        requirement_rows.append(
+            _domain_process_requirement(
+                domain, requirement, arm, cluster_map, declared_regions, units_by_id,
+                observations_by_key, req_base_issues, observation_issue_map,
+                issues, gaps, selected_observation_ids,
+            )
+        )
+
+    expected_keys_with_rows = {
+        (row["arm_id"], row["stratum_id"], row["role"]) for row in requirement_rows if row["complete"]
+    }
+    for identity in sorted(expected_keys):
+        if identity not in requirements_by_key:
+            arm_id, stratum_id, role = identity
+            issues.add(
+                "mandatory_domain_role_missing",
+                f"Arm {arm_id} stratum {stratum_id} lacks mandatory domain role {role}.",
+            )
+            gaps.add({
+                "code": "mandatory_domain_role_missing", "domain": domain,
+                "arm_id": arm_id, "stratum_id": stratum_id, "role": role,
+            })
+    for observation in observations:
+        if observation["observation_id"] not in selected_observation_ids:
+            code_value = "unselected_observation_record"
+            message = f"Observation {observation['observation_id']} is not selected by any exact requirement/unit/time binding."
+            issues.add(code_value, message)
+            gaps.add({"code": code_value, "domain": domain, "observation_id": observation["observation_id"]})
+
+    measured_ids = sorted(item["observation_id"] for item in observations if item["status"] == "measured")
+    nonmeasured_ids = sorted(item["observation_id"] for item in observations if item["status"] != "measured")
+    positive_ids = sorted(
+        item["observation_id"] for item in observations
+        if item["status"] == "measured"
+        and item["detection_status"] == "positive"
+        and not _observation_has_exact_zero_count(item)
+    )
+    negative_ids = sorted(
+        item["observation_id"] for item in observations
+        if item["status"] == "measured" and item["detection_status"] == "negative"
+    )
+    observed_zero_ids = sorted(
+        item["observation_id"] for item in observations
+        if item["status"] == "measured"
+        and (item["detection_status"] == "observed_zero" or _observation_has_exact_zero_count(item))
+    )
+    below_lod_ids = sorted(item["observation_id"] for item in observations if item["detection_status"] == "below_lod")
+    below_loq_ids = sorted(item["observation_id"] for item in observations if item["detection_status"] == "below_loq")
+    assessed_ids = sorted(item["observation_id"] for item in observations if item["detection_status"] == "assessed")
+    not_applicable_detection_ids = sorted(
+        item["observation_id"] for item in observations if item["detection_status"] == "not_applicable"
+    )
+    unknown_or_nonmeasured_ids = sorted(
+        set(nonmeasured_ids)
+        | {item["observation_id"] for item in observations if item["detection_status"] == "unknown"}
+        | set(below_lod_ids) | set(below_loq_ids)
+    )
+    eligible_measured_ids = sorted(
+        item["observation_id"] for item in observations
+        if item["status"] == "measured"
+        and not observation_issue_map.get(item["observation_id"])
+        and not req_base_issues.get(item["requirement_id"])
+    )
+    domain_specific = _domain_specific_summary_fields(
+        domain, document, registries, arms, observations, allocation_rows,
+    )
     summary = {
         "domain": domain,
         "domain_code": code,
@@ -5635,6 +5267,12 @@ def _preflight_serialized_ceiling(document: Mapping[str, Any]) -> int:
     return estimate
 
 
+def estimate_delivery_cell_coverage_preflight(document: Mapping[str, Any]) -> int:
+    """Return the preflight serialized-allocation byte estimate without mutating /1 JSON."""
+    raw = _mapping(document, "delivery-coverage empirical input")
+    return _preflight_serialized_ceiling(raw)
+
+
 def _claim_gates_dict() -> dict[str, Any]:
     return {
         key: {
@@ -5763,6 +5401,9 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
                 observation["scheduled_time"],
             )
             d6_coverage_by_location.setdefault(location_key, []).append(observation)
+    analyzed_unit_sets = indexes["analyzed_unit_sets"]
+    schedule_sets = indexes["schedule_sets"]
+    arm_component_signatures = indexes["arm_component_signatures"]
     observation_issue_map: dict[str, list[tuple[str, str]]] = {}
     for observation in registries["observations"]:
         requirement = indexes["requirements"][observation["requirement_id"]]
@@ -5770,17 +5411,28 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
         arm = indexes["arms"][observation["arm_id"]]
         unit = indexes["units"][observation["unit_id"]]
         observation_issue_map[observation["observation_id"]] = _observation_issues(
-            observation, requirement, assay, arm, unit, normalized, d6_coverage_by_location
+            observation, requirement, assay, arm, unit, normalized, d6_coverage_by_location,
+            analyzed_unit_set=analyzed_unit_sets[arm["arm_id"]],
+            schedule_set=schedule_sets[requirement["requirement_id"]],
+            expected_signatures=arm_component_signatures[arm["arm_id"]],
         )
     cross_issues_by_domain = _cross_d2_d3_d4_issues(
         normalized, registries, observation_issue_map,
     )
+    requirements_by_domain: dict[str, list[Mapping[str, Any]]] = {d: [] for d in EMPIRICAL_DOMAINS}
+    for req in registries["requirements"]:
+        requirements_by_domain[req["domain"]].append(req)
+    observations_by_domain: dict[str, list[Mapping[str, Any]]] = {d: [] for d in EMPIRICAL_DOMAINS}
+    for obs in registries["observations"]:
+        observations_by_domain[obs["domain"]].append(obs)
     gates, summaries, domain_resources = {}, {}, {}
     for domain in EMPIRICAL_DOMAINS:
         gate, summary, resource = _domain_gate(
             domain, normalized, registries, indexes, independence_by_arm, allocation_rows,
             req_base_issues, observation_issue_map,
             cross_issues_by_domain.get(domain, ()), budget,
+            domain_requirements=requirements_by_domain[domain],
+            domain_observations=observations_by_domain[domain],
         )
         gates[domain], summaries[domain], domain_resources[domain] = gate, summary, resource
 
@@ -6060,85 +5712,462 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
     return report
 
 
+def _current_limits() -> dict[str, int]:
+    return {
+        "max_input_bytes": MAX_INPUT_BYTES,
+        "max_output_bytes": MAX_OUTPUT_BYTES,
+        "max_preflight_allocation_estimate": MAX_PREFLIGHT_ALLOCATION_ESTIMATE,
+        "max_json_nesting": MAX_JSON_NESTING,
+        "max_json_nodes": MAX_JSON_NODES,
+        "max_json_integer_digits": MAX_JSON_INTEGER_DIGITS,
+        "max_decimal_digits": MAX_DECIMAL_DIGITS,
+        "max_json_string_chars": MAX_JSON_STRING_CHARS,
+        "max_json_key_chars": MAX_JSON_KEY_CHARS,
+        "max_strata": MAX_STRATA,
+        "max_arms": MAX_ARMS,
+        "max_assignment_components": MAX_ASSIGNMENT_COMPONENTS,
+        "max_units": MAX_UNITS,
+        "max_requirements": MAX_REQUIREMENTS,
+        "max_assays": MAX_ASSAYS,
+        "max_qc_records": MAX_QC_RECORDS,
+        "max_observations": MAX_OBSERVATIONS,
+        "max_inventory_records": MAX_INVENTORY_RECORDS,
+        "max_observations_per_unit": MAX_OBSERVATIONS_PER_UNIT,
+        "max_schedule_assessments": MAX_SCHEDULE_ASSESSMENTS,
+        "max_region_ids": MAX_REGION_IDS,
+        "max_quantile_levels": MAX_QUANTILE_LEVELS,
+        "max_component_set": MAX_COMPONENT_SET,
+        "max_target_loci": MAX_TARGET_LOCI,
+        "max_required_combinations": MAX_REQUIRED_COMBINATIONS,
+        "max_candidate_scopes": MAX_CANDIDATE_SCOPES,
+        "max_index_work": MAX_INDEX_WORK,
+        "max_graph_work": MAX_GRAPH_WORK,
+        "max_analyzed_unit_work": MAX_ANALYZED_UNIT_WORK,
+        "max_common_completers": MAX_COMMON_COMPLETERS,
+        "max_schedule_work": MAX_SCHEDULE_WORK,
+        "max_spatial_work": MAX_SPATIAL_WORK,
+        "max_longitudinal_work": MAX_LONGITUDINAL_WORK,
+        "max_blocking_reasons": MAX_BLOCKING_REASONS,
+        "max_blocking_reason_bytes": MAX_BLOCKING_REASON_BYTES,
+        "max_blocking_reason_text_bytes": MAX_BLOCKING_REASON_TEXT_BYTES,
+        "max_diagnostic_sample_limit": DIAGNOSTIC_SAMPLE_LIMIT,
+        "max_gaps_retained": MAX_GAPS_RETAINED,
+    }
+
+
+def _count_record_kinds(report: Mapping[str, Any]) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    sources: list[Any] = [
+        report.get("dataset_provenance"),
+        report.get("index_exposure"),
+        report.get("research_scope"),
+        report.get("research_scope", {}).get("spatial_scope") if isinstance(report.get("research_scope"), Mapping) else None,
+        report.get("design_reporting_inventory"),
+    ]
+    if report.get("observational_design") is not None:
+        sources.append(report.get("observational_design"))
+    if report.get("longitudinal_design") is not None:
+        sources.append(report.get("longitudinal_design"))
+    ie = report.get("index_exposure")
+    if isinstance(ie, Mapping) and isinstance(ie.get("component_set"), Mapping):
+        sources.extend(ie["component_set"].values())
+    for reg_name in REGISTRY_NAMES:
+        reg = report.get(reg_name)
+        if isinstance(reg, Sequence) and not isinstance(reg, (str, bytes, bytearray)):
+            sources.extend(reg)
+    for record in sources:
+        if isinstance(record, Mapping):
+            if "record_kind" in record:
+                kind = record.get("record_kind", "unknown")
+                counts[kind] = counts.get(kind, 0) + 1
+            elif isinstance(record.get("provenance"), Mapping):
+                kind = record["provenance"].get("record_kind", "unknown")
+                counts[kind] = counts.get(kind, 0) + 1
+    ledger = report.get("evidence_ledger")
+    if isinstance(ledger, Mapping):
+        for entry in ledger.values():
+            if isinstance(entry, Mapping) and isinstance(entry.get("provenance"), Mapping):
+                kind = entry["provenance"].get("record_kind", "unknown")
+                counts[kind] = counts.get(kind, 0) + 1
+    return {k: counts[k] for k in sorted(counts)}
+
+
+def _verify_wave29_extras(report: Mapping[str, Any]) -> None:
+    label = "delivery-coverage empirical"
+    ie = report["index_exposure"]
+    input_summary = report["input_summary"]
+    if input_summary.get("index_exposure_id") != ie.get("exposure_id"):
+        raise ValueError(f"source native report {label} input_summary.index_exposure_id inconsistent")
+    if input_summary.get("index_exposure_version") != ie.get("exposure_version"):
+        raise ValueError(f"source native report {label} input_summary.index_exposure_version inconsistent")
+    if isinstance(ie.get("component_set"), Mapping) and input_summary.get("declared_component_keys") != sorted(ie["component_set"]):
+        raise ValueError(f"source native report {label} input_summary.declared_component_keys inconsistent")
+    if input_summary.get("multiplex") != ie.get("multiplex"):
+        raise ValueError(f"source native report {label} input_summary.multiplex inconsistent")
+    if input_summary.get("target_locus_ids") != ie.get("target_locus_ids"):
+        raise ValueError(f"source native report {label} input_summary.target_locus_ids inconsistent")
+    if input_summary.get("dataset_limitations") != report["limitations"]:
+        raise ValueError(f"source native report {label} input_summary.dataset_limitations inconsistent")
+    expected_native = report["model_class"] in NATIVE_MODEL_CLASSES and report["design_class"] in NATIVE_DESIGN_CLASSES
+    if input_summary.get("native_eligible_design") != expected_native:
+        raise ValueError(f"source native report {label} input_summary.native_eligible_design inconsistent")
+    expected_contexts = sorted({item["context"] for item in report["inventory_records"] if isinstance(item, Mapping) and "context" in item})
+    if input_summary.get("inventory_only_contexts") != expected_contexts:
+        raise ValueError(f"source native report {label} input_summary.inventory_only_contexts inconsistent")
+
+    ru = report["resource_usage"]
+    if ru.get("limits") != _current_limits():
+        raise ValueError(f"source native report {label} resource_usage.limits inconsistent")
+    if ru.get("independent_unit_floor") != 2 or ru.get("completeness_floor_is_not_power") is not True:
+        raise ValueError(f"source native report {label} resource_usage floor mirrors inconsistent")
+    budget = ru["budget"]
+    strata = report["strata"]
+    arms = report["arms"]
+    units = report["units"]
+    requirements = report["requirements"]
+    assays = report["assays"]
+    observations = report["observations"]
+    qc_records = report["qc_records"]
+    units_by_id = {u["unit_id"]: u for u in units if isinstance(u, Mapping) and "unit_id" in u}
+    arms_by_id = {a["arm_id"]: a for a in arms if isinstance(a, Mapping) and "arm_id" in a}
+    comps_by_id = {
+        c["component_id"]: c for c in report["assignment_components"]
+        if isinstance(c, Mapping) and "component_id" in c
+    }
+
+    total_reg = sum(len(report[name]) for name in REGISTRY_NAMES)
+    expected_index = 4 * total_reg + len(requirements) + len(qc_records) + len(assays)
+    if budget.get("index_work") != expected_index:
+        raise ValueError(f"source native report {label} budget.index_work inconsistent")
+
+    expected_graph = sum(1 + len(u.get("assignment_component_ids", ())) for u in units)
+    for arm in arms:
+        alloc_ids = arm.get("allocated_unit_ids", ())
+        anal_ids = arm.get("analyzed_unit_ids", ())
+        alloc_inc = sum(len(units_by_id[uid]["assignment_component_ids"]) for uid in alloc_ids if uid in units_by_id)
+        anal_inc = sum(len(units_by_id[uid]["assignment_component_ids"]) for uid in anal_ids if uid in units_by_id)
+        expected_graph += 2 + 2 * len(alloc_ids) + 2 * len(anal_ids) + alloc_inc + anal_inc
+    if strata and arms:
+        expected_graph += len(strata) * len(arms)
+        for arm in arms:
+            alloc_ids = arm.get("allocated_unit_ids", ())
+            alloc_inc = sum(len(units_by_id[uid]["assignment_component_ids"]) for uid in alloc_ids if uid in units_by_id)
+            expected_graph += len(alloc_ids) + alloc_inc
+    if budget.get("graph_work") != expected_graph:
+        raise ValueError(f"source native report {label} budget.graph_work inconsistent")
+
+    region_count = 0
+    spatial_scope = report["research_scope"].get("spatial_scope")
+    if isinstance(spatial_scope, Mapping):
+        region_count = len(spatial_scope.get("region_ids", ()))
+    expected_req_by_domain = {d: 0 for d in EMPIRICAL_DOMAINS}
+    expected_cand_by_domain = {d: len(DOMAIN_ROLES[d]) * len(arms) for d in EMPIRICAL_DOMAINS}
+    expected_sched = 0
+    expected_common = 0
+    expected_spatial = 0
+    expected_long = 0
+    expected_analyzed = sum(len(a.get("analyzed_unit_ids", ())) for a in arms)
+    for req in requirements:
+        arm = arms_by_id.get(req.get("arm_id"))
+        if arm is None:
+            continue
+        uc = len(arm.get("analyzed_unit_ids", ()))
+        sched_n = len(req.get("schedule", ()))
+        slots = (
+            uc * max(1, region_count)
+            if req.get("domain") == D5 and req.get("role") == "per_region_compartment_niche_construct_coverage"
+            else uc
+        )
+        dom = req.get("domain")
+        if dom in expected_req_by_domain:
+            expected_req_by_domain[dom] += sched_n * slots
+        expected_sched += sched_n
+        expected_common += slots
+        if dom == D5:
+            expected_spatial += sched_n * slots
+        elif dom == D6:
+            expected_long += sched_n * slots
+        expected_analyzed += uc * max(1, sched_n)
+    expected_spatial += sum(1 for o in observations if o.get("domain") == D5)
+    expected_long += sum(1 for o in observations if o.get("domain") == D6)
+
+    gates = report["evidence_gates"]
+    expected_blocking_reasons = sum(len(gates[d].get("blocking_reasons", ())) for d in EMPIRICAL_DOMAINS)
+    expected_blocking_bytes = sum(
+        len(r.encode("utf-8")) for d in EMPIRICAL_DOMAINS for r in gates[d].get("blocking_reasons", ()) if isinstance(r, str)
+    )
+    for key, exp in (
+        ("required_combinations", sum(expected_req_by_domain.values())),
+        ("candidate_scopes", sum(expected_cand_by_domain.values())),
+        ("schedule_work", expected_sched),
+        ("common_completer_work", expected_common),
+        ("analyzed_unit_work", expected_analyzed),
+        ("spatial_work", expected_spatial),
+        ("longitudinal_work", expected_long),
+        ("blocking_reasons", expected_blocking_reasons),
+        ("blocking_reason_bytes", expected_blocking_bytes),
+    ):
+        if budget.get(key) != exp:
+            raise ValueError(f"source native report {label} budget.{key} inconsistent")
+    if budget.get("required_combinations_by_domain") != expected_req_by_domain:
+        raise ValueError(f"source native report {label} budget.required_combinations_by_domain inconsistent")
+    if budget.get("candidate_scopes_by_domain") != expected_cand_by_domain:
+        raise ValueError(f"source native report {label} budget.candidate_scopes_by_domain inconsistent")
+
+    dom_res = ru.get("domain_resource_accounting", {})
+    for d in EMPIRICAL_DOMAINS:
+        dr = dom_res.get(d, {})
+        if (
+            dr.get("required_combinations") != expected_req_by_domain[d]
+            or dr.get("candidate_scopes") != expected_cand_by_domain[d]
+            or dr.get("blocking_reasons") != len(gates[d].get("blocking_reasons", ()))
+        ):
+            raise ValueError(f"source native report {label} domain_resource_accounting[{d}] inconsistent")
+
+    for alloc_row in report["allocation_conservation"]:
+        arm = arms_by_id.get(alloc_row.get("arm_id"))
+        if arm is None:
+            raise ValueError(f"source native report {label} allocation_conservation arm_id inconsistent")
+        if alloc_row != _allocation_conservation_row(arm):
+            raise ValueError(f"source native report {label} allocation_conservation inconsistent")
+
+    for ind_row in report["independence_accounting"]:
+        arm = arms_by_id.get(ind_row.get("arm_id"))
+        if arm is None:
+            raise ValueError(f"source native report {label} independence_accounting arm_id inconsistent")
+        for field_ids, field_n in (
+            ("allocated_unit_ids", "allocated_independent_component_n"),
+            ("analyzed_unit_ids", "analyzed_independent_component_n"),
+        ):
+            unit_ids = sorted(set(arm.get(field_ids, ())))
+            parent = {u: u for u in unit_ids}
+
+            def _find(x: str) -> str:
+                while parent[x] != x:
+                    parent[x] = parent[parent[x]]
+                    x = parent[x]
+                return x
+
+            first_by_comp: dict[str, str] = {}
+            for uid in unit_ids:
+                for cid in units_by_id.get(uid, {}).get("assignment_component_ids", ()):
+                    if comps_by_id.get(cid, {}).get("clusters_units"):
+                        if cid in first_by_comp:
+                            r1, r2 = _find(first_by_comp[cid]), _find(uid)
+                            if r1 != r2:
+                                parent[max(r1, r2)] = min(r1, r2)
+                        else:
+                            first_by_comp[cid] = uid
+            if ind_row.get(field_n) != len({_find(u) for u in unit_ids}):
+                raise ValueError(f"source native report {label} independence_accounting.{field_n} inconsistent")
+
+    obs_by_id = {
+        o["observation_id"]: o
+        for o in observations
+        if isinstance(o, Mapping) and "observation_id" in o
+    }
+    obs_assess_by_id: dict[str, Mapping[str, Any]] = {}
+    for row in report["observation_assessments"]:
+        oid = row.get("observation_id")
+        if isinstance(oid, str):
+            obs_assess_by_id[oid] = row
+        orig = obs_by_id.get(oid)
+        if orig is not None:
+            for k, v in orig.items():
+                if not _strict_json.json_exact_equal(row.get(k), v):
+                    raise ValueError(f"source native report {label} observation_assessments.{k} inconsistent")
+        expected_status = (
+            "measured_eligible"
+            if row.get("status") == "measured" and not row.get("blocking_codes")
+            else "not_measured_or_ineligible"
+        )
+        if row.get("empirical_status") != expected_status:
+            raise ValueError(f"source native report {label} observation_assessments.empirical_status inconsistent")
+
+    qc_rows = report["qc_assessments"]
+    if len(qc_rows) != len(qc_records):
+        raise ValueError(f"source native report {label} qc_assessments count inconsistent")
+    for qc_row, qc in zip(qc_rows, qc_records):
+        expected_complete = (qc.get("status") == "passed") and not qc_row.get("blocking_codes")
+        if (
+            qc_row.get("qc_id") != qc.get("qc_id")
+            or qc_row.get("declared_status") != qc.get("status")
+            or qc_row.get("qc_complete") != expected_complete
+        ):
+            raise ValueError(f"source native report {label} qc_assessments inconsistent")
+
+    if gates[D1].get("gate_passed_for_research_evidence"):
+        ctl_scope = report["research_scope"].get("control_scope", {})
+        for arm in arms:
+            ck = arm.get("control_kind")
+            if ck and ck in ctl_scope and ctl_scope[ck].get("required") is not True:
+                raise ValueError(f"source native report {label} research_scope.control_scope inconsistent")
+
+    ls = report.get("longitudinal_summary")
+    ld = report.get("longitudinal_design")
+    if ld is not None:
+        if (
+            not isinstance(ls, Mapping)
+            or ls.get("design_id") != ld.get("design_id")
+            or ls.get("primary_time") != ld.get("primary_time")
+            or ls.get("withdrawal_time") != ld.get("withdrawal_time")
+            or ls.get("no_locf_or_time_pooling") is not True
+            or ls.get("persistence_not_cell_coverage_durability") is not True
+        ):
+            raise ValueError(f"source native report {label} longitudinal_summary inconsistent")
+
+    summaries = report["domain_summaries"]
+    for d in EMPIRICAL_DOMAINS:
+        s = summaries[d]
+        rows = s.get("requirement_rows", [])
+        if s.get("fulfilled_role_slot_count") != sum(1 for r in rows if isinstance(r, Mapping) and r.get("complete")):
+            raise ValueError(f"source native report {label} domain_summaries[{d}].fulfilled_role_slot_count inconsistent")
+
+    d4_part_expected = []
+    for item in observations:
+        if item.get("domain") == D4 and item.get("role") == "mutually_exclusive_target_partition":
+            target = item.get("partition_target_count")
+            reached = item.get("partition_reached_count")
+            edited = item.get("partition_edited_count")
+            d4_part_expected.append({
+                "observation_id": item["observation_id"],
+                "arm_id": item["arm_id"],
+                "stratum_id": item["stratum_id"],
+                "unit_id": item["unit_id"],
+                "scheduled_time": item["scheduled_time"],
+                "partition_target_count": target,
+                "partition_reached_count": reached,
+                "partition_edited_count": edited,
+                "partition_unedited_count": item["partition_unedited_count"],
+                "partition_bystander_count": item["partition_bystander_count"],
+                "partition_indel_count": item["partition_indel_count"],
+                "partition_ambiguous_count": item["partition_ambiguous_count"],
+                "partition_monoallelic_intended_count": item["partition_monoallelic_intended_count"],
+                "partition_biallelic_intended_count": item["partition_biallelic_intended_count"],
+                "intended_only_over_target": (
+                    None if target is None or target == 0 or edited is None
+                    else {"numerator": edited, "denominator": target}
+                ),
+                "intended_only_among_reached": (
+                    None if reached is None or reached == 0 or edited is None
+                    else {"numerator": edited, "denominator": reached}
+                ),
+                "whole_target_and_among_reached_fractions_distinct": True,
+            })
+    d4_part_expected.sort(key=lambda r: r["observation_id"])
+    if summaries[D4].get("partition_conservation_rows") != d4_part_expected:
+        raise ValueError(f"source native report {label} domain_summaries[D4].partition_conservation_rows inconsistent")
+
+    if summaries[D5].get("regional_coverage_rows") != _d5_regional_summary_rows(report, report):
+        raise ValueError(f"source native report {label} domain_summaries[D5].regional_coverage_rows inconsistent")
+
+    cov_rows, att_rows, disp_counts = _d6_longitudinal_summary_rows(report)
+    if (
+        summaries[D6].get("coverage_rows") != cov_rows
+        or summaries[D6].get("attrition_rows") != att_rows
+        or summaries[D6].get("followup_disposition_counts") != disp_counts
+        or summaries[D6].get("persistence_not_cell_coverage_durability") is not True
+        or summaries[D6].get("no_locf_or_time_pooling") is not True
+        or summaries[D6].get("repeated_measured_coverage_required") is not True
+    ):
+        raise ValueError(f"source native report {label} domain_summaries[D6] inconsistent")
+
+    rc = report["research_completeness"]
+    if rc.get("overall_gate_passed_for_research_evidence") is True and rc.get("treated_scope_measured") is not True:
+        raise ValueError(f"source native report {label} research_completeness.treated_scope_measured inconsistent")
+    if rc.get("treated_scope_measured") is True:
+        has_primary = any(
+            arms_by_id.get(obs.get("arm_id"), {}).get("exposure_group") == "treated"
+            and obs.get("domain") == D2
+            and obs.get("role") == D2_REACH_ROLES[0]
+            and obs_assess_by_id.get(obs.get("observation_id", ""), {}).get("empirical_status") == "measured_eligible"
+            for obs in observations
+        )
+        if not has_primary:
+            raise ValueError(f"source native report {label} treated_scope_measured=true without eligible treated D2 reach")
+
+
+_REPORT_SPEC = _core.EmpiricalReportSpec(
+    schema_id=SCHEMA_ID,
+    label="delivery-coverage native identities",
+    analysis_kind=ANALYSIS_KIND,
+    domains=EMPIRICAL_DOMAINS,
+    domain_codes=DOMAIN_CODES,
+    domain_ledger_keys=DOMAIN_LEDGER_KEYS,
+    core_domain_codes=CORE_CODES,
+    reject_unexpected_report_keys=True,
+    required_report_keys=(
+        "schema_id", "input_schema_id", "analysis_kind", "scope_key", "research_only",
+        "dataset_id", "scope_id", "scope_provenance", "scope_authenticated", "model_class", "design_class",
+        "species_id", "model_id", "branch_id", "target_tissue_id", "target_cell_type_id",
+        "target_compartment_id", "target_region_id", "target_construct_id", "target_body_site_id",
+        "target_population_id", "target_population_description", "unit_kind", "time_origin_id", "time_unit",
+        "index_exposure", "research_scope", "design_reporting_inventory", "observational_design",
+        "longitudinal_design", "longitudinal_summary", "dataset_provenance", "strata", "arms",
+        "assignment_components", "units", "requirements", "assays", "qc_records", "observations",
+        "inventory_records", "evidence_ledger", "input_summary", "independence_accounting",
+        "allocation_conservation", "domain_summaries", "evidence_gates", "observation_assessments",
+        "qc_assessments", "research_completeness", "claim_flags", "readiness", "nonclaims",
+        "resource_usage", "limitations", "method_limitations",
+    ),
+    registry_fields=REGISTRY_NAMES,
+    object_fields=("index_exposure", "research_scope", "design_reporting_inventory", "dataset_provenance"),
+    input_schema_id=INPUT_SCHEMA_ID,
+    input_schema_id_in_report=True,
+    scope_key=SCOPE_KEY,
+    claim_keys=CLAIM_KEYS,
+    nonclaims=NONCLAIMS,
+    method_limitations=LIMITATIONS,
+    expected_readiness_reasons=(NONCLAIMS["scoped_review_only"], NONCLAIMS["declared_provenance_unverified"]),
+    native_model_classes=NATIVE_MODEL_CLASSES,
+    native_design_classes=NATIVE_DESIGN_CLASSES,
+    registry_count_fields=REGISTRY_NAMES,
+    limit_keys={"max_diagnostic_sample_limit": "DIAGNOSTIC_SAMPLE_LIMIT"},
+    record_kind_extractor=_count_record_kinds,
+    extra_verifier=_verify_wave29_extras,
+)
+
+
 def assess_delivery_cell_coverage_empirical_input(document: Mapping[str, Any]) -> dict[str, Any]:
-    """Validate declared native records and return fail-closed scoped evidence accounting."""
-    try:
-        return _build_report(document)
-    except (TypeError, AttributeError, KeyError, IndexError) as error:
-        raise ValueError(f"invalid delivery-coverage empirical structure: {error}") from error
+    """Validate declared native records and return fail-closed scoped evidence accounting.
+
+    Decimal contract: accepts exact ``Decimal`` or finite numeric inputs for exact-scale
+    fields, preserves arbitrary-precision finite ``Decimal`` arithmetic throughout, and
+    returns normalized ``Decimal`` values without active-context precision rounding.
+    """
+    return _build_report(document)
 
 
 def _validate_emitted_report(document: Mapping[str, Any], *, source_id: str = "native report") -> dict[str, Any]:
-    """Privately reconstruct and exactly rebuild every native mirror before emission."""
+    """Structurally verify emitted delivery-coverage report without re-running _build_report."""
     report = _mapping(document, f"source {source_id}")
-    if report.get("schema_id") != SCHEMA_ID:
-        raise ValueError(f"source {source_id} has unsupported delivery-coverage empirical schema")
-    required = {
-        "dataset_id", "scope_id", "model_class", "design_class", "species_id", "model_id", "branch_id",
-        "target_tissue_id", "target_cell_type_id", "target_compartment_id", "target_region_id",
-        "target_construct_id", "target_body_site_id", "target_population_id",
-        "target_population_description", "unit_kind", "time_origin_id", "time_unit",
-        "index_exposure", "research_scope", "design_reporting_inventory", "observational_design",
-        "longitudinal_design", "dataset_provenance", "strata", "arms", "assignment_components",
-        "units", "requirements", "assays", "qc_records", "observations", "inventory_records",
-        "evidence_ledger", "limitations",
-    }
-    missing = sorted(required - report.keys())
-    if missing:
-        raise ValueError(f"source {source_id} is missing native report fields: {', '.join(missing)}")
-    exposure = report["index_exposure"]
-    if isinstance(exposure, Mapping):
-        exposure = {key: value for key, value in exposure.items() if key != "component_keys"}
-    reconstructed = {
-        "schema_id": INPUT_SCHEMA_ID,
-        "dataset_id": report["dataset_id"],
-        "scope_id": report["scope_id"],
-        "model_class": report["model_class"],
-        "design_class": report["design_class"],
-        "species_id": report["species_id"],
-        "model_id": report["model_id"],
-        "branch_id": report["branch_id"],
-        "target_tissue_id": report["target_tissue_id"],
-        "target_cell_type_id": report["target_cell_type_id"],
-        "target_compartment_id": report["target_compartment_id"],
-        "target_region_id": report["target_region_id"],
-        "target_construct_id": report["target_construct_id"],
-        "target_body_site_id": report["target_body_site_id"],
-        "target_population_id": report["target_population_id"],
-        "target_population_description": report["target_population_description"],
-        "unit_kind": report["unit_kind"],
-        "time_origin_id": report["time_origin_id"],
-        "time_unit": report["time_unit"],
-        "index_exposure": exposure,
-        "research_scope": report["research_scope"],
-        "design_reporting": report["design_reporting_inventory"],
-        "observational_design": report["observational_design"],
-        "longitudinal_design": report["longitudinal_design"],
-        "provenance": report["dataset_provenance"],
-        **{name: report[name] for name in REGISTRY_NAMES},
-        "evidence_ledger": report["evidence_ledger"],
-        "limitations": report["limitations"],
-    }
-    try:
-        expected = _build_report(reconstructed)
-    except (TypeError, AttributeError, KeyError, IndexError) as error:
-        raise ValueError(f"source {source_id} has invalid native reconstruction structure: {error}") from error
-    if not _json_exact_equal(report, expected):
-        raise ValueError(
-            f"source {source_id} delivery-coverage native identities, conservation, counts, gates, claims, readiness, or resource mirrors are inconsistent"
-        )
+    if "arms" in report and isinstance(report["arms"], Sequence) and not isinstance(report["arms"], (str, bytes, bytearray)):
+        for index, arm in enumerate(report["arms"]):
+            if isinstance(arm, Mapping) and not isinstance(arm.get("arm_id"), str):
+                raise ValueError(f"source {source_id} arms[{index}].arm_id must be a string")
+    _core.verify_emitted_report_v1(
+        report,
+        _REPORT_SPEC,
+        source_id=source_id,
+        limits=_current_limits(),
+    )
     return report
 
 
-def encode_delivery_cell_coverage_empirical(report: Mapping[str, Any]) -> bytes:
-    """Exactly size, privately rebuild/validate, then emit canonical JSON plus newline."""
+def encode_delivery_cell_coverage_empirical(
+    report: Mapping[str, Any], *, validate: bool = True,
+) -> bytes:
+    """Stream canonical JSON plus newline in one pass, validating mirrors when requested."""
     if MAX_OUTPUT_BYTES < 1:
         raise ValueError("delivery-coverage empirical report cannot fit a trailing newline")
-    size_writer = _CanonicalSizeWriter(MAX_OUTPUT_BYTES - 1)
-    _emit_canonical(report, size_writer)
-    size_writer.finish()
-    _validate_emitted_report(report)
-    writer = _CanonicalWriter(MAX_OUTPUT_BYTES)
-    _emit_canonical(report, writer)
-    writer.write(b"\n")
-    return writer.finish()
+    writer = _CanonicalWriter(MAX_OUTPUT_BYTES - 1)
+    try:
+        _emit_canonical(report, writer)
+    except ValueError as error:
+        if "serialized bytes" in str(error):
+            raise ValueError(f"{error} plus newline") from error
+        raise
+    data = writer.finish() + b"\n"
+    if validate:
+        _validate_emitted_report(report)
+    return data

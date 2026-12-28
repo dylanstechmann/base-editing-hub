@@ -9,14 +9,13 @@ components, and canonical JSON are used throughout. Provenance is never authenti
 from __future__ import annotations
 
 import heapq
-import json
 import math
-import os
-import stat
 from collections.abc import Mapping, Sequence
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
+
+from . import _empirical_core, _strict_json
 
 SCHEMA_ID = "baseevidence-plant-regeneration-generational-empirical/1"
 INPUT_SCHEMA_ID = "baseevidence-plant-regeneration-generational-empirical-input/1"
@@ -118,7 +117,6 @@ MAX_JSON_NESTING = 128
 MAX_JSON_NODES = 1_000_000
 MAX_JSON_INTEGER_DIGITS = 4000
 MAX_DECIMAL_DIGITS = 4000
-READ_CHUNK_BYTES = 1_048_576
 MAX_ARMS = 128
 MAX_TYPED_RECORDS = 4096
 MAX_LINEAGE_LINKS = 65_536
@@ -175,43 +173,35 @@ BIOLOGICAL_REGISTRIES = (
 )
 
 
-class _Issues:
+class _Issues(_empirical_core.Issues):
     def __init__(self, budget: _WorkBudget | None = None) -> None:
-        self.reasons: list[str] = []
-        self.codes: list[str] = []
-        self.budget = budget
+        super().__init__(
+            budget,
+            max_reasons=MAX_BLOCKING_REASONS,
+            max_reason_bytes=1 << 60,
+            max_reason_text_bytes=1 << 30,
+        )
 
     def add(self, code: str, message: str) -> None:
-        if code not in self.codes:
-            self.codes.append(code)
-        if message not in self.reasons:
-            self.reasons.append(message)
+        if message not in self._reason_set:
             if self.budget is not None:
                 self.budget.charge_blocking(1)
-        if len(self.reasons) > MAX_BLOCKING_REASONS:
-            raise ValueError(f"blocking reasons exceed the graph-wide budget of {MAX_BLOCKING_REASONS}")
+            elif len(self.reasons) + 1 > MAX_BLOCKING_REASONS:
+                raise ValueError(f"blocking reasons exceed the graph-wide budget of {MAX_BLOCKING_REASONS}")
+            self._reason_set.add(message)
+            self.reasons.append(message)
+        if code not in self._code_set:
+            self._code_set.add(code)
+            self.codes.append(code)
 
-    def extend(self, items: Sequence[tuple[str, str]]) -> None:
-        for code, message in items:
-            self.add(code, message)
 
-
-class _Gaps:
+class _Gaps(_empirical_core.Gaps):
     def __init__(self) -> None:
-        self.count = 0
-        self.retained: list[dict[str, Any]] = []
+        super().__init__(max_retained=MAX_GAPS_RETAINED, sort_key=_canonical_json)
 
     def add(self, gap: dict[str, Any]) -> None:
-        self.count += 1
-        if len(self.retained) < MAX_GAPS_RETAINED:
-            self.retained.append(gap)
-
-    def payload(self) -> dict[str, Any]:
-        return {
-            "gap_count": self.count,
-            "gaps": sorted(self.retained, key=_canonical_json),
-            "gaps_truncated": self.count > len(self.retained),
-        }
+        self.max_retained = MAX_GAPS_RETAINED
+        super().add(gap)
 
 
 class _WorkBudget:
@@ -247,83 +237,53 @@ class _WorkBudget:
 
 
 def _mapping(value: Any, name: str) -> Mapping[str, Any]:
-    if not isinstance(value, Mapping) or any(not isinstance(key, str) for key in value):
-        raise ValueError(f"{name} must be an object with string keys")
-    return value
+    return _empirical_core.require_mapping(value, name)
 
 
 def _sequence(value: Any, name: str) -> Sequence[Any]:
-    if isinstance(value, (str, bytes, bytearray)) or not isinstance(value, Sequence):
-        raise ValueError(f"{name} must be an array")
-    return value
+    return _empirical_core.require_sequence(value, name)
 
 
 def _keys(value: Mapping[str, Any], *, required: set[str], name: str) -> None:
-    missing = sorted(required - value.keys())
-    unknown = sorted(value.keys() - required)
-    if missing:
-        raise ValueError(f"{name} is missing required field(s): {', '.join(missing)}")
-    if unknown:
-        raise ValueError(f"{name} has unknown field(s): {', '.join(unknown)}")
+    _empirical_core.require_keys(value, required=required, name=name)
 
 
 def _text(value: Any, name: str, *, maximum: int = 200) -> str:
-    if not isinstance(value, str) or not value.strip() or len(value) > maximum:
-        raise ValueError(f"{name} must be a nonempty string of at most {maximum} characters")
-    return value
+    return _empirical_core.require_text(value, name, maximum=maximum)
 
 
 def _nullable_text(value: Any, name: str, *, maximum: int = 4000) -> str | None:
-    return None if value is None else _text(value, name, maximum=maximum)
+    return _empirical_core.require_nullable_text(value, name, maximum=maximum)
 
 
 def _boolean(value: Any, name: str) -> bool:
-    if type(value) is not bool:
-        raise ValueError(f"{name} must be a boolean")
-    return value
+    return _empirical_core.require_boolean(value, name)
 
 
 def _nullable_boolean(value: Any, name: str) -> bool | None:
-    return None if value is None else _boolean(value, name)
+    return _empirical_core.require_nullable_boolean(value, name)
 
 
 def _decimal(value: Any, name: str, *, nullable: bool = False, nonnegative: bool = False, positive: bool = False) -> Decimal | None:
-    if value is None and nullable:
-        return None
-    if type(value) is bool or type(value) not in (int, float, Decimal):
-        raise ValueError(f"{name} must be a finite decimal number (booleans are not numbers)")
-    if type(value) is int:
-        result = Decimal(value)
-    elif type(value) is float:
-        if not math.isfinite(value):
-            raise ValueError(f"{name} must be finite")
-        result = Decimal.from_float(0.0 if value == 0.0 else value)
-    else:
-        result = value
-    if (
-        not result.is_finite() or len(result.as_tuple().digits) > MAX_DECIMAL_DIGITS
-        or abs(result.as_tuple().exponent) > MAX_DECIMAL_DIGITS or result.copy_abs() > MAX_NATIVE_NUMBER
-    ):
-        raise ValueError(f"{name} must be finite within the native decimal/digit bound")
-    if result == 0:
-        result = Decimal(0)
-    if nonnegative and result < 0:
-        raise ValueError(f"{name} must be nonnegative")
-    if positive and result <= 0:
-        raise ValueError(f"{name} must be positive")
-    return result
+    return _empirical_core.require_decimal(
+        value,
+        name,
+        nullable=nullable,
+        nonnegative=nonnegative,
+        positive=positive,
+        max_digits=MAX_DECIMAL_DIGITS,
+        max_number=MAX_NATIVE_NUMBER,
+    )
 
 
 def _integer(value: Any, name: str, *, positive: bool = False, nullable: bool = False) -> int | None:
-    if value is None and nullable:
-        return None
-    if type(value) is not int:
-        raise ValueError(f"{name} must be an integer (booleans are not integers)")
-    if value < 0 or (positive and value == 0):
-        raise ValueError(f"{name} must be {'positive' if positive else 'nonnegative'}")
-    if value > MAX_NATIVE_NUMBER:
-        raise ValueError(f"{name} exceeds the native integer bound")
-    return value
+    return _empirical_core.require_integer(
+        value,
+        name,
+        nullable=nullable,
+        positive=positive,
+        max_number=MAX_NATIVE_NUMBER,
+    )
 
 
 def _ids(value: Any, name: str, *, maximum: int = 4096, nullable: bool = False) -> list[str] | None:
@@ -381,223 +341,53 @@ def _disposition(value: Any, name: str) -> dict[str, Any]:
     }
 
 
-def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-    result: dict[str, Any] = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError(f"duplicate JSON object key: {key}")
-        result[key] = value
-    return result
-
-
-def _reject_constant(value: str) -> None:
-    raise ValueError(f"non-finite JSON number is not allowed: {value}")
-
-
-def _finite_int(value: str) -> int:
-    negative = value.startswith("-")
-    digits = value[1:] if negative else value
-    if len(digits) > MAX_JSON_INTEGER_DIGITS:
-        raise ValueError(f"plant input JSON integer exceeds {MAX_JSON_INTEGER_DIGITS} digits")
-    result = 0
-    for start in range(0, len(digits), 9):
-        chunk = digits[start:start + 9]
-        result = result * (10 ** len(chunk)) + int(chunk)
-    result = -result if negative else result
-    if abs(result) > MAX_NATIVE_NUMBER:
-        raise ValueError("plant input JSON integer exceeds the native bound")
-    return result
-
-
-def _finite_decimal(value: str) -> Decimal:
-    if len(value) > MAX_DECIMAL_DIGITS + 32:
-        raise ValueError("plant input JSON decimal exceeds its lexical bound")
-    try:
-        result = Decimal(value)
-    except InvalidOperation as error:
-        raise ValueError("plant input JSON decimal is invalid") from error
-    if not result.is_finite():
-        raise ValueError(f"non-finite JSON number is not allowed: {value}")
-    return _decimal(result, "plant input JSON decimal")
-
-
 def load_plant_regeneration_generational_empirical_input(path: str | Path) -> dict[str, Any]:
     """Load bounded strict UTF-8 JSON while retaining exact JSON decimal values."""
-    input_path = Path(path)
-    descriptor = None
-    try:
-        flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0)
-        descriptor = os.open(input_path, flags)
-        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
-            raise ValueError("plant empirical input must be a regular file")
-        with os.fdopen(descriptor, "rb") as handle:
-            descriptor = None
-            chunks = []
-            total = 0
-            while total <= MAX_INPUT_BYTES:
-                chunk = handle.read(min(READ_CHUNK_BYTES, MAX_INPUT_BYTES + 1 - total))
-                if not chunk:
-                    break
-                chunks.append(chunk)
-                total += len(chunk)
-    except ValueError:
-        raise
-    except (OSError, RuntimeError) as error:
-        raise ValueError(f"cannot read plant empirical input {path}: {error}") from error
-    finally:
-        if descriptor is not None:
-            os.close(descriptor)
-    raw = b"".join(chunks)
-    if len(raw) > MAX_INPUT_BYTES:
-        raise ValueError(f"plant empirical input exceeds {MAX_INPUT_BYTES} bytes")
-    try:
-        document = json.loads(
-            raw.decode("utf-8"), object_pairs_hook=_unique_object, parse_constant=_reject_constant,
-            parse_float=_finite_decimal, parse_int=_finite_int,
-        )
-    except UnicodeDecodeError as error:
-        raise ValueError("plant empirical input must be UTF-8 JSON") from error
-    except json.JSONDecodeError as error:
-        raise ValueError(f"plant empirical input must be valid strict JSON: {error.msg}") from error
-    except RecursionError as error:
-        raise ValueError("plant empirical input JSON nesting is too deep") from error
-    nodes = 0
-    pending = [(document, 1)]
-    while pending:
-        value, depth = pending.pop()
-        nodes += 1
-        if depth > MAX_JSON_NESTING:
-            raise ValueError(f"plant input JSON nesting exceeds {MAX_JSON_NESTING}")
-        if nodes > MAX_JSON_NODES:
-            raise ValueError(f"plant input JSON exceeds {MAX_JSON_NODES} nodes")
-        if isinstance(value, dict):
-            pending.extend((child, depth + 1) for child in value.values())
-        elif isinstance(value, list):
-            pending.extend((child, depth + 1) for child in value)
+    raw = _strict_json.read_regular_bounded(path, MAX_INPUT_BYTES, "plant empirical input")
+    document = _strict_json.parse_bounded_json(
+        raw,
+        "plant empirical input",
+        max_nesting=MAX_JSON_NESTING,
+        max_nodes=MAX_JSON_NODES,
+        max_int_digits=MAX_JSON_INTEGER_DIGITS,
+        max_decimal_digits=MAX_DECIMAL_DIGITS,
+        max_native_number=MAX_NATIVE_NUMBER,
+        parse_mode="decimal",
+        count_leaf_depth=True,
+    )
     if not isinstance(document, dict):
         raise ValueError("plant empirical input must be a JSON object")
     return document
 
 
 def _canonical_number(value: int | float | Decimal) -> str:
-    if type(value) is bool:
-        raise ValueError("booleans are not JSON numbers in canonical numeric fields")
-    number = _decimal(value, "canonical number")
-    if number == number.to_integral_value():
-        return str(int(number))
-    text = format(number, "f")
-    if "." in text:
-        text = text.rstrip("0").rstrip(".")
-    return "0" if text in ("-0", "") else text
+    return _strict_json.canonical_number(value)
 
 
-class _CanonicalWriter:
+class _CanonicalWriter(_strict_json.CanonicalWriter):
     """Counting canonical sink; overflow retains at most the configured byte ceiling."""
 
-    def __init__(self, limit: int | None) -> None:
-        self.limit = limit
-        self.buffer = bytearray()
-
-    def write(self, chunk: bytes) -> None:
-        if self.limit is not None and len(self.buffer) + len(chunk) > self.limit:
-            remaining = max(0, self.limit - len(self.buffer))
-            self.buffer.extend(chunk[:remaining])
-            raise ValueError(f"plant empirical report exceeds {self.limit} serialized bytes")
-        self.buffer.extend(chunk)
-
-    def check_string(self, value: str, *, extra_bytes: int = 0) -> None:
-        if self.limit is not None and len(value) + 2 + extra_bytes > self.limit - len(self.buffer):
-            raise ValueError(f"plant empirical report exceeds {self.limit} serialized bytes")
-
-    def finish(self) -> bytes:
-        return bytes(self.buffer)
+    def __init__(self, limit: int | None = None) -> None:
+        super().__init__(limit, ensure_ascii=False, indent=None, label="plant empirical report")
 
 
 def _emit_canonical(value: Any, writer: _CanonicalWriter) -> None:
     """Iterator-frame canonical streaming with bounded depth and pending work."""
-    pending = [("value", value, 1)]
-    exhausted = object()
-    while pending:
-        entry = pending.pop()
-        action, current, depth = entry[0], entry[1], entry[2]
-        if action == "raw":
-            writer.write(current)
-            continue
-        if action in ("mapping_items", "sequence_items"):
-            iterator, index = current, entry[3]
-            item = next(iterator, exhausted)
-            if item is exhausted:
-                continue
-            pending.append((action, iterator, depth, index + 1))
-            if action == "mapping_items":
-                key, child = item
-                writer.check_string(key, extra_bytes=1 + (1 if index else 0))
-                prefix = (b"," if index else b"") + json.dumps(key, ensure_ascii=False).encode("utf-8") + b":"
-                pending.append(("value", child, depth + 1))
-                pending.append(("raw", prefix, depth))
-            else:
-                pending.append(("value", item, depth + 1))
-                if index:
-                    pending.append(("raw", b",", depth))
-            continue
-        if depth > MAX_JSON_NESTING:
-            raise ValueError(f"canonical JSON nesting exceeds {MAX_JSON_NESTING}")
-        if current is None:
-            writer.write(b"null")
-        elif current is True:
-            writer.write(b"true")
-        elif current is False:
-            writer.write(b"false")
-        elif type(current) in (int, float, Decimal):
-            writer.write(_canonical_number(current).encode("ascii"))
-        elif isinstance(current, str):
-            writer.check_string(current)
-            writer.write(json.dumps(current, ensure_ascii=False, allow_nan=False).encode("utf-8"))
-        elif isinstance(current, Mapping):
-            if any(not isinstance(key, str) for key in current):
-                raise ValueError("canonical JSON object keys must be strings")
-            items = iter([(key, current[key]) for key in sorted(current)])
-            writer.write(b"{")
-            pending.append(("raw", b"}", depth))
-            pending.append(("mapping_items", items, depth, 0))
-        elif isinstance(current, Sequence) and not isinstance(current, (str, bytes, bytearray)):
-            writer.write(b"[")
-            pending.append(("raw", b"]", depth))
-            pending.append(("sequence_items", iter(current), depth, 0))
-        else:
-            raise ValueError(f"unsupported canonical JSON value type: {type(current).__name__}")
+    _strict_json.emit_canonical(value, writer, max_nesting=MAX_JSON_NESTING)
 
 
 def _canonical_json(value: Any) -> bytes:
-    writer = _CanonicalWriter(None)
-    _emit_canonical(value, writer)
-    return writer.finish()
+    return _strict_json.encode_canonical_json(
+        value,
+        ensure_ascii=False,
+        indent=None,
+        max_nesting=MAX_JSON_NESTING,
+        label="plant empirical report",
+    )
 
 
 def _json_exact_equal(left: Any, right: Any) -> bool:
-    numeric = (int, float, Decimal)
-    pending = [(left, right, 1)]
-    while pending:
-        left_value, right_value, depth = pending.pop()
-        if depth > MAX_JSON_NESTING:
-            raise ValueError(f"exact JSON comparison nesting exceeds {MAX_JSON_NESTING}")
-        if type(left_value) in numeric and type(right_value) in numeric and type(left_value) is not bool and type(right_value) is not bool:
-            if _decimal(left_value, "left") != _decimal(right_value, "right"):
-                return False
-            continue
-        if type(left_value) is not type(right_value):
-            return False
-        if isinstance(left_value, Mapping):
-            if left_value.keys() != right_value.keys():
-                return False
-            pending.extend((left_value[key], right_value[key], depth + 1) for key in left_value)
-        elif isinstance(left_value, list):
-            if len(left_value) != len(right_value):
-                return False
-            pending.extend((a, b, depth + 1) for a, b in zip(left_value, right_value, strict=True))
-        elif left_value != right_value:
-            return False
-    return True
+    return _strict_json.json_exact_equal(left, right, max_nesting=MAX_JSON_NESTING)
 
 
 def _registry(value: Any, name: str, id_field: str, maximum: int = MAX_TYPED_RECORDS) -> list[Mapping[str, Any]]:
@@ -620,13 +410,11 @@ ID_FIELD_BY_KIND = {
 REGISTRY_BY_KIND = {kind: f"{kind}s" for kind in ID_FIELD_BY_KIND}
 # The two irregular plurals are explicit; no identifier is inferred from a display label.
 REGISTRY_BY_KIND.update({"culture": "cultures", "cross": "crosses", "progeny_line": "progeny_lines"})
-KIND_BY_REGISTRY = {registry: kind for kind, registry in REGISTRY_BY_KIND.items()}
 
 COMMON_SUBJECT_FIELDS = {
     *SCOPE_FIELDS, "assignment_cluster_id", "founding_line_id", "source_sexual_generation_label",
     "source_clonal_cycle_label", "provenance", "disposition", "description",
 }
-DISPOSITION_STATUSES = frozenset({"dead", "destructive_sampling", "lost", "unknown", "not_assessed"})
 MOSAICISM_STATES = frozenset({"mosaic", "non_mosaic", "resolved", "unknown", "not_assessed"})
 CHIMERISM_STATES = frozenset({"chimeric", "non_chimeric", "resolved", "unknown", "not_assessed"})
 ALLELE_DOSAGE_STATES = frozenset({"zero", "hemizygous", "heterozygous", "homozygous", "mixed", "unknown", "not_assessed"})
@@ -2424,6 +2212,8 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
     _keys(document, required=required_fields, name="plant regeneration/generational empirical input")
     if document["schema_id"] != INPUT_SCHEMA_ID:
         raise ValueError(f"schema_id must be {INPUT_SCHEMA_ID}")
+    provenance = _provenance(document["provenance"], "provenance")
+    limitations = _text(document["limitations"], "limitations", maximum=4000)
     species_id = _text(document["species_id"], "species_id")
     genotype_id = _text(document["genotype_id"], "genotype_id")
     environment_id = _text(document["environment_id"], "environment_id")
@@ -2506,7 +2296,7 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
     gates, summaries, domain_resources = {}, {}, {}
     for domain in EMPIRICAL_DOMAINS:
         gate, summary, resource = _domain_gate(
-            domain, document["provenance"]["record_kind"], normalized_document, registries, ledger,
+            domain, provenance["record_kind"], normalized_document, registries, ledger,
             observation_eligibility, components, budget,
         )
         gates[domain], summaries[domain], domain_resources[domain] = gate, summary, resource
@@ -2521,19 +2311,12 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
         domain for domain in EMPIRICAL_DOMAINS
         if research_scope["domain_applicability"][next(code for code, value in DOMAIN_CODES.items() if value == domain)]["applicable"]
     ]
-    blocking_domains = [domain for domain in EMPIRICAL_DOMAINS if gates[domain]["blocking_reasons"] or domain in applicable_domains and not gates[domain]["gate_passed_for_research_evidence"]]
-    overall_complete = bool(applicable_domains) and not blocking_domains and treated_evidence_present
-    statuses = {gates[domain]["evidence_status"] for domain in applicable_domains}
-    if overall_complete:
-        overall_status = "measured_complete_for_research_evidence"
-    elif not applicable_domains:
-        overall_status = "insufficient" if blocking_domains else "not_applicable"
-    elif len(statuses) == 1:
-        overall_status = next(iter(statuses))
-    else:
-        overall_status = next((status for status in ("not_assessed", "insufficient", "inferred_only", "synthetic_only") if status in statuses), "insufficient")
-    provenance = _provenance(document["provenance"], "provenance")
-    limitations = _text(document["limitations"], "limitations", maximum=4000)
+    overall_complete, blocking_domains, overall_status = _empirical_core.resolve_overall_completeness(
+        EMPIRICAL_DOMAINS,
+        applicable_domains,
+        gates,
+        treated_evidence_present=treated_evidence_present,
+    )
     count_limits = {
         "arms": MAX_ARMS, "assignment_clusters": MAX_TYPED_RECORDS, "process_batches": MAX_BATCHES,
         **{name: MAX_TYPED_RECORDS for name in BIOLOGICAL_REGISTRIES}, "lineage_links": MAX_LINEAGE_LINKS,
@@ -2636,49 +2419,334 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
-def assess_plant_regeneration_generational_empirical_input(document: Mapping[str, Any]) -> dict[str, Any]:
-    """Validate declared native records and return fail-closed evidence accounting."""
+def _verify_wave24_extras(report: Mapping[str, Any]) -> None:
+    source_id = "native report"
+    ru = report.get("resource_usage")
+    if not isinstance(ru, Mapping) or not {
+        "input_bytes", "json_nesting", "json_nodes", "observations_per_subject", "schedule_assessments",
+        "required_combinations", "candidate_scopes", "typed_graph_work",
+        "blocking_reasons", "gaps_retained", "serialized_output_bytes", "by_domain",
+        *_REPORT_SPEC.registry_fields,
+    }.issubset(ru.keys()):
+        raise ValueError(f"source {source_id} resource_usage mirrors are inconsistent")
+    for reg_name in ("mosaic_sectors", "t0_plants", "ramets", "progeny_lines"):
+        for index, item in enumerate(report.get(reg_name, ())):
+            if (
+                item.get("homeolog_resolution_state") not in HOMELOG_HAPLOTYPE_RESOLUTION_STATES
+                or item.get("haplotype_resolution_state") not in HOMELOG_HAPLOTYPE_RESOLUTION_STATES
+            ):
+                raise ValueError(f"{reg_name}[{index}] has unsupported homeolog/haplotype resolution state")
+            if (
+                item.get("mosaicism_state") not in MOSAICISM_STATES
+                or item.get("chimerism_state") not in CHIMERISM_STATES
+                or item.get("allele_dosage_state") not in ALLELE_DOSAGE_STATES
+            ):
+                raise ValueError(f"{reg_name}[{index}] has unsupported mosaicism/chimerism/allele-dosage state")
+    subjects = _subject_index(report, include_transitions=True)
+    req_map = {
+        r["requirement_id"]: r
+        for r in report.get("requirements", ())
+        if isinstance(r, Mapping) and "requirement_id" in r
+    }
+    obs_by_id = {
+        o["observation_id"]: o
+        for o in report.get("observations", ())
+        if isinstance(o, Mapping) and "observation_id" in o
+    }
+    for obs in obs_by_id.values():
+        if obs.get("status") == "measured" and obs.get("detection_status") == "positive":
+            req = req_map.get(obs.get("requirement_id"))
+            sub_entry = subjects.get(obs.get("subject_id"))
+            if req is not None and sub_entry is not None:
+                res_issues = _whole_line_resolution_issues(obs, req, sub_entry[0], sub_entry[1])
+                if res_issues:
+                    raise ValueError(f"source {source_id} inconsistent: {res_issues[0][1]}")
+    for row in report.get("observation_assessments", ()):
+        oid = row.get("observation_id")
+        orig = obs_by_id.get(oid)
+        if row.get("empirical_status") == "eligible_direct_measured":
+            if orig is None or orig.get("status") != "measured" or row.get("blocking_codes") or row.get("blocking_reasons"):
+                raise ValueError(f"source {source_id} observation_assessments inconsistent")
+            req = req_map.get(orig.get("requirement_id"))
+            if req is not None:
+                if not any(_strict_json.json_exact_equal(orig.get("scheduled_time"), t) for t in req.get("schedule", ())):
+                    raise ValueError(f"source {source_id} observation_assessments scheduled_time vs requirement schedule inconsistent")
+                if not _strict_json.json_exact_equal(orig.get("actual_time"), orig.get("scheduled_time")):
+                    raise ValueError(f"source {source_id} observation_assessments actual_time vs scheduled_time inconsistent")
+        elif orig is not None and (orig.get("status") != "measured" or row.get("blocking_codes") or row.get("blocking_reasons")):
+            if row.get("empirical_status") != "not_eligible":
+                raise ValueError(f"source {source_id} observation_assessments inconsistent")
+
     try:
-        return _build_report(document)
-    except (TypeError, AttributeError, KeyError, IndexError) as error:
-        raise ValueError(f"invalid plant regeneration/generational empirical structure: {error}") from error
+        expected_transitions = _transition_accounting(report.get("transitions", ()))
+    except (KeyError, TypeError, AttributeError) as error:
+        raise ValueError(f"source {source_id} native_transition_accounting inconsistent: {error}") from error
+    if report.get("native_transition_accounting") != expected_transitions:
+        raise ValueError(f"source {source_id} native_transition_accounting inconsistent")
+
+    rc = report.get("research_completeness", {})
+    gates = report.get("evidence_gates", {})
+    summaries = report.get("domain_summaries", {})
+    ledger = report.get("evidence_ledger", {})
+    domain_app = report["research_scope"]["domain_applicability"]
+    by_domain_ru = ru.get("by_domain", {})
+    cand_by_domain_ru = ru.get("candidate_scopes", {}).get("by_domain", {}) if isinstance(ru.get("candidate_scopes"), Mapping) else {}
+    req_by_domain_ru = ru.get("required_combinations", {}).get("by_domain", {}) if isinstance(ru.get("required_combinations"), Mapping) else {}
+
+    for domain in EMPIRICAL_DOMAINS:
+        code = next(c for c, v in DOMAIN_CODES.items() if v == domain)
+        app = domain_app[code]
+        entry = ledger.get(DOMAIN_LEDGER_KEYS[domain], {})
+        gate = gates.get(domain, {})
+        summary = summaries.get(domain)
+        if not isinstance(summary, Mapping):
+            raise ValueError(f"source {source_id} domain_summaries.{domain} inconsistent")
+        try:
+            if not app["applicable"]:
+                expected_cand = 0
+                expected_req = 0
+                expected_scopes: list[tuple[Any, ...]] = []
+                required_reqs: list[Mapping[str, Any]] = []
+                expected_by_req: dict[str, list[str]] = {}
+            else:
+                cardinality = math.prod(
+                    len(app[f]) for f in ("arm_ids", "species_ids", "genotype_ids", "environment_ids", "protocol_ids")
+                ) * len(app["scopes"])
+                required_reqs = [req_map[rid] for rid in entry.get("required_requirement_ids", ()) if rid in req_map]
+                if len(required_reqs) != len(entry.get("required_requirement_ids", ())):
+                    raise ValueError(f"source {source_id} {domain} required_requirement_ids inconsistent")
+                expected_by_req = {
+                    r["requirement_id"]: _subject_ids_for_requirement(r, report) for r in required_reqs
+                }
+                expected_cand = cardinality + sum(
+                    max(1, len(expected_by_req[r["requirement_id"]]) * len(r["schedule"])) for r in required_reqs
+                )
+                expected_req = sum(
+                    len(expected_by_req[r["requirement_id"]]) * len(r["schedule"]) for r in required_reqs
+                )
+                expected_scopes = sorted(_scope_product(app))
+        except (KeyError, TypeError, AttributeError) as error:
+            raise ValueError(f"source {source_id} {domain} scope/summary invariants inconsistent: {error}") from error
+
+        d_ru = by_domain_ru.get(domain, {})
+        if (
+            not isinstance(d_ru, Mapping)
+            or d_ru.get("candidate_scopes") != expected_cand
+            or cand_by_domain_ru.get(domain) != expected_cand
+            or d_ru.get("required_combinations") != expected_req
+            or req_by_domain_ru.get(domain) != expected_req
+            or d_ru.get("blocking_reasons") != len(gate.get("blocking_reasons", ()))
+        ):
+            raise ValueError(f"source {source_id} resource_usage {domain} mirrors inconsistent")
+
+        if summary.get("required_combinations") != expected_req:
+            raise ValueError(f"source {source_id} domain_summaries.{domain}.required_combinations inconsistent")
+
+        cohort_rows = summary.get("cohort_accounting")
+        if not isinstance(cohort_rows, list) or len(cohort_rows) != len(expected_scopes):
+            raise ValueError(f"source {source_id} domain_summaries.{domain}.cohort_accounting inconsistent")
+        for cr, exp_scope in zip(cohort_rows, expected_scopes):
+            if not isinstance(cr, Mapping) or tuple(cr.get(f) for f in SCOPE_FIELDS) != exp_scope:
+                raise ValueError(f"source {source_id} domain_summaries.{domain}.cohort_accounting scope inconsistent")
+            cc_ids = cr.get("common_completer_component_ids")
+            if not isinstance(cc_ids, list) or cr.get("common_completer_component_n") != len(cc_ids):
+                raise ValueError(f"source {source_id} domain_summaries.{domain}.cohort_accounting completer count inconsistent")
+            if gate.get("gate_passed_for_research_evidence") and len(cc_ids) < 2:
+                raise ValueError(f"source {source_id} domain_summaries.{domain}.cohort_accounting passing completers inconsistent")
+
+        cmap = summary.get("common_completer_map")
+        expected_cmap = [
+            {
+                **{f: cr[f] for f in SCOPE_FIELDS},
+                "independent_component_id": cid,
+                "minimum_required_independent_components": 2,
+            }
+            for cr in cohort_rows
+            for cid in cr["common_completer_component_ids"]
+        ]
+        if cmap != expected_cmap:
+            raise ValueError(f"source {source_id} domain_summaries.{domain}.common_completer_map inconsistent")
+        if gate.get("gate_passed_for_research_evidence") and not cmap:
+            raise ValueError(f"source {source_id} domain_summaries.{domain}.common_completer_map empty on passing gate")
+        expected_final = sorted(
+            f"{_canonical_json([cr[f] for f in SCOPE_FIELDS]).decode('utf-8')}|{cid}"
+            for cr in cohort_rows
+            for cid in cr["common_completer_component_ids"]
+        )
+        if summary.get("final_common_completer_component_ids") != expected_final:
+            raise ValueError(f"source {source_id} domain_summaries.{domain}.final_common_completer_component_ids inconsistent")
+
+        rta = summary.get("requirement_time_accounting")
+        if not isinstance(rta, list) or len(rta) != expected_req:
+            raise ValueError(f"source {source_id} domain_summaries.{domain}.requirement_time_accounting inconsistent")
+        rta_by_req: dict[str, list[Mapping[str, Any]]] = {}
+        for rta_row in rta:
+            if not isinstance(rta_row, Mapping) or not isinstance(rta_row.get("requirement_id"), str):
+                raise ValueError(f"source {source_id} domain_summaries.{domain}.requirement_time_accounting row inconsistent")
+            rta_by_req.setdefault(rta_row["requirement_id"], []).append(rta_row)
+        for req in required_reqs:
+            rid = req["requirement_id"]
+            exp_subjects = expected_by_req[rid]
+            sched = req.get("schedule", ())
+            req_rows = rta_by_req.get(rid, [])
+            if len(req_rows) != len(exp_subjects) * len(sched):
+                raise ValueError(f"source {source_id} domain_summaries.{domain}.requirement_time_accounting {rid} count inconsistent")
+            if exp_subjects:
+                for t in sched:
+                    matched = sum(1 for row in req_rows if _strict_json.json_exact_equal(row.get("time"), t))
+                    if matched != len(exp_subjects):
+                        raise ValueError(f"source {source_id} domain_summaries.{domain}.requirement_time_accounting {rid} schedule inconsistent")
+
+        if not app["applicable"]:
+            expected_stage_trans: list[dict[str, Any]] = []
+        else:
+            scope_set = set(expected_scopes)
+            scoped_transitions = [t for t in report.get("transitions", ()) if _scope_key(t) in scope_set]
+            expected_stage_trans = _transition_accounting(scoped_transitions)
+        if summary.get("stage_transition_accounting") != expected_stage_trans:
+            raise ValueError(f"source {source_id} domain_summaries.{domain}.stage_transition_accounting inconsistent")
+
+    applicable_domains = [
+        domain
+        for domain in EMPIRICAL_DOMAINS
+        if domain_app[next(c for c, v in DOMAIN_CODES.items() if v == domain)]["applicable"]
+    ]
+    if list(rc.get("applicable_domains", ())) != applicable_domains:
+        raise ValueError(f"source {source_id} research_completeness.applicable_domains inconsistent")
+    blocking_domains = [
+        domain
+        for domain in EMPIRICAL_DOMAINS
+        if gates[domain].get("blocking_reasons")
+        or (domain in applicable_domains and not gates[domain].get("gate_passed_for_research_evidence"))
+    ]
+    if list(rc.get("blocking_domains", ())) != blocking_domains:
+        raise ValueError(f"source {source_id} research_completeness.blocking_domains inconsistent")
 
 
-def _validate_emitted_report(document: Mapping[str, Any], *, source_id: str = "native report") -> dict[str, Any]:
-    """Rebuild every native mirror for private validation and later ledger adapters."""
-    report = _mapping(document, f"source {source_id}")
-    if report.get("schema_id") != SCHEMA_ID:
-        raise ValueError(f"source {source_id} has unsupported plant regeneration/generational empirical schema")
-    required = {
+_REPORT_SPEC = _empirical_core.EmpiricalReportSpec(
+    schema_id=SCHEMA_ID,
+    label="plant regeneration/generational empirical",
+    analysis_kind=ANALYSIS_KIND,
+    domains=EMPIRICAL_DOMAINS,
+    domain_codes=DOMAIN_CODES,
+    domain_ledger_keys=DOMAIN_LEDGER_KEYS,
+    required_report_keys={
         "dataset_id", "scope_id", "species_id", "genotype_id", "environment_id", "protocol_id", "intervention",
         "research_scope", "dataset_provenance", "arms", "assignment_clusters", "process_batches", *BIOLOGICAL_REGISTRIES,
-        "lineage_links", "transitions", "requirements", "assays", "qc_records", "observations", "evidence_ledger", "limitations",
-    }
-    missing = sorted(required - report.keys())
-    if missing:
-        raise ValueError(f"source {source_id} is missing native report fields: {', '.join(missing)}")
-    reconstructed = {
-        "schema_id": INPUT_SCHEMA_ID, "dataset_id": report["dataset_id"], "scope_id": report["scope_id"],
-        "species_id": report["species_id"], "genotype_id": report["genotype_id"], "environment_id": report["environment_id"],
-        "protocol_id": report["protocol_id"], "intervention": report["intervention"], "research_scope": report["research_scope"],
-        "provenance": report["dataset_provenance"], **{name: report[name] for name in (
+        "lineage_links", "transitions", "requirements", "assays", "qc_records", "observations", "evidence_ledger",
+        "limitations", "observation_assessments", "qc_assessments", "domain_summaries", "evidence_gates",
+        "research_completeness", "biological_and_clinical_claim_gates", "readiness", "nonclaims", "resource_usage",
+        "method_limitations",
+    },
+    registry_fields=(
+        "arms", "assignment_clusters", "process_batches", *BIOLOGICAL_REGISTRIES, "lineage_links", "transitions",
+        "requirements", "assays", "qc_records", "observations",
+    ),
+    object_fields=("intervention", "research_scope", "dataset_provenance", "evidence_ledger"),
+    input_schema_id=INPUT_SCHEMA_ID,
+    input_schema_id_in_report=False,
+    claim_keys=tuple(sorted(READINESS_KEYS)),
+    nonclaims=NONCLAIMS,
+    method_limitations=LIMITATIONS,
+    expected_claim_gate_reasons=(NONCLAIMS["scoped_review_only"], NONCLAIMS["declared_provenance_unverified"]),
+    era="era_a",
+    input_summary_count_keys={
+        f"{name}_count": name
+        for name in (
             "arms", "assignment_clusters", "process_batches", *BIOLOGICAL_REGISTRIES, "lineage_links", "transitions",
-            "requirements", "assays", "qc_records", "observations", "evidence_ledger",
-        )}, "limitations": report["limitations"],
+            "requirements", "assays", "qc_records", "observations",
+        )
+    },
+    resource_usage_count_keys={
+        name: name
+        for name in (
+            "arms", "assignment_clusters", "process_batches", *BIOLOGICAL_REGISTRIES, "lineage_links", "transitions",
+            "requirements", "assays", "qc_records", "observations",
+        )
+    },
+    limit_keys={
+        "arms": "MAX_ARMS",
+        "assignment_clusters": "MAX_TYPED_RECORDS",
+        "process_batches": "MAX_BATCHES",
+        **{name: "MAX_TYPED_RECORDS" for name in BIOLOGICAL_REGISTRIES},
+        "lineage_links": "MAX_LINEAGE_LINKS",
+        "transitions": "MAX_TYPED_RECORDS",
+        "requirements": "MAX_REQUIREMENTS",
+        "assays": "MAX_ASSAYS",
+        "qc_records": "MAX_QC_RECORDS",
+        "observations": "MAX_OBSERVATIONS",
+        "observations_per_subject": "MAX_OBSERVATIONS_PER_SUBJECT",
+        "schedule_assessments": "MAX_SCHEDULE_ASSESSMENTS",
+        "required_combinations": "MAX_REQUIRED_COMBINATIONS",
+        "candidate_scopes": "MAX_CANDIDATE_SCOPES",
+        "typed_graph_work": "MAX_GRAPH_WORK",
+        "blocking_reasons": "MAX_BLOCKING_REASONS",
+        "gaps_retained": "MAX_GAPS_RETAINED",
+        "serialized_output_bytes": "MAX_OUTPUT_BYTES",
+        "input_bytes": "MAX_INPUT_BYTES",
+        "json_nesting": "MAX_JSON_NESTING",
+        "json_nodes": "MAX_JSON_NODES",
+    },
+    extra_verifier=_verify_wave24_extras,
+)
+
+
+def assess_plant_regeneration_generational_empirical_input(document: Mapping[str, Any]) -> dict[str, Any]:
+    """Validate declared native records and return fail-closed evidence accounting.
+
+    Numeric inputs accept ``int``, finite ``float``, or finite ``Decimal`` (never ``bool``);
+    all exact quantities are preserved as ``Decimal`` values in the returned report and
+    serialized canonically without rounding or float coercion by ``encode_*``.
+    """
+    return _build_report(document)
+
+
+def _validate_emitted_report(document: Mapping[str, Any], *, source_id: str = "native report") -> Mapping[str, Any]:
+    """Verify structural and mirror invariants of an emitted Wave 24 report without re-running _build_report."""
+    live_limits = {
+        "MAX_INPUT_BYTES": MAX_INPUT_BYTES,
+        "MAX_OUTPUT_BYTES": MAX_OUTPUT_BYTES,
+        "MAX_JSON_NESTING": MAX_JSON_NESTING,
+        "MAX_JSON_NODES": MAX_JSON_NODES,
+        "MAX_ARMS": MAX_ARMS,
+        "MAX_TYPED_RECORDS": MAX_TYPED_RECORDS,
+        "MAX_LINEAGE_LINKS": MAX_LINEAGE_LINKS,
+        "MAX_BATCHES": MAX_BATCHES,
+        "MAX_REQUIREMENTS": MAX_REQUIREMENTS,
+        "MAX_ASSAYS": MAX_ASSAYS,
+        "MAX_QC_RECORDS": MAX_QC_RECORDS,
+        "MAX_OBSERVATIONS": MAX_OBSERVATIONS,
+        "MAX_OBSERVATIONS_PER_SUBJECT": MAX_OBSERVATIONS_PER_SUBJECT,
+        "MAX_SCHEDULE_ASSESSMENTS": MAX_SCHEDULE_ASSESSMENTS,
+        "MAX_REQUIRED_COMBINATIONS": MAX_REQUIRED_COMBINATIONS,
+        "MAX_CANDIDATE_SCOPES": MAX_CANDIDATE_SCOPES,
+        "MAX_GRAPH_WORK": MAX_GRAPH_WORK,
+        "MAX_BLOCKING_REASONS": MAX_BLOCKING_REASONS,
+        "MAX_GAPS_RETAINED": MAX_GAPS_RETAINED,
     }
-    try:
-        expected = _build_report(reconstructed)
-    except (TypeError, AttributeError, KeyError, IndexError) as error:
-        raise ValueError(f"source {source_id} has invalid native reconstruction structure: {error}") from error
-    if not _json_exact_equal(report, expected):
-        raise ValueError(f"source {source_id} plant-native identities, transitions, counts, gates, claims, or readiness mirrors are inconsistent")
-    return report
+    _empirical_core.verify_emitted_report_v1(
+        document,
+        _REPORT_SPEC,
+        source_id=source_id,
+        limits=live_limits,
+        nonclaims=NONCLAIMS,
+        limitations=LIMITATIONS,
+    )
+    return document
 
 
-def encode_plant_regeneration_generational_empirical(report: Mapping[str, Any]) -> bytes:
-    """Validate a native report, then stream exact canonical JSON plus one newline."""
-    _validate_emitted_report(report)
-    writer = _CanonicalWriter(MAX_OUTPUT_BYTES)
-    _emit_canonical(report, writer)
-    writer.write(b"\n")
-    return writer.finish()
+def encode_plant_regeneration_generational_empirical(
+    report: Mapping[str, Any], *, validate: bool = True,
+) -> bytes:
+    """Validate a native report (when ``validate=True``), then stream exact canonical JSON plus one newline."""
+    if validate:
+        _validate_emitted_report(report)
+    return _strict_json.encode_canonical_json(
+        report,
+        max_bytes=MAX_OUTPUT_BYTES,
+        ensure_ascii=False,
+        indent=None,
+        max_nesting=MAX_JSON_NESTING,
+        trailing_newline=True,
+        label="plant empirical report",
+    )

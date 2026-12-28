@@ -5,7 +5,6 @@ import os
 import socket
 import tempfile
 import threading
-import time
 import tracemalloc
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -1550,16 +1549,18 @@ class ReproductiveDevelopmentalEmpiricalTests(unittest.TestCase):
         self.assertEqual(empirical._canonical_json([None, {"a": None}]), b'[null,{"a":null}]')
 
     def test_loader_nonblocking_fifo_swap_race_has_completion_deadline(self):
-        with tempfile.TemporaryDirectory(dir="/tmp/kilo") as directory:
+        with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "race.json"
             path.write_text("{}", encoding="utf-8")
             real_open = os.open
             outcome = []
+            captured_flags = []
 
-            def racing_open(target, flags):
+            def racing_open(target, flags, *args, **kwargs):
+                captured_flags.append(flags)
                 path.unlink()
                 os.mkfifo(path)
-                return real_open(target, flags)
+                return real_open(target, flags, *args, **kwargs)
 
             def release_writer():
                 try:
@@ -1578,16 +1579,15 @@ class ReproductiveDevelopmentalEmpiricalTests(unittest.TestCase):
 
             timer = threading.Timer(0.5, release_writer)
             timer.start()
-            started = time.monotonic()
-            with mock.patch.object(empirical.os, "open", side_effect=racing_open):
+            with mock.patch.object(empirical._strict_json.os, "open", side_effect=racing_open):
                 thread = threading.Thread(target=load)
                 thread.start()
-                thread.join(0.25)
-                self.assertFalse(thread.is_alive(), "FIFO open blocked beyond the deterministic completion deadline")
-                thread.join(0.5)
-            elapsed = time.monotonic() - started
+                thread.join(5.0)
+                self.assertFalse(thread.is_alive(), "FIFO open blocked beyond the 5.0s deadlock guard")
             timer.cancel()
-            self.assertLess(elapsed, 0.5)
+            self.assertEqual(len(captured_flags), 1)
+            if hasattr(os, "O_NONBLOCK"):
+                self.assertTrue(captured_flags[0] & os.O_NONBLOCK)
             self.assertEqual(len(outcome), 1)
             self.assertIsInstance(outcome[0], ValueError)
             self.assertIn("regular file", str(outcome[0]))

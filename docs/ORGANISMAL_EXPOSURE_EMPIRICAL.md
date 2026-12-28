@@ -65,6 +65,17 @@ roles—including delivered dose, editing efficiency, expression product,
 reporter expression, nominal dose, and model output—remain visible but never
 substitute for direct D2–D6 measurements.
 
+### Exact input root-key contract
+
+Unknown or missing root fields fail closed (`REQUIRED_INPUT_KEYS` = 22 keys; `OPTIONAL_INPUT_KEYS` = `[]`). Inspect the machine-generated schema via `basehub schema --contract organismal_exposure_empirical`.
+
+| Field group | Exact root keys |
+| --- | --- |
+| Identity & context | `schema_id`, `dataset_id`, `scope_id`, `species_id`, `model_class`, `intervention`, `administration_route`, `target_site`, `time_unit` |
+| Registries | `arms`, `independent_units`, `analytes`, `matrices` |
+| Administrations, assays, QC & observations | `administration_records`, `requirements`, `assays`, `qc_records`, `observations`, `source_pk_summaries` |
+| Provenance, ledger & boundary | `provenance`, `evidence_ledger`, `limitations` |
+
 ## Six independent native domains
 
 The accepted domain identifiers are exactly:
@@ -168,13 +179,30 @@ measured bounds, synthetic declarations, inferred-only records, insufficient
 records, and unselected occurrences.
 
 Assay QC is keyed by exact `(assay_id, matrix_id, component)` identity. D1 uses
-a null QC matrix and adds formulation identity and lot/preparation components.
-Matrix assays require accuracy/precision, blank/carryover, calibration, matrix
-effect, recovery, and stability QC. Target/off-target tissue branches also
-require blood-contamination, perfusion/washing, and tissue-recovery QC; D6
-environmental matrices require environmental-background QC. Every required
-component must be direct measured-provenance and `passed`; a QC record for one
-matrix cannot rescue another matrix.
+a null QC matrix and adds `formulation_identity` and `lot_preparation` components.
+The 12 controlled `QC_COMPONENTS` are: `accuracy_precision`, `blank_carryover`,
+`blood_contamination`, `calibration`, `environmental_background`,
+`formulation_identity`, `lot_preparation`, `matrix_effect`, `perfusion_washing`,
+`recovery`, `stability`, and `tissue_recovery`. Target/off-target tissue
+branches require `blood_contamination`, `perfusion_washing`, and
+`tissue_recovery` QC; D6 environmental matrices require `environmental_background`
+QC alongside `accuracy_precision`, `blank_carryover`, `calibration`,
+`matrix_effect`, `recovery`, and `stability`. Every required component must be
+direct measured-provenance and `passed`; a QC record for one matrix cannot
+rescue another matrix.
+
+Inspect the machine-generated contract (`required_root_keys`, enums, `NONCLAIMS`,
+selectors, and limits) via `basehub schema --contract organismal_exposure_empirical`.
+The 22 required root keys are: `administration_records`,
+`administration_route`, `analytes`, `arms`, `assays`, `dataset_id`,
+`evidence_ledger`, `independent_units`, `intervention`, `limitations`,
+`matrices`, `model_class`, `observations`, `provenance`, `qc_records`,
+`requirements`, `schema_id`, `scope_id`, `source_pk_summaries`, `species_id`,
+`target_site`, and `time_unit`. Python API callers of
+`assess_organismal_exposure_empirical_input` may pass exact `Decimal` or finite
+numeric inputs, receive normalized `Decimal` values inside returned
+dictionaries, and should serialize via `encode_organismal_exposure_empirical`
+rather than `json.dumps`.
 
 Every exposure observation must retain its native unit and non-null assessed
 sample count, sampled amount, and callable amount in a common amount unit.
@@ -318,10 +346,10 @@ Machine-readable nonclaims all have `claim_supported: false`:
 
 `compose-safety-evidence-ledger` accepts the exact native output schema and
 analysis kind. It requires exact source bytes, byte count, SHA-256, and matching
-report/request scope labels. The adapter privately calls
-`_validate_emitted_report`, which reconstructs the declared input and rebuilds
-the native report once through `_build_report`; it never invokes the public
-assessment entrypoint, a simulator, or a calibrator. Exact decimal parsing and
+report/request scope labels. At ledger ingress, single-pass `SourcePlan`
+(`verify_emitted_report_v1`) structurally verifies the emitted report and checks
+native conservation invariants once without live `_build_report` re-execution,
+the public assessment entrypoint, a simulator, or a calibrator. Exact decimal parsing and
 encoding are selected only for exposure reports. Legacy source parsing and
 legacy output float formatting are unchanged when no exposure source
 participates.
@@ -438,8 +466,8 @@ union coverage, and the D6 all-inapplicable occurrence contradiction. The final
 documentation audit also aligned treated-arm timing anchors and cohort-specific
 completer-union wording with the implementation. No real measured dataset,
 provenance-authenticated source, or biological result was added. This
-documentation and the current branch are **not checkpointed or published**;
-no checkpoint, tag, push, publication, or biological validation is claimed.
+documentation and the current branch do not claim biological validation or a
+published dataset.
 
 ## Wave 24 plant regeneration/generational nonduplication
 

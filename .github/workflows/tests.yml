@@ -16,19 +16,48 @@ jobs:
     strategy:
       matrix:
         python: ['3.11', '3.12', '3.13']
+        shard: [0, 1, 2]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
       - uses: actions/setup-node@v7
+        if: matrix.shard == 0
         with:
           node-version: '22'
-      - run: python -m pip install ruff==0.17.2
-      - run: ruff check src tests scripts
-      - run: node --check docs/engine.js docs/app.js
-      - run: PYTHONPATH=src python -m unittest discover -s tests -v
-      - run: PYTHONPATH=src python -m baseevidence.cli build-web-bundle --check
-      - run: PYTHONPATH=src python -m baseevidence.cli audit-modalities
-      - run: PYTHONPATH=src python -m baseevidence.cli verify-vector-sequence --vector 132777 --seq data/datasets/addgene_132777/raw/132777.gbk
-      - run: PYTHONPATH=src python -m baseevidence.cli verify-vector-sequence --vector 174038 --seq data/datasets/addgene_174038/raw/174038.gbk
+      - if: matrix.shard == 0
+        run: python -m pip install ruff==0.17.2
+      - if: matrix.shard == 0
+        run: ruff check src tests scripts
+      - if: matrix.shard == 0
+        run: node --check docs/engine.js docs/app.js
+      - env:
+          TEST_SHARD: ${{ matrix.shard }}
+          TEST_SHARDS: '3'
+        run: |
+          PYTHONPATH=src python - <<'PY'
+          import os, sys, unittest
+          from pathlib import Path
+
+          shard = int(os.environ["TEST_SHARD"])
+          shards = int(os.environ["TEST_SHARDS"])
+          sys.path.insert(0, str(Path("tests").resolve()))
+          files = sorted(Path("tests").glob("test_*.py"), key=lambda p: (-p.stat().st_size, p.name))
+          cycle_len = 2 * shards
+          selected = [
+              p for i, p in enumerate(files)
+              if (i % cycle_len if (i % cycle_len) < shards else cycle_len - 1 - (i % cycle_len)) == shard
+          ]
+          suite = unittest.defaultTestLoader.loadTestsFromNames([p.stem for p in selected])
+          result = unittest.TextTestRunner(verbosity=2).run(suite)
+          sys.exit(0 if result.wasSuccessful() else 1)
+          PY
+      - if: matrix.shard == 0
+        run: PYTHONPATH=src python -m baseevidence.cli build-web-bundle --check
+      - if: matrix.shard == 0
+        run: PYTHONPATH=src python -m baseevidence.cli audit-modalities
+      - if: matrix.shard == 0
+        run: PYTHONPATH=src python -m baseevidence.cli verify-vector-sequence --vector 132777 --seq data/datasets/addgene_132777/raw/132777.gbk
+      - if: matrix.shard == 0
+        run: PYTHONPATH=src python -m baseevidence.cli verify-vector-sequence --vector 174038 --seq data/datasets/addgene_174038/raw/174038.gbk

@@ -275,3 +275,8 @@ and withdrawal responses are hypothetical unless externally calibrated. No
 output establishes functional rejuvenation, clinical utility, or safety, and no
 model result can substitute for the regenerative desk's empirical donor,
 necropsy, pathological, or post-withdrawal functional evidence.
+
+Inspect the machine-generated schema contract (`required_root_keys`, enums,
+selectors, and limits) via `basehub schema --contract epigenetic_dynamics`. CLI
+runs support `--out` (via `atomic_io.write_exclusive_atomic`), `--quiet`, and
+`--summary`.

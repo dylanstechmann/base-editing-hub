@@ -366,3 +366,8 @@ clinical risk; first-order movement approximation and grid dependence;
 hypothetical values; thresholds distinct from assay sensitivity; coverage
 distinct from sensitivity/probability; non-detection distinct from absence;
 and observability distinct from true extent, metastasis, or risk.
+
+Inspect the machine-generated schema contract (`required_root_keys`, enums,
+selectors, and limits) via `basehub schema --contract spatial_clonal_dynamics`.
+CLI runs support `--out` (via `atomic_io.write_exclusive_atomic`), `--quiet`,
+and `--summary`.

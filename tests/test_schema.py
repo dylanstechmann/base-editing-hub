@@ -1,7 +1,7 @@
 import io
 import json
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 
 from baseevidence.audit import STAGES
 from baseevidence.cli import main
@@ -27,6 +27,39 @@ class SchemaExportChecks(unittest.TestCase):
         self.assertEqual(exported["observation_statuses"], sorted(STATUSES))
         self.assertEqual(exported["comparison_designs"], sorted(DESIGNS))
         self.assertEqual(exported["endpoint_hierarchies"], sorted(HIERARCHIES))
+
+    def test_schema_list_contracts_and_contract_export(self):
+        listed_buf = io.StringIO()
+        with redirect_stdout(listed_buf):
+            self.assertEqual(main(["schema", "--list-contracts"]), 0)
+        listed = json.loads(listed_buf.getvalue())
+        self.assertEqual(listed["status"], "contract_registry_listing")
+        self.assertEqual(listed["count"], 20)
+        scope_keys = [item["scope_key"] for item in listed["contracts"]]
+        self.assertEqual(len(set(scope_keys)), 20)
+        for scope_key in scope_keys:
+            with self.subTest(scope_key=scope_key):
+                buf = io.StringIO()
+                with redirect_stdout(buf):
+                    self.assertEqual(main(["schema", "--contract", scope_key]), 0)
+                doc = json.loads(buf.getvalue())
+                self.assertEqual(doc["scope_key"], scope_key)
+                for req_key in (
+                    "schema_id",
+                    "input_schema_id",
+                    "required_root_keys",
+                    "enums",
+                    "nonclaims",
+                    "ledger_domains",
+                    "ledger_selectors",
+                    "limits",
+                ):
+                    self.assertIn(req_key, doc)
+
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as stderr, self.assertRaises(SystemExit) as caught:
+            main(["schema", "--contract", "nonexistent_contract_xyz"])
+        self.assertEqual(caught.exception.code, 2)
+        self.assertIn("Unknown contract scope_key", stderr.getvalue())
 
 
 if __name__ == "__main__":

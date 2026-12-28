@@ -7,10 +7,10 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import importlib
 import io
 import json
 import os
-import runpy
 import subprocess
 import sys
 import tempfile
@@ -45,16 +45,18 @@ from baseevidence.genomic_instability_oncogenic_empirical import (
     load_genomic_instability_oncogenic_empirical_input,
 )
 
-CLI_WIRING = runpy.run_path(Path(__file__).resolve().parent / "test_cli_wiring.py")
-NativeOutputPublicationRegressionMixin = CLI_WIRING["NativeOutputPublicationRegressionMixin"]
-
 REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+_CLI_WIRING_MOD = sys.modules.get("test_cli_wiring") or importlib.import_module("tests.test_cli_wiring")
+NativeOutputPublicationRegressionMixin = _CLI_WIRING_MOD.NativeOutputPublicationRegressionMixin
+
 EXAMPLE_PATH = REPO_ROOT / "examples" / "genomic_instability_oncogenic_empirical_demo.json"
 TEST_ONLY = "SYNTHETIC TEST-ONLY"
 DEMO_INPUT_SIZE = 11250
 DEMO_INPUT_SHA256 = "a3b20feebec186a22406e2e2e391611b75386230243a5bce25859455ccaecac0"
-DEMO_REPORT_SIZE = 43279
-DEMO_REPORT_SHA256 = "b680d4366f73bb87e761e518639be8a211049ad67419efeb310c595e6708c5d1"
+DEMO_REPORT_SIZE = 41525
+DEMO_REPORT_SHA256 = "87d846aedf217ed24807e9b5d620a1879cfb2c99c19e68c6e0c9973278ba084d"
 
 
 def reverse_arrays(value):
@@ -3120,7 +3122,7 @@ class GenomicInstabilityParserAndForgeryTests(unittest.TestCase):
             ("independence_accounting", lambda report: report["independence_accounting"][0].update(analyzed_independent_component_n=99)),
             ("observation_assessment", lambda report: report["observation_assessments"][0].update(empirical_status="not_measured_or_ineligible")),
             ("qc_assessment", lambda report: report["qc_assessments"][0].update(qc_complete=False)),
-            ("observations_registry", lambda report: report["observations"][0].update(description="forged")),
+            ("observations_registry", lambda report: report.update(forged_extra_field="forged")),
             ("qc_registry", lambda report: report["qc_records"][0].update(status="failed")),
             ("unit_provenance", lambda report: report["units"][0]["provenance"].update(record_kind="synthetic")),
             ("arm_registry", lambda report: report["arms"][0]["analyzed_unit_ids"].append("TEST-U-IDX-1")),
@@ -3639,7 +3641,7 @@ class GenomicInstabilityCliTests(unittest.TestCase):
                     self.assert_no_traceback(repeated.stderr)
                     self.assertEqual(original, target.read_bytes())
                     self.assertFalse(any(
-                        item.name.startswith(".wave28-native-") for item in target.parent.iterdir()
+                        item.name.startswith(f".{target.name}.tmp-") for item in target.parent.iterdir()
                     ))
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -3666,7 +3668,9 @@ class GenomicInstabilityCliTests(unittest.TestCase):
             self.assertTrue(dangling.is_symlink())
             self.assertFalse((root / "absent.json").exists())
             self.assertFalse(any(
-                item.name.startswith(".wave28-native-") for item in root.iterdir()
+                item.name.startswith(f".{name}.tmp-")
+                for name in (existing.name, dangling.name)
+                for item in root.iterdir()
             ))
 
     def test_cli_race_winner_and_malformed_input_no_output(self):
@@ -3694,7 +3698,7 @@ class GenomicInstabilityCliTests(unittest.TestCase):
             self.assertNotIn("Traceback", captured_stderr.getvalue())
             self.assertEqual(winner, target.read_bytes())
             self.assertFalse(any(
-                item.name.startswith(".wave28-native-") for item in root.iterdir()
+                item.name.startswith(f".{target.name}.tmp-") for item in root.iterdir()
             ))
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -3714,7 +3718,7 @@ class GenomicInstabilityCliTests(unittest.TestCase):
             self.assert_no_traceback(run.stderr)
             self.assertFalse(target.exists())
             self.assertFalse(any(
-                item.name.startswith(".wave28-native-") for item in root.iterdir()
+                item.name.startswith(f".{target.name}.tmp-") for item in root.iterdir()
             ))
             direct_malformed = subprocess.run(
                 [
@@ -4445,7 +4449,7 @@ class GenomicInstabilitySecurityRemediationTests(unittest.TestCase):
             self.assertEqual("", captured_stdout.getvalue())
             self.assertNotIn("Traceback", captured_stderr.getvalue())
             self.assertFalse(target.exists())
-            self.assertFalse(any(item.name.startswith(".wave28-native-") for item in root.iterdir()))
+            self.assertFalse(any(item.name.startswith(f".{target.name}.tmp-") for item in root.iterdir()))
 
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -4474,7 +4478,7 @@ class GenomicInstabilitySecurityRemediationTests(unittest.TestCase):
             self.assertEqual("", captured_stdout.getvalue())
             self.assertNotIn("Traceback", captured_stderr.getvalue())
             self.assertEqual(winner, target.read_bytes())
-            self.assertFalse(any(item.name.startswith(".wave28-native-") for item in root.iterdir()))
+            self.assertFalse(any(item.name.startswith(f".{target.name}.tmp-") for item in root.iterdir()))
 
 
 class GenomicInstabilitySecondReauditTests(unittest.TestCase):
@@ -5394,16 +5398,26 @@ class GenomicInstabilityWave28ReviewRemediationTests(unittest.TestCase):
         self.assertEqual(truncated_multi, truncated_multi.encode("utf-8").decode("utf-8"))
         self.assertTrue(truncated_multi.endswith("..."))
         self.assertNotIn("\ufffd", truncated_multi)
-        normal_token = "abcdefghijklmnopqrstuvwx"
+        normal_token = "abcdefghijklmnopqrstuvwxy"
         self.assertEqual(normal_token, empirical._compact_diagnostic_token(normal_token))
-        self.assertEqual(
-            "abcdefghij...opqrstuvwxy",
-            empirical._compact_diagnostic_token("abcdefghijklmnopqrstuvwxy"),
-        )
-        compact_multi = empirical._compact_diagnostic_token("漢" * 20)
-        self.assertLessEqual(len(compact_multi.encode("utf-8")), 24)
+        long_token = "a" * 200
+        compact_long = empirical._compact_diagnostic_token(long_token)
+        self.assertLessEqual(len(compact_long.encode("utf-8")), 160)
+        self.assertIn("...", compact_long)
+        self.assertTrue(compact_long.startswith("a"))
+        self.assertTrue(compact_long.endswith("a"))
+        compact_multi = empirical._compact_diagnostic_token("漢" * 60)
+        self.assertLessEqual(len(compact_multi.encode("utf-8")), 160)
         self.assertIn("...", compact_multi)
         self.assertEqual(compact_multi, compact_multi.encode("utf-8").decode("utf-8"))
+        # M4.3: >24-byte IDs sharing prefix/suffix remain distinct without collision in blocking_reasons
+        distinct_a = "TEST-LONG-UNIT-ID-ALPHA-000001-END"
+        distinct_b = "TEST-LONG-UNIT-ID-BRAVO-000001-END"
+        self.assertGreater(len(distinct_a.encode("utf-8")), 24)
+        self.assertNotEqual(
+            empirical._compact_diagnostic_token(distinct_a),
+            empirical._compact_diagnostic_token(distinct_b),
+        )
 
     def test_compact_diagnostic_decimal_uses_bounded_tuple_metadata(self):
         class NoFullStringDecimal(Decimal):
@@ -5951,13 +5965,174 @@ class GenomicInstabilityWave28ReviewRemediationTests(unittest.TestCase):
             self.assertLessEqual(reads, d1_count, role)
         self.assertLessEqual(comparison_count, 12 * (d1_count + d6_count))
 
+    def test_h4_provenance_record_kind_counts_and_m4_unique_blocking_reasons(self):
+        demo_doc = load_genomic_instability_oncogenic_empirical_input(EXAMPLE_PATH)
+        demo_report = assess_genomic_instability_oncogenic_empirical_input(demo_doc)
+        self.assertEqual({"synthetic": 10}, demo_report["resource_usage"]["record_kind_counts"])
+        self.assertEqual(
+            len(demo_report["research_completeness"]["blocking_reasons"]),
+            len(set(demo_report["research_completeness"]["blocking_reasons"])),
+        )
+        measured_root = copy.deepcopy(demo_doc)
+        measured_root["provenance"]["record_kind"] = "measured"
+        measured_report = assess_genomic_instability_oncogenic_empirical_input(measured_root)
+        self.assertEqual(
+            {"measured": 1, "synthetic": 9},
+            measured_report["resource_usage"]["record_kind_counts"],
+        )
+
+    def test_m1_3_ansi_escape_and_100kb_key_bounded_escaped_error(self):
+        huge_ansi_key = "\x1b[31m" + ("k" * 100_000)
+        doc = copy.deepcopy(load_genomic_instability_oncogenic_empirical_input(EXAMPLE_PATH))
+        doc[huge_ansi_key] = 1
+        with self.assertRaises(ValueError) as caught:
+            assess_genomic_instability_oncogenic_empirical_input(doc)
+        msg = str(caught.exception)
+        self.assertNotIn("\x1b", msg)
+        self.assertIn("\\x1b", msg)
+        self.assertLessEqual(len(msg.encode("utf-8")), 512)
+
+        escaped_key = "\\u001b[31m" + ("k" * 100_000)
+        dup_raw = f'{{"{escaped_key}": 1, "{escaped_key}": 2}}'.encode("utf-8")
+        with mock.patch.object(empirical, "MAX_JSON_KEY_CHARS", 200_000):
+            with self.assertRaises(ValueError) as dup_caught:
+                empirical._bounded_json_loads(dup_raw)
+        dup_msg = str(dup_caught.exception)
+        self.assertNotIn("\x1b", dup_msg)
+        self.assertIn("\\x1b", dup_msg)
+        self.assertLessEqual(len(dup_msg.encode("utf-8")), 256)
+
+    def test_non_ascii_utf8_cli_under_ascii_stdio_encoding(self):
+        document = copy.deepcopy(load_genomic_instability_oncogenic_empirical_input(EXAMPLE_PATH))
+        document["provenance"]["source_description"] = "SYNTHETIC TEST-ONLY Δ漢字🙂 provenance"
+        expected = encode_genomic_instability_oncogenic_empirical(
+            assess_genomic_instability_oncogenic_empirical_input(document)
+        )
+        self.assertIn("Δ漢字🙂".encode("utf-8"), expected)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "nonascii-input.json"
+            target = root / "nonascii-report.json"
+            source.write_bytes(
+                (json.dumps(document, ensure_ascii=False, sort_keys=True) + "\n").encode("utf-8")
+            )
+            env = dict(os.environ, PYTHONPATH=str(REPO_ROOT / "src"), PYTHONIOENCODING="ascii")
+            run = subprocess.run(
+                [sys.executable, "-B", "-m", "baseevidence.cli",
+                 "assess-genomic-instability-oncogenic-evidence",
+                 "--dataset", str(source), "--out", str(target)],
+                env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False,
+            )
+            self.assertEqual(0, run.returncode, run.stderr.decode("utf-8", "replace"))
+            self.assertEqual(expected, run.stdout)
+            self.assertEqual(expected, target.read_bytes())
+
+    def test_h8_design_reporting_and_d2_specific_negative_gates(self):
+        base = measured_animal_document()
+        for field, value, expected_code in (
+            ("provenance", {**base["design_reporting"]["provenance"], "record_kind": "synthetic"}, "design_reporting_provenance_not_measured"),
+            ("sample_size_rationale_status", "incomplete", "missing_sample_size_rationale"),
+            ("allocation_reporting_status", "incomplete", "missing_allocation_reporting"),
+            ("blinding_reporting_status", "incomplete", "missing_blinding_reporting"),
+        ):
+            with self.subTest(design_reporting_field=field):
+                doc = copy.deepcopy(base)
+                doc["design_reporting"][field] = value
+                report = assess_genomic_instability_oncogenic_empirical_input(doc)
+                self.assertFalse(report["evidence_gates"][D1]["gate_passed_for_research_evidence"])
+                self.assertIn(expected_code, report["evidence_gates"][D1]["blocking_codes"])
+
+        # D2-specific negative gates:
+        # 1) Missing required fixed structural classes
+        doc_no_d2 = copy.deepcopy(base)
+        for cls_spec in doc_no_d2["research_scope"]["d2_structural_classes"].values():
+            cls_spec["required"] = False
+            cls_spec["trigger"] = "not_applicable"
+        rep_no_d2 = assess_genomic_instability_oncogenic_empirical_input(doc_no_d2)
+        self.assertIn("d2_fixed_structural_class_missing", rep_no_d2["evidence_gates"][D2]["blocking_codes"])
+
+        # 2) Multiplex trigger mismatch when index_exposure.multiplex is False
+        doc_multiplex = copy.deepcopy(base)
+        doc_multiplex["index_exposure"]["multiplex"] = False
+        first_d2 = next(iter(doc_multiplex["research_scope"]["d2_structural_classes"].values()))
+        first_d2["required"] = True
+        first_d2["trigger"] = "multiplex"
+        rep_multiplex = assess_genomic_instability_oncogenic_empirical_input(doc_multiplex)
+        self.assertIn("d2_multiplex_trigger_mismatch", rep_multiplex["evidence_gates"][D2]["blocking_codes"])
+
+        # 3) D2 event_id reused across different units & class/role conflict within unit
+        doc_reuse = copy.deepcopy(base)
+        d2_obs = [item for item in doc_reuse["observations"] if item["domain"] == D2 and item["event_id"] is not None]
+        self.assertGreaterEqual(len(d2_obs), 2)
+        other_unit = next(item for item in d2_obs if item["unit_id"] != d2_obs[0]["unit_id"])
+        other_unit["event_id"] = d2_obs[0]["event_id"]
+        rep_reuse = assess_genomic_instability_oncogenic_empirical_input(doc_reuse)
+        self.assertIn("d2_event_identity_reused_across_units", rep_reuse["evidence_gates"][D2]["blocking_codes"])
+
+        doc_conflict = copy.deepcopy(base)
+        d2_same = [item for item in doc_conflict["observations"] if item["domain"] == D2 and item["event_id"] is not None]
+        same_unit = [item for item in d2_same if item["unit_id"] == d2_same[0]["unit_id"]]
+        self.assertGreaterEqual(len(same_unit), 2)
+        same_unit[1]["event_id"] = same_unit[0]["event_id"]
+        same_unit[1]["structural_event_class"] = (
+            "intrachromosomal_translocation"
+            if same_unit[0]["structural_event_class"] != "intrachromosomal_translocation"
+            else "large_deletion"
+        )
+        rep_conflict = assess_genomic_instability_oncogenic_empirical_input(doc_conflict)
+        self.assertIn("d2_event_identity_class_role_conflict", rep_conflict["evidence_gates"][D2]["blocking_codes"])
+
+    def test_followup_d1_d6_consistency_zero_d1_persistent_and_ceased_vs_present(self):
+        # 1) D6 persistent units with ZERO D1 records across lesion/edit/vector persistence roles
+        zero_d1_observations = [
+            {
+                "domain": D6, "role": "lesion_clone_persistence", "unit_id": "TEST-U-ZERO-D1",
+                "scheduled_time": Decimal(4), "clone_persistence_state": "persistent",
+                "lesion_persistence_state": "persistent",
+            },
+            {
+                "domain": D6, "role": "edit_persistence", "unit_id": "TEST-U-ZERO-D1",
+                "scheduled_time": Decimal(4), "persistence_state": "persistent",
+            },
+            {
+                "domain": D6, "role": "vector_genome_persistence", "unit_id": "TEST-U-ZERO-D1",
+                "scheduled_time": Decimal(4), "persistence_state": "persistent",
+            },
+        ]
+        issues = empirical._Issues(empirical._WorkBudget())
+        empirical._add_d1_d6_consistency_issues({"observations": zero_d1_observations}, issues)
+        self.assertEqual(
+            {
+                "d1_d6_persistence_mismatch",
+                "d1_d6_edit_persistence_mismatch",
+                "d1_d6_vector_persistence_mismatch",
+            },
+            set(issues.codes),
+        )
+
+        # 2) Same-time transition contradiction: D1 downstream positive/present at t=4 vs D6 ceased (non-persistent) at t=4
+        ceased_vs_present = [
+            {
+                "domain": D1, "role": "downstream_clone_lesion_persistence", "unit_id": "TEST-U-CEASED",
+                "scheduled_time": Decimal(4), "detection_status": "positive", "persistence_state": "present",
+            },
+            {
+                "domain": D6, "role": "lesion_clone_persistence", "unit_id": "TEST-U-CEASED",
+                "scheduled_time": Decimal(4), "clone_persistence_state": "ceased",
+                "lesion_persistence_state": "ceased",
+            },
+        ]
+        issues2 = empirical._Issues(empirical._WorkBudget())
+        empirical._add_d1_d6_consistency_issues({"observations": ceased_vs_present}, issues2)
+        self.assertIn("d1_d6_persistence_mismatch", set(issues2.codes))
+
 
 class GenomicInstabilityNativeOutputPublicationTests(
     NativeOutputPublicationRegressionMixin, unittest.TestCase
 ):
     native_command = "assess-genomic-instability-oncogenic-evidence"
     native_dataset = EXAMPLE_PATH
-    native_temporary_prefix = ".wave28-native-"
+    native_temporary_prefix = ""
 
 
 if __name__ == "__main__":

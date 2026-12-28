@@ -7,14 +7,12 @@ provenance. Exact decimal scheduling and canonical JSON are used throughout.
 
 from __future__ import annotations
 
-import json
-import math
-import os
-import stat
 from collections.abc import Mapping, Sequence
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
+
+from . import _empirical_core, _strict_json
 
 SCHEMA_ID = "baseevidence-immune-pathology-empirical/1"
 INPUT_SCHEMA_ID = "baseevidence-immune-pathology-empirical-input/1"
@@ -89,7 +87,6 @@ MAX_JSON_NESTING = 128
 MAX_JSON_NODES = 1_000_000
 MAX_JSON_INTEGER_DIGITS = 4000
 MAX_DECIMAL_DIGITS = 4000
-READ_CHUNK_BYTES = 1_048_576
 MAX_UNITS = 128
 MAX_ARMS = 128
 MAX_STRATA = 128
@@ -137,37 +134,22 @@ LIMITATIONS = (
 )
 
 
-class _Issues:
+class _Issues(_empirical_core.Issues):
     def __init__(self) -> None:
-        self.reasons: list[str] = []
-        self.codes: list[str] = []
+        super().__init__(max_reasons=MAX_BLOCKING_REASONS)
 
     def add(self, code: str, message: str) -> None:
-        if code not in self.codes:
-            self.codes.append(code)
-        if message not in self.reasons:
-            self.reasons.append(message)
-        if len(self.reasons) > MAX_BLOCKING_REASONS:
-            raise ValueError(f"blocking reasons exceed the graph-wide budget of {MAX_BLOCKING_REASONS}")
-
-    def extend(self, items: Sequence[tuple[str, str]]) -> None:
-        for code, message in items:
-            self.add(code, message)
+        try:
+            super().add(code, message)
+        except ValueError as error:
+            if "exceed" in str(error):
+                raise ValueError(f"blocking reasons exceed the graph-wide budget of {MAX_BLOCKING_REASONS}") from error
+            raise
 
 
-class _Gaps:
+class _Gaps(_empirical_core.Gaps):
     def __init__(self) -> None:
-        self.count = 0
-        self.retained: list[dict[str, Any]] = []
-
-    def add(self, gap: dict[str, Any]) -> None:
-        self.count += 1
-        if len(self.retained) < MAX_GAPS_RETAINED:
-            self.retained.append(gap)
-
-    def payload(self) -> dict[str, Any]:
-        retained = sorted(self.retained, key=_canonical_json)
-        return {"gap_count": self.count, "gaps": retained, "gaps_truncated": self.count > len(retained)}
+        super().__init__(max_retained=MAX_GAPS_RETAINED)
 
 
 class _CombinationBudget:
@@ -191,81 +173,47 @@ class _CombinationBudget:
 
 
 def _mapping(value: Any, name: str) -> Mapping[str, Any]:
-    if not isinstance(value, Mapping) or any(not isinstance(key, str) for key in value):
-        raise ValueError(f"{name} must be an object with string keys")
-    return value
+    return _empirical_core.require_mapping(value, name)
 
 
 def _sequence(value: Any, name: str) -> Sequence[Any]:
-    if isinstance(value, (str, bytes, bytearray)) or not isinstance(value, Sequence):
-        raise ValueError(f"{name} must be an array")
-    return value
+    return _empirical_core.require_sequence(value, name)
 
 
 def _keys(value: Mapping[str, Any], *, required: set[str], name: str) -> None:
-    missing = sorted(required - value.keys())
-    unknown = sorted(value.keys() - required)
-    if missing:
-        raise ValueError(f"{name} is missing required field(s): {', '.join(missing)}")
-    if unknown:
-        raise ValueError(f"{name} has unknown field(s): {', '.join(unknown)}")
+    _empirical_core.require_keys(value, required=required, name=name)
 
 
 def _text(value: Any, name: str, *, maximum: int = 200) -> str:
-    if not isinstance(value, str) or not value.strip() or len(value) > maximum:
-        raise ValueError(f"{name} must be a nonempty string of at most {maximum} characters")
-    return value
+    return _empirical_core.require_text(value, name, maximum=maximum)
 
 
 def _nullable_text(value: Any, name: str, *, maximum: int = 4000) -> str | None:
-    return None if value is None else _text(value, name, maximum=maximum)
+    return _empirical_core.require_nullable_text(value, name, maximum=maximum)
 
 
 def _boolean(value: Any, name: str) -> bool:
-    if type(value) is not bool:
-        raise ValueError(f"{name} must be a boolean")
-    return value
+    return _empirical_core.require_boolean(value, name)
 
 
 def _nullable_boolean(value: Any, name: str) -> bool | None:
-    return None if value is None else _boolean(value, name)
+    return _empirical_core.require_nullable_boolean(value, name)
 
 
 def _decimal(value: Any, name: str, *, nullable: bool = False, nonnegative: bool = False, positive: bool = False) -> Decimal | None:
-    if value is None and nullable:
-        return None
-    if type(value) is bool or type(value) not in (int, float, Decimal):
-        raise ValueError(f"{name} must be a finite decimal number (booleans are not numbers)")
-    if type(value) is int:
-        result = Decimal(value)
-    elif type(value) is float:
-        if not math.isfinite(value):
-            raise ValueError(f"{name} must be finite")
-        result = Decimal.from_float(0.0 if value == 0.0 else value)
-    else:
-        result = value
-    if (
-        not result.is_finite() or len(result.as_tuple().digits) > MAX_DECIMAL_DIGITS
-        or abs(result.as_tuple().exponent) > MAX_DECIMAL_DIGITS or result.copy_abs() > MAX_NATIVE_NUMBER
-    ):
-        raise ValueError(f"{name} must be finite within the native decimal/digit bound")
-    if result == 0:
-        result = Decimal(0)
-    if nonnegative and result < 0:
-        raise ValueError(f"{name} must be nonnegative")
-    if positive and result <= 0:
-        raise ValueError(f"{name} must be positive")
-    return result
+    return _empirical_core.require_decimal(
+        value,
+        name,
+        nullable=nullable,
+        nonnegative=nonnegative,
+        positive=positive,
+        max_digits=MAX_DECIMAL_DIGITS,
+        max_number=MAX_NATIVE_NUMBER,
+    )
 
 
 def _integer(value: Any, name: str, *, positive: bool = False) -> int:
-    if type(value) is not int:
-        raise ValueError(f"{name} must be an integer (booleans are not integers)")
-    if value < 0 or (positive and value == 0):
-        raise ValueError(f"{name} must be {'positive' if positive else 'nonnegative'}")
-    if value > MAX_NATIVE_NUMBER:
-        raise ValueError(f"{name} exceeds the native integer bound")
-    return value
+    return _empirical_core.require_integer(value, name, positive=positive, max_number=MAX_NATIVE_NUMBER)
 
 
 def _ids(value: Any, name: str, *, maximum: int = 512) -> list[str]:
@@ -320,186 +268,47 @@ def _design(value: Any, name: str) -> dict[str, str]:
     return {"mode": item["mode"], "description": _text(item["description"], f"{name}.description", maximum=4000)}
 
 
-def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-    result: dict[str, Any] = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError(f"duplicate JSON object key: {key}")
-        result[key] = value
-    return result
-
-
-def _reject_constant(value: str) -> None:
-    raise ValueError(f"non-finite JSON number is not allowed: {value}")
-
-
-def _finite_int(value: str) -> int:
-    negative = value.startswith("-")
-    digits = value[1:] if negative else value
-    if len(digits) > MAX_JSON_INTEGER_DIGITS:
-        raise ValueError(f"immune-pathology input JSON integer exceeds {MAX_JSON_INTEGER_DIGITS} digits")
-    result = 0
-    for start in range(0, len(digits), 9):
-        chunk = digits[start:start + 9]
-        result = result * (10 ** len(chunk)) + int(chunk)
-    result = -result if negative else result
-    if abs(result) > MAX_NATIVE_NUMBER:
-        raise ValueError("immune-pathology input JSON integer exceeds the native bound")
-    return result
-
-
-def _finite_decimal(value: str) -> Decimal:
-    if len(value) > MAX_DECIMAL_DIGITS + 32:
-        raise ValueError("immune-pathology JSON decimal exceeds its lexical bound")
-    try:
-        result = Decimal(value)
-    except InvalidOperation as error:
-        raise ValueError("immune-pathology input JSON decimal is invalid") from error
-    if not result.is_finite():
-        raise ValueError(f"non-finite JSON number is not allowed: {value}")
-    return _decimal(result, "immune-pathology input JSON decimal")
-
-
 def load_immune_pathology_empirical_input(path: str | Path) -> dict[str, Any]:
     """Load bounded strict UTF-8 JSON, retaining exact JSON decimal values."""
-    input_path = Path(path)
-    try:
-        if not stat.S_ISREG(input_path.stat().st_mode):
-            raise ValueError("immune-pathology input must be a regular file")
-        with input_path.open("rb") as handle:
-            if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
-                raise ValueError("immune-pathology input must be a regular file")
-            chunks = []
-            total = 0
-            while total <= MAX_INPUT_BYTES:
-                chunk = handle.read(min(READ_CHUNK_BYTES, MAX_INPUT_BYTES + 1 - total))
-                if not chunk:
-                    break
-                chunks.append(chunk)
-                total += len(chunk)
-    except ValueError:
-        raise
-    except (OSError, RuntimeError) as error:
-        raise ValueError(f"cannot read immune-pathology empirical input {path}: {error}") from error
-    raw = b"".join(chunks)
-    if len(raw) > MAX_INPUT_BYTES:
-        raise ValueError(f"immune-pathology empirical input exceeds {MAX_INPUT_BYTES} bytes")
-    try:
-        document = json.loads(
-            raw.decode("utf-8"), object_pairs_hook=_unique_object, parse_constant=_reject_constant,
-            parse_float=_finite_decimal, parse_int=_finite_int,
-        )
-    except UnicodeDecodeError as error:
-        raise ValueError("immune-pathology empirical input must be UTF-8 JSON") from error
-    except json.JSONDecodeError as error:
-        raise ValueError(f"immune-pathology empirical input must be valid strict JSON: {error.msg}") from error
-    except RecursionError as error:
-        raise ValueError("immune-pathology empirical input JSON nesting is too deep") from error
-    nodes = 0
-    pending = [(document, 1)]
-    while pending:
-        value, depth = pending.pop()
-        nodes += 1
-        if depth > MAX_JSON_NESTING:
-            raise ValueError(f"immune-pathology input JSON nesting exceeds {MAX_JSON_NESTING}")
-        if nodes > MAX_JSON_NODES:
-            raise ValueError(f"immune-pathology input JSON exceeds {MAX_JSON_NODES} nodes")
-        if isinstance(value, dict):
-            pending.extend((child, depth + 1) for child in value.values())
-        elif isinstance(value, list):
-            pending.extend((child, depth + 1) for child in value)
+    raw = _strict_json.read_regular_bounded(path, MAX_INPUT_BYTES, "immune-pathology empirical input")
+    document = _strict_json.loads_strict_json(
+        raw,
+        "immune-pathology empirical input",
+        max_nesting=MAX_JSON_NESTING,
+        max_nodes=MAX_JSON_NODES,
+        max_int_digits=MAX_JSON_INTEGER_DIGITS,
+        max_decimal_digits=MAX_DECIMAL_DIGITS,
+        max_native_number=MAX_NATIVE_NUMBER,
+        parse_mode="decimal",
+        count_leaf_depth=True,
+    )
     if not isinstance(document, dict):
         raise ValueError("immune-pathology empirical input must be a JSON object")
     return document
 
 
 def _canonical_number(value: int | float | Decimal) -> str:
-    if type(value) is bool:
-        raise ValueError("booleans are not JSON numbers in canonical numeric fields")
-    number = _decimal(value, "canonical number")
-    if number == number.to_integral_value():
-        return str(int(number))
-    text = format(number, "f")
-    if "." in text:
-        text = text.rstrip("0").rstrip(".")
-    return "0" if text in ("-0", "") else text
-
-
-class _CanonicalWriter:
-    """Counting canonical sink; overflow retains at most the configured byte ceiling."""
-
-    def __init__(self, limit: int | None) -> None:
-        self.limit = limit
-        self.buffer = bytearray()
-
-    def write(self, chunk: bytes) -> None:
-        if self.limit is not None and len(self.buffer) + len(chunk) > self.limit:
-            remaining = max(0, self.limit - len(self.buffer))
-            self.buffer.extend(chunk[:remaining])
-            raise ValueError(f"immune-pathology empirical report exceeds {self.limit} serialized bytes")
-        self.buffer.extend(chunk)
-
-    def finish(self) -> bytes:
-        return bytes(self.buffer)
-
-
-def _emit_canonical(value: Any, writer: _CanonicalWriter) -> None:
-    """Stream strict canonical JSON without recursively materializing subtree bytes."""
-    if value is None:
-        writer.write(b"null")
-        return
-    if value is True:
-        writer.write(b"true")
-        return
-    if value is False:
-        writer.write(b"false")
-        return
-    if type(value) in (int, float, Decimal):
-        writer.write(_canonical_number(value).encode("ascii"))
-        return
-    if isinstance(value, str):
-        writer.write(json.dumps(value, ensure_ascii=False, allow_nan=False).encode("utf-8"))
-        return
-    if isinstance(value, Mapping):
-        if any(not isinstance(key, str) for key in value):
-            raise ValueError("canonical JSON object keys must be strings")
-        writer.write(b"{")
-        for index, key in enumerate(sorted(value)):
-            if index:
-                writer.write(b",")
-            writer.write(json.dumps(key, ensure_ascii=False).encode("utf-8") + b":")
-            _emit_canonical(value[key], writer)
-        writer.write(b"}")
-        return
-    if isinstance(value, Sequence) and not isinstance(value, (str, bytes, bytearray)):
-        writer.write(b"[")
-        for index, item in enumerate(value):
-            if index:
-                writer.write(b",")
-            _emit_canonical(item, writer)
-        writer.write(b"]")
-        return
-    raise ValueError(f"unsupported canonical JSON value type: {type(value).__name__}")
+    return _strict_json.canonical_number(value)
 
 
 def _canonical_json(value: Any) -> bytes:
     """Serialize strict canonical JSON with exact decimal number lexemes."""
-    writer = _CanonicalWriter(None)
-    _emit_canonical(value, writer)
-    return writer.finish()
+    return _strict_json.encode_canonical_json(
+        value,
+        max_bytes=None,
+        ensure_ascii=False,
+        indent=None,
+        max_nesting=MAX_JSON_NESTING,
+        label="immune-pathology empirical report",
+    )
 
 
 def _json_exact_equal(left: Any, right: Any) -> bool:
-    numeric = (int, float, Decimal)
-    if type(left) in numeric and type(right) in numeric and type(left) is not bool and type(right) is not bool:
-        return _decimal(left, "left") == _decimal(right, "right")
-    if type(left) is not type(right):
-        return False
-    if isinstance(left, dict):
-        return left.keys() == right.keys() and all(_json_exact_equal(left[key], right[key]) for key in left)
-    if isinstance(left, list):
-        return len(left) == len(right) and all(_json_exact_equal(a, b) for a, b in zip(left, right, strict=True))
-    return left == right
+    return _strict_json.json_exact_equal(
+        left,
+        right,
+        max_nesting=MAX_JSON_NESTING,
+    )
 
 
 def _registry(value: Any, name: str, id_field: str, maximum: int) -> list[Mapping[str, Any]]:
@@ -1691,17 +1500,6 @@ def _disposition_counts(unit_ids: Sequence[str], rows: Mapping[tuple[str, str], 
     return payload
 
 
-def _empty_summary() -> dict[str, Any]:
-    return {
-        "cohort_accounting": [], "requirement_time_accounting": [], "common_completer_map": [],
-        "positive_detection_observation_ids": [], "negative_detection_observation_ids": [],
-        "bound_only_observation_ids": [], "unknown_missing_conflicting_observation_ids": [],
-        "baseline_completer_unit_ids": [], "final_completer_unit_ids": [], "post_cessation_completer_unit_ids": [],
-        "required_combinations": 0, "gap_count": 0, "gaps": [], "gaps_truncated": False,
-        "positive_findings_are_visible_not_safety_or_harm": True,
-    }
-
-
 def _domain_gate(
     domain: str, root_kind: str, document: Mapping[str, Any], registries: Mapping[str, Any],
     ledger: Mapping[str, Any], observation_eligibility: Mapping[str, tuple[str, list[tuple[str, str]]]],
@@ -2034,28 +1832,33 @@ def _claim_gates() -> dict[str, Any]:
 
 
 def _cross_domain_issues(ledger: Mapping[str, Any], summaries: Mapping[str, Any]) -> dict[str, list[tuple[str, str]]]:
-    result = {domain: [] for domain in EMPIRICAL_DOMAINS}
-    reference = None
-    reference_common = None
-    for domain in EMPIRICAL_DOMAINS:
-        entry = ledger[DOMAIN_LEDGER_KEYS[domain]]
-        selected = (entry["treated_arm_ids"], entry["comparator_arm_ids"])
-        if reference is None:
-            reference = selected
-        elif selected != reference:
-            result[domain].append(("cross_domain_arm_mismatch", f"{domain} treated/comparator allocation differs from the other native domains."))
+    allocations = {
+        domain: (
+            ledger[DOMAIN_LEDGER_KEYS[domain]]["treated_arm_ids"],
+            ledger[DOMAIN_LEDGER_KEYS[domain]]["comparator_arm_ids"],
+        )
+        for domain in EMPIRICAL_DOMAINS
+    }
+    result = _empirical_core.check_symmetric_cross_domain_consistency(
+        allocations,
+        "cross_domain_arm_mismatch",
+        "Treated/comparator allocation differs across native domains.",
+    )
+    completers_by_domain = {}
     for domain in (D1, D2, D3, D4, D5):
         grouped: dict[tuple[str, str], list[set[str]]] = {}
         for row in summaries[domain]["common_completer_map"]:
             if row["time"] is None and row["collection_mode"] != "terminal":
                 grouped.setdefault((row["arm_id"], row["stratum_id"]), []).append(set(row["unit_ids"]))
-        common = {
+        completers_by_domain[domain] = {
             key: set.intersection(*unit_sets) for key, unit_sets in grouped.items() if unit_sets
         }
-        if reference_common is None:
-            reference_common = common
-        elif common != reference_common:
-            result[domain].append(("cross_domain_common_completer_mismatch", f"{domain} primary nonterminal common-completer allocation differs from D1-D5 within-arm/stratum/mode intersections; disjoint survivors cannot be stitched across domains."))
+    for domain, additions in _empirical_core.check_symmetric_cross_domain_consistency(
+        completers_by_domain,
+        "cross_domain_common_completer_mismatch",
+        "Primary nonterminal common-completer allocation differs across D1-D5 within-arm/stratum/mode intersections; disjoint survivors cannot be stitched across domains.",
+    ).items():
+        result[domain].extend(additions)
     return result
 
 
@@ -2216,10 +2019,14 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
     for domain, additions in _cross_domain_issues(ledger, summaries).items():
         if additions:
             gate = gates[domain]
+            seen_codes = set(gate["blocking_codes"])
+            seen_reasons = set(gate["blocking_reasons"])
             for code, reason in additions:
-                if code not in gate["blocking_codes"]:
+                if code not in seen_codes:
+                    seen_codes.add(code)
                     gate["blocking_codes"].append(code)
-                if reason not in gate["blocking_reasons"]:
+                if reason not in seen_reasons:
+                    seen_reasons.add(reason)
                     gate["blocking_reasons"].append(reason)
             gate["blocking_codes"].sort()
             if gate["evidence_status"] == "measured_complete_for_research_evidence":
@@ -2375,51 +2182,359 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def assess_immune_pathology_empirical_input(document: Mapping[str, Any]) -> dict[str, Any]:
-    """Validate native records and return fail-closed evidence accounting."""
-    try:
-        return _build_report(document)
-    except (TypeError, AttributeError, KeyError) as error:
-        raise ValueError(f"invalid immune-pathology empirical structure: {error}") from error
+    """Validate native records and return fail-closed evidence accounting.
+
+    Numeric contract (M3.2): caller-supplied numeric inputs may be ``int``,
+    finite ``float``, or finite ``Decimal`` within ``MAX_DECIMAL_DIGITS`` and
+    ``MAX_NATIVE_NUMBER`` (exact ``Decimal`` inputs are recommended for exact
+    assay values, LOD/LOQ cutoffs, and protocol schedules). Normalized report
+    numeric fields are emitted as exact ``Decimal``/``int`` values, and
+    ``encode_immune_pathology_empirical`` serializes exact canonical JSON
+    decimal lexemes via ``Decimal.as_tuple()``.
+    """
+    return _build_report(document)
+
+
+def _verify_immune_pathology_mirrors(report: Mapping[str, Any]) -> None:
+    label = "immune-pathology native identities"
+    units_by_id = {item["unit_id"]: item for item in report["independent_units"]}
+    requirements_by_id = {item["requirement_id"]: item for item in report["requirements"]}
+    obs_by_id = {obs["observation_id"]: obs for obs in report["observations"]}
+    obs_assess = report["observation_assessments"]
+    if len(obs_assess) != len(obs_by_id):
+        raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: observation_assessments count mismatch")
+    for row in obs_assess:
+        orig = obs_by_id.get(row.get("observation_id"))
+        if orig is None:
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: unknown observation_id")
+        req = requirements_by_id.get(orig.get("requirement_id"))
+        unit = units_by_id.get(orig.get("unit_id"))
+        if req is None or unit is None:
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: dangling requirement or unit reference")
+        for field in (
+            "domain", "requirement_id", "assay_id", "unit_id", "arm_id",
+            "scheduled_time", "actual_time", "native_value", "native_unit",
+            "lod", "loq", "detection_status", "status_reason", "source_context",
+            "technical_artifact_kind", "technical_artifact_count",
+        ):
+            if not _json_exact_equal(row.get(field), orig.get(field)):
+                raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: observation_assessments.{field} mismatch")
+        for field in ("role", "antigen_id", "matrix_id", "cell_type", "organ_id"):
+            if not _json_exact_equal(row.get(field), req.get(field)):
+                raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: observation_assessments.{field} mismatch")
+        for field in ("stratum_id", "cohort_id"):
+            if not _json_exact_equal(row.get(field), unit.get(field)):
+                raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: observation_assessments.{field} mismatch")
+        if row.get("record_kind") != orig.get("provenance", {}).get("record_kind"):
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: observation_assessments.record_kind mismatch")
+    admin_by_id = {rec["administration_id"]: rec for rec in report["administration_records"]}
+    admin_assess = report["administration_assessments"]
+    if len(admin_assess) != len(admin_by_id):
+        raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: administration_assessments count mismatch")
+    for row in admin_assess:
+        orig = admin_by_id.get(row.get("administration_id"))
+        if orig is None:
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: unknown administration_id")
+        for field in ("unit_id", "arm_id", "administration_kind", "scheduled_time", "actual_time"):
+            if not _json_exact_equal(row.get(field), orig.get(field)):
+                raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: administration_assessments.{field} mismatch")
+        if row.get("record_kind") != orig.get("provenance", {}).get("record_kind"):
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: administration_assessments.record_kind mismatch")
+    qc_by_id = {rec["qc_id"]: rec for rec in report["qc_records"]}
+    qc_assess = report["qc_assessments"]
+    if len(qc_assess) != len(qc_by_id):
+        raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: qc_assessments count mismatch")
+    for row in qc_assess:
+        orig = qc_by_id.get(row.get("qc_id"))
+        if orig is None:
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: unknown qc_id")
+        for field in ("assay_id", "antigen_id", "matrix_id", "cell_type", "component", "direct_empirical", "direct_measurement"):
+            if not _json_exact_equal(row.get(field), orig.get(field)):
+                raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: qc_assessments.{field} mismatch")
+        if row.get("declared_status") != orig.get("status") or row.get("record_kind") != orig.get("provenance", {}).get("record_kind"):
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: qc_assessments status/record_kind mismatch")
+    summaries = report["domain_summaries"]
+    ledger = report["evidence_ledger"]
+    max_sched = {
+        req["requirement_id"]: max(req["schedule"]) if req.get("schedule") else None
+        for req in report["requirements"]
+    }
+    for domain in EMPIRICAL_DOMAINS:
+        summary = summaries[domain]
+        entry = ledger[DOMAIN_LEDGER_KEYS[domain]]
+        domain_obs = [item for item in report["observations"] if item["domain"] == domain]
+        expected_pos = sorted(item["observation_id"] for item in domain_obs if item["detection_status"] == "positive")
+        expected_neg = sorted(item["observation_id"] for item in domain_obs if item["detection_status"] in ("negative", "observed_zero"))
+        expected_bnd = sorted(item["observation_id"] for item in domain_obs if item["detection_status"] in ("below_lod", "below_loq"))
+        expected_unk = sorted(item["observation_id"] for item in domain_obs if item["status"] != "measured")
+        if (
+            summary.get("positive_detection_observation_ids") != expected_pos
+            or summary.get("negative_detection_observation_ids") != expected_neg
+            or summary.get("bound_only_observation_ids") != expected_bnd
+            or summary.get("unknown_missing_conflicting_observation_ids") != expected_unk
+        ):
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: domain observation detection lists mismatch in {domain}")
+        final_horizon = entry.get("final_horizon")
+        cessation = entry.get("cessation_time")
+        final_occ: dict[tuple[str, str, Any], list[set[str]]] = {}
+        post_occ: dict[tuple[str, str, Any], list[set[str]]] = {}
+        base_occ: dict[tuple[str, str, Any], list[set[str]]] = {}
+        for row in summary.get("requirement_time_accounting", ()):
+            occ_key = (row.get("arm_id"), row.get("stratum_id"), row.get("time"))
+            t = row.get("time")
+            if t == 0:
+                base_occ.setdefault(occ_key, []).append(set(row.get("baseline_completer_unit_ids", ())))
+            is_final = (final_horizon is not None and t == final_horizon) or (
+                domain != D6 and max_sched.get(row.get("requirement_id")) is not None and t == max_sched.get(row.get("requirement_id"))
+            )
+            if is_final:
+                final_occ.setdefault(occ_key, []).append(set(row.get("final_completer_unit_ids", ())))
+            if cessation is not None and t is not None and t > cessation:
+                post_occ.setdefault(occ_key, []).append(set(row.get("post_cessation_completer_unit_ids", ())))
+        expected_final = sorted({uid for sets in final_occ.values() if sets for uid in set.intersection(*sets)})
+        expected_post = sorted({uid for sets in post_occ.values() if sets for uid in set.intersection(*sets)})
+        if summary.get("final_completer_unit_ids") != expected_final or summary.get("post_cessation_completer_unit_ids") != expected_post:
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: completer_unit_ids mismatch in {domain}")
+        if domain != D6:
+            expected_base = sorted({uid for sets in base_occ.values() if sets for uid in set.intersection(*sets)})
+            if summary.get("baseline_completer_unit_ids") != expected_base:
+                raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: baseline_completer_unit_ids mismatch in {domain}")
+    d6_base = sorted(set.intersection(*(set(summaries[d]["baseline_completer_unit_ids"]) for d in (D1, D2, D3, D4, D5))))
+    if summaries[D6].get("baseline_completer_unit_ids") != d6_base:
+        raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: D6 baseline_completer_unit_ids mismatch")
+    gates = report["evidence_gates"]
+    expected_reasons = [f"{domain}: {reason}" for domain in EMPIRICAL_DOMAINS for reason in gates[domain]["blocking_reasons"]]
+    if list(report["research_completeness"].get("blocking_reasons", ())) != expected_reasons:
+        raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: research_completeness.blocking_reasons mismatch")
+    ru = report["resource_usage"]
+    rc_by_domain = ru.get("required_combinations", {}).get("by_domain", {})
+    cs_by_domain = ru.get("candidate_scopes", {}).get("by_domain", {})
+    unit_cohorts = {item["unit_id"]: item["cohort_id"] for item in report["independent_units"]}
+    for domain in EMPIRICAL_DOMAINS:
+        entry = ledger[DOMAIN_LEDGER_KEYS[domain]]
+        summary = summaries[domain]
+        groups = _selected_groups(entry, report)
+        rows_by_unit = _unit_row_map(entry)
+        required = [requirements_by_id[rid] for rid in entry["required_requirement_ids"]]
+        expected_rc = 0
+        expected_cand = 0
+        expected_scope_keys: list[tuple[str, str, str, Any, str | None]] = []
+        for grp in groups:
+            arm_id, stratum_id = grp["arm_id"], grp["stratum_id"]
+            for mode in ("longitudinal", "clinical", "ex_vivo_proxy", "terminal"):
+                mode_reqs = [item for item in required if item["collection_mode"] == mode]
+                if not mode_reqs:
+                    continue
+                if mode != "terminal":
+                    expected_cand += 1
+                    scopes: list[tuple[Any, str | None]] = [(None, None)]
+                else:
+                    req_times = {t for item in mode_reqs for t in item["schedule"]}
+                    actual_scopes = {
+                        (rows_by_unit[(uid, arm_id)]["terminal_time"], unit_cohorts[uid])
+                        for uid in grp["unit_ids"]
+                        if (uid, arm_id) in rows_by_unit
+                        and rows_by_unit[(uid, arm_id)]["terminal_time"] is not None
+                        and (
+                            rows_by_unit[(uid, arm_id)]["terminal_time"] in req_times
+                            or (rows_by_unit[(uid, arm_id)]["early_death"] is True and domain in (D4, D5))
+                        )
+                    }
+                    expected_cand += max(len(req_times), len(actual_scopes))
+                    scopes = sorted(actual_scopes, key=lambda item: (item[0], item[1] or ""))
+                for time_scope, term_cohort in scopes:
+                    expected_scope_keys.append((arm_id, stratum_id, mode, time_scope, term_cohort))
+                    for item in mode_reqs:
+                        if mode == "terminal":
+                            exp_units = [
+                                uid for uid in grp["unit_ids"]
+                                if (uid, arm_id) in rows_by_unit
+                                and rows_by_unit[(uid, arm_id)]["terminal_time"] == time_scope
+                                and unit_cohorts[uid] == term_cohort
+                            ]
+                            expected_rc += len(exp_units)
+                        else:
+                            for uid in grp["unit_ids"]:
+                                t_time = rows_by_unit[(uid, arm_id)]["terminal_time"] if (uid, arm_id) in rows_by_unit else None
+                                expected_rc += sum(1 for t in item["schedule"] if t_time is None or t <= t_time)
+        if summary.get("required_combinations") != expected_rc:
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: domain_summaries.{domain}.required_combinations mismatch")
+        if rc_by_domain.get(domain) != expected_rc:
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: resource_usage.required_combinations.by_domain.{domain} mismatch")
+        if cs_by_domain.get(domain) != expected_cand:
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: resource_usage.candidate_scopes.by_domain.{domain} mismatch")
+        cohort_rows = summary.get("cohort_accounting", ())
+        if len(cohort_rows) != len(groups):
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: cohort_accounting count mismatch in {domain}")
+        derived_common_map_keys: list[tuple[str, str, str, Any, str | None]] = []
+        for grp, crow in zip(groups, cohort_rows, strict=True):
+            if crow.get("arm_id") != grp["arm_id"] or crow.get("stratum_id") != grp["stratum_id"]:
+                raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: cohort_accounting group mismatch in {domain}")
+            exp_disp = _disposition_counts(grp["unit_ids"], rows_by_unit, grp["arm_id"])
+            for k, v in exp_disp.items():
+                if crow.get(k) != v:
+                    raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: cohort_accounting.{k} mismatch in {domain}")
+            for sc in crow.get("common_completer_scopes", ()):
+                derived_common_map_keys.append((grp["arm_id"], grp["stratum_id"], sc.get("collection_mode"), sc.get("time"), sc.get("terminal_cohort_id")))
+        common_map = summary.get("common_completer_map", ())
+        if [(r.get("arm_id"), r.get("stratum_id"), r.get("collection_mode"), r.get("time"), r.get("terminal_cohort_id")) for r in common_map] != expected_scope_keys:
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: common_completer_map keys mismatch in {domain}")
+        cohort_scope_map = {
+            (crow["arm_id"], crow["stratum_id"], sc["collection_mode"], sc["time"], sc["terminal_cohort_id"]): sc["unit_ids"]
+            for crow in cohort_rows
+            for sc in crow.get("common_completer_scopes", ())
+        }
+        for row in common_map:
+            key = (row["arm_id"], row["stratum_id"], row["collection_mode"], row["time"], row["terminal_cohort_id"])
+            if cohort_scope_map.get(key) != row.get("unit_ids") or row.get("independent_unit_n") != len(row.get("unit_ids", ())):
+                raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: common_completer_map vs cohort_accounting mismatch in {domain}")
+        derived_common = sorted({uid for row in common_map for uid in row["unit_ids"]})
+        if "common_completer_mismatch" not in gates[domain].get("blocking_codes", ()) and derived_common != entry.get("declared_common_completer_unit_ids"):
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: declared_common_completer_unit_ids mismatch in {domain}")
+    regimen = report["regimen"]
+    rechallenge_applicable = regimen.get("rechallenge_applicable")
+    rechallenge_time = regimen.get("rechallenge_time")
+    admin_times = regimen.get("administration_times", ())
+    if rechallenge_applicable and (rechallenge_time is None or (admin_times and rechallenge_time <= max(admin_times))):
+        raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: regimen.rechallenge_time invalid")
+    if not rechallenge_applicable and rechallenge_time is not None:
+        raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: regimen.rechallenge_time must be null")
+    if "repeat_rechallenge_regimen_contradiction" not in gates[D6].get("blocking_codes", ()):
+        treated_arms = {arm["arm_id"] for arm in report["arms"] if arm["role"] == "treated"}
+        treated_actual = [rec["actual_time"] for rec in report["administration_records"] if rec["arm_id"] in treated_arms]
+        actual_last = max(treated_actual) if treated_actual else None
+        expected_last = rechallenge_time if rechallenge_applicable else max(admin_times, default=None)
+        if actual_last is not None and expected_last is not None and actual_last != expected_last:
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: regimen vs administration_records mismatch")
+
+
+def _report_spec() -> _empirical_core.EmpiricalReportSpec:
+    return _empirical_core.EmpiricalReportSpec(
+        schema_id=SCHEMA_ID,
+        label="immune-pathology native identities",
+        analysis_kind=ANALYSIS_KIND,
+        domains=EMPIRICAL_DOMAINS,
+        domain_ledger_keys=DOMAIN_LEDGER_KEYS,
+        required_report_keys=(
+            "dataset_id", "scope_id", "species_id", "model_class", "intervention",
+            "administration_route", "target_site", "time_unit", "research_scope", "regimen",
+            "dataset_provenance", "strata", "independent_units", "arms", "antigens", "matrices",
+            "requirements", "assays", "qc_records", "administration_records", "observations",
+            "evidence_ledger", "limitations",
+        ),
+        registry_fields=(
+            "strata", "independent_units", "arms", "antigens", "matrices", "requirements",
+            "assays", "qc_records", "administration_records", "observations",
+        ),
+        object_fields=(
+            "dataset_provenance", "intervention", "administration_route", "target_site",
+            "research_scope", "regimen", "evidence_ledger",
+        ),
+        claim_keys=tuple(sorted(READINESS_KEYS)),
+        expected_claim_gate_reasons=(
+            NONCLAIMS["scoped_review_only"],
+            NONCLAIMS["declared_provenance_unverified"],
+        ),
+        input_summary_count_keys={
+            "independent_unit_count": "independent_units",
+            "arm_count": "arms",
+            "stratum_count": "strata",
+            "antigen_count": "antigens",
+            "matrix_count": "matrices",
+            "requirement_count": "requirements",
+            "assay_count": "assays",
+            "qc_record_count": "qc_records",
+            "administration_record_count": "administration_records",
+            "observation_count": "observations",
+        },
+        resource_usage_count_keys={
+            "independent_units": "independent_units",
+            "arms": "arms",
+            "strata": "strata",
+            "antigens": "antigens",
+            "matrices": "matrices",
+            "requirements": "requirements",
+            "assays": "assays",
+            "qc_records": "qc_records",
+            "administration_records": "administration_records",
+            "observations": "observations",
+        },
+        limit_keys={
+            "input_bytes": "MAX_INPUT_BYTES",
+            "json_nesting": "MAX_JSON_NESTING",
+            "json_nodes": "MAX_JSON_NODES",
+            "independent_units": "MAX_UNITS",
+            "arms": "MAX_ARMS",
+            "strata": "MAX_STRATA",
+            "antigens": "MAX_ANTIGENS",
+            "matrices": "MAX_MATRICES",
+            "requirements": "MAX_REQUIREMENTS",
+            "assays": "MAX_ASSAYS",
+            "qc_records": "MAX_QC_RECORDS",
+            "administration_records": "MAX_ADMINISTRATION_RECORDS",
+            "observations": "MAX_OBSERVATIONS",
+            "observations_per_unit": "MAX_OBSERVATIONS_PER_UNIT",
+            "schedule_assessments": "MAX_SCHEDULE_ASSESSMENTS",
+            "required_combinations": "MAX_REQUIRED_COMBINATIONS",
+            "candidate_scopes": "MAX_CANDIDATE_SCOPES",
+            "blocking_reasons": "MAX_BLOCKING_REASONS",
+            "gaps_retained": "MAX_GAPS_RETAINED",
+            "serialized_output_bytes": "MAX_OUTPUT_BYTES",
+        },
+        era="era_a",
+        extra_verifier=_verify_immune_pathology_mirrors,
+    )
 
 
 def _validate_emitted_report(document: Mapping[str, Any], *, source_id: str = "native report") -> dict[str, Any]:
-    """Rebuild every native mirror for later private ledger-adapter revalidation."""
-    report = _mapping(document, f"source {source_id}")
-    if report.get("schema_id") != SCHEMA_ID:
-        raise ValueError(f"source {source_id} has unsupported immune-pathology empirical schema")
-    required = {
-        "dataset_id", "scope_id", "species_id", "model_class", "intervention", "administration_route", "target_site",
-        "time_unit", "research_scope", "regimen", "dataset_provenance", "strata", "independent_units", "arms",
-        "antigens", "matrices", "requirements", "assays", "qc_records", "administration_records", "observations",
-        "evidence_ledger", "limitations",
-    }
-    missing = sorted(required - report.keys())
-    if missing:
-        raise ValueError(f"source {source_id} is missing native report fields: {', '.join(missing)}")
-    reconstructed = {
-        "schema_id": INPUT_SCHEMA_ID, "dataset_id": report["dataset_id"], "scope_id": report["scope_id"],
-        "species_id": report["species_id"], "model_class": report["model_class"], "intervention": report["intervention"],
-        "administration_route": report["administration_route"], "target_site": report["target_site"],
-        "time_unit": report["time_unit"], "research_scope": report["research_scope"], "regimen": report["regimen"],
-        "provenance": report["dataset_provenance"], "strata": report["strata"],
-        "independent_units": report["independent_units"], "arms": report["arms"], "antigens": report["antigens"],
-        "matrices": report["matrices"], "requirements": report["requirements"], "assays": report["assays"],
-        "qc_records": report["qc_records"], "administration_records": report["administration_records"],
-        "observations": report["observations"], "evidence_ledger": report["evidence_ledger"],
-        "limitations": report["limitations"],
-    }
-    try:
-        expected = _build_report(reconstructed)
-    except (TypeError, AttributeError, KeyError) as error:
-        raise ValueError(f"source {source_id} has invalid native reconstruction structure: {error}") from error
-    if not _json_exact_equal(report, expected):
-        raise ValueError(f"source {source_id} immune-pathology native identities, schedules, counts, gates, claims, or readiness mirrors are inconsistent")
-    return report
+    """Structurally verify an emitted immune-pathology report without invoking ``_build_report``."""
+    _empirical_core.verify_emitted_report_v1(
+        document,
+        _report_spec(),
+        source_id=source_id,
+        limits={
+            "MAX_INPUT_BYTES": MAX_INPUT_BYTES,
+            "MAX_JSON_NESTING": MAX_JSON_NESTING,
+            "MAX_JSON_NODES": MAX_JSON_NODES,
+            "MAX_UNITS": MAX_UNITS,
+            "MAX_ARMS": MAX_ARMS,
+            "MAX_STRATA": MAX_STRATA,
+            "MAX_ANTIGENS": MAX_ANTIGENS,
+            "MAX_MATRICES": MAX_MATRICES,
+            "MAX_REQUIREMENTS": MAX_REQUIREMENTS,
+            "MAX_ASSAYS": MAX_ASSAYS,
+            "MAX_QC_RECORDS": MAX_QC_RECORDS,
+            "MAX_ADMINISTRATION_RECORDS": MAX_ADMINISTRATION_RECORDS,
+            "MAX_OBSERVATIONS": MAX_OBSERVATIONS,
+            "MAX_OBSERVATIONS_PER_UNIT": MAX_OBSERVATIONS_PER_UNIT,
+            "MAX_SCHEDULE_ASSESSMENTS": MAX_SCHEDULE_ASSESSMENTS,
+            "MAX_REQUIRED_COMBINATIONS": MAX_REQUIRED_COMBINATIONS,
+            "MAX_CANDIDATE_SCOPES": MAX_CANDIDATE_SCOPES,
+            "MAX_BLOCKING_REASONS": MAX_BLOCKING_REASONS,
+            "MAX_GAPS_RETAINED": MAX_GAPS_RETAINED,
+            "MAX_OUTPUT_BYTES": MAX_OUTPUT_BYTES,
+        },
+        nonclaims=NONCLAIMS,
+        limitations=LIMITATIONS,
+    )
+    return document
 
 
-def encode_immune_pathology_empirical(report: Mapping[str, Any]) -> bytes:
+def encode_immune_pathology_empirical(report: Mapping[str, Any], *, validate: bool = False) -> bytes:
     """Stream deterministic exact-decimal canonical JSON plus one bounded newline."""
-    writer = _CanonicalWriter(MAX_OUTPUT_BYTES)
-    _emit_canonical(report, writer)
+    writer = _strict_json.CanonicalWriter(
+        MAX_OUTPUT_BYTES,
+        ensure_ascii=False,
+        indent=None,
+        label="immune-pathology empirical report",
+    )
+    _strict_json.emit_canonical(
+        report,
+        writer,
+        max_nesting=MAX_JSON_NESTING,
+    )
     writer.write(b"\n")
-    return writer.finish()
+    encoded = writer.finish()
+    if validate and isinstance(report, Mapping) and "schema_id" in report:
+        _validate_emitted_report(report)
+    return encoded

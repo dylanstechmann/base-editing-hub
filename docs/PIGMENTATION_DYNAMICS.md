@@ -429,6 +429,10 @@ eligible assay/QC, and measured native status). Washout comparisons use exact
 preserving exact integral completions as JSON integers and failing closed with
 `washout_time_not_exactly_representable` for unrepresentable nonintegral
 completions. Independent focused closure is complete (**all current findings
-closed, including endpoint coverage, with no material regression**);
-publication/checkpoint manifest/tag/push is the only remaining step (latest tag
-`checkpoint/wave20-pigmentation-empirical-endpoint-coverage-remediation-2026-12-18`).
+closed, including endpoint coverage, with no material regression**; latest
+tag `checkpoint/wave20-pigmentation-empirical-endpoint-coverage-remediation-2026-12-18`).
+
+Inspect the machine-generated schema contract (`required_root_keys`, enums,
+selectors, and limits) via `basehub schema --contract pigmentation_dynamics`.
+CLI runs support `--out` (via `atomic_io.write_exclusive_atomic`), `--quiet`,
+and `--summary`.

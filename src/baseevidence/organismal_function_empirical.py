@@ -12,14 +12,15 @@ from __future__ import annotations
 import copy
 import json
 import math
-import os
-import stat
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from . import _empirical_core, _strict_json
+
 SCHEMA_ID = "baseevidence-organismal-function-empirical/1"
 INPUT_SCHEMA_ID = "baseevidence-organismal-function-empirical-input/1"
+ANALYSIS_KIND = "offline_deterministic_organismal_function_independent_unit_evidence_accounting"  # SECRETS-GUARD-IGNORE: public analysis vocabulary
 
 NEUROMUSCULAR_DOMAIN = "organismal_function_empirical.neuromuscular_function"  # SECRETS-GUARD-IGNORE: schema vocabulary
 CARDIOPULMONARY_DOMAIN = "organismal_function_empirical.cardiopulmonary_reserve"  # SECRETS-GUARD-IGNORE: schema vocabulary
@@ -113,7 +114,6 @@ COMPARATOR_KINDS_BY_CLASS = {
     "positive_hazard_reference": frozenset({"hazard_control", "positive_reference"}),
     "young_reference": frozenset({"young_reference"}),
 }
-COMPARATOR_KINDS = frozenset().union(*COMPARATOR_KINDS_BY_CLASS.values())
 DURABILITY_CONTROL_REQUIREMENTS = {
     "mock_withdrawal": frozenset({"mock", "mock_withdrawal"}),
     "vehicle": frozenset({"vehicle", "vehicle_withdrawal"}),
@@ -205,7 +205,6 @@ MEASUREMENT_PHASES = {
 MAX_INPUT_BYTES = 32_000_000
 MAX_OUTPUT_BYTES = 64_000_000
 MAX_JSON_NESTING = 128
-READ_CHUNK_BYTES = 1_048_576
 MAX_UNITS = 128
 MAX_ARMS = 128
 MAX_ENDPOINTS = 128
@@ -283,78 +282,49 @@ DURABILITY_EXTRA_FIELDS = {
 ADVERSE_EXTRA_FIELDS = {"required_outcome_ids", "hazard_reference_arm_ids", "units"}
 
 
-class _Issues:
+class _Issues(_empirical_core.Issues):
     def __init__(self) -> None:
-        self.reasons: list[str] = []
-        self.codes: list[str] = []
+        super().__init__(max_reasons=MAX_BLOCKING_REASONS)
 
     def add(self, code: str, message: str) -> None:
-        if message not in self.reasons:
-            self.reasons.append(message)
-        if code not in self.codes:
-            self.codes.append(code)
-        if len(self.reasons) > MAX_BLOCKING_REASONS:
-            raise ValueError(f"blocking reasons exceed the graph-wide budget of {MAX_BLOCKING_REASONS}")
-
-    def extend(self, items: Sequence[tuple[str, str]]) -> None:
-        for code, message in items:
-            self.add(code, message)
+        try:
+            super().add(code, message)
+        except ValueError as error:
+            if "exceed" in str(error):
+                raise ValueError(f"blocking reasons exceed the graph-wide budget of {MAX_BLOCKING_REASONS}") from error
+            raise
 
 
-class _Gaps:
+class _Gaps(_empirical_core.Gaps):
     def __init__(self) -> None:
-        self.count = 0
-        self.retained: list[dict[str, Any]] = []
-
-    def add(self, gap: dict[str, Any]) -> None:
-        self.count += 1
-        if len(self.retained) < MAX_GAPS_RETAINED:
-            self.retained.append(gap)
-
-    def payload(self) -> dict[str, Any]:
-        ordered = sorted(self.retained, key=lambda item: json.dumps(item, sort_keys=True, separators=(",", ":")))
-        return {
-            "gap_count": self.count,
-            "gaps": ordered,
-            "gaps_truncated": self.count > len(self.retained),
-        }
+        super().__init__(
+            max_retained=MAX_GAPS_RETAINED,
+            sort_key=lambda item: json.dumps(item, sort_keys=True, separators=(",", ":")),
+        )
 
 
 def _mapping(value: Any, name: str) -> Mapping[str, Any]:
-    if not isinstance(value, Mapping) or any(not isinstance(key, str) for key in value):
-        raise ValueError(f"{name} must be an object with string keys")
-    return value
+    return _empirical_core.require_mapping(value, name)
 
 
 def _sequence(value: Any, name: str) -> Sequence[Any]:
-    if isinstance(value, (str, bytes, bytearray)) or not isinstance(value, Sequence):
-        raise ValueError(f"{name} must be an array")
-    return value
+    return _empirical_core.require_sequence(value, name)
 
 
 def _keys(value: Mapping[str, Any], *, required: set[str], name: str, optional: set[str] = frozenset()) -> None:
-    missing = sorted(required - value.keys())
-    unknown = sorted(value.keys() - required - optional)
-    if missing:
-        raise ValueError(f"{name} is missing required field(s): {', '.join(missing)}")
-    if unknown:
-        raise ValueError(f"{name} has unknown field(s): {', '.join(unknown)}")
+    _empirical_core.require_keys(value, required=required, optional=optional, name=name)
 
 
 def _text(value: Any, name: str, *, maximum: int = 200) -> str:
-    if not isinstance(value, str) or not value.strip() or len(value) > maximum:
-        raise ValueError(f"{name} must be a nonempty string of at most {maximum} characters")
-    return value
+    return _empirical_core.require_text(value, name, maximum=maximum)
 
 
 def _boolean(value: Any, name: str) -> bool:
-    if type(value) is not bool:
-        raise ValueError(f"{name} must be a boolean")
-    return value
+    return _empirical_core.require_boolean(value, name)
 
 
 def _nullable_boolean(value: Any, name: str) -> bool | None:
-    return None if value is None else _boolean(value, name)
+    return _empirical_core.require_nullable_boolean(value, name)
 
 
 def _number(
@@ -426,80 +396,19 @@ def _native_value(value: Any, name: str) -> Any:
     return _text(value, name, maximum=4000)
 
 
-def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-    result: dict[str, Any] = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError(f"duplicate JSON object key: {key}")
-        result[key] = value
-    return result
-
-
-def _reject_constant(value: str) -> None:
-    raise ValueError(f"non-finite JSON number is not allowed: {value}")
-
-
-def _finite_float(value: str) -> float:
-    number = float(value)
-    if not math.isfinite(number):
-        raise ValueError(f"non-finite JSON number is not allowed: {value}")
-    return number
-
-
 def _json_exact_equal(left: Any, right: Any) -> bool:
-    if type(left) is not type(right):
-        return False
-    if isinstance(left, dict):
-        return left.keys() == right.keys() and all(_json_exact_equal(left[key], right[key]) for key in left)
-    if isinstance(left, list):
-        return len(left) == len(right) and all(_json_exact_equal(a, b) for a, b in zip(left, right, strict=True))
-    return left == right
+    return _strict_json.json_exact_equal(left, right, max_nesting=MAX_JSON_NESTING)
 
 
 def load_organismal_function_empirical_input(path: str | Path) -> dict[str, Any]:
     """Read a regular file in bounded chunks as strict finite UTF-8 JSON."""
-    try:
-        resolved = Path(path).resolve(strict=True)
-        if not stat.S_ISREG(resolved.stat().st_mode):
-            raise ValueError("organismal-function input must be a regular file")
-        with resolved.open("rb") as handle:
-            if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
-                raise ValueError("organismal-function input must be a regular file")
-            chunks = []
-            total = 0
-            while total <= MAX_INPUT_BYTES:
-                chunk = handle.read(min(READ_CHUNK_BYTES, MAX_INPUT_BYTES + 1 - total))
-                if not chunk:
-                    break
-                chunks.append(chunk)
-                total += len(chunk)
-    except (OSError, RuntimeError) as error:
-        raise ValueError(f"cannot read organismal-function empirical input: {error}") from error
-    raw = b"".join(chunks)
-    if len(raw) > MAX_INPUT_BYTES:
-        raise ValueError(f"organismal-function empirical input exceeds {MAX_INPUT_BYTES} bytes")
-    try:
-        document = json.loads(
-            raw.decode("utf-8"),
-            object_pairs_hook=_unique_object,
-            parse_constant=_reject_constant,
-            parse_float=_finite_float,
-        )
-    except UnicodeDecodeError as error:
-        raise ValueError("organismal-function empirical input must be UTF-8 JSON") from error
-    except json.JSONDecodeError as error:
-        raise ValueError(f"organismal-function empirical input must be valid strict JSON: {error.msg}") from error
-    except RecursionError as error:
-        raise ValueError("organismal-function empirical input JSON nesting is too deep") from error
-    pending = [(document, 1)]
-    while pending:
-        value, depth = pending.pop()
-        if depth > MAX_JSON_NESTING:
-            raise ValueError(f"organismal-function empirical input JSON nesting exceeds {MAX_JSON_NESTING}")
-        if isinstance(value, dict):
-            pending.extend((child, depth + 1) for child in value.values())
-        elif isinstance(value, list):
-            pending.extend((child, depth + 1) for child in value)
+    raw = _strict_json.read_regular_bounded(path, MAX_INPUT_BYTES, "organismal-function empirical input")
+    document = _strict_json.loads_strict_json(
+        raw,
+        "organismal-function empirical input",
+        max_nesting=MAX_JSON_NESTING,
+        parse_mode="float",
+    )
     if not isinstance(document, dict):
         raise ValueError("organismal-function empirical input must be a JSON object")
     return document
@@ -1549,7 +1458,12 @@ def _intervention_metadata_issues(
         end_time = induction["end_time_units"]
         minimum = post["minimum_time_units"]
         for name, follow_up in follow_ups:
-            if follow_up is None or end_time is None or minimum is None or follow_up - end_time < minimum:
+            if (
+                follow_up is None
+                or end_time is None
+                or minimum is None
+                or not _empirical_core.decimal_ge_gap(follow_up, end_time, minimum)
+            ):
                 issues.append((
                     "post_induction_follow_up_safety_margin_insufficient",
                     f"{label} {name} follow-up {follow_up} does not provide the declared positive post-induction safety margin after induction end {end_time} with minimum {minimum}.",
@@ -2167,7 +2081,11 @@ def _functional_gate(
                             f"{domain} endpoint {endpoint_id}, arm {arm_id}, unit {unit_id} baseline/final native units differ; no unit conversion is performed.",
                         )
                     else:
-                        change = final_value - baseline_value
+                        change_dec = (
+                            _empirical_core.to_exact_decimal(final_value)
+                            - _empirical_core.to_exact_decimal(baseline_value)
+                        )
+                        change = float(change_dec)
                         if not math.isfinite(change):
                             issues.add(
                                 "nonfinite_observed_change",
@@ -2177,14 +2095,18 @@ def _functional_gate(
                             record["native_unit"] = baseline_unit
                             record["observed_change"] = change
                             direction = entry["effect_direction"]
-                            if change > 0:
+                            if change_dec > 0:
                                 record["observed_direction"] = "improved" if direction == "higher_is_better" else "worsened"
-                            elif change < 0:
+                            elif change_dec < 0:
                                 record["observed_direction"] = "improved" if direction == "lower_is_better" else "worsened"
                             else:
                                 record["observed_direction"] = "unchanged"
                             if threshold is not None:
-                                record["threshold_met"] = change >= threshold if direction == "higher_is_better" else change <= -threshold
+                                record["threshold_met"] = (
+                                    _empirical_core.decimal_ge_gap(final_value, baseline_value, threshold)
+                                    if direction == "higher_is_better"
+                                    else _empirical_core.decimal_ge_gap(baseline_value, final_value, threshold)
+                                )
                 observed_outcomes.append(record)
     final_direct_pairs = {
         (item["unit_id"], item["arm_id"])
@@ -2408,14 +2330,19 @@ def _durability_gate(
         issues.add("missing_follow_up_duration", f"{domain} requires a positive durability follow-up duration.")
     functional_followup_values = [value for _, value in functional_followups]
     washout_boundary: float | None = None
+    washout_boundary_dec = None
     if any(value is None or value <= 0 for value in functional_followup_values):
         issues.add(
             "functional_followup_missing",
             f"{domain} requires positive functional follow-up boundaries for every functional domain to establish the washout boundary.",
         )
     elif washout is not None and washout > 0:
-        washout_boundary = max(functional_followup_values) + washout
-        if follow_up is not None and follow_up < washout_boundary:
+        washout_boundary_dec = (
+            _empirical_core.to_exact_decimal(max(functional_followup_values))
+            + _empirical_core.to_exact_decimal(washout)
+        )
+        washout_boundary = float(washout_boundary_dec)
+        if follow_up is not None and _empirical_core.to_exact_decimal(follow_up) < washout_boundary_dec:
             issues.add(
                 "durability_followup_before_washout_end",
                 f"{domain} follow-up must extend to or beyond every declared functional follow-up boundary plus the declared positive washout duration.",
@@ -2449,7 +2376,7 @@ def _durability_gate(
         issues.add("required_assessment_after_final_horizon", f"{domain} one or more durability assessments occur after the declared final horizon.")
     if follow_up is not None and any(item["time"] > follow_up for item in required_assessments):
         issues.add("required_assessment_exceeds_follow_up", f"{domain} one or more required assessments exceed declared durability follow-up.")
-    if washout_boundary is not None and any(item["time"] < washout_boundary for item in required_assessments):
+    if washout_boundary_dec is not None and any(_empirical_core.to_exact_decimal(item["time"]) < washout_boundary_dec for item in required_assessments):
         issues.add(
             "durability_assessment_before_washout_boundary",
             f"{domain} every prespecified post-withdrawal time must be at or after the maximum declared functional follow-up boundary plus declared washout duration.",
@@ -2493,7 +2420,7 @@ def _durability_gate(
                 "observation_after_declared_follow_up",
                 f"{domain} observation {observation['observation_id']} occurs after declared durability follow-up and cannot fill gaps.",
             )
-        if washout_boundary is not None and observation["time"] < washout_boundary:
+        if washout_boundary_dec is not None and _empirical_core.to_exact_decimal(observation["time"]) < washout_boundary_dec:
             issues.add(
                 "observation_before_washout_boundary",
                 f"{domain} observation {observation['observation_id']} occurs before the functional-final-plus-washout boundary.",
@@ -3065,7 +2992,7 @@ def _adverse_gate(
         rows = [row for row in entry["units"] if row["arm_id"] == arm_id]
         by_arm_rows.append({
             "arm_id": arm_id,
-            "role": arms_role(registries, arm_id),
+            "role": _arms_role(registries, arm_id),
             "allocated_independent_units": len(arm_units[arm_id]),
             "row_count": len(rows),
             "enrolled_count": sum(row["enrolled"] is True for row in rows),
@@ -3264,7 +3191,7 @@ def _adverse_gate(
     return gate, summary, row_assessments
 
 
-def arms_role(registries: Mapping[str, Any], arm_id: str) -> str:
+def _arms_role(registries: Mapping[str, Any], arm_id: str) -> str:
     return next(item["role"] for item in registries["arms"] if item["arm_id"] == arm_id)
 
 
@@ -3447,7 +3374,7 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
     limitations = _text(document["limitations"], "limitations", maximum=4000)
     return {
         "schema_id": SCHEMA_ID,
-        "analysis_kind": "offline_deterministic_organismal_function_independent_unit_evidence_accounting",
+        "analysis_kind": ANALYSIS_KIND,
         "research_only": True,
         "dataset_id": dataset_id,
         "scope_id": scope_id,
@@ -3568,57 +3495,187 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
 
 def assess_organismal_function_empirical_input(document: Mapping[str, Any]) -> dict[str, Any]:
     """Validate declared organism-level records and return fail-closed research accounting."""
-    try:
-        return _build_report(document)
-    except (TypeError, AttributeError, KeyError) as error:
-        raise ValueError(f"invalid organismal-function empirical structure: {error}") from error
+    return _build_report(document)
+
+
+def _verify_organismal_function_mirrors(report: Mapping[str, Any]) -> None:
+    label = "organismal-function native identities"
+    assays = {item["assay_id"]: item for item in report["assays"]}
+    endpoints = {item["endpoint_id"]: item for item in report["endpoints"]}
+    arms_by_id = {item["arm_id"]: item for item in report["arms"]}
+    root_kind = report["dataset_provenance"].get("record_kind")
+    gates = report["evidence_gates"]
+    ledger = report["evidence_ledger"]
+    if root_kind != "measured":
+        for domain in EMPIRICAL_DOMAINS:
+            if gates[domain].get("gate_passed_for_research_evidence"):
+                raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: nonmeasured root_kind cannot pass gate")
+            if ledger[DOMAIN_LEDGER_KEYS[domain]]["status"] == "sufficient_for_research_evidence":
+                expected_st = "synthetic_only" if root_kind == "synthetic" else "inferred_only"
+                if gates[domain].get("evidence_status") != expected_st:
+                    raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: root_kind vs gate status mismatch")
+    obs_assess_by_id = {row["observation_id"]: row for row in report["observation_assessments"]}
+    for idx, obs in enumerate(report["observations"]):
+        _text(obs.get("endpoint_id"), f"observations[{idx}].endpoint_id")
+        _text(obs.get("assay_id"), f"observations[{idx}].assay_id")
+        if obs["endpoint_id"] not in endpoints or obs["assay_id"] not in assays or obs.get("arm_id") not in arms_by_id:
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: observation reference invalid")
+        exp_status = _occurrence_status(obs, assays[obs["assay_id"]])
+        row = obs_assess_by_id.get(obs["observation_id"])
+        if row is None or row.get("empirical_status") != exp_status or row.get("record_kind") != obs["provenance"]["record_kind"]:
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: observation_assessments mismatch")
+    qc_assess_by_id = {row["qc_id"]: row for row in report["qc_assessments"]}
+    for qc in report["qc_records"]:
+        row = qc_assess_by_id.get(qc["qc_id"])
+        exp_status = _occurrence_status(qc, assays[qc["assay_id"]])
+        if row is None or row.get("empirical_status") != exp_status or row.get("record_kind") != qc["provenance"]["record_kind"]:
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: qc_assessments mismatch")
+    adv_units = ledger["adverse_outcomes"]["units"]
+    adv_assess = report["adverse_outcome_assessments"]
+    if len(adv_assess) != len(adv_units):
+        raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: adverse_outcome_assessments count mismatch")
+    adv_by_pair = {(r["unit_id"], r["arm_id"]): r for r in adv_units}
+    for row in adv_assess:
+        orig = adv_by_pair.get((row.get("unit_id"), row.get("arm_id")))
+        if orig is None or any(row.get(f) != orig.get(f) for f in ("enrolled", "dosed", "surviving", "early_death", "necropsied", "excluded", "terminal_disposition")):
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: adverse_outcome_assessments mismatch")
+        if orig.get("terminal_disposition") in TERMINAL_DISPOSITION_FLAGS:
+            if (orig.get("surviving"), orig.get("early_death"), orig.get("excluded")) != TERMINAL_DISPOSITION_FLAGS[orig["terminal_disposition"]]:
+                if gates[ADVERSE_DOMAIN].get("gate_passed_for_research_evidence"):
+                    raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: inconsistent adverse terminal_disposition passed gate")
+    registries = {"arms": report["arms"], "independent_units": report["independent_units"]}
+    summaries = report["domain_summaries"]
+    for domain in EMPIRICAL_DOMAINS:
+        entry = ledger[DOMAIN_LEDGER_KEYS[domain]]
+        _, exp_unit_count = _arm_accounting(entry, registries)
+        if summaries[domain].get("independent_unit_count") != exp_unit_count:
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: domain_summaries[{domain}].independent_unit_count mismatch")
+    expected_reasons = [f"{domain}: {reason}" for domain in EMPIRICAL_DOMAINS for reason in gates[domain]["blocking_reasons"]]
+    if list(report["research_completeness"].get("blocking_reasons", ())) != expected_reasons:
+        raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: research_completeness.blocking_reasons mismatch")
+
+
+def _report_spec() -> _empirical_core.EmpiricalReportSpec:
+    return _empirical_core.EmpiricalReportSpec(
+        schema_id=SCHEMA_ID,
+        label="organismal-function native identities",
+        analysis_kind=ANALYSIS_KIND,
+        domains=EMPIRICAL_DOMAINS,
+        domain_ledger_keys=DOMAIN_LEDGER_KEYS,
+        required_report_keys=(
+            "dataset_id",
+            "scope_id",
+            "species_id",
+            "time_unit",
+            "dataset_provenance",
+            "intervention_metadata",
+            "independent_units",
+            "arms",
+            "endpoints",
+            "assays",
+            "batches",
+            "qc_records",
+            "adverse_outcome_definitions",
+            "pathology_organs",
+            "observations",
+            "evidence_ledger",
+            "limitations",
+        ),
+        registry_fields=(
+            "independent_units",
+            "arms",
+            "endpoints",
+            "assays",
+            "batches",
+            "qc_records",
+            "adverse_outcome_definitions",
+            "pathology_organs",
+            "observations",
+        ),
+        object_fields=("dataset_provenance", "intervention_metadata", "evidence_ledger"),
+        claim_keys=tuple(sorted(READINESS_KEYS)),
+        expected_claim_gate_reasons=(
+            NONCLAIMS["direct_measured_provenance_is_unverified"],
+            NONCLAIMS["no_clinical_safety_efficacy_or_readiness"],
+        ),
+        input_summary_count_keys={
+            "independent_unit_count": "independent_units",
+            "arm_count": "arms",
+            "endpoint_count": "endpoints",
+            "assay_count": "assays",
+            "batch_count": "batches",
+            "observation_count": "observations",
+            "qc_record_count": "qc_records",
+            "adverse_outcome_definition_count": "adverse_outcome_definitions",
+            "pathology_organ_count": "pathology_organs",
+        },
+        resource_usage_count_keys={
+            "independent_units": "independent_units",
+            "arms": "arms",
+            "endpoints": "endpoints",
+            "assays": "assays",
+            "batches": "batches",
+            "qc_records": "qc_records",
+            "observations": "observations",
+            "adverse_outcome_definitions": "adverse_outcome_definitions",
+            "pathology_organs": "pathology_organs",
+        },
+        limit_keys={
+            "input_bytes": "MAX_INPUT_BYTES",
+            "json_nesting": "MAX_JSON_NESTING",
+            "independent_units": "MAX_UNITS",
+            "arms": "MAX_ARMS",
+            "endpoints": "MAX_ENDPOINTS",
+            "assays": "MAX_ASSAYS",
+            "batches": "MAX_BATCHES",
+            "qc_records": "MAX_QC_RECORDS",
+            "observations": "MAX_OBSERVATIONS",
+            "observations_per_unit": "MAX_OBSERVATIONS_PER_UNIT",
+            "adverse_outcome_definitions": "MAX_ADVERSE_OUTCOME_DEFINITIONS",
+            "pathology_organs": "MAX_PATHOLOGY_ORGANS",
+            "ledger_unit_rows": "MAX_LEDGER_UNITS",
+            "schedule_assessments": "MAX_SCHEDULE_ASSESSMENTS",
+            "blocking_reasons": "MAX_BLOCKING_REASONS",
+            "gaps_retained": "MAX_GAPS_RETAINED",
+            "serialized_output_bytes": "MAX_OUTPUT_BYTES",
+        },
+        era="era_a",
+        extra_verifier=_verify_organismal_function_mirrors,
+    )
 
 
 def _validate_emitted_report(document: Mapping[str, Any], *, source_id: str = "native report") -> dict[str, Any]:
-    """Recompute every native mirror through the private builder, never the public assessor."""
-    report = _mapping(document, f"source {source_id}")
-    if report.get("schema_id") != SCHEMA_ID:
-        raise ValueError(f"source {source_id} has unsupported organismal-function empirical schema")
-    required = {
-        "dataset_id", "scope_id", "species_id", "time_unit", "dataset_provenance", "intervention_metadata",
-        "independent_units", "arms", "endpoints", "assays", "batches", "qc_records", "adverse_outcome_definitions",
-        "pathology_organs", "observations", "evidence_ledger", "limitations",
-    }
-    missing = sorted(required - report.keys())
-    if missing:
-        raise ValueError(f"source {source_id} is missing native report fields: {', '.join(missing)}")
-    reconstructed = {
-        "schema_id": INPUT_SCHEMA_ID,
-        "dataset_id": report["dataset_id"],
-        "scope_id": report["scope_id"],
-        "species_id": report["species_id"],
-        "time_unit": report["time_unit"],
-        "provenance": report["dataset_provenance"],
-        "intervention_metadata": report["intervention_metadata"],
-        "independent_units": report["independent_units"],
-        "arms": report["arms"],
-        "endpoints": report["endpoints"],
-        "assays": report["assays"],
-        "batches": report["batches"],
-        "qc_records": report["qc_records"],
-        "adverse_outcome_definitions": report["adverse_outcome_definitions"],
-        "pathology_organs": report["pathology_organs"],
-        "observations": report["observations"],
-        "evidence_ledger": report["evidence_ledger"],
-        "limitations": report["limitations"],
-    }
-    try:
-        expected = _build_report(reconstructed)
-    except (TypeError, AttributeError, KeyError) as error:
-        raise ValueError(f"source {source_id} has invalid native reconstruction structure: {error}") from error
-    if not _json_exact_equal(report, expected):
-        raise ValueError(
-            f"source {source_id} organismal-function native identities, linkages, schedules, counts, gates, claims, or readiness mirrors are inconsistent"
-        )
-    return report
+    """Structurally verify an emitted organismal-function report without invoking ``_build_report``."""
+    _empirical_core.verify_emitted_report_v1(
+        document,
+        _report_spec(),
+        source_id=source_id,
+        limits={
+            "MAX_INPUT_BYTES": MAX_INPUT_BYTES,
+            "MAX_JSON_NESTING": MAX_JSON_NESTING,
+            "MAX_UNITS": MAX_UNITS,
+            "MAX_ARMS": MAX_ARMS,
+            "MAX_ENDPOINTS": MAX_ENDPOINTS,
+            "MAX_ASSAYS": MAX_ASSAYS,
+            "MAX_BATCHES": MAX_BATCHES,
+            "MAX_QC_RECORDS": MAX_QC_RECORDS,
+            "MAX_OBSERVATIONS": MAX_OBSERVATIONS,
+            "MAX_OBSERVATIONS_PER_UNIT": MAX_OBSERVATIONS_PER_UNIT,
+            "MAX_ADVERSE_OUTCOME_DEFINITIONS": MAX_ADVERSE_OUTCOME_DEFINITIONS,
+            "MAX_PATHOLOGY_ORGANS": MAX_PATHOLOGY_ORGANS,
+            "MAX_LEDGER_UNITS": MAX_LEDGER_UNITS,
+            "MAX_SCHEDULE_ASSESSMENTS": MAX_SCHEDULE_ASSESSMENTS,
+            "MAX_BLOCKING_REASONS": MAX_BLOCKING_REASONS,
+            "MAX_GAPS_RETAINED": MAX_GAPS_RETAINED,
+            "MAX_OUTPUT_BYTES": MAX_OUTPUT_BYTES,
+        },
+        nonclaims=NONCLAIMS,
+        limitations=LIMITATIONS,
+    )
+    return document
 
 
-def encode_organismal_function_empirical(report: Mapping[str, Any]) -> bytes:
+def encode_organismal_function_empirical(report: Mapping[str, Any], *, validate: bool = False) -> bytes:
     """Encode bounded deterministic sorted strict-finite JSON plus one newline."""
     encoder = json.JSONEncoder(indent=2, sort_keys=True, allow_nan=False)
     encoded = bytearray()
@@ -3628,4 +3685,6 @@ def encode_organismal_function_empirical(report: Mapping[str, Any]) -> bytes:
             raise ValueError(f"organismal-function empirical report exceeds {MAX_OUTPUT_BYTES} serialized bytes")
         encoded.extend(chunk_bytes)
     encoded.extend(b"\n")
+    if validate and isinstance(report, Mapping) and "schema_id" in report:
+        _validate_emitted_report(report)
     return bytes(encoded)

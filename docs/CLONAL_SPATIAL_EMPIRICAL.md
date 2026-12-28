@@ -235,13 +235,12 @@ five native domains. Its `_adapt_clonal_spatial_empirical` path requires the
 report's `scope_id` to equal the byte-pinned request declaration while retaining
 `declared_unverified` and `scope_authenticated: false`.
 
-The adapter's native report validator deliberately recomputes the private
-`_build_report` validation path. It does **not** invoke the public
-`assess_clonal_spatial_empirical_input` entrypoint or any simulator. It
-reconstructs the strict input view from emitted registries/ledgers and exactly
-rechecks identities, directness, partitions, cohort conservation, summaries,
-regional and unit LOD bounds, native gates, claims, readiness, and inference
-mirrors.
+The adapter's native report validator verifies the emitted report structurally
+and checks native identity, directness, partition, cohort conservation, summary,
+LOD-bound, gate, claim, readiness, and mirror invariants via
+`verify_emitted_report_v1` / `SourcePlan` ingress — **without** live
+`_build_report` re-execution, the public
+`assess_clonal_spatial_empirical_input` entrypoint, or any simulator.
 Any forged field, boolean lookalike, count, status, or mirror fails the whole
 composition. Clone, region, locus, unit, and assay inventories and per-
 occurrence statuses remain attached to native snapshots and exact region gaps
@@ -249,9 +248,9 @@ remain visible.
 
 `composition.simulation_models_rerun` and
 `composition.public_assessment_entrypoints_invoked` are false, while
-`composition.empirical_assessments_recomputed_for_native_validation` is true.
-These flags explicitly describe the private recomputation rather than claiming
-that no empirical validation ran. Simulator domains remain
+`composition.empirical_assessments_recomputed_for_native_validation` remains true
+as a frozen compatibility flag in `composer.py` for byte-pinned parity (no live
+`_build_report` re-execution runs during read-only ledger ingestion). Simulator domains remain
 `present_model_only`/`blocked_synthetic`; empirical `inferred_only` maps to
 `blocked_unevaluable`, and synthetic records map to `blocked_synthetic`.
 Identical same-scope complete sources are ambiguous; differing declarations
@@ -314,3 +313,18 @@ windows and attrition, strict JSON/resource caps, deterministic reorder,
 CLI/no-clobber behavior, native-report forgery, no assessor/simulator calls,
 duplicate ambiguity/conflict, scoped review eligibility, and permanent
 biological/clinical nonclaims.
+
+## Contract discovery and exact `NONCLAIMS`
+
+Inspect live contract metadata (`required_root_keys`, enums, `NONCLAIMS`,
+selectors, and limits) via `basehub schema --contract clonal_spatial_empirical`.
+
+All 11 machine-readable `NONCLAIMS` codes (each permanently `claim_supported: false`)
+are: `cohort_completeness_not_oncogenic_safety`, `declared_scope_unverified`,
+`derived_or_inferred_not_direct_measurement`,
+`function_and_durability_not_restoration`, `native_values_not_converted_to_cells`,
+`no_clinical_safety_efficacy_or_readiness`,
+`non_detection_not_absence_or_spatial_extent`,
+`research_completeness_not_biological_or_clinical_claim`,
+`sample_lod_bound_not_population_prevalence`, `simulator_not_measured_sensitivity`,
+`timepoints_not_independent_units`.

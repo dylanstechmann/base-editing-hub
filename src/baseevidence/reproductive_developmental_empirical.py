@@ -9,14 +9,13 @@ typed lineage graphs, conservative stage transitions, and canonical JSON are use
 from __future__ import annotations
 
 import heapq
-import json
 import math
-import os
-import stat
 from collections.abc import Mapping, Sequence
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
+
+from . import _empirical_core, _strict_json
 
 SCHEMA_ID = "baseevidence-reproductive-developmental-empirical/1"
 INPUT_SCHEMA_ID = "baseevidence-reproductive-developmental-empirical-input/1"
@@ -117,13 +116,6 @@ SUPPORT_STAGE_RULES = {
     ),
     "artificial_womb_fetal_support": (frozenset({"fetus"}), frozenset({"fetus"})),
 }
-CLINICAL_ROLES = frozenset({
-    "functional_fertility", "mating_attempt_outcome", "implantation", "pregnancy_maintenance",
-    "placental_function", "maternal_fetal_dyad", "human_birth_outcome", "animal_litter_outcome",
-    "live_birth", "stillbirth", "congenital_defect", "neonatal_disposition", "survival", "growth",
-    "organ_development", "neurodevelopment", "function", "reproductive_maturation",
-    "own_mating", "own_pregnancy", "own_birth", "own_offspring",
-})
 QC_BY_DOMAIN = {
     D1: frozenset({"functional_endpoint_validity", "sex_and_role_coverage"}),
     D2: frozenset({"lineage_identity", "stage_identity", "allele_specificity", "mosaicism_detection"}),
@@ -145,7 +137,6 @@ MAX_JSON_NESTING = 128
 MAX_JSON_NODES = 1_000_000
 MAX_JSON_INTEGER_DIGITS = 4000
 MAX_DECIMAL_DIGITS = 4000
-READ_CHUNK_BYTES = 1_048_576
 MAX_ARMS = 128
 MAX_FORMULATIONS = 128
 MAX_STRATA = 128
@@ -200,40 +191,26 @@ LIMITATIONS = (
 )
 
 
-class _Issues:
+class _Issues(_empirical_core.Issues):
     def __init__(self, budget: _WorkBudget | None = None) -> None:
-        self.reasons: list[str] = []
-        self.codes: list[str] = []
+        super().__init__(max_reasons=MAX_BLOCKING_REASONS)
         self.budget = budget
 
     def add(self, code: str, message: str) -> None:
-        if code not in self.codes:
-            self.codes.append(code)
-        if message not in self.reasons:
-            self.reasons.append(message)
-            if self.budget is not None:
-                self.budget.charge_blocking(1)
-        if len(self.reasons) > MAX_BLOCKING_REASONS:
-            raise ValueError(f"blocking reasons exceed the graph-wide budget of {MAX_BLOCKING_REASONS}")
-
-    def extend(self, items: Sequence[tuple[str, str]]) -> None:
-        for code, message in items:
-            self.add(code, message)
+        before = len(self.reasons)
+        try:
+            super().add(code, message)
+        except ValueError as error:
+            if "exceed" in str(error):
+                raise ValueError(f"blocking reasons exceed the graph-wide budget of {MAX_BLOCKING_REASONS}") from error
+            raise
+        if len(self.reasons) > before and self.budget is not None:
+            self.budget.charge_blocking(1)
 
 
-class _Gaps:
+class _Gaps(_empirical_core.Gaps):
     def __init__(self) -> None:
-        self.count = 0
-        self.retained: list[dict[str, Any]] = []
-
-    def add(self, gap: dict[str, Any]) -> None:
-        self.count += 1
-        if len(self.retained) < MAX_GAPS_RETAINED:
-            self.retained.append(gap)
-
-    def payload(self) -> dict[str, Any]:
-        retained = sorted(self.retained, key=_canonical_json)
-        return {"gap_count": self.count, "gaps": retained, "gaps_truncated": self.count > len(retained)}
+        super().__init__(max_retained=MAX_GAPS_RETAINED)
 
 
 class _WorkBudget:
@@ -269,81 +246,47 @@ class _WorkBudget:
 
 
 def _mapping(value: Any, name: str) -> Mapping[str, Any]:
-    if not isinstance(value, Mapping) or any(not isinstance(key, str) for key in value):
-        raise ValueError(f"{name} must be an object with string keys")
-    return value
+    return _empirical_core.require_mapping(value, name)
 
 
 def _sequence(value: Any, name: str) -> Sequence[Any]:
-    if isinstance(value, (str, bytes, bytearray)) or not isinstance(value, Sequence):
-        raise ValueError(f"{name} must be an array")
-    return value
+    return _empirical_core.require_sequence(value, name)
 
 
 def _keys(value: Mapping[str, Any], *, required: set[str], name: str) -> None:
-    missing = sorted(required - value.keys())
-    unknown = sorted(value.keys() - required)
-    if missing:
-        raise ValueError(f"{name} is missing required field(s): {', '.join(missing)}")
-    if unknown:
-        raise ValueError(f"{name} has unknown field(s): {', '.join(unknown)}")
+    _empirical_core.require_keys(value, required=required, name=name)
 
 
 def _text(value: Any, name: str, *, maximum: int = 200) -> str:
-    if not isinstance(value, str) or not value.strip() or len(value) > maximum:
-        raise ValueError(f"{name} must be a nonempty string of at most {maximum} characters")
-    return value
+    return _empirical_core.require_text(value, name, maximum=maximum)
 
 
 def _nullable_text(value: Any, name: str, *, maximum: int = 4000) -> str | None:
-    return None if value is None else _text(value, name, maximum=maximum)
+    return _empirical_core.require_nullable_text(value, name, maximum=maximum)
 
 
 def _boolean(value: Any, name: str) -> bool:
-    if type(value) is not bool:
-        raise ValueError(f"{name} must be a boolean")
-    return value
+    return _empirical_core.require_boolean(value, name)
 
 
 def _nullable_boolean(value: Any, name: str) -> bool | None:
-    return None if value is None else _boolean(value, name)
+    return _empirical_core.require_nullable_boolean(value, name)
 
 
 def _decimal(value: Any, name: str, *, nullable: bool = False, nonnegative: bool = False, positive: bool = False) -> Decimal | None:
-    if value is None and nullable:
-        return None
-    if type(value) is bool or type(value) not in (int, float, Decimal):
-        raise ValueError(f"{name} must be a finite decimal number (booleans are not numbers)")
-    if type(value) is int:
-        result = Decimal(value)
-    elif type(value) is float:
-        if not math.isfinite(value):
-            raise ValueError(f"{name} must be finite")
-        result = Decimal.from_float(0.0 if value == 0.0 else value)
-    else:
-        result = value
-    if (
-        not result.is_finite() or len(result.as_tuple().digits) > MAX_DECIMAL_DIGITS
-        or abs(result.as_tuple().exponent) > MAX_DECIMAL_DIGITS or result.copy_abs() > MAX_NATIVE_NUMBER
-    ):
-        raise ValueError(f"{name} must be finite within the native decimal/digit bound")
-    if result == 0:
-        result = Decimal(0)
-    if nonnegative and result < 0:
-        raise ValueError(f"{name} must be nonnegative")
-    if positive and result <= 0:
-        raise ValueError(f"{name} must be positive")
-    return result
+    return _empirical_core.require_decimal(
+        value,
+        name,
+        nullable=nullable,
+        nonnegative=nonnegative,
+        positive=positive,
+        max_digits=MAX_DECIMAL_DIGITS,
+        max_number=MAX_NATIVE_NUMBER,
+    )
 
 
 def _integer(value: Any, name: str, *, positive: bool = False) -> int:
-    if type(value) is not int:
-        raise ValueError(f"{name} must be an integer (booleans are not integers)")
-    if value < 0 or (positive and value == 0):
-        raise ValueError(f"{name} must be {'positive' if positive else 'nonnegative'}")
-    if value > MAX_NATIVE_NUMBER:
-        raise ValueError(f"{name} exceeds the native integer bound")
-    return value
+    return _empirical_core.require_integer(value, name, positive=positive, max_number=MAX_NATIVE_NUMBER)
 
 
 def _ids(value: Any, name: str, *, maximum: int = 4096, nullable: bool = False) -> list[str] | None:
@@ -406,228 +349,49 @@ def _disposition(value: Any, name: str) -> dict[str, Any]:
     }
 
 
-def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-    result: dict[str, Any] = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError(f"duplicate JSON object key: {key}")
-        result[key] = value
-    return result
-
-
-def _reject_constant(value: str) -> None:
-    raise ValueError(f"non-finite JSON number is not allowed: {value}")
-
-
-def _finite_int(value: str) -> int:
-    negative = value.startswith("-")
-    digits = value[1:] if negative else value
-    if len(digits) > MAX_JSON_INTEGER_DIGITS:
-        raise ValueError(f"reproductive/developmental input JSON integer exceeds {MAX_JSON_INTEGER_DIGITS} digits")
-    result = 0
-    for start in range(0, len(digits), 9):
-        chunk = digits[start:start + 9]
-        result = result * (10 ** len(chunk)) + int(chunk)
-    result = -result if negative else result
-    if abs(result) > MAX_NATIVE_NUMBER:
-        raise ValueError("reproductive/developmental input JSON integer exceeds the native bound")
-    return result
-
-
-def _finite_decimal(value: str) -> Decimal:
-    if len(value) > MAX_DECIMAL_DIGITS + 32:
-        raise ValueError("reproductive/developmental JSON decimal exceeds its lexical bound")
-    try:
-        result = Decimal(value)
-    except InvalidOperation as error:
-        raise ValueError("reproductive/developmental input JSON decimal is invalid") from error
-    if not result.is_finite():
-        raise ValueError(f"non-finite JSON number is not allowed: {value}")
-    return _decimal(result, "reproductive/developmental input JSON decimal")
-
-
 def load_reproductive_developmental_empirical_input(path: str | Path) -> dict[str, Any]:
     """Load bounded strict UTF-8 JSON, retaining exact JSON decimal values."""
-    input_path = Path(path)
-    descriptor = None
+    raw = _strict_json.read_regular_bounded(path, MAX_INPUT_BYTES, "reproductive/developmental empirical input")
     try:
-        flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0)
-        descriptor = os.open(input_path, flags)
-        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
-            raise ValueError("reproductive/developmental input must be a regular file")
-        with os.fdopen(descriptor, "rb") as handle:
-            descriptor = None  # The file object now owns and closes the descriptor.
-            chunks = []
-            total = 0
-            while total <= MAX_INPUT_BYTES:
-                chunk = handle.read(min(READ_CHUNK_BYTES, MAX_INPUT_BYTES + 1 - total))
-                if not chunk:
-                    break
-                chunks.append(chunk)
-                total += len(chunk)
-    except ValueError:
-        raise
-    except (OSError, RuntimeError) as error:
-        raise ValueError(f"cannot read reproductive/developmental empirical input {path}: {error}") from error
-    finally:
-        if descriptor is not None:
-            os.close(descriptor)
-    raw = b"".join(chunks)
-    if len(raw) > MAX_INPUT_BYTES:
-        raise ValueError(f"reproductive/developmental empirical input exceeds {MAX_INPUT_BYTES} bytes")
-    try:
-        document = json.loads(
-            raw.decode("utf-8"), object_pairs_hook=_unique_object, parse_constant=_reject_constant,
-            parse_float=_finite_decimal, parse_int=_finite_int,
+        document = _strict_json.loads_strict_json(
+            raw,
+            "reproductive/developmental empirical input",
+            max_nesting=MAX_JSON_NESTING,
+            max_nodes=MAX_JSON_NODES,
+            max_int_digits=MAX_JSON_INTEGER_DIGITS,
+            max_decimal_digits=MAX_DECIMAL_DIGITS,
+            max_native_number=MAX_NATIVE_NUMBER,
+            parse_mode="decimal",
+            count_leaf_depth=True,
         )
-    except UnicodeDecodeError as error:
-        raise ValueError("reproductive/developmental empirical input must be UTF-8 JSON") from error
-    except json.JSONDecodeError as error:
-        raise ValueError(f"reproductive/developmental empirical input must be valid strict JSON: {error.msg}") from error
-    except RecursionError as error:
-        raise ValueError("reproductive/developmental empirical input JSON nesting is too deep") from error
-    nodes = 0
-    pending = [(document, 1)]
-    while pending:
-        value, depth = pending.pop()
-        nodes += 1
-        if depth > MAX_JSON_NESTING:
-            raise ValueError(f"reproductive/developmental input JSON nesting exceeds {MAX_JSON_NESTING}")
-        if nodes > MAX_JSON_NODES:
-            raise ValueError(f"reproductive/developmental input JSON exceeds {MAX_JSON_NODES} nodes")
-        if isinstance(value, dict):
-            pending.extend((child, depth + 1) for child in value.values())
-        elif isinstance(value, list):
-            pending.extend((child, depth + 1) for child in value)
+    except ValueError as error:
+        message = str(error)
+        if "raw JSON nodes exceed " in message:
+            raise ValueError(f"reproductive/developmental input JSON exceeds {MAX_JSON_NODES} nodes") from error
+        raise
     if not isinstance(document, dict):
         raise ValueError("reproductive/developmental empirical input must be a JSON object")
     return document
 
 
 def _canonical_number(value: int | float | Decimal) -> str:
-    if type(value) is bool:
-        raise ValueError("booleans are not JSON numbers in canonical numeric fields")
-    number = _decimal(value, "canonical number")
-    if number == number.to_integral_value():
-        return str(int(number))
-    text = format(number, "f")
-    if "." in text:
-        text = text.rstrip("0").rstrip(".")
-    return "0" if text in ("-0", "") else text
-
-
-class _CanonicalWriter:
-    """Counting canonical sink; overflow retains at most the configured byte ceiling."""
-
-    def __init__(self, limit: int | None) -> None:
-        self.limit = limit
-        self.buffer = bytearray()
-
-    def write(self, chunk: bytes) -> None:
-        if self.limit is not None and len(self.buffer) + len(chunk) > self.limit:
-            remaining = max(0, self.limit - len(self.buffer))
-            self.buffer.extend(chunk[:remaining])
-            raise ValueError(f"reproductive/developmental empirical report exceeds {self.limit} serialized bytes")
-        self.buffer.extend(chunk)
-
-    def check_string(self, value: str, *, extra_bytes: int = 0) -> None:
-        """Fail before large escaped-string allocation when its minimum size cannot fit."""
-        if self.limit is not None and len(value) + 2 + extra_bytes > self.limit - len(self.buffer):
-            raise ValueError(f"reproductive/developmental empirical report exceeds {self.limit} serialized bytes")
-
-    def finish(self) -> bytes:
-        return bytes(self.buffer)
-
-
-def _emit_canonical(value: Any, writer: _CanonicalWriter) -> None:
-    """Iterator-frame canonical streaming with bounded depth and bounded pending work."""
-    pending = [("value", value, 1)]
-    exhausted = object()
-    while pending:
-        entry = pending.pop()
-        action, current, depth = entry[0], entry[1], entry[2]
-        if action == "raw":
-            writer.write(current)
-            continue
-        if action in ("mapping_items", "sequence_items"):
-            iterator, index = current, entry[3]
-            item = next(iterator, exhausted)
-            if item is exhausted:
-                continue
-            pending.append((action, iterator, depth, index + 1))
-            if action == "mapping_items":
-                key, child = item
-                writer.check_string(key, extra_bytes=1 + (1 if index else 0))
-                prefix = (b"," if index else b"") + json.dumps(key, ensure_ascii=False).encode("utf-8") + b":"
-                pending.append(("value", child, depth + 1))
-                pending.append(("raw", prefix, depth))
-            else:
-                pending.append(("value", item, depth + 1))
-                if index:
-                    pending.append(("raw", b",", depth))
-            continue
-        if depth > MAX_JSON_NESTING:
-            raise ValueError(f"canonical JSON nesting exceeds {MAX_JSON_NESTING}")
-        if current is None:
-            writer.write(b"null")
-        elif current is True:
-            writer.write(b"true")
-        elif current is False:
-            writer.write(b"false")
-        elif type(current) in (int, float, Decimal):
-            writer.write(_canonical_number(current).encode("ascii"))
-        elif isinstance(current, str):
-            writer.check_string(current)
-            writer.write(json.dumps(current, ensure_ascii=False, allow_nan=False).encode("utf-8"))
-        elif isinstance(current, Mapping):
-            if any(not isinstance(key, str) for key in current):
-                raise ValueError("canonical JSON object keys must be strings")
-            items = iter([(key, current[key]) for key in sorted(current)])
-            writer.write(b"{")
-            pending.append(("raw", b"}", depth))
-            pending.append(("mapping_items", items, depth, 0))
-        elif isinstance(current, Sequence) and not isinstance(current, (str, bytes, bytearray)):
-            writer.write(b"[")
-            pending.append(("raw", b"]", depth))
-            pending.append(("sequence_items", iter(current), depth, 0))
-        else:
-            raise ValueError(f"unsupported canonical JSON value type: {type(current).__name__}")
+    return _strict_json.canonical_number(value)
 
 
 def _canonical_json(value: Any) -> bytes:
-    writer = _CanonicalWriter(None)
-    _emit_canonical(value, writer)
-    return writer.finish()
+    return _strict_json.encode_canonical_json(
+        value,
+        max_bytes=None,
+        ensure_ascii=False,
+        indent=None,
+        max_nesting=MAX_JSON_NESTING,
+        label="reproductive/developmental empirical report",
+    )
 
 
 def _json_exact_equal(left: Any, right: Any) -> bool:
     """Iterative exact JSON comparison with bounded depth and numeric equivalence."""
-    numeric = (int, float, Decimal)
-    pending = [(left, right, 1)]
-    while pending:
-        left_value, right_value, depth = pending.pop()
-        if depth > MAX_JSON_NESTING:
-            raise ValueError(f"exact JSON comparison nesting exceeds {MAX_JSON_NESTING}")
-        if (
-            type(left_value) in numeric and type(right_value) in numeric
-            and type(left_value) is not bool and type(right_value) is not bool
-        ):
-            if _decimal(left_value, "left") != _decimal(right_value, "right"):
-                return False
-            continue
-        if type(left_value) is not type(right_value):
-            return False
-        if isinstance(left_value, Mapping):
-            if left_value.keys() != right_value.keys():
-                return False
-            pending.extend((left_value[key], right_value[key], depth + 1) for key in left_value)
-        elif isinstance(left_value, list):
-            if len(left_value) != len(right_value):
-                return False
-            pending.extend((a, b, depth + 1) for a, b in zip(left_value, right_value, strict=True))
-        elif left_value != right_value:
-            return False
-    return True
+    return _strict_json.json_exact_equal(left, right, max_nesting=MAX_JSON_NESTING)
 
 
 def _registry(value: Any, name: str, id_field: str, maximum: int = MAX_TYPED_RECORDS) -> list[Mapping[str, Any]]:
@@ -1950,7 +1714,7 @@ def _subject_ids_for_requirement(requirement: Mapping[str, Any], registries: Map
     kind = requirement["subject_kind"]
     registry_name = SUBJECT_REGISTRY_BY_KIND[kind]
     ids = []
-    if domain_matches_birth_conceptus(requirement, registries):
+    if _domain_matches_birth_conceptus(requirement, registries):
         allocated = {
             conceptus_id for cohort in registries["birth_cohorts"] for conceptus_id in cohort["conceptus_ids"]
         }
@@ -1993,7 +1757,7 @@ def _subject_ids_for_requirement(requirement: Mapping[str, Any], registries: Map
     return sorted(ids)
 
 
-def domain_matches_birth_conceptus(requirement: Mapping[str, Any], registries: Mapping[str, Any]) -> bool:
+def _domain_matches_birth_conceptus(requirement: Mapping[str, Any], registries: Mapping[str, Any]) -> bool:
     return requirement["domain"] == D6 and requirement["subject_kind"] == "conceptus"
 
 
@@ -2330,11 +2094,11 @@ def _domain_requirement_issues(
             expected_role = SUPPORT_ROLE_BY_KIND.get(item["stage"])
             if item["role"] != expected_role and item["role"] != "device_run_status_proxy":
                 issues.add("ex_utero_support_stage_mismatch", f"D4 requirement {item['requirement_id']} relabels preimplantation, postimplantation, or artificial-womb support.")
-        if model_is_human(document) and item["domain"] in (D1, D3, D6, D7, D8) and item["collection_mode"] != "clinical":
+        if _model_is_human(document) and item["domain"] in (D1, D3, D6, D7, D8) and item["collection_mode"] != "clinical":
             issues.add("human_clinical_context_required", f"{domain} human requirement {item['requirement_id']} cannot fabricate animal research mating, biopsy, necropsy, or housing context.")
 
 
-def model_is_human(document: Mapping[str, Any]) -> bool:
+def _model_is_human(document: Mapping[str, Any]) -> bool:
     return document["model_class"] == "human"
 
 
@@ -2347,6 +2111,23 @@ def _domain_gate(
     entry = ledger[key]
     applicability = _applicability(document, domain)
     if not applicability["applicable"]:
+        if _empirical_core.is_non_applicable_populated(
+            domain,
+            entry=None,
+            requirements=registries["requirements"],
+            observations=document["observations"],
+            populated=bool(entry.get("required_requirement_ids")),
+        ):
+            reason = f"{domain} is marked not_applicable in research_scope.domain_applicability but has populated requirements, observations, or a non-not_assessed ledger entry."
+            budget.charge_blocking(1)
+            gate = {
+                "domain": domain, "applicable": False, "evidence_status": "insufficient",
+                "gate_passed_for_research_evidence": False,
+                "blocking_codes": ["populated_domain_marked_not_applicable"],
+                "blocking_reasons": [reason],
+                "applicability": applicability, "limitations": entry["limitations"],
+            }
+            return gate, _empty_summary(), {"required_combinations": 0, "candidate_scopes": 0, "blocking_reasons": 1}
         gate = {
             "domain": domain, "applicable": False, "evidence_status": "not_applicable",
             "gate_passed_for_research_evidence": False, "blocking_codes": [], "blocking_reasons": [],
@@ -2865,20 +2646,12 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
         domain for domain in EMPIRICAL_DOMAINS
         if research_scope["domain_applicability"][next(code for code, value in DOMAIN_CODES.items() if value == domain)]["applicable"]
     ]
-    blocking_domains = [
-        domain for domain in applicable_domains
-        if not gates[domain]["gate_passed_for_research_evidence"] or gates[domain]["blocking_reasons"]
-    ]
-    overall_complete = bool(applicable_domains) and not blocking_domains and treated_evidence_present
-    statuses = {gates[domain]["evidence_status"] for domain in applicable_domains}
-    if overall_complete:
-        overall_status = "measured_complete_for_research_evidence"
-    elif not applicable_domains:
-        overall_status = "not_applicable"
-    elif len(statuses) == 1:
-        overall_status = next(iter(statuses))
-    else:
-        overall_status = next((status for status in ("not_assessed", "insufficient", "inferred_only", "synthetic_only") if status in statuses), "insufficient")
+    overall_complete, blocking_domains, overall_status = _empirical_core.resolve_overall_completeness(
+        EMPIRICAL_DOMAINS,
+        applicable_domains,
+        gates,
+        treated_evidence_present=treated_evidence_present,
+    )
     provenance = _provenance(document["provenance"], "provenance")
     limitations = _text(document["limitations"], "limitations", maximum=4000)
     registry_counts = {
@@ -2972,51 +2745,299 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def assess_reproductive_developmental_empirical_input(document: Mapping[str, Any]) -> dict[str, Any]:
-    """Validate native records and return fail-closed evidence accounting."""
-    try:
-        return _build_report(document)
-    except (TypeError, AttributeError, KeyError) as error:
-        raise ValueError(f"invalid reproductive/developmental empirical structure: {error}") from error
+    """Validate native records and return fail-closed evidence accounting.
+
+    Numeric contract (M3.2): caller-supplied numeric inputs may be ``int``,
+    finite ``float``, or finite ``Decimal`` within ``MAX_DECIMAL_DIGITS`` and
+    ``MAX_NATIVE_NUMBER`` (exact ``Decimal`` inputs are recommended for exact
+    developmental timing, LOD/LOQ cutoffs, and measurement bounds). Normalized
+    report numeric fields are emitted as exact ``Decimal``/``int`` values, and
+    ``encode_reproductive_developmental_empirical`` serializes exact canonical
+    JSON decimal lexemes via ``Decimal.as_tuple()``.
+    """
+    return _build_report(document)
+
+
+def _verify_reproductive_mirrors(report: Mapping[str, Any]) -> None:
+    label = "reproductive/developmental native identities"
+    req_by_id = {item["requirement_id"]: item for item in report["requirements"]}
+    obs_by_id = {obs["observation_id"]: obs for obs in report["observations"]}
+    obs_assess = report["observation_assessments"]
+    if len(obs_assess) != len(obs_by_id):
+        raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: observation_assessments count mismatch")
+    for row in obs_assess:
+        orig = obs_by_id.get(row.get("observation_id"))
+        if orig is None:
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: unknown observation_id")
+        req = req_by_id.get(orig.get("requirement_id"))
+        if req is None:
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: unknown requirement_id")
+        for field in (
+            "domain", "requirement_id", "assay_id", "subject_id", "subject_kind",
+            "arm_id", "stratum_id", "generation_id", "support_context_id",
+            "scheduled_time", "actual_time", "native_value", "native_unit",
+            "lod", "loq", "detection_status", "status_reason", "source_context",
+            "technical_artifact_kind", "technical_artifact_count",
+        ):
+            if not _json_exact_equal(row.get(field), orig.get(field)):
+                raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: observation_assessments.{field} mismatch")
+        if row.get("role") != req.get("role") or row.get("record_kind") != orig.get("provenance", {}).get("record_kind"):
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: observation_assessments role/record_kind mismatch")
+    qc_by_id = {rec["qc_id"]: rec for rec in report["qc_records"]}
+    qc_assess = report["qc_assessments"]
+    if len(qc_assess) != len(qc_by_id):
+        raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: qc_assessments count mismatch")
+    for row in qc_assess:
+        orig = qc_by_id.get(row.get("qc_id"))
+        if orig is None:
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: unknown qc_id")
+        for field in ("assay_id", "component", "direct_empirical", "direct_measurement"):
+            if not _json_exact_equal(row.get(field), orig.get(field)):
+                raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: qc_assessments.{field} mismatch")
+        if row.get("declared_status") != orig.get("status") or row.get("record_kind") != orig.get("provenance", {}).get("record_kind"):
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: qc_assessments status/record_kind mismatch")
+    trans_by_id = {item["transition_id"]: item for item in report["stage_transitions"]}
+    trans_assess = report["stage_transition_accounting"]
+    if len(trans_assess) != len(trans_by_id):
+        raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: stage_transition_accounting count mismatch")
+    for row in trans_assess:
+        orig = trans_by_id.get(row.get("transition_id"))
+        if orig is None:
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: unknown transition_id")
+        for field in ("from_stage", "to_stage", "arm_id", "stratum_id", "generation_id", "support_context_id"):
+            if not _json_exact_equal(row.get(field), orig.get(field)):
+                raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: stage_transition_accounting.{field} mismatch")
+        if row.get("allocated_n") != len(orig.get("allocated_subject_ids", ())):
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: stage_transition_accounting.allocated_n mismatch")
+    gates = report["evidence_gates"]
+    rc = report["research_completeness"]
+    treated_present = rc.get("genuine_treated_subjects_and_evidence_present")
+    expected_reasons = [f"{domain}: {reason}" for domain in EMPIRICAL_DOMAINS for reason in gates[domain]["blocking_reasons"]] + (
+        [] if treated_present else ["research_completeness: no genuine treated arm has actual subjects with direct measured empirical observations; comparator-only evidence cannot complete."]
+    )
+    if list(rc.get("blocking_reasons", ())) != expected_reasons:
+        raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: research_completeness.blocking_reasons mismatch")
+    for idx, episode in enumerate(report["support_episodes"]):
+        if episode.get("outcome_status") == "support_survived":
+            dur = episode.get("native_duration")
+            if dur is None or dur <= 0:
+                raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: support_episodes[{idx}].native_duration must be positive for support_survived")
+    subjects = _subject_index(report)
+    summaries = report["domain_summaries"]
+    ledger = report["evidence_ledger"]
+    ru = report["resource_usage"]
+    rc_by_domain = ru.get("required_combinations", {}).get("by_domain", {})
+    cs_by_domain = ru.get("candidate_scopes", {}).get("by_domain", {})
+    for domain in EMPIRICAL_DOMAINS:
+        entry = ledger[DOMAIN_LEDGER_KEYS[domain]]
+        summary = summaries[domain]
+        gate = gates[domain]
+        if not gate.get("applicable", True):
+            if not _json_exact_equal(summary, _empty_summary()):
+                raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: non-applicable domain_summaries.{domain} must be empty")
+            if rc_by_domain.get(domain, 0) != 0 or cs_by_domain.get(domain, 0) != 0:
+                raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: non-applicable resource_usage.{domain} must be 0")
+            continue
+        applicability = gate["applicability"]
+        ordered_scopes = sorted(_scope_product(applicability))
+        required = [req_by_id[rid] for rid in entry["required_requirement_ids"]]
+        expected_by_req = {item["requirement_id"]: _subject_ids_for_requirement(item, report) for item in required}
+        expected_rc = sum(len(expected_by_req[item["requirement_id"]]) * len(item["schedule"]) for item in required)
+        if summary.get("required_combinations") != expected_rc:
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: domain_summaries.{domain}.required_combinations mismatch")
+        if rc_by_domain.get(domain) != expected_rc:
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: resource_usage.required_combinations.by_domain.{domain} mismatch")
+        expected_cand = math.prod(len(applicability[f]) for f in ("arm_ids", "stratum_ids", "generation_ids", "support_context_ids")) + sum(
+            max(1, len(expected_by_req[item["requirement_id"]]) * len(item["schedule"])) for item in required
+        )
+        if cs_by_domain.get(domain) != expected_cand:
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: resource_usage.candidate_scopes.by_domain.{domain} mismatch")
+        req_time_rows = summary.get("requirement_time_accounting", ())
+        expected_req_time_keys = [
+            (item["requirement_id"], sid, t)
+            for item in required
+            for sid in expected_by_req[item["requirement_id"]]
+            for t in item["schedule"]
+        ]
+        actual_req_time_keys = [
+            (row.get("requirement_id"), row.get("subject_id"), row.get("time"))
+            for row in req_time_rows
+        ]
+        if actual_req_time_keys != expected_req_time_keys:
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: requirement_time_accounting mismatch in {domain}")
+        if gate.get("gate_passed_for_research_evidence"):
+            for item in required:
+                for obs in report["observations"]:
+                    if obs["domain"] == domain and obs["requirement_id"] == item["requirement_id"]:
+                        if obs["scheduled_time"] not in item["schedule"] or obs["actual_time"] not in item["schedule"]:
+                            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: unscheduled observation in {domain}")
+        cohort_rows = summary.get("cohort_accounting", ())
+        if len(cohort_rows) != len(ordered_scopes):
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: cohort_accounting count mismatch in {domain}")
+        expected_cmap_keys: set[tuple[str, str, str, str, str]] = set()
+        for scope, crow in zip(ordered_scopes, cohort_rows, strict=True):
+            if tuple(crow.get(f) for f in SCOPE_FIELDS) != scope:
+                raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: cohort_accounting scope mismatch in {domain}")
+            scoped_ids = sorted({
+                sid for rid in expected_by_req for sid in expected_by_req[rid]
+                if tuple(subjects[sid][1][f] for f in SCOPE_FIELDS) == scope
+            })
+            exp_disp = _disposition_counts(scoped_ids, subjects)
+            for k, v in exp_disp.items():
+                if crow.get(k) != v:
+                    raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: cohort_accounting.{k} mismatch in {domain}")
+            for cid in crow.get("common_completer_cluster_ids", ()):
+                expected_cmap_keys.add((*scope, cid))
+            if crow.get("common_completer_cluster_n") != len(crow.get("common_completer_cluster_ids", ())):
+                raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: cohort_accounting.common_completer_cluster_n mismatch in {domain}")
+        common_map = summary.get("common_completer_map", ())
+        actual_cmap_keys = {
+            (*tuple(row.get(f) for f in SCOPE_FIELDS), row.get("cluster_id"))
+            for row in common_map
+        }
+        if len(common_map) != len(actual_cmap_keys) or actual_cmap_keys != expected_cmap_keys:
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: common_completer_map vs cohort_accounting mismatch in {domain}")
+        expected_final_clusters = sorted({row["cluster_id"] for row in common_map})
+        if summary.get("final_common_completer_cluster_ids") != expected_final_clusters:
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: final_common_completer_cluster_ids mismatch in {domain}")
+        if "common_completer_mismatch" not in gate.get("blocking_codes", ()) and entry.get("declared_common_completer_cluster_ids") != expected_final_clusters:
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: declared_common_completer_cluster_ids mismatch in {domain}")
+
+
+def _report_spec() -> _empirical_core.EmpiricalReportSpec:
+    return _empirical_core.EmpiricalReportSpec(
+        schema_id=SCHEMA_ID,
+        label="reproductive/developmental native identities",
+        analysis_kind=ANALYSIS_KIND,
+        domains=EMPIRICAL_DOMAINS,
+        domain_ledger_keys=DOMAIN_LEDGER_KEYS,
+        required_report_keys=(
+            "dataset_id", "scope_id", "species_id", "model_class", "intervention",
+            "administration_route", "target", "time_unit", "support_context", "research_scope",
+            "dataset_provenance", "strata", "arms", "formulations", "assignment_clusters",
+            "parents", "matings", "pregnancies", "birth_cohorts", "conceptuses",
+            "support_episodes", "offspring", "generations", "lineage_links",
+            "stage_transitions", "requirements", "assays", "qc_records", "observations",
+            "evidence_ledger", "limitations",
+        ),
+        registry_fields=(
+            "strata", "arms", "formulations", "assignment_clusters", "parents", "matings",
+            "pregnancies", "birth_cohorts", "conceptuses", "support_episodes", "offspring",
+            "generations", "lineage_links", "stage_transitions", "requirements", "assays",
+            "qc_records", "observations",
+        ),
+        object_fields=(
+            "dataset_provenance", "intervention", "administration_route", "target",
+            "support_context", "research_scope", "evidence_ledger",
+        ),
+        claim_keys=tuple(sorted(READINESS_KEYS)),
+        expected_claim_gate_reasons=(
+            NONCLAIMS["scoped_review_only"],
+            NONCLAIMS["declared_provenance_unverified"],
+        ),
+        input_summary_count_keys={
+            f"{name}_count": name for name in (
+                "arms", "strata", "formulations", "assignment_clusters", "parents", "matings",
+                "pregnancies", "birth_cohorts", "conceptuses", "support_episodes", "offspring",
+                "generations", "lineage_links", "stage_transitions", "requirements", "assays",
+                "qc_records", "observations",
+            )
+        },
+        resource_usage_count_keys={
+            name: name for name in (
+                "arms", "strata", "formulations", "assignment_clusters", "parents", "matings",
+                "pregnancies", "birth_cohorts", "conceptuses", "support_episodes", "offspring",
+                "generations", "lineage_links", "stage_transitions", "requirements", "assays",
+                "qc_records", "observations",
+            )
+        },
+        limit_keys={
+            "input_bytes": "MAX_INPUT_BYTES",
+            "json_nesting": "MAX_JSON_NESTING",
+            "json_nodes": "MAX_JSON_NODES",
+            "arms": "MAX_ARMS",
+            "strata": "MAX_STRATA",
+            "formulations": "MAX_FORMULATIONS",
+            "assignment_clusters": "MAX_ASSIGNMENT_CLUSTERS",
+            "parents": "MAX_TYPED_RECORDS",
+            "matings": "MAX_TYPED_RECORDS",
+            "pregnancies": "MAX_TYPED_RECORDS",
+            "birth_cohorts": "MAX_TYPED_RECORDS",
+            "conceptuses": "MAX_TYPED_RECORDS",
+            "support_episodes": "MAX_TYPED_RECORDS",
+            "offspring": "MAX_TYPED_RECORDS",
+            "generations": "MAX_GENERATIONS",
+            "lineage_links": "MAX_LINEAGE_LINKS",
+            "stage_transitions": "MAX_TYPED_RECORDS",
+            "requirements": "MAX_REQUIREMENTS",
+            "assays": "MAX_ASSAYS",
+            "qc_records": "MAX_QC_RECORDS",
+            "observations": "MAX_OBSERVATIONS",
+            "observations_per_subject": "MAX_OBSERVATIONS_PER_SUBJECT",
+            "schedule_assessments": "MAX_SCHEDULE_ASSESSMENTS",
+            "required_combinations": "MAX_REQUIRED_COMBINATIONS",
+            "candidate_scopes": "MAX_CANDIDATE_SCOPES",
+            "typed_graph_work": "MAX_GRAPH_WORK",
+            "blocking_reasons": "MAX_BLOCKING_REASONS",
+            "gaps_retained": "MAX_GAPS_RETAINED",
+            "serialized_output_bytes": "MAX_OUTPUT_BYTES",
+        },
+        era="era_a",
+        extra_verifier=_verify_reproductive_mirrors,
+    )
 
 
 def _validate_emitted_report(document: Mapping[str, Any], *, source_id: str = "native report") -> dict[str, Any]:
-    """Rebuild every native mirror for private validation and later ledger adapters."""
-    report = _mapping(document, f"source {source_id}")
-    if report.get("schema_id") != SCHEMA_ID:
-        raise ValueError(f"source {source_id} has unsupported reproductive/developmental empirical schema")
-    required = {
-        "dataset_id", "scope_id", "species_id", "model_class", "intervention", "administration_route", "target",
-        "time_unit", "support_context", "research_scope", "dataset_provenance", "strata", "arms", "formulations", "assignment_clusters",
-        "parents", "matings", "pregnancies", "birth_cohorts", "conceptuses", "support_episodes", "offspring",
-        "generations", "lineage_links", "stage_transitions", "requirements", "assays", "qc_records", "observations",
-        "evidence_ledger", "limitations",
-    }
-    missing = sorted(required - report.keys())
-    if missing:
-        raise ValueError(f"source {source_id} is missing native report fields: {', '.join(missing)}")
-    reconstructed = {
-        "schema_id": INPUT_SCHEMA_ID, "dataset_id": report["dataset_id"], "scope_id": report["scope_id"],
-        "species_id": report["species_id"], "model_class": report["model_class"], "intervention": report["intervention"],
-        "administration_route": report["administration_route"], "target": report["target"], "time_unit": report["time_unit"],
-        "support_context": report["support_context"], "research_scope": report["research_scope"],
-        "provenance": report["dataset_provenance"], **{name: report[name] for name in (
-            "strata", "arms", "formulations", "assignment_clusters", "parents", "matings", "pregnancies", "birth_cohorts",
-            "conceptuses", "support_episodes", "offspring", "generations", "lineage_links", "stage_transitions",
-            "requirements", "assays", "qc_records", "observations", "evidence_ledger",
-        )}, "limitations": report["limitations"],
-    }
-    try:
-        expected = _build_report(reconstructed)
-    except (TypeError, AttributeError, KeyError) as error:
-        raise ValueError(f"source {source_id} has invalid native reconstruction structure: {error}") from error
-    if not _json_exact_equal(report, expected):
-        raise ValueError(f"source {source_id} reproductive/developmental native identities, transitions, counts, gates, claims, or readiness mirrors are inconsistent")
-    return report
+    """Structurally verify an emitted reproductive/developmental report without invoking ``_build_report``."""
+    _empirical_core.verify_emitted_report_v1(
+        document,
+        _report_spec(),
+        source_id=source_id,
+        limits={
+            "MAX_INPUT_BYTES": MAX_INPUT_BYTES,
+            "MAX_JSON_NESTING": MAX_JSON_NESTING,
+            "MAX_JSON_NODES": MAX_JSON_NODES,
+            "MAX_ARMS": MAX_ARMS,
+            "MAX_STRATA": MAX_STRATA,
+            "MAX_FORMULATIONS": MAX_FORMULATIONS,
+            "MAX_ASSIGNMENT_CLUSTERS": MAX_ASSIGNMENT_CLUSTERS,
+            "MAX_GENERATIONS": MAX_GENERATIONS,
+            "MAX_TYPED_RECORDS": MAX_TYPED_RECORDS,
+            "MAX_LINEAGE_LINKS": MAX_LINEAGE_LINKS,
+            "MAX_REQUIREMENTS": MAX_REQUIREMENTS,
+            "MAX_ASSAYS": MAX_ASSAYS,
+            "MAX_QC_RECORDS": MAX_QC_RECORDS,
+            "MAX_OBSERVATIONS": MAX_OBSERVATIONS,
+            "MAX_OBSERVATIONS_PER_SUBJECT": MAX_OBSERVATIONS_PER_SUBJECT,
+            "MAX_SCHEDULE_ASSESSMENTS": MAX_SCHEDULE_ASSESSMENTS,
+            "MAX_REQUIRED_COMBINATIONS": MAX_REQUIRED_COMBINATIONS,
+            "MAX_CANDIDATE_SCOPES": MAX_CANDIDATE_SCOPES,
+            "MAX_GRAPH_WORK": MAX_GRAPH_WORK,
+            "MAX_BLOCKING_REASONS": MAX_BLOCKING_REASONS,
+            "MAX_GAPS_RETAINED": MAX_GAPS_RETAINED,
+            "MAX_OUTPUT_BYTES": MAX_OUTPUT_BYTES,
+        },
+        nonclaims=NONCLAIMS,
+        limitations=LIMITATIONS,
+    )
+    return document
 
 
-def encode_reproductive_developmental_empirical(report: Mapping[str, Any]) -> bytes:
+def encode_reproductive_developmental_empirical(report: Mapping[str, Any], *, validate: bool = False) -> bytes:
     """Stream deterministic exact-decimal canonical JSON plus one bounded newline."""
-    writer = _CanonicalWriter(MAX_OUTPUT_BYTES)
-    _emit_canonical(report, writer)
+    writer = _strict_json.CanonicalWriter(
+        MAX_OUTPUT_BYTES,
+        ensure_ascii=False,
+        indent=None,
+        label="reproductive/developmental empirical report",
+    )
+    _strict_json.emit_canonical(
+        report,
+        writer,
+        max_nesting=MAX_JSON_NESTING,
+    )
     writer.write(b"\n")
-    return writer.finish()
+    encoded = writer.finish()
+    if validate and isinstance(report, Mapping) and "schema_id" in report:
+        _validate_emitted_report(report)
+    return encoded

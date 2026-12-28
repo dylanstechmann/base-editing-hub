@@ -7,24 +7,36 @@ cancer risk.
 
 from __future__ import annotations
 
-import json
 import math
 from collections.abc import Mapping, Sequence
-from decimal import Decimal, localcontext
 from pathlib import Path
 from typing import Any
 
+from ._simulator_core import (
+    CLONE_ROLES,
+    bounded_missing_extra_message,
+    comparison_delta,
+    encode_simulator_report,
+    grid_index,
+    linear_from_log,
+    load_simulator_json,
+    log2_difference,
+    log_sum_exp,
+    preflight_active_id_budgets,
+    require_fraction,
+    require_keys,
+    require_mapping,
+    require_number,
+    require_sequence,
+    require_text,
+    role_log_totals,
+    validate_simulator_input_limits,
+    validate_time_grid,
+)
+from ._strict_json import bounded_repr
+
 SCHEMA_ID = "baseevidence-clonal-dynamics-simulation/1"
 INPUT_SCHEMA_ID = "baseevidence-clonal-dynamics-input/1"
-
-CLONE_ROLES = (
-    "resident",
-    "preexisting_somatic",
-    "intended_clean",
-    "unintended_bystander",
-    "unintended_off_target",
-    "other_engineered",
-)
 
 MAX_SCENARIOS = 16
 MAX_CLONES_PER_SCENARIO = 128
@@ -33,9 +45,10 @@ MAX_STEPS = 10_000
 MAX_CLONE_SAMPLES = 250_000
 MAX_HORIZON_YEARS = 1_000.0
 MAX_INPUT_BYTES = 10_000_000
+MAX_OUTPUT_BYTES = 64_000_000
+MAX_ACTIVE_ID_REFERENCES = 250_000
+MAX_ACTIVE_ID_JSON_BYTES = 20_000_000
 _INITIAL_SUM_TOLERANCE = 1e-12
-_GRID_TOLERANCE = 1e-9
-_LN2 = math.log(2.0)
 
 LIMITATIONS = (
     "Fixed total population: all values are normalized fractions, never absolute cell counts.",
@@ -54,118 +67,18 @@ LIMITATIONS = (
 )
 
 
-def _reject_constant(value: str) -> None:
-    raise ValueError(f"non-finite JSON number is not allowed: {value}")
-
-
-def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-    result: dict[str, Any] = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError(f"duplicate JSON object key: {key}")
-        result[key] = value
-    return result
-
-
 def load_clonal_dynamics_input(path: str | Path) -> dict[str, Any]:
-    """Load a bounded UTF-8 JSON input, rejecting duplicates and NaN/Infinity."""
-    source = Path(path)
-    raw = source.read_bytes()
-    if len(raw) > MAX_INPUT_BYTES:
-        raise ValueError(f"clonal-dynamics input exceeds {MAX_INPUT_BYTES} bytes")
-    try:
-        document = json.loads(
-            raw.decode("utf-8"),
-            object_pairs_hook=_unique_object,
-            parse_constant=_reject_constant,
-        )
-    except UnicodeDecodeError as error:
-        raise ValueError("clonal-dynamics input must be UTF-8 JSON") from error
-    if not isinstance(document, dict):
-        raise ValueError("clonal-dynamics input must be a JSON object")
-    return document
-
-
-def _mapping(value: Any, name: str) -> Mapping[str, Any]:
-    if not isinstance(value, Mapping) or any(not isinstance(key, str) for key in value):
-        raise ValueError(f"{name} must be an object with string keys")
-    return value
-
-
-def _sequence(value: Any, name: str) -> Sequence[Any]:
-    if isinstance(value, (str, bytes, bytearray)) or not isinstance(value, Sequence):
-        raise ValueError(f"{name} must be a sequence")
-    return value
-
-
-def _keys(
-    value: Mapping[str, Any],
-    *,
-    required: set[str],
-    optional: set[str] = frozenset(),
-    name: str,
-) -> None:
-    missing = sorted(required - value.keys())
-    unknown = sorted(value.keys() - required - optional)
-    if missing:
-        raise ValueError(f"{name} is missing required field(s): {', '.join(missing)}")
-    if unknown:
-        raise ValueError(f"{name} has unknown field(s): {', '.join(unknown)}")
-
-
-def _text(value: Any, name: str, *, maximum: int = 200, allow_empty: bool = False) -> str:
-    if not isinstance(value, str) or (not allow_empty and not value.strip()):
-        raise ValueError(f"{name} must be a {'string' if allow_empty else 'nonempty string'}")
-    if len(value) > maximum:
-        raise ValueError(f"{name} exceeds {maximum} characters")
-    return value
-
-
-def _number(value: Any, name: str) -> float:
-    if type(value) not in (int, float):
-        raise ValueError(f"{name} must be a finite number (booleans are not numbers)")
-    try:
-        number = float(value)
-    except (OverflowError, ValueError) as error:
-        raise ValueError(f"{name} must be a finite number") from error
-    if not math.isfinite(number):
-        raise ValueError(f"{name} must be a finite number (booleans are not numbers)")
-    return number
-
-
-def _fraction(value: Any, name: str) -> float:
-    number = _number(value, name)
-    if not 0.0 <= number <= 1.0:
-        raise ValueError(f"{name} must be between 0 and 1")
-    return number
-
-
-def _grid_index(value: float, step: float, name: str) -> int:
-    quotient = value / step
-    if not math.isfinite(quotient):
-        raise ValueError(f"{name} / step_years must be a finite grid index")
-    nearest = round(quotient)
-    if not math.isclose(quotient, nearest, rel_tol=0.0, abs_tol=_GRID_TOLERANCE):
-        raise ValueError(f"{name} must align with the step_years grid")
-    return int(nearest)
-
-
-def _validate_time(horizon_years: Any, step_years: Any) -> tuple[float, float, int]:
-    horizon = _number(horizon_years, "horizon_years")
-    step = _number(step_years, "step_years")
-    if not 0.0 < horizon <= MAX_HORIZON_YEARS:
-        raise ValueError(f"horizon_years must be greater than 0 and at most {MAX_HORIZON_YEARS}")
-    if not 0.0 < step <= horizon:
-        raise ValueError("step_years must be greater than 0 and no greater than horizon_years")
-    step_count = _grid_index(horizon, step, "horizon_years")
-    if step_count < 1 or step_count > MAX_STEPS:
-        raise ValueError(f"horizon_years / step_years must produce 1..{MAX_STEPS} steps")
-    return horizon, step, step_count
+    """Load a bounded UTF-8 JSON input, rejecting duplicates, pipes/non-regular files, and NaN/Infinity."""
+    return load_simulator_json(
+        path,
+        max_bytes=MAX_INPUT_BYTES,
+        label="clonal-dynamics input",
+    )
 
 
 def _validate_clone(value: Any, ploidy: int, name: str) -> dict[str, Any]:
-    clone = _mapping(value, name)
-    _keys(
+    clone = require_mapping(value, name)
+    require_keys(
         clone,
         required={
             "id",
@@ -178,17 +91,17 @@ def _validate_clone(value: Any, ploidy: int, name: str) -> dict[str, Any]:
         optional={"notes"},
         name=name,
     )
-    clone_id = _text(clone["id"], f"{name}.id")
+    clone_id = require_text(clone["id"], f"{name}.id")
     role = clone["role"]
     if role not in CLONE_ROLES:
-        raise ValueError(f"{name}.role must be one of {', '.join(CLONE_ROLES)}")
-    locus = _text(clone["locus"], f"{name}.locus")
-    initial = _fraction(clone["initial_cell_fraction"], f"{name}.initial_cell_fraction")
+        raise ValueError(f"{name}.role must be one of {', '.join(CLONE_ROLES)} (got {bounded_repr(role)})")
+    locus = require_text(clone["locus"], f"{name}.locus")
+    initial = require_fraction(clone["initial_cell_fraction"], f"{name}.initial_cell_fraction")
     altered = clone["altered_alleles_per_cell"]
     if type(altered) is not int or not 0 <= altered <= ploidy:
         raise ValueError(f"{name}.altered_alleles_per_cell must be an integer from 0 to ploidy")
-    growth = _number(clone["baseline_net_growth_per_year"], f"{name}.baseline_net_growth_per_year")
-    notes = _text(clone.get("notes", ""), f"{name}.notes", maximum=4000, allow_empty=True)
+    growth = require_number(clone["baseline_net_growth_per_year"], f"{name}.baseline_net_growth_per_year")
+    notes = require_text(clone.get("notes", ""), f"{name}.notes", maximum=4000, allow_empty=True)
     return {
         "id": clone_id,
         "role": role,
@@ -209,34 +122,41 @@ def _validate_exposure(
     step_count: int,
     name: str,
 ) -> dict[str, Any]:
-    exposure = _mapping(value, name)
-    _keys(
+    exposure = require_mapping(value, name)
+    require_keys(
         exposure,
         required={"id", "start_year", "end_year", "clone_net_growth_multipliers"},
         optional={"notes"},
         name=name,
     )
-    exposure_id = _text(exposure["id"], f"{name}.id")
-    start = _number(exposure["start_year"], f"{name}.start_year")
-    end = _number(exposure["end_year"], f"{name}.end_year")
+    exposure_id = require_text(exposure["id"], f"{name}.id")
+    start = require_number(exposure["start_year"], f"{name}.start_year")
+    end = require_number(exposure["end_year"], f"{name}.end_year")
     if start < 0.0 or end > horizon or not start < end:
         raise ValueError(f"{name} requires 0 <= start_year < end_year <= horizon_years")
-    start_step = _grid_index(start, step, f"{name}.start_year")
-    end_step = _grid_index(end, step, f"{name}.end_year")
+    start_step = grid_index(start, step, f"{name}.start_year")
+    end_step = grid_index(end, step, f"{name}.end_year")
     if not 0 <= start_step < end_step <= step_count:
         raise ValueError(f"{name} exposure boundaries must describe a nonempty aligned interval")
-    raw_multipliers = _mapping(exposure["clone_net_growth_multipliers"], f"{name}.clone_net_growth_multipliers")
+    raw_multipliers = require_mapping(exposure["clone_net_growth_multipliers"], f"{name}.clone_net_growth_multipliers")
     if set(raw_multipliers) != clone_ids:
-        missing = sorted(clone_ids - raw_multipliers.keys())
-        extra = sorted(raw_multipliers.keys() - clone_ids)
-        raise ValueError(f"{name} multipliers must cover every clone exactly (missing={missing}, unknown={extra})")
+        raise ValueError(
+            bounded_missing_extra_message(
+                f"{name} multipliers must cover every clone exactly",
+                clone_ids - raw_multipliers.keys(),
+                raw_multipliers.keys() - clone_ids,
+            )
+        )
     multipliers: dict[str, float] = {}
     for clone_id in sorted(clone_ids):
-        multiplier = _number(raw_multipliers[clone_id], f"{name}.clone_net_growth_multipliers.{clone_id}")
+        multiplier = require_number(
+            raw_multipliers[clone_id],
+            f"{name}.clone_net_growth_multipliers.{bounded_repr(clone_id)}",
+        )
         if multiplier < 0.0:
-            raise ValueError(f"{name} multiplier for {clone_id} must be nonnegative")
+            raise ValueError(f"{name} multiplier for {bounded_repr(clone_id)} must be nonnegative")
         multipliers[clone_id] = multiplier
-    notes = _text(exposure.get("notes", ""), f"{name}.notes", maximum=4000, allow_empty=True)
+    notes = require_text(exposure.get("notes", ""), f"{name}.notes", maximum=4000, allow_empty=True)
     return {
         "id": exposure_id,
         "start_year": start,
@@ -265,14 +185,14 @@ def _validate_scenarios(
     total_clone_samples = 0
     for scenario_index, raw_scenario in enumerate(scenarios):
         name = f"scenarios[{scenario_index}]"
-        scenario = _mapping(raw_scenario, name)
-        _keys(scenario, required={"id", "description", "clones"}, optional={"exposure_windows"}, name=name)
-        scenario_id = _text(scenario["id"], f"{name}.id")
+        scenario = require_mapping(raw_scenario, name)
+        require_keys(scenario, required={"id", "description", "clones"}, optional={"exposure_windows"}, name=name)
+        scenario_id = require_text(scenario["id"], f"{name}.id")
         if scenario_id in scenario_ids:
-            raise ValueError(f"duplicate scenario id: {scenario_id}")
+            raise ValueError(f"duplicate scenario id: {bounded_repr(scenario_id)}")
         scenario_ids.add(scenario_id)
-        description = _text(scenario["description"], f"{name}.description", maximum=4000)
-        raw_clones = _sequence(scenario["clones"], f"{name}.clones")
+        description = require_text(scenario["description"], f"{name}.description", maximum=4000)
+        raw_clones = require_sequence(scenario["clones"], f"{name}.clones")
         if not raw_clones:
             raise ValueError(f"{name}.clones must be nonempty")
         if len(raw_clones) > MAX_CLONES_PER_SCENARIO:
@@ -282,7 +202,7 @@ def _validate_scenarios(
         for clone_index, raw_clone in enumerate(raw_clones):
             clone = _validate_clone(raw_clone, ploidy, f"{name}.clones[{clone_index}]")
             if clone["id"] in clone_ids:
-                raise ValueError(f"{name} has duplicate clone id: {clone['id']}")
+                raise ValueError(f"{name} has duplicate clone id: {bounded_repr(clone['id'])}")
             clone_ids.add(clone["id"])
             clones.append(clone)
         initial_total = math.fsum(clone["initial_cell_fraction"] for clone in clones)
@@ -292,7 +212,7 @@ def _validate_scenarios(
             raise ValueError(f"{name} initial_cell_fraction values must sum to 1 within {_INITIAL_SUM_TOLERANCE}")
         for clone in clones:
             clone["initial_cell_fraction"] /= initial_total
-        raw_exposures = _sequence(scenario.get("exposure_windows", []), f"{name}.exposure_windows")
+        raw_exposures = require_sequence(scenario.get("exposure_windows", []), f"{name}.exposure_windows")
         if len(raw_exposures) > MAX_EXPOSURE_WINDOWS_PER_SCENARIO:
             raise ValueError(f"{name} exceeds {MAX_EXPOSURE_WINDOWS_PER_SCENARIO} exposure windows")
         exposures: list[dict[str, Any]] = []
@@ -307,7 +227,7 @@ def _validate_scenarios(
                 name=f"{name}.exposure_windows[{exposure_index}]",
             )
             if exposure["id"] in exposure_ids:
-                raise ValueError(f"{name} has duplicate exposure id: {exposure['id']}")
+                raise ValueError(f"{name} has duplicate exposure id: {bounded_repr(exposure['id'])}")
             exposure_ids.add(exposure["id"])
             exposures.append(exposure)
         total_clone_samples += (step_count + 1) * len(clones)
@@ -324,41 +244,6 @@ def _validate_scenarios(
     return validated
 
 
-def _log_sum_exp(values: Sequence[float | None]) -> float | None:
-    """Return a finite log sum, or None only when every input is structural zero."""
-    present = [value for value in values if value is not None]
-    if not present:
-        return None
-    maximum = max(present)
-    total = math.fsum(math.exp(value - maximum) for value in present)
-    result = maximum + math.log(total)
-    if not math.isfinite(result):
-        raise ValueError("log-sum-exp normalization produced a non-finite value")
-    return result
-
-
-def _linear_from_log(log_fraction: float | None) -> tuple[float, bool]:
-    """Return linear display value and whether a positive state underflowed to zero."""
-    if log_fraction is None:
-        return 0.0, False
-    linear = math.exp(log_fraction)
-    return linear, linear == 0.0
-
-
-def _role_log_totals(
-    clones: Sequence[Mapping[str, Any]],
-    log_fractions: Sequence[float | None],
-) -> dict[str, float | None]:
-    return {
-        role: _log_sum_exp([
-            log_fraction
-            for clone, log_fraction in zip(clones, log_fractions, strict=True)
-            if clone["role"] == role
-        ])
-        for role in CLONE_ROLES
-    }
-
-
 def _sample(
     clones: Sequence[Mapping[str, Any]],
     log_fractions: Sequence[float | None],
@@ -369,11 +254,13 @@ def _sample(
 ) -> dict[str, Any]:
     clone_samples: dict[str, Any] = {}
     for clone, log_cell_fraction in zip(clones, log_fractions, strict=True):
-        cell_fraction, cell_underflow = _linear_from_log(log_cell_fraction)
+        cell_fraction, cell_underflow = linear_from_log(log_cell_fraction)
+        assert cell_fraction is not None
         altered = clone["altered_alleles_per_cell"]
         if altered > 0 and log_cell_fraction is not None:
             log_vaf = log_cell_fraction + math.log(altered / ploidy)
-            vaf, vaf_underflow = _linear_from_log(log_vaf)
+            vaf, vaf_underflow = linear_from_log(log_vaf)
+            assert vaf is not None
         else:
             log_vaf = None
             vaf = 0.0
@@ -393,18 +280,21 @@ def _sample(
             "clone_threshold_observable_cell_fraction": cell_fraction if threshold_met else None,
             "clone_threshold_observable_locus_variant_allele_fraction": vaf if threshold_met else None,
         }
-    role_logs = _role_log_totals(clones, log_fractions)
+    role_logs = role_log_totals(clones, log_fractions)
     role_values: dict[str, float] = {}
     role_underflow: dict[str, bool] = {}
     for role, log_total in role_logs.items():
-        role_values[role], role_underflow[role] = _linear_from_log(log_total)
-    unintended_log = _log_sum_exp([
-        role_logs["unintended_bystander"],
-        role_logs["unintended_off_target"],
-    ])
-    unintended_linear, unintended_underflow = _linear_from_log(unintended_log)
+        val, flag = linear_from_log(log_total)
+        assert val is not None
+        role_values[role] = val
+        role_underflow[role] = flag
+    unintended_log = log_sum_exp(
+        [role_logs["unintended_bystander"], role_logs["unintended_off_target"]],
+        error_message="log-sum-exp normalization produced a non-finite value",
+    )
+    unintended_linear, unintended_underflow = linear_from_log(unintended_log)
     intended_log = role_logs["intended_clean"]
-    intended_linear, intended_underflow = _linear_from_log(intended_log)
+    intended_linear, intended_underflow = linear_from_log(intended_log)
     return {
         "time_years": time_years,
         "active_exposure_window_ids": active_exposure_ids,
@@ -445,9 +335,12 @@ def _advance(
         exponent = clone["baseline_net_growth_per_year"] * step * multipliers[clone_id]
         log_weight = log_fraction + exponent
         if not math.isfinite(exponent) or not math.isfinite(log_weight):
-            raise ValueError(f"non-finite effective log weight for clone {clone_id} at step {step_index}")
+            raise ValueError(f"non-finite effective log weight for clone {bounded_repr(clone_id)} at step {step_index}")
         log_weights.append(log_weight)
-    normalizer = _log_sum_exp(log_weights)
+    normalizer = log_sum_exp(
+        log_weights,
+        error_message="log-sum-exp normalization produced a non-finite value",
+    )
     if normalizer is None:
         raise ValueError(f"normalization failed at step {step_index}; every clone is a structural zero")
     normalized: list[float | None] = []
@@ -457,29 +350,9 @@ def _advance(
             continue
         log_fraction = log_weight - normalizer
         if not math.isfinite(log_fraction):
-            raise ValueError(f"non-finite normalized log fraction for clone {clone['id']} at step {step_index}")
+            raise ValueError(f"non-finite normalized log fraction for clone {bounded_repr(clone['id'])} at step {step_index}")
         normalized.append(log_fraction)
     return normalized, active_ids
-
-
-def _log2_difference(final: float, initial: float) -> float | int:
-    """Compute a finite base-2 log ratio without requiring a linear ratio."""
-    log_ratio = final - initial
-    if math.isfinite(log_ratio):
-        result = log_ratio / _LN2
-        if math.isfinite(result):
-            return result
-    scale = max(1.0, abs(final), abs(initial))
-    result = ((final / scale) / _LN2 - (initial / scale) / _LN2) * scale
-    if math.isfinite(result):
-        return result
-    # Extreme finite floats can have a log2 difference beyond float range.
-    # JSON integers remain finite strict-JSON numbers, so retain that magnitude.
-    with localcontext() as context:
-        context.prec = 80
-        exact = (Decimal.from_float(final) - Decimal.from_float(initial)) / Decimal.from_float(_LN2)
-        as_float = float(exact)
-        return as_float if math.isfinite(as_float) else int(exact)
 
 
 def _fold_metrics(log_values: Sequence[float | None], prefix: str) -> dict[str, Any]:
@@ -494,7 +367,7 @@ def _fold_metrics(log_values: Sequence[float | None], prefix: str) -> dict[str, 
             log2_key: None,
             status_key: "undefined_zero_denominator",
         }
-    log2_fold_change = _log2_difference(final, initial)
+    log2_fold_change = log2_difference(final, initial)
     log_ratio = final - initial
     try:
         linear = math.exp(log_ratio)
@@ -511,9 +384,9 @@ def _state_summary(log_values: Sequence[float | None], prefix: str) -> dict[str,
     initial_log = log_values[0]
     final_log = log_values[-1]
     max_log = max((value for value in log_values if value is not None), default=None)
-    initial, initial_underflow = _linear_from_log(initial_log)
-    final, final_underflow = _linear_from_log(final_log)
-    maximum, max_underflow = _linear_from_log(max_log)
+    initial, initial_underflow = linear_from_log(initial_log)
+    final, final_underflow = linear_from_log(final_log)
+    maximum, max_underflow = linear_from_log(max_log)
     return {
         f"initial_{prefix}": initial,
         f"initial_log_{prefix}": initial_log,
@@ -566,27 +439,6 @@ def _identity(clone: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
-def _comparison_delta(
-    current_linear: float,
-    reference_linear: float,
-    current_log: float | None,
-    reference_log: float | None,
-    current_underflow: bool,
-    reference_underflow: bool,
-) -> dict[str, Any]:
-    """Compare display fractions without hiding underflowed log-state changes."""
-    underflowed = current_underflow or reference_underflow
-    return {
-        "linear_delta": None if underflowed else current_linear - reference_linear,
-        "status": "underflowed_operand" if underflowed else "defined",
-        "log2_ratio": (
-            _log2_difference(current_log, reference_log)
-            if current_log is not None and reference_log is not None
-            else None
-        ),
-    }
-
-
 def _summary_comparison_deltas(
     current: Mapping[str, Any],
     reference: Mapping[str, Any],
@@ -596,7 +448,7 @@ def _summary_comparison_deltas(
     for prefix in prefixes:
         for period in ("initial", "final", "max"):
             metric = f"{period}_{prefix}"
-            deltas[metric] = _comparison_delta(
+            deltas[metric] = comparison_delta(
                 current[metric],
                 reference[metric],
                 current[f"{period}_log_{prefix}"],
@@ -663,7 +515,7 @@ def _comparison(scenario: Mapping[str, Any], baseline: Mapping[str, Any]) -> dic
         "baseline_scenario_id": baseline["id"],
         "clone_deltas": clone_deltas,
         "role_cell_fraction_deltas": role_deltas,
-        "final_intended_clean_cell_fraction_delta": _comparison_delta(
+        "final_intended_clean_cell_fraction_delta": comparison_delta(
             current_final["intended_clean_cell_fraction"],
             baseline_final["intended_clean_cell_fraction"],
             current_final["log_intended_clean_cell_fraction"],
@@ -671,7 +523,7 @@ def _comparison(scenario: Mapping[str, Any], baseline: Mapping[str, Any]) -> dic
             current_final["intended_clean_cell_fraction_float_underflow"],
             baseline_final["intended_clean_cell_fraction_float_underflow"],
         ),
-        "final_unintended_edit_cell_fraction_delta": _comparison_delta(
+        "final_unintended_edit_cell_fraction_delta": comparison_delta(
             current_final["unintended_edit_cell_fraction"],
             baseline_final["unintended_edit_cell_fraction"],
             current_final["log_unintended_edit_cell_fraction"],
@@ -699,8 +551,15 @@ def simulate_clonal_dynamics(
     """
     if type(ploidy) is not int or ploidy not in (1, 2):
         raise ValueError("ploidy must be integer 1 (haploid) or 2 (diploid)")
-    horizon, step, step_count = _validate_time(horizon_years, step_years)
-    raw_scenarios = _sequence(scenarios, "scenarios")
+    horizon, step, step_count = validate_time_grid(
+        horizon_years,
+        step_years,
+        horizon_field="horizon_years",
+        step_field="step_years",
+        max_horizon=MAX_HORIZON_YEARS,
+        max_steps=MAX_STEPS,
+    )
+    raw_scenarios = require_sequence(scenarios, "scenarios")
     validated = _validate_scenarios(
         raw_scenarios,
         ploidy=ploidy,
@@ -708,14 +567,23 @@ def simulate_clonal_dynamics(
         step=step,
         step_count=step_count,
     )
-    raw_thresholds = _mapping(detection_threshold_cell_fraction, "detection_threshold_cell_fraction")
+    preflight_active_id_budgets(
+        [scenario["exposure_windows"] for scenario in validated],
+        max_references=MAX_ACTIVE_ID_REFERENCES,
+        max_json_bytes=MAX_ACTIVE_ID_JSON_BYTES,
+    )
+    raw_thresholds = require_mapping(detection_threshold_cell_fraction, "detection_threshold_cell_fraction")
     loci = {clone["locus"] for scenario in validated for clone in scenario["clones"]}
     if set(raw_thresholds) != loci:
-        missing = sorted(loci - raw_thresholds.keys())
-        extra = sorted(raw_thresholds.keys() - loci)
-        raise ValueError(f"detection thresholds must cover every tracked locus exactly (missing={missing}, unknown={extra})")
+        raise ValueError(
+            bounded_missing_extra_message(
+                "detection thresholds must cover every tracked locus exactly",
+                loci - raw_thresholds.keys(),
+                raw_thresholds.keys() - loci,
+            )
+        )
     thresholds = {
-        locus: _fraction(raw_thresholds[locus], f"detection_threshold_cell_fraction.{locus}")
+        locus: require_fraction(raw_thresholds[locus], f"detection_threshold_cell_fraction.{bounded_repr(locus)}")
         for locus in sorted(loci)
     }
 
@@ -803,8 +671,9 @@ def simulate_clonal_dynamics(
 
 def simulate_clonal_dynamics_input(document: Mapping[str, Any]) -> dict[str, Any]:
     """Validate a schemaed input object and run the clonal-dynamics simulator."""
-    document = _mapping(document, "clonal-dynamics input")
-    _keys(
+    validate_simulator_input_limits(document, "clonal-dynamics input")
+    document = require_mapping(document, "clonal-dynamics input")
+    require_keys(
         document,
         required={
             "schema_id",
@@ -828,5 +697,9 @@ def simulate_clonal_dynamics_input(document: Mapping[str, Any]) -> dict[str, Any
 
 
 def encode_clonal_dynamics(report: Mapping[str, Any]) -> bytes:
-    """Encode one deterministic finite JSON report with a trailing newline."""
-    return (json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
+    """Stream deterministic bounded strict-finite JSON with a trailing newline."""
+    return encode_simulator_report(
+        report,
+        max_bytes=MAX_OUTPUT_BYTES,
+        label="clonal-dynamics report",
+    )

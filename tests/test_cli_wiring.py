@@ -1,13 +1,20 @@
 import io
+import json
+import os
 import stat
+import subprocess
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
+from baseevidence import atomic_io
 from baseevidence import cli as cli_module
 from baseevidence.cli import _data_root, main
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 def receipt(name="be-datahive"):
@@ -36,6 +43,14 @@ class NativeOutputPublicationRegressionMixin:
             stdout.flush()
         return code, raw_stdout.getvalue(), stderr.getvalue()
 
+    def _assert_no_temp_artifacts(self, root, target):
+        prefixes = tuple(
+            prefix
+            for prefix in (self.native_temporary_prefix, f".{target.name}.tmp-")
+            if prefix
+        )
+        self.assertFalse(any(item.name.startswith(prefixes) for item in root.iterdir()))
+
     def test_cli_post_link_revalidation_failure_removes_only_published_inode(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -56,7 +71,7 @@ class NativeOutputPublicationRegressionMixin:
             self.assertEqual(b"", stdout)
             self.assertNotIn("Traceback", stderr)
             self.assertFalse(target.exists())
-            self.assertFalse(any(item.name.startswith(self.native_temporary_prefix) for item in root.iterdir()))
+            self._assert_no_temp_artifacts(root, target)
 
     def test_cli_post_link_fsync_failure_removes_only_published_inode(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -75,7 +90,7 @@ class NativeOutputPublicationRegressionMixin:
             self.assertEqual(b"", stdout)
             self.assertNotIn("Traceback", stderr)
             self.assertFalse(target.exists())
-            self.assertFalse(any(item.name.startswith(self.native_temporary_prefix) for item in root.iterdir()))
+            self._assert_no_temp_artifacts(root, target)
 
     def test_cli_post_link_revalidation_failure_preserves_racing_replacement(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -99,7 +114,7 @@ class NativeOutputPublicationRegressionMixin:
             self.assertEqual(b"", stdout)
             self.assertNotIn("Traceback", stderr)
             self.assertEqual(winner, target.read_bytes())
-            self.assertFalse(any(item.name.startswith(self.native_temporary_prefix) for item in root.iterdir()))
+            self._assert_no_temp_artifacts(root, target)
 
     def test_cli_pre_existing_destination_is_preserved(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -113,7 +128,7 @@ class NativeOutputPublicationRegressionMixin:
             self.assertNotIn("Traceback", stderr)
             self.assertIn("append-only", stderr)
             self.assertEqual(sentinel, target.read_bytes())
-            self.assertFalse(any(item.name.startswith(self.native_temporary_prefix) for item in root.iterdir()))
+            self._assert_no_temp_artifacts(root, target)
 
     def test_cli_link_race_preserves_racing_destination(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -133,7 +148,24 @@ class NativeOutputPublicationRegressionMixin:
             self.assertNotIn("Traceback", stderr)
             self.assertIn("append-only", stderr)
             self.assertEqual(winner, target.read_bytes())
-            self.assertFalse(any(item.name.startswith(self.native_temporary_prefix) for item in root.iterdir()))
+            self._assert_no_temp_artifacts(root, target)
+
+    def test_cli_broken_pipe_stdout_preserves_published_output(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "broken-pipe.json"
+            broken = mock.Mock()
+            broken.buffer.write.side_effect = BrokenPipeError("TEST closed pipe")
+            stderr = io.StringIO()
+            with mock.patch.object(cli_module.sys, "stdout", broken), \
+                    mock.patch.object(cli_module.sys, "stderr", stderr), \
+                    self.assertRaises(SystemExit) as caught:
+                main([self.native_command, "--dataset", str(self.native_dataset), "--out", str(target)])
+            self.assertEqual(2, caught.exception.code)
+            self.assertTrue(target.is_file())
+            self.assertGreater(target.stat().st_size, 0)
+            self.assertNotIn("Traceback", stderr.getvalue())
+            self._assert_no_temp_artifacts(root, target)
 
 
 class PagedForceChecks(unittest.TestCase):
@@ -366,6 +398,137 @@ class DataRootChecks(unittest.TestCase):
 
 def _paged(out):
     return [out / "rows.jsonl", out / "raw" / "pages.jsonl.gz", *sorted(out.glob("receipt*.json"))]
+
+
+class AtomicIOPublicationAndCLIErgonomicsTests(unittest.TestCase):
+    def test_write_exclusive_atomic_fallback_without_dir_fd_and_non_hardlink_fs(self):
+        payload = b'{"ok":true}\n'
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target_no_dir_fd = root / "no-dir-fd.json"
+            with mock.patch.object(atomic_io.os, "supports_dir_fd", set()):
+                atomic_io.write_exclusive_atomic(target_no_dir_fd, payload, revalidate=True)
+            self.assertEqual(target_no_dir_fd.read_bytes(), payload)
+            self.assertEqual([item.name for item in root.iterdir()], ["no-dir-fd.json"])
+
+            import errno
+            for err_no in (errno.EOPNOTSUPP, errno.EPERM):
+                with self.subTest(err_no=err_no):
+                    target = root / f"no-hardlink-{err_no}.json"
+                    with mock.patch.object(
+                        atomic_io.os,
+                        "link",
+                        side_effect=OSError(err_no, "hardlink unsupported"),
+                    ):
+                        atomic_io.write_exclusive_atomic(target, payload, revalidate=True)
+                    self.assertEqual(target.read_bytes(), payload)
+                    self.assertFalse(
+                        any(item.name.startswith(f".{target.name}.tmp-") for item in root.iterdir())
+                    )
+
+    def test_write_stdout_bytes_propagates_broken_pipe_and_supports_stringio(self):
+        broken = mock.Mock()
+        broken.buffer.write.side_effect = BrokenPipeError("broken")
+        with mock.patch.object(atomic_io.sys, "stdout", broken):
+            with self.assertRaises(BrokenPipeError):
+                atomic_io.write_stdout_bytes(b"hello\n")
+
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            atomic_io.write_stdout_bytes("café\n".encode("utf-8"))
+        self.assertEqual(buf.getvalue(), "café\n")
+
+    def test_cli_version_lazy_imports_and_clean_runtime_errors(self):
+        version_probe = (
+            "import sys; from baseevidence.cli import main\n"
+            "try:\n    main(['--version'])\n"
+            "except SystemExit:\n    pass\n"
+            "mods = sorted(m for m in sys.modules if m == 'baseevidence' or m.startswith('baseevidence.'))\n"
+            "print(len(mods)); print(','.join(mods))"
+        )
+        res = subprocess.run(
+            [sys.executable, "-B", "-c", version_probe],
+            cwd=REPO_ROOT,
+            env=dict(os.environ, PYTHONPATH=str(REPO_ROOT / "src")),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(res.returncode, 0, res.stderr)
+        ver_mod_count = int(res.stdout.strip().splitlines()[1])
+        self.assertLessEqual(ver_mod_count, 10, res.stdout)
+
+        count_probe = (
+            "import sys; from baseevidence.cli import main; "
+            "main(['change-class', 'A', 'G', '--coordinate-system', 'reference_forward_strand']); "
+            "mods = sorted(m for m in sys.modules if m == 'baseevidence' or m.startswith('baseevidence.')); "
+            "print(len(mods)); print(','.join(mods))"
+        )
+        res2 = subprocess.run(
+            [sys.executable, "-B", "-c", count_probe],
+            cwd=REPO_ROOT,
+            env=dict(os.environ, PYTHONPATH=str(REPO_ROOT / "src")),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(res2.returncode, 0, res2.stderr)
+        mod_count = int(res2.stdout.strip().splitlines()[1])
+        self.assertLessEqual(mod_count, 10, res2.stdout)
+
+        with tempfile.TemporaryDirectory() as directory:
+            bad_json = Path(directory) / "bad.json"
+            bad_json.write_text("{bad", encoding="utf-8")
+            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as stderr, self.assertRaises(SystemExit) as caught:
+                main(["assess-delivery-coverage-evidence", "--dataset", str(bad_json)])
+            self.assertEqual(caught.exception.code, 2)
+            err_text = stderr.getvalue()
+            self.assertIn("error:", err_text)
+            self.assertNotIn("usage:", err_text)
+            self.assertNotIn("simulate-clonal-dynamics", err_text)
+
+    def test_cli_quiet_and_summary_flags(self):
+        demo = REPO_ROOT / "examples" / "delivery_cell_coverage_empirical_demo.json"
+        with tempfile.TemporaryDirectory() as directory:
+            out_quiet = Path(directory) / "quiet.json"
+            out_summary = Path(directory) / "summary.json"
+            with redirect_stdout(io.StringIO()) as stdout_q:
+                self.assertEqual(
+                    main(["assess-delivery-coverage-evidence", "--dataset", str(demo), "--out", str(out_quiet), "--quiet"]),
+                    0,
+                )
+            self.assertEqual(stdout_q.getvalue(), "")
+            self.assertTrue(out_quiet.is_file())
+
+            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as stderr_q, self.assertRaises(SystemExit) as caught:
+                main(["assess-delivery-coverage-evidence", "--dataset", str(demo), "--quiet"])
+            self.assertEqual(caught.exception.code, 2)
+            self.assertIn("--quiet requires --out", stderr_q.getvalue())
+
+            with redirect_stdout(io.StringIO()) as stdout_s:
+                self.assertEqual(
+                    main(["assess-delivery-coverage-evidence", "--dataset", str(demo), "--out", str(out_summary), "--summary"]),
+                    0,
+                )
+            summary = json.loads(stdout_s.getvalue())
+            self.assertEqual(summary["out"], str(out_summary))
+            self.assertEqual(summary["maximum_positive_claim"], "none")
+            self.assertEqual(out_summary.read_bytes(), out_quiet.read_bytes())
+
+    def test_wave26_to_29_commands_succeed_under_stringio_redirect(self):
+        demos = (
+            ("assess-regenerative-repair-evidence", "regenerative_repair_empirical_demo.json"),
+            ("assess-combination-interaction-evidence", "combination_interaction_empirical_demo.json"),
+            ("assess-genomic-instability-oncogenic-evidence", "genomic_instability_oncogenic_empirical_demo.json"),
+            ("assess-delivery-coverage-evidence", "delivery_cell_coverage_empirical_demo.json"),
+        )
+        for cmd, filename in demos:
+            with self.subTest(cmd=cmd):
+                buf = io.StringIO()
+                with redirect_stdout(buf):
+                    self.assertEqual(main([cmd, "--dataset", str(REPO_ROOT / "examples" / filename)]), 0)
+                parsed = json.loads(buf.getvalue())
+                self.assertIn("schema_id", parsed)
 
 
 if __name__ == "__main__":

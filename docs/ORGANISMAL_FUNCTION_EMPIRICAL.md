@@ -265,9 +265,11 @@ exactly `measured_complete_for_research_evidence`.
 
 ## Cross-model safety ledger adapter
 
-`compose-safety-evidence-ledger` accepts the exact native schema and privately
-revalidates it with `_validate_emitted_report` / the private `_build_report`,
-never the public assessment entrypoint. Exact report bytes and SHA-256 pins are
+`compose-safety-evidence-ledger` accepts the exact native schema and
+structurally verifies it with `SourcePlan` / `verify_emitted_report_v1`
+(checking exact native identities, conservation, gates, claims, and mirrors
+without live `_build_report` re-execution or calling the public assessment
+entrypoint). Exact report bytes and SHA-256 pins are
 mandatory. The adapter retains compact snapshots for all seven domains,
 per-observation and per-unit statuses, pathology grid and cohort summaries, and
 per-row adverse outcome reconciliation. Requirements support exact
@@ -301,8 +303,9 @@ basehub compose-safety-evidence-ledger \
 The original `request.json`, all pre-Wave-19 source artifacts, and their replay
 hashes are unchanged. Composition flags remain
 `simulation_models_rerun=false`, `calibration_rerun=false`,
-`public_assessment_entrypoints_invoked=false`, and
-`empirical_assessments_recomputed_for_native_validation=true`. No conflict
+`public_assessment_entrypoints_invoked=false`, and the frozen compatibility flag
+`empirical_assessments_recomputed_for_native_validation=true` (no live
+`_build_report` re-execution occurs). No conflict
 winner or composite readiness is permitted.
 
 ## Resource limits
@@ -390,3 +393,6 @@ ledger revalidation, exact ID gaps, optional-outcome omissions, and recursive
 ledger replay. The independent audit history comprises ten initial findings,
 three closure findings, and two final findings, all remediated, with final clean
 closure.
+
+Inspect the machine-generated contract (`required_root_keys`, enums, `NONCLAIMS`,
+selectors, and limits) via `basehub schema --contract organismal_function_empirical`.

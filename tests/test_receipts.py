@@ -150,8 +150,8 @@ class ReceiptChecks(unittest.TestCase):
                 main(["verify-receipts", str(first), str(second)])
             self.assertEqual(raised.exception.code, 2)
             self.assertEqual(stdout.getvalue(), "")
-            self.assertIn("usage:", stderr.getvalue())
-            self.assertIn("Duplicate receipt basename", stderr.getvalue())
+            self.assertIn("error: Duplicate receipt basename", stderr.getvalue())
+            self.assertNotIn("usage:", stderr.getvalue())
 
     def test_verify_receipts_processes_all_twenty_committed_receipts(self):
         paths = sorted((ROOT / "data").glob("*receipt*.json"))

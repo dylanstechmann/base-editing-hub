@@ -1,10 +1,10 @@
 import copy
 import hashlib
+import importlib
 import io
 import json
 import os
 import random
-import runpy
 import shutil
 import subprocess
 import sys
@@ -18,9 +18,12 @@ from unittest import mock
 from baseevidence import combination_interaction_empirical as empirical
 from baseevidence import cross_model_safety_ledger as ledger_module
 from baseevidence.cli import main
+from baseevidence.ledger import composer as ledger_composer
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 TEST_DIR = Path(__file__).resolve().parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 EXAMPLE_DIR = REPO_ROOT / "examples" / "cross_model_safety_ledger"
 DEMO_INPUT = REPO_ROOT / "examples" / "combination_interaction_empirical_demo.json"
 NEW_ARTIFACT = EXAMPLE_DIR / "combination_interaction_empirical.json"
@@ -29,9 +32,12 @@ SCOPE = "TEST-ONLY-wave27-combination-interaction-declared-unverified-scope"
 DOMAINS = tuple(ledger_module.COMBINATION_INTERACTION_EMPIRICAL_DOMAINS.values())
 SELECTORS = tuple(ledger_module.COMBINATION_SELECTOR_KINDS)
 
-NATIVE = runpy.run_path(str(TEST_DIR / "test_combination_interaction_empirical.py"))
-measured_document = NATIVE["measured_document"]
-mixed_persistent_rechallenge_document = NATIVE["mixed_persistent_rechallenge_document"]
+_NATIVE_MOD = sys.modules.get("test_combination_interaction_empirical") or importlib.import_module(
+    "tests.test_combination_interaction_empirical"
+)
+NATIVE = vars(_NATIVE_MOD)
+measured_document = _NATIVE_MOD.measured_document
+mixed_persistent_rechallenge_document = _NATIVE_MOD.mixed_persistent_rechallenge_document
 
 
 def recursive_reorder(value):
@@ -218,23 +224,23 @@ class Wave27CombinationInteractionLedgerChecks(unittest.TestCase):
         self.assertEqual(len(demo_input_raw), 10697)
         self.assertEqual(hashlib.sha256(demo_input_raw).hexdigest(), "af2aeb57c78d624a1522663dff53fa39f6993f24825d541d693d79bb6db36b91")
         self.assertEqual(self.demo_raw, NEW_ARTIFACT.read_bytes())
-        self.assertEqual(len(self.demo_raw), 41063)
-        self.assertEqual(hashlib.sha256(self.demo_raw).hexdigest(), "12556494ef0eb42fb1c12c9ea1a6538913aa9ccba58c24a1f022dddd7d9c553f")
+        self.assertEqual(len(self.demo_raw), 39365)
+        self.assertEqual(hashlib.sha256(self.demo_raw).hexdigest(), "caa28a358b7e4b206e17125b4da3741efa9af2aa46c241bbfb7359ea4a5eea0b")
         request_raw = NEW_REQUEST.read_bytes()
         self.assertEqual(len(request_raw), 2503)
-        self.assertEqual(hashlib.sha256(request_raw).hexdigest(), "1be424167c6d04b8392611ee229c772c1bb87b159d3309a420d6ea0004af7652")
+        self.assertEqual(hashlib.sha256(request_raw).hexdigest(), "7c9b1d067f0dd81d1ff34f15c624d684ef8aa616148a07461542098967ee362e")
         request_document = json.loads(request_raw)
         self.assertEqual(request_document["reports"][0]["path"], "cross_model_safety_ledger/combination_interaction_empirical.json")
         self.assertEqual(request_document["reports"][0]["bytes"], len(self.demo_raw))
-        self.assertEqual(request_document["reports"][0]["sha256"], "12556494ef0eb42fb1c12c9ea1a6538913aa9ccba58c24a1f022dddd7d9c553f")
+        self.assertEqual(request_document["reports"][0]["sha256"], "caa28a358b7e4b206e17125b4da3741efa9af2aa46c241bbfb7359ea4a5eea0b")
         self.assertEqual(request_document["reports"][0]["scope_id"], "SYNTHETIC-TEST-ONLY-empty-combination-interaction-scope")
         for claim in request_document["claims"]:
             self.assertEqual([item["domain"] for item in claim["requirements"]], list(empirical.EMPIRICAL_DOMAINS))
             self.assertTrue(all(item.keys() == {"domain"} for item in claim["requirements"]))
         code, composed, stderr = invoke_cli(["compose-safety-evidence-ledger", "--request", str(NEW_REQUEST)])
         self.assertEqual(code, 0, stderr)
-        self.assertEqual(len(composed), 202334)
-        self.assertEqual(hashlib.sha256(composed).hexdigest(), "804a8cb14541f27081dddf96384ebd677d64723bbbdba45e4b208d32c3b4d344")
+        self.assertEqual(len(composed), 200612)
+        self.assertEqual(hashlib.sha256(composed).hexdigest(), "ded62d6daa7eb7f948f18fda1b4341d80a22412832a077ed413be5ade06ab879")
         self.assertTrue(composed.endswith(b"\n"))
         report = json.loads(composed, parse_float=Decimal)
         self.assertTrue(all(item["status"] == "blocked_missing" for item in report["coverage"]))
@@ -314,7 +320,9 @@ class Wave27CombinationInteractionLedgerChecks(unittest.TestCase):
             [(self.raws["animal"], SCOPE), (conflicting_raw, SCOPE)], [{"domain": empirical.D1, "observation_ids": [selected_observation_id]}],
             source_ids=["TEST-WAVE27-CONFLICT-A", "TEST-WAVE27-CONFLICT-B"],
         )
-        self.assertEqual(conflicting["coverage"][0]["status"], "blocked_contradictory")
+        self.assertEqual(conflicting["coverage"][0]["status"], "blocked_unevaluable")
+        self.assertIn("unresolved_evidence_status_conflict", conflicting["coverage"][0]["blocking_codes"])
+        self.assertEqual(conflicting["conflicts"][0]["kind"], "unresolved_evidence_status_conflict")
         mismatch = canonical_requirement(empirical.D1, component_set_ids=["AB"])
         mismatch["scope_id"] = "TEST-WAVE27-OTHER-SCOPE"
         coverage = coverage_for([self.animal_ledger_report["sources"][0]], mismatch)
@@ -326,7 +334,10 @@ class Wave27CombinationInteractionLedgerChecks(unittest.TestCase):
             "domain": ledger_module.REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS["macroscopic_wound_closure_and_epithelial_coverage"],
             "component_set_ids": ["AB"],
         }]
-        with self.assertRaisesRegex(ValueError, "requirements accept only|combination-interaction typed"):
+        with self.assertRaisesRegex(
+            ValueError,
+            r"claims\[0\]\.requirements\[0\]\.component_set_ids is not supported for domain .*supported only for combination-interaction",
+        ):
             ledger_module._canonical_request(request)
 
     def test_whole_occurrence_anti_stitching_and_pointer_overrides(self):
@@ -635,7 +646,7 @@ class Wave27CombinationInteractionLedgerChecks(unittest.TestCase):
                 self.assertEqual(completed.returncode, 0, completed.stderr.decode())
                 outputs.append(completed.stdout)
             self.assertEqual(outputs[0], outputs[1])
-            self.assertEqual(hashlib.sha256(outputs[0]).hexdigest(), "804a8cb14541f27081dddf96384ebd677d64723bbbdba45e4b208d32c3b4d344")
+            self.assertEqual(hashlib.sha256(outputs[0]).hexdigest(), "ded62d6daa7eb7f948f18fda1b4341d80a22412832a077ed413be5ade06ab879")
             reordered = recursive_reorder(json.loads(expected))
             request_path.write_text(json.dumps(reordered, indent=2) + "\n")
             replayed = subprocess.run(
@@ -785,7 +796,7 @@ class Wave27CombinationInteractionLedgerChecks(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "aggregate combination-interaction adapter status records exceed"):
                     ledger_module.compose_safety_evidence_ledger(request_path)
             request_path.write_bytes(NEW_REQUEST.read_bytes())
-            with mock.patch.object(ledger_module, "MAX_OUTPUT_BYTES", 202333), mock.patch.object(ledger_module, "_analyze_coverage_for_requirement", wraps=ledger_module._analyze_coverage_for_requirement) as lightweight, mock.patch.object(ledger_module, "_coverage_for_requirement", side_effect=AssertionError("coverage expansion entered")) as full_coverage:
+            with mock.patch.object(ledger_module, "MAX_OUTPUT_BYTES", 200605), mock.patch.object(ledger_composer, "_analyze_coverage_for_requirement", wraps=ledger_composer._analyze_coverage_for_requirement) as lightweight, mock.patch.object(ledger_module, "_coverage_for_requirement", side_effect=AssertionError("coverage expansion entered")) as full_coverage:
                 with self.assertRaisesRegex(ValueError, "projected serialized output exceeds"):
                     ledger_module.compose_safety_evidence_ledger(request_path)
                 self.assertEqual(lightweight.call_count, 10)
@@ -1217,6 +1228,83 @@ class Wave27CombinationInteractionLedgerChecks(unittest.TestCase):
             self.assertEqual(hashlib.sha256(output).hexdigest(), digest, name)
             for vocabulary in forbidden:
                 self.assertNotIn(vocabulary, output, name)
+
+    def test_m2_2_cross_source_synthetic_and_same_source_failed_not_suppressed(self):
+        selected_observation_id = self.documents["animal"]["observations"][0]["observation_id"]
+        synthetic_doc = copy.deepcopy(self.documents["animal"])
+        synthetic_doc["observations"][0]["provenance"]["record_kind"] = "synthetic"
+        _syn_rep, synthetic_raw = native_report(synthetic_doc)
+        mixed = compose_documents(
+            [(self.raws["animal"], SCOPE), (synthetic_raw, SCOPE)],
+            [{"domain": empirical.D1, "observation_ids": [selected_observation_id]}],
+            source_ids=["TEST-WAVE27-ELIGIBLE-A", "TEST-WAVE27-SYNTHETIC-B"],
+        )
+        cov = mixed["coverage"][0]
+        self.assertNotEqual(cov["status"], "satisfied_measured_complete")
+        self.assertIn(cov["status"], ("blocked_synthetic", "blocked_contradictory"))
+        self.assertIn("unresolved_evidence_status_conflict", cov["blocking_codes"])
+
+        # Same-source non-measured (unevaluable) observation is never suppressed by eligible_over_context
+        failed_doc = copy.deepcopy(self.documents["animal"])
+        failed_doc["observations"][0].update(
+            status="unevaluable",
+            status_reason="TEST-ONLY unevaluable assay",
+            detection_status="not_applicable",
+            native_value=None,
+            native_text=None,
+            lod=None,
+            loq=None,
+        )
+        _fail_rep, failed_raw = native_report(failed_doc)
+        failed = compose_documents(
+            [(failed_raw, SCOPE)],
+            [{"domain": empirical.D1, "observation_ids": [selected_observation_id]}],
+            source_ids=["TEST-WAVE27-FAILED-A"],
+        )
+        self.assertNotEqual(failed["coverage"][0]["status"], "satisfied_measured_complete")
+        self.assertEqual(failed["coverage"][0]["status"], "blocked_unevaluable")
+
+    def test_h8_2_end_to_end_caps_through_compose_and_non_ascii_ascii_cli(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "report.json").write_bytes(self.raws["animal"])
+            obs_ids = [item["observation_id"] for item in self.documents["animal"]["observations"][:3]]
+            req_path = root / "request.json"
+            req_path.write_text(json.dumps(request_for(
+                "TEST-WAVE27-E2E-CAP", "report.json", self.raws["animal"], SCOPE,
+                [{"domain": empirical.D1, "observation_ids": obs_ids}],
+            )))
+            for const_name, value, expected_msg in (
+                ("MAX_COMBINATION_JSON_NODES", 5, "raw JSON nodes exceed"),
+                ("MAX_COMBINATION_RAW_REGISTRY_ITEMS", 1, "raw registry items exceed"),
+                ("MAX_COMBINATION_ADAPTER_STATUS_RECORDS", 1, "adapter preflight_status_records exceeds"),
+                ("MAX_COMBINATION_ADAPTER_SERIALIZED_BYTES", 100, "adapter serialized lower bound exceeds"),
+                ("MAX_COMBINATION_SELECTOR_OCCURRENCES", 1, "selector occurrence work exceeds"),
+            ):
+                with self.subTest(cap=const_name), mock.patch.object(ledger_module, const_name, value):
+                    with self.assertRaisesRegex(ValueError, expected_msg):
+                        ledger_module.compose_safety_evidence_ledger(req_path)
+
+            # Non-ASCII UTF-8 input in PYTHONIOENCODING=ascii CLI run
+            nonascii_doc = copy.deepcopy(self.documents["animal"])
+            nonascii_doc["provenance"]["source_description"] = "TEST-ONLY Δ漢字🙂 non-ASCII provenance"
+            _na_rep, nonascii_raw = native_report(nonascii_doc)
+            (root / "nonascii.json").write_bytes(nonascii_raw)
+            na_req = root / "na_request.json"
+            na_req.write_text(json.dumps(request_for(
+                "TEST-WAVE27-NONASCII", "nonascii.json", nonascii_raw, SCOPE,
+                [{"domain": empirical.D1}],
+            )))
+            na_out = root / "na_out.json"
+            env = dict(os.environ, PYTHONPATH=str(REPO_ROOT / "src"), PYTHONIOENCODING="ascii")
+            completed = subprocess.run(
+                [sys.executable, "-B", "-m", "baseevidence.cli", "compose-safety-evidence-ledger",
+                 "--request", str(na_req), "--out", str(na_out)],
+                cwd=REPO_ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False,
+            )
+            self.assertEqual(0, completed.returncode, completed.stderr.decode("utf-8", "replace"))
+            self.assertEqual(completed.stdout, na_out.read_bytes())
+            self.assertEqual(json.loads(completed.stdout)["sources"][0]["dataset_provenance"]["source_description"], "TEST-ONLY Δ漢字🙂 non-ASCII provenance")
 
 
 if __name__ == "__main__":

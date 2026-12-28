@@ -337,12 +337,30 @@ class FetcherChecks(unittest.TestCase):
     @unittest.skipIf(os.name != "posix", "POSIX file mode check")
     def test_write_helpers_set_standard_0644_permissions(self):
         with tempfile.TemporaryDirectory() as directory:
-            atomic_path = Path(directory) / "atomic.json"
-            exclusive_path = Path(directory) / "exclusive.json"
-            _write_atomic(atomic_path, b'{"ok": true}\n')
-            _write_exclusive(exclusive_path, b'{"ok": true}\n')
-            self.assertEqual(stat.S_IMODE(atomic_path.stat().st_mode), 0o644)
-            self.assertEqual(stat.S_IMODE(exclusive_path.stat().st_mode), 0o644)
+            previous_umask = os.umask(0o022)
+            try:
+                atomic_path = Path(directory) / "atomic.json"
+                exclusive_path = Path(directory) / "exclusive.json"
+                _write_atomic(atomic_path, b'{"ok": true}\n')
+                _write_exclusive(exclusive_path, b'{"ok": true}\n')
+                self.assertEqual(stat.S_IMODE(atomic_path.stat().st_mode), 0o644)
+                self.assertEqual(stat.S_IMODE(exclusive_path.stat().st_mode), 0o644)
+            finally:
+                os.umask(previous_umask)
+
+    @unittest.skipIf(os.name != "posix", "POSIX umask check")
+    def test_write_helpers_respect_restrictive_077_umask(self):
+        with tempfile.TemporaryDirectory() as directory:
+            previous_umask = os.umask(0o077)
+            try:
+                atomic_path = Path(directory) / "atomic-0600.json"
+                exclusive_path = Path(directory) / "exclusive-0600.json"
+                _write_atomic(atomic_path, b'{"ok": true}\n')
+                _write_exclusive(exclusive_path, b'{"ok": true}\n')
+                self.assertEqual(stat.S_IMODE(atomic_path.stat().st_mode), 0o600)
+                self.assertEqual(stat.S_IMODE(exclusive_path.stat().st_mode), 0o600)
+            finally:
+                os.umask(previous_umask)
 
 
 class ScanFlagChecks(unittest.TestCase):

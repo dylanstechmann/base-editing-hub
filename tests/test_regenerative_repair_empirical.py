@@ -1,7 +1,7 @@
 import copy
+import importlib
 import io
 import os
-import runpy
 import subprocess
 import sys
 import tempfile
@@ -31,10 +31,12 @@ from baseevidence.regenerative_repair_empirical import (
     load_regenerative_repair_empirical_input,
 )
 
-CLI_WIRING = runpy.run_path(Path(__file__).resolve().parent / "test_cli_wiring.py")
-NativeOutputPublicationRegressionMixin = CLI_WIRING["NativeOutputPublicationRegressionMixin"]
-
 REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+_CLI_WIRING_MOD = sys.modules.get("test_cli_wiring") or importlib.import_module("tests.test_cli_wiring")
+NativeOutputPublicationRegressionMixin = _CLI_WIRING_MOD.NativeOutputPublicationRegressionMixin
+
 EXAMPLE_PATH = REPO_ROOT / "examples" / "regenerative_repair_empirical_demo.json"
 
 
@@ -2078,33 +2080,53 @@ class Wave26ThirdReauditTests(unittest.TestCase):
 
             raw, stderr = io.BytesIO(), io.StringIO()
             stdout = io.TextIOWrapper(raw, encoding="utf-8")
-            try:
-                with mock.patch.object(cli_module, "_write_exclusive", side_effect=writer), mock.patch.object(cli_module.sys, "stdout", stdout), mock.patch.object(cli_module.sys, "stderr", stderr):
-                    main(["assess-regenerative-repair-evidence", "--dataset", str(EXAMPLE_PATH), "--out", str(target)])
-            except SystemExit as error:
-                self.assertEqual(2, error.code)
+            with mock.patch.object(cli_module, "_write_exclusive", side_effect=writer), \
+                    mock.patch.object(cli_module.sys, "stdout", stdout), \
+                    mock.patch.object(cli_module.sys, "stderr", stderr), \
+                    self.assertRaises(SystemExit) as caught:
+                main(["assess-regenerative-repair-evidence", "--dataset", str(EXAMPLE_PATH), "--out", str(target)])
+            stdout.flush()
+            self.assertEqual(2, caught.exception.code)
             self.assertFalse(target.exists())
             self.assertEqual(b"", raw.getvalue())
-            self.assertFalse(any(temporary.name.startswith(".wave26-native-") for temporary in target.parent.iterdir()))
+            self.assertFalse(any(temporary.name.startswith(f".{target.name}.tmp-") for temporary in target.parent.iterdir()))
+
             raced = Path(directory) / "raced.json"
+            winner = b"SYNTHETIC TEST-ONLY racer replacement after link\n"
+            real_pass = cli_module._native_verification_pass
+            calls = {"n": 0}
+
+            def racing_pass(*args, **kwargs):
+                result = real_pass(*args, **kwargs)
+                calls["n"] += 1
+                if calls["n"] == 1:
+                    raced.unlink()
+                    raced.write_bytes(winner)
+                return result
+
+            raw2, stderr2 = io.BytesIO(), io.StringIO()
+            stdout2 = io.TextIOWrapper(raw2, encoding="utf-8")
+            with mock.patch.object(cli_module, "_native_verification_pass", side_effect=racing_pass), \
+                    mock.patch.object(cli_module.sys, "stdout", stdout2), \
+                    mock.patch.object(cli_module.sys, "stderr", stderr2), \
+                    self.assertRaises(SystemExit) as raced_caught:
+                main(["assess-regenerative-repair-evidence", "--dataset", str(EXAMPLE_PATH), "--out", str(raced)])
+            stdout2.flush()
+            self.assertEqual(2, raced_caught.exception.code)
+            self.assertEqual(b"", raw2.getvalue())
+            self.assertEqual(winner, raced.read_bytes())
+            self.assertFalse(any(temporary.name.startswith(f".{raced.name}.tmp-") for temporary in raced.parent.iterdir()))
+
+            broken_target = Path(directory) / "broken-pipe.json"
             broken = mock.Mock()
             broken.buffer.write.side_effect = BrokenPipeError("TEST closed pipe")
-
-            replaced = []
-
-            def replacing_writer(path, data):
-                real_write(path, data)
-                Path(path).unlink()
-                Path(path).write_bytes(data)
-                replaced.append(data)
-
-            try:
-                with mock.patch.object(cli_module, "_write_exclusive", side_effect=replacing_writer), mock.patch.object(cli_module.sys, "stdout", broken), mock.patch.object(cli_module.sys, "stderr", stderr):
-                    main(["assess-regenerative-repair-evidence", "--dataset", str(EXAMPLE_PATH), "--out", str(raced)])
-            except SystemExit as error:
-                self.assertEqual(2, error.code)
-            self.assertEqual(replaced[0], raced.read_bytes())
-            self.assertFalse(any(temporary.name.startswith(".wave26-native-") for temporary in target.parent.iterdir()))
+            with mock.patch.object(cli_module.sys, "stdout", broken), \
+                    mock.patch.object(cli_module.sys, "stderr", io.StringIO()), \
+                    self.assertRaises(SystemExit) as broken_caught:
+                main(["assess-regenerative-repair-evidence", "--dataset", str(EXAMPLE_PATH), "--out", str(broken_target)])
+            self.assertEqual(2, broken_caught.exception.code)
+            self.assertTrue(broken_target.exists())
+            self.assertFalse(any(temporary.name.startswith(f".{broken_target.name}.tmp-") for temporary in broken_target.parent.iterdir()))
 
 
 class Wave26FinalAuditTests(unittest.TestCase):
@@ -2149,14 +2171,16 @@ class Wave26FinalAuditTests(unittest.TestCase):
 
             raw, stderr = io.BytesIO(), io.StringIO()
             stdout = io.TextIOWrapper(raw, encoding="utf-8")
-            try:
-                with mock.patch.object(cli_module.os, "read", side_effect=tamper_after_chunk), mock.patch.object(cli_module.sys, "stdout", stdout), mock.patch.object(cli_module.sys, "stderr", stderr):
-                    main(["assess-regenerative-repair-evidence", "--dataset", str(EXAMPLE_PATH), "--out", str(target)])
-            except SystemExit as error:
-                self.assertEqual(2, error.code)
+            with mock.patch.object(cli_module.os, "read", side_effect=tamper_after_chunk), \
+                    mock.patch.object(cli_module.sys, "stdout", stdout), \
+                    mock.patch.object(cli_module.sys, "stderr", stderr), \
+                    self.assertRaises(SystemExit) as caught:
+                main(["assess-regenerative-repair-evidence", "--dataset", str(EXAMPLE_PATH), "--out", str(target)])
+            stdout.flush()
+            self.assertEqual(2, caught.exception.code)
             self.assertEqual(b"", raw.getvalue())
             self.assertFalse(target.exists())
-            self.assertFalse(any(temporary.name.startswith(".wave26-native-") for temporary in target.parent.iterdir()))
+            self.assertFalse(any(temporary.name.startswith(f".{target.name}.tmp-") for temporary in target.parent.iterdir()))
 
     def test_final_absent_boolean_and_removed_identity_contradictions(self):
         document = copy.deepcopy(self.human_document)
@@ -2198,7 +2222,7 @@ class RegenerativeRepairNativeOutputPublicationTests(
 ):
     native_command = "assess-regenerative-repair-evidence"
     native_dataset = EXAMPLE_PATH
-    native_temporary_prefix = ".wave26-native-"
+    native_temporary_prefix = ""
 
 
 if __name__ == "__main__":

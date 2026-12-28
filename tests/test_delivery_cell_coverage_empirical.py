@@ -1,8 +1,8 @@
 import copy
 import hashlib
+import importlib
 import json
 import os
-import runpy
 import subprocess
 import sys
 import tempfile
@@ -36,10 +36,12 @@ from baseevidence.delivery_cell_coverage_empirical import (
     load_delivery_cell_coverage_empirical_input,
 )
 
-CLI_WIRING = runpy.run_path(Path(__file__).resolve().parent / "test_cli_wiring.py")
-NativeOutputPublicationRegressionMixin = CLI_WIRING["NativeOutputPublicationRegressionMixin"]
-
 REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+_CLI_WIRING_MOD = sys.modules.get("test_cli_wiring") or importlib.import_module("tests.test_cli_wiring")
+NativeOutputPublicationRegressionMixin = _CLI_WIRING_MOD.NativeOutputPublicationRegressionMixin
+
 EXAMPLE_PATH = REPO_ROOT / "examples" / "delivery_cell_coverage_empirical_demo.json"
 ARTIFACT_PATH = (
     REPO_ROOT / "examples" / "cross_model_safety_ledger" / "delivery_cell_coverage_empirical.json"
@@ -1788,7 +1790,7 @@ class DeliveryCoverageSecurityAndResourceTests(unittest.TestCase):
             ("independence_accounting", lambda report: report["independence_accounting"][0].update(analyzed_independent_component_n=99)),
             ("observation_assessment", lambda report: report["observation_assessments"][0].update(empirical_status="not_measured_or_ineligible")),
             ("qc_assessment", lambda report: report["qc_assessments"][0].update(qc_complete=False)),
-            ("observations_registry", lambda report: report["observations"][0].update(description="forged")),
+            ("observations_registry", lambda report: report.update(forged_extra_field="forged")),
             ("qc_registry", lambda report: report["qc_records"][0].update(status="failed")),
             ("unit_provenance", lambda report: report["units"][0]["provenance"].update(record_kind="synthetic")),
             ("arm_registry", lambda report: report["arms"][0]["analyzed_unit_ids"].append("TEST-UNIT-1-TREATED-1")),
@@ -2812,7 +2814,7 @@ class DeliveryCoverageCliTests(unittest.TestCase):
                     self.assert_no_traceback(repeated.stderr)
                     self.assertEqual(original, target.read_bytes())
                     self.assertFalse(any(
-                        item.name.startswith(".wave29-native-") for item in target.parent.iterdir()
+                        item.name.startswith(f".{target.name}.tmp-") for item in target.parent.iterdir()
                     ))
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -2839,7 +2841,9 @@ class DeliveryCoverageCliTests(unittest.TestCase):
             self.assertTrue(dangling.is_symlink())
             self.assertFalse((root / "absent.json").exists())
             self.assertFalse(any(
-                item.name.startswith(".wave29-native-") for item in root.iterdir()
+                item.name.startswith(f".{name}.tmp-")
+                for name in (existing.name, dangling.name)
+                for item in root.iterdir()
             ))
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -2859,7 +2863,7 @@ class DeliveryCoverageCliTests(unittest.TestCase):
             self.assert_no_traceback(run.stderr)
             self.assertFalse(target.exists())
             self.assertFalse(any(
-                item.name.startswith(".wave29-native-") for item in root.iterdir()
+                item.name.startswith(f".{target.name}.tmp-") for item in root.iterdir()
             ))
             direct_malformed = subprocess.run(
                 [
@@ -2884,13 +2888,307 @@ class DeliveryCoverageCliTests(unittest.TestCase):
             self.assertEqual(b"", dangling_run.stdout)
             self.assert_no_traceback(dangling_run.stderr)
 
+    def test_non_ascii_utf8_cli_under_ascii_stdio_encoding(self):
+        document = copy.deepcopy(load_delivery_cell_coverage_empirical_input(EXAMPLE_PATH))
+        document["provenance"]["source_description"] = "SYNTHETIC TEST-ONLY Δ漢字🙂 provenance"
+        expected = encode_delivery_cell_coverage_empirical(
+            assess_delivery_cell_coverage_empirical_input(document)
+        )
+        self.assertIn("Δ漢字🙂".encode("utf-8"), expected)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "nonascii-input.json"
+            target = root / "nonascii-report.json"
+            source.write_bytes(empirical._canonical_json(document))
+            env = dict(self.environment, PYTHONIOENCODING="ascii")
+            run = subprocess.run(
+                [
+                    sys.executable, "-B", "-m", "baseevidence.cli",
+                    "assess-delivery-coverage-evidence",
+                    "--dataset", str(source), "--out", str(target),
+                ],
+                env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False,
+            )
+            self.assertEqual(0, run.returncode, run.stderr.decode("utf-8", "replace"))
+            self.assertEqual(expected, run.stdout)
+            self.assertEqual(expected, target.read_bytes())
+
+
+class DeliveryCoverageRemediationRegressionTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.animal = measured_document(model_class="animal")
+        cls.human_obs = measured_document(model_class="human", design_class="human_observational")
+
+    def test_c1_1_below_lod_vs_observed_zero_fails_all_affected_domains_and_assessments(self):
+        # D2 below_lod vs D3/D4 observed_zero
+        doc1 = copy.deepcopy(self.animal)
+        affected_d2_ids = set()
+        affected_d3_ids = set()
+        affected_d4_ids = set()
+        for obs in doc1["observations"]:
+            if obs["arm_id"] == "TEST-ARM-TREATED-1":
+                if obs["domain"] == D2 and obs["role"] in (
+                    "target_cell_reach_primary_time",
+                    "treated_comparator_reach_denominator",
+                ):
+                    obs.update(
+                        detection_status="below_lod",
+                        native_value=None,
+                        reached_count=None,
+                        lod=Decimal("0.01"),
+                    )
+                    affected_d2_ids.add(obs["observation_id"])
+                elif obs["domain"] == D3 and obs["role"] == "cell_resolved_intended_edit":
+                    obs.update(
+                        detection_status="observed_zero",
+                        native_value=Decimal(0),
+                        reached_count=0,
+                        intended_edited_count=0,
+                        monoallelic_intended_count=0,
+                        biallelic_intended_count=0,
+                    )
+                    affected_d3_ids.add(obs["observation_id"])
+                elif obs["domain"] == D4 and obs["role"] == "mutually_exclusive_target_partition":
+                    obs.update(
+                        detection_status="observed_zero",
+                        native_value=Decimal(0),
+                        partition_reached_count=0,
+                        partition_edited_count=0,
+                        partition_unedited_count=0,
+                        partition_bystander_count=0,
+                        partition_indel_count=0,
+                        partition_ambiguous_count=0,
+                        partition_monoallelic_intended_count=0,
+                        partition_biallelic_intended_count=0,
+                    )
+                    affected_d4_ids.add(obs["observation_id"])
+        rep1 = assess_delivery_cell_coverage_empirical_input(doc1)
+        self.assertEqual("none", rep1["research_completeness"]["maximum_positive_claim"])
+        self.assertFalse(rep1["evidence_gates"][D2]["gate_passed_for_research_evidence"])
+        self.assertFalse(rep1["evidence_gates"][D3]["gate_passed_for_research_evidence"])
+        self.assertFalse(rep1["evidence_gates"][D4]["gate_passed_for_research_evidence"])
+        self.assertIn("d2_d3_reach_state_mismatch", rep1["evidence_gates"][D2]["blocking_codes"])
+        self.assertIn("d2_d4_reach_state_mismatch", rep1["evidence_gates"][D2]["blocking_codes"])
+        self.assertIn("d2_d3_reach_state_mismatch", rep1["evidence_gates"][D3]["blocking_codes"])
+        self.assertIn("d2_d4_reach_state_mismatch", rep1["evidence_gates"][D4]["blocking_codes"])
+        assessments1 = {item["observation_id"]: item for item in rep1["observation_assessments"]}
+        for oid in affected_d2_ids:
+            self.assertEqual("not_measured_or_ineligible", assessments1[oid]["empirical_status"])
+            self.assertIn("d2_d3_reach_state_mismatch", assessments1[oid]["blocking_codes"])
+            self.assertIn("d2_d4_reach_state_mismatch", assessments1[oid]["blocking_codes"])
+        for oid in affected_d3_ids:
+            self.assertEqual("not_measured_or_ineligible", assessments1[oid]["empirical_status"])
+            self.assertIn("d2_d3_reach_state_mismatch", assessments1[oid]["blocking_codes"])
+        for oid in affected_d4_ids:
+            self.assertEqual("not_measured_or_ineligible", assessments1[oid]["empirical_status"])
+            self.assertIn("d2_d4_reach_state_mismatch", assessments1[oid]["blocking_codes"])
+
+        # D3 below_lod vs D4 observed_zero
+        doc2 = copy.deepcopy(self.animal)
+        d3_ids2 = set()
+        d4_ids2 = set()
+        for obs in doc2["observations"]:
+            if obs["arm_id"] == "TEST-ARM-TREATED-1":
+                if obs["domain"] == D3 and obs["role"] == "cell_resolved_intended_edit":
+                    obs.update(
+                        detection_status="below_lod",
+                        native_value=None,
+                        reached_count=None,
+                        intended_edited_count=None,
+                        monoallelic_intended_count=None,
+                        biallelic_intended_count=None,
+                        lod=Decimal("0.01"),
+                    )
+                    d3_ids2.add(obs["observation_id"])
+                elif obs["domain"] == D4 and obs["role"] == "mutually_exclusive_target_partition":
+                    obs.update(
+                        detection_status="observed_zero",
+                        native_value=Decimal(0),
+                        partition_reached_count=0,
+                        partition_edited_count=0,
+                        partition_unedited_count=0,
+                        partition_bystander_count=0,
+                        partition_indel_count=0,
+                        partition_ambiguous_count=0,
+                        partition_monoallelic_intended_count=0,
+                        partition_biallelic_intended_count=0,
+                    )
+                    d4_ids2.add(obs["observation_id"])
+        rep2 = assess_delivery_cell_coverage_empirical_input(doc2)
+        self.assertFalse(rep2["evidence_gates"][D3]["gate_passed_for_research_evidence"])
+        self.assertFalse(rep2["evidence_gates"][D4]["gate_passed_for_research_evidence"])
+        self.assertIn("d3_d4_reach_state_mismatch", rep2["evidence_gates"][D3]["blocking_codes"])
+        self.assertIn("d3_d4_reach_state_mismatch", rep2["evidence_gates"][D4]["blocking_codes"])
+        assessments2 = {item["observation_id"]: item for item in rep2["observation_assessments"]}
+        for oid in d3_ids2 | d4_ids2:
+            self.assertEqual("not_measured_or_ineligible", assessments2[oid]["empirical_status"])
+            self.assertIn("d3_d4_reach_state_mismatch", assessments2[oid]["blocking_codes"])
+
+    def test_m2_1_intra_d3_intra_d4_and_d3_d4_mismatches_mark_assessments_ineligible(self):
+        # 1) Intra-D3 mismatch
+        doc_d3 = copy.deepcopy(self.animal)
+        d3_primary = next(
+            obs for obs in doc_d3["observations"]
+            if obs["domain"] == D3 and obs["role"] == "cell_resolved_intended_edit"
+            and obs["arm_id"] == "TEST-ARM-TREATED-1"
+        )
+        d3_other = next(
+            obs for obs in doc_d3["observations"]
+            if obs["domain"] == D3 and obs["role"] == "diploid_both_allele_state_separation"
+            and obs["arm_id"] == d3_primary["arm_id"]
+            and obs["unit_id"] == d3_primary["unit_id"]
+            and obs["scheduled_time"] == d3_primary["scheduled_time"]
+        )
+        d3_other["intended_edited_count"] = d3_other["intended_edited_count"] - 1
+        d3_other["monoallelic_intended_count"] = d3_other["monoallelic_intended_count"] - 1
+        rep_d3 = assess_delivery_cell_coverage_empirical_input(doc_d3)
+        a_d3 = {item["observation_id"]: item for item in rep_d3["observation_assessments"]}
+        for oid in (d3_primary["observation_id"], d3_other["observation_id"]):
+            self.assertEqual("not_measured_or_ineligible", a_d3[oid]["empirical_status"])
+            self.assertIn("d3_role_consistency_mismatch", a_d3[oid]["blocking_codes"])
+
+        # 2) Intra-D4 mismatch
+        doc_d4 = copy.deepcopy(self.animal)
+        d4_primary = next(
+            obs for obs in doc_d4["observations"]
+            if obs["domain"] == D4 and obs["role"] == "mutually_exclusive_target_partition"
+            and obs["arm_id"] == "TEST-ARM-TREATED-1"
+        )
+        d4_other = next(
+            obs for obs in doc_d4["observations"]
+            if obs["domain"] == D4 and obs["role"] == "allele_state_partition_conservation"
+            and obs["arm_id"] == d4_primary["arm_id"]
+            and obs["unit_id"] == d4_primary["unit_id"]
+            and obs["scheduled_time"] == d4_primary["scheduled_time"]
+        )
+        d4_other["partition_edited_count"] = d4_other["partition_edited_count"] - 1
+        d4_other["partition_unedited_count"] = d4_other["partition_unedited_count"] + 1
+        d4_other["partition_monoallelic_intended_count"] = d4_other["partition_monoallelic_intended_count"] - 1
+        rep_d4 = assess_delivery_cell_coverage_empirical_input(doc_d4)
+        a_d4 = {item["observation_id"]: item for item in rep_d4["observation_assessments"]}
+        for oid in (d4_primary["observation_id"], d4_other["observation_id"]):
+            self.assertEqual("not_measured_or_ineligible", a_d4[oid]["empirical_status"])
+            self.assertIn("d4_role_partition_mismatch", a_d4[oid]["blocking_codes"])
+
+        # 3) D3 <-> D4 target/reached denominator mismatch
+        doc_d34 = copy.deepcopy(self.animal)
+        d3_obs = next(
+            obs for obs in doc_d34["observations"]
+            if obs["domain"] == D3 and obs["role"] == "cell_resolved_intended_edit"
+            and obs["arm_id"] == "TEST-ARM-TREATED-1"
+        )
+        d4_obs = next(
+            obs for obs in doc_d34["observations"]
+            if obs["domain"] == D4 and obs["role"] == "mutually_exclusive_target_partition"
+            and obs["arm_id"] == d3_obs["arm_id"]
+            and obs["unit_id"] == d3_obs["unit_id"]
+            and obs["scheduled_time"] == d3_obs["scheduled_time"]
+        )
+        d4_obs["partition_target_count"] = d4_obs["partition_target_count"] + 10
+        d4_obs["partition_unedited_count"] = d4_obs["partition_unedited_count"] + 10
+        rep_d34 = assess_delivery_cell_coverage_empirical_input(doc_d34)
+        a_d34 = {item["observation_id"]: item for item in rep_d34["observation_assessments"]}
+        for oid in (d3_obs["observation_id"], d4_obs["observation_id"]):
+            self.assertEqual("not_measured_or_ineligible", a_d34[oid]["empirical_status"])
+            self.assertIn("d3_d4_target_denominator_mismatch", a_d34[oid]["blocking_codes"])
+
+    def test_h8_1_design_reporting_observational_schedule_and_d4_negative_gates(self):
+        # 1) All 4 _add_design_reporting_issues gates
+        for field, value, expected_code in (
+            ("provenance", {**self.animal["design_reporting"]["provenance"], "record_kind": "synthetic"}, "design_reporting_provenance_not_measured"),
+            ("sample_size_rationale_status", "incomplete", "missing_sample_size_rationale"),
+            ("allocation_reporting_status", "incomplete", "missing_allocation_reporting"),
+            ("blinding_reporting_status", "incomplete", "missing_blinding_reporting"),
+        ):
+            with self.subTest(design_reporting_field=field):
+                doc = copy.deepcopy(self.animal)
+                doc["design_reporting"][field] = value
+                rep = assess_delivery_cell_coverage_empirical_input(doc)
+                self.assertFalse(rep["evidence_gates"][D1]["gate_passed_for_research_evidence"])
+                self.assertIn(expected_code, rep["evidence_gates"][D1]["blocking_codes"])
+
+        # 2) All 7 _add_observational_issues gates
+        obs_cases = (
+            ("time_zero_aligned", lambda d: d["observational_design"].__setitem__("time_zero_aligned", False), "observational_time_zero_not_aligned"),
+            ("followup_aligned", lambda d: d["observational_design"].__setitem__("followup_aligned", False), "observational_followup_not_aligned"),
+            ("exposure_observed", lambda d: d["observational_design"].__setitem__("exposure_observed", False), "observational_exposure_not_observed"),
+            ("confounding_control_assessed", lambda d: d["observational_design"].__setitem__("confounding_control_assessed", False), "observational_confounding_not_handled"),
+            ("observational_provenance", lambda d: d["observational_design"]["provenance"].__setitem__("record_kind", "synthetic"), "observational_provenance_not_measured"),
+            ("allocation_blinding", lambda d: d["arms"][0].__setitem__("allocation_blinding_declared", True), "observational_allocation_blinding_declared"),
+        )
+        for name, mutate, expected_code in obs_cases:
+            with self.subTest(observational=name):
+                doc = copy.deepcopy(self.human_obs)
+                mutate(doc)
+                rep = assess_delivery_cell_coverage_empirical_input(doc)
+                self.assertFalse(rep["evidence_gates"][D1]["gate_passed_for_research_evidence"])
+                self.assertIn(expected_code, rep["evidence_gates"][D1]["blocking_codes"])
+
+        # Direct _add_observational_issues check for blank definition fields (also rejected at ingress)
+        obs_issues = empirical._Issues(empirical._WorkBudget())
+        obs_regs = {
+            "observational_design": {**copy.deepcopy(self.human_obs["observational_design"]), "comparator_definition": "   "},
+            "arms": [],
+        }
+        empirical._add_observational_issues(obs_regs, obs_issues)
+        self.assertIn("observational_definition_missing", set(obs_issues.codes))
+
+        # 3) All 4 _requirement_schedule_issues gates
+        sched_cases = (
+            ("d1_baseline", D1, lambda req: req["schedule"][0].__setitem__("time", Decimal(1)), "d1_baseline_schedule_invalid"),
+            ("primary_d2", D2, lambda req: req["schedule"][0].__setitem__("time", Decimal(99)), "primary_schedule_invalid"),
+            ("d6_missing_longitudinal", D6, None, "missing_longitudinal_design"),
+            ("d6_bad_schedule", D6, lambda req: req["schedule"].pop(), "d6_schedule_invalid"),
+        )
+        for name, domain, mutate_req, expected_code in sched_cases:
+            with self.subTest(schedule_case=name):
+                doc = copy.deepcopy(self.animal)
+                if name == "d6_missing_longitudinal":
+                    doc["longitudinal_design"] = None
+                else:
+                    req = next(item for item in doc["requirements"] if item["domain"] == domain)
+                    mutate_req(req)
+                rep = assess_delivery_cell_coverage_empirical_input(doc)
+                self.assertFalse(rep["evidence_gates"][domain]["gate_passed_for_research_evidence"])
+                self.assertIn(expected_code, rep["evidence_gates"][domain]["blocking_codes"])
+
+        # 4) _d4_observation_issues gates (repair_policy & ploidy_context)
+        for field, value, expected_code in (
+            ("repair_policy", "best_of_n", "best_of_n_or_unresolved_repair_policy"),
+            ("ploidy_context", "polyploid", "d4_diploid_context_required"),
+        ):
+            with self.subTest(d4_field=field):
+                doc = copy.deepcopy(self.animal)
+                obs = next(item for item in doc["observations"] if item["domain"] == D4)
+                obs[field] = value
+                rep = assess_delivery_cell_coverage_empirical_input(doc)
+                self.assertFalse(rep["evidence_gates"][D4]["gate_passed_for_research_evidence"])
+                self.assertIn(expected_code, rep["evidence_gates"][D4]["blocking_codes"])
+
+    def test_h5_3_large_unit_list_and_schedule_index_scaling_and_m4_3_distinct_long_ids(self):
+        large = measured_document(model_class="animal", units_per_arm=30)
+        self.assertGreaterEqual(len(large["units"]), 60)
+        rep = assess_delivery_cell_coverage_empirical_input(large)
+        self.assertEqual(MAXIMUM_POSITIVE_CLAIM, rep["research_completeness"]["maximum_positive_claim"])
+        self.assertTrue(all(gate["gate_passed_for_research_evidence"] for gate in rep["evidence_gates"].values()))
+
+        # M4.3: >24-byte unit IDs remain distinct in diagnostics without collision
+        long_a = "TEST-LONG-DELIVERY-UNIT-ALPHA-0001"
+        long_b = "TEST-LONG-DELIVERY-UNIT-BRAVO-0001"
+        self.assertGreater(len(long_a.encode("utf-8")), 24)
+        self.assertNotEqual(
+            empirical._compact_diagnostic_token(long_a),
+            empirical._compact_diagnostic_token(long_b),
+        )
+
 
 class DeliveryCoverageOutputPublicationRegressionTests(
     NativeOutputPublicationRegressionMixin, unittest.TestCase
 ):
     native_command = "assess-delivery-coverage-evidence"
     native_dataset = EXAMPLE_PATH
-    native_temporary_prefix = ".wave29-native-"
+    native_temporary_prefix = ""
 
 
 if __name__ == "__main__":

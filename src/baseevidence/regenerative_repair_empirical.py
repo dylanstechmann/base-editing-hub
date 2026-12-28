@@ -11,15 +11,12 @@ ARRIVE 2.0 or WRAHPS compliance.
 
 from __future__ import annotations
 
-import json
-import math
-import os
-import re
-import stat
 from collections.abc import Mapping, Sequence
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
+
+from . import _empirical_core, _strict_json
 
 SCHEMA_ID = "baseevidence-regenerative-repair-empirical/1"
 INPUT_SCHEMA_ID = "baseevidence-regenerative-repair-empirical-input/1"
@@ -35,7 +32,6 @@ D6 = f"{PREFIX}.scar_fibrosis_contracture_and_adverse_remodeling"
 D7 = f"{PREFIX}.post_withdrawal_repair_durability_and_reinjury_response"
 EMPIRICAL_DOMAINS = (D1, D2, D3, D4, D5, D6, D7)
 DOMAIN_CODES = {f"D{index}": domain for index, domain in enumerate(EMPIRICAL_DOMAINS, 1)}
-DOMAIN_BY_CODE = dict(DOMAIN_CODES)
 DOMAIN_LEDGER_KEYS = {
     D1: "macroscopic_wound_closure_and_epithelial_coverage",
     D2: "reepithelialization_and_tissue_architecture",
@@ -46,7 +42,6 @@ DOMAIN_LEDGER_KEYS = {
     D7: "post_withdrawal_repair_durability_and_reinjury_response",
 }
 CORE_CODES = frozenset({"D1", "D2", "D5", "D6"})
-CORE_DOMAINS = frozenset(DOMAIN_BY_CODE[code] for code in CORE_CODES)
 MECHANICAL_ENDPOINT_BY_ROLE = {
     "mechanical_force_deformation_recovery": "force_deformation_recovery",
     "mechanical_stiffness_elasticity": "stiffness_elasticity",
@@ -136,7 +131,6 @@ MAX_JSON_INTEGER_DIGITS = 4000
 MAX_DECIMAL_DIGITS = 4000
 MAX_JSON_STRING_CHARS = 4000
 MAX_JSON_KEY_CHARS = 256
-READ_CHUNK_BYTES = 1_048_576
 MAX_ARMS = 128
 MAX_STRATA = 128
 MAX_COMPONENTS = 4096
@@ -215,41 +209,35 @@ QC_BY_DOMAIN = {
 QC_COMPONENTS = frozenset().union(BASE_QC_COMPONENTS, *QC_PROFILE_COMPONENTS.values(), QC_BY_DOMAIN[D7])
 
 
-class _Issues:
+class _Issues(_empirical_core.Issues):
     def __init__(self, budget: _WorkBudget | None = None) -> None:
-        self.codes: list[str] = []
-        self.reasons: list[str] = []
-        self._reason_set: set[str] = set()
-        self.budget = budget
+        super().__init__(
+            budget,
+            max_reasons=MAX_BLOCKING_REASONS,
+            max_reason_bytes=1 << 60,
+            max_reason_text_bytes=1 << 30,
+        )
 
     def add(self, code: str, message: str) -> None:
-        if message not in self._reason_set and self.budget is not None:
-            self.budget.charge_blocking(1)
         if message not in self._reason_set:
+            if self.budget is not None:
+                self.budget.charge_blocking(1)
+            elif len(self.reasons) + 1 > MAX_BLOCKING_REASONS:
+                raise ValueError(f"blocking reasons exceed {MAX_BLOCKING_REASONS}")
             self._reason_set.add(message)
             self.reasons.append(message)
-        if code not in self.codes:
+        if code not in self._code_set:
+            self._code_set.add(code)
             self.codes.append(code)
-        if len(self.reasons) > MAX_BLOCKING_REASONS:
-            raise ValueError(f"blocking reasons exceed {MAX_BLOCKING_REASONS}")
-
-    def extend(self, items: Sequence[tuple[str, str]]) -> None:
-        for code, message in items:
-            self.add(code, message)
 
 
-class _Gaps:
+class _Gaps(_empirical_core.Gaps):
     def __init__(self) -> None:
-        self.count = 0
-        self.retained: list[dict[str, Any]] = []
+        super().__init__(max_retained=MAX_GAPS_RETAINED, sort_key=_canonical_json)
 
     def add(self, gap: dict[str, Any]) -> None:
-        self.count += 1
-        if len(self.retained) < MAX_GAPS_RETAINED:
-            self.retained.append(gap)
-
-    def payload(self) -> dict[str, Any]:
-        return {"gap_count": self.count, "gaps": sorted(self.retained, key=_canonical_json), "gaps_truncated": self.count > len(self.retained)}
+        self.max_retained = MAX_GAPS_RETAINED
+        super().add(gap)
 
 
 class _WorkBudget:
@@ -293,76 +281,49 @@ class _WorkBudget:
 
 
 def _mapping(value: Any, name: str) -> Mapping[str, Any]:
-    if not isinstance(value, Mapping) or any(not isinstance(key, str) for key in value):
-        raise ValueError(f"{name} must be an object with string keys")
-    return value
+    return _empirical_core.require_mapping(value, name)
 
 
 def _sequence(value: Any, name: str) -> Sequence[Any]:
-    if isinstance(value, (str, bytes, bytearray)) or not isinstance(value, Sequence):
-        raise ValueError(f"{name} must be an array")
-    return value
+    return _empirical_core.require_sequence(value, name)
 
 
 def _keys(value: Mapping[str, Any], *, required: set[str], name: str) -> None:
-    missing = sorted(required - value.keys())
-    unknown = sorted(value.keys() - required)
-    if missing:
-        raise ValueError(f"{name} is missing required field(s): {', '.join(missing)}")
-    if unknown:
-        raise ValueError(f"{name} has unknown field(s): {', '.join(unknown)}")
+    _empirical_core.require_keys(value, required=required, name=name)
 
 
 def _text(value: Any, name: str, *, maximum: int = 200) -> str:
-    if not isinstance(value, str) or not value.strip() or len(value) > maximum:
-        raise ValueError(f"{name} must be a nonempty string of at most {maximum} characters")
-    return value
+    return _empirical_core.require_text(value, name, maximum=maximum)
 
 
 def _nullable_text(value: Any, name: str, *, maximum: int = 4000) -> str | None:
-    return None if value is None else _text(value, name, maximum=maximum)
+    return _empirical_core.require_nullable_text(value, name, maximum=maximum)
 
 
 def _boolean(value: Any, name: str) -> bool:
-    if type(value) is not bool:
-        raise ValueError(f"{name} must be a boolean")
-    return value
+    return _empirical_core.require_boolean(value, name)
 
 
 def _decimal(value: Any, name: str, *, nullable: bool = False, nonnegative: bool = False, positive: bool = False) -> Decimal | None:
-    if value is None and nullable:
-        return None
-    if type(value) is bool or type(value) not in (int, float, Decimal):
-        raise ValueError(f"{name} must be a finite decimal number (booleans are not numbers)")
-    if type(value) is int:
-        result = Decimal(value)
-    elif type(value) is float:
-        if not math.isfinite(value):
-            raise ValueError(f"{name} must be finite")
-        result = Decimal.from_float(0.0 if value == 0.0 else value)
-    else:
-        result = value
-    if not result.is_finite() or len(result.as_tuple().digits) > MAX_DECIMAL_DIGITS or abs(result.as_tuple().exponent) > MAX_DECIMAL_DIGITS or result.copy_abs() > MAX_NATIVE_NUMBER:
-        raise ValueError(f"{name} must be finite within the native decimal/digit bound")
-    if result == 0:
-        result = Decimal(0)
-    if nonnegative and result < 0:
-        raise ValueError(f"{name} must be nonnegative")
-    if positive and result <= 0:
-        raise ValueError(f"{name} must be positive")
-    return result
+    return _empirical_core.require_decimal(
+        value,
+        name,
+        nullable=nullable,
+        nonnegative=nonnegative,
+        positive=positive,
+        max_digits=MAX_DECIMAL_DIGITS,
+        max_number=MAX_NATIVE_NUMBER,
+    )
 
 
 def _integer(value: Any, name: str, *, nullable: bool = False, positive: bool = False) -> int | None:
-    if value is None and nullable:
-        return None
-    if type(value) is not int:
-        raise ValueError(f"{name} must be an integer (booleans are not integers)")
-    if value < 0 or positive and value == 0:
-        raise ValueError(f"{name} must be {'positive' if positive else 'nonnegative'}")
-    if value > MAX_NATIVE_NUMBER:
-        raise ValueError(f"{name} exceeds the native integer bound")
-    return value
+    return _empirical_core.require_integer(
+        value,
+        name,
+        nullable=nullable,
+        positive=positive,
+        max_number=MAX_NATIVE_NUMBER,
+    )
 
 
 def _exact_sum(values: Sequence[tuple[Decimal, int]]) -> tuple[int, int]:
@@ -451,262 +412,25 @@ def _registry(value: Any, name: str, id_field: str, maximum: int) -> list[Mappin
     return items
 
 
-def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-    result: dict[str, Any] = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError(f"duplicate JSON object key: {key}")
-        result[key] = value
-    return result
-
-
-def _reject_constant(value: str) -> None:
-    raise ValueError(f"non-finite JSON number is not allowed: {value}")
-
-
-def _finite_int(value: str) -> int:
-    negative = value.startswith("-")
-    digits = value[1:] if negative else value
-    if len(digits) > MAX_JSON_INTEGER_DIGITS:
-        raise ValueError(f"regenerative-repair input JSON integer exceeds {MAX_JSON_INTEGER_DIGITS} digits")
-    result = 0
-    for start in range(0, len(digits), 9):
-        chunk = digits[start:start + 9]
-        result = result * 10 ** len(chunk) + int(chunk)
-    result = -result if negative else result
-    if abs(result) > MAX_NATIVE_NUMBER:
-        raise ValueError("regenerative-repair input JSON integer exceeds the native bound")
-    return result
-
-
-def _finite_decimal(value: str) -> Decimal:
-    if len(value) > MAX_DECIMAL_DIGITS + 32:
-        raise ValueError("regenerative-repair input JSON decimal exceeds its lexical bound")
-    try:
-        result = Decimal(value)
-    except InvalidOperation as error:
-        raise ValueError("regenerative-repair input JSON decimal is invalid") from error
-    if not result.is_finite():
-        raise ValueError(f"non-finite JSON number is not allowed: {value}")
-    return _decimal(result, "regenerative-repair input JSON decimal")
-
-
-_JSON_NUMBER = re.compile(r"-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?")
-
-
-def _bounded_json_string(text: str, position: int, maximum: int, label: str) -> tuple[str, int]:
-    """Scan lexical/decoded bounds before scanstring can allocate the full value."""
-    decoded = 0
-    index = position + 1
-    while index < len(text):
-        char = text[index]
-        if char == '"':
-            try:
-                return json.decoder.scanstring(text, position + 1, True)
-            except json.JSONDecodeError as error:
-                raise ValueError(f"{label} has an invalid JSON string: {error.msg}") from error
-        if ord(char) < 0x20:
-            raise ValueError(f"{label} contains an unescaped control character")
-        if char == "\\":
-            if index + 1 >= len(text):
-                raise ValueError(f"{label} ends in an incomplete escape")
-            escape = text[index + 1]
-            if escape == "u":
-                if index + 5 >= len(text) or any(character not in "0123456789abcdefABCDEF" for character in text[index + 2:index + 6]):
-                    raise ValueError(f"{label} has an invalid Unicode escape")
-                index += 6
-            else:
-                if escape not in '"\\/bfnrt':
-                    raise ValueError(f"{label} has an invalid escape")
-                index += 2
-        else:
-            index += 1
-        decoded += 1
-        if decoded > maximum:
-            raise ValueError(f"{label} decoded string exceeds {maximum} characters")
-    raise ValueError(f"{label} has an unterminated JSON string")
-
-
 def _bounded_json_loads(raw: bytes) -> Any:
-    """Parse strict JSON iteratively with depth/node/frontier caps during reading."""
-    try:
-        text = raw.decode("utf-8")
-    except UnicodeDecodeError as error:
-        raise ValueError("regenerative-repair empirical input must be UTF-8 JSON") from error
-    length = len(text)
-    nodes = 0
-    stack: list[dict[str, Any]] = []
-    document = _missing = object()
-    pos = 0
-
-    def whitespace(position: int) -> int:
-        while position < length and text[position] in " \t\r\n":
-            position += 1
-        return position
-
-    def charge() -> None:
-        nonlocal nodes
-        nodes += 1
-        if nodes > MAX_JSON_NODES:
-            raise ValueError(f"regenerative-repair input JSON exceeds {MAX_JSON_NODES} nodes")
-
-    def scalar(position: int) -> tuple[Any, int]:
-        char = text[position]
-        for constant in ("-Infinity", "Infinity", "NaN"):
-            if text.startswith(constant, position):
-                _reject_constant(constant)
-        if char == '"':
-            return _bounded_json_string(text, position, MAX_JSON_STRING_CHARS, "regenerative-repair empirical input value")
-        for literal, value in (("null", None), ("true", True), ("false", False)):
-            if text.startswith(literal, position):
-                return value, position + len(literal)
-        match = _JSON_NUMBER.match(text, position)
-        if match is None:
-            raise ValueError(f"regenerative-repair empirical input must be valid strict JSON near character {position}")
-        token = match.group(0)
-        value = _finite_decimal(token) if any(marker in token for marker in ".eE") else _finite_int(token)
-        return value, match.end()
-
-    def attach(value: Any) -> None:
-        nonlocal document
-        if not stack:
-            document = value
-            return
-        frame = stack[-1]
-        if frame["kind"] == "array":
-            if len(frame["value"]) >= MAX_JSON_NODES:
-                raise ValueError("JSON array frontier exceeds the bounded node budget")
-            frame["value"].append(value)
-        else:
-            if len(frame["value"]) >= MAX_JSON_NODES:
-                raise ValueError("JSON object frontier exceeds the bounded node budget")
-            frame["value"][frame["key"]] = value
-            frame["key"] = None
-        frame["state"] = "comma"
-
-    while document is _missing:
-        pos = whitespace(pos)
-        if pos >= length:
-            raise ValueError("regenerative-repair empirical input must be valid strict JSON: unexpected end of input")
-        if not stack:
-            if text[pos] == "[":
-                if MAX_JSON_NESTING < 1:
-                    raise ValueError(f"regenerative-repair input JSON nesting exceeds {MAX_JSON_NESTING}")
-                charge()
-                pos = whitespace(pos + 1)
-                if pos < length and text[pos] == "]":
-                    pos += 1
-                    attach([])
-                else:
-                    stack.append({"kind": "array", "state": "value", "value": [], "key": None})
-                continue
-            if text[pos] == "{":
-                if MAX_JSON_NESTING < 1:
-                    raise ValueError(f"regenerative-repair input JSON nesting exceeds {MAX_JSON_NESTING}")
-                charge()
-                pos = whitespace(pos + 1)
-                if pos < length and text[pos] == "}":
-                    pos += 1
-                    attach({})
-                else:
-                    stack.append({"kind": "object", "state": "key", "value": {}, "keys": set(), "key": None})
-                continue
-            value, pos = scalar(pos)
-            charge()
-            attach(value)
-            continue
-        frame = stack[-1]
-        state = frame["state"]
-        if state in ("key", "key_after_comma"):
-            if state == "key" and text[pos] == "}":
-                stack.pop()
-                pos += 1
-                attach(frame["value"])
-                continue
-            if text[pos] != '"':
-                raise ValueError(f"regenerative-repair empirical input requires a JSON object key near character {pos}")
-            key, pos = _bounded_json_string(text, pos, MAX_JSON_KEY_CHARS, "regenerative-repair empirical input object key")
-            if key in frame["keys"]:
-                raise ValueError(f"duplicate JSON object key: {key}")
-            frame["keys"].add(key)
-            frame["key"] = key
-            pos = whitespace(pos)
-            if pos >= length or text[pos] != ":":
-                raise ValueError("regenerative-repair empirical input object key requires a colon")
-            frame["state"] = "value"
-            pos += 1
-            continue
-        if state == "value":
-            if text[pos] == "[":
-                if len(stack) + 1 > MAX_JSON_NESTING:
-                    raise ValueError(f"regenerative-repair input JSON nesting exceeds {MAX_JSON_NESTING}")
-                charge()
-                pos = whitespace(pos + 1)
-                if pos < length and text[pos] == "]":
-                    pos += 1
-                    attach([])
-                else:
-                    stack.append({"kind": "array", "state": "value", "value": [], "key": None})
-                continue
-            if text[pos] == "{":
-                if len(stack) + 1 > MAX_JSON_NESTING:
-                    raise ValueError(f"regenerative-repair input JSON nesting exceeds {MAX_JSON_NESTING}")
-                charge()
-                pos = whitespace(pos + 1)
-                if pos < length and text[pos] == "}":
-                    pos += 1
-                    attach({})
-                else:
-                    stack.append({"kind": "object", "state": "key", "value": {}, "keys": set(), "key": None})
-                continue
-            value, pos = scalar(pos)
-            charge()
-            attach(value)
-            continue
-        if text[pos] == ",":
-            frame["state"] = "key_after_comma" if frame["kind"] == "object" else "value"
-            pos += 1
-            continue
-        expected = "}" if frame["kind"] == "object" else "]"
-        if text[pos] != expected:
-            raise ValueError(f"regenerative-repair empirical input expected comma or {expected} near character {pos}")
-        stack.pop()
-        pos += 1
-        attach(frame["value"])
-    pos = whitespace(pos)
-    if pos != length:
-        raise ValueError(f"regenerative-repair empirical input has trailing JSON content near character {pos}")
-    return document
+    """Parse strict JSON via shared bounded stdlib-accelerated parser."""
+    return _strict_json.parse_bounded_json(
+        raw,
+        "regenerative-repair empirical input",
+        max_nesting=MAX_JSON_NESTING,
+        max_nodes=MAX_JSON_NODES,
+        max_key_chars=MAX_JSON_KEY_CHARS,
+        max_string_chars=MAX_JSON_STRING_CHARS,
+        max_int_digits=MAX_JSON_INTEGER_DIGITS,
+        max_decimal_digits=MAX_DECIMAL_DIGITS,
+        max_native_number=MAX_NATIVE_NUMBER,
+        parse_mode="decimal",
+    )
 
 
 def load_regenerative_repair_empirical_input(path: str | Path) -> dict[str, Any]:
     """Load bounded strict regular-file UTF-8 JSON with exact decimals/integers."""
-    input_path = Path(path)
-    descriptor = None
-    try:
-        descriptor = os.open(input_path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))
-        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
-            raise ValueError("regenerative-repair empirical input must be a regular file")
-        with os.fdopen(descriptor, "rb") as handle:
-            descriptor = None
-            chunks = []
-            total = 0
-            while total <= MAX_INPUT_BYTES:
-                chunk = handle.read(min(READ_CHUNK_BYTES, MAX_INPUT_BYTES + 1 - total))
-                if not chunk:
-                    break
-                chunks.append(chunk)
-                total += len(chunk)
-    except ValueError:
-        raise
-    except (OSError, RuntimeError) as error:
-        raise ValueError(f"cannot read regenerative-repair empirical input {path}: {error}") from error
-    finally:
-        if descriptor is not None:
-            os.close(descriptor)
-    raw = b"".join(chunks)
-    if len(raw) > MAX_INPUT_BYTES:
-        raise ValueError(f"regenerative-repair empirical input exceeds {MAX_INPUT_BYTES} bytes")
+    raw = _strict_json.read_regular_bounded(path, MAX_INPUT_BYTES, "regenerative-repair empirical input")
     document = _bounded_json_loads(raw)
     if not isinstance(document, dict):
         raise ValueError("regenerative-repair empirical input must be a JSON object")
@@ -714,121 +438,30 @@ def load_regenerative_repair_empirical_input(path: str | Path) -> dict[str, Any]
 
 
 def _canonical_number(value: int | float | Decimal) -> str:
-    if type(value) is bool:
-        raise ValueError("booleans are not JSON numbers in canonical numeric fields")
-    number = _decimal(value, "canonical number")
-    if number == number.to_integral_value():
-        return str(int(number))
-    text = format(number, "f")
-    if "." in text:
-        text = text.rstrip("0").rstrip(".")
-    return "0" if text in ("-0", "") else text
+    return _strict_json.canonical_number(value)
 
 
-class _CanonicalWriter:
-    def __init__(self, limit: int | None) -> None:
-        self.limit = limit
-        self.buffer = bytearray()
-
-    def write(self, chunk: bytes) -> None:
-        if self.limit is not None and len(self.buffer) + len(chunk) > self.limit:
-            remaining = max(0, self.limit - len(self.buffer))
-            self.buffer.extend(chunk[:remaining])
-            raise ValueError(f"regenerative-repair empirical report exceeds {self.limit} serialized bytes")
-        self.buffer.extend(chunk)
-
-    def check_string(self, value: str, *, extra_bytes: int = 0) -> None:
-        if self.limit is not None and len(value) + 2 + extra_bytes > self.limit - len(self.buffer):
-            raise ValueError(f"regenerative-repair empirical report exceeds {self.limit} serialized bytes")
-
-    def finish(self) -> bytes:
-        return bytes(self.buffer)
+class _CanonicalWriter(_strict_json.CanonicalWriter):
+    def __init__(self, limit: int | None = None) -> None:
+        super().__init__(limit, ensure_ascii=False, indent=None, label="regenerative-repair empirical report")
 
 
 def _emit_canonical(value: Any, writer: _CanonicalWriter) -> None:
-    pending = [("value", value, 1)]
-    exhausted = object()
-    while pending:
-        entry = pending.pop()
-        action, current, depth = entry[0], entry[1], entry[2]
-        if action == "raw":
-            writer.write(current)
-            continue
-        if action in ("mapping_items", "sequence_items"):
-            iterator, index = current, entry[3]
-            item = next(iterator, exhausted)
-            if item is exhausted:
-                continue
-            pending.append((action, iterator, depth, index + 1))
-            if action == "mapping_items":
-                key, child = item
-                writer.check_string(key, extra_bytes=1 + (1 if index else 0))
-                prefix = (b"," if index else b"") + json.dumps(key, ensure_ascii=False).encode("utf-8") + b":"
-                pending.append(("value", child, depth + 1))
-                pending.append(("raw", prefix, depth))
-            else:
-                pending.append(("value", item, depth + 1))
-                if index:
-                    pending.append(("raw", b",", depth))
-            continue
-        if depth > MAX_JSON_NESTING:
-            raise ValueError(f"canonical JSON nesting exceeds {MAX_JSON_NESTING}")
-        if current is None:
-            writer.write(b"null")
-        elif current is True:
-            writer.write(b"true")
-        elif current is False:
-            writer.write(b"false")
-        elif type(current) in (int, float, Decimal):
-            writer.write(_canonical_number(current).encode("ascii"))
-        elif isinstance(current, str):
-            writer.check_string(current)
-            writer.write(json.dumps(current, ensure_ascii=False, allow_nan=False).encode("utf-8"))
-        elif isinstance(current, Mapping):
-            if any(not isinstance(key, str) for key in current):
-                raise ValueError("canonical JSON object keys must be strings")
-            items = iter([(key, current[key]) for key in sorted(current)])
-            writer.write(b"{")
-            pending.append(("raw", b"}", depth))
-            pending.append(("mapping_items", items, depth, 0))
-        elif isinstance(current, Sequence) and not isinstance(current, (str, bytes, bytearray)):
-            writer.write(b"[")
-            pending.append(("raw", b"]", depth))
-            pending.append(("sequence_items", iter(current), depth, 0))
-        else:
-            raise ValueError(f"unsupported canonical JSON value type: {type(current).__name__}")
+    _strict_json.emit_canonical(value, writer, max_nesting=MAX_JSON_NESTING)
 
 
 def _canonical_json(value: Any) -> bytes:
-    writer = _CanonicalWriter(None)
-    _emit_canonical(value, writer)
-    return writer.finish()
+    return _strict_json.encode_canonical_json(
+        value,
+        ensure_ascii=False,
+        indent=None,
+        max_nesting=MAX_JSON_NESTING,
+        label="regenerative-repair empirical report",
+    )
 
 
 def _json_exact_equal(left: Any, right: Any) -> bool:
-    numeric = (int, float, Decimal)
-    pending = [(left, right, 1)]
-    while pending:
-        left_value, right_value, depth = pending.pop()
-        if depth > MAX_JSON_NESTING:
-            raise ValueError(f"exact JSON comparison nesting exceeds {MAX_JSON_NESTING}")
-        if type(left_value) in numeric and type(right_value) in numeric and type(left_value) is not bool and type(right_value) is not bool:
-            if _decimal(left_value, "left") != _decimal(right_value, "right"):
-                return False
-            continue
-        if type(left_value) is not type(right_value):
-            return False
-        if isinstance(left_value, Mapping):
-            if left_value.keys() != right_value.keys():
-                return False
-            pending.extend((left_value[key], right_value[key], depth + 1) for key in left_value)
-        elif isinstance(left_value, list):
-            if len(left_value) != len(right_value):
-                return False
-            pending.extend((a, b, depth + 1) for a, b in zip(left_value, right_value, strict=True))
-        elif left_value != right_value:
-            return False
-    return True
+    return _strict_json.json_exact_equal(left, right, max_nesting=MAX_JSON_NESTING)
 
 
 def _schedule(value: Any, name: str) -> list[dict[str, Any]]:
@@ -1482,10 +1115,6 @@ def _normalize_assays(value: Any, species_id: str) -> list[dict[str, Any]]:
         records.append(record)
     records.sort(key=lambda item: item["assay_id"])
     return records
-
-
-def _required_qc_components(assay: Mapping[str, Any]) -> tuple[str, ...]:
-    return tuple(sorted(BASE_QC_COMPONENTS | QC_BY_DOMAIN[assay["domain"]]))
 
 
 def _normalize_qc(value: Any) -> list[dict[str, Any]]:
@@ -2967,25 +2596,44 @@ def _preflight_serialized_ceiling(document: Mapping[str, Any]) -> int:
         elif isinstance(value, Sequence) and not isinstance(value, (str, bytes, bytearray)):
             pending.extend((child, depth + 1) for child in value)
     counts = {name: len(document.get(name, ())) for name in ("observations", "adverse_records", "qc_records", "requirements", "organisms", "wound_sites")}
-    organisms = list(document.get("organisms", ()))
+    organisms_raw = document.get("organisms", ())
+    organisms = [
+        item for item in (_sequence(organisms_raw, "organisms") if organisms_raw is not None else ())
+        if isinstance(item, Mapping)
+    ]
     sites_by_organism: dict[str, int] = {}
-    for site in document.get("wound_sites", ()):
-        organism_id = site["organism_id"]
-        sites_by_organism[organism_id] = sites_by_organism.get(organism_id, 0) + 1
-    dispositions = {item["organism_id"]: item.get("event_time") for item in document.get("organism_dispositions", ())}
+    sites_raw = document.get("wound_sites", ())
+    for site in (_sequence(sites_raw, "wound_sites") if sites_raw is not None else ()):
+        if isinstance(site, Mapping) and "organism_id" in site:
+            organism_id = site["organism_id"]
+            sites_by_organism[organism_id] = sites_by_organism.get(organism_id, 0) + 1
+    disp_raw = document.get("organism_dispositions", ())
+    dispositions = {
+        item["organism_id"]: item.get("event_time")
+        for item in (_sequence(disp_raw, "organism_dispositions") if disp_raw is not None else ())
+        if isinstance(item, Mapping) and "organism_id" in item
+    }
     required_rows = 0
     analysis_rows = 0
     analysis_units = 0
-    for requirement in document.get("requirements", ()):
+    reqs_raw = document.get("requirements", ())
+    for requirement in (_sequence(reqs_raw, "requirements") if reqs_raw is not None else ()):
+        if not isinstance(requirement, Mapping):
+            continue
+        cohort_kind = requirement.get("cohort_kind")
         units = [
-            item for item in organisms if item["arm_id"] == requirement["arm_id"] and item["stratum_id"] == requirement["stratum_id"]
-            and (requirement["cohort_kind"] == "all_allocated" or item["cohort_kind"] == requirement["cohort_kind"])
+            item for item in organisms
+            if item.get("arm_id") == requirement.get("arm_id")
+            and item.get("stratum_id") == requirement.get("stratum_id")
+            and (cohort_kind == "all_allocated" or item.get("cohort_kind") == cohort_kind)
         ]
-        if requirement["cohort_kind"] in TERMINAL_COHORT_KINDS:
-            scheduled_times = {entry["time"] for entry in requirement["schedule"]}
-            units = [item for item in units if dispositions.get(item["organism_id"]) in scheduled_times]
-        schedule_n = len(requirement["schedule"])
-        site_n = sum(sites_by_organism.get(item["organism_id"], 0) for item in units)
+        sched_raw = requirement.get("schedule", ())
+        schedule_seq = _sequence(sched_raw, "requirement.schedule") if sched_raw is not None else ()
+        if cohort_kind in TERMINAL_COHORT_KINDS:
+            scheduled_times = {entry["time"] for entry in schedule_seq if isinstance(entry, Mapping) and "time" in entry}
+            units = [item for item in units if dispositions.get(item.get("organism_id")) in scheduled_times]
+        schedule_n = len(schedule_seq)
+        site_n = sum(sites_by_organism.get(item.get("organism_id"), 0) for item in units)
         required_rows += site_n * schedule_n
         analysis_rows += schedule_n
         analysis_units += len(units)
@@ -3042,8 +2690,10 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
         raise ValueError("intervention.implant_state and implant_present/implant_id are contradictory")
     research_scope = _normalize_research_scope(document["research_scope"], maximum)
     design_reporting = _normalize_design_reporting(document["design_reporting"])
+    provenance = _provenance(document["provenance"], "provenance")
+    limitations = _text(document["limitations"], "limitations", maximum=4000)
     scoped = dict(document)
-    scoped.update(target_scope=target_scope, intervention=intervention, research_scope=research_scope, design_reporting=design_reporting)
+    scoped.update(target_scope=target_scope, intervention=intervention, research_scope=research_scope, design_reporting=design_reporting, provenance=provenance)
     registries = _normalize_base_registries(scoped)
     withdrawal_design = _normalize_withdrawal(document["withdrawal_design"], maximum, intervention)
     durability_finals = [] if withdrawal_design is None else [withdrawal_design["final_horizon"]] + [
@@ -3166,8 +2816,6 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
         "withdrawal_design", "reinjury_design", "requirements", "assays", "qc_records", "observations", "adverse_records", "evidence_ledger",
     )
     normalized_document = {**scoped, **{name: registries[name] for name in normalized_names}}
-    provenance = _provenance(document["provenance"], "provenance")
-    limitations = _text(document["limitations"], "limitations", maximum=4000)
     count_limits = {
         "strata": MAX_STRATA, "arms": MAX_ARMS, "assignment_components": MAX_COMPONENTS, "organisms": MAX_ORGANISMS,
         "wound_sites": MAX_SITES, "organism_dispositions": MAX_DISPOSITIONS, "wound_dispositions": MAX_DISPOSITIONS,
@@ -3262,26 +2910,227 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+def _verify_wave26_extras(report: Mapping[str, Any]) -> None:
+    source_id = "native report"
+    model_class = report.get("model_class")
+    design_class = report.get("design_class")
+    if model_class not in MODEL_CLASSES or design_class not in DESIGN_CLASSES:
+        raise ValueError(f"source {source_id} model_class/design_class inconsistent")
+    if design_class != "ex_vivo_construct":
+        if (
+            (model_class == "animal" and design_class != "animal_in_vivo")
+            or (model_class == "human" and design_class not in ("human_observational", "human_interventional"))
+        ):
+            raise ValueError(f"source {source_id} model_class and design_class inconsistent")
+
+    arms_by_id = {
+        a["arm_id"]: a
+        for a in report.get("arms", ())
+        if isinstance(a, Mapping) and "arm_id" in a
+    }
+    for org in report.get("organisms", ()):
+        arm = arms_by_id.get(org.get("arm_id"))
+        if arm is None:
+            raise ValueError(f"source {source_id} organism arm_id inconsistent")
+        if model_class == "human":
+            if any(org.get(f) is not None for f in ("cage_id", "litter_id", "housing_id", "injury_run_id")):
+                raise ValueError(f"source {source_id} human organism metadata inconsistent")
+            if design_class == "human_observational" and any(
+                org.get(f) for f in ("randomized", "sham_procedure", "research_biopsy", "necropsy")
+            ):
+                raise ValueError(f"source {source_id} human_observational design_class inconsistent")
+        if model_class == "animal":
+            expected_exposure = "animal_research_allocation"
+        elif arm.get("role") == "native_reference":
+            expected_exposure = "native_uninjured_reference"
+        elif design_class == "human_observational":
+            expected_exposure = (
+                "observed_injured_clinical_comparator"
+                if arm.get("role") == "injured_control"
+                else "observed_clinical_exposure"
+            )
+        else:
+            expected_exposure = (
+                "researcher_assigned_injured_control"
+                if arm.get("role") == "injured_control"
+                else "researcher_assigned_intervention"
+            )
+        if org.get("exposure_allocation_class") != expected_exposure:
+            raise ValueError(
+                f"source {source_id} organism {org.get('organism_id')} exposure/allocation/design identity inconsistent with {design_class}"
+            )
+
+    for req in report.get("requirements", ()):
+        cm = req.get("collection_mode")
+        if (
+            (model_class == "human" and cm not in HUMAN_COLLECTION_MODES)
+            or (model_class == "animal" and cm not in ANIMAL_COLLECTION_MODES)
+        ):
+            raise ValueError(f"source {source_id} requirement collection_mode inconsistent with {model_class}")
+        if req.get("human_chronic_closure_definition") and model_class != "human":
+            raise ValueError(f"source {source_id} human_chronic_closure_definition inconsistent with {model_class}")
+
+    for adv in report.get("adverse_records", ()):
+        if (model_class == "animal" and adv.get("animal_review") is None) or (
+            model_class == "human" and adv.get("human_review") is None
+        ):
+            raise ValueError(f"source {source_id} adverse_records review inconsistent with {model_class}")
+
+    rc = report.get("research_completeness", {})
+    gates = report.get("evidence_gates", {})
+    if design_class == "ex_vivo_construct":
+        if rc.get("evidence_status") != "ineligible" or rc.get("gate_passed_for_research_evidence") is not False:
+            raise ValueError(f"source {source_id} ex_vivo_construct research_completeness inconsistent")
+        for domain in EMPIRICAL_DOMAINS:
+            g = gates.get(domain, {})
+            if g.get("applicable") and g.get("evidence_status") != "ineligible":
+                raise ValueError(f"source {source_id} ex_vivo_construct gate {domain} inconsistent")
+
+    ru = report.get("resource_usage")
+    if not isinstance(ru, Mapping) or not {
+        "input_bytes", "json_nesting", "json_nodes", "observations_per_organism", "schedule_assessments",
+        "required_combinations", "candidate_scopes", "index_work", "independence_graph_work",
+        "independence_alias_references", "blocking_reasons", "gaps_retained", "serialized_output_bytes",
+        "by_domain", *_REPORT_SPEC.registry_fields,
+    }.issubset(ru.keys()):
+        raise ValueError(f"source {source_id} resource_usage mirrors are inconsistent")
+    obs_by_id = {
+        o["observation_id"]: o
+        for o in report.get("observations", ())
+        if isinstance(o, Mapping) and "observation_id" in o
+    }
+    for row in report.get("observation_assessments", ()):
+        oid = row.get("observation_id")
+        orig = obs_by_id.get(oid)
+        if orig is not None:
+            no_issues = not row.get("blocking_codes") and not row.get("blocking_reasons")
+            if orig.get("status") == "measured" and no_issues and row.get("empirical_status") != "measured_eligible":
+                raise ValueError(f"source {source_id} observation_assessments inconsistent")
+    adv_by_id = {
+        a["adverse_id"]: a
+        for a in report.get("adverse_records", ())
+        if isinstance(a, Mapping) and "adverse_id" in a
+    }
+    for row in report.get("adverse_assessments", ()):
+        aid = row.get("adverse_id")
+        orig = adv_by_id.get(aid)
+        if orig is not None:
+            no_issues = not row.get("blocking_codes") and not row.get("blocking_reasons")
+            if orig.get("status") == "measured" and no_issues and row.get("empirical_status") != "measured_eligible":
+                raise ValueError(f"source {source_id} adverse_assessments inconsistent")
+    rc = report.get("research_completeness", {})
+    gates = report.get("evidence_gates", {})
+    applicable_domains = [
+        domain
+        for domain in EMPIRICAL_DOMAINS
+        if report["research_scope"]["domain_applicability"][
+            next(c for c, v in DOMAIN_CODES.items() if v == domain)
+        ]["applicable"]
+    ]
+    if list(rc.get("applicable_domains", ())) != applicable_domains:
+        raise ValueError(f"source {source_id} research_completeness.applicable_domains inconsistent")
+    blocking_domains = [
+        domain
+        for domain in EMPIRICAL_DOMAINS
+        if gates[domain].get("blocking_reasons")
+        or (domain in applicable_domains and not gates[domain].get("gate_passed_for_research_evidence"))
+    ]
+    if list(rc.get("blocking_domains", ())) != blocking_domains:
+        raise ValueError(f"source {source_id} research_completeness.blocking_domains inconsistent")
+
+
+_REPORT_SPEC = _empirical_core.EmpiricalReportSpec(
+    schema_id=SCHEMA_ID,
+    label="regenerative-repair empirical",
+    analysis_kind=ANALYSIS_KIND,
+    domains=EMPIRICAL_DOMAINS,
+    domain_codes=DOMAIN_CODES,
+    domain_ledger_keys=DOMAIN_LEDGER_KEYS,
+    required_report_keys={
+        "dataset_id", "scope_id", "model_class", "design_class", "species_id", "taxonomic_class", "target_scope",
+        "intervention", "time_unit", "maximum_primary_followup", "research_scope", "design_reporting_inventory",
+        "dataset_provenance", "strata", "arms", "assignment_components", "organisms", "wound_sites",
+        "organism_dispositions", "wound_dispositions", "withdrawal_design", "reinjury_design", "requirements",
+        "assays", "qc_records", "observations", "adverse_records", "evidence_ledger", "limitations",
+        "allocation_conservation", "observation_assessments", "adverse_assessments", "qc_assessments",
+        "domain_summaries", "evidence_gates", "research_completeness", "biological_and_clinical_claim_gates",
+        "readiness", "nonclaims", "resource_usage", "method_limitations",
+    },
+    registry_fields=(
+        "strata", "arms", "assignment_components", "organisms", "wound_sites", "organism_dispositions",
+        "wound_dispositions", "requirements", "assays", "qc_records", "observations", "adverse_records",
+    ),
+    object_fields=("target_scope", "intervention", "research_scope", "design_reporting_inventory", "withdrawal_design", "reinjury_design", "dataset_provenance", "evidence_ledger"),
+    input_schema_id=INPUT_SCHEMA_ID,
+    input_schema_id_in_report=False,
+    scope_key=SCOPE_KEY,
+    claim_keys=tuple(sorted(READINESS_KEYS)),
+    nonclaims=NONCLAIMS,
+    method_limitations=LIMITATIONS,
+    expected_claim_gate_reasons=(NONCLAIMS["scoped_review_only"], NONCLAIMS["declared_provenance_unverified"]),
+    era="era_a",
+    unit_id_field="organism_id",
+    arm_analyzed_units_field=None,
+    input_summary_count_keys={
+        f"{name}_count": name
+        for name in (
+            "strata", "arms", "assignment_components", "organisms", "wound_sites", "organism_dispositions",
+            "wound_dispositions", "requirements", "assays", "qc_records", "observations", "adverse_records",
+        )
+    },
+    resource_usage_count_keys={
+        name: name
+        for name in (
+            "strata", "arms", "assignment_components", "organisms", "wound_sites", "organism_dispositions",
+            "wound_dispositions", "requirements", "assays", "qc_records", "observations", "adverse_records",
+        )
+    },
+    limit_keys={
+        "strata": "MAX_STRATA",
+        "arms": "MAX_ARMS",
+        "assignment_components": "MAX_COMPONENTS",
+        "organisms": "MAX_ORGANISMS",
+        "wound_sites": "MAX_SITES",
+        "organism_dispositions": "MAX_DISPOSITIONS",
+        "wound_dispositions": "MAX_DISPOSITIONS",
+        "requirements": "MAX_REQUIREMENTS",
+        "assays": "MAX_ASSAYS",
+        "qc_records": "MAX_QC_RECORDS",
+        "observations": "MAX_OBSERVATIONS",
+        "adverse_records": "MAX_ADVERSE_RECORDS",
+        "observations_per_organism": "MAX_OBSERVATIONS_PER_ORGANISM",
+        "schedule_assessments": "MAX_SCHEDULE_ASSESSMENTS",
+        "required_combinations": "MAX_REQUIRED_COMBINATIONS",
+        "candidate_scopes": "MAX_CANDIDATE_SCOPES",
+        "index_work": "MAX_GRAPH_WORK",
+        "independence_graph_work": "MAX_GRAPH_WORK",
+        "blocking_reasons": "MAX_BLOCKING_REASONS",
+        "gaps_retained": "MAX_GAPS_RETAINED",
+        "serialized_output_bytes": "MAX_OUTPUT_BYTES",
+        "input_bytes": "MAX_INPUT_BYTES",
+        "json_nesting": "MAX_JSON_NESTING",
+        "json_nodes": "MAX_JSON_NODES",
+    },
+    extra_verifier=_verify_wave26_extras,
+)
+
+
 def assess_regenerative_repair_empirical_input(document: Mapping[str, Any]) -> dict[str, Any]:
-    """Validate native records and return fail-closed independent-unit accounting."""
-    try:
-        return _build_report(document)
-    except (TypeError, AttributeError, KeyError, IndexError) as error:
-        raise ValueError(f"invalid regenerative-repair empirical structure: {error}") from error
+    """Validate native records and return fail-closed independent-unit accounting.
+
+    Numeric inputs accept ``int``, finite ``float``, or finite ``Decimal`` (never ``bool``);
+    all exact quantities are preserved as ``Decimal`` values in the returned report and
+    serialized canonically without rounding or float coercion by ``encode_*``.
+    """
+    return _build_report(document)
 
 
-def _validate_emitted_report(document: Mapping[str, Any], *, source_id: str = "native report") -> dict[str, Any]:
-    """Privately reconstruct and exactly rebuild every native mirror before emission."""
+def _validate_emitted_report(document: Mapping[str, Any], *, source_id: str = "native report") -> Mapping[str, Any]:
+    """Verify structural and mirror invariants of an emitted Wave 26 report without re-running _build_report."""
     report = _mapping(document, f"source {source_id}")
     if report.get("schema_id") != SCHEMA_ID:
         raise ValueError(f"source {source_id} has unsupported regenerative-repair empirical schema")
-    required = {
-        "dataset_id", "scope_id", "model_class", "design_class", "species_id", "taxonomic_class", "target_scope", "intervention", "time_unit",
-        "maximum_primary_followup", "research_scope", "design_reporting_inventory", "dataset_provenance", "strata", "arms", "assignment_components", "organisms",
-        "wound_sites", "organism_dispositions", "wound_dispositions", "withdrawal_design", "reinjury_design", "requirements",
-        "assays", "qc_records", "observations", "adverse_records", "evidence_ledger", "limitations",
-    }
-    missing = sorted(required - report.keys())
+    missing = sorted(_REPORT_SPEC.required_report_keys - report.keys())
     if missing:
         raise ValueError(f"source {source_id} is missing native report fields: {', '.join(missing)}")
     reconstructed = {
@@ -3297,20 +3146,54 @@ def _validate_emitted_report(document: Mapping[str, Any], *, source_id: str = "n
     preflight_estimate = _preflight_serialized_ceiling(reconstructed)
     if preflight_estimate > MAX_OUTPUT_BYTES:
         raise ValueError(f"regenerative-repair empirical report preflight allocation estimate {preflight_estimate} exceeds {MAX_OUTPUT_BYTES} serialized bytes")
-    try:
-        expected = _build_report(reconstructed)
-    except (TypeError, AttributeError, KeyError, IndexError) as error:
-        raise ValueError(f"source {source_id} has invalid native reconstruction structure: {error}") from error
-    if not _json_exact_equal(report, expected):
-        raise ValueError(f"source {source_id} regenerative-repair native identities, conservation, counts, gates, claims, readiness, or resource mirrors are inconsistent")
+    live_limits = {
+        "MAX_INPUT_BYTES": MAX_INPUT_BYTES,
+        "MAX_OUTPUT_BYTES": MAX_OUTPUT_BYTES,
+        "MAX_JSON_NESTING": MAX_JSON_NESTING,
+        "MAX_JSON_NODES": MAX_JSON_NODES,
+        "MAX_ARMS": MAX_ARMS,
+        "MAX_STRATA": MAX_STRATA,
+        "MAX_COMPONENTS": MAX_COMPONENTS,
+        "MAX_ORGANISMS": MAX_ORGANISMS,
+        "MAX_SITES": MAX_SITES,
+        "MAX_DISPOSITIONS": MAX_DISPOSITIONS,
+        "MAX_REQUIREMENTS": MAX_REQUIREMENTS,
+        "MAX_ASSAYS": MAX_ASSAYS,
+        "MAX_QC_RECORDS": MAX_QC_RECORDS,
+        "MAX_OBSERVATIONS": MAX_OBSERVATIONS,
+        "MAX_ADVERSE_RECORDS": MAX_ADVERSE_RECORDS,
+        "MAX_OBSERVATIONS_PER_ORGANISM": MAX_OBSERVATIONS_PER_ORGANISM,
+        "MAX_SCHEDULE_ASSESSMENTS": MAX_SCHEDULE_ASSESSMENTS,
+        "MAX_REQUIRED_COMBINATIONS": MAX_REQUIRED_COMBINATIONS,
+        "MAX_CANDIDATE_SCOPES": MAX_CANDIDATE_SCOPES,
+        "MAX_GRAPH_WORK": MAX_GRAPH_WORK,
+        "MAX_BLOCKING_REASONS": MAX_BLOCKING_REASONS,
+        "MAX_GAPS_RETAINED": MAX_GAPS_RETAINED,
+    }
+    _empirical_core.verify_emitted_report_v1(
+        report,
+        _REPORT_SPEC,
+        source_id=source_id,
+        limits=live_limits,
+        nonclaims=NONCLAIMS,
+        limitations=LIMITATIONS,
+    )
     return report
 
 
-def encode_regenerative_repair_empirical(report: Mapping[str, Any]) -> bytes:
-    """Privately rebuild/validate, then emit exact iterative canonical JSON plus newline."""
-    _validate_emitted_report(report)
-    writer = _CanonicalWriter(MAX_OUTPUT_BYTES)
-    _emit_canonical(report, writer)
-    writer.write(b"\n")
-    return writer.finish()
+def encode_regenerative_repair_empirical(
+    report: Mapping[str, Any], *, validate: bool = True,
+) -> bytes:
+    """Validate emitted report (when ``validate=True``), then emit exact iterative canonical JSON plus newline."""
+    if validate:
+        _validate_emitted_report(report)
+    return _strict_json.encode_canonical_json(
+        report,
+        max_bytes=MAX_OUTPUT_BYTES,
+        ensure_ascii=False,
+        indent=None,
+        max_nesting=MAX_JSON_NESTING,
+        trailing_newline=True,
+        label="regenerative-repair empirical report",
+    )
 

@@ -12,12 +12,12 @@ from __future__ import annotations
 import copy
 import json
 import math
-import os
-import stat
 from collections.abc import Mapping, Sequence
 from decimal import Decimal, localcontext
 from pathlib import Path
 from typing import Any
+
+from . import _empirical_core, _strict_json
 
 SCHEMA_ID = "baseevidence-pigmentation-evidence/1"
 INPUT_SCHEMA_ID = "baseevidence-pigmentation-evidence-input/1"
@@ -143,7 +143,6 @@ PROXY_ENDPOINT_ROLES = frozenset({
     "uv_exposure_scalar_only",
     "other_measurement",
 })
-ALL_ENDPOINT_ROLES = frozenset().union(*DOMAIN_DIRECT_ROLES.values()) | PROXY_ENDPOINT_ROLES
 DOMAIN_ALLOWED_ENDPOINT_ROLES = {
     domain: DOMAIN_DIRECT_ROLES[domain] | PROXY_ENDPOINT_ROLES for domain in DOMAIN_DIRECT_ROLES
 }
@@ -172,7 +171,6 @@ D5_SUBGATE_BY_TISSUE = {
     "hair_follicle": "pigmentation_evidence.tissue_specific_function.hair_follicle_function",  # SECRETS-GUARD-IGNORE: schema vocabulary
     "iris_eye": "pigmentation_evidence.tissue_specific_function.iris_visual_function",  # SECRETS-GUARD-IGNORE: schema vocabulary
 }
-D5_SUBGATE_IDS = tuple(sorted(D5_SUBGATE_BY_TISSUE.values()))
 
 TISSUE_KINDS = frozenset(VISIBLE_COLOR_ROLE_BY_TISSUE)
 MODEL_CLASSES = frozenset({"human", "animal"})
@@ -409,15 +407,6 @@ D6_IRIS_LESION_KINDS = (
     "uveal_or_iris_melanoma",
 )
 D6_ALLOWED_LESION_KINDS = frozenset(D6_SKIN_HAIR_LESION_KINDS) | frozenset(D6_IRIS_LESION_KINDS) | frozenset({"teratoma", "other_lesion"})
-D6_MALIGNANCY_LESION_KINDS = frozenset({
-    "invasive_melanoma",
-    "melanoma_in_situ",
-    "non_melanoma_skin_cancer",
-    "other_malignancy",
-    "uveal_or_iris_melanoma",
-    "other_ocular_malignancy",
-    "teratoma",
-})
 D6_ORGAN_GRID = (
     "brain",
     "eye_uvea",
@@ -571,7 +560,6 @@ MAX_OUTPUT_BYTES = 64_000_000
 MAX_JSON_NESTING = 128
 MAX_JSON_NODES = 1_000_000
 MAX_JSON_INTEGER_DIGITS = 4000
-READ_CHUNK_BYTES = 1_048_576
 MAX_SITES = 16
 MAX_COMPARTMENTS = 64
 MAX_UNITS = 128
@@ -667,41 +655,22 @@ D7_EXTRA_LEDGER_FIELDS = {
 }
 
 
-class _Issues:
+class _Issues(_empirical_core.Issues):
     def __init__(self) -> None:
-        self.reasons: list[str] = []
-        self.codes: list[str] = []
+        super().__init__(max_reasons=MAX_BLOCKING_REASONS)
 
     def add(self, code: str, message: str) -> None:
-        if message not in self.reasons:
-            self.reasons.append(message)
-        if code not in self.codes:
-            self.codes.append(code)
-        if len(self.reasons) > MAX_BLOCKING_REASONS:
-            raise ValueError(f"blocking reasons exceed the graph-wide budget of {MAX_BLOCKING_REASONS}")
-
-    def extend(self, items: Sequence[tuple[str, str]]) -> None:
-        for code, message in items:
-            self.add(code, message)
+        try:
+            super().add(code, message)
+        except ValueError as error:
+            if "exceed" in str(error):
+                raise ValueError(f"blocking reasons exceed the graph-wide budget of {MAX_BLOCKING_REASONS}") from error
+            raise
 
 
-class _Gaps:
+class _Gaps(_empirical_core.Gaps):
     def __init__(self) -> None:
-        self.count = 0
-        self.retained: list[dict[str, Any]] = []
-
-    def add(self, gap: dict[str, Any]) -> None:
-        self.count += 1
-        if len(self.retained) < MAX_GAPS_RETAINED:
-            self.retained.append(gap)
-
-    def payload(self) -> dict[str, Any]:
-        ordered = sorted(self.retained, key=lambda item: json.dumps(item, sort_keys=True, separators=(",", ":")))
-        return {
-            "gap_count": self.count,
-            "gaps": ordered,
-            "gaps_truncated": self.count > len(self.retained),
-        }
+        super().__init__(max_retained=MAX_GAPS_RETAINED)
 
 
 _OBSERVATION_ANY = object()
@@ -825,40 +794,33 @@ def _charge_required_combination(
 
 
 def _mapping(value: Any, name: str) -> Mapping[str, Any]:
-    if not isinstance(value, Mapping) or any(not isinstance(key, str) for key in value):
-        raise ValueError(f"{name} must be an object with string keys")
-    return value
+    return _empirical_core.require_mapping(value, name)
 
 
 def _sequence(value: Any, name: str) -> Sequence[Any]:
-    if isinstance(value, (str, bytes, bytearray)) or not isinstance(value, Sequence):
-        raise ValueError(f"{name} must be an array")
-    return value
+    return _empirical_core.require_sequence(value, name)
 
 
 def _keys(value: Mapping[str, Any], *, required: set[str], name: str, optional: set[str] = frozenset()) -> None:
-    missing = sorted(required - value.keys())
-    unknown = sorted(value.keys() - required - optional)
-    if missing:
-        raise ValueError(f"{name} is missing required field(s): {', '.join(missing)}")
-    if unknown:
-        raise ValueError(f"{name} has unknown field(s): {', '.join(unknown)}")
+    _empirical_core.require_keys(value, required=required, optional=optional, name=name)
 
 
 def _text(value: Any, name: str, *, maximum: int = 200) -> str:
-    if not isinstance(value, str) or not value.strip() or len(value) > maximum:
-        raise ValueError(f"{name} must be a nonempty string of at most {maximum} characters")
-    return value
+    try:
+        return _empirical_core.require_text(value, name, maximum=maximum)
+    except ValueError as error:
+        message = str(error)
+        if "Unicode-scalar string" in message:
+            raise ValueError(message.replace("Unicode-scalar string", "string")) from error
+        raise
 
 
 def _boolean(value: Any, name: str) -> bool:
-    if type(value) is not bool:
-        raise ValueError(f"{name} must be a boolean")
-    return value
+    return _empirical_core.require_boolean(value, name)
 
 
 def _nullable_boolean(value: Any, name: str) -> bool | None:
-    return None if value is None else _boolean(value, name)
+    return _empirical_core.require_nullable_boolean(value, name)
 
 
 def _number(
@@ -982,52 +944,20 @@ def _status(value: Any, name: str) -> str:
     return value
 
 
-def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-    result: dict[str, Any] = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError(f"duplicate JSON object key: {key}")
-        result[key] = value
-    return result
-
-
-def _reject_constant(value: str) -> None:
-    raise ValueError(f"non-finite JSON number is not allowed: {value}")
-
-
 def _finite_float(value: str) -> float:
-    number = float(value)
-    if not math.isfinite(number):
-        raise ValueError(f"non-finite JSON number is not allowed: {value}")
-    return 0.0 if number == 0.0 else number
+    return _strict_json._make_float_parser("pigmentation-evidence input JSON number")(value)
 
 
 def _finite_int(value: str) -> int:
-    negative = value.startswith("-")
-    digits = value[1:] if negative else value
-    if len(digits) > MAX_JSON_INTEGER_DIGITS:
-        raise ValueError(
-            f"pigmentation-evidence input JSON integer exceeds {MAX_JSON_INTEGER_DIGITS} digits: {value[:32]}..."
-        )
-    if not digits or not digits.isascii() or not digits.isdigit():
-        raise ValueError(f"pigmentation-evidence input JSON integer is invalid: {value[:32]}...")
-    result = 0
-    for start in range(0, len(digits), 9):
-        chunk = digits[start:start + 9]
-        result = result * (10 ** len(chunk)) + int(chunk)
-    return -result if negative else result
+    return _strict_json._make_int_parser(
+        "pigmentation-evidence input JSON integer",
+        MAX_JSON_INTEGER_DIGITS,
+        None,
+    )(value)
 
 
 def _json_exact_equal(left: Any, right: Any) -> bool:
-    if type(left) is not type(right):
-        return False
-    if isinstance(left, dict):
-        return left.keys() == right.keys() and all(_json_exact_equal(left[key], right[key]) for key in left)
-    if isinstance(left, list):
-        return len(left) == len(right) and all(_json_exact_equal(a, b) for a, b in zip(left, right, strict=True))
-    if type(left) is float:
-        return left == right and math.copysign(1.0, left) == math.copysign(1.0, right)
-    return left == right
+    return _strict_json.json_exact_equal(left, right, max_nesting=MAX_JSON_NESTING)
 
 
 def _color_vector(value: Any, channels: Sequence[str], name: str) -> dict[str, float] | None:
@@ -1040,7 +970,12 @@ def _color_vector(value: Any, channels: Sequence[str], name: str) -> dict[str, f
     if missing:
         raise ValueError(f"{name} is missing required color channel(s): {', '.join(missing)}")
     if unknown:
-        raise ValueError(f"{name} has unknown color channel(s): {', '.join(unknown)}")
+        rendered = ", ".join(_strict_json.bounded_repr(_strict_json.compact_diagnostic_token(key)) for key in sorted(unknown)[:8])
+        omitted = len(unknown) - min(8, len(unknown))
+        suffix = f" ({omitted} omitted; {len(unknown)} total)" if omitted else ""
+        raise ValueError(
+            _strict_json.truncate_utf8_bytes(f"{name} has unknown color channel(s): {rendered}{suffix}", 1024)
+        )
     normalized: dict[str, float] = {}
     for channel in sorted(expected):
         normalized[channel] = _number(item[channel], f"{name}.{channel}")
@@ -1060,71 +995,24 @@ def _finite_value_mapping(value: Any, name: str) -> dict[str, float] | None:
 
 def load_pigmentation_evidence_input(path: str | Path) -> dict[str, Any]:
     """Read a regular file in bounded chunks as strict finite UTF-8 JSON."""
-    input_path = Path(path)
-    display_path = str(path)
+    raw = _strict_json.read_regular_bounded(path, MAX_INPUT_BYTES, "pigmentation-evidence input")
     try:
-        if not stat.S_ISREG(input_path.stat().st_mode):
-            raise ValueError("pigmentation-evidence input must be a regular file")
-        with input_path.open("rb") as handle:
-            if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
-                raise ValueError("pigmentation-evidence input must be a regular file")
-            chunks = []
-            total = 0
-            while total <= MAX_INPUT_BYTES:
-                chunk = handle.read(min(READ_CHUNK_BYTES, MAX_INPUT_BYTES + 1 - total))
-                if not chunk:
-                    break
-                chunks.append(chunk)
-                total += len(chunk)
-    except ValueError:
-        raise
-    except (OSError, RuntimeError) as error:
-        detail = error.strerror if isinstance(error, OSError) and error.strerror else str(error)
-        raise ValueError(f"cannot read pigmentation-evidence input {display_path}: {detail}") from error
-    raw = b"".join(chunks)
-    if len(raw) > MAX_INPUT_BYTES:
-        raise ValueError(f"pigmentation-evidence input exceeds {MAX_INPUT_BYTES} bytes")
-    try:
-        document = json.loads(
-            raw.decode("utf-8"),
-            object_pairs_hook=_unique_object,
-            parse_constant=_reject_constant,
-            parse_float=_finite_float,
-            parse_int=_finite_int,
+        document = _strict_json.loads_strict_json(
+            raw,
+            "pigmentation-evidence input",
+            max_nesting=MAX_JSON_NESTING,
+            max_nodes=MAX_JSON_NODES,
+            max_int_digits=MAX_JSON_INTEGER_DIGITS,
+            parse_mode="float",
+            count_leaf_depth=True,
         )
-    except UnicodeDecodeError as error:
-        raise ValueError("pigmentation-evidence input must be UTF-8 JSON") from error
-    except json.JSONDecodeError as error:
-        raise ValueError(f"pigmentation-evidence input must be valid strict JSON: {error.msg}") from error
-    except RecursionError as error:
-        raise ValueError("pigmentation-evidence input JSON nesting is too deep") from error
-    nodes = 0
-
-    def visit(value: Any, depth: int) -> tuple[Any, int]:
-        nonlocal nodes
-        if depth > MAX_JSON_NESTING:
-            raise ValueError(f"pigmentation-evidence input JSON nesting exceeds {MAX_JSON_NESTING}")
-        nodes += 1
-        if nodes > MAX_JSON_NODES:
-            raise ValueError(f"pigmentation-evidence input JSON exceeds {MAX_JSON_NODES} nodes")
-        if isinstance(value, dict):
-            return iter(value.values()), depth + 1
-        if isinstance(value, list):
-            return iter(value), depth + 1
-        return iter(()), depth + 1
-
-    children, child_depth = visit(document, 1)
-    stack: list[tuple[Any, int]] = [(children, child_depth)]
-    while stack:
-        children, next_depth = stack[-1]
-        try:
-            child = next(children)
-        except StopIteration:
-            stack.pop()
-            continue
-        grandchildren, grandchild_depth = visit(child, next_depth)
-        if isinstance(child, (dict, list)) and len(child) > 0:
-            stack.append((grandchildren, grandchild_depth))
+    except ValueError as error:
+        message = str(error)
+        if "non-finite float is not allowed" in message:
+            raise ValueError(message.replace("non-finite float is not allowed", "non-finite JSON number is not allowed")) from error
+        if "raw JSON nodes exceed " in message:
+            raise ValueError(f"pigmentation-evidence input JSON exceeds {MAX_JSON_NODES} nodes") from error
+        raise
     if not isinstance(document, dict):
         raise ValueError("pigmentation-evidence input must be a JSON object")
     return document
@@ -4930,30 +4818,22 @@ def _d6_required_lesion_kinds(document: Mapping[str, Any]) -> set[str]:
     return kinds
 
 
-def _oncogenic_gate(
-    root_kind: str,
+def _oncogenic_setup_and_schedule_checks(
     document: Mapping[str, Any],
     registries: Mapping[str, Any],
-    observations: Sequence[Mapping[str, Any]],
-    assessments: Mapping[str, str],
-    qc_records: Sequence[Mapping[str, Any]],
+    entry: Mapping[str, Any],
+    domain: str,
+    label: str,
+    human: bool,
+    arms: Mapping[str, Any],
+    arm_units: Mapping[str, list[str]],
+    units: Mapping[str, Mapping[str, Any]],
+    endpoints: Mapping[str, Any],
     unit_accounting: Mapping[str, Any],
     observation_index: _ObservationIndex,
-    budget: _RequiredCombinationBudget,
-) -> tuple[dict[str, Any], dict[str, Any]]:
-    domain = ONCOGENIC_DOMAIN
-    label = domain
-    entry = document["evidence_ledger"]["oncogenic_outcomes"]
-    model_class = document["model_class"]
-    human = model_class == "human"
-    metadata = document["intervention_metadata"]
-    issues = _Issues()
-    gaps = _Gaps()
-    _add_base_issues(issues, entry, label, root_kind)
-    arms, arm_units = _arm_maps(registries)
-    units = {item["unit_id"]: item for item in registries["independent_units"]}
-    endpoints = {item["endpoint_id"]: item for item in registries["endpoints"]}
-    assays = {item["assay_id"]: item for item in registries["assays"]}
+    assessments: Mapping[str, str],
+    issues: _Issues,
+) -> dict[str, Any]:
     _design_issues(issues, entry, arm_units, label)
     _negative_comparator_issues(issues, entry, registries, label)
     issues.extend(unit_accounting["issues"])
@@ -5085,6 +4965,41 @@ def _oncogenic_gate(
             "unequal_surveillance_schedule",
             f"{label} arms do not have equal observed baseline/final surveillance times: {observed_times_by_arm}.",
         )
+    return {
+        "required_roles": required_roles,
+        "required_endpoints": required_endpoints,
+        "role_map": role_map,
+        "effective_roles": effective_roles,
+        "follow_up": follow_up,
+        "schedule": schedule,
+        "horizon": horizon,
+        "required_time_kinds": required_time_kinds,
+        "domain_observations": domain_observations,
+        "observation_statuses": observation_statuses,
+        "exposure": exposure,
+        "required_lesion_kinds": required_lesion_kinds,
+        "definitions": definitions,
+        "declared_lesion_ids": declared_lesion_ids,
+        "declared_lesion_set": declared_lesion_set,
+        "details": details,
+        "selected_arms": selected_arms,
+        "unit_rows": unit_rows,
+        "allocated_pairs": allocated_pairs,
+        "arm_rows": arm_rows,
+    }
+
+
+def _oncogenic_unit_surveillance_checks(
+    human: bool,
+    label: str,
+    selected_arms: Sequence[str],
+    arm_units: Mapping[str, list[str]],
+    unit_rows: Mapping[tuple[str, str], Mapping[str, Any]],
+    arm_rows: Mapping[str, Mapping[str, Any]],
+    allocated_pairs: set[tuple[str, str]],
+    units: Mapping[str, Mapping[str, Any]],
+    issues: _Issues,
+) -> dict[str, list[str]]:
     if human:
         for arm_id in selected_arms:
             rows = [unit_rows[pair] for pair in sorted(allocated_pairs) if pair[1] == arm_id and pair in unit_rows]
@@ -5265,6 +5180,30 @@ def _oncogenic_gate(
             )
             for arm_id in selected_arms
         }
+    return required_units_by_arm
+
+
+def _oncogenic_combination_and_lesion_checks(
+    domain: str,
+    label: str,
+    document: Mapping[str, Any],
+    entry: Mapping[str, Any],
+    endpoints: Mapping[str, Mapping[str, Any]],
+    selected_arms: Sequence[str],
+    effective_roles: Sequence[str],
+    role_map: Mapping[str, list[str]],
+    required_units_by_arm: Mapping[str, list[str]],
+    required_time_kinds: Sequence[tuple[Any, str]],
+    domain_observations: Sequence[Mapping[str, Any]],
+    assessments: Mapping[str, str],
+    unit_rows: Mapping[tuple[str, str], Mapping[str, Any]],
+    declared_lesion_ids: Sequence[str],
+    declared_lesion_set: set[str],
+    observation_index: _ObservationIndex,
+    budget: _RequiredCombinationBudget,
+    issues: _Issues,
+    gaps: _Gaps,
+) -> tuple[dict[str, int], dict[str, dict[str, int]]]:
     counts = {"required_combinations": 0, "complete_combinations": 0}
     for role in effective_roles:
         role_endpoints = role_map.get(role)
@@ -5411,6 +5350,25 @@ def _oncogenic_gate(
                         "target_neoplasia_accounting_mismatch",
                         f"{label} final observation {observation['observation_id']} target_relevant_neoplasia must reconcile with observed lesion presence for unit {observation['unit_id']}.",
                     )
+    return counts, final_present_by_lesion
+
+
+def _oncogenic_hazard_control_checks(
+    label: str,
+    entry: Mapping[str, Any],
+    human: bool,
+    metadata: Mapping[str, Any],
+    arms: Mapping[str, Mapping[str, Any]],
+    arm_units: Mapping[str, list[str]],
+    arm_rows: Mapping[str, Mapping[str, Any]],
+    unit_rows: Mapping[tuple[str, str], Mapping[str, Any]],
+    units: Mapping[str, Mapping[str, Any]],
+    definitions: Sequence[Mapping[str, Any]],
+    role_map: Mapping[str, list[str]],
+    domain_observations: Sequence[Mapping[str, Any]],
+    assessments: Mapping[str, str],
+    issues: _Issues,
+) -> tuple[list[str], list[dict[str, Any]]]:
     hazard_control_arm_ids = sorted([
         arm_id for arm_id in entry["comparator_arm_ids"]
         if arms[arm_id]["control_class"] == "positive_hazard_reference"
@@ -5579,6 +5537,68 @@ def _oncogenic_gate(
                         "missing_required_hazard_control",
                         f"{label} triggered modality {modality} treated stratum ({_stratum_label(stratum)}) lacks a matched positive_hazard_reference/hazard-control arm; non-dosed comparator and hazard arms cannot substitute for each other.",
                     )
+    return hazard_control_arm_ids, hazard_outcome_summary
+
+
+def _oncogenic_gate(
+    root_kind: str,
+    document: Mapping[str, Any],
+    registries: Mapping[str, Any],
+    observations: Sequence[Mapping[str, Any]],
+    assessments: Mapping[str, str],
+    qc_records: Sequence[Mapping[str, Any]],
+    unit_accounting: Mapping[str, Any],
+    observation_index: _ObservationIndex,
+    budget: _RequiredCombinationBudget,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    domain = ONCOGENIC_DOMAIN
+    label = domain
+    entry = document["evidence_ledger"]["oncogenic_outcomes"]
+    model_class = document["model_class"]
+    human = model_class == "human"
+    metadata = document["intervention_metadata"]
+    issues = _Issues()
+    gaps = _Gaps()
+    _add_base_issues(issues, entry, label, root_kind)
+    arms, arm_units = _arm_maps(registries)
+    units = {item["unit_id"]: item for item in registries["independent_units"]}
+    endpoints = {item["endpoint_id"]: item for item in registries["endpoints"]}
+    assays = {item["assay_id"]: item for item in registries["assays"]}
+    setup = _oncogenic_setup_and_schedule_checks(
+        document, registries, entry, domain, label, human, arms, arm_units, units, endpoints,
+        unit_accounting, observation_index, assessments, issues,
+    )
+    required_roles = setup["required_roles"]
+    required_endpoints = setup["required_endpoints"]
+    role_map = setup["role_map"]
+    effective_roles = setup["effective_roles"]
+    follow_up = setup["follow_up"]
+    schedule = setup["schedule"]
+    required_time_kinds = setup["required_time_kinds"]
+    domain_observations = setup["domain_observations"]
+    observation_statuses = setup["observation_statuses"]
+    exposure = setup["exposure"]
+    required_lesion_kinds = setup["required_lesion_kinds"]
+    definitions = setup["definitions"]
+    declared_lesion_ids = setup["declared_lesion_ids"]
+    declared_lesion_set = setup["declared_lesion_set"]
+    details = setup["details"]
+    selected_arms = setup["selected_arms"]
+    unit_rows = setup["unit_rows"]
+    allocated_pairs = setup["allocated_pairs"]
+    arm_rows = setup["arm_rows"]
+    required_units_by_arm = _oncogenic_unit_surveillance_checks(
+        human, label, selected_arms, arm_units, unit_rows, arm_rows, allocated_pairs, units, issues,
+    )
+    counts, final_present_by_lesion = _oncogenic_combination_and_lesion_checks(
+        domain, label, document, entry, endpoints, selected_arms, effective_roles, role_map, required_units_by_arm,
+        required_time_kinds, domain_observations, assessments, unit_rows, declared_lesion_ids,
+        declared_lesion_set, observation_index, budget, issues, gaps,
+    )
+    hazard_control_arm_ids, hazard_outcome_summary = _oncogenic_hazard_control_checks(
+        label, entry, human, metadata, arms, arm_units, arm_rows, unit_rows, units, definitions,
+        role_map, domain_observations, assessments, issues,
+    )
     for arm_id in selected_arms:
         for unit_id in sorted(arm_units[arm_id]):
             row = unit_rows.get((unit_id, arm_id))
@@ -5703,31 +5723,24 @@ def _d7_primary_horizon(ledger: Mapping[str, Any]) -> float:
     )
 
 
-def _durability_gate(
-    root_kind: str,
+def _durability_withdrawal_and_schedule_checks(
+    domain: str,
+    label: str,
     document: Mapping[str, Any],
     registries: Mapping[str, Any],
     observations: Sequence[Mapping[str, Any]],
     assessments: Mapping[str, str],
-    qc_records: Sequence[Mapping[str, Any]],
     unit_accounting: Mapping[str, Any],
     observation_index: _ObservationIndex,
-    budget: _RequiredCombinationBudget,
-) -> tuple[dict[str, Any], dict[str, Any]]:
-    domain = DURABILITY_DOMAIN
-    label = domain
-    ledger = document["evidence_ledger"]
-    entry = ledger["post_withdrawal_durability"]
-    metadata = document["intervention_metadata"]
-    withdrawal = metadata["withdrawal"]
-    tissue_kind = document["target_tissue"]["tissue_kind"]
-    issues = _Issues()
-    gaps = _Gaps()
-    _add_base_issues(issues, entry, label, root_kind)
-    arms, arm_units = _arm_maps(registries)
-    units = {item["unit_id"]: item for item in registries["independent_units"]}
-    endpoints = {item["endpoint_id"]: item for item in registries["endpoints"]}
-    assays = {item["assay_id"]: item for item in registries["assays"]}
+    ledger: Mapping[str, Any],
+    entry: Mapping[str, Any],
+    withdrawal: Mapping[str, Any],
+    arms: Mapping[str, Mapping[str, Any]],
+    arm_units: Mapping[str, list[str]],
+    units: Mapping[str, Mapping[str, Any]],
+    endpoints: Mapping[str, Mapping[str, Any]],
+    issues: _Issues,
+) -> dict[str, Any]:
     _design_issues(issues, entry, arm_units, label)
     _negative_comparator_issues(issues, entry, registries, label)
     issues.extend(unit_accounting["issues"])
@@ -5969,6 +5982,69 @@ def _durability_gate(
                 "d7_unscheduled_observation_time",
                 f"{label} observation {observation['observation_id']} at time {observation['time']} is not declared in the post-withdrawal schedule.",
             )
+    return {
+        "clonal_evidence": clonal_evidence,
+        "selected_arms": selected_arms,
+        "withdrawal_controls": withdrawal_controls,
+        "control_details": control_details,
+        "required_roles": required_roles,
+        "d4_needed": d4_needed,
+        "required_endpoints": required_endpoints,
+        "effective_roles": effective_roles,
+        "primary_horizon": primary_horizon,
+        "schedule": schedule,
+        "horizon": horizon,
+        "follow_up": follow_up,
+        "washout": washout,
+        "washout_start": washout_start,
+        "scheduled_times": scheduled_times,
+        "domain_observations": domain_observations,
+        "observation_statuses": observation_statuses,
+    }
+
+
+def _durability_primary_final_conflict(primary_observations: Sequence[Mapping[str, Any]], role: str) -> bool:
+    if len(primary_observations) <= 1:
+        return False
+    method_signatures = {
+        (
+            item["assay_id"],
+            item["site_id"],
+            item["compartment_id"],
+            item["native_unit"],
+            (item.get("clone_partition") or {}).get("lod_unit") if item.get("clone_partition") else None,
+        )
+        for item in primary_observations
+    }
+    if len(method_signatures) > 1:
+        return True
+    if role in VISIBLE_COLOR_ROLES:
+        return len({_color_signature(item) for item in primary_observations}) > 1
+    if role == D3_CLONE_PARTITION_ROLE:
+        return len({_domain_signature(item, "clone_partition") for item in primary_observations}) > 1
+    if role == D3_SPATIAL_COVERAGE_ROLE:
+        by_region: dict[str | None, set[tuple[Any, ...]]] = {}
+        for item in primary_observations:
+            by_region.setdefault(item["region_id"], set()).add(_domain_signature(item))
+        return any(len(signatures) > 1 for signatures in by_region.values())
+    return len({_domain_signature(item) for item in primary_observations}) > 1
+
+
+def _durability_attrition_and_pairing_checks(
+    domain: str,
+    label: str,
+    entry: Mapping[str, Any],
+    ledger: Mapping[str, Any],
+    selected_arms: Sequence[str],
+    arm_units: Mapping[str, list[str]],
+    units: Mapping[str, Mapping[str, Any]],
+    endpoints: Mapping[str, Mapping[str, Any]],
+    observations: Sequence[Mapping[str, Any]],
+    domain_observations: Sequence[Mapping[str, Any]],
+    assessments: Mapping[str, str],
+    required_endpoints: Sequence[str],
+    issues: _Issues,
+) -> dict[str, Any]:
     attrition = entry["attrition_accounting"]
     outcome_definitions = entry["outcome_definitions"]
     if not outcome_definitions["prespecified"]:
@@ -6094,32 +6170,6 @@ def _durability_gate(
                 "role": role,
             })
 
-    def _primary_final_conflict(primary_observations: Sequence[Mapping[str, Any]], role: str) -> bool:
-        if len(primary_observations) <= 1:
-            return False
-        method_signatures = {
-            (
-                item["assay_id"],
-                item["site_id"],
-                item["compartment_id"],
-                item["native_unit"],
-                (item.get("clone_partition") or {}).get("lod_unit") if item.get("clone_partition") else None,
-            )
-            for item in primary_observations
-        }
-        if len(method_signatures) > 1:
-            return True
-        if role in VISIBLE_COLOR_ROLES:
-            return len({_color_signature(item) for item in primary_observations}) > 1
-        if role == D3_CLONE_PARTITION_ROLE:
-            return len({_domain_signature(item, "clone_partition") for item in primary_observations}) > 1
-        if role == D3_SPATIAL_COVERAGE_ROLE:
-            by_region: dict[str | None, set[tuple[Any, ...]]] = {}
-            for item in primary_observations:
-                by_region.setdefault(item["region_id"], set()).add(_domain_signature(item))
-            return any(len(signatures) > 1 for signatures in by_region.values())
-        return len({_domain_signature(item) for item in primary_observations}) > 1
-
     primary_selected_pairs_by_domain: dict[str, set[tuple[str, str]]] = {}
     for primary_domain in (
         VISIBLE_COLOR_DOMAIN, MELANOCYTE_DOMAIN, CLONAL_DOMAIN, GENOMIC_DOMAIN, TISSUE_FUNCTION_DOMAIN
@@ -6155,6 +6205,36 @@ def _durability_gate(
             d7_endpoint_unit_observations.setdefault(
                 (observation["endpoint_id"], observation["arm_id"], observation["unit_id"]), []
             ).append(observation)
+    return {
+        "attrition": attrition,
+        "outcome_definitions": outcome_definitions,
+        "arm_rows": arm_rows,
+        "unit_rows": unit_rows,
+        "required_units_by_arm": required_units_by_arm,
+        "target_endpoint_pairs": target_endpoint_pairs,
+        "primary_finals": primary_finals,
+        "d7_endpoint_unit_observations": d7_endpoint_unit_observations,
+    }
+
+
+def _durability_combination_coverage(
+    domain: str,
+    label: str,
+    selected_arms: Sequence[str],
+    arm_units: Mapping[str, list[str]],
+    units: Mapping[str, Mapping[str, Any]],
+    required_units_by_arm: Mapping[str, list[str]],
+    target_endpoint_pairs: Sequence[Mapping[str, str]],
+    horizon: Any,
+    scheduled_times: Sequence[Any],
+    assessments: Mapping[str, str],
+    observation_index: _ObservationIndex,
+    primary_finals: Mapping[tuple[str, str, str], list[Mapping[str, Any]]],
+    d7_endpoint_unit_observations: Mapping[tuple[str, str, str], list[Mapping[str, Any]]],
+    budget: _RequiredCombinationBudget,
+    issues: _Issues,
+    gaps: _Gaps,
+) -> tuple[dict[str, int], dict[tuple[str, str], set[str]], dict[tuple[str, str], set[str]]]:
     counts = {"required_combinations": 0, "complete_combinations": 0}
     endpoint_final_units: dict[tuple[str, str], set[str]] = {}
     for pair in target_endpoint_pairs:
@@ -6193,7 +6273,7 @@ def _durability_gate(
                         (item for item in primary_obs if item["compartment_id"] == compartment_id),
                         key=lambda item: item["observation_id"],
                     )
-                    if primary_for_compartment and _primary_final_conflict(primary_for_compartment, role):
+                    if primary_for_compartment and _durability_primary_final_conflict(primary_for_compartment, role):
                         issues.add(
                             "d7_conflicting_primary_final",
                             f"{label} endpoint {d7_endpoint_id} mapped primary endpoint {primary_endpoint_id} (role {role}), arm {arm_id}, unit {unit_id}, compartment {compartment_id} has conflicting direct primary final observations.",
@@ -6377,6 +6457,27 @@ def _durability_gate(
                     "fewer_than_two_common_completers_per_stratum",
                     f"{label} arm {arm_id} stratum ({_stratum_label(key)}) has {len(common_measured)} common measured completer(s) across all required mapped D7 endpoints; at least two common completers are required.",
                 )
+    return counts, endpoint_final_units, role_final_units
+
+
+def _durability_domain_summaries_and_qc(
+    label: str,
+    registries: Mapping[str, Any],
+    entry: Mapping[str, Any],
+    ledger: Mapping[str, Any],
+    tissue_kind: str,
+    clonal_evidence: bool,
+    required_roles: set[str],
+    required_endpoints: Sequence[str],
+    endpoints: Mapping[str, Mapping[str, Any]],
+    assays: Mapping[str, Mapping[str, Any]],
+    qc_records: Sequence[Mapping[str, Any]],
+    domain_observations: Sequence[Mapping[str, Any]],
+    assessments: Mapping[str, str],
+    observation_statuses: Sequence[str],
+    unit_accounting: Mapping[str, Any],
+    issues: _Issues,
+) -> tuple[list[dict[str, Any]], dict[str, list[str]], list[str], list[dict[str, Any]], int, list[dict[str, Any]], bool]:
     d7_clone_partition_summary = []
     for observation in domain_observations:
         if assessments[observation["observation_id"]] != "measured_declared":
@@ -6524,6 +6625,79 @@ def _durability_gate(
     statuses.extend(clone_statuses)
     arm_records, unique_unit_count = _arm_accounting(entry, registries)
     strata, metadata_complete = _visible_color_stratification(entry, registries)
+    return d7_clone_partition_summary, qc_components_by_domain, statuses, arm_records, unique_unit_count, strata, metadata_complete
+
+
+def _durability_gate(
+    root_kind: str,
+    document: Mapping[str, Any],
+    registries: Mapping[str, Any],
+    observations: Sequence[Mapping[str, Any]],
+    assessments: Mapping[str, str],
+    qc_records: Sequence[Mapping[str, Any]],
+    unit_accounting: Mapping[str, Any],
+    observation_index: _ObservationIndex,
+    budget: _RequiredCombinationBudget,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    domain = DURABILITY_DOMAIN
+    label = domain
+    ledger = document["evidence_ledger"]
+    entry = ledger["post_withdrawal_durability"]
+    metadata = document["intervention_metadata"]
+    withdrawal = metadata["withdrawal"]
+    tissue_kind = document["target_tissue"]["tissue_kind"]
+    issues = _Issues()
+    gaps = _Gaps()
+    _add_base_issues(issues, entry, label, root_kind)
+    arms, arm_units = _arm_maps(registries)
+    units = {item["unit_id"]: item for item in registries["independent_units"]}
+    endpoints = {item["endpoint_id"]: item for item in registries["endpoints"]}
+    assays = {item["assay_id"]: item for item in registries["assays"]}
+    setup = _durability_withdrawal_and_schedule_checks(
+        domain, label, document, registries, observations, assessments, unit_accounting,
+        observation_index, ledger, entry, withdrawal, arms, arm_units, units, endpoints, issues,
+    )
+    clonal_evidence = setup["clonal_evidence"]
+    selected_arms = setup["selected_arms"]
+    withdrawal_controls = setup["withdrawal_controls"]
+    control_details = setup["control_details"]
+    required_roles = setup["required_roles"]
+    d4_needed = setup["d4_needed"]
+    required_endpoints = setup["required_endpoints"]
+    effective_roles = setup["effective_roles"]
+    primary_horizon = setup["primary_horizon"]
+    schedule = setup["schedule"]
+    horizon = setup["horizon"]
+    follow_up = setup["follow_up"]
+    washout = setup["washout"]
+    washout_start = setup["washout_start"]
+    scheduled_times = setup["scheduled_times"]
+    domain_observations = setup["domain_observations"]
+    observation_statuses = setup["observation_statuses"]
+    pairing = _durability_attrition_and_pairing_checks(
+        domain, label, entry, ledger, selected_arms, arm_units, units, endpoints,
+        observations, domain_observations, assessments, required_endpoints, issues,
+    )
+    attrition = pairing["attrition"]
+    outcome_definitions = pairing["outcome_definitions"]
+    arm_rows = pairing["arm_rows"]
+    unit_rows = pairing["unit_rows"]
+    required_units_by_arm = pairing["required_units_by_arm"]
+    target_endpoint_pairs = pairing["target_endpoint_pairs"]
+    primary_finals = pairing["primary_finals"]
+    d7_endpoint_unit_observations = pairing["d7_endpoint_unit_observations"]
+    counts, endpoint_final_units, role_final_units = _durability_combination_coverage(
+        domain, label, selected_arms, arm_units, units, required_units_by_arm, target_endpoint_pairs,
+        horizon, scheduled_times, assessments, observation_index, primary_finals,
+        d7_endpoint_unit_observations, budget, issues, gaps,
+    )
+    d7_clone_partition_summary, qc_components_by_domain, statuses, _arm_records, unique_unit_count, strata, metadata_complete = (
+        _durability_domain_summaries_and_qc(
+            label, registries, entry, ledger, tissue_kind, clonal_evidence, required_roles,
+            required_endpoints, endpoints, assays, qc_records, domain_observations,
+            assessments, observation_statuses, unit_accounting, issues,
+        )
+    )
     stratum_accounting = []
     for arm_id in selected_arms:
         stratum_keys = sorted({_stratum_key(units[unit_id]) for unit_id in arm_units[arm_id]})
@@ -6685,40 +6859,6 @@ def _d5_subgate_declarations(document: Mapping[str, Any], d5_gate: Mapping[str, 
         ),
         "subgates": subgates,
     }
-
-
-def _pending_native_gate(
-    domain: str,
-    entry: Mapping[str, Any],
-    registries: Mapping[str, Any],
-) -> tuple[dict[str, Any], dict[str, Any]]:
-    reason = f"{domain} native domain implementation is pending verification in this bounded D5 step; declared status cannot establish research completeness."
-    gate = {
-        "gate_id": domain,
-        "domain": domain,
-        "evidence_status": "insufficient",
-        "gate_passed_for_research_evidence": False,
-        "blocking_codes": ["native_domain_not_implemented"],
-        "blocking_reasons": [reason],
-    }
-    arm_records, unique_unit_count = _arm_accounting(entry, registries)
-    summary = {
-        "domain": domain,
-        "implementation_status": "native_domain_not_implemented",
-        "declared_status": entry["status"],
-        "declared_provenance": copy.deepcopy(entry["provenance"]),
-        "design": copy.deepcopy(entry["design"]),
-        "treated_arm_ids": list(entry["treated_arm_ids"]),
-        "comparator_arm_ids": list(entry["comparator_arm_ids"]),
-        "required_endpoint_ids": list(entry["required_endpoint_ids"]),
-        "endpoint_prespecified": entry["endpoint_prespecified"],
-        "independent_unit_count": unique_unit_count,
-        "arm_accounting": arm_records,
-        "limitations": entry["limitations"],
-        "gate_basis": "native_domain_not_implemented",
-        "declared_status_is_not_a_pass": True,
-    }
-    return gate, summary
 
 
 def _claim_gates() -> dict[str, Any]:
@@ -6932,12 +7072,16 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
                 required_combination_budget,
             )
         if cross_domain_issues:
+            seen_codes = set(gate["blocking_codes"])
+            seen_reasons = set(gate["blocking_reasons"])
             for code, reason in cross_domain_issues:
-                if code not in gate["blocking_codes"]:
+                if code not in seen_codes:
+                    seen_codes.add(code)
                     gate["blocking_codes"].append(code)
-                if reason not in gate["blocking_reasons"]:
+                if reason not in seen_reasons:
+                    seen_reasons.add(reason)
                     gate["blocking_reasons"].append(reason)
-            gate["blocking_codes"] = sorted(set(gate["blocking_codes"]))
+            gate["blocking_codes"].sort()
             if gate["evidence_status"] == "measured_complete_for_research_evidence":
                 gate["evidence_status"] = "insufficient"
             gate["gate_passed_for_research_evidence"] = False
@@ -7149,79 +7293,295 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
 
 def assess_pigmentation_evidence_input(document: Mapping[str, Any]) -> dict[str, Any]:
     """Validate declared pigmentation records and return fail-closed research accounting."""
-    try:
-        return _build_report(document)
-    except (TypeError, AttributeError, KeyError) as error:
-        raise ValueError(f"invalid pigmentation-evidence structure: {error}") from error
+    return _build_report(document)
+
+
+def _check_canonical_float(value: Any, field: str, label: str) -> None:
+    if type(value) is float and value == 0.0 and math.copysign(1.0, value) == -1.0:
+        raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: negative zero in {field}")
+    if type(value) is int and abs(value) <= (1 << 53):
+        raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: unnormalized int in {field}")
+
+
+def _verify_pigmentation_mirrors(report: Mapping[str, Any]) -> None:
+    label = "pigmentation-evidence native identities"
+    obs_by_id: dict[str, Mapping[str, Any]] = {}
+    for index, obs in enumerate(report["observations"]):
+        for field in ("observation_id", "domain", "endpoint_id", "assay_id", "unit_id", "arm_id"):
+            _text(obs.get(field), f"observations[{index}].{field}")
+        obs_by_id[obs["observation_id"]] = obs
+        obs_time = obs.get("time")
+        if "native_value" in obs and obs["native_value"] is not None:
+            _check_canonical_float(obs["native_value"], f"observations[{index}].native_value", label)
+        domain = obs.get("domain")
+        phase_map = (
+            D1_PHASES if domain == VISIBLE_COLOR_DOMAIN
+            else POST_WITHDRAWAL_PHASES if domain == DURABILITY_DOMAIN
+            else GENERIC_PHASES
+        )
+        mk = obs.get("measurement_kind")
+        if mk not in phase_map:
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: invalid measurement_kind")
+        expected_phase, baseline = phase_map[mk]
+        if obs.get("phase") != expected_phase:
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: phase mismatch")
+        if (baseline and obs_time != 0) or (not baseline and obs_time <= 0):
+            raise ValueError(f"observations[{index}].time must be zero at baseline and positive otherwise")
+        _check_canonical_float(obs_time, f"observations[{index}].time", label)
+    obs_assess = report["observation_assessments"]
+    if len(obs_assess) != len(obs_by_id):
+        raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: observation_assessments count mismatch")
+    assays_by_id = {rec["assay_id"]: rec for rec in report["assays"]}
+    for row in obs_assess:
+        orig = obs_by_id.get(row.get("observation_id"))
+        if orig is None:
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: unknown observation_id")
+        for field in ("domain", "endpoint_id", "assay_id", "unit_id", "arm_id", "measurement_kind", "phase", "time"):
+            if not _json_exact_equal(row.get(field), orig.get(field)):
+                raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: observation_assessments.{field} mismatch")
+        if row.get("record_kind") != orig.get("provenance", {}).get("record_kind"):
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: observation_assessments.record_kind mismatch")
+        assay = assays_by_id.get(orig.get("assay_id"))
+        if assay is None or row.get("empirical_status") != _observation_status(orig, assay):
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: observation_assessments.empirical_status mismatch")
+    qc_by_id = {rec["qc_id"]: rec for rec in report["qc_records"]}
+    qc_assess = report["qc_assessments"]
+    if len(qc_assess) != len(qc_by_id):
+        raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: qc_assessments count mismatch")
+    for row in qc_assess:
+        orig = qc_by_id.get(row.get("qc_id"))
+        if orig is None:
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: unknown qc_id")
+        for field in ("assay_id", "kind", "component"):
+            if not _json_exact_equal(row.get(field), orig.get(field)):
+                raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: qc_assessments.{field} mismatch")
+        assay = assays_by_id.get(orig.get("assay_id"))
+        if (
+            row.get("declared_status") != orig.get("status")
+            or row.get("record_kind") != orig.get("provenance", {}).get("record_kind")
+            or assay is None
+            or row.get("empirical_status") != _qc_occurrence_status(orig, assay)
+        ):
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: qc_assessments status/record_kind mismatch")
+    summaries = report["domain_summaries"]
+    ledger = report["evidence_ledger"]
+    for idx, outcome in enumerate(summaries[VISIBLE_COLOR_DOMAIN].get("observed_outcomes", ())):
+        _check_canonical_float(outcome.get("baseline_time"), f"D1.observed_outcomes[{idx}].baseline_time", label)
+        _check_canonical_float(outcome.get("final_time"), f"D1.observed_outcomes[{idx}].final_time", label)
+    d7_expected_times = sorted(
+        {item["time"] for item in ledger["post_withdrawal_durability"]["schedule"]["required_assessments"]}
+    )
+    if not _json_exact_equal(summaries[DURABILITY_DOMAIN].get("scheduled_post_withdrawal_times"), d7_expected_times):
+        raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: scheduled_post_withdrawal_times mismatch")
+    gates = report["evidence_gates"]
+    expected_reasons = [f"{domain}: {reason}" for domain in EMPIRICAL_DOMAINS for reason in gates[domain]["blocking_reasons"]]
+    if list(report["research_completeness"].get("blocking_reasons", ())) != expected_reasons:
+        raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: research_completeness.blocking_reasons mismatch")
+    for domain in EMPIRICAL_DOMAINS:
+        entry = ledger[DOMAIN_LEDGER_KEYS[domain]]
+        _, exp_unit_count = _arm_accounting(entry, report)
+        if summaries[domain].get("independent_unit_count") != exp_unit_count:
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: domain_summaries.{domain}.independent_unit_count mismatch")
+    # D6 hazard control mirrors
+    d6_entry = ledger["oncogenic_outcomes"]
+    d6_summary = summaries[ONCOGENIC_DOMAIN]
+    arms_by_id = {item["arm_id"]: item for item in report["arms"]}
+    expected_hazard_arms = sorted(
+        arm_id for arm_id in d6_entry["comparator_arm_ids"]
+        if arms_by_id.get(arm_id, {}).get("control_class") == "positive_hazard_reference"
+    )
+    if expected_hazard_arms or "hazard_control_assessments" in d6_entry:
+        if d6_summary.get("hazard_control_arm_ids") != expected_hazard_arms:
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: hazard_control_arm_ids mismatch")
+        if not _json_exact_equal(d6_summary.get("hazard_control_assessments"), d6_entry.get("hazard_control_assessments", [])):
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: hazard_control_assessments mismatch")
+        if report.get("model_class") != "human":
+            assess_by_arm = {item["arm_id"]: item for item in d6_entry.get("hazard_control_assessments", ())}
+            outcomes = d6_summary.get("hazard_control_outcomes")
+            if not isinstance(outcomes, Sequence) or isinstance(outcomes, (str, bytes)):
+                raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: hazard_control_outcomes invalid")
+            expected_arms_with_assess = [arm_id for arm_id in expected_hazard_arms if arm_id in assess_by_arm]
+            if [row.get("arm_id") for row in outcomes] != expected_arms_with_assess:
+                raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: hazard_control_outcomes arms mismatch")
+            for row in outcomes:
+                assessment = assess_by_arm[row["arm_id"]]
+                if (
+                    row.get("hazard_kind") != assessment.get("hazard_kind")
+                    or row.get("applicable_modalities") != sorted(assessment.get("applicable_modalities", ()))
+                    or row.get("reference_status") != assessment.get("reference_status")
+                    or row.get("expected_lesion_kinds") != sorted(assessment.get("expected_lesion_kinds", ()))
+                    or row.get("expected_lesion_confirmed_flag") != assessment.get("expected_lesion_confirmed")
+                ):
+                    raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: hazard_control_outcomes mismatch")
+    # D7 durability outcome & survivor mirrors
+    d7_entry = ledger["post_withdrawal_durability"]
+    d7_summary = summaries[DURABILITY_DOMAIN]
+    d7_selected_arms = sorted(d7_entry["treated_arm_ids"] + d7_entry["comparator_arm_ids"])
+    d7_attrition = d7_entry["attrition_accounting"]
+    d7_arm_rows = {row["arm_id"]: row for row in d7_attrition["arms"]}
+    d7_unit_rows = {(row["unit_id"], row["arm_id"]): row for row in d7_attrition["units"]}
+    expected_vis = {
+        "arm_counts": [
+            {
+                "arm_id": arm_id,
+                "nonresponse": (d7_arm_rows.get(arm_id) or {}).get("nonresponse"),
+                "rebound": (d7_arm_rows.get(arm_id) or {}).get("rebound"),
+                "loss_of_effect": (d7_arm_rows.get(arm_id) or {}).get("loss_of_effect"),
+            }
+            for arm_id in d7_selected_arms
+        ],
+        "unit_outcomes": [
+            {
+                "arm_id": arm_id,
+                "unit_id": unit_id,
+                "nonresponse": row["nonresponse"],
+                "rebound": row["rebound"],
+                "loss_of_effect": row["loss_of_effect"],
+            }
+            for (unit_id, arm_id), row in sorted(d7_unit_rows.items())
+            if any(row.get(flag) is True for flag in ("nonresponse", "rebound", "loss_of_effect"))
+        ],
+        "valid_outcomes_are_visible_not_blocking": True,
+    }
+    if not _json_exact_equal(d7_summary.get("visible_outcome_summary"), expected_vis):
+        raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: visible_outcome_summary mismatch")
+    endpoints_by_id = {ep["endpoint_id"]: ep for ep in report["endpoints"]}
+    surv_role = d7_summary.get("survivor_subsets_by_arm_role", {})
+    surv_ep = d7_summary.get("survivor_subsets_by_arm_endpoint", {})
+    for pair in d7_summary.get("required_mapped_endpoint_pairs", ()):
+        ep_id = pair["d7_endpoint_id"]
+        role = endpoints_by_id[ep_id]["role"]
+        for arm_id in d7_selected_arms:
+            ep_units = surv_ep.get(f"{arm_id}|{ep_id}")
+            role_units = surv_role.get(f"{arm_id}|{role}")
+            if ep_units != role_units:
+                raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: survivor_subsets_by_arm_role mismatch")
+    # Resource usage mirrors
+    ru = report["resource_usage"]
+    rc_ru = ru.get("required_combinations", {})
+    if rc_ru.get("charged_before_required_combination_match") is not True or rc_ru.get("charge_scope") != "required-combination loops only; observation lookups are budgeted separately":
+        raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: resource_usage.required_combinations metadata mismatch")
+    if rc_ru.get("used") != sum(rc_ru.get("by_domain", {}).values()):
+        raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: resource_usage.required_combinations sum mismatch")
+    ol_ru = ru.get("observation_lookups", {})
+    if (
+        ol_ru.get("charged_before_bucket_materialization") is not True
+        or "charged_before_match_materialization" in ol_ru
+        or ol_ru.get("charge_scope") != "all _ObservationIndex.match calls before bucket access"
+        or ol_ru.get("used") != sum(ol_ru.get("by_domain", {}).values())
+        or ol_ru.get("used") != ol_ru.get("match_calls")
+        or ol_ru.get("indexed_observations") != len(report["observations"])
+    ):
+        raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: resource_usage.observation_lookups mismatch")
+
+
+def _report_spec() -> _empirical_core.EmpiricalReportSpec:
+    return _empirical_core.EmpiricalReportSpec(
+        schema_id=SCHEMA_ID,
+        label="pigmentation-evidence native identities",
+        analysis_kind="offline_deterministic_pigmentation_independent_unit_evidence_accounting",
+        domains=EMPIRICAL_DOMAINS,
+        domain_ledger_keys=DOMAIN_LEDGER_KEYS,
+        required_report_keys=(
+            "dataset_id", "scope_id", "species_id", "model_class", "intended_use", "time_unit",
+            "dataset_provenance", "intervention_metadata", "target_tissue", "target_site",
+            "sites", "compartments", "independent_units", "arms", "endpoints", "assays",
+            "clones", "qc_records", "observations", "evidence_ledger", "limitations",
+        ),
+        registry_fields=(
+            "sites", "compartments", "independent_units", "arms", "endpoints", "assays",
+            "clones", "qc_records", "observations",
+        ),
+        object_fields=(
+            "dataset_provenance", "intervention_metadata", "target_tissue", "target_site", "evidence_ledger",
+        ),
+        claim_keys=tuple(sorted(READINESS_KEYS)),
+        expected_claim_gate_reasons=(
+            NONCLAIMS["pigmentation_evidence_completeness_not_cosmetic_efficacy_or_clinical_readiness"],
+            NONCLAIMS["direct_measured_provenance_unverified"],
+        ),
+        input_summary_count_keys={
+            "site_count": "sites",
+            "compartment_count": "compartments",
+            "independent_unit_count": "independent_units",
+            "arm_count": "arms",
+            "endpoint_count": "endpoints",
+            "assay_count": "assays",
+            "clone_count": "clones",
+            "observation_count": "observations",
+            "qc_record_count": "qc_records",
+        },
+        resource_usage_count_keys={
+            "sites": "sites",
+            "compartments": "compartments",
+            "independent_units": "independent_units",
+            "arms": "arms",
+            "endpoints": "endpoints",
+            "assays": "assays",
+            "clones": "clones",
+            "qc_records": "qc_records",
+            "observations": "observations",
+        },
+        limit_keys={
+            "input_bytes": "MAX_INPUT_BYTES",
+            "json_nesting": "MAX_JSON_NESTING",
+            "sites": "MAX_SITES",
+            "compartments": "MAX_COMPARTMENTS",
+            "independent_units": "MAX_UNITS",
+            "arms": "MAX_ARMS",
+            "endpoints": "MAX_ENDPOINTS",
+            "assays": "MAX_ASSAYS",
+            "clones": "MAX_CLONES",
+            "qc_records": "MAX_QC_RECORDS",
+            "observations": "MAX_OBSERVATIONS",
+            "observations_per_unit": "MAX_OBSERVATIONS_PER_UNIT",
+            "color_channels": "MAX_COLOR_CHANNELS",
+            "schedule_assessments": "MAX_SCHEDULE_ASSESSMENTS",
+            "required_combinations": "MAX_REQUIRED_COMBINATIONS",
+            "observation_lookups": "MAX_OBSERVATION_LOOKUPS",
+            "blocking_reasons": "MAX_BLOCKING_REASONS",
+            "gaps_retained": "MAX_GAPS_RETAINED",
+            "serialized_output_bytes": "MAX_OUTPUT_BYTES",
+        },
+        era="era_a",
+        extra_verifier=_verify_pigmentation_mirrors,
+    )
 
 
 def _validate_emitted_report(document: Mapping[str, Any], *, source_id: str = "native report") -> dict[str, Any]:
-    """Recompute every native mirror through the private builder, never the public assessor."""
-    report = _mapping(document, f"source {source_id}")
-    if report.get("schema_id") != SCHEMA_ID:
-        raise ValueError(f"source {source_id} has unsupported pigmentation-evidence schema")
-    required = {
-        "dataset_id",
-        "scope_id",
-        "species_id",
-        "model_class",
-        "intended_use",
-        "time_unit",
-        "dataset_provenance",
-        "intervention_metadata",
-        "target_tissue",
-        "target_site",
-        "sites",
-        "compartments",
-        "independent_units",
-        "arms",
-        "endpoints",
-        "assays",
-        "clones",
-        "qc_records",
-        "observations",
-        "evidence_ledger",
-        "limitations",
-    }
-    missing = sorted(required - report.keys())
-    if missing:
-        raise ValueError(f"source {source_id} is missing native report fields: {', '.join(missing)}")
-    reconstructed = {
-        "schema_id": INPUT_SCHEMA_ID,
-        "dataset_id": report["dataset_id"],
-        "scope_id": report["scope_id"],
-        "species_id": report["species_id"],
-        "model_class": report["model_class"],
-        "intended_use": report["intended_use"],
-        "time_unit": report["time_unit"],
-        "provenance": report["dataset_provenance"],
-        "intervention_metadata": report["intervention_metadata"],
-        "target_tissue": report["target_tissue"],
-        "target_site": report["target_site"],
-        "sites": report["sites"],
-        "compartments": report["compartments"],
-        "independent_units": report["independent_units"],
-        "arms": report["arms"],
-        "endpoints": report["endpoints"],
-        "assays": report["assays"],
-        "clones": report["clones"],
-        "qc_records": report["qc_records"],
-        "observations": report["observations"],
-        "evidence_ledger": report["evidence_ledger"],
-        "limitations": report["limitations"],
-    }
-    try:
-        expected = _build_report(reconstructed)
-    except (TypeError, AttributeError, KeyError) as error:
-        raise ValueError(f"source {source_id} has invalid native reconstruction structure: {error}") from error
-    if not _json_exact_equal(report, expected):
-        raise ValueError(
-            f"source {source_id} pigmentation-evidence native identities, linkages, schedules, counts, gates, claims, or readiness mirrors are inconsistent"
-        )
-    return report
+    """Structurally verify an emitted pigmentation-evidence report without invoking ``_build_report``."""
+    _empirical_core.verify_emitted_report_v1(
+        document,
+        _report_spec(),
+        source_id=source_id,
+        limits={
+            "MAX_INPUT_BYTES": MAX_INPUT_BYTES,
+            "MAX_JSON_NESTING": MAX_JSON_NESTING,
+            "MAX_SITES": MAX_SITES,
+            "MAX_COMPARTMENTS": MAX_COMPARTMENTS,
+            "MAX_UNITS": MAX_UNITS,
+            "MAX_ARMS": MAX_ARMS,
+            "MAX_ENDPOINTS": MAX_ENDPOINTS,
+            "MAX_ASSAYS": MAX_ASSAYS,
+            "MAX_CLONES": MAX_CLONES,
+            "MAX_QC_RECORDS": MAX_QC_RECORDS,
+            "MAX_OBSERVATIONS": MAX_OBSERVATIONS,
+            "MAX_OBSERVATIONS_PER_UNIT": MAX_OBSERVATIONS_PER_UNIT,
+            "MAX_COLOR_CHANNELS": MAX_COLOR_CHANNELS,
+            "MAX_SCHEDULE_ASSESSMENTS": MAX_SCHEDULE_ASSESSMENTS,
+            "MAX_REQUIRED_COMBINATIONS": MAX_REQUIRED_COMBINATIONS,
+            "MAX_OBSERVATION_LOOKUPS": MAX_OBSERVATION_LOOKUPS,
+            "MAX_BLOCKING_REASONS": MAX_BLOCKING_REASONS,
+            "MAX_GAPS_RETAINED": MAX_GAPS_RETAINED,
+            "MAX_OUTPUT_BYTES": MAX_OUTPUT_BYTES,
+        },
+        nonclaims=NONCLAIMS,
+        limitations=LIMITATIONS,
+    )
+    return document
 
 
-def encode_pigmentation_evidence(report: Mapping[str, Any]) -> bytes:
+def encode_pigmentation_evidence(report: Mapping[str, Any], *, validate: bool = False) -> bytes:
     """Encode bounded deterministic sorted strict-finite JSON plus one newline."""
     encoder = json.JSONEncoder(indent=2, sort_keys=True, allow_nan=False)
     encoded = bytearray()
@@ -7231,4 +7591,6 @@ def encode_pigmentation_evidence(report: Mapping[str, Any]) -> bytes:
             raise ValueError(f"pigmentation-evidence report exceeds {MAX_OUTPUT_BYTES} serialized bytes")
         encoded.extend(chunk_bytes)
     encoded.extend(b"\n")
+    if validate and isinstance(report, Mapping) and "schema_id" in report:
+        _validate_emitted_report(report)
     return bytes(encoded)

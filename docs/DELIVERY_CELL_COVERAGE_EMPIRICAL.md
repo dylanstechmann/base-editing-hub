@@ -49,10 +49,13 @@ owner-performed experiments, biological validation, or clinical results.
 
 ```sh
 basehub assess-delivery-coverage-evidence \
-  --dataset examples/delivery_cell_coverage_empirical_demo.json [--out <PATH>]
+  --dataset examples/delivery_cell_coverage_empirical_demo.json [--out <PATH>] [--quiet | --summary]
 
 basehub compose-safety-evidence-ledger \
-  --request examples/delivery_cell_coverage_empirical_ledger_demo.json [--out <PATH>]
+  --request examples/delivery_cell_coverage_empirical_ledger_demo.json [--out <PATH>] [--quiet | --summary]
+
+# Inspect exact required root keys, enums, nonclaims, ledger selectors, and limits:
+basehub schema --contract delivery_cell_coverage_empirical
 ```
 
 The loader accepts a bounded regular-file UTF-8 strict-JSON object only.
@@ -67,21 +70,43 @@ UTF-8 JSON with exact numeric lexemes and one trailing newline.
 
 Before destination creation, the CLI performs loading, conservative output
 preflight, normalization, bounded graph/candidate/required-work accounting,
-assessment, private report reconstruction, exact comparison, and bounded
-canonical encoding. With `--out`, bytes go to a private same-directory
-temporary file, are flushed and fsynced, atomically hard-linked without
-replacement, and revalidated before stdout success. Existing files, dangling
-symlinks, and race winners are never overwritten. Failures exit 2 without a
-traceback or partial stdout. The emitted report is deterministic across
+assessment, structural verification, and bounded canonical encoding. With
+`--out`, bytes are published via `atomic_io.write_exclusive_atomic` (staged in
+a private `0o700` temporary directory respecting process `umask` with mode
+`0o666`, `fsync`ed, atomically hard-linked via `dir_fd` with `O_CREAT | O_EXCL`
+fallback on non-hardlink/non-`dir_fd` filesystems, `fsync`ed on parent, and
+revalidated across two full content passes with inode-checked unlink only if
+post-link `fsync`/revalidation fails). Existing files, dangling symlinks, and
+race winners are never overwritten. Failures exit 2 without a traceback or
+partial stdout. Passing `--quiet` suppresses stdout when `--out` is provided;
+`--summary` prints a compact status JSON summary while `--out` receives the
+full canonical report. The emitted report is deterministic across
 `PYTHONHASHSEED`, recursive object-key order, and decimal-context independence;
 `--out` bytes equal stdout bytes.
 
-Encoding privately reconstructs the input from the emitted report, reruns the
-native builder, and requires exact JSON equality, including identities,
-conservation, counts, gates, claims, readiness, and resource mirrors. The
-separate ledger adapter additionally requires exact raw source bytes and
-privately revalidates native identity, nonclaims, claims, frames, and every
-mirror without invoking the public assessor or encoder.
+Python API callers of `assess_delivery_cell_coverage_empirical_input` may pass
+exact `Decimal` or finite numeric inputs for exact-scale fields, receive
+normalized `Decimal` values inside returned dictionaries (without active
+`decimal.Context` precision rounding), and should serialize via
+`encode_delivery_cell_coverage_empirical` (calling `json.dumps(report)` directly
+raises `TypeError` on `Decimal`; passing Python `float` such as `0.1` expands
+via `Decimal.from_float`). Callers should also distinguish
+`evidence_ledger[domain].status` (the caller's input declaration echoed
+verbatim, e.g. `"sufficient_for_research_evidence"` or `"not_assessed"`) from
+`evidence_gates[domain].evidence_status` (the computed gate status, e.g.
+`"measured_complete_for_research_evidence"` or `"insufficient"`, after verifying
+provenance, requirements, observations, QC, and cross-domain rules).
+
+`encode_delivery_cell_coverage_empirical` uses `verify_emitted_report_v1`
+(`validate=True` default, with `validate=False` fast path after `assess_*`) to
+structurally verify headers, registry mirrors, conservation, budgets, and
+domain summaries without re-running `_build_report`. The separate ledger adapter
+uses single-pass `SourcePlan` ingress to validate each byte-pinned source once
+structurally without invoking `_build_report` or public assessors/encoders.
+Preflight allocation estimates are exposed via
+`estimate_delivery_cell_coverage_preflight(document)` and recorded on `/2`
+ledger `sources[*].preflight_allocation_estimate` (keeping frozen `/1` demo
+bytes unchanged).
 
 ## Native branches and scope boundaries
 
@@ -432,20 +457,58 @@ The ledger adapter adds bounded raw-source accounting (raw JSON nodes, nesting,
 string bytes, registry items, and structural work), early status/work charging,
 exact symbolic serialized-lower-bound computation with a 512,000-byte margin,
 aggregate source caps, and output projection checks before materialization.
-Cached plans bind `native_report`, `source_id`, `scope_id`, and full pin
-(`path`/`bytes`/`sha256`) plus an immutable snapshot. The adapter re-parses the
-exact raw source bytes with the native strict bounded JSON parser and checks
-exact parsed-document equality and raw byte-count/SHA-256 pin equality on both
-normal and cached paths. Whitespace, key-order, pretty-printed, or escaped-key
-variants are supported when the semantic JSON matches and the exact raw-byte
-pin matches; the raw bytes, not a reserialization, determine bytes/SHA-256 and
-digest namespacing. Cached report/pin coherent forgery, independent forged
-documents, pin drift, malformed cached identifiers, occurrence-plan drift, and
-tampered resource/raw counters fail closed by recomputation from the raw
-report and source bytes. Direct adapter calls perform one private native
-validation per source; composition validates once while creating the accounting
-plan and performs raw-source-bound cached revalidation for preflight and
-materialization (three validation calls for the one-source demo).
+Single-pass `SourcePlan` ingress parses and structurally verifies each
+byte-pinned source once without invoking `_build_report`, public assessors, or
+encoders, and enforces `MAX_DELIVERY_INVENTORY_RECORDS` alongside all resource
+ceilings. Whitespace, key-order, pretty-printed, or escaped-key variants are
+supported when the semantic JSON matches and the exact raw-byte pin matches;
+the raw bytes, not a reserialization, determine bytes/SHA-256 and digest
+namespacing. Both `/1` (`baseevidence-cross-model-safety-ledger/1`, 16-report
+cap) and `/2` (`baseevidence-cross-model-safety-ledger/2`, 32-report cap with
+`selectors` envelope, `context_id` pointers, `request_sha256`, `native_scope`,
+and `preflight_allocation_estimate`) contracts are supported.
+
+## Exact input schema, `DOMAIN_ROLES`, `QC_COMPONENTS`, and `NONCLAIMS`
+
+Inspect live contract metadata via `basehub schema --contract delivery_cell_coverage_empirical`.
+
+### Root and record schemas
+
+| Object / Array | Exact required keys |
+| --- | --- |
+| Root input (`36` keys) | `schema_id`, `dataset_id`, `scope_id`, `model_class`, `design_class`, `species_id`, `model_id`, `branch_id`, `target_tissue_id`, `target_cell_type_id`, `target_compartment_id`, `target_region_id`, `target_construct_id`, `target_body_site_id`, `target_population_id`, `target_population_description`, `unit_kind`, `time_origin_id`, `time_unit`, `index_exposure`, `research_scope`, `design_reporting`, `observational_design`, `longitudinal_design`, `provenance`, `strata`, `arms`, `assignment_components`, `units`, `requirements`, `assays`, `qc_records`, `observations`, `inventory_records`, `evidence_ledger`, `limitations` |
+| `arms[]` (`17` keys) | `arm_id`, `stratum_id`, `cohort_id`, `exposure_group`, `control_kind`, `component_keys`, `allocation_basis`, `randomization_declared`, `allocation_blinding_declared`, `rationale`, `enrolled_unit_ids`, `allocated_unit_ids`, `excluded`, `unknown_analysis_unit_ids`, `analyzed_unit_ids`, `provenance`, `description` |
+| `units[]` (`10` keys) | `unit_id`, `stratum_id`, `cohort_id`, `time_origin_id`, `assignment_component_ids`, `followup_disposition`, `followup_exit_time`, `followup_exit_reason`, `provenance`, `description` |
+| `requirements[]` (`11` keys) | `requirement_id`, `domain`, `role`, `arm_id`, `stratum_id`, `cohort_id`, `assay_id`, `native_unit`, `schedule`, `provenance`, `description` (`schedule[]` items: `time`, `phase`) |
+| `assays[]` (`25` keys) | `assay_id`, `endpoint_kind`, `measurement_class`, `system_context`, `post_administration_in_vivo`, `matrix`, `cellular_resolution`, `method_class`, `measurement_target`, `callability_declared`, `callable_fraction`, `batch_id`, `lod`, `loq`, `sensitivity_declared`, `qualified`, `validated_equivalent_declared`, `validated_equivalent_justification`, `unit`, `quantitative`, `qc_profile`, `provenance`, `direct_empirical`, `direct_measurement`, `description` |
+| `qc_records[]` (`12` keys) | `qc_id`, `requirement_id`, `assay_id`, `arm_id`, `stratum_id`, `cohort_id`, `component`, `status`, `provenance`, `direct_empirical`, `direct_measurement`, `description` |
+| `inventory_records[]` (`4` keys) | `inventory_id`, `context`, `description`, `provenance` |
+| `observations[]` (`83` keys) | `observation_id`, `domain`, `requirement_id`, `assay_id`, `arm_id`, `stratum_id`, `cohort_id`, `unit_id`, `time_origin_id`, `scheduled_time`, `actual_time`, `phase`, `status`, `status_reason`, `detection_status`, `native_value`, `native_text`, `native_unit`, `lod`, `loq`, `role`, `species_model_branch_identity`, `target_cell_identity`, `target_cell_identity_basis`, `ploidy_context`, `cell_cycle_context`, `editor_component_signature`, `vector_component_signature`, `guide_component_signature`, `product_component_signature`, `formulation_component_signature`, `route`, `administration_times_mirror`, `target_tissue_id`, `target_cell_type_id`, `target_compartment_id`, `target_region_id`, `target_construct_id`, `target_body_site_id`, `target_population_id`, `nested_sampling_declared`, `target_count`, `reached_count`, `paired_comparator_arm_id`, `intended_edited_count`, `monoallelic_intended_count`, `biallelic_intended_count`, `allele_state_declared`, `intended_genotype_basis`, `repair_policy`, `partition_target_count`, `partition_reached_count`, `partition_edited_count`, `partition_unedited_count`, `partition_bystander_count`, `partition_indel_count`, `partition_ambiguous_count`, `partition_monoallelic_intended_count`, `partition_biallelic_intended_count`, `partition_allele_state_declared`, `region_id`, `scope_region_ids`, `region_target_count`, `region_coverage_count`, `region_coverage_fraction`, `observed_minimum_fraction`, `quantile_values`, `regional_pattern`, `affected_region_ids`, `coverage_target_count`, `coverage_cell_count`, `followup_disposition_observed`, `editor_persistence_state`, `vector_persistence_state`, `allele_persistence_state`, `coverage_durability_state`, `persistence_evidence_basis`, `technical_artifact_kind`, `technical_artifact_count`, `provenance`, `direct_empirical`, `direct_measurement`, `description` |
+
+### Exact `DOMAIN_ROLES`
+
+- **D1 (`target_population_sampling_frame_and_scope_binding`):** `species_model_branch_scope`, `target_cell_identity_ploidy_cell_cycle`, `editor_vector_guide_product_formulation_route`, `target_tissue_cell_compartment_region_body_site`, `schedule_time_origin_and_nested_sampling`.
+- **D2 (`direct_target_cell_reach_primary_time`):** `target_cell_reach_primary_time`, `qualified_cell_resolved_assay_and_lod_loq`, `treated_comparator_reach_denominator`.
+- **D3 (`cell_resolved_intended_edit`):** `cell_resolved_intended_edit`, `diploid_both_allele_state_separation`, `bulk_proxy_exclusion_and_validated_equivalent`.
+- **D4 (`intended_only_target_partition`):** `mutually_exclusive_target_partition`, `allele_state_partition_conservation`, `detection_state_visibility`, `no_best_of_n_repair`.
+- **D5 (`spatial_regional_uniformity_mosaicism`):** `per_region_compartment_niche_construct_coverage`, `declared_minimum_and_quantiles`, `sectoral_skip_heterogeneity_visibility`, `region_scope_binding_and_no_mean_rescue`.
+- **D6 (`longitudinal_coverage_redosing_durability`):** `primary_and_followup_coverage`, `withdrawal_turnover_redose_transitions`, `common_completers_attrition_loss`, `persistence_not_cell_coverage_durability`.
+
+### Exact `QC_COMPONENTS` (11)
+
+`callability_batch`, `cell_resolution_qc`, `longitudinal_completeness`,
+`negative_control`, `partition_conservation_qc`, `persistence_distinction_qc`,
+`positive_control`, `provenance_chain`, `scope_identity_qc`, `sensitivity_lod`,
+`spatial_sampling_qc`.
+
+### Exact `NONCLAIMS` (13)
+
+`bulk_proxy_not_direct`, `declared_provenance_unverified`,
+`independent_unit_floor_not_power`, `mean_not_region_rescue`,
+`negative_zero_not_safety`, `no_cross_scope_pooling`, `no_model_or_threshold`,
+`no_wetlab_or_translation_claim`, `not_recommendation_or_authority`,
+`persistence_not_coverage`, `positive_outcomes_are_complete`,
+`scoped_review_only`, `unknown_null_not_zero`.
 
 ## Adversarial closure and exact pins
 
@@ -483,9 +546,8 @@ remediation. Adversarial closure includes:
   closed; exact raw pins support whitespace/key-order variants through raw-byte
   parsing and digest binding.
 
-Current verified behavior before this documentation commit: package version
-**`0.11.0`**, verified code HEAD
-`48d8994e38073f6bc5d954c55a47a2c5909dec47`; focused native suite **45 tests**
+Verified Wave 29 contract details: package version **`0.11.0`**;
+focused native suite **45 tests**
 (including the 5 inherited publication-regression tests), Wave 29 ledger **21
 tests**, and shared ledger **159 tests** all pass; Ruff is clean; independent
 native and ledger adversarial reviews are GO after iterative remediation; all

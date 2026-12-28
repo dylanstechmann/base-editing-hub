@@ -7,11 +7,30 @@ oncogenic safety, physiological durability, or clinical readiness from a fit.
 
 from __future__ import annotations
 
-import json
 import math
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
+
+from ._simulator_core import (
+    base_simulator_evidence_gate,
+    encode_simulator_report,
+    finish_simulator_evidence_gate,
+    load_simulator_json,
+    require_boolean,
+    require_count,
+    require_fraction,
+    require_keys,
+    require_mapping,
+    require_number,
+    require_sequence,
+    require_text,
+    validate_animal_accounting,
+    validate_evidence_provenance,
+    validate_oncogenic_animal_accounting,
+    validate_simulator_input_limits,
+)
+from ._strict_json import bounded_repr
 
 SCHEMA_ID = "baseevidence-epigenetic-calibration/1"
 INPUT_SCHEMA_ID = "baseevidence-epigenetic-calibration-input/1"
@@ -47,8 +66,8 @@ ADEQUATE_MAX_RELATIVE_RMSE = 0.1
 ADEQUATE_MIN_OBSERVED_RANGE = 0.05
 ADEQUATE_MIN_RELAXATION_SPAN = 0.25
 
-_optimizer_name = "deterministic_bounded_log_rate_grid_and_golden_section_with_bounded_linear_target_solve"
-_objective = "uniform_unweighted_sum_of_squared_residuals_for_observed_minus_exact_relaxation_prediction"
+_OPTIMIZER_NAME = "deterministic_bounded_log_rate_grid_and_golden_section_with_bounded_linear_target_solve"
+_OBJECTIVE = "uniform_unweighted_sum_of_squared_residuals_for_observed_minus_exact_relaxation_prediction"
 
 LIMITATIONS = (
     "Research-only deterministic exploratory fitting of independent normalized scalar axes; no coupled multi-axis, population, clinical-efficacy, or clinical-safety inference.",
@@ -64,159 +83,56 @@ LIMITATIONS = (
 )
 
 
-def _reject_constant(value: str) -> None:
-    raise ValueError(f"non-finite JSON number is not allowed: {value}")
-
-
-def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-    result: dict[str, Any] = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError(f"duplicate JSON object key: {key}")
-        result[key] = value
-    return result
-
-
 def load_epigenetic_calibration_input(path: str | Path) -> dict[str, Any]:
-    """Load bounded UTF-8 JSON, rejecting duplicate keys and NaN/Infinity."""
-    raw = Path(path).read_bytes()
-    if len(raw) > MAX_INPUT_BYTES:
-        raise ValueError(f"epigenetic-calibration input exceeds {MAX_INPUT_BYTES} bytes")
-    try:
-        document = json.loads(
-            raw.decode("utf-8"),
-            object_pairs_hook=_unique_object,
-            parse_constant=_reject_constant,
-        )
-    except UnicodeDecodeError as error:
-        raise ValueError("epigenetic-calibration input must be UTF-8 JSON") from error
-    except RecursionError as error:
-        raise ValueError("epigenetic-calibration input JSON nesting is too deep") from error
-    if not isinstance(document, dict):
-        raise ValueError("epigenetic-calibration input must be a JSON object")
-    return document
-
-
-def _mapping(value: Any, name: str) -> Mapping[str, Any]:
-    if not isinstance(value, Mapping) or any(not isinstance(key, str) for key in value):
-        raise ValueError(f"{name} must be an object with string keys")
-    return value
-
-
-def _sequence(value: Any, name: str) -> Sequence[Any]:
-    if isinstance(value, (str, bytes, bytearray)) or not isinstance(value, Sequence):
-        raise ValueError(f"{name} must be a sequence")
-    return value
-
-
-def _keys(
-    value: Mapping[str, Any],
-    *,
-    required: set[str],
-    optional: set[str] = frozenset(),
-    name: str,
-) -> None:
-    missing = sorted(required - value.keys())
-    unknown = sorted(value.keys() - required - optional)
-    if missing:
-        raise ValueError(f"{name} is missing required field(s): {', '.join(missing)}")
-    if unknown:
-        raise ValueError(f"{name} has unknown field(s): {', '.join(unknown)}")
-
-
-def _text(value: Any, name: str, *, maximum: int = 200, allow_empty: bool = False) -> str:
-    if not isinstance(value, str) or (not allow_empty and not value.strip()):
-        raise ValueError(f"{name} must be a {'string' if allow_empty else 'nonempty string'}")
-    if len(value) > maximum:
-        raise ValueError(f"{name} exceeds {maximum} characters")
-    return value
-
-
-def _number(value: Any, name: str) -> float:
-    if type(value) not in (int, float):
-        raise ValueError(f"{name} must be a finite number (booleans are not numbers)")
-    try:
-        number = float(value)
-    except (OverflowError, ValueError) as error:
-        raise ValueError(f"{name} must be a finite number") from error
-    if not math.isfinite(number):
-        raise ValueError(f"{name} must be a finite number (booleans are not numbers)")
-    return number
-
-
-def _fraction(value: Any, name: str) -> float:
-    number = _number(value, name)
-    if not 0.0 <= number <= 1.0:
-        raise ValueError(f"{name} must be between 0 and 1")
-    return number
-
-
-def _count(value: Any, name: str, *, nullable: bool = False) -> int | None:
-    if nullable and value is None:
-        return None
-    if type(value) is not int or not 0 <= value <= 1_000_000_000_000_000:
-        qualifier = "null or " if nullable else ""
-        raise ValueError(f"{name} must be {qualifier}an integer from 0 to 1000000000000000")
-    return value
+    """Load bounded UTF-8 JSON, rejecting duplicate keys, pipes/non-regular files, and NaN/Infinity."""
+    return load_simulator_json(
+        path,
+        max_bytes=MAX_INPUT_BYTES,
+        label="epigenetic-calibration input",
+    )
 
 
 def _duration(value: Any, name: str) -> float | None:
     if value is None:
         return None
-    number = _number(value, name)
+    number = require_number(value, name)
     if number < 0.0:
         raise ValueError(f"{name} must be null or nonnegative")
     return number
 
 
-def _boolean(value: Any, name: str) -> bool:
-    if type(value) is not bool:
-        raise ValueError(f"{name} must be a boolean")
-    return value
-
-
 def _provenance(value: Any, name: str) -> dict[str, Any]:
-    provenance = _mapping(value, name)
-    _keys(
-        provenance,
-        required={"record_kind", "source_description", "assay", "value_unit", "time_unit"},
-        name=name,
+    return validate_evidence_provenance(
+        value,
+        name,
+        record_kinds=RECORD_KINDS,
+        extra_fields=(("assay", 1000), ("value_unit", 100), ("time_unit", 100)),
     )
-    record_kind = provenance["record_kind"]
-    if record_kind not in RECORD_KINDS:
-        raise ValueError(f"{name}.record_kind must be one of {', '.join(RECORD_KINDS)}")
-    return {
-        "record_kind": record_kind,
-        "source_description": _text(provenance["source_description"], f"{name}.source_description", maximum=4000),
-        "assay": _text(provenance["assay"], f"{name}.assay", maximum=1000),
-        "value_unit": _text(provenance["value_unit"], f"{name}.value_unit", maximum=100),
-        "time_unit": _text(provenance["time_unit"], f"{name}.time_unit", maximum=100),
-    }
 
 
 def _evidence_status(value: Any, name: str) -> str:
     if value not in EVIDENCE_STATUSES:
-        raise ValueError(f"{name} must be one of {', '.join(EVIDENCE_STATUSES)}")
+        raise ValueError(f"{name} must be one of {', '.join(EVIDENCE_STATUSES)} (got {bounded_repr(value)})")
     return value
 
 
 def _comparator_status(value: Any, name: str) -> str:
     if value not in ("not_assessed", "declared"):
-        raise ValueError(f"{name} must be not_assessed or declared")
+        raise ValueError(f"{name} must be not_assessed or declared (got {bounded_repr(value)})")
     return value
 
 
 def _parameter_bounds(value: Any) -> dict[str, float]:
-    bounds = _mapping(value, "parameter_bounds")
-    _keys(
+    bounds = require_mapping(value, "parameter_bounds")
+    require_keys(
         bounds,
         required={"target_min", "target_max", "min_rate_per_time_unit", "max_rate_per_time_unit"},
         name="parameter_bounds",
     )
-    target_min = _fraction(bounds["target_min"], "parameter_bounds.target_min")
-    target_max = _fraction(bounds["target_max"], "parameter_bounds.target_max")
-    rate_min = _number(bounds["min_rate_per_time_unit"], "parameter_bounds.min_rate_per_time_unit")
-    rate_max = _number(bounds["max_rate_per_time_unit"], "parameter_bounds.max_rate_per_time_unit")
+    target_min = require_fraction(bounds["target_min"], "parameter_bounds.target_min")
+    target_max = require_fraction(bounds["target_max"], "parameter_bounds.target_max")
+    rate_min = require_number(bounds["min_rate_per_time_unit"], "parameter_bounds.min_rate_per_time_unit")
+    rate_max = require_number(bounds["max_rate_per_time_unit"], "parameter_bounds.max_rate_per_time_unit")
     if not target_min < target_max:
         raise ValueError("parameter_bounds requires target_min < target_max")
     if not MIN_RATE_BOUND <= rate_min < rate_max <= MAX_RATE_BOUND:
@@ -233,7 +149,7 @@ def _parameter_bounds(value: Any) -> dict[str, float]:
 
 
 def _validate_axes(value: Any, dataset_provenance: Mapping[str, Any]) -> list[dict[str, Any]]:
-    raw_axes = _sequence(value, "axes")
+    raw_axes = require_sequence(value, "axes")
     if not raw_axes:
         raise ValueError("axes must be nonempty")
     if len(raw_axes) > MAX_AXES:
@@ -242,15 +158,15 @@ def _validate_axes(value: Any, dataset_provenance: Mapping[str, Any]) -> list[di
     axis_ids: set[str] = set()
     for index, raw_axis in enumerate(raw_axes):
         name = f"axes[{index}]"
-        axis = _mapping(raw_axis, name)
-        _keys(axis, required={"axis_id", "kind", "provenance"}, name=name)
-        axis_id = _text(axis["axis_id"], f"{name}.axis_id")
+        axis = require_mapping(raw_axis, name)
+        require_keys(axis, required={"axis_id", "kind", "provenance"}, name=name)
+        axis_id = require_text(axis["axis_id"], f"{name}.axis_id")
         if axis_id in axis_ids:
-            raise ValueError(f"duplicate axis id: {axis_id}")
+            raise ValueError(f"duplicate axis id: {bounded_repr(axis_id)}")
         axis_ids.add(axis_id)
         kind = axis["kind"]
         if kind not in STATE_KINDS:
-            raise ValueError(f"{name}.kind must be one of {', '.join(STATE_KINDS)}")
+            raise ValueError(f"{name}.kind must be one of {', '.join(STATE_KINDS)} (got {bounded_repr(kind)})")
         provenance = _provenance(axis["provenance"], f"{name}.provenance")
         if provenance["value_unit"] != "normalized_fraction":
             raise ValueError(f"{name}.provenance.value_unit must be normalized_fraction")
@@ -261,7 +177,7 @@ def _validate_axes(value: Any, dataset_provenance: Mapping[str, Any]) -> list[di
 
 
 def _validate_series(value: Any, axes: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
-    raw_series = _sequence(value, "series")
+    raw_series = require_sequence(value, "series")
     if not raw_series:
         raise ValueError("series must be nonempty")
     if len(raw_series) > MAX_SERIES:
@@ -272,58 +188,58 @@ def _validate_series(value: Any, axes: Sequence[Mapping[str, Any]]) -> list[dict
     total_observations = 0
     for index, raw_item in enumerate(raw_series):
         name = f"series[{index}]"
-        item = _mapping(raw_item, name)
-        _keys(
+        item = require_mapping(raw_item, name)
+        require_keys(
             item,
             required={"donor_id", "series_id", "axis_id", "initial_conditions", "window", "observations"},
             name=name,
         )
-        donor_id = _text(item["donor_id"], f"{name}.donor_id")
-        series_id = _text(item["series_id"], f"{name}.series_id")
+        donor_id = require_text(item["donor_id"], f"{name}.donor_id")
+        series_id = require_text(item["series_id"], f"{name}.series_id")
         if series_id in series_ids:
-            raise ValueError(f"duplicate series id: {series_id}")
+            raise ValueError(f"duplicate series id: {bounded_repr(series_id)}")
         series_ids.add(series_id)
         axis_id = item["axis_id"]
         if axis_id not in axes_by_id:
-            raise ValueError(f"{name}.axis_id does not reference a declared axis: {axis_id}")
+            raise ValueError(f"{name}.axis_id does not reference a declared axis: {bounded_repr(axis_id)}")
         axis = axes_by_id[axis_id]
         time_unit = axis["provenance"]["time_unit"]
 
-        initial = _mapping(item["initial_conditions"], f"{name}.initial_conditions")
-        _keys(initial, required={"reference_value", "description"}, name=f"{name}.initial_conditions")
-        reference_value = _fraction(initial["reference_value"], f"{name}.initial_conditions.reference_value")
+        initial = require_mapping(item["initial_conditions"], f"{name}.initial_conditions")
+        require_keys(initial, required={"reference_value", "description"}, name=f"{name}.initial_conditions")
+        reference_value = require_fraction(initial["reference_value"], f"{name}.initial_conditions.reference_value")
         validated_initial = {
             "reference_value": reference_value,
-            "description": _text(initial["description"], f"{name}.initial_conditions.description", maximum=4000),
+            "description": require_text(initial["description"], f"{name}.initial_conditions.description", maximum=4000),
         }
 
-        window = _mapping(item["window"], f"{name}.window")
-        _keys(
+        window = require_mapping(item["window"], f"{name}.window")
+        require_keys(
             window,
             required={"window_id", "kind", "start_time", "end_time", "time_unit", "constant_single_axis_conditions", "description"},
             name=f"{name}.window",
         )
-        start = _number(window["start_time"], f"{name}.window.start_time")
-        end = _number(window["end_time"], f"{name}.window.end_time")
+        start = require_number(window["start_time"], f"{name}.window.start_time")
+        end = require_number(window["end_time"], f"{name}.window.end_time")
         if start < 0.0 or not start < end:
             raise ValueError(f"{name}.window requires 0 <= start_time < end_time")
         if window["time_unit"] != time_unit:
             raise ValueError(f"{name}.window.time_unit must match the axis time_unit")
         if window["kind"] not in ("intervention", "exposure"):
-            raise ValueError(f"{name}.window.kind must be intervention or exposure")
+            raise ValueError(f"{name}.window.kind must be intervention or exposure (got {bounded_repr(window['kind'])})")
         if window["constant_single_axis_conditions"] is not True:
             raise ValueError(f"{name}.window.constant_single_axis_conditions must be true")
         validated_window = {
-            "window_id": _text(window["window_id"], f"{name}.window.window_id"),
+            "window_id": require_text(window["window_id"], f"{name}.window.window_id"),
             "kind": window["kind"],
             "start_time": start,
             "end_time": end,
             "time_unit": time_unit,
             "constant_single_axis_conditions": True,
-            "description": _text(window["description"], f"{name}.window.description", maximum=4000),
+            "description": require_text(window["description"], f"{name}.window.description", maximum=4000),
         }
 
-        observations = _sequence(item["observations"], f"{name}.observations")
+        observations = require_sequence(item["observations"], f"{name}.observations")
         if not observations:
             raise ValueError(f"{name}.observations must be nonempty")
         if len(observations) > MAX_OBSERVATIONS_PER_SERIES:
@@ -335,10 +251,10 @@ def _validate_series(value: Any, axes: Sequence[Mapping[str, Any]]) -> list[dict
         previous_time: float | None = None
         for observation_index, raw_observation in enumerate(observations):
             observation_name = f"{name}.observations[{observation_index}]"
-            observation = _mapping(raw_observation, observation_name)
-            _keys(observation, required={"time", "value"}, name=observation_name)
-            time = _number(observation["time"], f"{observation_name}.time")
-            value = _fraction(observation["value"], f"{observation_name}.value")
+            observation = require_mapping(raw_observation, observation_name)
+            require_keys(observation, required={"time", "value"}, name=observation_name)
+            time = require_number(observation["time"], f"{observation_name}.time")
+            value = require_fraction(observation["value"], f"{observation_name}.value")
             if time < start or time > end:
                 raise ValueError(f"{observation_name}.time must lie within the declared window")
             if previous_time is not None and time <= previous_time:
@@ -364,21 +280,21 @@ def _validate_series(value: Any, axes: Sequence[Mapping[str, Any]]) -> list[dict
 
 
 def _limitations(value: Any, name: str) -> list[str]:
-    limitations = _sequence(value, name)
+    limitations = require_sequence(value, name)
     if not limitations:
         raise ValueError(f"{name} must be nonempty")
     if len(limitations) > MAX_METHOD_LIMITATIONS:
         raise ValueError(f"{name} exceeds {MAX_METHOD_LIMITATIONS} entries")
-    return [_text(item, f"{name}[{index}]", maximum=4000) for index, item in enumerate(limitations)]
+    return [require_text(item, f"{name}[{index}]", maximum=4000) for index, item in enumerate(limitations)]
 
 
 def _count_fields(value: Mapping[str, Any], fields: Sequence[str], name: str) -> dict[str, Any]:
-    return {field: _count(value[field], f"{name}.{field}", nullable=True) for field in fields}
+    return {field: require_count(value[field], f"{name}.{field}", nullable=True) for field in fields}
 
 
 def _validate_evidence_ledger(value: Any, axes: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-    ledger = _mapping(value, "evidence_ledger")
-    _keys(
+    ledger = require_mapping(value, "evidence_ledger")
+    require_keys(
         ledger,
         required={
             "chromatin_longitudinal",
@@ -391,7 +307,7 @@ def _validate_evidence_ledger(value: Any, axes: Sequence[Mapping[str, Any]]) -> 
         name="evidence_ledger",
     )
     axis_ids = {axis["axis_id"] for axis in axes}
-    raw_chromatin = _sequence(ledger["chromatin_longitudinal"], "evidence_ledger.chromatin_longitudinal")
+    raw_chromatin = require_sequence(ledger["chromatin_longitudinal"], "evidence_ledger.chromatin_longitudinal")
     if len(raw_chromatin) != len(axis_ids) or len(raw_chromatin) > MAX_AXES:
         raise ValueError("evidence_ledger.chromatin_longitudinal must contain exactly one entry per declared axis")
     chromatin_entries: list[dict[str, Any]] = []
@@ -404,8 +320,8 @@ def _validate_evidence_ledger(value: Any, axes: Sequence[Mapping[str, Any]]) -> 
     )
     for index, raw_entry in enumerate(raw_chromatin):
         name = f"evidence_ledger.chromatin_longitudinal[{index}]"
-        entry = _mapping(raw_entry, name)
-        _keys(
+        entry = require_mapping(raw_entry, name)
+        require_keys(
             entry,
             required={"axis_id", "status", "provenance", *chromatin_fields, "limitations"},
             name=name,
@@ -414,19 +330,18 @@ def _validate_evidence_ledger(value: Any, axes: Sequence[Mapping[str, Any]]) -> 
         if axis_id not in axis_ids or axis_id in seen_axes:
             raise ValueError("chromatin_longitudinal axis IDs must cover every declared axis exactly once")
         seen_axes.add(axis_id)
-        validated = _mapping(entry, name)
         chromatin_entries.append(
             {
                 "axis_id": axis_id,
                 "status": _evidence_status(entry["status"], f"{name}.status"),
                 "provenance": _provenance(entry["provenance"], f"{name}.provenance"),
-                **_count_fields(validated, chromatin_fields, name),
-                "limitations": _text(entry["limitations"], f"{name}.limitations", maximum=4000),
+                **_count_fields(entry, chromatin_fields, name),
+                "limitations": require_text(entry["limitations"], f"{name}.limitations", maximum=4000),
             }
         )
 
     lineage_name = "evidence_ledger.lineage_identity"
-    lineage = _mapping(ledger["lineage_identity"], lineage_name)
+    lineage = require_mapping(ledger["lineage_identity"], lineage_name)
     lineage_counts = (
         "independent_donor_count",
         "initial_identity_cells",
@@ -434,7 +349,7 @@ def _validate_evidence_ledger(value: Any, axes: Sequence[Mapping[str, Any]]) -> 
         "retained_identity_cells",
         "retained_identity_denominator",
     )
-    _keys(
+    require_keys(
         lineage,
         required={"status", "provenance", *lineage_counts, "comparator_status", "comparator_description", "limitations"},
         name=lineage_name,
@@ -444,12 +359,12 @@ def _validate_evidence_ledger(value: Any, axes: Sequence[Mapping[str, Any]]) -> 
         "provenance": _provenance(lineage["provenance"], f"{lineage_name}.provenance"),
         **_count_fields(lineage, lineage_counts, lineage_name),
         "comparator_status": _comparator_status(lineage["comparator_status"], f"{lineage_name}.comparator_status"),
-        "comparator_description": _text(lineage["comparator_description"], f"{lineage_name}.comparator_description", maximum=4000),
-        "limitations": _text(lineage["limitations"], f"{lineage_name}.limitations", maximum=4000),
+        "comparator_description": require_text(lineage["comparator_description"], f"{lineage_name}.comparator_description", maximum=4000),
+        "limitations": require_text(lineage["limitations"], f"{lineage_name}.limitations", maximum=4000),
     }
 
     oncogenic_name = "evidence_ledger.oncogenic_safety"
-    oncogenic = _mapping(ledger["oncogenic_safety"], oncogenic_name)
+    oncogenic = require_mapping(ledger["oncogenic_safety"], oncogenic_name)
     oncogenic_counts = (
         "independent_biological_unit_count",
         "initial_denominator",
@@ -463,7 +378,7 @@ def _validate_evidence_ledger(value: Any, axes: Sequence[Mapping[str, Any]]) -> 
         "final_dysplasia_count",
         "final_tumor_count",
     )
-    _keys(
+    require_keys(
         oncogenic,
         required={
             "status", "provenance", "unit_kind", "exposure_duration_time_units", "follow_up_duration_time_units",
@@ -472,11 +387,8 @@ def _validate_evidence_ledger(value: Any, axes: Sequence[Mapping[str, Any]]) -> 
         name=oncogenic_name,
     )
     if oncogenic["unit_kind"] not in ("not_assessed", "animals", "cells"):
-        raise ValueError(f"{oncogenic_name}.unit_kind must be not_assessed, animals, or cells")
+        raise ValueError(f"{oncogenic_name}.unit_kind must be not_assessed, animals, or cells (got {bounded_repr(oncogenic['unit_kind'])})")
     accounting_name = f"{oncogenic_name}.animal_accounting"
-    accounting = _mapping(oncogenic["animal_accounting"], accounting_name)
-    accounting_fields = ("enrolled", "dosed", "surviving", "early_deaths", "necropsied", "excluded")
-    _keys(accounting, required=set(accounting_fields), name=accounting_name)
     validated_oncogenic = {
         "status": _evidence_status(oncogenic["status"], f"{oncogenic_name}.status"),
         "provenance": _provenance(oncogenic["provenance"], f"{oncogenic_name}.provenance"),
@@ -488,14 +400,14 @@ def _validate_evidence_ledger(value: Any, axes: Sequence[Mapping[str, Any]]) -> 
             oncogenic["follow_up_duration_time_units"], f"{oncogenic_name}.follow_up_duration_time_units"
         ),
         **_count_fields(oncogenic, oncogenic_counts, oncogenic_name),
-        "animal_accounting": _count_fields(accounting, accounting_fields, accounting_name),
+        "animal_accounting": validate_animal_accounting(oncogenic["animal_accounting"], accounting_name),
         "comparator_status": _comparator_status(oncogenic["comparator_status"], f"{oncogenic_name}.comparator_status"),
-        "comparator_description": _text(oncogenic["comparator_description"], f"{oncogenic_name}.comparator_description", maximum=4000),
-        "limitations": _text(oncogenic["limitations"], f"{oncogenic_name}.limitations", maximum=4000),
+        "comparator_description": require_text(oncogenic["comparator_description"], f"{oncogenic_name}.comparator_description", maximum=4000),
+        "limitations": require_text(oncogenic["limitations"], f"{oncogenic_name}.limitations", maximum=4000),
     }
 
     function_name = "evidence_ledger.tissue_function"
-    function = _mapping(ledger["tissue_function"], function_name)
+    function = require_mapping(ledger["tissue_function"], function_name)
     function_counts = (
         "independent_biological_unit_count",
         "initial_functional_unit_count",
@@ -503,7 +415,7 @@ def _validate_evidence_ledger(value: Any, axes: Sequence[Mapping[str, Any]]) -> 
         "final_functional_unit_count",
         "final_denominator",
     )
-    _keys(
+    require_keys(
         function,
         required={
             "status", "provenance", "endpoint_description", "endpoint_prespecified", "exposure_duration_time_units",
@@ -514,19 +426,19 @@ def _validate_evidence_ledger(value: Any, axes: Sequence[Mapping[str, Any]]) -> 
     validated_function = {
         "status": _evidence_status(function["status"], f"{function_name}.status"),
         "provenance": _provenance(function["provenance"], f"{function_name}.provenance"),
-        "endpoint_description": _text(function["endpoint_description"], f"{function_name}.endpoint_description", maximum=4000),
-        "endpoint_prespecified": _boolean(function["endpoint_prespecified"], f"{function_name}.endpoint_prespecified"),
+        "endpoint_description": require_text(function["endpoint_description"], f"{function_name}.endpoint_description", maximum=4000),
+        "endpoint_prespecified": require_boolean(function["endpoint_prespecified"], f"{function_name}.endpoint_prespecified"),
         "exposure_duration_time_units": _duration(
             function["exposure_duration_time_units"], f"{function_name}.exposure_duration_time_units"
         ),
         **_count_fields(function, function_counts, function_name),
         "comparator_status": _comparator_status(function["comparator_status"], f"{function_name}.comparator_status"),
-        "comparator_description": _text(function["comparator_description"], f"{function_name}.comparator_description", maximum=4000),
-        "limitations": _text(function["limitations"], f"{function_name}.limitations", maximum=4000),
+        "comparator_description": require_text(function["comparator_description"], f"{function_name}.comparator_description", maximum=4000),
+        "limitations": require_text(function["limitations"], f"{function_name}.limitations", maximum=4000),
     }
 
     durability_name = "evidence_ledger.post_withdrawal_durability"
-    durability = _mapping(ledger["post_withdrawal_durability"], durability_name)
+    durability = require_mapping(ledger["post_withdrawal_durability"], durability_name)
     durability_counts = (
         "independent_biological_unit_count",
         "minimum_post_withdrawal_measurements_per_unit",
@@ -537,7 +449,7 @@ def _validate_evidence_ledger(value: Any, axes: Sequence[Mapping[str, Any]]) -> 
         "attrition_count",
         "rebound_count",
     )
-    _keys(
+    require_keys(
         durability,
         required={
             "status", "provenance", "endpoint_description", "endpoint_prespecified", "exposure_duration_time_units",
@@ -548,8 +460,8 @@ def _validate_evidence_ledger(value: Any, axes: Sequence[Mapping[str, Any]]) -> 
     validated_durability = {
         "status": _evidence_status(durability["status"], f"{durability_name}.status"),
         "provenance": _provenance(durability["provenance"], f"{durability_name}.provenance"),
-        "endpoint_description": _text(durability["endpoint_description"], f"{durability_name}.endpoint_description", maximum=4000),
-        "endpoint_prespecified": _boolean(durability["endpoint_prespecified"], f"{durability_name}.endpoint_prespecified"),
+        "endpoint_description": require_text(durability["endpoint_description"], f"{durability_name}.endpoint_description", maximum=4000),
+        "endpoint_prespecified": require_boolean(durability["endpoint_prespecified"], f"{durability_name}.endpoint_prespecified"),
         "exposure_duration_time_units": _duration(
             durability["exposure_duration_time_units"], f"{durability_name}.exposure_duration_time_units"
         ),
@@ -558,8 +470,8 @@ def _validate_evidence_ledger(value: Any, axes: Sequence[Mapping[str, Any]]) -> 
         ),
         **_count_fields(durability, durability_counts, durability_name),
         "comparator_status": _comparator_status(durability["comparator_status"], f"{durability_name}.comparator_status"),
-        "comparator_description": _text(durability["comparator_description"], f"{durability_name}.comparator_description", maximum=4000),
-        "limitations": _text(durability["limitations"], f"{durability_name}.limitations", maximum=4000),
+        "comparator_description": require_text(durability["comparator_description"], f"{durability_name}.comparator_description", maximum=4000),
+        "limitations": require_text(durability["limitations"], f"{durability_name}.limitations", maximum=4000),
     }
     return {
         "chromatin_longitudinal": chromatin_entries,
@@ -596,7 +508,11 @@ def _target_and_sse(
 ) -> tuple[float, float]:
     bases, coefficients, denominator, numerator = _prediction_components(rate, elapsed, values, x0)
     if denominator <= 0.0:
-        return math.fsum(value * value for value in values), bounds["target_min"]
+        sse = math.fsum(
+            (base + coefficient * bounds["target_min"] - value) ** 2
+            for base, coefficient, value in zip(bases, coefficients, values, strict=True)
+        )
+        return sse, bounds["target_min"]
     target = numerator / denominator
     target = min(bounds["target_max"], max(bounds["target_min"], target))
     sse = math.fsum(
@@ -641,8 +557,8 @@ def _fit_relaxation(series: Mapping[str, Any], bounds: Mapping[str, float]) -> d
             "fit_status": "insufficient_data",
             "identifiability_status": "insufficient_data",
             "optimizer": {
-                "algorithm": _optimizer_name,
-                "objective": _objective,
+                "algorithm": _OPTIMIZER_NAME,
+                "objective": _OBJECTIVE,
                 "termination_status": "not_run_insufficient_data",
                 "objective_evaluations": 0,
                 "rate_grid_points": 0,
@@ -656,8 +572,8 @@ def _fit_relaxation(series: Mapping[str, Any], bounds: Mapping[str, float]) -> d
             "fit_status": "not_identifiable",
             "identifiability_status": "degenerate_constant_two_level_or_single_informative_point",
             "optimizer": {
-                "algorithm": _optimizer_name,
-                "objective": _objective,
+                "algorithm": _OPTIMIZER_NAME,
+                "objective": _OBJECTIVE,
                 "termination_status": "not_run_degenerate_observations",
                 "objective_evaluations": 0,
                 "rate_grid_points": 0,
@@ -684,7 +600,8 @@ def _fit_relaxation(series: Mapping[str, Any], bounds: Mapping[str, float]) -> d
     grid_results = [evaluate(log_rate) for log_rate in grid_logs]
     candidate_indices = sorted(range(len(grid_logs)), key=lambda index: (grid_results[index][0], grid_logs[index]))[:MAX_RATE_REFINEMENTS]
     best = min(grid_results, key=lambda result: (result[0], result[1], result[2]))
-    termination = "iteration_limit"
+    all_converged = True
+    refined_any = False
     maximum_iterations = 0
     golden_ratio = (math.sqrt(5.0) - 1.0) / 2.0
     refined_intervals: set[tuple[int, int]] = set()
@@ -693,6 +610,7 @@ def _fit_relaxation(series: Mapping[str, Any], bounds: Mapping[str, float]) -> d
         if interval in refined_intervals or interval[0] == interval[1]:
             continue
         refined_intervals.add(interval)
+        refined_any = True
         left_index, right_index = interval
         left = grid_logs[left_index]
         right = grid_logs[right_index]
@@ -700,10 +618,14 @@ def _fit_relaxation(series: Mapping[str, Any], bounds: Mapping[str, float]) -> d
         second = left + golden_ratio * (right - left)
         first_result = evaluate(first)
         second_result = evaluate(second)
+        initial_candidate = min((first_result, second_result), key=lambda result: (result[0], result[1], result[2]))
+        if initial_candidate[0] < best[0]:
+            best = initial_candidate
         iterations = 0
+        interval_converged = False
         for iterations in range(1, MAX_REFINEMENT_ITERATIONS + 1):
             if right - left <= LOG_RATE_TOLERANCE:
-                termination = "converged_log_rate_tolerance"
+                interval_converged = True
                 break
             if first_result[0] <= second_result[0]:
                 right = second
@@ -720,14 +642,18 @@ def _fit_relaxation(series: Mapping[str, Any], bounds: Mapping[str, float]) -> d
             candidate = min((first_result, second_result), key=lambda result: (result[0], result[1], result[2]))
             if candidate[0] < best[0]:
                 best = candidate
+        if not interval_converged:
+            all_converged = False
         maximum_iterations = max(maximum_iterations, iterations)
+    termination = "converged_log_rate_tolerance" if (refined_any and all_converged) else "iteration_limit"
 
-    sse, rate, target = best
+    _, rate, target = best
     bases, coefficients, _, _ = _prediction_components(rate, elapsed, values, x0)
     residuals = [
         value - (base_value + coefficient * target)
         for base_value, coefficient, value in zip(bases, coefficients, values, strict=True)
     ]
+    sse = math.fsum(residual * residual for residual in residuals)
     rmse = math.sqrt(sse / observed_n)
     max_abs_residual = max(abs(residual) for residual in residuals)
     relative_rmse_value = rmse / observed_range
@@ -836,8 +762,8 @@ def _fit_relaxation(series: Mapping[str, Any], bounds: Mapping[str, float]) -> d
             "rate_times_final_elapsed_time_status": "defined" if relaxation_span_is_finite else "overflow",
         },
         "optimizer": {
-            "algorithm": _optimizer_name,
-            "objective": _objective,
+            "algorithm": _OPTIMIZER_NAME,
+            "objective": _OBJECTIVE,
             "termination_status": termination,
             "objective_evaluations": evaluations,
             "rate_grid_points": MAX_RATE_GRID_POINTS,
@@ -954,41 +880,26 @@ def _axis_report(axis: Mapping[str, Any], fits: Sequence[Mapping[str, Any]]) -> 
 def _base_gate(
     entry: Mapping[str, Any], name: str, synthetic_dataset_or_axis: bool
 ) -> tuple[dict[str, Any], list[str]]:
-    provenance = entry["provenance"]
-    status = entry["status"]
-    reasons: list[str] = []
-    if synthetic_dataset_or_axis:
-        reasons.append(
+    return base_simulator_evidence_gate(
+        entry,
+        name,
+        synthetic_root=synthetic_dataset_or_axis,
+        synthetic_root_reason=(
             "Dataset root or at least one calibrated axis is synthetic; every empirical research-parameterization evidence gate must remain false."
-        )
-    if provenance["record_kind"] != "measured":
-        reasons.append(f"{name} provenance is synthetic, not a direct measured biological record.")
-    if status == "not_assessed":
-        reasons.append(f"{name} is not_assessed; missing evidence is not a pass.")
-    elif status == "insufficient":
-        reasons.append(f"{name} is declared insufficient; present but weak evidence is not a pass.")
-    elif status != "sufficient_for_research_parameterization":
-        reasons.append(f"{name} does not declare sufficient research evidence.")
-    if status in ("not_assessed", "insufficient"):
-        evidence_status = status
-    elif synthetic_dataset_or_axis or provenance["record_kind"] == "synthetic":
-        evidence_status = "synthetic_only"
-    else:
-        evidence_status = "insufficient"
-    gate = {
-        "evidence_status": evidence_status,
-        "source_provenance": provenance,
-        "gate_passed_for_research_parameterization": False,
-        "blocking_reasons": reasons,
-    }
-    return gate, reasons
+        ),
+        synthetic_provenance_reason=f"{name} provenance is synthetic, not a direct measured biological record.",
+        sufficient_status="sufficient_for_research_parameterization",
+        passed_key="gate_passed_for_research_parameterization",
+    )
 
 
 def _finish_gate(gate: dict[str, Any], reasons: list[str]) -> dict[str, Any]:
-    gate["gate_passed_for_research_parameterization"] = not reasons
-    if not reasons:
-        gate["evidence_status"] = "measured_complete_for_research_parameterization"
-    return gate
+    return finish_simulator_evidence_gate(
+        gate,
+        reasons,
+        passed_key="gate_passed_for_research_parameterization",
+        passed_status="measured_complete_for_research_parameterization",
+    )
 
 
 def _positive(value: Any) -> bool:
@@ -1063,22 +974,14 @@ def _evidence_gates(ledger: Mapping[str, Any], synthetic_dataset_or_axis: bool) 
             count = oncogenic[f"{period}_{outcome}_count"]
             if not _nonnegative(count) or not _positive(denominator) or count > denominator:
                 oncogenic_reasons.append(f"Oncogenic {period} {outcome} count is null, negative, or exceeds its denominator.")
-    accounting = oncogenic["animal_accounting"]
-    if any(accounting[field] is None for field in accounting):
-        oncogenic_reasons.append("Animal enrolled, dosed, surviving, early-death, necropsied, and excluded accounting is incomplete.")
-    else:
-        if accounting["enrolled"] <= 0 or accounting["dosed"] <= 0 or accounting["necropsied"] <= 0:
-            oncogenic_reasons.append("Animal enrolled, dosed, and necropsied counts must be positive for a complete measured gate.")
-        if accounting["dosed"] > accounting["enrolled"]:
-            oncogenic_reasons.append("Dosed animals exceed enrolled animals.")
-        if accounting["enrolled"] != accounting["surviving"] + accounting["early_deaths"] + accounting["excluded"]:
-            oncogenic_reasons.append("Animal accounting does not reconcile enrolled with surviving plus early deaths plus excluded.")
-        if accounting["necropsied"] > accounting["surviving"] + accounting["early_deaths"]:
-            oncogenic_reasons.append("Necropsied animals exceed surviving plus early-death animals.")
-        if oncogenic["initial_denominator"] != accounting["dosed"]:
-            oncogenic_reasons.append("For animal evidence, the initial oncogenic denominator must equal dosed animals.")
-        if oncogenic["final_denominator"] != accounting["necropsied"]:
-            oncogenic_reasons.append("For animal evidence, the final oncogenic denominator must equal necropsied animals.")
+    validate_oncogenic_animal_accounting(
+        oncogenic,
+        oncogenic_reasons,
+        incomplete_message="Animal enrolled, dosed, surviving, early-death, necropsied, and excluded accounting is incomplete.",
+        positive_message="Animal enrolled, dosed, and necropsied counts must be positive for a complete measured gate.",
+        initial_denom_message="For animal evidence, the initial oncogenic denominator must equal dosed animals.",
+        final_denom_message="For animal evidence, the final oncogenic denominator must equal necropsied animals.",
+    )
     if oncogenic["unit_kind"] != "animals":
         oncogenic_reasons.append("Research readiness requires full animal safety accounting; cell-only or unassessed oncogenic evidence is insufficient for this gate.")
     if oncogenic["comparator_status"] != "declared":
@@ -1173,15 +1076,16 @@ def _biological_claim_gates() -> dict[str, Any]:
 
 def calibrate_epigenetic_dynamics_input(document: Mapping[str, Any]) -> dict[str, Any]:
     """Validate and calibrate all declared independent axes without pooling donors."""
-    document = _mapping(document, "epigenetic-calibration input")
-    _keys(
+    validate_simulator_input_limits(document, "epigenetic-calibration input")
+    document = require_mapping(document, "epigenetic-calibration input")
+    require_keys(
         document,
         required={"schema_id", "dataset_id", "provenance", "parameter_bounds", "axes", "series", "evidence_ledger"},
         name="epigenetic-calibration input",
     )
     if document["schema_id"] != INPUT_SCHEMA_ID:
         raise ValueError(f"schema_id must be {INPUT_SCHEMA_ID}")
-    dataset_id = _text(document["dataset_id"], "dataset_id")
+    dataset_id = require_text(document["dataset_id"], "dataset_id")
     dataset_provenance = _provenance(document["provenance"], "provenance")
     if dataset_provenance["value_unit"] != "normalized_fraction":
         raise ValueError("provenance.value_unit must be normalized_fraction")
@@ -1197,7 +1101,7 @@ def calibrate_epigenetic_dynamics_input(document: Mapping[str, Any]) -> dict[str
     for axis in axes:
         axis_series = [item for item in series if item["axis_id"] == axis["axis_id"]]
         if not axis_series:
-            raise ValueError(f"declared axis has no longitudinal series: {axis['axis_id']}")
+            raise ValueError(f"declared axis has no longitudinal series: {bounded_repr(axis['axis_id'])}")
         fits = [_fit_relaxation(item, bounds) for item in axis_series]
         axis_reports.append(_axis_report(axis, fits))
     evidence_gates = _evidence_gates(ledger, synthetic_provenance)
@@ -1241,8 +1145,8 @@ def calibrate_epigenetic_dynamics_input(document: Mapping[str, Any]) -> dict[str
             "time_origin": "each series window.start_time",
             "scope": "one independent normalized axis and one constant-condition interval per donor/series",
             "parameter_interpretation": "Effective single-segment T and r only; never decomposed into intervention/drift parameters and never called durability.",
-            "objective": _objective,
-            "optimizer": _optimizer_name,
+            "objective": _OBJECTIVE,
+            "optimizer": _OPTIMIZER_NAME,
             "bounds": bounds,
             "rate_grid_points": MAX_RATE_GRID_POINTS,
             "maximum_refinements_per_series": MAX_RATE_REFINEMENTS,
@@ -1288,8 +1192,9 @@ def calibrate_epigenetic_dynamics_input(document: Mapping[str, Any]) -> dict[str
 
 
 def encode_epigenetic_calibration(report: Mapping[str, Any]) -> bytes:
-    """Encode deterministic bounded strict-finite JSON with a trailing newline."""
-    encoded = (json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
-    if len(encoded) > MAX_OUTPUT_BYTES:
-        raise ValueError(f"epigenetic-calibration report exceeds {MAX_OUTPUT_BYTES} bytes")
-    return encoded
+    """Stream deterministic bounded strict-finite JSON with a trailing newline."""
+    return encode_simulator_report(
+        report,
+        max_bytes=MAX_OUTPUT_BYTES,
+        label="epigenetic-calibration report",
+    )

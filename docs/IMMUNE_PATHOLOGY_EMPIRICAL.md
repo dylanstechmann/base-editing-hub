@@ -61,6 +61,18 @@ excretion, shedding, and environmental release remain in
 [`ORGANISMAL_EXPOSURE_EMPIRICAL.md`](ORGANISMAL_EXPOSURE_EMPIRICAL.md); they do
 not become human/animal immune-pathology evidence by relabeling.
 
+### Exact input root-key contract
+
+Unknown or missing root fields fail closed (`REQUIRED_INPUT_KEYS` = 24 keys; `OPTIONAL_INPUT_KEYS` = `[]`). Inspect the machine-generated schema via `basehub schema --contract immune_pathology_empirical`.
+
+| Field group | Exact root keys |
+| --- | --- |
+| Identity & scope | `schema_id`, `dataset_id`, `scope_id`, `species_id`, `model_class`, `research_scope` |
+| Intervention & context | `intervention`, `regimen`, `administration_route`, `target_site`, `time_unit` |
+| Cohorts & registries | `strata`, `arms`, `independent_units`, `antigens`, `matrices` |
+| Administrations, assays, QC & observations | `administration_records`, `requirements`, `assays`, `qc_records`, `observations` |
+| Provenance, ledger & boundary | `provenance`, `evidence_ledger`, `limitations` |
+
 `delivery_kind` is `non_graft` or `cell_or_tissue`. Non-graft delivery requires
 a formulation identity and null graft/graft-organ identities; cell/tissue
 delivery requires explicit graft and graft-organ identities. Applicability is
@@ -294,11 +306,11 @@ candidate-scope charging, reason use, gap truncation, and encoding checks. The
 canonical encoder streams sorted-key JSON to a counting sink and aborts at the
 output ceiling rather than recursively materializing subtree bytes. Encoding
 finishes before exclusive no-clobber creation, so validation or encoding failure
-creates no partial report. The private `_validate_emitted_report` reconstructs
-the declared input and rebuilds the emitted report through the private
-`_build_report`; exact JSON comparison rejects forged native identities,
-schedules, values, QC, cohorts, gates, claims, readiness, summaries, or resource
-mirrors.
+creates no partial report. Structural/conservation
+emitted-report validation (`verify_emitted_report_v1`) checks exact native
+identities, schedules, values, QC, cohorts, gates, claims, readiness,
+summaries, and resource mirrors (without live `_build_report` re-execution);
+forged reports fail closed.
 
 ## Maximum claim and permanent nonclaims
 
@@ -365,14 +377,15 @@ These modules are complementary, not interchangeable:
 
 `compose-safety-evidence-ledger` accepts only the exact native output schema and
 analysis kind. It requires exact source raw bytes, byte count, lowercase SHA-256,
-and matching report/request scope labels. The adapter calls the native private
-`_validate_emitted_report` **exactly once per immune source**; that validator
-reconstructs the declared input and privately rebuilds the complete native
-report once. The composer never invokes the public immune assessor, another
-public assessor, a simulator, or a calibrator. Its execution flags retain
+and matching report/request scope labels. At ledger ingress, single-pass
+`SourcePlan` (`verify_emitted_report_v1`) structurally verifies each immune
+source and checks native conservation invariants once without live
+`_build_report` re-execution, the public immune assessor, another public
+assessor, a simulator, or a calibrator. Execution flags retain
 `public_assessment_entrypoints_invoked: false`,
-`simulation_models_rerun: false`, `calibration_rerun: false`, and
-`empirical_assessments_recomputed_for_native_validation: true`.
+`simulation_models_rerun: false`, `calibration_rerun: false`, and the frozen
+compatibility flag `empirical_assessments_recomputed_for_native_validation: true`
+(no live `_build_report` re-execution occurs).
 
 ```sh
 # Print the separate composed JSON without creating a file.
@@ -493,6 +506,21 @@ conditional nonclaims, and legacy-byte preservation. The Wave 22 checkpoint
 configuration is branch `wave/immune-pathology-empirical-2026-12-18` with
 annotated tag `checkpoint/wave22-immune-pathology-empirical-2026-12-18`. No
 commit hash or push/publication assertion is embedded here; the external
-checkpoint manifest is the publication and remote-state record. This record adds
+checkpoint manifest is the publication and remote-state record.
+
+Inspect the machine-generated contract (`required_root_keys`, enums, `NONCLAIMS`,
+selectors, and limits) via `basehub schema --contract immune_pathology_empirical`.
+The 24 required root keys are: `administration_records`,
+`administration_route`, `antigens`, `arms`, `assays`, `dataset_id`,
+`evidence_ledger`, `independent_units`, `intervention`, `limitations`,
+`matrices`, `model_class`, `observations`, `provenance`, `qc_records`, `regimen`,
+`requirements`, `research_scope`, `schema_id`, `scope_id`, `species_id`,
+`strata`, `target_site`, and `time_unit`. Python API callers of
+`assess_immune_pathology_empirical_input` may pass exact `Decimal` or finite
+numeric inputs, receive normalized `Decimal` values inside returned
+dictionaries, and should serialize via `encode_immune_pathology_empirical`
+rather than `json.dumps`.
+
+This record adds
 no real measured dataset, provenance-authenticated source, biological
 experiment, safety conclusion, or clinical result.

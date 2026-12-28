@@ -59,36 +59,47 @@ basehub assess-regenerative-repair-evidence \
 
 basehub assess-regenerative-repair-evidence \
   --dataset examples/regenerative_repair_empirical_demo.json \
-  --out artifacts/regenerative-repair-empirical.json
+  --out artifacts/regenerative-repair-empirical.json [--quiet | --summary]
+
+# Inspect the machine-generated schema contract, enums, nonclaims, and limits:
+basehub schema --contract regenerative_repair_empirical
 ```
 
-The new native dispatch writes canonical bytes directly to `sys.stdout.buffer`;
-it never decodes and re-encodes them through the locale. Stdout and `--out` are
-identical compact, recursively sorted, strict-finite UTF-8 JSON with exact
-decimals and one trailing newline, including under `PYTHONIOENCODING=latin-1` or
-`ascii`. Legacy command encodings are unchanged.
+All Wave 11–29 CLI commands route stdout through `atomic_io.write_stdout_bytes`
+(writing canonical bytes directly to `sys.stdout.buffer` when present, or UTF-8
+text streams when `.buffer` is absent) without locale re-encoding under
+`PYTHONIOENCODING=latin-1` or `ascii`. Passing `--quiet` suppresses stdout
+(requires `--out`); passing `--summary` prints a compact status JSON summary
+while `--out` receives the full canonical report.
 
-Loading, bounded preflight, normalization, accounting, private report rebuilding,
-exact comparison, and bounded iterative encoding finish before exclusive output
-creation. Canonical bytes are written to an invocation-private temporary file in
-the destination parent, fsynced, and atomically hard-linked to the final path
-without replacement. Existing files, dangling symlinks, and race winners are
-never overwritten.
+Loading, bounded preflight, normalization, accounting, structural verification,
+and bounded iterative encoding finish before exclusive output creation via
+`atomic_io.write_exclusive_atomic`. Canonical bytes are staged in a private
+`0o700` temporary directory (respecting process `umask` with mode `0o666` so
+final permissions honor `umask` rather than forcing `0o644`), `fsync`ed, and
+atomically hard-linked via `dir_fd` into the target path (falling back cleanly
+to `O_WRONLY | O_CREAT | O_EXCL` on non-hardlink or non-`dir_fd` filesystems).
+Existing files, dangling symlinks, and race winners are never overwritten.
 
-After publication, two full content passes verify regular-file identity, size,
-mtime, ctime, and canonical bytes before stdout success. Once published, the final
-path is never unlinked: stdout failure leaves the complete canonical artifact in
-place. Only the invocation-private temporary file/directory is cleaned up, which
-eliminates check-to-unlink replacement races.
+After hard-linking, `parent_fd` is `fsync`ed and two full content passes verify
+regular-file inode (`st_dev`, `st_ino`), size, `mtime`/`ctime`, and canonical
+bytes before returning. If post-link `fsync` or revalidation detects a mismatch
+or raises an exception, `write_exclusive_atomic` performs an **inode-checked
+unlink** of only the newly linked path (`_unlink_if_same_identity`, never
+touching any pre-existing or racing file with a different inode) alongside
+private temporary directory cleanup. After `write_exclusive_atomic` returns
+cleanly, subsequent stdout writing leaves the published file untouched.
 
-These checks detect concurrent uncooperative changes through the final pre-stdout
-verification. No program can guarantee destination bytes after return against
-later external modification. Errors return exit 2 without a traceback or partial
-stdout; an artifact already atomically published may intentionally remain.
+These checks detect concurrent uncooperative changes through the final
+pre-return verification. Errors return exit 2 without a traceback or partial
+stdout. Python API callers of `assess_regenerative_repair_empirical_input` may
+pass exact `Decimal` or finite numeric inputs and receive normalized `Decimal`
+values inside returned dictionaries; use `encode_regenerative_repair_empirical`
+for canonical JSON serialization rather than `json.dumps`.
 
 ## Exact input envelope
 
-Unknown and missing fields fail closed. The root has exactly:
+Unknown and missing fields fail closed (`REQUIRED_INPUT_KEYS` = 30; `OPTIONAL_INPUT_KEYS` = `[]`). Inspect the machine-generated contract via `basehub schema --contract regenerative_repair_empirical`. The root has exactly:
 
 | Field group | Exact fields |
 | --- | --- |
@@ -532,8 +543,8 @@ basehub compose-safety-evidence-ledger \
 
 It accepts only `baseevidence-regenerative-repair-empirical/1` with analysis kind
 `offline_deterministic_regenerative_repair_independent_unit_evidence_accounting`
-and native scope key `regenerative_repair_empirical`. It privately revalidates
-each native source through `_validate_emitted_report` exactly once per source and
+and native scope key `regenerative_repair_empirical`. It validates
+each native source once structurally via `SourcePlan` ingress without calling `_build_report`, and
 invokes no public assessor, simulator, or calibrator. Its 73 explicit selectors
 (11 source-level population/design/tissue/intervention selectors plus 62
 occurrence-level selectors) apply whole-occurrence conjunction before
@@ -573,15 +584,44 @@ byte-exact. The current inventory is **25 artifact/request pins plus 10 composed
 pins**. No-regenerative composition preserves legacy bytes and contains no
 regenerative-repair vocabulary.
 
+## Native `NONCLAIMS`, `QC_COMPONENTS`, and contract discovery
+
+All 19 machine-readable `NONCLAIMS` codes emitted in `nonclaims` and `readiness`
+(each permanently `claim_supported: false`) are:
+
+`adverse_outcomes_not_offset`, `appendage_presence_not_function`,
+`closure_not_regeneration`, `coverage_not_function`,
+`declared_provenance_unverified`, `ex_vivo_not_in_vivo`,
+`graft_persistence_not_acceptance_or_durability`,
+`independent_organism_floor_not_power`, `native_structure_not_mechanics`,
+`no_clinical_or_cosmetic_claim`, `no_cross_organism_transfer`,
+`no_effect_or_benefit_inference`, `paired_controls_not_bonus_n`,
+`persistent_implant_not_removed`, `pigmentation_or_existing_hair_not_neogenesis`,
+`reporting_guidelines_not_certified`, `scoped_review_only`,
+`unknown_null_not_zero_or_absence`, and `withdrawal_and_reinjury_are_distinct`.
+
+All 37 controlled `QC_COMPONENTS` are: `adverse_ascertainment`,
+`blank_correction`, `blinding_knowledge`, `clinical_ascertainment`,
+`closure_operational_definition`, `displacement_calibration`, `drift`,
+`durability_outcome_validity`, `electrical_validity`, `electrode_calibration`,
+`fixture_compliance`, `force_calibration`, `geometry_calibration`,
+`host_connection_validity`, `matrix`, `microbial_validity`, `mirror_identity`,
+`morphology_validity`, `negative_controls`, `origin_review`,
+`pathology_or_clinical_review`, `pathology_review`,
+`physiological_response_validity`, `positive_controls`, `probe_matrix`,
+`provenance_chain`, `recovery`, `reinjury_separation`, `sensitivity`,
+`spatial_review`, `specificity`, `stability`, `strain_viability`,
+`synchronization`, `transport_validity`, and `withdrawal_chronology`.
+
+To inspect the complete machine-generated list of required root keys, enums,
+nonclaims, ledger selectors, and resource limits, run
+`basehub schema --contract regenerative_repair_empirical`.
+
 ## Independent audits, replay, and resource review
 
-All independent closure reviews are **GO**:
-
-- Native scientific audit `ses_d666b06d9ffeNF59jo4VoCD1rD`: GO after remediation.
-- Native semantic audit `ses_d666b4d8dffetRbt6NELPUUzd7`: GO after remediation.
-- Native security audit `ses_d666b2de1ffe0YrWvOWoSCgjD0`: GO after remediation.
-- Ledger semantic audit `ses_d63ccfa24ffeEUZDWXjzPfgLOY`: final GO after remediation.
-- Ledger security audit `ses_d63cd3f80ffepROJuXt9XXk3Pi`: final GO after remediation.
+All independent closure reviews for Wave 26 passed (**GO** after remediation
+across native scientific, native semantic, native security, ledger semantic,
+and ledger security reviews).
 
 Focused suites pass **83/83 native tests**, **26/26 Wave 26 ledger tests**, and
 **153/153** tests in the existing complete `tests.test_cross_model_safety_ledger`
@@ -592,12 +632,12 @@ selected unit, conflict, claim, and resource self-accounting record against the
 preflight separately bounds raw lifecycle items (512), raw lifecycle replication
 work (200,000), per-source JSON/occurrence/registry/mirror/analysis categories,
 and the strict non-underestimating serialized source lower bound. The native
-command atomically publishes canonical bytes with `--out` through an exclusive
-hard link and verifies them in two full passes; errors return exit 2 without a
-traceback or partial stdout. The ledger CLI retains the same append-only
-no-clobber behavior. Deterministic replay is byte-exact across process hash seeds
-and recursive request/native-input reorderings, and invalid/malformed inputs
-produce clean exit-2 failures with no partial stdout.
+command atomically publishes canonical bytes with `--out` through
+`atomic_io.write_exclusive_atomic` and verifies them in two full passes; errors
+return exit 2 without a traceback or partial stdout. The ledger CLI retains the
+same append-only no-clobber behavior. Deterministic replay is byte-exact across
+process hash seeds and recursive request/native-input reorderings, and
+invalid/malformed inputs produce clean exit-2 failures with no partial stdout.
 
 The committed request's research claim remains `blocked_missing` with
 `claim_supported=false`; its biological/clinical claim remains
@@ -607,22 +647,13 @@ No regeneration proof, function, durability, cosmetic benefit, safety, efficacy,
 clinical readiness, human translation, or intervention authorization is
 established. No ARRIVE 2.0, SYRCLE, or WRAHPS certification is claimed.
 
-## Proposed checkpoint record — not executed
+## Historical Wave 26 checkpoint record
 
 - Branch: `wave/regenerative-repair-empirical-2026-12-21`.
-- Proposed annotated tag:
-  `checkpoint/wave26-regenerative-repair-empirical-2026-12-21`.
-- Proposed external manifest:
-  `/workspace/checkpoint-manifest-base-editing-hub-wave26-regenerative-repair-empirical-2026-12-21.json`.
-
-**No checkpoint commit, annotated tag, manifest, or push has been created or
-performed; the proposed tag has not been created or pushed.** Publication,
-remote-state evidence, and any checkpoint decision remain with verification and
-checkpoint agents.
+- Annotated tag: `checkpoint/wave26-regenerative-repair-empirical-2026-12-21`.
+- Version: `0.9.8` (historical Wave 26 release; `main` unchanged unless explicitly updated).
 
 ## Final Wave 26 post-remediation verification — GO
-
-**FINAL TREE VERIFIED AFTER ALL WAVE26 REMEDIATION ROUNDS.**
 
 - `uvx ruff check src tests scripts`: **PASS**.
 - Focused suites: **83/83 native tests** (38.670s), **26/26 Wave 26 ledger tests** (83.228s), and **153/153 existing full ledger tests** (289.314s).
@@ -631,4 +662,3 @@ checkpoint agents.
 - Demo replay verified independently: native artifact **59,541 bytes**, SHA-256 `b10067c0f0e8da21cae5b06b098d963fd3845a5bd06155448575fdfa79bc3bf4`; request **2,795 bytes**, SHA-256 `d0b6c51e917d56629211627c085eac5375fef0fdea2a7da20b0b303b995b710a`; composed stdout **277,957 bytes**, SHA-256 `d699aa60a477db8921be7c7b1d60ac70dfcde7d94a1a67cf137507a41913d84e`.
 - Focused suites verify exclusive no-clobber, stdout/file equality, cross-seed/reorder replay, exact projection/caps, and clean exit-2 malformed-input no-partial-stdout behavior. All **23 pre-Wave26 artifact/request pins plus 9 pre-Wave26 composed pins** remain byte-exact; current inventory is **25 plus 10**.
 - `git diff --check`: clean; changed-documentation local links: **0 missing**.
-- Logs: `/tmp/kilo/wave26-docs-rc/` (`test_regenerative_repair_empirical.log`, `test_wave26_regenerative_repair_ledger.log`, `test_cross_model_safety_ledger.log`, `verify-hub.stdout`, `verify-hub.stderr`, `verify-hub.time`).

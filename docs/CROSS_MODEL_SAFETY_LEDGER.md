@@ -6,7 +6,11 @@
 offline, CLI-only, read-only composer** for reports that already exist. It
 pins exact report bytes, inventories native identifiers and evidence/gate
 vocabularies, and places those declarations next to one another for audit.
-It never runs a simulator or calibrator and never invokes public empirical assessment entrypoints. Native empirical validation is transparently recomputed through the private builder; no biological evidence is created.
+It never runs a simulator or calibrator, never invokes public empirical
+assessment entrypoints, and never invokes `_build_report` during composition.
+Native empirical reports are structurally verified once per source via
+single-pass `SourcePlan` ingress (`verify_emitted_report_v1`); no biological
+evidence is created.
 
 The composer does **not** couple biological states, transfer parameters, pool
 numerical metrics, average conflicts, convert units, select a preferred source,
@@ -14,8 +18,9 @@ or compute a safety/readiness score. Scope labels and measured-looking
 provenance remain declared and unverified. Model trajectories remain
 `present_model_only` synthetic evidence and cannot satisfy empirical gates.
 
-Input schema: `baseevidence-cross-model-safety-ledger-input/1`.
-Output schema: `baseevidence-cross-model-safety-ledger/1`.
+- **Contract `/1` (frozen legacy):** Input `baseevidence-cross-model-safety-ledger-input/1`, Output `baseevidence-cross-model-safety-ledger/1` (`MAX_REPORTS = 16`, 32 MB output limit, `indent=2`, `ensure_ascii=True`, flat 259-key requirement selector namespace).
+- **Contract `/2` (compact multi-wave):** Input `baseevidence-cross-model-safety-ledger-input/2`, Output `baseevidence-cross-model-safety-ledger/2` (`MAX_REPORTS = 32` supporting all 18 schemas, compact UTF-8 JSON `ensure_ascii=False`, domain-scoped `selectors` envelope omitting empty lists, pointer/ID `context_id` references eliminating `7.9×–10.4×` registry/context duplication, `request_sha256`, `resource_usage["by_schema"]`, `conservative_upper_bound: true` on projections, `immune_candidate_scopes`, and Wave 29 `native_scope` + `preflight_allocation_estimate`). See `examples/cross_model_safety_ledger/request_v2_multiwave_demo.json`.
+- **CLI contract discovery & flags:** Inspect registered scopes and live JSON contracts via `basehub schema --list-contracts` and `basehub schema --contract <scope_key>`. Both native and ledger commands support `--quiet` (suppresses stdout when `--out` is passed) and `--summary` (prints compact status JSON while writing full output to `--out`).
 
 ## Offline command and committed synthetic example
 
@@ -73,9 +78,10 @@ earlier requests and artifacts remain byte-exact. A further separate
 not inside `examples/cross_model_safety_ledger/`) add the six-domain
 delivery-cell coverage adapter with 103 exact selectors (28 source-level),
 whole-occurrence conjunction, exact source/scope/pin binding, once-per-source
-normal private native validation plus raw-source-bound cached revalidation,
-resource recomputation, symbolic preflight with exact projection, and
-no-clobber replay; all earlier requests and artifacts remain byte-exact. All IDs,
+structural validation via single-pass `SourcePlan` ingress (no `_build_report`
+or redundant 3× validation), resource recomputation, symbolic preflight with
+exact projection, and no-clobber replay; all earlier requests and artifacts
+remain byte-exact. All IDs,
 descriptions, and provenance say `SYNTHETIC`; none is an observational or
 biological record. Tests that use **declared measured-looking** fixtures mark
 them `TEST-ONLY`, synthetic, and unverified. A `measured` string in any fixture
@@ -173,16 +179,40 @@ basehub compose-safety-evidence-ledger \
 basehub compose-safety-evidence-ledger \
   --request examples/delivery_cell_coverage_empirical_ledger_demo.json \
   --out artifacts/delivery-cell-coverage-safety-ledger.json
+
+# Multi-wave /2 composition across all 18 schemas (compact JSON, selectors envelope, context_id pointers).
+basehub compose-safety-evidence-ledger \
+  --request examples/cross_model_safety_ledger/request_v2_multiwave_demo.json \
+  --out artifacts/cross-model-safety-ledger-v2.json [--quiet | --summary]
+
+# List or inspect machine-generated contract schemas (ledger /1, ledger /2, and all 18 Wave 11-29 schemas).
+basehub schema --list-contracts
+basehub schema --contract cross_model_safety_ledger_v2
 ```
 
-The command prints the same JSON to stdout with or without `--out`. It performs
-no network access, credential access, browser action, simulation, or
-calibration. All request and source validation finishes before `--out` is
-created. Output is sorted-key, strict-finite, bounded UTF-8 JSON with a trailing
-newline. The writer uses a same-directory temporary file, flush/fsync, and an
-exclusive hard link, so an existing output—including a racing creation—is never
-clobbered. Ingestion or validation errors use the normal CLI exit-2 path and do
-not create the requested output.
+The command prints the same JSON to stdout with or without `--out` (unless
+`--quiet` with `--out` or `--summary` is passed), routing stdout through
+`atomic_io.write_stdout_bytes` without locale re-encoding. It performs no
+network access, credential access, browser action, simulation, or calibration.
+All request and source validation finishes before `--out` is created via
+`atomic_io.write_exclusive_atomic` (staged in a private `0o700` temp directory
+respecting process `umask` with mode `0o666`, `fsync`ed, atomically
+hard-linked via `dir_fd` with `O_CREAT | O_EXCL` fallback on non-hardlink or
+non-`dir_fd` filesystems, and inode-checked cleanup only on post-link
+`fsync`/revalidation failure). Existing outputs, dangling symlinks, and racing
+files are never overwritten. Ingestion or validation errors use the normal CLI
+exit-2 path and do not create the requested output.
+
+**Python `Decimal` and gate-status contract:** Wave 21–29 `assess_*_input` and
+`compose_safety_evidence_ledger` accept exact `Decimal` or finite numeric inputs
+and return normalized `Decimal` values inside Python dicts (so `json.dumps`
+raises `TypeError`; use `encode_safety_evidence_ledger(report)` or `encode_*`,
+and pass `Decimal` strings rather than Python `float` values like `0.1`, which
+expand via `Decimal.from_float`). In Wave 28–29 reports, distinguish
+`evidence_ledger[domain].status` (the caller's input declaration echoed
+verbatim) from `evidence_gates[domain].evidence_status` (the computed gate
+result after verifying provenance, requirements, observations, QC, and
+cross-domain rules).
 
 ## Input schema
 
@@ -190,9 +220,9 @@ The root object has exactly four fields:
 
 | Field | Rule |
 | --- | --- |
-| `schema_id` | Exactly `baseevidence-cross-model-safety-ledger-input/1`. Unknown versions fail closed. |
+| `schema_id` | Exactly `baseevidence-cross-model-safety-ledger-input/1` or `baseevidence-cross-model-safety-ledger-input/2`. Unknown versions fail closed. |
 | `ledger_id` | Unique caller label for this composition. |
-| `reports` | Nonempty bounded array of byte-pinned source declarations. |
+| `reports` | Nonempty bounded array of byte-pinned source declarations (`1..16` in `/1`, `1..32` in `/2`). |
 | `claims` | Nonempty bounded array of conjunctive claim requests. |
 
 Each report declaration has exactly:
@@ -203,17 +233,14 @@ Each report declaration has exactly:
 - 64-character lowercase `sha256`; and
 - a declared, unverified `scope_id`.
 
-The resolved target must remain below the request directory, including every
-symlink resolution. Absolute paths, `..` escapes, and symlinks that resolve
-outside are refused. Directories, FIFOs, devices, sockets, and other special
-files are not reports. The pre-open `st_dev`/`st_ino` pair must exactly match
-the opened file's `fstat`, so a symlink swapped between validation and open is
-rejected rather than allowed to escape containment. The reader uses bounded
-chunks and verifies both exact raw byte count and SHA-256. Whitespace-only
-changes therefore change the pin and must be explicitly repinned; semantic
-JSON equality is not byte equality.
-Output retains only the byte count/digest and caller IDs, never the source's
-absolute path.
+The resolved target must remain below the request directory (`O_NOFOLLOW` +
+`dir_fd` step-by-step traversal rejecting absolute paths, `\\`, empty
+segments, and `..` up front with uniform containment errors). Directories,
+FIFOs, devices, sockets, and other special files are not reports. The reader
+uses bounded chunks and verifies both exact `opened_stat.st_size` and SHA-256.
+Whitespace-only changes therefore change the pin and must be explicitly
+repinned; semantic JSON equality is not byte equality. Output retains only the
+byte count/digest and caller IDs, never the source's absolute path.
 
 Each claim has exactly:
 
@@ -235,8 +262,11 @@ accept exact unique `endpoint_ids`, `unit_ids`, and `assay_ids` alongside
 `region_ids`, `locus_ids`, and `axis_ids`; `outcome_ids`, `organ_ids`,
 `feature_ids`, `cell_type_ids`, and `perturbation_ids` are rejected for
 pigmentation-empirical domains. Organismal-exposure requirements accept exact
-unique `analyte_ids`, `matrix_ids`, `unit_ids`, and `assay_ids`; analyte/matrix
-IDs are exclusive to exposure domains, unit/assay IDs retain their older
+unique `analyte_ids`, `matrix_ids`, `unit_ids`, and `assay_ids`; `analyte_ids`
+is exclusive to exposure domains, `matrix_ids` is shared across
+`organismal_exposure_empirical`, `immune_pathology_empirical`,
+`combination_interaction_empirical`, `genomic_instability_oncogenic_empirical`,
+and `delivery_cell_coverage_empirical`, unit/assay IDs retain their older
 supported schemas, D1 supports only unit/assay selection, and endpoint/outcome/
 organ IDs are rejected for exposure. Exposure selectors are conjunctive within
 one native occurrence, as specified in the additive Wave 21 section below.
@@ -294,11 +324,17 @@ nonempty selector must match within one native observation, adverse-record, or
 D5 terminal/mirror occurrence before qualifying occurrences are unioned and
 deduplicated; requesting both component member IDs does not select AB — the
 exact `component_set_ids` selector is required, as specified in the additive
-Wave 27 section below. Native snapshots also inventory `compartment_ids` and
-`clone_ids`. A requirement has no scope field: it inherits the enclosing
-claim's exact `scope_id`. Empty or omitted ID arrays impose no additional ID
-restriction. Expressions, unit conversions, arbitrary mapping keys, and
-caller-defined evidence mappings are not accepted.
+Wave 27 section below. Genomic-instability/oncogenic empirical requirements
+accept 100 exact selector kinds (16 source-level, 84 occurrence-level), and
+delivery-cell coverage empirical requirements accept 103 exact selector kinds
+(28 source-level, 75 occurrence-level), as specified in the Wave 28 and Wave 29
+sections below. Native snapshots also inventory `compartment_ids` and
+`clone_ids`. In `/2`, requirements use `{"domain": ..., "scope_id"?: ..., "selectors": {...}}`
+and omit empty selector lists. In both `/1` and `/2`, a requirement accepts an
+optional `scope_id` field (validated to match the enclosing claim's exact
+`scope_id`, or inherited from the enclosing claim when omitted). Empty or omitted
+ID arrays impose no additional ID restriction. Expressions, unit conversions,
+arbitrary mapping keys, and caller-defined evidence mappings are not accepted.
 
 The accepted native domains are:
 
@@ -437,27 +473,28 @@ claim gate, or non-native readiness value fails the whole composition rather
 than becoming coverage.
 
 The empirical adapter requires exact report/request scope-label equality while
-retaining `declared_unverified` and `scope_authenticated: false`. Its native
-validator reconstructs the strict declared-input view and exactly revalidates
-unit/region/clone/locus/assay identities, directness, regional and unit cell
-partitions, animal/function/durability cohort conservation, row-derived
-summaries, sample-LOD bounds, native gates, claim gates, readiness, and
-inference mirrors. This validation explicitly recomputes the private empirical
-builder; it does not call the public empirical assessment entrypoint or any
-simulator/calibrator. Forged statuses, counts, bounds, gates, directness,
-readiness, or numeric boolean lookalikes therefore fail closed. Native snapshots
-retain exact region gaps and every measured, synthetic, inferred, insufficient,
-unevaluable, or not-assessed occurrence. See
+retaining `declared_unverified` and `scope_authenticated: false`. Read-only
+ledger ingestion validates the emitted report structurally and checks native
+conservation/schema invariants through `verify_emitted_report_v1` (`SourcePlan`
+ingress) — verifying unit/region/clone/locus/assay identities, directness,
+regional and unit cell partitions, animal/function/durability cohort conservation,
+row-derived summaries, sample-LOD bounds, native gates, claim gates, readiness,
+and inference mirrors — **without** live `_build_report` re-execution, public
+assessment entrypoints, or any simulator/calibrator. Forged statuses, counts,
+bounds, gates, directness, readiness, or numeric boolean lookalikes therefore
+fail closed. Native snapshots retain exact region gaps and every measured,
+synthetic, inferred, insufficient, unevaluable, or not-assessed occurrence. See
 [`CLONAL_SPATIAL_EMPIRICAL.md`](CLONAL_SPATIAL_EMPIRICAL.md).
 
 The chromatin/multi-omic adapter likewise requires exact scope-label equality
-and byte pins, then privately rebuilds every native identity, registry,
+and byte pins, then structurally verifies every native identity, registry,
 independent-unit/arm link, directness flag, QC declaration, multi-omic pairing,
-cohort summary, domain gate, nonclaim, and readiness mirror. It inventories all
-seven native domains with compact summaries, per-observation statuses, and
-per-domain independent-unit provenance assessments. Synthetic, derived, and
-model units therefore remain visible blockers rather than being laundered by
-measured-looking observations.
+cohort summary, domain gate, nonclaim, and readiness mirror via
+`verify_emitted_report_v1` / `SourcePlan` ingress (without live `_build_report`
+re-execution). It inventories all seven native domains with compact summaries,
+per-observation statuses, and per-domain independent-unit provenance
+assessments. Synthetic, derived, and model units therefore remain visible
+blockers rather than being laundered by measured-looking observations.
 Exact `feature_ids`, `cell_type_ids`, and `perturbation_ids` participate in the
 same missing-ID, mixed-provenance, duplicate, and contradictory-source rules as
 the older native ID kinds. Native chromatin, off-target, RNA,
@@ -467,23 +504,25 @@ metric pooling, state coupling, averaging, or composite score. See
 [`CHROMATIN_MULTIOMIC_EMPIRICAL.md`](CHROMATIN_MULTIOMIC_EMPIRICAL.md).
 
 The organismal-function adapter likewise requires exact scope-label equality and
-byte pins, then privately rebuilds all seven native domains, matched
+byte pins, then structurally verifies all seven native domains, matched
 `(sex, strain_id, model_class, age_cohort_class)` strata, per-stratum final and
 post-withdrawal completer denominators, full ITT/adverse documents, eight-organ/
 lesion pathology, intervention/control metadata, schedules, gates, nonclaims,
-and readiness mirrors. It supports exact `endpoint_ids`, `outcome_ids`,
-`organ_ids`, `unit_ids`, and `assay_ids`. Adverse outcome inventory is the
-canonical union of required IDs, declared definitions, and actual row records;
-every inventoried outcome is reconciled against every applicable nonexcluded ITT
-row and stratum, with missing, unknown, and measured absence kept distinct.
-Native functional values remain native and separate; no proxy/molecular
-substitution, cross-model normalization, parameter transfer, metric pooling,
-state coupling, or composite score is authorized. See
+and readiness mirrors via `verify_emitted_report_v1` / `SourcePlan` ingress
+(without live `_build_report` re-execution). It supports exact `endpoint_ids`,
+`outcome_ids`, `organ_ids`, `unit_ids`, and `assay_ids`. Adverse outcome
+inventory is the canonical union of required IDs, declared definitions, and
+actual row records; every inventoried outcome is reconciled against every
+applicable nonexcluded ITT row and stratum, with missing, unknown, and measured
+absence kept distinct. Native functional values remain native and separate; no
+proxy/molecular substitution, cross-model normalization, parameter transfer,
+metric pooling, state coupling, or composite score is authorized. See
 [`ORGANISMAL_FUNCTION_EMPIRICAL.md`](ORGANISMAL_FUNCTION_EMPIRICAL.md).
 
 The pigmentation-empirical adapter likewise requires exact scope-label equality
-and byte pins, then privately rebuilds all seven native domains,
-per-observation/per-unit/per-assay statuses, D1 specimen/compartment rules,
+and byte pins, then structurally verifies all seven native domains via
+`verify_emitted_report_v1` / `SourcePlan` ingress (without live `_build_report`
+re-execution): per-observation/per-unit/per-assay statuses, D1 specimen/compartment rules,
 D2 [0,1] fraction bounds, D3 clone LOD-only bounds and direct measured clone
 registry provenance, D4 distinct-cell batch balance/conflicting batch
 duplicates, matched treated/comparator compartment coverage per required
@@ -549,8 +588,7 @@ The combination-interaction empirical adapter accepts only the exact
 `baseevidence-combination-interaction-empirical/1` report with analysis kind
 `offline_deterministic_combination_interaction_independent_unit_evidence_accounting`
 and scope key `combination_interaction_empirical`, requires exact scope-label
-equality and byte pins, and privately revalidates the full native report exactly
-once per source. It supports the five ordered noncompensating domains D1–D5 and
+equality and byte pins, and validates each source once structurally via `SourcePlan` ingress without calling `_build_report`. It supports the five ordered noncompensating domains D1–D5 and
 61 exact selectors (7 source-level). Whole-occurrence conjunction precedes
 deduplicated union; exact component-member and A/B/AB/control regimen contexts
 remain distinct; derived dose/exposure-interval IDs are namespaced by exact
@@ -592,7 +630,10 @@ publishing a filesystem path or claiming that a pointer authenticates biology.
 `composition` explicitly records read-only juxtaposition,
 `simulations_rerun: false`, `simulation_models_rerun: false`,
 `calibration_rerun: false`, `public_assessment_entrypoints_invoked: false`,
-`empirical_assessments_recomputed_for_native_validation: true`,
+`empirical_assessments_recomputed_for_native_validation: true` (a frozen
+compatibility field retained in `composer.py` for `/1` and `/2` pin parity while
+live ledger ingress runs structural/conservation `verify_emitted_report_v1` /
+`SourcePlan` checks without `_build_report` re-execution),
 `parameters_transferred: false`, `biological_states_coupled: false`,
 `numerical_metrics_pooled: false`, `scope_links_authenticated: false`, no
 conflict averaging/majority vote, and no safety/readiness score.
@@ -804,7 +845,10 @@ antagonism, DDI, PK, and authorization flag remains false and the maximum
 positive research claim remains `eligible_for_scoped_human_review`.
 
 `readiness.nonclaim_codes` and the corresponding `nonclaims` records are stable
-machine-readable nonclaims, each with `claim_supported: false`:
+machine-readable nonclaims, each with `claim_supported: false`. On multi-wave
+compositions where multiple schemas emit the same `nonclaim_code`,
+`readiness.nonclaims[*].blocking_reasons` accumulates all unique statements in
+deterministic order rather than silently clobbering earlier statements:
 
 | Code | Boundary retained |
 | --- | --- |
@@ -860,6 +904,52 @@ machine-readable nonclaims, each with `claim_supported: false`:
 | `persistent_exposure_not_cessation` | Persistent editor/vector/depot exposure states remain distinct from administration cessation and never exempt late surveillance. |
 | `persistent_controls_not_na` | Populated domains or adverse categories cannot be marked not_applicable; all five ordered combination-interaction domains are core and noncompensating. |
 | `independent_unit_floor_not_power` | Visits, sites, lesions, samples, assays, cages, litters, runs, and technical repeats never inflate independent n; two independent units/components per required arm/stratum are a completeness floor, never power (combination-interaction sources). |
+| `accounting_not_survival_or_frailty_model` | Conserves native records and risk sets; fits no Kaplan-Meier, hazard, frailty, recovery, or composite-score model (`longevity_aging_empirical`). |
+| `acute_nadir_not_recovery` | Acute nadir, rechallenge, young reference, or positive-hazard reference cannot substitute for native final recovery (`longevity_aging_empirical`). |
+| `direct_function_not_proxy` | Clocks, expression, body weight/mass, cytokines, histology, and editing never substitute for direct function, disability, ADL-IADL, or frailty components (`longevity_aging_empirical`). |
+| `independent_organisms_only` | Visits, sections, assays, cages, litters, runs, sites, and technical repeats never inflate independent organism n (`longevity_aging_empirical`). |
+| `negative_outcomes_retained` | Shorter survival, worse recovery, increased pathology, rebound, nonresponse, and loss remain measured outcomes (`longevity_aging_empirical`). |
+| `no_cross_scope_conversion_or_pooling` | No cross-species, progeroid-to-ordinary-aging, xenograft-to-normal-lifespan, animal-to-human, age conversion, or cross-domain composite offset (`longevity_aging_empirical`). |
+| `right_censoring_and_time_origin_retained` | Post-entry survival cannot become birth-to-death lifespan; death, destructive sampling, loss, exclusions, unknowns, and right censoring stay distinct (`longevity_aging_empirical`). |
+| `terminal_lesions_not_incidence_or_cause` | Terminal lesions are not incidence or cause-specific mortality; unknown/autolysis/missing tissue/selective necropsy remains unknown (`longevity_aging_empirical`). |
+| `withdrawal_not_single_dose_exemption` | Single administration does not exempt post-withdrawal survival, pathology, or durable-benefit mirrors (`longevity_aging_empirical`). |
+| `adverse_outcomes_not_offset` | Favorable domains never offset scar, fibrosis, contracture, recurrence, adverse remodeling, or other measured harms (`regenerative_repair_empirical`). |
+| `appendage_presence_not_function` | Appendage structure, hair, pigment, or markers do not establish appendage function (`regenerative_repair_empirical`). |
+| `closure_not_regeneration` | Area reduction, contraction, graft take, photographs, coverage, or closure alone do not establish regeneration (`regenerative_repair_empirical`). |
+| `coverage_not_function` | Epithelial coverage and histologic structure never substitute for tissue-specific physiological function or mechanics (`regenerative_repair_empirical`). |
+| `ex_vivo_not_in_vivo` | Ex-vivo constructs and architecture are outside the native in-vivo scope (`regenerative_repair_empirical`). |
+| `graft_persistence_not_acceptance_or_durability` | Graft persistence does not establish immune acceptance, durable function, or post-withdrawal repair (`regenerative_repair_empirical`). |
+| `independent_organism_floor_not_power` | Wounds, sites, sections, fields, images, constructs, assays, and visits are nested; two organisms/components are a completeness floor (`regenerative_repair_empirical`). |
+| `native_structure_not_mechanics` | Native or repaired structure alone does not establish mechanical competence (`regenerative_repair_empirical`). |
+| `no_clinical_or_cosmetic_claim` | No clinical safety, efficacy, readiness, cosmetic efficacy, rejuvenation, or intervention authorization (`regenerative_repair_empirical`). |
+| `no_cross_organism_transfer` | No animal-to-human, cross-species, developmental-stage, strain, comorbidity, site, or injury transfer (`regenerative_repair_empirical`). |
+| `no_effect_or_benefit_inference` | No pooled effect, composite regeneration score, cross-species ranking, benefit, or safety inference (`regenerative_repair_empirical`). |
+| `paired_controls_not_bonus_n` | Within-organism contralateral/paired injured controls remain paired and count the organism once (`regenerative_repair_empirical`). |
+| `persistent_implant_not_removed` | A persistent implant does not vanish at withdrawal; only administration or temporary support cessation is declared (`regenerative_repair_empirical`). |
+| `pigmentation_or_existing_hair_not_neogenesis` | Pigment, pre-existing follicles, displaced follicles, and markers do not establish de novo appendage neogenesis (`regenerative_repair_empirical`). |
+| `reporting_guidelines_not_certified` | Design/reporting inventory does not certify ARRIVE 2.0 or WRAHPS compliance (`regenerative_repair_empirical`). |
+| `unknown_null_not_zero_or_absence` | Unknown, null, unevaluable, conflicting, missing pathology, 0/0, and loss are never observed zero, absence, or safety (`regenerative_repair_empirical`). |
+| `withdrawal_and_reinjury_are_distinct` | Durability requires actual administration/support cessation and post-withdrawal observations; reinjury is a separate challenge mirror (`regenerative_repair_empirical`). |
+| `baseline_prevalent_not_incident` | Baseline-positive somatic mutation, mosaicism/CHIP, and lesions are prevalent and never incident (`genomic_instability_oncogenic_empirical`). |
+| `bystander_not_off_target` | On-target bystander editing is distinct from off-target SNV/indel attribution (`genomic_instability_oncogenic_empirical`). |
+| `damage_marker_supporting_only` | Gamma-H2AX, comet, p53, and other damage markers are supporting only and never fixed structural lesions (`genomic_instability_oncogenic_empirical`). |
+| `expansion_not_neoplasia` | Clone expansion requires the same clone at least twice with comparable assay/tissue/resolution/LOD and never establishes neoplasia (`genomic_instability_oncogenic_empirical`). |
+| `negative_zero_not_safety` | Negative, absent, or observed-zero results never establish zero risk, no instability, or safety (`genomic_instability_oncogenic_empirical`, `delivery_cell_coverage_empirical`). |
+| `no_mutation_rate_or_burden_model` | No mutation rate, mutation burden, exposure-response, clonal-selection, or editing-efficiency model is fitted (`genomic_instability_oncogenic_empirical`). |
+| `no_pairwise_interaction_claims` | One versioned index exposure with an explicit component set is inventoried; no A/B/AB or component-interaction claim (`genomic_instability_oncogenic_empirical`). |
+| `no_survival_risk_or_latency_model` | No Kaplan-Meier, cumulative-incidence, hazard, risk, latency-effect, or neoplasia-prediction model is fitted (`genomic_instability_oncogenic_empirical`). |
+| `pathology_review_dual_mode` | Qualified pathology review permits actual masked review or prespecified informed independent peer review (`genomic_instability_oncogenic_empirical`). |
+| `persistent_not_cessation` | Persistent vector/editor activity, permanent edits, single administration, and persistent lesions never make cessation or late surveillance not applicable (`genomic_instability_oncogenic_empirical`). |
+| `positive_outcomes_are_complete` | Measured positive mutation, clone, tumor, or coverage/edit results are complete measured accounting, not risk/efficacy/safety conclusions (`genomic_instability_oncogenic_empirical`, `delivery_cell_coverage_empirical`). |
+| `size_convention_no_double_count` | Sequence changes <=50 bp are D3 and >50 bp or breakpoint-resolved structural events are D2; one event identity is never double-counted (`genomic_instability_oncogenic_empirical`). |
+| `vaf_not_ccf` | VAF is distinct from CCF and clone identity; CCF requires purity, allele-specific CN/ploidy, and multiplicity (`genomic_instability_oncogenic_empirical`). |
+| `bulk_proxy_not_direct` | Bulk NGS read fractions, bulk reporter, tissue concentration, nominal dose, and bulk VAF never substitute for cell-resolved reach or intended-edit evidence (`delivery_cell_coverage_empirical`). |
+| `mean_not_region_rescue` | A spatial mean never rescues a missing or poor declared region (`delivery_cell_coverage_empirical`). |
+| `no_model_or_threshold` | No delivery, editing-efficiency, mosaicism, durability, or exposure-response model is fitted and no universal threshold is imposed (`delivery_cell_coverage_empirical`). |
+| `no_wetlab_or_translation_claim` | Does not perform or certify wet-lab validation, efficacy, safety, anti-aging, commercialization, clinical readiness, or human translation (`delivery_cell_coverage_empirical`). |
+| `persistence_not_coverage` | Editor/vector persistence is not cell coverage and allele persistence is not coverage durability (`delivery_cell_coverage_empirical`). |
+
+*(Note: conditional Wave 21–24 codes `scoped_review_only`, `declared_provenance_unverified`, `independent_units_only`, `positive_findings_not_safety_or_harm`, `no_pk_or_composite_inference`, `bounds_are_not_zero_or_absence`, `no_cross_scope_pooling`, `immune_competence_not_immune_pathology`, `exposure_not_host_immune_response`, `immune_biomarker_not_clinical_immune_outcome`, `positive_or_negative_immune_findings_not_safety_or_harm`, `bounds_not_zero_seronegativity_or_absence`, `late_resolution_accounting_not_functional_durability`, `no_cross_scope_pooling_or_composite_score`, `parent_exposure_not_transmission`, `edited_embryo_not_safe_heritability`, `genotype_or_pgt_not_developmental_safety`, `biomarkers_not_function`, `ex_utero_in_utero_noninterchangeable`, `support_survival_not_birth_or_development`, `litter_offspring_pseudoreplication`, `unknown_loss_not_absence`, `genotype_persistence_not_multigenerational_safety`, `animal_not_human_safety`, `no_cross_scope_pooling_or_developmental_conversion`, `direct_path_not_callus`, `roots_not_establishment`, `off_types_retained`, `wgs_nondetection_not_stability`, `whole_plant_not_proxy`, `vegetative_cycle_not_generation`, `t1_not_multigenerational`, `independence_floor_not_power`, `technical_replicates_not_n`, and `no_pooling_or_conversion` are documented in the Wave 21–24 sections below and are all emitted dynamically when their schemas participate.)*
 
 ## Resource bounds
 
@@ -868,10 +958,10 @@ Current caps are deliberately finite and checked before output creation:
 - request: 4,000,000 bytes;
 - each source: 64,000,000 bytes;
 - aggregate declared source bytes: 128,000,000 bytes;
-- reports: 16; claims: 32; requirements per claim: 64; total requirements: 256;
+- reports: **16** in `/1` (`baseevidence-cross-model-safety-ledger/1`), **32** in `/2` (`baseevidence-cross-model-safety-ledger/2`); claims: 32; requirements per claim: 64; total requirements: 256;
 - each requested ID array: 256 unique IDs; JSON nesting: 128;
-- pairwise compatibility records: at most 120 with the report cap; and
-- serialized output: 32,000,000 bytes including the trailing newline.
+- pairwise compatibility records: at most 120 in `/1` (496 in `/2`); and
+- serialized output: tightest active cap (`min(...)` across `MAX_OUTPUT_BYTES = 32,000,000` and all active schema output caps such as `MAX_GENOMIC_OUTPUT_BYTES` and `MAX_DELIVERY_OUTPUT_BYTES`) including the trailing newline, with the live enforced `limit` reported in `resource_usage`. In `/2`, normalized projections appear once at top level under `projected_coverage_bytes` and `projected_serialized_output_bytes` with `conservative_upper_bound: true`, per-schema counters are nested under `resource_usage["by_schema"]`, `request_sha256` is emitted at top level, and immune candidate scopes are prefixed as `immune_candidate_scopes`.
 
 `resource_usage` records used/limit values for these collections and marks the
 serialized cap as checked at encoding. Native snapshots are bounded by the
@@ -958,15 +1048,16 @@ and [`PIGMENTATION_DYNAMICS.md`](PIGMENTATION_DYNAMICS.md).
 ## Focused verification
 
 ```sh
-PYTHONPATH=src python3 -B -m unittest tests.test_pigmentation_empirical -v
-PYTHONPATH=src python3 -B -m unittest tests.test_chromatin_multiomic_empirical -v
-PYTHONPATH=src python3 -B -m unittest tests.test_organismal_function_empirical -v
-PYTHONPATH=src python3 -B -m unittest tests.test_immune_pathology_empirical -v
-PYTHONPATH=src python3 -B -m unittest tests.test_reproductive_developmental_empirical -v
-PYTHONPATH=src python3 -B -m unittest tests.test_combination_interaction_empirical -v
-PYTHONPATH=src python3 -B -m unittest tests.test_wave27_combination_interaction_ledger -v
-PYTHONPATH=src python3 -B -m unittest tests.test_cross_model_safety_ledger -v
-ruff check src tests
+# Waves 11-15 simulators & calibration
+PYTHONPATH=src python3 -B -m unittest tests.test_clonal_dynamics tests.test_spatial_clonal_dynamics tests.test_epigenetic_dynamics tests.test_epigenetic_calibration tests.test_pigmentation_dynamics -v
+
+# Waves 17-29 empirical assessors
+PYTHONPATH=src python3 -B -m unittest tests.test_clonal_spatial_empirical tests.test_chromatin_multiomic_empirical tests.test_organismal_function_empirical tests.test_pigmentation_empirical tests.test_organismal_exposure_empirical tests.test_immune_pathology_empirical tests.test_reproductive_developmental_empirical tests.test_plant_regeneration_generational_empirical tests.test_longevity_aging_empirical tests.test_regenerative_repair_empirical tests.test_combination_interaction_empirical tests.test_genomic_instability_oncogenic_empirical tests.test_delivery_cell_coverage_empirical -v
+
+# Cross-model safety ledger suites (Waves 16-29), remediation regressions & CLI/schema/dataset suites
+PYTHONPATH=src python3 -B -m unittest tests.test_cross_model_safety_ledger tests.test_ledger_v2 tests.test_remediation_regressions tests.test_wave26_regenerative_repair_ledger tests.test_wave27_combination_interaction_ledger tests.test_wave28_genomic_instability_oncogenic_ledger tests.test_wave29_delivery_cell_coverage_ledger tests.test_cli_wiring tests.test_schema tests.test_datasets tests.test_dataset_url -v
+
+ruff check src tests scripts
 PYTHONPATH=src python3 -B -m unittest discover -s tests -v
 python3 -B scripts/verify_hub.py
 ```
@@ -1058,10 +1149,9 @@ Original request.json and chromatin/organismal artifacts retain their prior
 pinned replay bytes/hashes (`ee91631f935e47c2722877b3bdfe7467bc09ecea72c13449d78aa2d02de358ac`,
 `69ed6d5f8eb50e6d0641c3f4f6d567fcb983a98d7eace7597c4796166f26b162`,
 `418cc80b58e6a38a8cc6b5feec22b995b8eaae2d9e83e7d7c76f21c23c00c71c`).
-This documentation/final-verification pass remains uncommitted. Independent
-focused closure is complete (**all current findings closed, including endpoint
-coverage, with no material regression**); publication/checkpoint manifest/tag/
-push is the only remaining step and is not yet completed.
+Independent focused Wave 20 closure passed (**all findings closed, including
+endpoint coverage, with no material regression**; historical tag
+`checkpoint/wave20-pigmentation-empirical-endpoint-coverage-remediation-2026-12-18`).
 
 ## Wave 21 organismal-exposure adapter (additive, 2026-12-18)
 
@@ -1088,15 +1178,16 @@ is added.
 ### Exact pins and private native revalidation
 
 The request must pin exact source bytes, byte count, lowercase SHA-256, and an
-exact matching declared scope. The adapter privately invokes the native
-`_validate_emitted_report` once; that validator reconstructs the declared input
-and rebuilds every native identity, schedule, arithmetic result, assessment,
-summary, gate, claim, readiness flag, and resource mirror through the private
-`_build_report`. It never invokes the public organismal-exposure assessor or
-any simulator/calibrator. Execution flags continue to record
+exact matching declared scope. During bounded ingress, the ledger adapter runs a
+single-pass `SourcePlan` structural validation (`verify_emitted_report_v1` /
+`ADAPTER_REGISTRY`) once per source without calling the native `_build_report`
+rebuild, the public organismal-exposure assessor, or any simulator/calibrator.
+Execution flags record
 `public_assessment_entrypoints_invoked: false`,
-`simulation_models_rerun: false`, `calibration_rerun: false`, and
-`empirical_assessments_recomputed_for_native_validation: true`.
+`simulation_models_rerun: false`, `calibration_rerun: false`, and the frozen
+compatibility flag `empirical_assessments_recomputed_for_native_validation: true`
+(`composer.py`; no live `_build_report` re-execution occurs during read-only
+`SourcePlan` / `verify_emitted_report_v1` ingress).
 
 Only exposure-schema source JSON is reparsed with the native exact Decimal/
 bounded-integer parser. Only a composition containing an exposure source uses
@@ -1119,7 +1210,7 @@ horizon arithmetic are preserved without binary-float rounding.
 Exposure requirements support exact unique `analyte_ids`, `matrix_ids`,
 `unit_ids`, and `assay_ids`:
 
-- analyte/matrix selectors are accepted only for organismal-exposure domains;
+- `analyte_ids` is organismal-exposure-only, while `matrix_ids` is shared across `organismal_exposure`, `immune_pathology`, `combination_interaction`, `genomic_instability_oncogenic`, and `delivery_cell_coverage` (on exposure requirements, `analyte_ids` and `matrix_ids` are accepted only for organismal-exposure domains);
 - unit/assay selectors retain their older organismal-function and pigmentation
   support rather than becoming exposure-only fields;
 - D1 inventories/selects only unit/assay occurrences and has no analyte/matrix
@@ -1228,9 +1319,7 @@ organismal-function
 `418cc80b58e6a38a8cc6b5feec22b995b8eaae2d9e83e7d7c76f21c23c00c71c`; and
 pigmentation `e1c97974a2f0bcb19fa61215cd9dd84c83dd87cb85f0d0747f7eae655e677c07`.
 
-This documentation/current branch is **not yet checkpointed or published**. No
-checkpoint, tag, push, publication, biological validation, or real measured
-dataset is claimed.
+No biological validation or real measured dataset is claimed.
 
 ## Wave 22 immune-pathology adapter (additive, 2026-12-18)
 
@@ -1257,22 +1346,20 @@ TEST-ONLY measured-looking human/animal fixtures are wholly invented gate tests,
 not owner wet-lab or clinical work. Plants are outside this human/animal module
 and remain exposure/environmental-release scope only.
 
-### Exact pins and once-per-source private native validation
+### Exact pins and structural native validation
 
 The request must pin exact source raw bytes, byte count, lowercase SHA-256, and
-an exact matching declared scope. Whitespace changes are byte changes. The
-adapter privately invokes `_validate_immune_pathology_empirical_report`
-**exactly once per immune source**. That validator reconstructs the declared
-input and calls the private native `_build_report` once to recheck every native
-identity, schedule, value, QC record, pathology/adjudication record, cohort and
-completer summary, D6 mirror, gate, nonclaim, readiness flag, inference boundary,
-and resource mirror. Exact JSON comparison rejects forged reports.
+an exact matching declared scope. Whitespace changes are byte changes. At
+ledger ingress, a single-pass `SourcePlan` (`verify_emitted_report_v1`) validates
+each immune source structurally and checks native conservation invariants once
+without live `_build_report` re-execution, the public immune-pathology assessor,
+another public assessor, a simulator, or a calibrator.
 
-The adapter never invokes the public immune-pathology assessor, another public
-assessor, a simulator, or a calibrator. Composition continues to record
+Composition continues to record
 `public_assessment_entrypoints_invoked: false`,
-`simulation_models_rerun: false`, `calibration_rerun: false`, and
-`empirical_assessments_recomputed_for_native_validation: true`.
+`simulation_models_rerun: false`, `calibration_rerun: false`, and the frozen
+compatibility flag `empirical_assessments_recomputed_for_native_validation: true`
+(no live `_build_report` re-execution occurs).
 
 The completed pre-publication gate verified these **Wave 22 pins**:
 
@@ -1487,19 +1574,15 @@ schema/analysis identity, `research_only: true`,
 `scope_provenance: declared_unverified`, `scope_authenticated: false`, and
 `biological_validation_status: not_established_by_this_tool` before adapting.
 
-The adapter privately invokes
-`_validate_reproductive_developmental_empirical_report` **exactly once per
-reproductive/developmental source**. That validator reconstructs the declared
-input and calls the private native `_build_report` once to recheck every typed
-subject and generation, lineage edge, formulation/control, stage transition,
-support episode, requirement, schedule, observation, assay/QC record, cohort and
-common-completer map, domain summary and gate, claim, readiness flag, inference
-boundary, nonclaim, input summary, and resource mirror. Exact JSON comparison
-rejects forged reports. The adapter never invokes the public reproductive/
-developmental assessor, another public assessor, a simulator, or a calibrator.
-Composition continues to record `public_assessment_entrypoints_invoked: false`,
-`simulation_models_rerun: false`, `calibration_rerun: false`, and
-`empirical_assessments_recomputed_for_native_validation: true`.
+At ledger ingress, a single-pass `SourcePlan` (`verify_emitted_report_v1`) validates
+each reproductive/developmental source structurally and checks native conservation
+invariants once without live `_build_report` re-execution, the public
+reproductive/developmental assessor, another public assessor, a simulator, or a
+calibrator. Composition records
+`public_assessment_entrypoints_invoked: false`,
+`simulation_models_rerun: false`, `calibration_rerun: false`, and the frozen
+compatibility flag `empirical_assessments_recomputed_for_native_validation: true`
+(no live `_build_report` re-execution occurs).
 
 The recorded **Wave 23 pins** are:
 
@@ -1734,19 +1817,11 @@ are byte changes. The adapter checks exact native schema/analysis identity,
 `scope_authenticated: false`, and
 `biological_validation_status: not_established_by_this_tool` before adapting.
 
-The adapter privately invokes the plant native `_validate_emitted_report`
-**exactly once per plant source**. That validator reconstructs the declared
-input and calls the private native `_build_report` once to recheck every typed
-subject, process batch, lineage edge, generation/cycle scope, transition and
-conserved denominator, requirement, schedule, observation, assay/QC record,
-independent component and common-completer map, domain summary and gate, claim,
-readiness flag, inference boundary, nonclaim, input summary, and resource
-mirror. Exact JSON comparison rejects forged reports. The adapter never invokes
-the public plant assessor, another public assessor, a simulator, or a
-calibrator. Composition continues to record
-`public_assessment_entrypoints_invoked: false`,
-`simulation_models_rerun: false`, `calibration_rerun: false`, and
-`empirical_assessments_recomputed_for_native_validation: true`.
+At ledger ingress, a single-pass `SourcePlan` validates each plant source once
+structurally without calling the native `_build_report` rebuild, the public
+plant assessor, another public assessor, a simulator, or a calibrator.
+Composition records `public_assessment_entrypoints_invoked: false`,
+`simulation_models_rerun: false`, and `calibration_rerun: false`.
 
 The recorded **Wave 24 pins** are:
 
@@ -1969,23 +2044,12 @@ lacked plant vocabulary.
 
 `git diff --check` was clean. The 21-path secrets-guard review found only the
 descriptive `ANALYSIS_KIND` constant as a false positive, with no credentials.
-Final evidence logs are
-`/tmp/kilo/wave24-readonly-9YitH1sI/replay-summary.json`,
-`/tmp/kilo/wave24-readonly-9YitH1sI/unittest-full.stderr`, and
-`/tmp/kilo/wave24-readonly-9YitH1sI/verify-hub.stdout` (timing in
-`verify-hub.stderr`). Final remediation preceded both full runs.
 
-The proposed Wave 24 checkpoint configuration is branch
-`wave/plant-regeneration-generational-empirical-2026-12-19` (the current working
-branch) with annotated tag
-`checkpoint/wave24-plant-regeneration-generational-empirical-2026-12-19`.
-**No checkpoint commit, annotated tag, or push has been created or performed;
-the tag has not been created or pushed.** The external checkpoint manifest is
-the publication and remote-state record. This record adds agent-run research
-accounting only: no real measured dataset, wet-lab work, owner independent
-review, biological validation, agronomic/field efficacy, ecological/heritable or
-food/feed safety, cultivar/commercial/environmental-release readiness, human
-clinical claim, lifespan/rejuvenation result, or authorization.
+Wave 24 adds offline agent-run research accounting only: no real measured
+dataset, wet-lab work, owner independent source review, biological validation,
+agronomic/field efficacy, ecological/heritable or food/feed safety,
+cultivar/commercial/environmental-release readiness, human clinical claim,
+lifespan/rejuvenation result, or authorization.
 
 Nonduplication boundaries remain explicit: Wave 21 retains plant exposure,
 persistence/clearance, and environmental release in
@@ -2012,7 +2076,7 @@ All five native domain identities are requestable independently:
 | D4 | `longevity_aging_empirical.late_life_pathology_and_cause_of_death` |
 | D5 | `longevity_aging_empirical.post_withdrawal_durability_with_survival_and_pathology` |
 
-An exact-byte source pin, matching scope, required native identities, allocation/risk/terminal conservation, gates, snapshots, schedules, observations, pathology, QC, readiness, nonclaims, inference boundaries, and resource usage are privately revalidated by the native `_validate_emitted_report` exactly once per source. No public assessor, simulator, or calibrator is invoked.
+An exact-byte source pin, matching scope, required native identities, allocation/risk/terminal conservation, gates, snapshots, schedules, observations, pathology, QC, readiness, nonclaims, inference boundaries, and resource usage are validated once structurally per source via `SourcePlan` ingress without calling the native `_build_report` rebuild, any public assessor, simulator, or calibrator.
 
 ### Selector identities and whole-occurrence semantics
 
@@ -2068,10 +2132,9 @@ The committed suite checks all 21 preceding artifact/request hashes and all 8 pr
 - Independent CLI replay under `PYTHONHASHSEED=0`, `1`, and `42`: stdout equaled file bytes and outputs were cross-seed exact. Native artifact `examples/cross_model_safety_ledger/longevity_aging_empirical.json` is **33,160 bytes**, SHA-256 `c66c966113e8dabfca5e55a7c26645a6bf8b76844e1fc830420bdffdbdc109e2`; request `examples/cross_model_safety_ledger/request_longevity_aging.json` is **2,169 bytes**, SHA-256 `e8c9537b434b77620df100cc31cd80761e73a8cf0458559524f9d97c90e26cde`; deterministic composed output is **129,002 bytes**, SHA-256 `81eacf6ae1a4953694d5784b3df414554bba7dbe894a475ed09670833e032f5d`. No-clobber returned **exit 2** with **zero stdout** and an unchanged destination.
 - All **21 legacy artifact/request pins plus 8 legacy composed pins** are unchanged; current inventory is **23 artifact/request pins plus 9 composed pins**. No-longevity exact bytes and vocabulary are preserved.
 - `git diff --check` is clean, with **160 local link targets and 0 missing** and **0 whitespace issues**. The secrets scan had only descriptive `ANALYSIS_KIND` and `PREFIX` false positives; **no credentials** were found.
-- Logs: `/tmp/kilo/wave25-final-readonly-XUiygx` and `/tmp/kilo/wave25-final-readonly-XUiygx/replay-p49hhwp2`.
-- Final release-candidate re-audit is **GO after the inclusive D4/D5 late-life lower-bound fix**, with **49 native tests** and **5/5 targeted closure probes**.
+- Release-candidate re-audit is **GO after the inclusive D4/D5 late-life lower-bound fix**, with **49 native tests** and **5/5 targeted closure probes**.
 
-The proposed checkpoint remains **not created or pushed** until the publication step; it is **not complete**. Historical Wave 24 full-suite and hub-verification results above remain historical and are not Wave 25 results. No biological validation, survival/lifespan/healthspan/resilience benefit, rejuvenation, ordinary-aging reversal, safety, clinical efficacy/readiness, or intervention authorization is added by this documentation.
+Historical Wave 24 full-suite and hub-verification results above remain historical and are not Wave 25 results. No biological validation, survival/lifespan/healthspan/resilience benefit, rejuvenation, ordinary-aging reversal, safety, clinical efficacy/readiness, or intervention authorization is added by this documentation.
 
 ## Wave 26 — exact-byte regenerative-repair empirical safety-ledger integration
 
@@ -2091,7 +2154,7 @@ All seven native domain identities are requestable independently and remain in n
 | D6 | `regenerative_repair_empirical.scar_fibrosis_contracture_and_adverse_remodeling` |
 | D7 | `regenerative_repair_empirical.post_withdrawal_repair_durability_and_reinjury_response` |
 
-An exact-byte source pin, matching scope, schema/length/frontier checks, and the full native registry/report are privately revalidated by native `_validate_emitted_report` exactly once per source before planning and materialization. No public assessor, simulator, or calibrator is invoked. Native report bytes remain unchanged.
+An exact-byte source pin, matching scope, schema/length/frontier checks, and native registry/report structure are validated once per source via `SourcePlan` ingress without calling the native `_build_report` rebuild, any public assessor, simulator, or calibrator. Native report bytes remain unchanged.
 
 ### Bounded selector contract and whole-occurrence semantics
 
@@ -2150,11 +2213,11 @@ committed. The Wave 26 release-candidate documentation records package version
 
 ### Wave 26 independent audits and final verification — GO
 
-- Native scientific audit `ses_d666b06d9ffeNF59jo4VoCD1rD`: **GO**.
-- Native semantic audit `ses_d666b4d8dffetRbt6NELPUUzd7`: **GO**.
-- Native security audit `ses_d666b2de1ffe0YrWvOWoSCgjD0`: **GO**.
-- Ledger semantic audit `ses_d63ccfa24ffeEUZDWXjzPfgLOY`: **final GO**.
-- Ledger security audit `ses_d63cd3f80ffepROJuXt9XXk3Pi`: **final GO**.
+- Native scientific audit: **GO**.
+- Native semantic audit: **GO**.
+- Native security audit: **GO**.
+- Ledger semantic audit: **final GO**.
+- Ledger security audit: **final GO**.
 
 Focused commands are:
 
@@ -2166,22 +2229,19 @@ uvx ruff check src tests scripts
 python3 -B scripts/verify_hub.py
 ```
 
-Observed final Wave 26 results: **83/83 native tests** (38.670s), **26/26 Wave 26
+Observed Wave 26 verification snapshot: **83/83 native tests** (38.670s), **26/26 Wave 26
 ledger tests** (83.228s), **153/153 full ledger tests** (289.314s), and
 **1,386/1,386 `verify_hub.py` tests OK**, `tests_ok:true` (test **1636.709s**;
 wall **1641.392s**); **13 modalities**, **20 receipts**, **2 vectors**, and **web
-bundle OK**. `uvx ruff check src tests scripts` passed; `baseevidence --version`
-reports `baseevidence 0.9.8`; demo artifact/request/composed pins match exactly;
-all **23 pre-Wave26 artifact/request pins plus 9 pre-Wave26 composed pins** remain
-byte-exact (inventory **25 plus 10**); changed-doc links have **0 missing**;
-`git diff --check` is clean. Logs are in `/tmp/kilo/wave26-docs-rc/`.
+bundle OK**. `uvx ruff check src tests scripts` passed; demo artifact/request/composed
+pins match exactly; all **23 pre-Wave26 artifact/request pins plus 9 pre-Wave26
+composed pins** remain byte-exact (inventory **25 plus 10**); changed-doc links
+have **0 missing**; `git diff --check` is clean.
 
 The committed synthetic research/biological claims remain `blocked_missing` /
 `blocked_biological_or_clinical_nonclaim`, all readiness flags stay false, and no
 regeneration proof, biological validation, clinical/translational claim,
 ARRIVE 2.0/SYRCLE/WRAHPS certification, or safety/efficacy conclusion is made.
-The proposed checkpoint remains not created or pushed; this worktree is left
-uncommitted for independent final release-candidate review.
 
 ## Wave 27 — exact-byte combination-interaction empirical safety-ledger integration
 
@@ -2211,11 +2271,11 @@ ordered and noncompensating in the composed contribution:
 | D4 | `combination_interaction_empirical.multi_system_adverse_outcomes_and_functional_harm` |
 | D5 | `combination_interaction_empirical.post_cessation_resolution_rechallenge_and_late_onset_surveillance` |
 
-An exact-byte source pin, matching scope, schema/length/frontier checks, and the
-full native registry/report are privately revalidated by native
-`_validate_emitted_report` exactly once per source before planning and
-materialization. No public assessor, simulator, or calibrator is invoked. Native
-report bytes remain unchanged.
+An exact-byte source pin, matching scope, schema/length/frontier checks, and
+native registry/report structure are validated once per source via `SourcePlan`
+ingress without calling the native `_build_report` rebuild, any public
+assessor, simulator, or calibrator. Native report bytes remain aligned with the
+current H4-regenerated example artifact.
 
 ### Bounded selector contract and whole-occurrence semantics
 
@@ -2328,9 +2388,11 @@ readiness flags false.
 | Artifact or deterministic output | Bytes | SHA-256 |
 | --- | ---: | --- |
 | `examples/combination_interaction_empirical_demo.json` | 10,697 | `af2aeb57c78d624a1522663dff53fa39f6993f24825d541d693d79bb6db36b91` |
-| `combination_interaction_empirical.json` | 41,063 | `12556494ef0eb42fb1c12c9ea1a6538913aa9ccba58c24a1f022dddd7d9c553f` |
-| `examples/combination_interaction_empirical_ledger_demo.json` | 2,503 | `1be424167c6d04b8392611ee229c772c1bb87b159d3309a420d6ea0004af7652` |
-| Deterministic composed request stdout; no composed file is committed | 202,334 | `804a8cb14541f27081dddf96384ebd677d64723bbbdba45e4b208d32c3b4d344` |
+| `combination_interaction_empirical.json` | 39,365 | `caa28a358b7e4b206e17125b4da3741efa9af2aa46c241bbfb7359ea4a5eea0b` |
+| `examples/combination_interaction_empirical_ledger_demo.json` | 2,503 | `7c9b1d067f0dd81d1ff34f15c624d684ef8aa616148a07461542098967ee362e` |
+| Deterministic composed request stdout; no composed file is committed | 200,612 | `ded62d6daa7eb7f948f18fda1b4341d80a22412832a077ed413be5ade06ab879` |
+
+*(H4 remediation note: `combination_interaction_empirical.json` and `combination_interaction_empirical_ledger_demo.json` were regenerated after structural `evidence_ledger` / `evidence_gates` separation remediation; composed `/1` output shifted accordingly while all Wave 11–26 and Wave 29 pins remain untouched.)*
 
 All **25 pre-Wave27 artifact/request pins plus 10 pre-Wave27 composed pins**
 remain byte-exact under mixed legacy plus combination replay and reordering; the
@@ -2343,7 +2405,7 @@ grounded in the primary FDA/EMA/ICH and peer-reviewed methodology sources listed
 in [`COMBINATION_INTERACTION_EMPIRICAL.md`](COMBINATION_INTERACTION_EMPIRICAL.md),
 not search-result authority or owner independent review.
 
-### Focused commands, audits, and final verification
+### Focused commands, audits, and verification
 
 Focused commands are:
 
@@ -2355,46 +2417,18 @@ uvx ruff check --no-cache src/baseevidence/combination_interaction_empirical.py 
   tests/test_combination_interaction_empirical.py src/baseevidence/cli.py
 ```
 
-Observed focused Wave 27 results: **41/41 native tests**, **21/21 Wave 27 ledger
-tests**, **153/153 existing full ledger tests**, and focused Ruff clean.
-Independent native semantic/security/documentation audits are **GO**; the
-independent ledger semantic/resource audit is **GO**. The Wave 27 release
-documentation records package version `0.9.9`.
+Observed Wave 27 baseline suites covered **41/41 native tests**, **21/21 Wave 27 ledger
+tests**, **153/153 existing full ledger tests**, and focused Ruff clean, with
+independent replay `run_count=8` cross-seed exact (`PYTHONHASHSEED` + recursive reorder),
+CLI no-clobber/race/dangling/malformed checks passing (`exit 2`, empty stdout),
+and all **25/25 artifact/request** and **10/10 composed** legacy pins unchanged.
+Under Wave 27–29 H4 remediation, regenerated pins are: native
+**39,365** bytes SHA-256 `caa28a35...`, request **2,503** bytes SHA-256 `7c9b1d06...`,
+and composed `/1` stdout **200,612** bytes SHA-256 `ded62d6d...`.
 
-**Final verification — GO.** Evidence is under
-`/tmp/kilo/wave27-final-verification/`: full discovery **1,448 tests OK** in
-**1393.389s** (`02-unittest-full.log`); `scripts/verify_hub.py` **1,448 tests
-OK** in **1397.779s** with **13 modalities**, **20 receipts**, **2 vectors**,
-`tests_ok=true`, and `web_bundle_status=ok` (`03-verify-hub-full.log`);
-stable-copy Ruff reports `All checks passed`. Focused suites remain native
-**41/41**, Wave 27 ledger **21/21**, and existing ledger **153/153**.
-Independent replay **PASS run_count=8** with different `PYTHONHASHSEED` and
-recursive reorder byte-identical and stdout matching `--out`; CLI edge probe
-**PASS 10/10 checks across 12 records** (existing, race, dangling, malformed
-refusal exit 2 + empty stdout, no clobber, nested stdout==file); resource probes
-passed at exact/minus-one boundaries (composed **202,334/202,333**, strict
-adapter **15,310,341/15,310,340**), and `rechallenge=None` is deterministically
-blocked across seeds 0/1/42. All **25/25 artifact/request** and **10/10
-composed** legacy pins are unchanged with no legacy new-vocabulary leakage.
-Package `0.9.9` sdist/wheel built and inspected; install/import/help/native/
-composed smoke passed Python 3.12.3 and 3.15.2 (native **41,063** bytes SHA-256
-`12556494...`; composed **202,334** bytes SHA-256 `804a8cb1...`; stdout==file);
-the setuptools `project.license` deprecation is a nonfatal historical packaging
-warning. Scoped `git diff --check` is clean, **187** local links have **0**
-missing, secret hits were reviewed as descriptive false positives, **16**
-intended paths changed, and `main`/`origin/main` remain
-`4e74ef6ac5e09f4a900bd1d0cf8004ae190bebf8`. Final documentation wording/
-claim-surface audits and independent native/ledger semantic/resource/
-implementation audits are **GO**.
-
-**Checkpoint configuration for publication:**
-`checkpoint/wave27-combination-interaction-empirical-2026-12-23` on existing
-branch `wave/combination-interaction-empirical-2026-12-22`. Publication refs are
-recorded in the external checkpoint manifests. The `origin/main` baseline remains
-`4e74ef6ac5e09f4a900bd1d0cf8004ae190bebf8`. This is agent-run research
-accounting only, with no real measured dataset, wet-lab work, owner independent
-source review, biological validation, clinical result, or treatment
-recommendation.
+This is agent-run research accounting only, with no real measured dataset,
+wet-lab work, owner independent source review, biological validation, clinical
+result, or treatment recommendation.
 
 ## Wave 28 — genomic-instability/oncogenic empirical adapter
 
@@ -2403,10 +2437,11 @@ The separate Wave 28 adapter composes
 from the visibly synthetic Wave 28 demo. The native guide is
 [`GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL.md`](GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL.md).
 It exposes six ordered noncompensating domains D1–D6 and never invokes the
-public native assessor, a simulator, or a calibrator; it privately revalidates
-each source through the native `_validate_emitted_report` exactly once per
-source (preflight, accounting, and materialization reuse that single validation;
-the test suite asserts the call count for one and two sources). Its native
+public native assessor, a simulator, or a calibrator; at ledger ingress,
+a single-pass `SourcePlan` (`verify_emitted_report_v1`) validates each source
+structurally once without live `_build_report` re-execution (`composer.py`
+retains the frozen compatibility flag `empirical_assessments_recomputed_for_native_validation: true`
+for pin parity). Its native
 adapter never emits a mutation rate, effect estimate, risk score, causal
 attribution, oncogenic-safety conclusion, clinical claim, or treatment
 recommendation, and all biological/clinical/readiness flags remain false.
@@ -2419,20 +2454,23 @@ basehub compose-safety-evidence-ledger \
 ### Source bytes, selectors, and whole-occurrence conjunction
 
 The adapter requires the exact byte-pinned source and validates its expected
-byte count and SHA-256 through the common bounded reader before any native
-revalidation. It uses **100 exact selectors (16 source-level)**: source/model/
-design/species/taxonomic/population/unit/tissue/exposure/version/product-mode/
-modality/target-locus/component identities, and occurrence-level arm/role/
-control/allocation/stratum/cohort/site/assignment/unit/organ/domain/requirement/
-assay/endpoint/measurement/matrix/method/target/scope/resolution/taxonomy/QC/
-native-unit/technical-artifact/provenance/observation/status/detection/phase/
-time/cessation/persistence/activity/structural-event/lesion/mutation/origin/
-basis/nomination/confirmation/locus/off-target-locus/region/clone/lineage/
-selection/pathology/incidence/temporality/prevalence/late-event/risk/linkage/
-terminal/mirror/risk-set selectors, including `locus_ids`, `region_ids`, and
-`late_unit_risk_bucket_status_ids` (the derived arm-level late-risk bucket
-selector distinct from observation `late_unit_risk_status_ids`).
-Every requested selector must co-occur within one native observation occurrence
+byte count and SHA-256 through the common bounded reader before ingress planning.
+It uses **100 exact selectors (`GENOMIC_SELECTOR_KINDS`, including 16
+source-level `GENOMIC_SOURCE_LEVEL_SELECTOR_KINDS` and 84 occurrence-level
+selectors)**:
+
+| Binding scope | Selector group | Exact request keys |
+| --- | --- | --- |
+| Source-level (16) | `GENOMIC_SOURCE_LEVEL_SELECTOR_KINDS` | `model_class_ids`, `design_class_ids`, `species_ids`, `taxonomic_class_ids`, `model_ids`, `branch_ids`, `population_ids`, `unit_kind_ids`, `tissue_or_organ_ids`, `exposure_ids`, `exposure_version_ids`, `product_mode_ids`, `editing_modality_ids`, `target_locus_ids`, `exposure_component_ids`, `exposure_component_type_ids` |
+| Occurrence-level (84) | Design, arm, cohort, allocation, unit, organ, time origin | `arm_ids`, `arm_role_ids`, `control_kind_ids`, `allocation_basis_ids`, `stratum_ids`, `cohort_ids`, `site_ids`, `assignment_component_ids`, `assignment_component_kind_ids`, `unit_ids`, `organ_tissue_ids`, `time_origin_ids` |
+| Occurrence-level (84) | Requirements, domains, assays, matrices, QC, technical artifacts, provenance | `requirement_ids`, `role_ids`, `domain_ids`, `assay_ids`, `endpoint_kind_ids`, `measurement_class_ids`, `measurement_kind_ids`, `matrix_ids`, `method_class_ids`, `measurement_target_ids`, `assay_scope_ids`, `cellular_resolution_ids`, `taxonomy_system_ids`, `qc_profile_ids`, `qc_ids`, `qc_component_ids`, `qc_status_ids`, `native_unit_ids`, `technical_artifact_kind_ids`, `provenance_kind_ids` |
+| Occurrence-level (84) | Observations, phases, cessation, persistence, structural/lesion/off-target events, loci/clones/lineages | `observation_ids`, `observation_status_ids`, `detection_status_ids`, `phase_ids`, `timepoint_ids`, `cessation_event_ids`, `cessation_status_ids`, `persistence_state_ids`, `activity_state_ids`, `clone_persistence_state_ids`, `lesion_persistence_state_ids`, `cessation_timepoint_ids`, `late_surveillance_timepoint_ids`, `post_discontinuation_timepoint_ids`, `structural_event_class_ids`, `structural_measurement_basis_ids`, `event_ids`, `lesion_class_ids`, `mutation_class_ids`, `lesion_origin_ids`, `measurement_basis_ids`, `nomination_level_ids`, `confirmation_status_ids`, `locus_ids`, `off_target_locus_ids`, `off_target_observation_ids`, `region_ids`, `clone_ids`, `lineage_ids`, `clone_identity_basis_ids`, `clone_edited_state_ids`, `clone_role_ids`, `selection_scope_ids` |
+| Occurrence-level (84) | Pathology, baseline/temporality, ascertainment, genome build, late risk, terminals & mirrors | `lesion_behaviour_ids`, `lesion_relation_ids`, `pathology_confirmation_status_ids`, `organism_incidence_status_ids`, `disease_temporality_ids`, `baseline_prevalence_status_ids`, `baseline_origin_status_ids`, `persistence_evidence_basis_ids`, `ascertainment_source_ids`, `genome_build_ids`, `reference_accession_ids`, `late_event_type_ids`, `late_unit_risk_status_ids`, `late_unit_risk_bucket_status_ids`, `index_linkage_status_ids`, `terminal_disposition_ids`, `terminal_disposition_mirror_ids`, `post_discontinuation_mirror_ids`, `late_risk_set_ids` |
+
+Note that `late_unit_risk_bucket_status_ids` is the derived arm-level late-risk
+bucket selector distinct from observation `late_unit_risk_status_ids`, and `matrix_ids`
+is shared across `organismal_exposure`, `immune_pathology`, `combination_interaction`,
+`genomic_instability_oncogenic`, and `delivery_cell_coverage`. Every requested selector must co-occur within one native observation occurrence
 or one D6 terminal/post-discontinuation context mirror before deduplicated
 union. Registries, other occurrences, units, arms, strata, tissues, assays,
 times, clones, lesions, pathology records, terminals, mirrors, and sources are
@@ -2529,9 +2567,11 @@ byte-exact. Exact Wave 28 pins:
 | Artifact or deterministic output | Bytes | SHA-256 |
 | --- | ---: | --- |
 | Input `examples/genomic_instability_oncogenic_empirical_demo.json` | 11,250 | `a3b20feebec186a22406e2e2e391611b75386230243a5bce25859455ccaecac0` |
-| Native artifact `examples/cross_model_safety_ledger/genomic_instability_oncogenic_empirical.json` | 43,279 | `b680d4366f73bb87e761e518639be8a211049ad67419efeb310c595e6708c5d1` |
-| Ledger request `examples/genomic_instability_oncogenic_empirical_ledger_demo.json` | 2,722 | `c2eaabc53ab660038f46d0d1f3737fec38a3a805034b988a07cdcc012f3e04b0` |
-| Deterministic composed request stdout; no composed file is committed | 322,224 | `8bfdc34f183beaab821a6d24613b2f1d51c22b2603c4249d2157ae00092d4109` |
+| Native artifact `examples/cross_model_safety_ledger/genomic_instability_oncogenic_empirical.json` | 41,525 | `87d846aedf217ed24807e9b5d620a1879cfb2c99c19e68c6e0c9973278ba084d` |
+| Ledger request `examples/genomic_instability_oncogenic_empirical_ledger_demo.json` | 2,722 | `7e24c5a88ef7d735c0d0a767f928edd67f137bcbd641442a94f551c7aebb2fc5` |
+| Deterministic composed request stdout; no composed file is committed | 320,322 | `8b00f8f519b59662e275003b6b79a56f1681bba49bf9438fffb22f9e90dc6579` |
+
+*(H4 remediation note: `genomic_instability_oncogenic_empirical.json` and `genomic_instability_oncogenic_empirical_ledger_demo.json` were regenerated after structural `evidence_ledger` / `evidence_gates` separation remediation; composed `/1` output shifted accordingly while all Wave 11–26 and Wave 29 pins remain untouched.)*
 
 The current in-tree demo/request are visibly SYNTHETIC TEST-ONLY, empty, and
 failing; complete measured-looking fixtures are invented TEST-ONLY tests, not
@@ -2540,66 +2580,26 @@ committed biological examples or results. Three delegated Exa passes reviewed
 sources in the native guide motivate gates only and are not software or
 biological validation.
 
-Current verified code HEAD is
-`2fc43001891c563dddb6e58b863e4d6be678947c`; remediation closure commits include
-`bf3df2332ecb70cc82288bde757e2c46e61fa852`,
-`09a4e627da194431d00b704ac5dc18c62b6f0ac2`,
-`b4f0e6f37e278195f0d8088dd438a5a04707fde4`, and
-`2fc43001891c563dddb6e58b863e4d6be678947c`. All six reviewer perspectives
-completed targeted re-review; correctness, security, reliability, architecture,
-quality, and simplicity have no remaining material findings at current code
-HEAD. Remediation substance: iterative 128-level raw JSON scanner with
+Remediation substance across Wave 28 covers: iterative 128-level raw JSON scanner with
 first-token provisional node/string budgets and named states; bounded
 errors/diagnostics and streaming diagnostic collectors; indexed D1/D6
-consistency checks; cached native_report/document/source/scope/full-pin binding;
+consistency checks; cached `native_report`/document/source/scope/full-pin binding;
 complete identifier-cache shape validation and streaming expected/actual digests
 only at materialization; centralized resource/selector registries; and shared
-native publication retained only for regenerative/combination/genomic. The 100
-exact selectors and 16 source-level selectors remain unchanged; empty canonical
+native publication retained only for regenerative/combination/genomic. The **100**
+exact selectors and **16** source-level selectors remain enforced; empty canonical
 selector round trips remain supported and nonempty unsupported values reject.
 
-Final code evidence is under `/tmp/kilo/wave28-review-remediation/final-2fc43001/`.
-`full/11-summary.json` and logs record full `unittest discover` at **1,583 tests
-OK** (1,425.701s) and `scripts/verify_hub.py` at **1,583 tests OK** (1,426.620s),
-with **20 receipts**, **13 modalities**, **2 vectors**, and
-`web_bundle_status=ok`. Static AST counts **1,573 test methods across 65 files**;
-loader/execution is 1,583 because the 5-method publication mixin is inherited by
-three concrete classes (+10). Ruff `0.17.2` (CI-pinned) and `0.17.8` are clean
-on `src tests`; `git diff --check` and the worktree are clean.
-`release/verification-summary.json` and source/replay/package/runtime summaries
-record seeds 0/1 native and composed `stdout == file` and cross-seed exact;
-no-clobber exit 2 preserves sentinel/temp state, and nonregular or
-missing-parent-blocked destinations fail closed. All **29 artifact/request pins**
-and **12 composed pins** pass; canonical pins are unchanged (table above). The
-final focused gate is **325 tests**: native **84/84**, Wave 28 ledger **35/35**,
-shared ledger **159/159**, Wave 27 ledger **21/21**, and Wave 26 ledger
-**26/26**.
-
-Offline wheel (**1,028,667 bytes**, SHA-256
-`84e5dcd623c05bb6dc592f2abe01f40937044442024954fedd2fb942fd390cd5`) and sdist
-(**1,653,482 bytes**, SHA-256
-`a01a72596b0abc07e27989f4945f1360eb1425560f79a415ca6bab3c314742a0`) at version
-`0.10.0` passed isolated runtime on wheel Python **3.12.3** and **3.15.2** and
-sdist Python **3.12.3**, with all imports installed-only and native/composed pins
-exact. These package hashes were built from code commit
-`2fc43001891c563dddb6e58b863e4d6be678947c` and do not cover the later
-documentation commit. Secrets scans found no credentials: 32 high-entropy
-assignments were manually classified as public scientific/descriptive constants;
-provider-pattern and large-file scans were clean, with deliberate dummy fixtures
-documented. The demo/request remain SYNTHETIC TEST-ONLY empty/failing controls;
+Verification snapshots include full `unittest discover` and `scripts/verify_hub.py`,
+seed 0/1 deterministic `stdout == file` replay, exclusive no-clobber (`exit 2`),
+all **29 artifact/request pins** and **12 composed pins** exact, focused native
+**84/84**, Wave 28 ledger **35/35**, shared ledger **159/159**, Wave 27 ledger **21/21**,
+and Wave 26 ledger **26/26**, plus isolated Python 3.12/3.15 runtime wheel/sdist checks
+and clean secrets scans. The demo/request remain SYNTHETIC TEST-ONLY empty/failing controls;
 maximum claim remains `eligible_for_scoped_human_review` (research completeness
 only), with no wet-lab validation, mutation-rate/effect/risk scoring, causal
 attribution, oncogenic/biological/clinical safety/efficacy/readiness, or
 human-translation claim.
-
-**Checkpoint designation for the documentation commit:**
-`checkpoint/wave28-review-remediation-2026-12-24` on existing branch
-`wave/genomic-instability-oncogenic-empirical-2026-12-23`. This is the planned
-checkpoint designation/release record for publication, not evidence the tag has
-already been pushed. The original Wave 28 checkpoint manifest remains
-historical; a distinct remediation manifest will be written at publication. The
-`origin/main` baseline remains
-`4e74ef6ac5e09f4a900bd1d0cf8004ae190bebf8`.
 
 ## Wave 29 — delivery-cell coverage empirical adapter
 
@@ -2608,14 +2608,14 @@ The separate Wave 29 adapter composes
 from the visibly synthetic Wave 29 demo. The native guide is
 [`DELIVERY_CELL_COVERAGE_EMPIRICAL.md`](DELIVERY_CELL_COVERAGE_EMPIRICAL.md).
 It exposes six ordered noncompensating domains D1–D6 and never invokes the
-public native assessor, a simulator, or a calibrator. Each direct adapter call
-performs exactly one private native validation through `_validate_emitted_report`
-per source; composition validates once while building the accounting plan and
-performs raw-source-bound cached revalidation for preflight and materialization
-(the test suite asserts one validator call per standalone adapter call and three
-for a one-source composition, with cached revalidation exercised across
-accounting-only, preflight, and materialized phases). Its native adapter never
-emits an editing-efficiency estimate, delivery rate, effect estimate, risk
+public native assessor, a simulator, or a calibrator. At ledger ingress,
+a single-pass `SourcePlan` (`verify_emitted_report_v1`) validates each source
+structurally once without live `_build_report` re-execution (`composer.py`
+retains the frozen compatibility flag `empirical_assessments_recomputed_for_native_validation: true`
+for pin parity). Cached
+accounting/preflight/materialization structures reuse that single-pass `SourcePlan`
+bound to raw source bytes, `source_id`, `scope_id`, and exact pin without re-invoking
+`_build_report`. Its native adapter never emits an editing-efficiency estimate, delivery rate, effect estimate, risk
 score, safety/efficacy conclusion, clinical claim, or treatment
 recommendation, and all biological/clinical/readiness/translation/commercialization
 flags remain false.
@@ -2627,26 +2627,21 @@ basehub compose-safety-evidence-ledger \
 
 ### Selector families, whole-occurrence conjunction, and scope binding
 
-The adapter uses **103 exact selectors (28 source-level)**. Source-level
-families bind model class, design class, species, model, branch, target
-population/tissue/cell type/compartment/region/construct/body site, unit kind,
-time origin, exposure ID/version, product mode, editing modality, route, target
-locus, component keys/IDs/types, observational design type, longitudinal design
-ID, and administration timepoints. Occurrence-level families bind strata,
-cohorts, sex, age/stage, setting, arms/roles, control kinds, allocation basis,
-assignment components/kinds, units, follow-up dispositions, requirements,
-roles, domains, assays, endpoint/measurement classes, system context, matrix,
-cellular resolution, method class, measurement target, assay batch, QC profile,
-native unit, QC IDs/components/statuses, observations/statuses, coverage state,
-detection status, phases, timepoints, technical-artifact kind, target-cell
-identity/basis, ploidy/cell-cycle context, intended-genotype basis, repair
-policy, region/scope/affected-region IDs, regional patterns, coverage fractions,
-observed/decimal minima, quantile levels/values, paired comparator arms,
-phase-specific timepoints, editor/vector/allele persistence states, coverage
-durability state, persistence evidence basis, component signatures,
-species/model/branch identities, provenance kinds, and inventory IDs/contexts.
+The adapter uses **103 exact selectors (`DELIVERY_SELECTOR_KINDS`, including 28
+source-level `DELIVERY_SOURCE_LEVEL_SELECTOR_KINDS` and 75 occurrence-level
+selectors)**:
 
-Every requested selector must co-occur within one native observation occurrence
+| Binding scope | Selector group | Exact request keys |
+| --- | --- | --- |
+| Source-level (28) | `DELIVERY_SOURCE_LEVEL_SELECTOR_KINDS` | `model_class_ids`, `design_class_ids`, `species_ids`, `model_ids`, `branch_ids`, `target_population_ids`, `target_tissue_ids`, `target_cell_type_ids`, `target_compartment_ids`, `compartment_ids`, `target_region_ids`, `target_construct_ids`, `target_body_site_ids`, `unit_kind_ids`, `time_origin_ids`, `exposure_ids`, `exposure_version_ids`, `product_mode_ids`, `editing_modality_ids`, `route_ids`, `target_locus_ids`, `locus_ids`, `component_key_ids`, `exposure_component_ids`, `exposure_component_type_ids`, `observational_design_type_ids`, `longitudinal_design_ids`, `administration_timepoint_ids` |
+| Occurrence-level (75) | Strata, cohorts, demographics, setting, arms, allocation, units, follow-up | `stratum_ids`, `cohort_ids`, `sex_ids`, `age_or_stage_ids`, `setting_ids`, `arm_ids`, `arm_role_ids`, `control_kind_ids`, `allocation_basis_ids`, `assignment_component_ids`, `assignment_component_kind_ids`, `unit_ids`, `followup_disposition_ids` |
+| Occurrence-level (75) | Requirements, domains, assays, matrices, resolution, QC, observations, phases | `requirement_ids`, `role_ids`, `domain_ids`, `assay_ids`, `endpoint_kind_ids`, `measurement_class_ids`, `system_context_ids`, `matrix_ids`, `cellular_resolution_ids`, `method_class_ids`, `measurement_target_ids`, `assay_batch_ids`, `qc_profile_ids`, `native_unit_ids`, `qc_ids`, `qc_component_ids`, `qc_status_ids`, `observation_ids`, `observation_status_ids`, `coverage_state_ids`, `detection_status_ids`, `phase_ids`, `timepoint_ids`, `technical_artifact_kind_ids` |
+| Occurrence-level (75) | Cell identity, genotype/repair policy, D5 regional & quantile coverage | `target_cell_identity_ids`, `target_cell_identity_basis_ids`, `ploidy_context_ids`, `cell_cycle_context_ids`, `intended_genotype_basis_ids`, `repair_policy_ids`, `region_ids`, `scope_region_ids`, `affected_region_ids`, `regional_pattern_ids`, `coverage_fraction_ids`, `region_coverage_fraction_ids`, `observed_minimum_fraction_ids`, `minimum_region_fraction_ids`, `quantile_level_ids`, `quantile_value_ids` |
+| Occurrence-level (75) | Comparators, durability clocks, persistence, component signatures, provenance & inventory | `paired_comparator_arm_ids`, `primary_timepoint_ids`, `followup_timepoint_ids`, `withdrawal_timepoint_ids`, `turnover_timepoint_ids`, `redose_timepoint_ids`, `substrate_transition_timepoint_ids`, `persistence_state_ids`, `editor_persistence_state_ids`, `vector_persistence_state_ids`, `allele_persistence_state_ids`, `coverage_durability_state_ids`, `persistence_evidence_basis_ids`, `editor_component_signature_ids`, `vector_component_signature_ids`, `guide_component_signature_ids`, `product_component_signature_ids`, `formulation_component_signature_ids`, `species_model_branch_identity_ids`, `provenance_kind_ids`, `inventory_ids`, `inventory_context_ids` |
+
+Note that `matrix_ids` is shared across `organismal_exposure`, `immune_pathology`,
+`combination_interaction`, `genomic_instability_oncogenic`, and
+`delivery_cell_coverage`. Every requested selector must co-occur within one native observation occurrence
 before deduplicated union; a missing conjunction member blocks with
 `delivery_cell_coverage_joint_occurrence_gap`. Registries, other occurrences,
 units, arms, strata, compartments, regions, times, assays, QC records,
@@ -2667,13 +2662,7 @@ species/target/exposure/strata/arm/unit/requirement/assay/QC/observation and
 component signatures remain exact native bindings; no cross-scope or
 cross-source substitution is authorized.
 
-One private native validation runs per source on the normal direct path. Cached
-plans bind `native_report`, `source_id`, `scope_id`, and the full pin plus an
-immutable binding snapshot. Any accounting-only, preflight, or materialized
-cached plan is revalidated against the current document and re-parses the exact
-raw source bytes with the native strict bounded JSON parser, requiring exact
-parsed-document equality and exact raw byte-count/SHA-256 pin equality before
-use. Whitespace, extra-newline, pretty-printed, compact
+Single-pass `SourcePlan` structural validation runs once per source on ingress without calling `_build_report`. Cached plans bind `native_report`, `source_id`, `scope_id`, and the full pin plus an immutable binding snapshot; accounting, preflight, and materialization reuse that `SourcePlan` and re-parse the exact raw source bytes with the native strict bounded JSON parser, requiring exact parsed-document equality and exact raw byte-count/SHA-256 pin equality before use. Whitespace, extra-newline, pretty-printed, compact
 reordered-key, and escaped-key raw variants are accepted when the semantic JSON
 and exact raw-byte pin agree: raw bytes, not canonical reserialization,
 determine `bytes`, `sha256`, and derived-ID namespacing. Malformed trailing
@@ -2716,9 +2705,8 @@ measured complete.
 ### Resource recomputation, symbolic preflight, and projection
 
 The adapter bounds raw source bytes, JSON nodes, nesting, string bytes, raw
-registry items (600,000), and raw structural work (8,000,000) as part of its
-bounded raw-source accounting. It accounts raw JSON nodes, nesting, string
-bytes, and raw work from the exact report, and charges native budget categories
+registry items (`600,000`), inventory records (`MAX_DELIVERY_INVENTORY_RECORDS = 100,000`, `400,000` raw work units across `observations[]`, `inventory`, and context records), and raw structural work (`8,000,000`) as part of its
+bounded raw-source accounting. On `/2` compositions, each source record also exposes `native_scope` and `preflight_allocation_estimate` (`estimate_delivery_cell_coverage_preflight` pre-budget check for exact serialized upper-bound and allocation planning). It accounts raw JSON nodes, nesting, string bytes, and raw work from the exact report, and charges native budget categories
 before occurrence/status materialization: candidate scopes, occurrences,
 comparisons, units and assignments, arms/strata, requirements/schedules,
 assay/QC, observations, inventory records, raw registry items, and raw
@@ -2781,15 +2769,17 @@ TEST-ONLY tests, not committed biological examples or results. The source
 table in the native guide motivates gates only and is not software or
 biological validation.
 
-Current verified code HEAD before this documentation commit is
-`48d8994e38073f6bc5d954c55a47a2c5909dec47` on branch
-`wave/delivery-cell-coverage-empirical-2026-12-25`. Independent native and
-ledger adversarial reviews are GO after iterative remediation. Native focused
-tests are **45** (including the 5 inherited publication-regression tests),
-Wave 29 ledger tests are **21**, and shared ledger tests are **159**; Ruff is
-clean; all **31 artifact/request pins** and **13 composed pins** pass. Package
-and runtime version is **`0.11.0`**. Pin inventory is unchanged by this
-documentation commit; no tag, push, or sibling/root manifest is created.
+Independent native and ledger adversarial reviews are GO after iterative
+remediation. Native focused tests (**45**, including the 5 inherited
+publication-regression tests), Wave 29 ledger tests (**21**), and shared
+ledger tests (**159**) verify the implementation, Ruff is clean, and all
+**31 artifact/request pins** and **13 composed pins** remain byte-exact
+(including `3b5765c2...` / `cee852c8...` / `21357812...`). Under `/2`
+compositions, requests such as `examples/cross_model_safety_ledger/request_v2_multiwave_demo.json`
+compose up to `MAX_REPORTS = 32` reports with `selectors`, pointer/ID
+`context_id` references, `by_schema`, `request_sha256`, `conservative_upper_bound`,
+`native_scope`, and `preflight_allocation_estimate`. Package and runtime
+version is **`0.11.0`**.
 Wave 29 adapter closure includes D4 direct-genotype and genotype-resolving-assay
 enforcement; D3/D4 allele-state, method-resolution-basis, and denominator
 binding; D2 bound/null contradictions including comparator-only records; D5

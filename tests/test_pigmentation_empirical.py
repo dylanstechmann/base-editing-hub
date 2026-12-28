@@ -4065,7 +4065,11 @@ class PigmentationEmpiricalChecks(unittest.TestCase):
             previous = Path.cwd()
             os.chdir(root)
             try:
-                with mock.patch.object(Path, "open", side_effect=PermissionError(13, "Permission denied", str(absolute))):
+                with mock.patch.object(
+                    empirical._strict_json.os,
+                    "open",
+                    side_effect=PermissionError(13, "Permission denied", str(absolute)),
+                ):
                     with self.assertRaises(ValueError) as caught:
                         load_pigmentation_evidence_input("input.json")
                 message = str(caught.exception)
@@ -4073,7 +4077,11 @@ class PigmentationEmpiricalChecks(unittest.TestCase):
                 self.assertIn("Permission denied", message)
                 self.assertNotIn(str(absolute), message)
                 output = root / "out.json"
-                with mock.patch.object(Path, "open", side_effect=PermissionError(13, "Permission denied", str(absolute))), redirect_stdout(io.StringIO()) as stdout, redirect_stderr(io.StringIO()) as stderr, self.assertRaises(SystemExit) as caught_cli:
+                with mock.patch.object(
+                    empirical._strict_json.os,
+                    "open",
+                    side_effect=PermissionError(13, "Permission denied", str(absolute)),
+                ), redirect_stdout(io.StringIO()) as stdout, redirect_stderr(io.StringIO()) as stderr, self.assertRaises(SystemExit) as caught_cli:
                     main(["assess-pigmentation-evidence", "--dataset", "input.json", "--out", str(output)])
                 self.assertEqual(caught_cli.exception.code, 2)
                 self.assertEqual(stdout.getvalue(), "")

@@ -1458,17 +1458,18 @@ class Wave25IndependentAuditRemediationTests(unittest.TestCase):
 
     def test_invalid_report_is_hash_seed_deterministic_across_processes(self):
         probe = """
-import copy, hashlib, runpy
-ns = runpy.run_path('tests/test_longevity_aging_empirical.py')
-document = copy.deepcopy(ns['measured_document']('human'))
+import copy, hashlib
+from baseevidence import longevity_aging_empirical as empirical
+from tests.test_longevity_aging_empirical import measured_document
+document = copy.deepcopy(measured_document('human'))
 document['risk_intervals'][0]['censor_unit_ids'] = []
-report = ns['empirical'].assess_longevity_aging_empirical_input(document)
-print(hashlib.sha256(ns['empirical'].encode_longevity_aging_empirical(report)).hexdigest())
+report = empirical.assess_longevity_aging_empirical_input(document)
+print(hashlib.sha256(empirical.encode_longevity_aging_empirical(report)).hexdigest())
 """
         outputs = []
         for seed in ("1", "777"):
             environment = os.environ.copy()
-            environment.update(PYTHONPATH="src", PYTHONHASHSEED=seed)
+            environment.update(PYTHONPATH="src:.", PYTHONHASHSEED=seed)
             outputs.append(subprocess.check_output([sys.executable, "-B", "-c", probe], cwd=REPO_ROOT, env=environment, text=True).strip())
         self.assertEqual(outputs[0], outputs[1])
 

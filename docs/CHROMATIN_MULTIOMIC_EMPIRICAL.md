@@ -175,8 +175,10 @@ effects or a composite score.
 ## Cross-model safety ledger adapter
 
 `compose-safety-evidence-ledger` accepts the exact native report schema and
-revalidates it with the private `_build_report`, never the public assessment
-entrypoint. Exact report byte count and SHA-256 pins are mandatory. The adapter
+validates it structurally and checks native conservation invariants via
+`SourcePlan` / `verify_emitted_report_v1` without live `_build_report`
+re-execution or invoking the public assessment entrypoint. Exact report byte
+count and SHA-256 pins are mandatory. The adapter
 retains compact domain summaries, native gates, per-ID occurrence statuses,
 independent-unit provenance assessments, and all seven domains. Requirements support exact `feature_ids`,
 `cell_type_ids`, and `perturbation_ids`; genes/proteins are never overloaded
@@ -197,8 +199,9 @@ basehub compose-safety-evidence-ledger \
 The original `request.json`, all original source artifacts, and their replay
 hashes are unchanged. The composition flags remain
 `simulation_models_rerun=false`, `calibration_rerun=false`,
-`public_assessment_entrypoints_invoked=false`, and
-`empirical_assessments_recomputed_for_native_validation=true`. No parameter
+`public_assessment_entrypoints_invoked=false`, and the frozen compatibility flag
+`empirical_assessments_recomputed_for_native_validation=true` (structural/conservation
+validation runs without live `_build_report` re-execution). No parameter
 transfer, metric pooling, state coupling, averaging, conflict winner, or
 composite readiness is permitted.
 
@@ -243,3 +246,21 @@ resource limits; stdout/file equality; and exclusive no-clobber behavior. Wave 1
 provenance blocks regional sampling and that early clonal durability points do
 not cover the declared horizon while the original pinned reports replay
 byte-for-byte.
+
+## Contract discovery and exact `NONCLAIMS`
+
+Inspect live contract metadata (`required_root_keys`, enums, `NONCLAIMS`,
+selectors, and limits) via `basehub schema --contract chromatin_multiomic_empirical`.
+
+All 13 machine-readable `NONCLAIMS` codes (each permanently `claim_supported: false`)
+are: `chromatin_completeness_not_chromatin_fidelity`,
+`cohort_completeness_not_oncogenic_safety`,
+`declared_measured_provenance_is_unverified`,
+`durability_completeness_not_durable_function`,
+`function_completeness_not_restoration`, `function_never_overrides_lineage`,
+`independent_units_are_only_n`,
+`native_assay_values_are_not_normalized_or_compared`,
+`no_clinical_safety_efficacy_or_readiness`,
+`no_population_effect_or_composite_score`, `null_remains_unknown`,
+`off_target_coverage_not_absence_or_safety`,
+`rna_only_not_translation_or_linked_multiomics`.

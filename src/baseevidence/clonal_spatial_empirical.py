@@ -15,8 +15,11 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from . import _empirical_core, _strict_json
+
 SCHEMA_ID = "baseevidence-clonal-spatial-empirical/1"
 INPUT_SCHEMA_ID = "baseevidence-clonal-spatial-empirical-input/1"
+ANALYSIS_KIND = "offline_deterministic_independent_unit_empirical_evidence_accounting"  # SECRETS-GUARD-IGNORE: public analysis vocabulary
 
 CLONE_CELL_DOMAIN = "clonal_spatial_empirical.clone_cell_counts"  # SECRETS-GUARD-IGNORE: schema vocabulary, not a credential
 REGIONAL_SAMPLING_DOMAIN = "clonal_spatial_empirical.regional_sampling"  # SECRETS-GUARD-IGNORE: schema vocabulary
@@ -46,7 +49,9 @@ MAX_DURABILITY_MEASUREMENTS_PER_UNIT = 128
 MAX_TOTAL_DURABILITY_MEASUREMENTS = 8192
 MAX_OTHER_MEASUREMENTS = 4096
 MAX_CELL_COUNT = 1_000_000_000_000_000
-READ_CHUNK_BYTES = 1_048_576
+MAX_GAPS_RETAINED = 512
+MAX_BLOCKING_REASONS = 20_000
+MAX_BLOCKING_REASON_BYTES = 4_000_000
 
 READINESS_KEYS = frozenset({
     "true_spatial_extent_established",
@@ -85,44 +90,27 @@ LIMITATIONS = (
 
 
 def _mapping(value: Any, name: str) -> Mapping[str, Any]:
-    if not isinstance(value, Mapping) or any(not isinstance(key, str) for key in value):
-        raise ValueError(f"{name} must be an object with string keys")
-    return value
+    return _empirical_core.require_mapping(value, name)
 
 
 def _sequence(value: Any, name: str) -> Sequence[Any]:
-    if isinstance(value, (str, bytes, bytearray)) or not isinstance(value, Sequence):
-        raise ValueError(f"{name} must be an array")
-    return value
+    return _empirical_core.require_sequence(value, name)
 
 
 def _keys(value: Mapping[str, Any], *, required: set[str], name: str, optional: set[str] = frozenset()) -> None:
-    missing = sorted(required - value.keys())
-    unknown = sorted(value.keys() - required - optional)
-    if missing:
-        raise ValueError(f"{name} is missing required field(s): {', '.join(missing)}")
-    if unknown:
-        raise ValueError(f"{name} has unknown field(s): {', '.join(unknown)}")
+    _empirical_core.require_keys(value, required=required, optional=optional, name=name)
 
 
 def _text(value: Any, name: str, *, maximum: int = 200) -> str:
-    if not isinstance(value, str) or not value.strip():
-        raise ValueError(f"{name} must be a nonempty string")
-    if len(value) > maximum:
-        raise ValueError(f"{name} exceeds {maximum} characters")
-    return value
+    return _empirical_core.require_text(value, name, maximum=maximum)
 
 
 def _boolean(value: Any, name: str) -> bool:
-    if type(value) is not bool:
-        raise ValueError(f"{name} must be a boolean")
-    return value
+    return _empirical_core.require_boolean(value, name)
 
 
 def _nullable_boolean(value: Any, name: str) -> bool | None:
-    if value is None:
-        return None
-    return _boolean(value, name)
+    return _empirical_core.require_nullable_boolean(value, name)
 
 
 def _count(value: Any, name: str, *, nullable: bool = False, positive: bool = False) -> int | None:
@@ -174,67 +162,19 @@ def _comparator(value: Any, name: str) -> str:
     return value
 
 
-def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-    result: dict[str, Any] = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError(f"duplicate JSON object key: {key}")
-        result[key] = value
-    return result
-
-
-def _reject_constant(value: str) -> None:
-    raise ValueError(f"non-finite JSON number is not allowed: {value}")
-
-
-def _finite_float(value: str) -> float:
-    number = float(value)
-    if not math.isfinite(number):
-        raise ValueError(f"non-finite JSON number is not allowed: {value}")
-    return number
-
-
 def _json_exact_equal(left: Any, right: Any) -> bool:
-    if type(left) is not type(right):
-        return False
-    if isinstance(left, dict):
-        return left.keys() == right.keys() and all(_json_exact_equal(left[key], right[key]) for key in left)
-    if isinstance(left, list):
-        return len(left) == len(right) and all(_json_exact_equal(a, b) for a, b in zip(left, right, strict=True))
-    return left == right
+    return _strict_json.json_exact_equal(left, right, max_nesting=MAX_JSON_NESTING)
 
 
 def load_clonal_spatial_empirical_input(path: str | Path) -> dict[str, Any]:
     """Read bounded strict UTF-8 JSON with depth, duplicate-key and finite-number checks."""
-    try:
-        with Path(path).open("rb") as handle:
-            raw = handle.read(MAX_INPUT_BYTES + 1)
-    except OSError as error:
-        raise ValueError(f"cannot read clonal/spatial empirical input: {error}") from error
-    if len(raw) > MAX_INPUT_BYTES:
-        raise ValueError(f"clonal/spatial empirical input exceeds {MAX_INPUT_BYTES} bytes")
-    try:
-        document = json.loads(
-            raw.decode("utf-8"),
-            object_pairs_hook=_unique_object,
-            parse_constant=_reject_constant,
-            parse_float=_finite_float,
-        )
-    except UnicodeDecodeError as error:
-        raise ValueError("clonal/spatial empirical input must be UTF-8 JSON") from error
-    except json.JSONDecodeError as error:
-        raise ValueError(f"clonal/spatial empirical input must be valid strict JSON: {error.msg}") from error
-    except RecursionError as error:
-        raise ValueError("clonal/spatial empirical input JSON nesting is too deep") from error
-    pending = [(document, 1)]
-    while pending:
-        value, depth = pending.pop()
-        if depth > MAX_JSON_NESTING:
-            raise ValueError(f"clonal/spatial empirical input JSON nesting exceeds {MAX_JSON_NESTING}")
-        if isinstance(value, dict):
-            pending.extend((child, depth + 1) for child in value.values())
-        elif isinstance(value, list):
-            pending.extend((child, depth + 1) for child in value)
+    raw = _strict_json.read_regular_bounded(path, MAX_INPUT_BYTES, "clonal/spatial empirical input")
+    document = _strict_json.loads_strict_json(
+        raw,
+        "clonal/spatial empirical input",
+        max_nesting=MAX_JSON_NESTING,
+        parse_mode="float",
+    )
     if not isinstance(document, dict):
         raise ValueError("clonal/spatial empirical input must be a JSON object")
     return document
@@ -487,15 +427,19 @@ def _bound_for_count(region: Mapping[str, Any], count_record: Mapping[str, Any],
 
 def _clonal_detail(clonal: Mapping[str, Any], assays_by_id: Mapping[str, Mapping[str, Any]], required_regions: set[str], clone_ids: set[str]) -> dict[str, Any]:
     unit_evidence = []
-    gaps = []
-    native_statuses = []
+    gaps = _empirical_core.Gaps(
+        max_retained=MAX_GAPS_RETAINED,
+        sort_key=lambda item: (item["unit_id"], item["time"], item["region_id"], item["clone_id"] or "", item["status"]),
+    )
+    synthetic_occurrence = False
+    inferred_only = False
     for unit in clonal["independent_units"]:
         unit_observations = []
         for observation in unit["observations"]:
             region_evidence = []
             observed_regions = {region["region_id"] for region in observation["regions"]}
             for region_id in sorted(required_regions - observed_regions):
-                gaps.append({"unit_id": unit["unit_id"], "time": observation["time"], "region_id": region_id, "clone_id": None, "status": "missing_region"})
+                gaps.add({"unit_id": unit["unit_id"], "time": observation["time"], "region_id": region_id, "clone_id": None, "status": "missing_region"})
             unit_bound_status = "computed_zero_direct_measurement"
             unit_lod_excess = 0
             for region in observation["regions"]:
@@ -503,7 +447,7 @@ def _clonal_detail(clonal: Mapping[str, Any], assays_by_id: Mapping[str, Mapping
                 if by_clone.keys() != clone_ids:
                     unit_bound_status = "incomplete_required_clone_set"
                 for clone_id in sorted(clone_ids - by_clone.keys()):
-                    gaps.append({"unit_id": unit["unit_id"], "time": observation["time"], "region_id": region["region_id"], "clone_id": clone_id, "status": "missing_clone"})
+                    gaps.add({"unit_id": unit["unit_id"], "time": observation["time"], "region_id": region["region_id"], "clone_id": clone_id, "status": "missing_clone"})
                 count_evidence = []
                 region_lods = set()
                 for count_record in region["clone_cell_counts"]:
@@ -515,7 +459,11 @@ def _clonal_detail(clonal: Mapping[str, Any], assays_by_id: Mapping[str, Mapping
                     elif assay["lod_clone_cells"] is not None:
                         region_lods.add(assay["lod_clone_cells"])
                     if empirical_status != "measured_declared":
-                        gaps.append({"unit_id": unit["unit_id"], "time": observation["time"], "region_id": region["region_id"], "clone_id": count_record["clone_id"], "status": empirical_status})
+                        gaps.add({"unit_id": unit["unit_id"], "time": observation["time"], "region_id": region["region_id"], "clone_id": count_record["clone_id"], "status": empirical_status})
+                    if empirical_status == "synthetic_declared":
+                        synthetic_occurrence = True
+                    elif empirical_status == "inferred_only":
+                        inferred_only = True
                     occurrence = {
                         "unit_id": unit["unit_id"],
                         "time": observation["time"],
@@ -530,7 +478,6 @@ def _clonal_detail(clonal: Mapping[str, Any], assays_by_id: Mapping[str, Mapping
                         "non_detection_is_absence": False,
                     }
                     count_evidence.append(occurrence)
-                    native_statuses.append(occurrence)
                 if len(region_lods) > 1:
                     unit_bound_status = "inconsistent_regional_lod"
                 elif region_lods:
@@ -568,8 +515,15 @@ def _clonal_detail(clonal: Mapping[str, Any], assays_by_id: Mapping[str, Mapping
                 "regions": region_evidence,
             })
         unit_evidence.append({"unit_id": unit["unit_id"], "observations": unit_observations})
-    gaps.sort(key=lambda item: (item["unit_id"], item["time"], item["region_id"], item["clone_id"] or "", item["status"]))
-    return {"unit_evidence": unit_evidence, "gaps": gaps, "native_occurrences": native_statuses}
+    gap_payload = gaps.payload()
+    return {
+        "unit_evidence": unit_evidence,
+        "gaps": gap_payload["gaps"],
+        "gap_count": gap_payload["gap_count"],
+        "gaps_truncated": gap_payload["gaps_truncated"],
+        "synthetic_occurrence": synthetic_occurrence,
+        "inferred_only": inferred_only,
+    }
 
 
 def _validate_oncogenic(value: Any) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -859,23 +813,31 @@ def _base_reasons(entry: Mapping[str, Any], label: str, root_synthetic: bool) ->
     return reasons, status
 
 
-def _make_gate(domain: str, entry: Mapping[str, Any], label: str, root_synthetic: bool, reasons: list[str], *, inferred_only: bool = False, synthetic_occurrence: bool = False) -> dict[str, Any]:
+def _make_gate(domain: str, entry: Mapping[str, Any], label: str, root_synthetic: bool, reasons: Sequence[str], *, inferred_only: bool = False, synthetic_occurrence: bool = False) -> dict[str, Any]:
     base_reasons, status = _base_reasons(entry, label, root_synthetic)
-    reasons = base_reasons + reasons
+    collector = _empirical_core.Issues(
+        max_reasons=MAX_BLOCKING_REASONS,
+        max_reason_bytes=MAX_BLOCKING_REASON_BYTES,
+    )
+    for reason in base_reasons:
+        collector.add("base_gate_issue", reason)
+    for reason in reasons:
+        collector.add("domain_gate_issue", reason)
+    deduped_reasons = collector.reasons
     if status is None:
         if synthetic_occurrence:
             status = "synthetic_only"
         elif inferred_only:
             status = "inferred_only"
-        elif reasons:
+        elif deduped_reasons:
             status = "insufficient"
         else:
             status = "measured_complete_for_research_evidence"
     return {
         "domain": domain,
         "evidence_status": status,
-        "gate_passed_for_research_evidence": not reasons,
-        "blocking_reasons": reasons,
+        "gate_passed_for_research_evidence": not deduped_reasons,
+        "blocking_reasons": deduped_reasons,
     }
 
 
@@ -941,42 +903,51 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
     detail = _clonal_detail(clonal, assays_by_id, set(required_region_ids), clone_ids)
     root_synthetic = provenance["record_kind"] == "synthetic"
 
-    clonal_reasons = []
-    sampling_reasons = []
+    clonal_issues = _empirical_core.Issues(
+        max_reasons=MAX_BLOCKING_REASONS,
+        max_reason_bytes=MAX_BLOCKING_REASON_BYTES,
+    )
+    sampling_issues = _empirical_core.Issues(
+        max_reasons=MAX_BLOCKING_REASONS,
+        max_reason_bytes=MAX_BLOCKING_REASON_BYTES,
+    )
     complete_units = {unit["unit_id"] for unit in clonal["independent_units"]}
     if len(complete_units) < 2:
-        clonal_reasons.append("Fewer than two independent units are declared; timepoints do not increase independent-unit n.")
-        sampling_reasons.append("Fewer than two independent units are declared; timepoints do not increase independent-unit n.")
+        clonal_issues.add("insufficient_units", "Fewer than two independent units are declared; timepoints do not increase independent-unit n.")
+        sampling_issues.add("insufficient_units", "Fewer than two independent units are declared; timepoints do not increase independent-unit n.")
     if not clonal["independent_units"]:
-        clonal_reasons.append("No independent-unit clonal observations are declared.")
-        sampling_reasons.append("No independent-unit regional sampling observations are declared.")
+        clonal_issues.add("no_units", "No independent-unit clonal observations are declared.")
+        sampling_issues.add("no_units", "No independent-unit regional sampling observations are declared.")
     for gap in detail["gaps"]:
-        clonal_reasons.append(f"Clonal evidence gap {gap['status']} at unit {gap['unit_id']}, region {gap['region_id']}, clone {gap['clone_id']}.")
+        clonal_issues.add("clonal_gap", f"Clonal evidence gap {gap['status']} at unit {gap['unit_id']}, region {gap['region_id']}, clone {gap['clone_id']}.")
         if gap["status"] in ("missing_region", "missing_clone"):
-            sampling_reasons.append(f"Regional sampling has an exact required-ID gap: {gap['status']} at {gap['region_id']}.")
+            sampling_issues.add("sampling_id_gap", f"Regional sampling has an exact required-ID gap: {gap['status']} at {gap['region_id']}.")
         elif gap["status"] in ("synthetic_declared", "inferred_only") and not root_synthetic and clonal["provenance"]["record_kind"] == "measured":
-            sampling_reasons.append(f"Regional sampling occurrence at unit {gap['unit_id']}, region {gap['region_id']}, clone {gap['clone_id']} is {gap['status']}, not direct measured evidence.")
+            sampling_issues.add("sampling_nonmeasured", f"Regional sampling occurrence at unit {gap['unit_id']}, region {gap['region_id']}, clone {gap['clone_id']} is {gap['status']}, not direct measured evidence.")
+    if detail["gaps_truncated"]:
+        clonal_issues.add("clonal_gaps_truncated", f"Clonal evidence gaps exceeded {MAX_GAPS_RETAINED} retained entries ({detail['gap_count']} total).")
+        sampling_issues.add("sampling_gaps_truncated", f"Regional sampling evidence gaps exceeded {MAX_GAPS_RETAINED} retained entries ({detail['gap_count']} total).")
     for unit in clonal["independent_units"]:
         for observation in unit["observations"]:
             for region in observation["regions"]:
                 if region["total_sampled_cells"] is None or region["total_sampled_cells"] == 0:
                     reason = f"Region {region['region_id']} has missing or zero sampled cells."
-                    clonal_reasons.append(reason)
-                    sampling_reasons.append(reason)
+                    clonal_issues.add("region_zero_or_null", reason)
+                    sampling_issues.add("region_zero_or_null", reason)
                 if any(region[field] is None for field in ("total_sampled_cells", "unresolved_cells", "resolved_other_cells")):
                     reason = f"Region {region['region_id']} has an incomplete null cell partition."
-                    clonal_reasons.append(reason)
-                    sampling_reasons.append(reason)
+                    clonal_issues.add("region_incomplete_partition", reason)
+                    sampling_issues.add("region_incomplete_partition", reason)
                 if any(item["count"] is None or item["status"] != "measured" for item in region["clone_cell_counts"]):
-                    sampling_reasons.append(f"Region {region['region_id']} lacks a complete measured clone-cell partition.")
+                    sampling_issues.add("region_clone_incomplete", f"Region {region['region_id']} lacks a complete measured clone-cell partition.")
             if any(observation[field] is None for field in ("total_sampled_cells", "unresolved_cells", "resolved_other_cells")):
                 reason = f"Unit {unit['unit_id']} has an incomplete null observation partition."
-                clonal_reasons.append(reason)
-                sampling_reasons.append(reason)
-    synthetic_occurrence = any(item["empirical_status"] == "synthetic_declared" for item in detail["native_occurrences"])
-    inferred_only = any(item["empirical_status"] == "inferred_only" for item in detail["native_occurrences"])
-    clone_gate = _make_gate(CLONE_CELL_DOMAIN, clonal, "Clone-cell count evidence", root_synthetic, clonal_reasons, inferred_only=inferred_only, synthetic_occurrence=synthetic_occurrence)
-    sampling_gate = _make_gate(REGIONAL_SAMPLING_DOMAIN, clonal, "Regional sampling evidence", root_synthetic, sampling_reasons, inferred_only=inferred_only, synthetic_occurrence=synthetic_occurrence)
+                clonal_issues.add("unit_incomplete_partition", reason)
+                sampling_issues.add("unit_incomplete_partition", reason)
+    synthetic_occurrence = detail["synthetic_occurrence"]
+    inferred_only = detail["inferred_only"]
+    clone_gate = _make_gate(CLONE_CELL_DOMAIN, clonal, "Clone-cell count evidence", root_synthetic, clonal_issues.reasons, inferred_only=inferred_only, synthetic_occurrence=synthetic_occurrence)
+    sampling_gate = _make_gate(REGIONAL_SAMPLING_DOMAIN, clonal, "Regional sampling evidence", root_synthetic, sampling_issues.reasons, inferred_only=inferred_only, synthetic_occurrence=synthetic_occurrence)
 
     accounting = oncogenic_summary["animal_accounting"]
     oncogenic_reasons = []
@@ -1086,7 +1057,7 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
     limitations = _text(document["limitations"], "limitations", maximum=4000)
     return {
         "schema_id": SCHEMA_ID,
-        "analysis_kind": "offline_deterministic_independent_unit_empirical_evidence_accounting",
+        "analysis_kind": ANALYSIS_KIND,
         "research_only": True,
         "dataset_id": dataset_id,
         "scope_id": scope_id,
@@ -1158,36 +1129,135 @@ def assess_clonal_spatial_empirical_input(document: Mapping[str, Any]) -> dict[s
     return _build_report(document)
 
 
+def _verify_clonal_spatial_mirrors(report: Mapping[str, Any]) -> None:
+    label = "clonal/spatial empirical native identities"
+    ledger = report["evidence_ledger"]
+    assays_by_id = {a["assay_id"]: a for a in report["assay_registry"]}
+    required_regions = set(report["required_region_ids"])
+    clone_ids = {c["clone_id"] for c in report["clone_definitions"]}
+    expected_detail = _clonal_detail(ledger["clonal_spatial"], assays_by_id, required_regions, clone_ids)
+    cse = _mapping(report.get("clonal_spatial_empirical"), "clonal_spatial_empirical")
+    if not _json_exact_equal(cse.get("unit_evidence"), expected_detail["unit_evidence"]):
+        raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: unit_evidence mismatch")
+    if not _json_exact_equal(cse.get("gaps"), expected_detail["gaps"]):
+        raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: gaps mismatch")
+    if "bound_semantics" not in cse or not isinstance(cse["bound_semantics"], str):
+        raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: bound_semantics mismatch")
+    _, exp_onco = _validate_oncogenic(ledger["oncogenic_outcomes"])
+    _, exp_func = _validate_function(ledger["tissue_function"])
+    _, exp_dur = _validate_durability(ledger["post_withdrawal_durability"])
+    for key, exp_val in (
+        ("oncogenic_outcome_summary", exp_onco),
+        ("tissue_function_summary", exp_func),
+        ("post_withdrawal_durability_summary", exp_dur),
+    ):
+        if not _json_exact_equal(report.get(key), exp_val):
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: {key} mismatch")
+    gates = report["evidence_gates"]
+    expected_overall_reasons = [
+        f"{domain}: {reason}"
+        for domain in EMPIRICAL_DOMAINS
+        for reason in gates[domain]["blocking_reasons"]
+    ]
+    if list(report["research_completeness"].get("blocking_reasons", ())) != expected_overall_reasons:
+        raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: research_completeness.blocking_reasons mismatch")
+    clonal = ledger["clonal_spatial"]
+    observations = sum(len(unit["observations"]) for unit in clonal["independent_units"])
+    expected_summary = {
+        "independent_clonal_unit_count": len(clonal["independent_units"]),
+        "clonal_observation_count": observations,
+        "required_region_count": len(required_regions),
+        "required_clone_count": len(clone_ids),
+        "assay_count": len(report["assay_registry"]),
+        "enrolled_oncogenic_unit_count": exp_onco["animal_accounting"]["enrolled"],
+        "tissue_function_unit_count": exp_func["initial_denominator"],
+        "durability_unit_count": exp_dur["initial_denominator"],
+        "timepoints_are_independent_units": False,
+        "simulator_output_promoted_to_empirical": False,
+        "pooled_population_prevalence_established": False,
+        "pooled_population_prevalence_estimated": False,
+    }
+    expected_boundaries = {
+        "timepoints_are_independent_units": False,
+        "simulator_output_promoted_to_empirical": False,
+        "pooled_population_prevalence_established": False,
+        "pooled_population_prevalence_estimated": False,
+        "population_absence_established": False,
+        "non_detection_is_absence": False,
+        "simulation_models_rerun": False,
+    }
+    if not _json_exact_equal(report.get("inference_boundaries"), expected_boundaries):
+        raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: inference_boundaries mismatch")
+    if not _json_exact_equal(report.get("input_summary"), expected_summary):
+        raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: input_summary mismatch")
+
+
+def _report_spec() -> _empirical_core.EmpiricalReportSpec:
+    return _empirical_core.EmpiricalReportSpec(
+        schema_id=SCHEMA_ID,
+        label="clonal/spatial empirical native identities",
+        analysis_kind=ANALYSIS_KIND,
+        domains=EMPIRICAL_DOMAINS,
+        required_report_keys=(
+            "dataset_id",
+            "scope_id",
+            "tissue_id",
+            "dataset_provenance",
+            "required_region_ids",
+            "clone_definitions",
+            "assay_registry",
+            "evidence_ledger",
+            "limitations",
+            "clonal_spatial_empirical",
+            "oncogenic_outcome_summary",
+            "tissue_function_summary",
+            "post_withdrawal_durability_summary",
+        ),
+        registry_fields=("clone_definitions", "assay_registry"),
+        object_fields=("dataset_provenance", "evidence_ledger", "clonal_spatial_empirical"),
+        claim_keys=tuple(sorted(READINESS_KEYS)),
+        expected_claim_gate_reasons=(
+            NONCLAIMS["research_completeness_not_biological_or_clinical_claim"],
+            NONCLAIMS["no_clinical_safety_efficacy_or_readiness"],
+        ),
+        limit_keys={
+            "input_bytes": "MAX_INPUT_BYTES",
+            "json_nesting": "MAX_JSON_NESTING",
+            "clonal_units": "MAX_UNITS",
+            "clonal_observations": "MAX_TOTAL_OBSERVATIONS",
+            "regions": "MAX_REGIONS",
+            "clones": "MAX_CLONES",
+            "assays": "MAX_ASSAYS",
+            "serialized_output_bytes": "MAX_OUTPUT_BYTES",
+        },
+        era="era_a",
+        extra_verifier=_verify_clonal_spatial_mirrors,
+    )
+
+
 def _validate_emitted_report(document: Mapping[str, Any], *, source_id: str = "native report") -> dict[str, Any]:
-    """Recompute native mirrors via the private builder, never the public assessment entrypoint."""
-    report = _mapping(document, f"source {source_id}")
-    if report.get("schema_id") != SCHEMA_ID:
-        raise ValueError(f"source {source_id} has unsupported clonal/spatial empirical schema")
-    required = {
-        "dataset_id", "scope_id", "tissue_id", "dataset_provenance", "required_region_ids", "clone_definitions", "assay_registry", "evidence_ledger", "limitations"
-    }
-    missing = sorted(required - report.keys())
-    if missing:
-        raise ValueError(f"source {source_id} is missing native report fields: {', '.join(missing)}")
-    reconstructed = {
-        "schema_id": INPUT_SCHEMA_ID,
-        "dataset_id": report["dataset_id"],
-        "scope_id": report["scope_id"],
-        "tissue_id": report["tissue_id"],
-        "provenance": report["dataset_provenance"],
-        "required_region_ids": report["required_region_ids"],
-        "clone_definitions": report["clone_definitions"],
-        "assays": report["assay_registry"],
-        "evidence_ledger": report["evidence_ledger"],
-        "limitations": report["limitations"],
-    }
-    expected = _build_report(reconstructed)
-    if not _json_exact_equal(report, expected):
-        raise ValueError(f"source {source_id} clonal/spatial empirical native identities, counts, bounds, gates, claims, or readiness mirrors are inconsistent")
-    return report
+    """Structurally verify an emitted clonal/spatial report without invoking ``_build_report``."""
+    _empirical_core.verify_emitted_report_v1(
+        document,
+        _report_spec(),
+        source_id=source_id,
+        limits={
+            "MAX_INPUT_BYTES": MAX_INPUT_BYTES,
+            "MAX_JSON_NESTING": MAX_JSON_NESTING,
+            "MAX_UNITS": MAX_UNITS,
+            "MAX_TOTAL_OBSERVATIONS": MAX_TOTAL_OBSERVATIONS,
+            "MAX_REGIONS": MAX_REGIONS,
+            "MAX_CLONES": MAX_CLONES,
+            "MAX_ASSAYS": MAX_ASSAYS,
+            "MAX_OUTPUT_BYTES": MAX_OUTPUT_BYTES,
+        },
+        nonclaims=NONCLAIMS,
+        limitations=LIMITATIONS,
+    )
+    return document
 
 
-def encode_clonal_spatial_empirical(report: Mapping[str, Any]) -> bytes:
+def encode_clonal_spatial_empirical(report: Mapping[str, Any], *, validate: bool = False) -> bytes:
     """Encode bounded deterministic sorted strict-finite JSON plus one newline."""
     encoder = json.JSONEncoder(indent=2, sort_keys=True, allow_nan=False)
     encoded = bytearray()
@@ -1197,4 +1267,6 @@ def encode_clonal_spatial_empirical(report: Mapping[str, Any]) -> bytes:
             raise ValueError(f"clonal/spatial empirical report exceeds {MAX_OUTPUT_BYTES} serialized bytes")
         encoded.extend(chunk_bytes)
     encoded.extend(b"\n")
+    if validate and isinstance(report, Mapping) and "schema_id" in report:
+        _validate_emitted_report(report)
     return bytes(encoded)

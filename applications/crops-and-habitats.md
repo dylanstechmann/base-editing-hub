@@ -148,7 +148,7 @@ and no-clobber exit 2, empty stdout, and unchanged destinations. All 19 prior
 artifact/request and 7 prior composed hashes remained unchanged under both seeds;
 no-plant outputs lacked plant vocabulary. `git diff --check` was clean, and the
 21-path secrets review found only the descriptive `ANALYSIS_KIND` false positive
-with no credentials. Logs are in `/tmp/kilo/wave24-readonly-9YitH1sI/`. Exact
+with no credentials. Exact
 native/request/composed pins and replay/
 no-clobber commands are in the guide and
 [`../docs/CROSS_MODEL_SAFETY_LEDGER.md`](../docs/CROSS_MODEL_SAFETY_LEDGER.md).

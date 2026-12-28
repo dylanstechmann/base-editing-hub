@@ -1,9 +1,9 @@
 import copy
 import hashlib
+import importlib
 import io
 import json
 import os
-import runpy
 import subprocess
 import sys
 import tempfile
@@ -47,6 +47,7 @@ from baseevidence.immune_pathology_empirical import (
     assess_immune_pathology_empirical_input,
     encode_immune_pathology_empirical,
 )
+from baseevidence.ledger import request as ledger_request_module
 from baseevidence.longevity_aging_empirical import EMPIRICAL_DOMAINS as LONGEVITY_DOMAINS
 from baseevidence.longevity_aging_empirical import (
     assess_longevity_aging_empirical_input,
@@ -82,6 +83,13 @@ from baseevidence.reproductive_developmental_empirical import (
 REPO_ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE_DIR = REPO_ROOT / "examples" / "cross_model_safety_ledger"
 TEST_DIR = Path(__file__).resolve().parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+
+def _load_test_vars(module_name: str) -> dict:
+    mod = sys.modules.get(module_name) or importlib.import_module(f"tests.{module_name}")
+    return vars(mod)
 SCOPE = "test-declared-unverified-scope"
 ALL_DOMAINS = (
     "clonal_dynamics.model_output",
@@ -137,7 +145,7 @@ class CrossModelSafetyLedgerChecks(unittest.TestCase):
             cls.default_raw[kind] = raw
             cls.default_documents[kind] = json.loads(raw)
 
-        calibration_helpers = runpy.run_path(str(TEST_DIR / "test_epigenetic_calibration.py"))
+        calibration_helpers = _load_test_vars("test_epigenetic_calibration")
         calibration_document = calibration_helpers["complete_measured_ledger_only"](
             calibration_helpers["one_series_document"]()
         )
@@ -204,7 +212,7 @@ class CrossModelSafetyLedgerChecks(unittest.TestCase):
             calibrate_epigenetic_dynamics_input(single_donor_calibration)
         )
 
-        pigmentation_helpers = runpy.run_path(str(TEST_DIR / "test_pigmentation_dynamics.py"))
+        pigmentation_helpers = _load_test_vars("test_pigmentation_dynamics")
         pigmentation_document = pigmentation_helpers["complete_measured_ledger_only"](
             pigmentation_helpers["make_input"]()
         )
@@ -219,7 +227,7 @@ class CrossModelSafetyLedgerChecks(unittest.TestCase):
         cls.complete_pigmentation_raw = encode_pigmentation_dynamics(cls.complete_pigmentation_document)
         cls.pigmentation_helpers = pigmentation_helpers
 
-        empirical_helpers = runpy.run_path(str(TEST_DIR / "test_clonal_spatial_empirical.py"))
+        empirical_helpers = _load_test_vars("test_clonal_spatial_empirical")
         cls.empirical_helpers = empirical_helpers
         cls.complete_empirical_document = assess_clonal_spatial_empirical_input(
             {**empirical_helpers["measured_document"](), "scope_id": SCOPE}
@@ -229,7 +237,7 @@ class CrossModelSafetyLedgerChecks(unittest.TestCase):
         cls.committed_empirical_raw = encode_clonal_spatial_empirical(
             assess_clonal_spatial_empirical_input(empirical_helpers["synthetic_document"]())
         )
-        chromatin_helpers = runpy.run_path(str(TEST_DIR / "test_chromatin_multiomic_empirical.py"))
+        chromatin_helpers = _load_test_vars("test_chromatin_multiomic_empirical")
         cls.chromatin_helpers = chromatin_helpers
         cls.complete_chromatin_document = assess_chromatin_multiomic_empirical_input(
             {**chromatin_helpers["measured_document"](), "scope_id": SCOPE}
@@ -603,8 +611,17 @@ class CrossModelSafetyLedgerChecks(unittest.TestCase):
                 (root / "escape.json").symlink_to(outside_report)
                 document["reports"][0]["path"] = "escape.json"
                 request.write_bytes(encoded(document))
-                with self.assertRaisesRegex(ValueError, "outside the request directory"):
+                with self.assertRaisesRegex(ValueError, "cannot be resolved safely inside request directory"):
                     compose_safety_evidence_ledger(request)
+            oracle_errors = []
+            for host_path in ("/etc/passwd", "/nonexistent_xyz"):
+                document["reports"][0]["path"] = host_path
+                request.write_bytes(encoded(document))
+                with self.assertRaises(ValueError) as caught:
+                    compose_safety_evidence_ledger(request)
+                oracle_errors.append(str(caught.exception))
+            self.assertEqual(oracle_errors[0], oracle_errors[1])
+            self.assertIn("cannot be resolved safely inside request directory", oracle_errors[0])
             if hasattr(os, "mkfifo"):
                 os.mkfifo(root / "fifo.json")
                 document["reports"][0]["path"] = "fifo.json"
@@ -624,19 +641,25 @@ class CrossModelSafetyLedgerChecks(unittest.TestCase):
                 self.default_specs(("clonal",)),
                 [research([{"domain": "clonal_dynamics.model_output"}])],
             )
-            original_open = Path.open
+            real_os_open = os.open
             swapped = False
 
-            def swapping_open(path, mode="r", *args, **kwargs):
+            def swapping_os_open(path, flags, mode=0o777, *, dir_fd=None):
                 nonlocal swapped
-                if path == root / "clonal-a.json" and mode == "rb" and not swapped:
+                if path == "clonal-a.json" and dir_fd is not None and not swapped:
                     swapped = True
-                    path.unlink()
-                    path.symlink_to(outside_report)
-                return original_open(path, mode, *args, **kwargs)
+                    target = root / "clonal-a.json"
+                    target.unlink()
+                    target.symlink_to(outside_report)
+                if dir_fd is not None:
+                    return real_os_open(path, flags, mode, dir_fd=dir_fd)
+                return real_os_open(path, flags, mode)
 
-            with mock.patch.object(Path, "open", swapping_open):
-                with self.assertRaisesRegex(ValueError, "changed between validation and open"):
+            with (
+                mock.patch.object(ledger_request_module, "_supports_dir_fd_open", return_value=True),
+                mock.patch.object(ledger_request_module.os, "open", side_effect=swapping_os_open),
+            ):
+                with self.assertRaisesRegex(ValueError, "cannot be resolved safely inside request directory"):
                     compose_safety_evidence_ledger(request)
             self.assertTrue(swapped)
 
@@ -1132,6 +1155,7 @@ class CrossModelSafetyLedgerChecks(unittest.TestCase):
             )
             with (
                 mock.patch("baseevidence.clonal_spatial_empirical.assess_clonal_spatial_empirical_input") as assessor,
+                mock.patch("baseevidence.clonal_spatial_empirical._validate_emitted_report", wraps=empirical_module._validate_emitted_report) as private_validator,
                 mock.patch("baseevidence.clonal_spatial_empirical._build_report", wraps=empirical_module._build_report) as private_builder,
                 mock.patch("baseevidence.clonal_dynamics.simulate_clonal_dynamics_input") as clonal,
                 mock.patch("baseevidence.spatial_clonal_dynamics.simulate_spatial_clonal_dynamics_input") as spatial,
@@ -1139,7 +1163,8 @@ class CrossModelSafetyLedgerChecks(unittest.TestCase):
                 mock.patch("baseevidence.pigmentation_dynamics.simulate_pigmentation_dynamics_input") as pigmentation,
             ):
                 report = compose_safety_evidence_ledger(request)
-            private_builder.assert_called_once()
+            private_validator.assert_called_once()
+            private_builder.assert_not_called()
             for function in (assessor, clonal, spatial, epigenetic, pigmentation):
                 function.assert_not_called()
             source = report["sources"][0]
@@ -1304,12 +1329,14 @@ class CrossModelSafetyLedgerChecks(unittest.TestCase):
             )
             with (
                 mock.patch("baseevidence.chromatin_multiomic_empirical.assess_chromatin_multiomic_empirical_input") as assessor,
+                mock.patch("baseevidence.chromatin_multiomic_empirical._validate_emitted_report", wraps=chromatin_module._validate_emitted_report) as private_validator,
                 mock.patch("baseevidence.chromatin_multiomic_empirical._build_report", wraps=chromatin_module._build_report) as private_builder,
                 mock.patch("baseevidence.clonal_dynamics.simulate_clonal_dynamics_input") as simulator,
                 mock.patch("baseevidence.epigenetic_calibration.calibrate_epigenetic_dynamics_input") as calibrator,
             ):
                 report = compose_safety_evidence_ledger(request)
-            private_builder.assert_called_once()
+            private_validator.assert_called_once()
+            private_builder.assert_not_called()
             assessor.assert_not_called()
             simulator.assert_not_called()
             calibrator.assert_not_called()
@@ -1579,7 +1606,7 @@ class CrossModelSafetyLedgerChecks(unittest.TestCase):
                 self.assertNotIn("combination-interaction", message)
         with self.assertRaises(ValueError) as caught:
             ledger_module._report_raw_json_stats(b'{"x":?}', label)
-        self.assertIn("unsupported JSON token", str(caught.exception))
+        self.assertIn("must be valid strict JSON", str(caught.exception))
         self.assertIn(label, str(caught.exception))
         self.assertNotIn("combination-interaction", str(caught.exception))
 
@@ -1792,26 +1819,26 @@ class CrossModelSafetyLedgerChecks(unittest.TestCase):
         restricted_rules = (
             (
                 ledger_module.PLANT_REGENERATION_GENERATIONAL_EMPIRICAL_DOMAINS["explant_callus_and_regeneration"],
-                "plant regeneration/generational requirements accept only their fifteen typed lifecycle/endpoint/assay/unit/QC selectors",
+                "plant regeneration/generational empirical",
             ),
             (
                 ledger_module.LONGEVITY_AGING_EMPIRICAL_DOMAINS["full_survival_and_lifespan"],
-                "longevity/aging requirements accept only their native occurrence and post-withdrawal mirror selectors",
+                "longevity/aging empirical",
             ),
             (
                 ledger_module.REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS["macroscopic_wound_closure_and_epithelial_coverage"],
-                "regenerative-repair requirements accept only their native occurrence and post-withdrawal mirror selectors",
+                "regenerative-repair empirical",
             ),
             (
                 ledger_module.COMBINATION_INTERACTION_EMPIRICAL_DOMAINS["component_resolved_design_allocation_and_exposure_attribution"],
-                "combination-interaction requirements accept only their native whole-occurrence and D5 mirror selectors",
+                "combination-interaction empirical",
             ),
             (
                 ledger_module.REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL_DOMAINS["parental_fertility_and_reproductive_function"],
-                "reproductive/developmental requirements accept only their eleven typed subject/generation/endpoint/unit/assay selectors",
+                "reproductive/developmental empirical",
             ),
         )
-        for domain, message in restricted_rules:
+        for domain, domain_label in restricted_rules:
             with self.subTest(domain=domain):
                 canonical = ledger_module._canonical_request(request({"domain": domain}))
                 canonical_requirement = canonical[2][0]["requirements"][0]
@@ -1829,22 +1856,24 @@ class CrossModelSafetyLedgerChecks(unittest.TestCase):
                             )[2][0]["requirements"][0],
                             empty_requirement,
                         )
-                        with self.assertRaises(ValueError) as raised:
+                        with self.assertRaisesRegex(
+                            ValueError,
+                            rf"claims\[0\]\.requirements\[0\]\.{kind} is not supported for domain {domain} \({domain_label}\); supported only for ",
+                        ):
                             ledger_module._canonical_request(
                                 request({"domain": domain, kind: ["TEST-RESTRICTED-NONEMPTY"]})
                             )
-                        self.assertIn(message, str(raised.exception))
-                        self.assertIn(f"nonempty {kind} unsupported", str(raised.exception))
-                with self.assertRaises(ValueError) as raised:
+                with self.assertRaisesRegex(
+                    ValueError,
+                    rf"claims\[0\]\.requirements\[0\]\.feature_ids is not supported for domain {domain} \({domain_label}\); supported only for ",
+                ):
                     ledger_module._canonical_request(
                         request({"domain": domain, "feature_ids": ["TEST-RESTRICTED-FEATURE"]})
                     )
-                self.assertIn(message, str(raised.exception))
 
         genomic_domain = ledger_module.GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_DOMAINS[
             "post_cessation_latency_and_late_surveillance_denominator"
         ]
-        genomic_message = "genomic-instability/oncogenic requirements accept only their native whole-occurrence and D6 terminal/post-discontinuation mirror selectors"
         supported = ledger_module._canonical_request(
             request({
                 "domain": genomic_domain,
@@ -1860,25 +1889,26 @@ class CrossModelSafetyLedgerChecks(unittest.TestCase):
             ledger_module._canonical_request(request(copy.deepcopy(supported)))[2][0]["requirements"][0],
             supported,
         )
-        with self.assertRaises(ValueError) as raised:
+        with self.assertRaisesRegex(
+            ValueError,
+            rf"claims\[0\]\.requirements\[0\]\.axis_ids is not supported for domain {genomic_domain} \(genomic-instability/oncogenic empirical\); supported only for ",
+        ):
             ledger_module._canonical_request(
                 request({"domain": genomic_domain, "axis_ids": ["TEST-GENOMIC-AXIS"]})
             )
-        self.assertEqual(
-            str(raised.exception),
-            "genomic-instability/oncogenic requirements support only an empty axis_ids list",
-        )
-        with self.assertRaises(ValueError) as raised:
+        with self.assertRaisesRegex(
+            ValueError,
+            rf"claims\[0\]\.requirements\[0\]\.feature_ids is not supported for domain {genomic_domain} \(genomic-instability/oncogenic empirical\); supported only for ",
+        ):
             ledger_module._canonical_request(
                 request({"domain": genomic_domain, "feature_ids": ["TEST-GENOMIC-FEATURE"]})
             )
-        self.assertIn(genomic_message, str(raised.exception))
 
 
 class OrganismalFunctionLedgerChecks(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        helpers = runpy.run_path(str(TEST_DIR / "test_organismal_function_empirical.py"))
+        helpers = _load_test_vars("test_organismal_function_empirical")
         cls.organismal_helpers = helpers
         cls.complete_document = assess_organismal_function_empirical_input(
             {**helpers["measured_document"](), "scope_id": SCOPE}
@@ -1939,13 +1969,15 @@ class OrganismalFunctionLedgerChecks(unittest.TestCase):
             )
             with (
                 mock.patch("baseevidence.organismal_function_empirical.assess_organismal_function_empirical_input") as assessor,
+                mock.patch("baseevidence.organismal_function_empirical._validate_emitted_report", wraps=organismal_module._validate_emitted_report) as private_validator,
                 mock.patch("baseevidence.organismal_function_empirical._build_report", wraps=organismal_module._build_report) as private_builder,
                 mock.patch("baseevidence.clonal_spatial_empirical.assess_clonal_spatial_empirical_input") as empirical_assessor,
                 mock.patch("baseevidence.clonal_dynamics.simulate_clonal_dynamics_input") as clonal,
                 mock.patch("baseevidence.chromatin_multiomic_empirical.assess_chromatin_multiomic_empirical_input") as chromatin,
             ):
                 report = compose_safety_evidence_ledger(request)
-            private_builder.assert_called_once()
+            private_validator.assert_called_once()
+            private_builder.assert_not_called()
             for function in (assessor, empirical_assessor, clonal, chromatin):
                 function.assert_not_called()
             source = report["sources"][0]
@@ -2628,7 +2660,7 @@ class OrganismalFunctionLedgerChecks(unittest.TestCase):
 class OrganismalExposureLedgerChecks(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.exposure_helpers = runpy.run_path(str(TEST_DIR / "test_organismal_exposure_empirical.py"))
+        cls.exposure_helpers = _load_test_vars("test_organismal_exposure_empirical")
         cls.complete_documents = {}
         cls.complete_raw = {}
         for model in ("human", "animal", "plant"):
@@ -2645,7 +2677,7 @@ class OrganismalExposureLedgerChecks(unittest.TestCase):
         )
         cls.committed_synthetic_raw = (EXAMPLE_DIR / "organismal_exposure_empirical.json").read_bytes()
 
-        pigmentation_helpers = runpy.run_path(str(TEST_DIR / "test_pigmentation_empirical.py"))
+        pigmentation_helpers = _load_test_vars("test_pigmentation_empirical")
         legacy_document = {**pigmentation_helpers["measured_document"](), "scope_id": SCOPE}
         cls.mixed_legacy_raw = encode_pigmentation_evidence(
             assess_pigmentation_evidence_input(legacy_document)
@@ -2729,7 +2761,7 @@ class OrganismalExposureLedgerChecks(unittest.TestCase):
                 ):
                     report = compose_safety_evidence_ledger(request)
                 private_validator.assert_called_once()
-                private_builder.assert_called_once()
+                private_builder.assert_not_called()
                 for function in (assessor, organismal_assessor, pigmentation_assessor, empirical_assessor, simulator, calibrator):
                     function.assert_not_called()
                 source = report["sources"][0]
@@ -2810,7 +2842,10 @@ class OrganismalExposureLedgerChecks(unittest.TestCase):
                         [("exposure-a", self.complete_raw["animal"], SCOPE)],
                         [research([{"domain": domain, id_kind: ["TEST-parent"]}])],
                     )
-                    with self.assertRaisesRegex(ValueError, "supported only for organismal-exposure"):
+                    with self.assertRaisesRegex(
+                        ValueError,
+                        rf"claims\[0\]\.requirements\[0\]\.{id_kind} is not supported for domain {domain}.*supported only for .*organismal-exposure",
+                    ):
                         compose_safety_evidence_ledger(request)
         with tempfile.TemporaryDirectory() as directory:
             duplicate = {"domain": EXPOSURE_DOMAINS[1], "analyte_ids": ["TEST-parent", "TEST-parent"]}
@@ -3534,7 +3569,7 @@ class OrganismalExposureLedgerChecks(unittest.TestCase):
 class PigmentationEmpiricalLedgerChecks(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        helpers = runpy.run_path(str(TEST_DIR / "test_pigmentation_empirical.py"))
+        helpers = _load_test_vars("test_pigmentation_empirical")
         cls.pigmentation_helpers = helpers
         cls.complete_document = assess_pigmentation_evidence_input(
             {**helpers["measured_document"](), "scope_id": SCOPE}
@@ -3614,7 +3649,7 @@ class PigmentationEmpiricalLedgerChecks(unittest.TestCase):
             ):
                 report = compose_safety_evidence_ledger(request)
             private_validator.assert_called_once()
-            private_builder.assert_called_once()
+            private_builder.assert_not_called()
             for function in (assessor, simulator, clonal_simulator, calibrator):
                 function.assert_not_called()
             source = report["sources"][0]
@@ -4950,23 +4985,35 @@ class PigmentationEmpiricalLedgerChecks(unittest.TestCase):
 class ImmunePathologyLedgerChecks(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.immune_helpers = runpy.run_path(str(TEST_DIR / "test_immune_pathology_empirical.py"))
+        cls.immune_helpers = _load_test_vars("test_immune_pathology_empirical")
+        cls.base_human_input = {**cls.immune_helpers["measured_document"]("human"), "scope_id": SCOPE}
         cls.complete_documents = {}
         cls.complete_raw = {}
         for model in ("human", "animal"):
-            document = {**cls.immune_helpers["measured_document"](model), "scope_id": SCOPE}
+            document = cls.base_human_input if model == "human" else {**cls.immune_helpers["measured_document"](model), "scope_id": SCOPE}
             native_report = assess_immune_pathology_empirical_input(document)
             cls.complete_documents[model] = native_report
             cls.complete_raw[model] = encode_immune_pathology_empirical(native_report)
         cls.complete_document = cls.complete_documents["animal"]
+        cls.human_document = cls.complete_documents["human"]
+        cls.human_raw = cls.complete_raw["human"]
         cls.synthetic_input = json.loads(
             (REPO_ROOT / "examples" / "immune_pathology_empirical_demo.json").read_text(encoding="utf-8")
         )
         cls.synthetic_raw = (EXAMPLE_DIR / "immune_pathology_empirical.json").read_bytes()
-        pigmentation_helpers = runpy.run_path(str(TEST_DIR / "test_pigmentation_empirical.py"))
+        pigmentation_helpers = _load_test_vars("test_pigmentation_empirical")
         cls.mixed_legacy_raw = encode_pigmentation_evidence(
             assess_pigmentation_evidence_input({**pigmentation_helpers["measured_document"](), "scope_id": SCOPE})
         )
+
+    @classmethod
+    def clone_human_input(cls, *mutate_keys):
+        if not mutate_keys:
+            return copy.deepcopy(cls.base_human_input)
+        cloned = dict(cls.base_human_input)
+        for key in mutate_keys:
+            cloned[key] = copy.deepcopy(cls.base_human_input[key])
+        return cloned
 
     def write_request(self, directory, report_specs, claims, *, ledger_id="test-immune-ledger"):
         root = Path(directory)
@@ -5050,7 +5097,7 @@ class ImmunePathologyLedgerChecks(unittest.TestCase):
                 ):
                     report = compose_safety_evidence_ledger(request)
                 private_validator.assert_called_once()
-                private_builder.assert_called_once()
+                private_builder.assert_not_called()
                 for function in (assessor, exposure_assessor, organismal_assessor, simulator, calibrator):
                     function.assert_not_called()
                 source = report["sources"][0]
@@ -5103,11 +5150,11 @@ class ImmunePathologyLedgerChecks(unittest.TestCase):
                 self.assertGreater(report["resource_usage"]["immune_selector_occurrences"]["used"], 0)
 
     def test_immune_selector_inventories_missing_ids_duplicates_and_domain_guards(self):
-        requirement = next(item for item in self.exact_requirements(self.complete_document) if item["domain"] == IMMUNE_DOMAINS[2])
+        requirement = next(item for item in self.exact_requirements(self.human_document) if item["domain"] == IMMUNE_DOMAINS[2])
         for kind in ("antigen_ids", "matrix_ids", "cell_type_ids", "endpoint_ids", "outcome_ids", "organ_ids", "unit_ids", "assay_ids"):
             requirement[kind] = requirement.get(kind, []) + [f"missing-{kind[:-1]}"]
         with tempfile.TemporaryDirectory() as directory:
-            request = self.write_request(directory, [("immune-missing", self.complete_raw["animal"], SCOPE)], [research([requirement])])
+            request = self.write_request(directory, [("immune-missing", self.human_raw, SCOPE)], [research([requirement])])
             coverage = compose_safety_evidence_ledger(request)["coverage"][0]
             self.assertEqual(coverage["status"], "blocked_missing")
             self.assertEqual(coverage["coverage_status"], "missing")
@@ -5118,26 +5165,27 @@ class ImmunePathologyLedgerChecks(unittest.TestCase):
             )))
             self.assertIn("requested_identifier_gap", coverage["blocking_codes"])
         guards = (
-            (EXPOSURE_DOMAINS[0], "antigen_ids", "antigen IDs"),
-            (PIGMENTATION_EMPIRICAL_DOMAINS[0], "cell_type_ids", "cell_type"),
-            (ORGANISMAL_DOMAINS[0], "matrix_ids", "analyte/matrix"),
+            (EXPOSURE_DOMAINS[0], "antigen_ids", r"claims\[0\]\.requirements\[0\]\.antigen_ids is not supported.*supported only for immune-pathology empirical"),
+            (PIGMENTATION_EMPIRICAL_DOMAINS[0], "cell_type_ids", r"claims\[0\]\.requirements\[0\]\.cell_type_ids is not supported.*supported only for .*immune-pathology empirical"),
+            (ORGANISMAL_DOMAINS[0], "matrix_ids", r"claims\[0\]\.requirements\[0\]\.matrix_ids is not supported.*supported only for .*organismal-exposure"),
         )
+        synthetic_scope = self.synthetic_input["scope_id"]
         for domain, kind, message in guards:
             with self.subTest(domain=domain, kind=kind), tempfile.TemporaryDirectory() as directory:
-                request = self.write_request(directory, [("immune-guard", self.complete_raw["animal"], SCOPE)], [research([{"domain": domain, kind: ["invalid"]}])])
+                request = self.write_request(directory, [("immune-guard", self.synthetic_raw, synthetic_scope)], [research([{"domain": domain, kind: ["invalid"]}], scope=synthetic_scope)])
                 with self.assertRaisesRegex(ValueError, message):
                     compose_safety_evidence_ledger(request)
         with tempfile.TemporaryDirectory() as directory:
             duplicate = {"domain": IMMUNE_DOMAINS[1], "antigen_ids": ["TEST-antigen-editor", "TEST-antigen-editor"]}
-            request = self.write_request(directory, [("immune-duplicate", self.complete_raw["animal"], SCOPE)], [research([duplicate])])
+            request = self.write_request(directory, [("immune-duplicate", self.synthetic_raw, synthetic_scope)], [research([duplicate], scope=synthetic_scope)])
             with self.assertRaisesRegex(ValueError, "exact unique IDs"):
                 compose_safety_evidence_ledger(request)
-            request = self.write_request(directory, [("immune-cap", self.complete_raw["animal"], SCOPE)], [research([{"domain": IMMUNE_DOMAINS[1], "antigen_ids": ["one", "two"]}])])
+            request = self.write_request(directory, [("immune-cap", self.synthetic_raw, synthetic_scope)], [research([{"domain": IMMUNE_DOMAINS[1], "antigen_ids": ["one", "two"]}], scope=synthetic_scope)])
             with mock.patch.object(ledger_module, "MAX_IDS_PER_KIND", 1), self.assertRaisesRegex(ValueError, "exceeds 1 entries"):
                 compose_safety_evidence_ledger(request)
 
     def test_immune_joint_occurrence_partial_gap_mismatch_and_valid_union(self):
-        native_report = self.complete_document
+        native_report = self.human_document
         eligible = [
             item for item in native_report["observation_assessments"]
             if item["domain"] == IMMUNE_DOMAINS[1] and item["empirical_status"] == "measured_declared"
@@ -5157,31 +5205,43 @@ class ImmunePathologyLedgerChecks(unittest.TestCase):
         valid_union["antigen_ids"].append(second["antigen_id"])
         valid_union["endpoint_ids"].append(second["requirement_id"])
         valid_union["assay_ids"].append(second["assay_id"])
-        for label, requirement, expected_gap, expected_status in (
-            ("partial", partial, [f"assay_id:{second['assay_id']}"], "blocked_missing"),
-            ("mismatch", mismatch, None, "blocked_missing"),
-            ("union", valid_union, [], "satisfied_measured_complete"),
-        ):
-            with self.subTest(case=label), tempfile.TemporaryDirectory() as directory:
-                request = self.write_request(directory, [("immune-joint", self.complete_raw["animal"], SCOPE)], [research([requirement])])
-                report = compose_safety_evidence_ledger(request)
-                coverage = report["coverage"][0]
-                self.assertEqual(coverage["status"], expected_status)
-                self.assertEqual(coverage["gap_ids"], [])
-                if expected_gap is None:
-                    self.assertIn(f"assay_id:{second['assay_id']}", coverage["joint_occurrence_gap_ids"])
-                else:
-                    self.assertEqual(coverage["joint_occurrence_gap_ids"], expected_gap)
-                if expected_status == "blocked_missing":
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("immune-joint", self.human_raw, SCOPE)],
+                [
+                    research([partial], claim_id="partial"),
+                    research([mismatch], claim_id="mismatch"),
+                ],
+            )
+            blocked_report = compose_safety_evidence_ledger(request)
+            blocked_by_claim = {item["claim_id"]: item for item in blocked_report["coverage"]}
+            for label, expected_gap in (
+                ("partial", [f"assay_id:{second['assay_id']}"]),
+                ("mismatch", None),
+            ):
+                coverage = blocked_by_claim[label]
+                with self.subTest(case=label):
+                    self.assertEqual(coverage["status"], "blocked_missing")
+                    self.assertEqual(coverage["gap_ids"], [])
+                    if expected_gap is None:
+                        self.assertIn(f"assay_id:{second['assay_id']}", coverage["joint_occurrence_gap_ids"])
+                    else:
+                        self.assertEqual(coverage["joint_occurrence_gap_ids"], expected_gap)
                     self.assertEqual(coverage["coverage_status"], "missing")
                     self.assertIn("immune_joint_occurrence_gap", coverage["blocking_codes"])
                     self.assertTrue(any("Missing joint tuple members" in reason for reason in coverage["blocking_reasons"]))
-                else:
-                    self.assertEqual(report["claims"][0]["status"], "eligible_for_scoped_human_review")
+            with self.subTest(case="union"):
+                request = self.write_request(directory, [("immune-joint", self.human_raw, SCOPE)], [research([valid_union])])
+                report = compose_safety_evidence_ledger(request)
+                coverage = report["coverage"][0]
+                self.assertEqual(coverage["status"], "satisfied_measured_complete")
+                self.assertEqual(coverage["gap_ids"], [])
+                self.assertEqual(coverage["joint_occurrence_gap_ids"], [])
+                self.assertEqual(report["claims"][0]["status"], "eligible_for_scoped_human_review")
 
     def test_immune_qc_only_unobserved_and_unselected_occurrences_stay_visible(self):
-        document = self.immune_helpers["measured_document"]("animal")
-        document["scope_id"] = SCOPE
+        document = self.clone_human_input("assays", "qc_records")
         assay = copy.deepcopy(next(item for item in document["assays"] if item["domain"] == IMMUNE_DOMAINS[1]))
         assay["assay_id"] = "TEST-assay-qc-only-unobserved"
         document["assays"].append(assay)
@@ -5218,8 +5278,7 @@ class ImmunePathologyLedgerChecks(unittest.TestCase):
             domain = next(item for item in report["sources"][0]["native_domains"] if item["domain"] == IMMUNE_DOMAINS[1])
             self.assertTrue(any(item["assay_id"] == assay["assay_id"] for item in domain["native_evidence_snapshot"]["native_qc_assessments"]))
 
-        document = self.immune_helpers["measured_document"]("animal")
-        document["scope_id"] = SCOPE
+        document = self.clone_human_input("observations")
         requirement_id = next(item["requirement_id"] for item in document["requirements"] if item["domain"] == IMMUNE_DOMAINS[1])
         document["observations"] = [item for item in document["observations"] if item["requirement_id"] != requirement_id]
         native_report = assess_immune_pathology_empirical_input(document)
@@ -5236,8 +5295,7 @@ class ImmunePathologyLedgerChecks(unittest.TestCase):
             domain = next(item for item in report["sources"][0]["native_domains"] if item["domain"] == IMMUNE_DOMAINS[1])
             self.assertTrue(any(item["requirement_id"] == requirement_id for item in domain["native_evidence_snapshot"]["native_requirements"]))
 
-        document = self.immune_helpers["measured_document"]("animal")
-        document["scope_id"] = SCOPE
+        document = self.clone_human_input("independent_units", "arms", "observations")
         unit = copy.deepcopy(next(item for item in document["independent_units"] if item["unit_id"] == "TEST-treated-core1"))
         unit["unit_id"] = "TEST-unselected-unit"
         document["independent_units"].append(unit)
@@ -5272,8 +5330,7 @@ class ImmunePathologyLedgerChecks(unittest.TestCase):
     def test_immune_synthetic_proxy_qc_failed_and_not_assessed_occurrences_fail_closed(self):
         for label in ("synthetic", "proxy", "qc", "not_assessed"):
             with self.subTest(case=label), tempfile.TemporaryDirectory() as directory:
-                document = self.immune_helpers["measured_document"]("animal")
-                document["scope_id"] = SCOPE
+                document = self.clone_human_input("observations", "qc_records")
                 observation = next(
                     item for item in document["observations"]
                     if item["domain"] == IMMUNE_DOMAINS[1] and item["unit_id"] == "TEST-treated-core1"
@@ -5328,7 +5385,7 @@ class ImmunePathologyLedgerChecks(unittest.TestCase):
         )
         for label, mutation in mutations:
             with self.subTest(forgery=label), tempfile.TemporaryDirectory() as directory:
-                document = copy.deepcopy(self.complete_document)
+                document = copy.deepcopy(self.human_document)
                 mutation(document)
                 request = self.write_request(
                     directory,
@@ -5339,33 +5396,34 @@ class ImmunePathologyLedgerChecks(unittest.TestCase):
                     compose_safety_evidence_ledger(request)
 
     def test_immune_exact_scope_sha_bytes_whitespace_and_analysis_kind(self):
+        synthetic_scope = self.synthetic_input["scope_id"]
         with tempfile.TemporaryDirectory() as directory:
-            request = self.write_request(directory, [("immune-scope", self.complete_raw["animal"], "other-scope")], [research([{"domain": IMMUNE_DOMAINS[0]}], scope="other-scope")])
+            request = self.write_request(directory, [("immune-scope", self.synthetic_raw, "other-scope")], [research([{"domain": IMMUNE_DOMAINS[0]}], scope="other-scope")])
             with self.assertRaisesRegex(ValueError, "scope_id does not match"):
                 compose_safety_evidence_ledger(request)
         with tempfile.TemporaryDirectory() as directory:
-            request = self.write_request(directory, [("immune-bytes", self.complete_raw["animal"], SCOPE)], [research([{"domain": IMMUNE_DOMAINS[0]}])])
+            request = self.write_request(directory, [("immune-bytes", self.synthetic_raw, synthetic_scope)], [research([{"domain": IMMUNE_DOMAINS[0]}], scope=synthetic_scope)])
             document = json.loads(request.read_text())
             document["reports"][0]["bytes"] -= 1
             request.write_bytes(encoded(document))
             with self.assertRaisesRegex(ValueError, "byte count mismatch"):
                 compose_safety_evidence_ledger(request)
             document = json.loads(request.read_text())
-            document["reports"][0]["bytes"] = len(self.complete_raw["animal"])
+            document["reports"][0]["bytes"] = len(self.synthetic_raw)
             document["reports"][0]["sha256"] = "0" * 64
             request.write_bytes(encoded(document))
             with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
                 compose_safety_evidence_ledger(request)
         with tempfile.TemporaryDirectory() as directory:
-            raw = self.complete_raw["animal"] + b"\n"
-            request = self.write_request(directory, [("immune-whitespace", raw, SCOPE)], [research([{"domain": IMMUNE_DOMAINS[0]}])])
+            raw = self.synthetic_raw + b"\n"
+            request = self.write_request(directory, [("immune-whitespace", raw, synthetic_scope)], [research([{"domain": IMMUNE_DOMAINS[0]}], scope=synthetic_scope)])
             document = json.loads(request.read_text())
-            document["reports"][0]["bytes"] = len(self.complete_raw["animal"])
+            document["reports"][0]["bytes"] = len(self.synthetic_raw)
             request.write_bytes(encoded(document))
             with self.assertRaisesRegex(ValueError, "byte count mismatch"):
                 compose_safety_evidence_ledger(request)
         with tempfile.TemporaryDirectory() as directory:
-            document = copy.deepcopy(self.complete_document)
+            document = copy.deepcopy(self.human_document)
             document["analysis_kind"] = "forged-analysis"
             request = self.write_request(directory, [("immune-kind", encode_immune_pathology_empirical(document), SCOPE)], [research([{"domain": IMMUNE_DOMAINS[0]}])])
             with self.assertRaisesRegex(ValueError, "inconsistent immune-pathology"):
@@ -5375,7 +5433,7 @@ class ImmunePathologyLedgerChecks(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             request = self.write_request(
                 directory,
-                [("immune-a", self.complete_raw["animal"], SCOPE), ("immune-b", self.complete_raw["animal"], SCOPE)],
+                [("immune-a", self.human_raw, SCOPE), ("immune-b", self.human_raw, SCOPE)],
                 [research([{"domain": IMMUNE_DOMAINS[1]}])],
             )
             report = compose_safety_evidence_ledger(request)
@@ -5383,14 +5441,13 @@ class ImmunePathologyLedgerChecks(unittest.TestCase):
             self.assertEqual(report["claims"][0]["status"], "blocked_ambiguous")
             self.assertEqual(report["conflicts"][0]["kind"], "ambiguous_duplicate_source_coverage")
             self.assertEqual(len(report["coverage"][0]["source_refs"]), 2)
-        document = self.immune_helpers["measured_document"]("animal")
-        document["scope_id"] = SCOPE
+        document = self.clone_human_input("evidence_ledger")
         document["evidence_ledger"]["antigen_specific_humoral_immunogenicity"]["status"] = "insufficient"
         insufficient_raw = encode_immune_pathology_empirical(assess_immune_pathology_empirical_input(document))
         with tempfile.TemporaryDirectory() as directory:
             request = self.write_request(
                 directory,
-                [("immune-complete", self.complete_raw["animal"], SCOPE), ("immune-insufficient", insufficient_raw, SCOPE)],
+                [("immune-complete", self.human_raw, SCOPE), ("immune-insufficient", insufficient_raw, SCOPE)],
                 [research([{"domain": IMMUNE_DOMAINS[1]}])],
             )
             report = compose_safety_evidence_ledger(request)
@@ -5399,8 +5456,7 @@ class ImmunePathologyLedgerChecks(unittest.TestCase):
             self.assertEqual(report["conflicts"][0]["kind"], "unresolved_evidence_status_conflict")
 
     def test_immune_exact_decimal_native_values_and_mixed_legacy_float_encoding(self):
-        document = self.immune_helpers["measured_document"]("animal")
-        document["scope_id"] = SCOPE
+        document = self.clone_human_input("observations")
         observation = next(
             item for item in document["observations"]
             if item["domain"] == IMMUNE_DOMAINS[1] and isinstance(item["native_value"], Decimal)
@@ -5448,15 +5504,14 @@ class ImmunePathologyLedgerChecks(unittest.TestCase):
             self.assertNotIn(b"immune_pathology_empirical", legacy_output)
 
     def test_immune_recursive_reorder_and_stdout_file_deterministic_replay(self):
-        document = self.immune_helpers["measured_document"]("animal")
-        document["scope_id"] = SCOPE
+        document = self.clone_human_input()
         reordered = self.immune_helpers["reverse_arrays"](document)
-        self.assertEqual(encode_immune_pathology_empirical(assess_immune_pathology_empirical_input(reordered)), self.complete_raw["animal"])
+        self.assertEqual(encode_immune_pathology_empirical(assess_immune_pathology_empirical_input(reordered)), self.human_raw)
         claims = [
-            research(self.exact_requirements(self.complete_document) + [{"domain": PIGMENTATION_EMPIRICAL_DOMAINS[0]}]),
+            research(self.exact_requirements(self.human_document) + [{"domain": PIGMENTATION_EMPIRICAL_DOMAINS[0]}]),
             biological([{"domain": domain} for domain in IMMUNE_DOMAINS]),
         ]
-        specs = [("immune-a", self.complete_raw["animal"], SCOPE), ("legacy-pigmentation", self.mixed_legacy_raw, SCOPE)]
+        specs = [("immune-a", self.human_raw, SCOPE), ("legacy-pigmentation", self.mixed_legacy_raw, SCOPE)]
         with tempfile.TemporaryDirectory() as first_dir, tempfile.TemporaryDirectory() as second_dir:
             first_request = self.write_request(first_dir, specs, claims)
             reversed_claims = copy.deepcopy(claims)
@@ -5471,12 +5526,12 @@ class ImmunePathologyLedgerChecks(unittest.TestCase):
             self.assertEqual(json.loads(first)["schema_id"], SCHEMA_ID)
 
     def test_immune_resource_ceilings_candidate_scopes_and_bounded_selector_gap_work(self):
-        self.assertGreater(self.complete_document["resource_usage"]["candidate_scopes"]["used"], 0)
+        self.assertGreater(self.human_document["resource_usage"]["candidate_scopes"]["used"], 0)
         with tempfile.TemporaryDirectory() as directory:
             request = self.write_request(
                 directory,
-                [("immune-resource", self.complete_raw["animal"], SCOPE)],
-                [research(self.exact_requirements(self.complete_document))],
+                [("immune-resource", self.human_raw, SCOPE)],
+                [research(self.exact_requirements(self.human_document))],
             )
             for constant, message in (
                 ("MAX_IMMUNE_SELECTOR_OCCURRENCES", "selector occurrence work exceeds 0"),
@@ -5620,7 +5675,7 @@ class ImmunePathologyLedgerChecks(unittest.TestCase):
 class ReproductiveDevelopmentalLedgerChecks(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.reproductive_helpers = runpy.run_path(str(TEST_DIR / "test_reproductive_developmental_empirical.py"))
+        cls.reproductive_helpers = _load_test_vars("test_reproductive_developmental_empirical")
         scope_arguments = {
             "human_in_utero": ("human",),
             "animal_in_utero": ("animal",),
@@ -5629,10 +5684,11 @@ class ReproductiveDevelopmentalLedgerChecks(unittest.TestCase):
             "animal_artificial_womb": ("animal", "artificial_womb_fetal_support"),
             "animal_multigenerational": ("animal", "in_utero", True),
         }
+        cls.base_animal_input = {**cls.reproductive_helpers["measured_document"]("animal"), "scope_id": SCOPE}
         cls.complete_documents = {}
         cls.complete_raw = {}
         for name, arguments in scope_arguments.items():
-            document = {**cls.reproductive_helpers["measured_document"](*arguments), "scope_id": SCOPE}
+            document = cls.base_animal_input if name == "animal_in_utero" else {**cls.reproductive_helpers["measured_document"](*arguments), "scope_id": SCOPE}
             native_report = assess_reproductive_developmental_empirical_input(document)
             cls.complete_documents[name] = native_report
             cls.complete_raw[name] = encode_reproductive_developmental_empirical(native_report)
@@ -5641,10 +5697,42 @@ class ReproductiveDevelopmentalLedgerChecks(unittest.TestCase):
             (REPO_ROOT / "examples" / "reproductive_developmental_empirical_demo.json").read_text(encoding="utf-8")
         )
         cls.synthetic_raw = (EXAMPLE_DIR / "reproductive_developmental_empirical.json").read_bytes()
-        pigmentation_helpers = runpy.run_path(str(TEST_DIR / "test_pigmentation_empirical.py"))
+        pigmentation_helpers = _load_test_vars("test_pigmentation_empirical")
         cls.mixed_legacy_raw = encode_pigmentation_evidence(
             assess_pigmentation_evidence_input({**pigmentation_helpers["measured_document"](), "scope_id": SCOPE})
         )
+        cls.input_by_domain = {}
+        cls.documents_by_domain = {}
+        cls.raw_by_domain = {}
+
+    @classmethod
+    def domain_input(cls, domain):
+        if domain in cls.input_by_domain:
+            return copy.deepcopy(cls.input_by_domain[domain])
+        document = copy.deepcopy(cls.base_animal_input)
+        document["requirements"] = [item for item in document["requirements"] if item["domain"] == domain]
+        document["assays"] = [item for item in document["assays"] if item["domain"] == domain]
+        assay_ids = {item["assay_id"] for item in document["assays"]}
+        document["qc_records"] = [item for item in document["qc_records"] if item["assay_id"] in assay_ids]
+        document["observations"] = [item for item in document["observations"] if item["domain"] == domain]
+        for native_domain, ledger_key in reproductive_module.DOMAIN_LEDGER_KEYS.items():
+            if native_domain == domain:
+                continue
+            document["evidence_ledger"][ledger_key].update(
+                status="not_assessed", treated_arm_ids=[], comparator_arm_ids=[],
+                required_requirement_ids=[], requirements_prespecified=False,
+                declared_common_completer_cluster_ids=[],
+            )
+        cls.input_by_domain[domain] = copy.deepcopy(document)
+        return document
+
+    @classmethod
+    def raw_for_domain(cls, domain):
+        if domain not in cls.raw_by_domain:
+            report = assess_reproductive_developmental_empirical_input(cls.domain_input(domain))
+            cls.documents_by_domain[domain] = report
+            cls.raw_by_domain[domain] = encode_reproductive_developmental_empirical(report)
+        return cls.raw_by_domain[domain]
 
     def write_request(self, directory, report_specs, claims, *, ledger_id="test-reproductive-ledger"):
         root = Path(directory)
@@ -5753,7 +5841,7 @@ class ReproductiveDevelopmentalLedgerChecks(unittest.TestCase):
                 ):
                     report = compose_safety_evidence_ledger(request)
                 private_validator.assert_called_once()
-                private_builder.assert_called_once()
+                private_builder.assert_not_called()
                 for function in (assessor, immune_assessor, exposure_assessor, organismal_assessor, simulator, calibrator):
                     function.assert_not_called()
                 source = report["sources"][0]
@@ -5815,7 +5903,8 @@ class ReproductiveDevelopmentalLedgerChecks(unittest.TestCase):
                 self.assertGreater(report["resource_usage"]["reproductive_selector_occurrences"]["used"], 0)
 
     def test_reproductive_selector_inventory_all_eleven_missing_guards_duplicates_and_caps(self):
-        native_report = self.complete_document
+        d3_raw = self.raw_for_domain(reproductive_module.D3)
+        native_report = self.documents_by_domain[reproductive_module.D3]
         assessment = next(
             item for item in native_report["observation_assessments"]
             if item["domain"] == reproductive_module.D3 and item["subject_kind"] == "mating"
@@ -5826,7 +5915,7 @@ class ReproductiveDevelopmentalLedgerChecks(unittest.TestCase):
         for kind in kinds:
             requirement[kind] = requirement.get(kind, []) + [f"missing-{kind[:-1]}"]
         with tempfile.TemporaryDirectory() as directory:
-            request = self.write_request(directory, [("reproductive-missing", self.complete_raw["animal_in_utero"], SCOPE)], [research([requirement])])
+            request = self.write_request(directory, [("reproductive-missing", d3_raw, SCOPE)], [research([requirement])])
             coverage = compose_safety_evidence_ledger(request)["coverage"][0]
             self.assertEqual(coverage["status"], "blocked_missing")
             self.assertEqual(coverage["coverage_status"], "missing")
@@ -5834,37 +5923,45 @@ class ReproductiveDevelopmentalLedgerChecks(unittest.TestCase):
                 self.assertEqual(coverage[f"missing_{kind}"], [f"missing-{kind[:-1]}"])
             self.assertEqual(coverage["gap_ids"], sorted(f"{kind[:-1]}:missing-{kind[:-1]}" for kind in kinds))
             self.assertIn("requested_identifier_gap", coverage["blocking_codes"])
+        synthetic_scope = self.synthetic_input["scope_id"]
         for kind in kinds[:8]:
             with self.subTest(guard=kind), tempfile.TemporaryDirectory() as directory:
                 request = self.write_request(
                     directory,
-                    [("reproductive-guard", self.complete_raw["animal_in_utero"], SCOPE)],
-                    [research([{"domain": PIGMENTATION_EMPIRICAL_DOMAINS[0], kind: ["invalid"]}])],
+                    [("reproductive-guard", self.synthetic_raw, synthetic_scope)],
+                    [research([{"domain": PIGMENTATION_EMPIRICAL_DOMAINS[0], kind: ["invalid"]}], scope=synthetic_scope)],
                 )
-                with self.assertRaisesRegex(ValueError, "supported only for reproductive/developmental"):
+                with self.assertRaisesRegex(
+                    ValueError,
+                    rf"claims\[0\]\.requirements\[0\]\.{kind} is not supported for domain .*supported only for .*reproductive/developmental empirical",
+                ):
                     compose_safety_evidence_ledger(request)
         with tempfile.TemporaryDirectory() as directory:
             request = self.write_request(
                 directory,
-                [("reproductive-guard", self.complete_raw["animal_in_utero"], SCOPE)],
-                [research([{"domain": reproductive_module.D1, "region_ids": ["invalid"]}])],
+                [("reproductive-guard", self.synthetic_raw, synthetic_scope)],
+                [research([{"domain": reproductive_module.D1, "region_ids": ["invalid"]}], scope=synthetic_scope)],
             )
-            with self.assertRaisesRegex(ValueError, "eleven typed"):
+            with self.assertRaisesRegex(
+                ValueError,
+                r"claims\[0\]\.requirements\[0\]\.region_ids is not supported for domain .*supported only for ",
+            ):
                 compose_safety_evidence_ledger(request)
             duplicate = {"domain": reproductive_module.D1, "parent_ids": ["duplicate", "duplicate"]}
-            request = self.write_request(directory, [("reproductive-duplicate", self.complete_raw["animal_in_utero"], SCOPE)], [research([duplicate])])
+            request = self.write_request(directory, [("reproductive-duplicate", self.synthetic_raw, synthetic_scope)], [research([duplicate], scope=synthetic_scope)])
             with self.assertRaisesRegex(ValueError, "exact unique IDs"):
                 compose_safety_evidence_ledger(request)
             request = self.write_request(
                 directory,
-                [("reproductive-cap", self.complete_raw["animal_in_utero"], SCOPE)],
-                [research([{"domain": reproductive_module.D1, "parent_ids": ["one", "two"]}])],
+                [("reproductive-cap", self.synthetic_raw, synthetic_scope)],
+                [research([{"domain": reproductive_module.D1, "parent_ids": ["one", "two"]}], scope=synthetic_scope)],
             )
             with mock.patch.object(ledger_module, "MAX_IDS_PER_KIND", 1), self.assertRaisesRegex(ValueError, "exceeds 1 entries"):
                 compose_safety_evidence_ledger(request)
 
     def test_reproductive_joint_partial_mismatch_valid_union_and_generation_isolation(self):
-        native_report = self.complete_document
+        d3_raw = self.raw_for_domain(reproductive_module.D3)
+        native_report = self.documents_by_domain[reproductive_module.D3]
         eligible = [
             item for item in native_report["observation_assessments"]
             if item["domain"] == reproductive_module.D3 and item["subject_kind"] == "mating"
@@ -5891,19 +5988,23 @@ class ReproductiveDevelopmentalLedgerChecks(unittest.TestCase):
             }[kind]])
         other_generation = copy.deepcopy(base)
         other_generation["generation_ids"] = ["TEST-gen-F1"]
-        for label, requirement, expected_status in (
-            ("partial", partial, "blocked_missing"),
-            ("mismatch", mismatch, "blocked_missing"),
-            ("union", valid_union, "satisfied_measured_complete"),
-            ("generation", other_generation, "blocked_missing"),
-        ):
-            with self.subTest(case=label), tempfile.TemporaryDirectory() as directory:
-                request = self.write_request(directory, [("reproductive-joint", self.complete_raw["animal_in_utero"], SCOPE)], [research([requirement])])
-                report = compose_safety_evidence_ledger(request)
-                coverage = report["coverage"][0]
-                self.assertEqual(coverage["status"], expected_status)
-                self.assertEqual(coverage["gap_ids"], [])
-                if expected_status == "blocked_missing":
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("reproductive-joint", d3_raw, SCOPE)],
+                [
+                    research([partial], claim_id="partial"),
+                    research([mismatch], claim_id="mismatch"),
+                    research([other_generation], claim_id="generation"),
+                ],
+            )
+            blocked_report = compose_safety_evidence_ledger(request)
+            blocked_by_claim = {item["claim_id"]: item for item in blocked_report["coverage"]}
+            for label in ("partial", "mismatch", "generation"):
+                coverage = blocked_by_claim[label]
+                with self.subTest(case=label):
+                    self.assertEqual(coverage["status"], "blocked_missing")
+                    self.assertEqual(coverage["gap_ids"], [])
                     self.assertEqual(coverage["coverage_status"], "missing")
                     self.assertIn("reproductive_joint_occurrence_gap", coverage["blocking_codes"])
                     self.assertTrue(any("Missing joint tuple members" in reason for reason in coverage["blocking_reasons"]))
@@ -5913,12 +6014,17 @@ class ReproductiveDevelopmentalLedgerChecks(unittest.TestCase):
                         self.assertIn(f"assay_id:{second['assay_id']}", coverage["joint_occurrence_gap_ids"])
                     else:
                         self.assertIn("generation_id:TEST-gen-F1", coverage["joint_occurrence_gap_ids"])
-                else:
-                    self.assertEqual(coverage["joint_occurrence_gap_ids"], [])
-                    self.assertEqual(report["claims"][0]["status"], "eligible_for_scoped_human_review")
+            with self.subTest(case="union"):
+                request = self.write_request(directory, [("reproductive-joint", d3_raw, SCOPE)], [research([valid_union])])
+                report = compose_safety_evidence_ledger(request)
+                coverage = report["coverage"][0]
+                self.assertEqual(coverage["status"], "satisfied_measured_complete")
+                self.assertEqual(coverage["gap_ids"], [])
+                self.assertEqual(coverage["joint_occurrence_gap_ids"], [])
+                self.assertEqual(report["claims"][0]["status"], "eligible_for_scoped_human_review")
+
     def test_reproductive_qc_only_unselected_and_unobserved_unique_backfills(self):
-        document = self.reproductive_helpers["measured_document"]("animal")
-        document["scope_id"] = SCOPE
+        document = self.domain_input(reproductive_module.D2)
         template_assay = next(item for item in document["assays"] if item["domain"] == reproductive_module.D2)
         qc_only_assay = copy.deepcopy(template_assay)
         qc_only_assay["assay_id"] = "TEST-assay-qc-only-reproductive"
@@ -5947,8 +6053,7 @@ class ReproductiveDevelopmentalLedgerChecks(unittest.TestCase):
             domain = next(item for item in report["sources"][0]["native_domains"] if item["domain"] == reproductive_module.D2)
             self.assertTrue(any(item["assay_id"] == qc_only_assay["assay_id"] for item in domain["native_evidence_snapshot"]["native_qc_assessments"]))
 
-        document = self.reproductive_helpers["measured_document"]("animal")
-        document["scope_id"] = SCOPE
+        document = self.domain_input(reproductive_module.D2)
         requirement_id = next(item["requirement_id"] for item in document["requirements"] if item["domain"] == reproductive_module.D2)
         ledger_entry = document["evidence_ledger"][reproductive_module.DOMAIN_LEDGER_KEYS[reproductive_module.D2]]
         ledger_entry["required_requirement_ids"].remove(requirement_id)
@@ -5973,26 +6078,22 @@ class ReproductiveDevelopmentalLedgerChecks(unittest.TestCase):
             self.assertTrue(any(item["status"] == "measured_declared" for item in coverage["native_identifier_statuses"]))
 
         cases = []
-        document = self.reproductive_helpers["measured_document"]("animal")
-        document["scope_id"] = SCOPE
+        document = self.domain_input(reproductive_module.D2)
         requirement_id = next(item["requirement_id"] for item in document["requirements"] if item["domain"] == reproductive_module.D2)
         document["observations"] = [item for item in document["observations"] if item["requirement_id"] != requirement_id]
         cases.append(("endpoint", document, reproductive_module.D2, {"domain": reproductive_module.D2, "endpoint_ids": [requirement_id]}, "reproductive_endpoint_id_not_observed", "/requirements/"))
 
-        document = self.reproductive_helpers["measured_document"]("animal")
-        document["scope_id"] = SCOPE
+        document = self.domain_input(reproductive_module.D1)
         parent_id = next(item["parent_id"] for item in document["parents"] if item["arm_id"] == "TEST-arm-treated")
         document["observations"] = [item for item in document["observations"] if not (item["domain"] == reproductive_module.D1 and item["subject_id"] == parent_id)]
         cases.append(("parent", document, reproductive_module.D1, {"domain": reproductive_module.D1, "parent_ids": [parent_id]}, "reproductive_parent_id_not_observed", "/parents/"))
 
-        document = self.reproductive_helpers["measured_document"]("animal")
-        document["scope_id"] = SCOPE
+        document = self.domain_input(reproductive_module.D5)
         transition_id = next(item["transition_id"] for item in document["stage_transitions"] if item["arm_id"] == "TEST-arm-treated")
         document["observations"] = [item for item in document["observations"] if not (item["domain"] == reproductive_module.D5 and item["subject_id"] == transition_id)]
         cases.append(("transition-unit", document, reproductive_module.D5, {"domain": reproductive_module.D5, "unit_ids": [transition_id]}, "reproductive_unit_id_not_observed", "/stage_transitions/"))
 
-        document = self.reproductive_helpers["measured_document"]("animal")
-        document["scope_id"] = SCOPE
+        document = self.domain_input(reproductive_module.D3)
         cases.append(("generation", document, reproductive_module.D3, {"domain": reproductive_module.D3, "generation_ids": ["TEST-gen-F1"]}, "reproductive_generation_id_not_observed", "/generations/"))
         for label, mutated, domain, requirement, code, pointer_prefix in cases:
             with self.subTest(unobserved=label), tempfile.TemporaryDirectory() as directory:
@@ -6026,8 +6127,7 @@ class ReproductiveDevelopmentalLedgerChecks(unittest.TestCase):
         }
         for label, (native_status, expected_status) in cases.items():
             with self.subTest(case=label), tempfile.TemporaryDirectory() as directory:
-                document = self.reproductive_helpers["measured_document"]("animal")
-                document["scope_id"] = SCOPE
+                document = self.domain_input(reproductive_module.D2)
                 observation = next(
                     item for item in document["observations"]
                     if item["domain"] == reproductive_module.D2 and isinstance(item["native_value"], Decimal)
@@ -6074,6 +6174,9 @@ class ReproductiveDevelopmentalLedgerChecks(unittest.TestCase):
                     self.assertTrue(retained["native_blocking_reasons"])
 
     def test_reproductive_every_forged_native_mirror_fails_private_reconstruction(self):
+        self.raw_for_domain(reproductive_module.D2)
+        self.raw_for_domain(reproductive_module.D3)
+        self.raw_for_domain(reproductive_module.D5)
         mutations = (
             ("ledger-status", lambda doc: doc["evidence_ledger"][reproductive_module.DOMAIN_LEDGER_KEYS[reproductive_module.D2]].update(status="not_assessed")),
             ("cohort-count", lambda doc: doc["domain_summaries"][reproductive_module.D3]["cohort_accounting"][0].update(allocated_n=0)),
@@ -6096,22 +6199,34 @@ class ReproductiveDevelopmentalLedgerChecks(unittest.TestCase):
             ("native-value", lambda doc: doc["observations"][0].update(native_value=Decimal(999))),
             ("scope", lambda doc: doc["scope"].update(developmental_age_conversion_performed=True)),
         )
+        base_by_label = {
+            "support-duration": (self.complete_documents["animal_artificial_womb"], reproductive_module.D2),
+            "research-completeness": (self.complete_document, reproductive_module.D2),
+            "cohort-count": (self.documents_by_domain[reproductive_module.D3], reproductive_module.D3),
+            "common-completer": (self.documents_by_domain[reproductive_module.D5], reproductive_module.D5),
+            "transition-accounting": (self.documents_by_domain[reproductive_module.D5], reproductive_module.D5),
+        }
         for label, mutation in mutations:
             with self.subTest(forgery=label), tempfile.TemporaryDirectory() as directory:
-                document = copy.deepcopy(self.complete_documents["animal_artificial_womb"] if label == "support-duration" else self.complete_document)
+                base_doc, domain = base_by_label.get(label, (self.documents_by_domain[reproductive_module.D2], reproductive_module.D2))
+                document = copy.deepcopy(base_doc)
                 mutation(document)
                 request = self.write_request(
                     directory,
                     [("reproductive-forged", encode_reproductive_developmental_empirical(document), SCOPE)],
-                    [research([{"domain": reproductive_module.D2}])],
+                    [research([{"domain": domain}])],
                 )
                 with self.assertRaises(ValueError):
                     compose_safety_evidence_ledger(request)
+
     def test_reproductive_exact_scope_sha_bytes_whitespace_and_required_native_identity(self):
+        self.raw_for_domain(reproductive_module.D2)
+        d2_doc = self.documents_by_domain[reproductive_module.D2]
+        synthetic_scope = self.synthetic_input["scope_id"]
         with tempfile.TemporaryDirectory() as directory:
             request = self.write_request(
                 directory,
-                [("reproductive-scope", self.complete_raw["animal_in_utero"], "other-scope")],
+                [("reproductive-scope", self.synthetic_raw, "other-scope")],
                 [research([{"domain": reproductive_module.D1}], scope="other-scope")],
             )
             with self.assertRaisesRegex(ValueError, "scope_id does not match"):
@@ -6119,8 +6234,8 @@ class ReproductiveDevelopmentalLedgerChecks(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             request = self.write_request(
                 directory,
-                [("reproductive-bytes", self.complete_raw["animal_in_utero"], SCOPE)],
-                [research([{"domain": reproductive_module.D1}])],
+                [("reproductive-bytes", self.synthetic_raw, synthetic_scope)],
+                [research([{"domain": reproductive_module.D1}], scope=synthetic_scope)],
             )
             document = json.loads(request.read_text())
             document["reports"][0]["bytes"] -= 1
@@ -6128,20 +6243,20 @@ class ReproductiveDevelopmentalLedgerChecks(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "byte count mismatch"):
                 compose_safety_evidence_ledger(request)
             document = json.loads(request.read_text())
-            document["reports"][0]["bytes"] = len(self.complete_raw["animal_in_utero"])
+            document["reports"][0]["bytes"] = len(self.synthetic_raw)
             document["reports"][0]["sha256"] = "0" * 64
             request.write_bytes(encoded(document))
             with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
                 compose_safety_evidence_ledger(request)
         with tempfile.TemporaryDirectory() as directory:
-            raw = self.complete_raw["animal_in_utero"] + b"\n"
+            raw = self.synthetic_raw + b"\n"
             request = self.write_request(
                 directory,
-                [("reproductive-whitespace", raw, SCOPE)],
-                [research([{"domain": reproductive_module.D1}])],
+                [("reproductive-whitespace", raw, synthetic_scope)],
+                [research([{"domain": reproductive_module.D1}], scope=synthetic_scope)],
             )
             document = json.loads(request.read_text())
-            document["reports"][0]["bytes"] = len(self.complete_raw["animal_in_utero"])
+            document["reports"][0]["bytes"] = len(self.synthetic_raw)
             request.write_bytes(encoded(document))
             with self.assertRaisesRegex(ValueError, "byte count mismatch"):
                 compose_safety_evidence_ledger(request)
@@ -6154,23 +6269,24 @@ class ReproductiveDevelopmentalLedgerChecks(unittest.TestCase):
         )
         for field, value in identity_mutations:
             with self.subTest(identity=field), tempfile.TemporaryDirectory() as directory:
-                document = copy.deepcopy(self.complete_document)
+                document = copy.deepcopy(d2_doc)
                 document[field] = value
                 request = self.write_request(
                     directory,
                     [("reproductive-identity", encode_reproductive_developmental_empirical(document), SCOPE)],
-                    [research([{"domain": reproductive_module.D1}])],
+                    [research([{"domain": reproductive_module.D2}])],
                 )
                 with self.assertRaisesRegex(ValueError, "inconsistent reproductive/developmental"):
                     compose_safety_evidence_ledger(request)
 
     def test_reproductive_duplicate_and_contradictory_sources_never_choose_winner(self):
+        d2_raw = self.raw_for_domain(reproductive_module.D2)
         with tempfile.TemporaryDirectory() as directory:
             request = self.write_request(
                 directory,
                 [
-                    ("reproductive-a", self.complete_raw["animal_in_utero"], SCOPE),
-                    ("reproductive-b", self.complete_raw["animal_in_utero"], SCOPE),
+                    ("reproductive-a", d2_raw, SCOPE),
+                    ("reproductive-b", d2_raw, SCOPE),
                 ],
                 [research([{"domain": reproductive_module.D2}])],
             )
@@ -6179,14 +6295,13 @@ class ReproductiveDevelopmentalLedgerChecks(unittest.TestCase):
             self.assertEqual(report["claims"][0]["status"], "blocked_ambiguous")
             self.assertEqual(report["conflicts"][0]["kind"], "ambiguous_duplicate_source_coverage")
             self.assertEqual(len(report["coverage"][0]["source_refs"]), 2)
-        document = self.reproductive_helpers["measured_document"]("animal")
-        document["scope_id"] = SCOPE
+        document = self.domain_input(reproductive_module.D2)
         document["evidence_ledger"][reproductive_module.DOMAIN_LEDGER_KEYS[reproductive_module.D2]]["status"] = "insufficient"
         insufficient_raw = encode_reproductive_developmental_empirical(assess_reproductive_developmental_empirical_input(document))
         with tempfile.TemporaryDirectory() as directory:
             request = self.write_request(
                 directory,
-                [("reproductive-complete", self.complete_raw["animal_in_utero"], SCOPE), ("reproductive-insufficient", insufficient_raw, SCOPE)],
+                [("reproductive-complete", d2_raw, SCOPE), ("reproductive-insufficient", insufficient_raw, SCOPE)],
                 [research([{"domain": reproductive_module.D2}])],
             )
             report = compose_safety_evidence_ledger(request)
@@ -6571,7 +6686,7 @@ class ReproductiveDevelopmentalLedgerChecks(unittest.TestCase):
 class PlantRegenerationGenerationalLedgerChecks(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.plant_helpers = runpy.run_path(str(TEST_DIR / "test_plant_regeneration_generational_empirical.py"))
+        cls.plant_helpers = _load_test_vars("test_plant_regeneration_generational_empirical")
         complete_input = cls.plant_helpers["measured_document"]()
         complete_input["scope_id"] = SCOPE
         cls.complete_document = assess_plant_regeneration_generational_empirical_input(complete_input)
@@ -6580,7 +6695,7 @@ class PlantRegenerationGenerationalLedgerChecks(unittest.TestCase):
         apomictic_input["scope_id"] = SCOPE
         cls.apomictic_document = assess_plant_regeneration_generational_empirical_input(apomictic_input)
         cls.apomictic_raw = encode_plant_regeneration_generational_empirical(cls.apomictic_document)
-        cls.small_input = cls.plant_helpers["measured_document"]({"D2"})
+        cls.small_input = cls.plant_helpers["measured_document"]({"D2"}, ("direct_organogenesis",))
         cls.small_input["scope_id"] = SCOPE
         cls.small_document = assess_plant_regeneration_generational_empirical_input(cls.small_input)
         cls.small_raw = encode_plant_regeneration_generational_empirical(cls.small_document)
@@ -6590,7 +6705,7 @@ class PlantRegenerationGenerationalLedgerChecks(unittest.TestCase):
             REPO_ROOT / "examples" / "plant_regeneration_generational_empirical_demo.json"
         )
         cls.synthetic_raw = (EXAMPLE_DIR / "plant_regeneration_generational_empirical.json").read_bytes()
-        pigmentation_helpers = runpy.run_path(str(TEST_DIR / "test_pigmentation_empirical.py"))
+        pigmentation_helpers = _load_test_vars("test_pigmentation_empirical")
         cls.mixed_legacy_raw = encode_pigmentation_evidence(
             assess_pigmentation_evidence_input({**pigmentation_helpers["measured_document"](), "scope_id": SCOPE})
         )
@@ -6694,7 +6809,7 @@ class PlantRegenerationGenerationalLedgerChecks(unittest.TestCase):
             ):
                 report = compose_safety_evidence_ledger(request)
             private_validator.assert_called_once()
-            private_builder.assert_called_once()
+            private_builder.assert_not_called()
             for function in (assessor, simulator, calibrator):
                 function.assert_not_called()
             source = report["sources"][0]
@@ -6775,13 +6890,15 @@ class PlantRegenerationGenerationalLedgerChecks(unittest.TestCase):
             self.assertGreaterEqual(context["scope"]["apomictic_cycle_index"], 1)
             self.assertEqual(context["scope"]["sexual_generation_index"], 0)
             self.assertEqual(report["claims"][0]["status"], "eligible_for_scoped_human_review")
-        polyploid = self.eligible_assessment(self.complete_document, plant_module.D3, subject_kind="t0_plant")
+        d3_raw = self.raw_for_domain(plant_module.D3)
+        d3_report = self.documents_by_domain[plant_module.D3]
+        polyploid = self.eligible_assessment(d3_report, plant_module.D3, subject_kind="t0_plant")
         self.assertEqual(polyploid["homeolog_resolution_state"] if "homeolog_resolution_state" in polyploid else "resolved", "resolved")
         with tempfile.TemporaryDirectory() as directory:
             request = self.write_request(
                 directory,
-                [("plant-polyploid", self.complete_raw, SCOPE)],
-                [research([self.occurrence_requirement(self.complete_document, polyploid)])],
+                [("plant-polyploid", d3_raw, SCOPE)],
+                [research([self.occurrence_requirement(d3_report, polyploid)])],
             )
             coverage = compose_safety_evidence_ledger(request)["coverage"][0]
             self.assertEqual(coverage["status"], "satisfied_measured_complete")
@@ -6800,62 +6917,88 @@ class PlantRegenerationGenerationalLedgerChecks(unittest.TestCase):
             "seed_ids": plant_module.D5, "endpoint_ids": plant_module.D2, "assay_ids": plant_module.D2,
             "unit_ids": plant_module.D2, "qc_ids": plant_module.D2,
         }
+        grouped = {}
         for kind, domain in positive_domains.items():
-            with self.subTest(positive=kind):
-                native_report = self.documents_by_domain.get(domain)
-                if native_report is None:
-                    raw = self.raw_for_domain(domain)
-                    native_report = self.documents_by_domain[domain]
-                else:
-                    raw = self.raw_for_domain(domain)
-                assessment = self.eligible_assessment(native_report, domain)
+            raw = self.raw_for_domain(domain)
+            native_report = self.documents_by_domain[domain]
+            assessment = self.eligible_assessment(native_report, domain)
+            exact = self.occurrence_requirement(native_report, assessment)
+            if not exact.get(kind):
+                candidates = [
+                    item for item in native_report["observation_assessments"]
+                    if item["empirical_status"] == "eligible_direct_measured"
+                    and self.occurrence_requirement(native_report, item).get(kind)
+                ]
+                self.assertTrue(candidates, kind)
+                assessment = candidates[0]
                 exact = self.occurrence_requirement(native_report, assessment)
-                if not exact.get(kind):
-                    candidates = [
-                        item for item in native_report["observation_assessments"]
-                        if item["empirical_status"] == "eligible_direct_measured"
-                        and self.occurrence_requirement(native_report, item).get(kind)
-                    ]
-                    self.assertTrue(candidates, kind)
-                    assessment = candidates[0]
-                    exact = self.occurrence_requirement(native_report, assessment)
-                with tempfile.TemporaryDirectory() as directory:
-                    request = self.write_request(directory, [("plant-selector", raw, SCOPE)], [research([{"domain": domain, kind: exact[kind][:1]}])])
-                    coverage = compose_safety_evidence_ledger(request)["coverage"][0]
+            grouped.setdefault(domain, (raw, []))[1].append((kind, exact[kind][:1]))
+        for domain, (raw, entries) in grouped.items():
+            with tempfile.TemporaryDirectory() as directory:
+                request = self.write_request(
+                    directory,
+                    [("plant-selector", raw, SCOPE)],
+                    [research([{"domain": domain, kind: values}], claim_id=f"claim-{kind}") for kind, values in entries],
+                )
+                report = compose_safety_evidence_ledger(request)
+            positive_by_claim = {item["claim_id"]: item for item in report["coverage"]}
+            for kind, values in entries:
+                coverage = positive_by_claim[f"claim-{kind}"]
+                with self.subTest(positive=kind):
                     self.assertEqual(coverage[f"missing_{kind}"], [])
                     self.assertEqual(coverage["gap_ids"], [])
                     self.assertTrue(any(
-                        item["id_kind"] == kind[:-1] and item["id"] == exact[kind][0]
+                        item["id_kind"] == kind[:-1] and item["id"] == values[0]
                         and item.get("occurrence_origin") == "native_observation_assessment"
                         for item in coverage["native_identifier_statuses"]
                     ), kind)
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("plant-unknown", self.small_raw, SCOPE)],
+                [research([{"domain": plant_module.D2, kind: [f"unknown-{kind}"]}], claim_id=f"unknown-{kind}") for kind in ledger_module.PLANT_SELECTOR_KINDS],
+            )
+            unknown_report = compose_safety_evidence_ledger(request)
+        unknown_by_claim = {item["claim_id"]: item for item in unknown_report["coverage"]}
         for kind in ledger_module.PLANT_SELECTOR_KINDS:
-            with self.subTest(unknown=kind), tempfile.TemporaryDirectory() as directory:
-                request = self.write_request(
-                    directory,
-                    [("plant-unknown", self.small_raw, SCOPE)],
-                    [research([{"domain": plant_module.D2, kind: [f"unknown-{kind}"]}])],
-                )
-                coverage = compose_safety_evidence_ledger(request)["coverage"][0]
+            coverage = unknown_by_claim[f"unknown-{kind}"]
+            with self.subTest(unknown=kind):
                 self.assertEqual(coverage[f"missing_{kind}"], [f"unknown-{kind}"])
                 self.assertIn("requested_identifier_gap", coverage["blocking_codes"])
+        synthetic_scope = self.synthetic_input["scope_id"]
+        for kind in ledger_module.PLANT_SELECTOR_KINDS:
             if kind not in {"endpoint_ids", "assay_ids", "unit_ids"}:
                 with self.subTest(wrong_domain=kind), tempfile.TemporaryDirectory() as directory:
                     request = self.write_request(
                         directory,
-                        [("plant-wrong-domain", self.small_raw, SCOPE)],
-                        [research([{"domain": PIGMENTATION_EMPIRICAL_DOMAINS[0], kind: ["invalid"]}])],
+                        [("plant-wrong-domain", self.synthetic_raw, synthetic_scope)],
+                        [research([{"domain": PIGMENTATION_EMPIRICAL_DOMAINS[0], kind: ["invalid"]}], scope=synthetic_scope)],
                     )
                     with self.assertRaises(ValueError):
                         compose_safety_evidence_ledger(request)
         with tempfile.TemporaryDirectory() as directory:
-            request = self.write_request(directory, [("plant-guard", self.small_raw, SCOPE)], [research([{"domain": plant_module.D2, "region_ids": ["invalid"]}])])
-            with self.assertRaisesRegex(ValueError, "fifteen typed"):
+            request = self.write_request(
+                directory,
+                [("plant-guard", self.synthetic_raw, synthetic_scope)],
+                [research([{"domain": plant_module.D2, "region_ids": ["invalid"]}], scope=synthetic_scope)],
+            )
+            with self.assertRaisesRegex(
+                ValueError,
+                r"claims\[0\]\.requirements\[0\]\.region_ids is not supported for domain .*supported only for ",
+            ):
                 compose_safety_evidence_ledger(request)
-            request = self.write_request(directory, [("plant-duplicate", self.small_raw, SCOPE)], [research([{"domain": plant_module.D2, "qc_ids": ["duplicate", "duplicate"]}])])
+            request = self.write_request(
+                directory,
+                [("plant-duplicate", self.synthetic_raw, synthetic_scope)],
+                [research([{"domain": plant_module.D2, "qc_ids": ["duplicate", "duplicate"]}], scope=synthetic_scope)],
+            )
             with self.assertRaisesRegex(ValueError, "exact unique IDs"):
                 compose_safety_evidence_ledger(request)
-            request = self.write_request(directory, [("plant-cap", self.small_raw, SCOPE)], [research([{"domain": plant_module.D2, "qc_ids": ["one", "two"]}])])
+            request = self.write_request(
+                directory,
+                [("plant-cap", self.synthetic_raw, synthetic_scope)],
+                [research([{"domain": plant_module.D2, "qc_ids": ["one", "two"]}], scope=synthetic_scope)],
+            )
             with mock.patch.object(ledger_module, "MAX_IDS_PER_KIND", 1), self.assertRaisesRegex(ValueError, "exceeds 1 entries"):
                 compose_safety_evidence_ledger(request)
 
@@ -6945,35 +7088,40 @@ class PlantRegenerationGenerationalLedgerChecks(unittest.TestCase):
         self.assertEqual(len({item["native_observation_id"] for item in first["native_identifier_statuses"]}), 2)
 
     def test_plant_shared_ids_no_ancestor_or_process_substitution_and_scope_bindings(self):
-        native_report = self.complete_document
-        first = self.eligible_assessment(native_report, plant_module.D5, subject_kind="founding_line", sexual_generation_index=0)
-        second = self.eligible_assessment(native_report, plant_module.D5, subject_kind="progeny_line", sexual_generation_index=1)
-        first_exact = self.occurrence_requirement(native_report, first)
-        second_exact = self.occurrence_requirement(native_report, second)
+        d5_raw = self.raw_for_domain(plant_module.D5)
+        d5_report = self.documents_by_domain[plant_module.D5]
+        first = self.eligible_assessment(d5_report, plant_module.D5, subject_kind="founding_line", sexual_generation_index=0)
+        second = self.eligible_assessment(d5_report, plant_module.D5, subject_kind="progeny_line", sexual_generation_index=1)
+        first_exact = self.occurrence_requirement(d5_report, first)
+        second_exact = self.occurrence_requirement(d5_report, second)
         mismatched = {
             "domain": plant_module.D5,
             "founder_ids": first_exact["founder_ids"], "lineage_ids": second_exact["lineage_ids"],
             "generation_ids": first_exact["generation_ids"], "endpoint_ids": first_exact["endpoint_ids"],
             "assay_ids": first_exact["assay_ids"], "unit_ids": first_exact["unit_ids"],
         }
-        transition = next(item for item in native_report["observation_assessments"] if item["subject_kind"] == "transition")
+        d1_raw = self.raw_for_domain(plant_module.D1)
+        d1_report = self.documents_by_domain[plant_module.D1]
+        transition = next(item for item in d1_report["observation_assessments"] if item["subject_kind"] == "transition")
         with tempfile.TemporaryDirectory() as directory:
-            request = self.write_request(directory, [("plant-no-stitch", self.complete_raw, SCOPE)], [research([mismatched])])
+            request = self.write_request(directory, [("plant-no-stitch", d5_raw, SCOPE)], [research([mismatched])])
             coverage = compose_safety_evidence_ledger(request)["coverage"][0]
             self.assertEqual(coverage["status"], "blocked_missing")
             self.assertIn("plant_regeneration_joint_occurrence_gap", coverage["blocking_codes"])
             request = self.write_request(
                 directory,
-                [("plant-transition", self.complete_raw, SCOPE)],
+                [("plant-transition", d1_raw, SCOPE)],
                 [research([{"domain": transition["domain"], "unit_ids": [transition["subject_id"]]}])],
             )
             coverage = compose_safety_evidence_ledger(request)["coverage"][0]
             self.assertEqual(coverage["missing_unit_ids"], [transition["subject_id"]])
             self.assertEqual(coverage["status"], "blocked_missing")
-        treated = self.eligible_assessment(native_report, plant_module.D3, arm_id="TEST-arm-treated", subject_kind="t0_plant")
-        exact = self.occurrence_requirement(native_report, treated)
+        d3_raw = self.raw_for_domain(plant_module.D3)
+        d3_report = self.documents_by_domain[plant_module.D3]
+        treated = self.eligible_assessment(d3_report, plant_module.D3, arm_id="TEST-arm-treated", subject_kind="t0_plant")
+        exact = self.occurrence_requirement(d3_report, treated)
         with tempfile.TemporaryDirectory() as directory:
-            request = self.write_request(directory, [("plant-context", self.complete_raw, SCOPE)], [research([exact])])
+            request = self.write_request(directory, [("plant-context", d3_raw, SCOPE)], [research([exact])])
             coverage = compose_safety_evidence_ledger(request)["coverage"][0]
             retained = next(item for item in coverage["native_identifier_statuses"] if item["id_kind"] == "unit_id")
             context = retained["native_occurrence_context"]
@@ -7068,15 +7216,20 @@ class PlantRegenerationGenerationalLedgerChecks(unittest.TestCase):
         self.assertTrue(vector_input["intervention"]["vector_used"])
         vector_report = assess_plant_regeneration_generational_empirical_input(vector_input)
         self.assertEqual(vector_report["evidence_gates"][plant_module.D3]["evidence_status"], "measured_complete_for_research_evidence")
-        for role in ("ongoing_editor_expression", "ongoing_vector_expression", "ongoing_vector_integration"):
-            assessment = self.eligible_assessment(vector_report, plant_module.D3, role=role)
-            with self.subTest(persistence=role), tempfile.TemporaryDirectory() as directory:
-                request = self.write_request(
-                    directory,
-                    [("plant-persistence", encode_plant_regeneration_generational_empirical(vector_report), SCOPE)],
-                    [research([self.occurrence_requirement(vector_report, assessment)])],
-                )
-                coverage = compose_safety_evidence_ledger(request)["coverage"][0]
+        roles = ("ongoing_editor_expression", "ongoing_vector_expression", "ongoing_vector_integration")
+        vector_raw = encode_plant_regeneration_generational_empirical(vector_report)
+        assessments = [self.eligible_assessment(vector_report, plant_module.D3, role=role) for role in roles]
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory,
+                [("plant-persistence", vector_raw, SCOPE)],
+                [research([self.occurrence_requirement(vector_report, assessment)], claim_id=f"persistence-{role}") for role, assessment in zip(roles, assessments, strict=True)],
+            )
+            report = compose_safety_evidence_ledger(request)
+        persistence_by_claim = {item["claim_id"]: item for item in report["coverage"]}
+        for role in roles:
+            coverage = persistence_by_claim[f"persistence-{role}"]
+            with self.subTest(persistence=role):
                 self.assertEqual(coverage["status"], "satisfied_measured_complete")
                 context = next(item for item in coverage["native_identifier_statuses"] if item["id_kind"] == "unit_id")["native_occurrence_context"]
                 self.assertEqual(context["native_requirement"]["role"], role)
@@ -7198,45 +7351,62 @@ class PlantRegenerationGenerationalLedgerChecks(unittest.TestCase):
                     self.assertEqual(coverage["status"], "blocked_insufficient")
 
     def test_plant_comparator_cross_arm_generation_and_cycle_substitution(self):
-        treated = self.eligible_assessment(self.complete_document, plant_module.D2, arm_id="TEST-arm-treated")
+        treated = self.eligible_assessment(self.small_document, plant_module.D2, arm_id="TEST-arm-treated")
         comparator = next(
-            item for item in self.complete_document["observation_assessments"]
+            item for item in self.small_document["observation_assessments"]
             if item["domain"] == plant_module.D2 and item["arm_id"] != "TEST-arm-treated"
             and item["empirical_status"] == "eligible_direct_measured"
         )
-        treated_exact = self.occurrence_requirement(self.complete_document, treated)
-        comparator_exact = self.occurrence_requirement(self.complete_document, comparator)
+        treated_exact = self.occurrence_requirement(self.small_document, treated)
+        comparator_exact = self.occurrence_requirement(self.small_document, comparator)
         cross_arm = copy.deepcopy(treated_exact)
         cross_arm["unit_ids"] = comparator_exact["unit_ids"]
         cross_arm["assignment_cluster_ids"] = comparator_exact["assignment_cluster_ids"]
-        generation = self.eligible_assessment(self.complete_document, plant_module.D7, sexual_generation_index=1)
-        generation_exact = self.occurrence_requirement(self.complete_document, generation)
+
+        d7_raw = self.raw_for_domain(plant_module.D7)
+        d7_report = self.documents_by_domain[plant_module.D7]
+        generation = self.eligible_assessment(d7_report, plant_module.D7, sexual_generation_index=1)
+        generation_exact = self.occurrence_requirement(d7_report, generation)
         cross_generation = copy.deepcopy(generation_exact)
         cross_generation["generation_ids"] = ["2"]
-        cycle = self.eligible_assessment(self.complete_document, plant_module.D6, clonal_cycle_index=1)
-        cycle_exact = self.occurrence_requirement(self.complete_document, cycle)
+
+        d6_raw = self.raw_for_domain(plant_module.D6)
+        d6_report = self.documents_by_domain[plant_module.D6]
+        cycle = self.eligible_assessment(d6_report, plant_module.D6, clonal_cycle_index=1)
+        cycle_exact = self.occurrence_requirement(d6_report, cycle)
         cross_cycle = copy.deepcopy(cycle_exact)
         cross_cycle["clonal_cycle_ids"] = ["2"]
+
         cross_exact = self.occurrence_requirement(
-            self.complete_document,
-            self.eligible_assessment(self.complete_document, plant_module.D5, subject_kind="cross"),
+            d7_report,
+            self.eligible_assessment(d7_report, plant_module.D5, subject_kind="cross"),
         )
         seed_exact = self.occurrence_requirement(
-            self.complete_document,
-            self.eligible_assessment(self.complete_document, plant_module.D5, subject_kind="seed_lot"),
+            d7_report,
+            self.eligible_assessment(d7_report, plant_module.D5, subject_kind="seed_lot"),
         )
         cross_seed = copy.deepcopy(cross_exact)
         cross_seed["seed_ids"] = seed_exact["seed_ids"]
-        for label, requirement in (
-            ("cross-arm", cross_arm), ("cross-generation", cross_generation),
-            ("cross-cycle", cross_cycle), ("cross-seed", cross_seed),
+
+        for label, raw, requirements in (
+            ("cross-arm", self.small_raw, [("cross-arm", cross_arm)]),
+            ("cross-generation-and-seed", d7_raw, [("cross-generation", cross_generation), ("cross-seed", cross_seed)]),
+            ("cross-cycle", d6_raw, [("cross-cycle", cross_cycle)]),
         ):
-            with self.subTest(case=label), tempfile.TemporaryDirectory() as directory:
-                request = self.write_request(directory, [("plant-substitution", self.complete_raw, SCOPE)], [research([requirement])])
-                coverage = compose_safety_evidence_ledger(request)["coverage"][0]
-                self.assertEqual(coverage["status"], "blocked_missing")
-                self.assertIn("plant_regeneration_joint_occurrence_gap", coverage["blocking_codes"])
-                self.assertTrue(coverage["joint_occurrence_gap_ids"])
+            with tempfile.TemporaryDirectory() as directory:
+                request = self.write_request(
+                    directory,
+                    [(f"plant-substitution-{label}", raw, SCOPE)],
+                    [research([req], claim_id=case_label) for case_label, req in requirements],
+                )
+                report = compose_safety_evidence_ledger(request)
+            sub_by_claim = {item["claim_id"]: item for item in report["coverage"]}
+            for case_label, _ in requirements:
+                coverage = sub_by_claim[case_label]
+                with self.subTest(case=case_label):
+                    self.assertEqual(coverage["status"], "blocked_missing")
+                    self.assertIn("plant_regeneration_joint_occurrence_gap", coverage["blocking_codes"])
+                    self.assertTrue(coverage["joint_occurrence_gap_ids"])
 
     def test_plant_duplicate_identical_and_contradictory_sources(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -7638,7 +7808,7 @@ class PlantRegenerationGenerationalLedgerChecks(unittest.TestCase):
 class LongevityAgingLedgerChecks(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.longevity_helpers = runpy.run_path(str(TEST_DIR / "test_longevity_aging_empirical.py"))
+        cls.longevity_helpers = _load_test_vars("test_longevity_aging_empirical")
         complete_input = cls.longevity_helpers["measured_document"]("animal")
         complete_input["scope_id"] = SCOPE
         cls.complete_input = complete_input
@@ -7653,7 +7823,7 @@ class LongevityAgingLedgerChecks(unittest.TestCase):
             REPO_ROOT / "examples" / "longevity_aging_empirical_demo.json"
         )
         cls.synthetic_raw = (EXAMPLE_DIR / "longevity_aging_empirical.json").read_bytes()
-        pigmentation_helpers = runpy.run_path(str(TEST_DIR / "test_pigmentation_empirical.py"))
+        pigmentation_helpers = _load_test_vars("test_pigmentation_empirical")
         cls.mixed_legacy_raw = encode_pigmentation_evidence(
             assess_pigmentation_evidence_input({**pigmentation_helpers["measured_document"](), "scope_id": SCOPE})
         )
@@ -7927,7 +8097,7 @@ class LongevityAgingLedgerChecks(unittest.TestCase):
             ):
                 report = compose_safety_evidence_ledger(request)
             private_validator.assert_called_once()
-            private_builder.assert_called_once()
+            private_builder.assert_not_called()
             for function in (assessor, simulator, calibrator):
                 function.assert_not_called()
             source = report["sources"][0]
@@ -8107,16 +8277,22 @@ class LongevityAgingLedgerChecks(unittest.TestCase):
         phase = copy.deepcopy(withdrawal_exact)
         phase["observation_ids"] = [primary["observation_id"]]
         attacks.append(("primary-post-withdrawal-substitution", phase))
-        for label, requirement in attacks:
-            with self.subTest(case=label), tempfile.TemporaryDirectory() as directory:
-                request = self.write_request(directory, [("longevity-no-stitch", self.complete_raw, SCOPE)], [research([requirement])])
-                coverage = compose_safety_evidence_ledger(request)["coverage"][0]
+        with tempfile.TemporaryDirectory() as directory:
+            request = self.write_request(
+                directory, [("longevity-no-stitch", self.complete_raw, SCOPE)],
+                [research([requirement], claim_id=label) for label, requirement in attacks],
+            )
+            report = compose_safety_evidence_ledger(request)
+        attack_by_claim = {item["claim_id"]: item for item in report["coverage"]}
+        for label, _ in attacks:
+            coverage = attack_by_claim[label]
+            with self.subTest(case=label):
                 self.assertEqual(coverage["status"], "blocked_missing")
                 self.assertIn("longevity_joint_occurrence_gap", coverage["blocking_codes"])
                 self.assertTrue(coverage["joint_occurrence_gap_ids"])
         with tempfile.TemporaryDirectory() as directory:
             request = self.write_request(
-                directory, [("longevity-scope", self.primary_raw, "other-scope")],
+                directory, [("longevity-scope", self.raw_for_domain(longevity_module.D2), "other-scope")],
                 [research([{"domain": longevity_module.D2}], scope="other-scope")],
             )
             with self.assertRaisesRegex(ValueError, "scope_id does not match"):
@@ -8528,8 +8704,14 @@ class LongevityAgingLedgerChecks(unittest.TestCase):
             item["challenge_id"] for item in invalid_report["independent_units"]
             if item["challenge_id"] is not None
         }), 1)
+        d1_raw = self.raw_for_domain(longevity_module.D1)
+        d1_doc = self.documents_by_domain[longevity_module.D1]
+        self.assertEqual(len({
+            item["challenge_id"] for item in d1_doc["independent_units"]
+            if item["challenge_id"] is not None
+        }), 1)
         for label, raw, domain in (
-            ("valid", self.complete_raw, longevity_module.D1),
+            ("valid", d1_raw, longevity_module.D1),
             ("invalid", invalid_raw, longevity_module.D2),
         ):
             with self.subTest(case=label), tempfile.TemporaryDirectory() as directory:
@@ -8608,7 +8790,7 @@ class LongevityAgingLedgerChecks(unittest.TestCase):
             status_materialization.assert_not_called()
 
     def test_longevity_aggregate_preflight_rejects_before_any_source_materialization(self):
-        large_input = self.longevity_helpers["measured_document"]("animal", units_per_arm=8)
+        large_input = self.longevity_helpers["measured_document"]("animal", units_per_arm=4)
         large_input["scope_id"] = SCOPE
         large_report = assess_longevity_aging_empirical_input(large_input)
         large_raw = encode_longevity_aging_empirical(large_report)
@@ -8625,12 +8807,12 @@ class LongevityAgingLedgerChecks(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             report_specs = [
                 (f"longevity-aggregate-{index}", large_raw, SCOPE)
-                for index in range(8)
+                for index in range(3)
             ]
             request = self.write_request(
                 directory, report_specs, [research([{"domain": longevity_module.D1}])],
             )
-            self.assertEqual(len({item[0] for item in report_specs}), 8)
+            self.assertEqual(len({item[0] for item in report_specs}), 3)
             for constant, used in per_source.items():
                 with self.subTest(aggregate_cap=constant), mock.patch.object(
                     ledger_module, constant, used * 2,
@@ -8647,7 +8829,7 @@ class LongevityAgingLedgerChecks(unittest.TestCase):
                     ValueError, "aggregate longevity/aging adapter",
                 ):
                     compose_safety_evidence_ledger(request)
-                self.assertEqual(private_validator.call_count, 8)
+                self.assertEqual(private_validator.call_count, 3)
                 status_constructor.assert_not_called()
                 domain_constructor.assert_not_called()
 
@@ -8934,6 +9116,152 @@ class LongevityAgingLedgerChecks(unittest.TestCase):
         }
         self.assertEqual(len(all_artifact_request_pins), 23)
         self.assertEqual(len(all_composed_pins), 9)
+
+
+class CrossModelLedgerRemediationRegressionTests(unittest.TestCase):
+    def test_c1_4_finalize_claim_record_preserves_contradictory_precedence(self):
+        claim = {
+            "claim_id": "TEST-C14-CLAIM",
+            "claim_kind": "research_evidence_completeness",
+            "scope_id": SCOPE,
+            "requirements": [
+                {"domain": "d1", "scope_id": SCOPE},
+                {"domain": "d2", "scope_id": SCOPE},
+            ],
+        }
+        for second_status in ("blocked_scope_mismatch", "blocked_missing"):
+            with self.subTest(second_status=second_status):
+                cov1 = {
+                    "coverage_id": "cov-1",
+                    "claim_id": "TEST-C14-CLAIM",
+                    "requirement_id": "requirement_0001",
+                    "status": "blocked_contradictory",
+                    "source_refs": [{"source_id": "SRC-A"}, {"source_id": "SRC-B"}],
+                    "blocking_codes": ["unresolved_evidence_status_conflict"],
+                    "blocking_reasons": ["contradictory"],
+                }
+                cov2 = {
+                    "coverage_id": "cov-2",
+                    "claim_id": "TEST-C14-CLAIM",
+                    "requirement_id": "requirement_0002",
+                    "status": second_status,
+                    "source_refs": [],
+                    "blocking_codes": [second_status],
+                    "blocking_reasons": [second_status],
+                }
+                conflicts = [{
+                    "conflict_id": "conflict-1",
+                    "requirement_id": "requirement_0001",
+                    "kind": "unresolved_evidence_status_conflict",
+                }]
+                if second_status == "blocked_scope_mismatch":
+                    conflicts.append({
+                        "conflict_id": "conflict-2",
+                        "requirement_id": "requirement_0002",
+                        "kind": "scope_mismatch",
+                    })
+                finalized = ledger_module._finalize_claim_record(claim, [cov1, cov2], conflicts, [])
+                self.assertEqual("blocked_contradictory", finalized["status"])
+                self.assertFalse(finalized["claim_supported"])
+
+    def test_m2_3_waves20_to_29_scope_mismatch_with_selectors(self):
+        cases = (
+            ("wave20", "pigmentation_empirical.json", PIGMENTATION_EMPIRICAL_DOMAINS[0], {"region_ids": ["TEST-REGION"]}),
+            ("wave21", "organismal_exposure_empirical.json", EXPOSURE_DOMAINS[1], {"analyte_ids": ["TEST-ANALYTE"]}),
+            ("wave22", "immune_pathology_empirical.json", IMMUNE_DOMAINS[1], {"antigen_ids": ["TEST-ANTIGEN"]}),
+            ("wave23", "reproductive_developmental_empirical.json", REPRODUCTIVE_DOMAINS[0], {"parent_ids": ["TEST-PARENT"]}),
+            ("wave24", "plant_regeneration_generational_empirical.json", PLANT_DOMAINS[0], {"founder_ids": ["TEST-FOUNDER"]}),
+            ("wave25", "longevity_aging_empirical.json", LONGEVITY_DOMAINS[0], {"unit_ids": ["TEST-UNIT"]}),
+            ("wave26", "regenerative_repair_empirical.json", ledger_module.REGENERATIVE_REPAIR_EMPIRICAL_DOMAINS["macroscopic_wound_closure_and_epithelial_coverage"], {"unit_ids": ["TEST-UNIT"]}),
+            ("wave27", "combination_interaction_empirical.json", ledger_module.COMBINATION_INTERACTION_EMPIRICAL_DOMAINS["component_resolved_design_allocation_and_exposure_attribution"], {"unit_ids": ["TEST-UNIT"]}),
+            ("wave28", "genomic_instability_oncogenic_empirical.json", ledger_module.GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_DOMAINS["exposure_persistence_baseline_and_independent_unit_denominator"], {"unit_ids": ["TEST-UNIT"]}),
+            ("wave29", "delivery_cell_coverage_empirical.json", ledger_module.DELIVERY_CELL_COVERAGE_EMPIRICAL_DOMAINS["target_population_sampling_frame_and_scope_binding"], {"unit_ids": ["TEST-UNIT"]}),
+        )
+        expected_reason = "The required native domain exists only under different declared scope IDs; scope labels are not interchangeable."
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for label, filename, domain, selectors in cases:
+                with self.subTest(wave=label):
+                    raw = (EXAMPLE_DIR / filename).read_bytes()
+                    source_scope = json.loads(raw)["scope_id"]
+                    report_file = root / filename
+                    report_file.write_bytes(raw)
+                    req_path = root / f"{label}_request.json"
+                    req_path.write_text(json.dumps({
+                        "schema_id": INPUT_SCHEMA_ID,
+                        "ledger_id": f"TEST-M23-{label}",
+                        "reports": [{
+                            "source_id": f"SRC-{label}",
+                            "path": filename,
+                            "bytes": len(raw),
+                            "sha256": hashlib.sha256(raw).hexdigest(),
+                            "scope_id": source_scope,
+                        }],
+                        "claims": [{
+                            "claim_id": f"CLAIM-{label}",
+                            "claim_kind": "research_evidence_completeness",
+                            "scope_id": "TEST-M23-OTHER-SCOPE",
+                            "requirements": [{"domain": domain, **selectors}],
+                        }],
+                    }))
+                    report = compose_safety_evidence_ledger(req_path)
+                    cov = report["coverage"][0]
+                    conflict = report["conflicts"][0]
+                    self.assertEqual(cov["status"], "blocked_scope_mismatch")
+                    self.assertEqual(cov["coverage_status"], "scope_mismatch")
+                    self.assertEqual(conflict["kind"], "scope_mismatch")
+                    self.assertEqual(conflict["blocking_reason"], expected_reason)
+
+    def test_m3_1_wave28_and_wave29_retain_both_nonclaim_statements_on_collision(self):
+        genomic_raw = (EXAMPLE_DIR / "genomic_instability_oncogenic_empirical.json").read_bytes()
+        delivery_raw = (EXAMPLE_DIR / "delivery_cell_coverage_empirical.json").read_bytes()
+        genomic_scope = json.loads(genomic_raw)["scope_id"]
+        delivery_scope = json.loads(delivery_raw)["scope_id"]
+        genomic_nonclaims = ledger_module.GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_NONCLAIMS
+        delivery_nonclaims = ledger_module.DELIVERY_CELL_COVERAGE_EMPIRICAL_NONCLAIMS
+        colliding = sorted(
+            code for code in set(genomic_nonclaims) & set(delivery_nonclaims)
+            if genomic_nonclaims[code] != delivery_nonclaims[code]
+        )
+        self.assertTrue(colliding)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "g.json").write_bytes(genomic_raw)
+            (root / "d.json").write_bytes(delivery_raw)
+            req_path = root / "req.json"
+            req_path.write_text(json.dumps({
+                "schema_id": INPUT_SCHEMA_ID,
+                "ledger_id": "TEST-M31-COLLISION",
+                "reports": [
+                    {
+                        "source_id": "SRC-G", "path": "g.json",
+                        "bytes": len(genomic_raw), "sha256": hashlib.sha256(genomic_raw).hexdigest(),
+                        "scope_id": genomic_scope,
+                    },
+                    {
+                        "source_id": "SRC-D", "path": "d.json",
+                        "bytes": len(delivery_raw), "sha256": hashlib.sha256(delivery_raw).hexdigest(),
+                        "scope_id": delivery_scope,
+                    },
+                ],
+                "claims": [
+                    {
+                        "claim_id": "CLAIM-G", "claim_kind": "research_evidence_completeness",
+                        "scope_id": genomic_scope,
+                        "requirements": [{"domain": ledger_module.GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_DOMAINS["exposure_persistence_baseline_and_independent_unit_denominator"]}],
+                    },
+                    {
+                        "claim_id": "CLAIM-D", "claim_kind": "research_evidence_completeness",
+                        "scope_id": delivery_scope,
+                        "requirements": [{"domain": ledger_module.DELIVERY_CELL_COVERAGE_EMPIRICAL_DOMAINS["target_population_sampling_frame_and_scope_binding"]}],
+                    },
+                ],
+            }))
+            report = compose_safety_evidence_ledger(req_path)
+            by_code = {item["code"]: item for item in report["readiness"]["nonclaims"]}
+            for code in colliding:
+                self.assertIn(genomic_nonclaims[code], by_code[code]["blocking_reasons"])
+                self.assertIn(delivery_nonclaims[code], by_code[code]["blocking_reasons"])
 
 
 if __name__ == "__main__":

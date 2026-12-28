@@ -8,24 +8,36 @@ no absolute-count, tissue-function, oncogenic, or clinical claim is made.
 
 from __future__ import annotations
 
-import json
 import math
 from collections.abc import Mapping, Sequence
 from decimal import Decimal, localcontext
 from pathlib import Path
 from typing import Any
 
+from ._simulator_core import (
+    CLONE_ROLES,
+    bounded_missing_extra_message,
+    comparison_delta,
+    encode_simulator_report,
+    linear_from_log,
+    load_simulator_json,
+    log_sum_exp,
+    preflight_active_id_budgets,
+    require_fraction,
+    require_keys,
+    require_mapping,
+    require_number,
+    require_sequence,
+    require_text,
+    role_log_totals,
+    validate_simulator_input_limits,
+    validate_time_grid,
+    validate_window_bounds,
+)
+from ._strict_json import bounded_repr
+
 SCHEMA_ID = "baseevidence-spatial-clonal-simulation/1"
 INPUT_SCHEMA_ID = "baseevidence-spatial-clonal-input/1"
-
-CLONE_ROLES = (
-    "resident",
-    "preexisting_somatic",
-    "intended_clean",
-    "unintended_bystander",
-    "unintended_off_target",
-    "other_engineered",
-)
 
 MAX_SCENARIOS = 16
 MAX_REGIONS_PER_SCENARIO = 16
@@ -41,12 +53,12 @@ MAX_HORIZON_YEARS = 1_000.0
 MAX_RATE_ABS = 1_000_000.0
 MAX_INPUT_BYTES = 10_000_000
 MAX_REPORT_BYTES = 64_000_000
+MAX_OUTPUT_BYTES = 64_000_000
 MAX_ACTIVE_ID_REFERENCES = 250_000
 MAX_ACTIVE_ID_CHARACTERS = 4_000_000
+MAX_ACTIVE_ID_JSON_BYTES = 20_000_000
 _INITIAL_SUM_TOLERANCE = 1e-12
-_GRID_TOLERANCE = 1e-9
 _THRESHOLD_LOG_TOLERANCE = 1e-12
-_LN2 = math.log(2.0)
 
 LIMITATIONS = (
     "All states are normalized global cell masses summing to one; there are no absolute cell counts or region sizes.",
@@ -93,129 +105,27 @@ def _claim_assessment() -> dict[str, Any]:
     }
 
 
-def _reject_constant(value: str) -> None:
-    raise ValueError(f"non-finite JSON number is not allowed: {value}")
-
-
-def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-    result: dict[str, Any] = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError(f"duplicate JSON object key: {key}")
-        result[key] = value
-    return result
-
-
 def load_spatial_clonal_dynamics_input(path: str | Path) -> dict[str, Any]:
-    """Load bounded UTF-8 JSON, rejecting duplicate keys and NaN/Infinity."""
-    source = Path(path)
-    with source.open("rb") as handle:
-        raw = handle.read(MAX_INPUT_BYTES + 1)
-    if len(raw) > MAX_INPUT_BYTES:
-        raise ValueError(f"spatial-clonal input exceeds {MAX_INPUT_BYTES} bytes")
-    try:
-        document = json.loads(
-            raw.decode("utf-8"),
-            object_pairs_hook=_unique_object,
-            parse_constant=_reject_constant,
-        )
-    except UnicodeDecodeError as error:
-        raise ValueError("spatial-clonal input must be UTF-8 JSON") from error
-    except RecursionError as error:
-        raise ValueError("JSON nesting is too deep") from error
-    if not isinstance(document, dict):
-        raise ValueError("spatial-clonal input must be a JSON object")
-    return document
-
-
-def _mapping(value: Any, name: str) -> Mapping[str, Any]:
-    if not isinstance(value, Mapping) or any(not isinstance(key, str) for key in value):
-        raise ValueError(f"{name} must be an object with string keys")
-    return value
-
-
-def _sequence(value: Any, name: str) -> Sequence[Any]:
-    if isinstance(value, (str, bytes, bytearray)) or not isinstance(value, Sequence):
-        raise ValueError(f"{name} must be a sequence")
-    return value
-
-
-def _keys(
-    value: Mapping[str, Any],
-    *,
-    required: set[str],
-    optional: set[str] = frozenset(),
-    name: str,
-) -> None:
-    missing = sorted(required - value.keys())
-    unknown = sorted(value.keys() - required - optional)
-    if missing:
-        raise ValueError(f"{name} is missing required field(s): {', '.join(missing)}")
-    if unknown:
-        raise ValueError(f"{name} has unknown field(s): {', '.join(unknown)}")
-
-
-def _text(value: Any, name: str, *, maximum: int = 200, allow_empty: bool = False) -> str:
-    if not isinstance(value, str) or (not allow_empty and not value.strip()):
-        raise ValueError(f"{name} must be a {'string' if allow_empty else 'nonempty string'}")
-    if len(value) > maximum:
-        raise ValueError(f"{name} exceeds {maximum} characters")
-    return value
-
-
-def _number(value: Any, name: str) -> float:
-    if type(value) not in (int, float):
-        raise ValueError(f"{name} must be a finite number (booleans are not numbers)")
-    try:
-        number = float(value)
-    except (OverflowError, ValueError) as error:
-        raise ValueError(f"{name} must be a finite number") from error
-    if not math.isfinite(number):
-        raise ValueError(f"{name} must be a finite number (booleans are not numbers)")
-    return number
+    """Load bounded UTF-8 JSON, rejecting duplicates, pipes/non-regular files, and NaN/Infinity."""
+    return load_simulator_json(
+        path,
+        max_bytes=MAX_INPUT_BYTES,
+        label="spatial-clonal input",
+        nesting_error="JSON nesting is too deep",
+    )
 
 
 def _bounded_rate(value: Any, name: str, *, nonnegative: bool = False) -> float:
-    number = _number(value, name)
+    number = require_number(value, name)
     if abs(number) > MAX_RATE_ABS or (nonnegative and number < 0.0):
         qualifier = "nonnegative and at most" if nonnegative else "have absolute value at most"
         raise ValueError(f"{name} must be {qualifier} {MAX_RATE_ABS}")
     return number
 
 
-def _fraction(value: Any, name: str) -> float:
-    number = _number(value, name)
-    if not 0.0 <= number <= 1.0:
-        raise ValueError(f"{name} must be between 0 and 1")
-    return number
-
-
-def _grid_index(value: float, step: float, name: str) -> int:
-    quotient = value / step
-    if not math.isfinite(quotient):
-        raise ValueError(f"{name} / step_years must be a finite grid index")
-    nearest = round(quotient)
-    if not math.isclose(quotient, nearest, rel_tol=0.0, abs_tol=_GRID_TOLERANCE):
-        raise ValueError(f"{name} must align with the step_years grid")
-    return int(nearest)
-
-
-def _validate_time(horizon_years: Any, step_years: Any) -> tuple[float, float, int]:
-    horizon = _number(horizon_years, "horizon_years")
-    step = _number(step_years, "step_years")
-    if not 0.0 < horizon <= MAX_HORIZON_YEARS:
-        raise ValueError(f"horizon_years must be greater than 0 and at most {MAX_HORIZON_YEARS}")
-    if not 0.0 < step <= horizon:
-        raise ValueError("step_years must be greater than 0 and no greater than horizon_years")
-    step_count = _grid_index(horizon, step, "horizon_years")
-    if step_count < 1 or step_count > MAX_STEPS:
-        raise ValueError(f"horizon_years / step_years must produce 1..{MAX_STEPS} steps")
-    return horizon, step, step_count
-
-
 def _validate_clone(value: Any, ploidy: int, name: str) -> dict[str, Any]:
-    clone = _mapping(value, name)
-    _keys(
+    clone = require_mapping(value, name)
+    require_keys(
         clone,
         required={
             "id",
@@ -228,17 +138,17 @@ def _validate_clone(value: Any, ploidy: int, name: str) -> dict[str, Any]:
         },
         name=name,
     )
-    clone_id = _text(clone["id"], f"{name}.id")
+    clone_id = require_text(clone["id"], f"{name}.id")
     role = clone["role"]
     if role not in CLONE_ROLES:
-        raise ValueError(f"{name}.role must be one of {', '.join(CLONE_ROLES)}")
-    locus = _text(clone["locus"], f"{name}.locus")
-    initial = _fraction(clone["initial_global_cell_fraction"], f"{name}.initial_global_cell_fraction")
+        raise ValueError(f"{name}.role must be one of {', '.join(CLONE_ROLES)} (got {bounded_repr(role)})")
+    locus = require_text(clone["locus"], f"{name}.locus")
+    initial = require_fraction(clone["initial_global_cell_fraction"], f"{name}.initial_global_cell_fraction")
     altered = clone["altered_alleles_per_cell"]
     if type(altered) is not int or not 0 <= altered <= ploidy:
         raise ValueError(f"{name}.altered_alleles_per_cell must be an integer from 0 to ploidy")
     growth = _bounded_rate(clone["baseline_net_growth_per_year"], f"{name}.baseline_net_growth_per_year")
-    notes = _text(clone["notes"], f"{name}.notes", maximum=4000, allow_empty=True)
+    notes = require_text(clone["notes"], f"{name}.notes", maximum=4000, allow_empty=True)
     return {
         "id": clone_id,
         "role": role,
@@ -258,15 +168,15 @@ def _window_bounds(
     step_count: int,
     name: str,
 ) -> tuple[float, float, int, int]:
-    start = _number(window["start_year"], f"{name}.start_year")
-    end = _number(window["end_year"], f"{name}.end_year")
-    if start < 0.0 or end > horizon or not start < end:
-        raise ValueError(f"{name} requires 0 <= start_year < end_year <= horizon_years")
-    start_step = _grid_index(start, step, f"{name}.start_year")
-    end_step = _grid_index(end, step, f"{name}.end_year")
-    if not 0 <= start_step < end_step <= step_count:
-        raise ValueError(f"{name} boundaries must describe a nonempty aligned interval")
-    return start, end, start_step, end_step
+    return validate_window_bounds(
+        window,
+        horizon=horizon,
+        step=step,
+        step_count=step_count,
+        name=name,
+        horizon_field="horizon_years",
+        step_field="step_years",
+    )
 
 
 def _validate_exposure(
@@ -278,30 +188,34 @@ def _validate_exposure(
     step_count: int,
     name: str,
 ) -> dict[str, Any]:
-    exposure = _mapping(value, name)
-    _keys(
+    exposure = require_mapping(value, name)
+    require_keys(
         exposure,
         required={"id", "start_year", "end_year", "clone_net_growth_multipliers"},
         optional={"notes"},
         name=name,
     )
-    exposure_id = _text(exposure["id"], f"{name}.id")
+    exposure_id = require_text(exposure["id"], f"{name}.id")
     start, end, start_step, end_step = _window_bounds(
         exposure, horizon=horizon, step=step, step_count=step_count, name=name
     )
-    raw_multipliers = _mapping(exposure["clone_net_growth_multipliers"], f"{name}.clone_net_growth_multipliers")
+    raw_multipliers = require_mapping(exposure["clone_net_growth_multipliers"], f"{name}.clone_net_growth_multipliers")
     if set(raw_multipliers) != clone_ids:
-        missing = sorted(clone_ids - raw_multipliers.keys())
-        extra = sorted(raw_multipliers.keys() - clone_ids)
-        raise ValueError(f"{name} multipliers must cover every region clone exactly (missing={missing}, unknown={extra})")
+        raise ValueError(
+            bounded_missing_extra_message(
+                f"{name} multipliers must cover every region clone exactly",
+                clone_ids - raw_multipliers.keys(),
+                raw_multipliers.keys() - clone_ids,
+            )
+        )
     multipliers: dict[str, float] = {}
     for clone_id in sorted(clone_ids):
         multipliers[clone_id] = _bounded_rate(
             raw_multipliers[clone_id],
-            f"{name}.clone_net_growth_multipliers.{clone_id}",
+            f"{name}.clone_net_growth_multipliers.{bounded_repr(clone_id)}",
             nonnegative=True,
         )
-    notes = _text(exposure.get("notes", ""), f"{name}.notes", maximum=4000, allow_empty=True)
+    notes = require_text(exposure.get("notes", ""), f"{name}.notes", maximum=4000, allow_empty=True)
     return {
         "id": exposure_id,
         "start_year": start,
@@ -323,42 +237,44 @@ def _validate_movement(
     step_count: int,
     name: str,
 ) -> dict[str, Any]:
-    movement = _mapping(value, name)
-    _keys(
+    movement = require_mapping(value, name)
+    require_keys(
         movement,
         required={"id", "clone_id", "start_year", "end_year", "edges"},
         optional={"notes"},
         name=name,
     )
-    movement_id = _text(movement["id"], f"{name}.id")
-    clone_id = _text(movement["clone_id"], f"{name}.clone_id")
+    movement_id = require_text(movement["id"], f"{name}.id")
+    clone_id = require_text(movement["clone_id"], f"{name}.clone_id")
     if clone_id not in clone_ids:
-        raise ValueError(f"{name}.clone_id is unknown: {clone_id}")
+        raise ValueError(f"{name}.clone_id is unknown: {bounded_repr(clone_id)}")
     start, end, start_step, end_step = _window_bounds(
         movement, horizon=horizon, step=step, step_count=step_count, name=name
     )
-    raw_edges = _sequence(movement["edges"], f"{name}.edges")
+    raw_edges = require_sequence(movement["edges"], f"{name}.edges")
     if len(raw_edges) > MAX_EDGES_PER_MOVEMENT_WINDOW:
         raise ValueError(f"{name} exceeds {MAX_EDGES_PER_MOVEMENT_WINDOW} edges")
     edges: list[dict[str, Any]] = []
     directed_pairs: set[tuple[str, str]] = set()
     for edge_index, raw_edge in enumerate(raw_edges):
         edge_name = f"{name}.edges[{edge_index}]"
-        edge = _mapping(raw_edge, edge_name)
-        _keys(edge, required={"from", "to", "rate"}, name=edge_name)
-        source = _text(edge["from"], f"{edge_name}.from")
-        destination = _text(edge["to"], f"{edge_name}.to")
+        edge = require_mapping(raw_edge, edge_name)
+        require_keys(edge, required={"from", "to", "rate"}, name=edge_name)
+        source = require_text(edge["from"], f"{edge_name}.from")
+        destination = require_text(edge["to"], f"{edge_name}.to")
         if source not in region_ids or destination not in region_ids:
             raise ValueError(f"{edge_name} has an unknown region endpoint")
         if source == destination:
             raise ValueError(f"{edge_name} must not be a self edge")
         pair = (source, destination)
         if pair in directed_pairs:
-            raise ValueError(f"{name} has a duplicate directed edge: {source} -> {destination}")
+            raise ValueError(
+                f"{name} has a duplicate directed edge: {bounded_repr(source)} -> {bounded_repr(destination)}"
+            )
         directed_pairs.add(pair)
         rate = _bounded_rate(edge["rate"], f"{edge_name}.rate", nonnegative=True)
         edges.append({"from": source, "to": destination, "rate": rate})
-    notes = _text(movement.get("notes", ""), f"{name}.notes", maximum=4000, allow_empty=True)
+    notes = require_text(movement.get("notes", ""), f"{name}.notes", maximum=4000, allow_empty=True)
     return {
         "id": movement_id,
         "clone_id": clone_id,
@@ -407,14 +323,14 @@ def _validate_scenarios(
     total_samples = 0
     for scenario_index, raw_scenario in enumerate(scenarios):
         name = f"scenarios[{scenario_index}]"
-        scenario = _mapping(raw_scenario, name)
-        _keys(scenario, required={"id", "description", "regions", "movement_windows"}, name=name)
-        scenario_id = _text(scenario["id"], f"{name}.id")
+        scenario = require_mapping(raw_scenario, name)
+        require_keys(scenario, required={"id", "description", "regions", "movement_windows"}, name=name)
+        scenario_id = require_text(scenario["id"], f"{name}.id")
         if scenario_id in scenario_ids:
-            raise ValueError(f"duplicate scenario id: {scenario_id}")
+            raise ValueError(f"duplicate scenario id: {bounded_repr(scenario_id)}")
         scenario_ids.add(scenario_id)
-        description = _text(scenario["description"], f"{name}.description", maximum=4000)
-        raw_regions = _sequence(scenario["regions"], f"{name}.regions")
+        description = require_text(scenario["description"], f"{name}.description", maximum=4000)
+        raw_regions = require_sequence(scenario["regions"], f"{name}.regions")
         if not raw_regions:
             raise ValueError(f"{name}.regions must be nonempty")
         if len(raw_regions) > MAX_REGIONS_PER_SCENARIO:
@@ -426,8 +342,8 @@ def _validate_scenarios(
         initial_total = 0.0
         for region_index, raw_region in enumerate(raw_regions):
             region_name = f"{name}.regions[{region_index}]"
-            region = _mapping(raw_region, region_name)
-            _keys(
+            region = require_mapping(raw_region, region_name)
+            require_keys(
                 region,
                 required={
                     "id",
@@ -438,12 +354,12 @@ def _validate_scenarios(
                 },
                 name=region_name,
             )
-            region_id = _text(region["id"], f"{region_name}.id")
+            region_id = require_text(region["id"], f"{region_name}.id")
             if region_id in region_ids:
-                raise ValueError(f"{name} has duplicate region id: {region_id}")
+                raise ValueError(f"{name} has duplicate region id: {bounded_repr(region_id)}")
             region_ids.add(region_id)
-            coverage = _fraction(region["surveillance_cell_fraction"], f"{region_name}.surveillance_cell_fraction")
-            raw_clones = _sequence(region["clones"], f"{region_name}.clones")
+            coverage = require_fraction(region["surveillance_cell_fraction"], f"{region_name}.surveillance_cell_fraction")
+            raw_clones = require_sequence(region["clones"], f"{region_name}.clones")
             if not raw_clones:
                 raise ValueError(f"{region_name}.clones must be nonempty")
             if canonical_identities is None and len(raw_clones) > MAX_CLONES_PER_SCENARIO:
@@ -454,45 +370,49 @@ def _validate_scenarios(
                 clone = _validate_clone(raw_clone, ploidy, f"{region_name}.clones[{clone_index}]")
                 clone_id = clone["id"]
                 if clone_id in identities:
-                    raise ValueError(f"{region_name} has duplicate clone id: {clone_id}")
+                    raise ValueError(f"{region_name} has duplicate clone id: {bounded_repr(clone_id)}")
                 identities[clone_id] = _identity(clone)
                 clones.append(clone)
             if canonical_identities is None:
                 canonical_identities = identities
             elif identities != canonical_identities:
-                missing = sorted(canonical_identities.keys() - identities.keys())
-                extra = sorted(identities.keys() - canonical_identities.keys())
-                mismatched = sorted(
-                    clone_id
-                    for clone_id in canonical_identities.keys() & identities.keys()
+                missing = [bounded_repr(k) for k in sorted(canonical_identities.keys() - identities.keys())[:8]]
+                extra = [bounded_repr(k) for k in sorted(identities.keys() - canonical_identities.keys())[:8]]
+                mismatched = [
+                    bounded_repr(clone_id)
+                    for clone_id in sorted(canonical_identities.keys() & identities.keys())[:8]
                     if identities[clone_id] != canonical_identities[clone_id]
-                )
+                ]
                 raise ValueError(
                     f"{region_name} clones must match the first region exactly in IDs/role/locus/zygosity/baseline growth "
                     f"(missing={missing}, unknown={extra}, mismatched={mismatched})"
                 )
             assert canonical_identities is not None
             clone_ids = set(canonical_identities)
-            raw_thresholds = _mapping(
+            raw_thresholds = require_mapping(
                 region["detection_threshold_cell_fraction"], f"{region_name}.detection_threshold_cell_fraction"
             )
             loci = {identity["locus"] for identity in canonical_identities.values()}
             if set(raw_thresholds) != loci:
-                missing = sorted(loci - raw_thresholds.keys())
-                extra = sorted(raw_thresholds.keys() - loci)
                 raise ValueError(
-                    f"{region_name} detection thresholds must cover every tracked locus exactly "
-                    f"(missing={missing}, unknown={extra})"
+                    bounded_missing_extra_message(
+                        f"{region_name} detection thresholds must cover every tracked locus exactly",
+                        loci - raw_thresholds.keys(),
+                        raw_thresholds.keys() - loci,
+                    )
                 )
             thresholds = {
-                locus: _fraction(raw_thresholds[locus], f"{region_name}.detection_threshold_cell_fraction.{locus}")
+                locus: require_fraction(
+                    raw_thresholds[locus],
+                    f"{region_name}.detection_threshold_cell_fraction.{bounded_repr(locus)}",
+                )
                 for locus in sorted(loci)
             }
             clones.sort(key=lambda clone: clone["id"])
             initial_total = math.fsum(
                 [initial_total, *[clone["initial_global_cell_fraction"] for clone in clones]]
             )
-            raw_exposures = _sequence(region["exposure_windows"], f"{region_name}.exposure_windows")
+            raw_exposures = require_sequence(region["exposure_windows"], f"{region_name}.exposure_windows")
             if not raw_exposures:
                 raise ValueError(f"{region_name}.exposure_windows must cover every interval")
             if len(raw_exposures) > MAX_EXPOSURE_WINDOWS_PER_REGION:
@@ -509,7 +429,7 @@ def _validate_scenarios(
                     name=f"{region_name}.exposure_windows[{exposure_index}]",
                 )
                 if exposure["id"] in exposure_ids:
-                    raise ValueError(f"{region_name} has duplicate exposure id: {exposure['id']}")
+                    raise ValueError(f"{region_name} has duplicate exposure id: {bounded_repr(exposure['id'])}")
                 exposure_ids.add(exposure["id"])
                 exposures.append(exposure)
             _require_full_coverage(exposures, step_count, f"{region_name}.exposure_windows")
@@ -533,7 +453,7 @@ def _validate_scenarios(
 
         assert canonical_identities is not None
         clone_ids = set(canonical_identities)
-        raw_movements = _sequence(scenario["movement_windows"], f"{name}.movement_windows")
+        raw_movements = require_sequence(scenario["movement_windows"], f"{name}.movement_windows")
         if not raw_movements:
             raise ValueError(f"{name}.movement_windows must cover every clone and interval")
         if len(raw_movements) > MAX_MOVEMENT_WINDOWS_PER_SCENARIO:
@@ -553,11 +473,13 @@ def _validate_scenarios(
                 name=f"{name}.movement_windows[{movement_index}]",
             )
             if movement["id"] in movement_ids:
-                raise ValueError(f"{name} has duplicate scenario-wide movement id: {movement['id']}")
+                raise ValueError(f"{name} has duplicate scenario-wide movement id: {bounded_repr(movement['id'])}")
             movement_ids.add(movement["id"])
             per_clone_counts[movement["clone_id"]] += 1
             if per_clone_counts[movement["clone_id"]] > MAX_MOVEMENT_WINDOWS_PER_CLONE:
-                raise ValueError(f"{name} exceeds {MAX_MOVEMENT_WINDOWS_PER_CLONE} movement windows for {movement['clone_id']}")
+                raise ValueError(
+                    f"{name} exceeds {MAX_MOVEMENT_WINDOWS_PER_CLONE} movement windows for {bounded_repr(movement['clone_id'])}"
+                )
             total_edges += len(movement["edges"])
             if total_edges > MAX_EDGES_PER_SCENARIO:
                 raise ValueError(f"{name} exceeds {MAX_EDGES_PER_SCENARIO} movement edges")
@@ -565,8 +487,8 @@ def _validate_scenarios(
         for clone_id in sorted(clone_ids):
             clone_movements = [movement for movement in movements if movement["clone_id"] == clone_id]
             if not clone_movements:
-                raise ValueError(f"{name}.movement_windows missing clone {clone_id}")
-            _require_full_coverage(clone_movements, step_count, f"{name}.movement_windows for clone {clone_id}")
+                raise ValueError(f"{name}.movement_windows missing clone {bounded_repr(clone_id)}")
+            _require_full_coverage(clone_movements, step_count, f"{name}.movement_windows for clone {bounded_repr(clone_id)}")
 
         total_samples += (step_count + 1) * len(regions) * len(clone_ids)
         if total_samples > MAX_REGIONAL_CLONE_SAMPLES:
@@ -586,28 +508,8 @@ def _validate_scenarios(
     return validated
 
 
-def _log_sum_exp(values: Sequence[float | None]) -> float | None:
-    """Return a finite log sum, or None only when every input is structural zero."""
-    present = [value for value in values if value is not None]
-    if not present:
-        return None
-    maximum = max(present)
-    total = math.fsum(math.exp(value - maximum) for value in present)
-    result = maximum + math.log(total)
-    if not math.isfinite(result):
-        raise ValueError("log-sum-exp produced a non-finite value")
-    return result
-
-
-def _linear_from_log(log_value: float | None, *, null_for_none: bool = False) -> tuple[float | None, bool]:
-    if log_value is None:
-        return (None if null_for_none else 0.0), False
-    linear = math.exp(log_value)
-    return linear, linear == 0.0
-
-
 def _metric(log_value: float | None, prefix: str, *, null_for_none: bool = False) -> dict[str, Any]:
-    linear, underflow = _linear_from_log(log_value, null_for_none=null_for_none)
+    linear, underflow = linear_from_log(log_value, null_for_none=null_for_none)
     return {
         prefix: linear,
         f"log_{prefix}": log_value,
@@ -623,24 +525,13 @@ def _vaf_metric(log_fraction: float | None, altered: int, ploidy: int, prefix: s
     return _metric(log_vaf, prefix, null_for_none=null_for_none)
 
 
-def _role_log_totals(clones: Sequence[Mapping[str, Any]], log_masses: Sequence[float | None]) -> dict[str, float | None]:
-    return {
-        role: _log_sum_exp([
-            log_mass
-            for clone, log_mass in zip(clones, log_masses, strict=True)
-            if clone["role"] == role
-        ])
-        for role in CLONE_ROLES
-    }
-
-
 def _role_metrics(role_logs: Mapping[str, float | None], prefix: str = "role_global_cell_fractions") -> dict[str, Any]:
     values: dict[str, float] = {}
     logs: dict[str, float | None] = {}
     underflow: dict[str, bool] = {}
     for role in CLONE_ROLES:
         log_value = role_logs[role]
-        value, flag = _linear_from_log(log_value)
+        value, flag = linear_from_log(log_value)
         assert isinstance(value, float)
         values[role] = value
         logs[role] = log_value
@@ -679,38 +570,30 @@ def _active_movement_ids(scenario: Mapping[str, Any], clone_id: str, step_index:
 
 
 def _preflight_active_id_budgets(scenarios: Sequence[Mapping[str, Any]]) -> dict[str, int]:
-    """Count sampled active-ID references and characters without building samples.
-
-    A window active for N integration intervals contributes one ID reference at
-    each of the N corresponding samples; the final horizon sample has none.
-    """
-    references = 0
-    characters = 0
-    for scenario in scenarios:
-        windows = [
-            exposure
-            for region in scenario["regions"]
-            for exposure in region["exposure_windows"]
-        ]
-        windows.extend(scenario["movement_windows"])
-        for window in windows:
-            sampled_references = window["end_step"] - window["start_step"]
-            references += sampled_references
-            characters += len(window["id"]) * sampled_references
-    if references > MAX_ACTIVE_ID_REFERENCES:
-        raise ValueError(
+    """Count sampled active-ID references, characters, and JSON bytes without building samples."""
+    window_collections = [
+        [exposure for region in scenario["regions"] for exposure in region["exposure_windows"]]
+        for scenario in scenarios
+    ]
+    window_collections.extend(scenario["movement_windows"] for scenario in scenarios)
+    return preflight_active_id_budgets(
+        window_collections,
+        max_references=MAX_ACTIVE_ID_REFERENCES,
+        max_characters=MAX_ACTIVE_ID_CHARACTERS,
+        max_json_bytes=MAX_ACTIVE_ID_JSON_BYTES,
+        reference_error=(
             f"sampled active-ID reference budget exceeds {MAX_ACTIVE_ID_REFERENCES} across scenarios; "
             "reduce overlapping windows or steps"
-        )
-    if characters > MAX_ACTIVE_ID_CHARACTERS:
-        raise ValueError(
+        ),
+        character_error=(
             f"sampled active-ID character budget exceeds {MAX_ACTIVE_ID_CHARACTERS} across scenarios; "
             "reduce ID lengths, overlapping windows, or steps"
-        )
-    return {
-        "active_id_references": references,
-        "active_id_characters": characters,
-    }
+        ),
+        json_bytes_error=(
+            f"sampled active-ID JSON byte budget exceeds {MAX_ACTIVE_ID_JSON_BYTES} across scenarios; "
+            "reduce ID lengths, overlapping windows, or steps"
+        ),
+    )
 
 
 def _selection_exponent(
@@ -729,15 +612,15 @@ def _selection_exponent(
     log_multiplier = math.fsum(math.log(multiplier) for multiplier in multipliers)
     log_magnitude = math.fsum([math.log(abs(growth)), math.log(step), log_multiplier])
     if not math.isfinite(log_magnitude):
-        raise ValueError(f"non-finite log selection exponent for {clone['id']} at step {step_index}")
+        raise ValueError(f"non-finite log selection exponent for {bounded_repr(clone['id'])} at step {step_index}")
     try:
         magnitude = math.exp(log_magnitude)
     except OverflowError as error:
         raise ValueError(
-            f"effective selection exponent exceeds finite float range for {clone['id']} at step {step_index}"
+            f"effective selection exponent exceeds finite float range for {bounded_repr(clone['id'])} at step {step_index}"
         ) from error
     if not math.isfinite(magnitude):
-        raise ValueError(f"effective selection exponent exceeds finite float range for {clone['id']} at step {step_index}")
+        raise ValueError(f"effective selection exponent exceeds finite float range for {bounded_repr(clone['id'])} at step {step_index}")
     return magnitude if growth > 0.0 else -magnitude
 
 
@@ -750,8 +633,6 @@ def _outgoing_log_coefficients(total_rate: float, step: float) -> tuple[float, f
         outgoing = -math.expm1(-product)
         if outgoing > 0.0:
             return -product, math.log(outgoing)
-    # Decimal fallback also covers a positive float product that underflowed to
-    # zero. Its logarithm keeps the destination state positive in the log domain.
     with localcontext() as context:
         context.prec = 800
         exact_product = Decimal.from_float(total_rate) * Decimal.from_float(step)
@@ -789,11 +670,11 @@ def _select_and_move(
             exponent = _selection_exponent(clone, active, step, step_index)
             log_weight = log_mass + exponent
             if not math.isfinite(log_weight):
-                raise ValueError(f"non-finite effective log weight for {clone['id']} at step {step_index}")
+                raise ValueError(f"non-finite effective log weight for {bounded_repr(clone['id'])} at step {step_index}")
             region_weights.append(log_weight)
             flat_weights.append(log_weight)
         log_weights.append(region_weights)
-    normalizer = _log_sum_exp(flat_weights)
+    normalizer = log_sum_exp(flat_weights, error_message="log-sum-exp produced a non-finite value")
     if normalizer is None:
         raise ValueError(f"global normalization failed at step {step_index}: all states are structural zero")
     selected = [
@@ -829,14 +710,14 @@ def _select_and_move(
             }
             total_rate = math.fsum(edge_rates.values())
             if not math.isfinite(total_rate):
-                raise ValueError(f"non-finite total outgoing movement rate for {clone_id} at step {step_index}")
+                raise ValueError(f"non-finite total outgoing movement rate for {bounded_repr(clone_id)} at step {step_index}")
             if total_rate == 0.0:
                 contributions[source].append(source_log)
                 continue
             retention, log_outgoing_fraction = _outgoing_log_coefficients(total_rate, step)
             retained_log = source_log + retention
             if not math.isfinite(retained_log):
-                raise ValueError(f"non-finite retained movement log state for {clone_id} at step {step_index}")
+                raise ValueError(f"non-finite retained movement log state for {bounded_repr(clone_id)} at step {step_index}")
             contributions[source].append(retained_log)
             log_total_rate = math.log(total_rate)
             for destination, edge_rate in edge_rates.items():
@@ -844,10 +725,13 @@ def _select_and_move(
                     continue
                 transfer_log = source_log + log_outgoing_fraction + math.log(edge_rate) - log_total_rate
                 if not math.isfinite(transfer_log):
-                    raise ValueError(f"non-finite transferred movement log state for {clone_id} at step {step_index}")
+                    raise ValueError(f"non-finite transferred movement log state for {bounded_repr(clone_id)} at step {step_index}")
                 contributions[destination].append(transfer_log)
         for destination in range(len(regions)):
-            moved[destination][clone_index] = _log_sum_exp(contributions[destination])
+            moved[destination][clone_index] = log_sum_exp(
+                contributions[destination],
+                error_message="log-sum-exp produced a non-finite value",
+            )
     return moved
 
 
@@ -865,7 +749,7 @@ def _sample(
     regional_role_logs: list[dict[str, float | None]] = []
     for region_index, region in enumerate(regions):
         region_log_masses = log_masses[region_index]
-        total_log = _log_sum_exp(list(region_log_masses))
+        total_log = log_sum_exp(list(region_log_masses), error_message="log-sum-exp produced a non-finite value")
         coverage = region["surveillance_cell_fraction"]
         log_evaluated = total_log + math.log(coverage) if total_log is not None and coverage > 0.0 else None
         log_unevaluated = total_log + math.log1p(-coverage) if total_log is not None and coverage < 1.0 else None
@@ -915,9 +799,12 @@ def _sample(
                 )
             )
             clone_samples[clone_id] = value
-        role_logs = _role_log_totals(region["clones"], region_log_masses)
+        role_logs = role_log_totals(region["clones"], region_log_masses)
         regional_role_logs.append(role_logs)
-        unintended_log = _log_sum_exp([role_logs["unintended_bystander"], role_logs["unintended_off_target"]])
+        unintended_log = log_sum_exp(
+            [role_logs["unintended_bystander"], role_logs["unintended_off_target"]],
+            error_message="log-sum-exp produced a non-finite value",
+        )
         region_samples[region["id"]] = {
             **_metric(total_log, "regional_total_global_cell_fraction"),
             **_metric(log_evaluated, "evaluated_global_cell_fraction"),
@@ -931,13 +818,16 @@ def _sample(
 
     global_clone_samples: dict[str, Any] = {}
     global_role_logs = {
-        role: _log_sum_exp([region_roles[role] for region_roles in regional_role_logs])
+        role: log_sum_exp(
+            [region_roles[role] for region_roles in regional_role_logs],
+            error_message="log-sum-exp produced a non-finite value",
+        )
         for role in CLONE_ROLES
     }
     for clone_index, clone_id in enumerate(clone_ids):
         identity = scenario["clone_identities"][clone_id]
         regional_logs = [log_masses[region_index][clone_index] for region_index in range(len(regions))]
-        global_log = _log_sum_exp(regional_logs)
+        global_log = log_sum_exp(regional_logs, error_message="log-sum-exp produced a non-finite value")
         detected_components: list[float | None] = []
         unresolved_components: list[float | None] = []
         threshold_positive_ids: list[str] = []
@@ -959,11 +849,8 @@ def _sample(
             else:
                 unresolved_components.append(evaluated_log)
             unresolved_components.append(unevaluated_log)
-        detected_log = _log_sum_exp(detected_components)
-        unresolved_log = _log_sum_exp(unresolved_components)
-        # Roundoff-only conservative guard: the documented components partition
-        # true mass, but independently ordered log sums can differ by an ulp.
-        # Clamp in log space and derive linear values/underflow flags afterward.
+        detected_log = log_sum_exp(detected_components, error_message="log-sum-exp produced a non-finite value")
+        unresolved_log = log_sum_exp(unresolved_components, error_message="log-sum-exp produced a non-finite value")
         if global_log is not None:
             if detected_log is not None and detected_log > global_log:
                 detected_log = global_log
@@ -984,13 +871,14 @@ def _sample(
             "unevaluated_region_ids": unevaluated_region_ids,
         }
 
-    unintended_global_log = _log_sum_exp([
-        global_role_logs["unintended_bystander"],
-        global_role_logs["unintended_off_target"],
-    ])
-    global_total_log = _log_sum_exp([
-        global_clone_samples[clone_id]["log_global_cell_fraction"] for clone_id in clone_ids
-    ])
+    unintended_global_log = log_sum_exp(
+        [global_role_logs["unintended_bystander"], global_role_logs["unintended_off_target"]],
+        error_message="log-sum-exp produced a non-finite value",
+    )
+    global_total_log = log_sum_exp(
+        [global_clone_samples[clone_id]["log_global_cell_fraction"] for clone_id in clone_ids],
+        error_message="log-sum-exp produced a non-finite value",
+    )
     return {
         "time_years": time_years,
         "active_exposure_window_ids": {
@@ -1015,7 +903,7 @@ def _state_summary(entries: Sequence[tuple[float | None, float | None, bool]], p
     final_linear, final_log, final_underflow = entries[-1]
     max_log = max((entry[1] for entry in entries if entry[1] is not None), default=None)
     if max_log is not None:
-        max_linear, max_underflow = _linear_from_log(max_log)
+        max_linear, max_underflow = linear_from_log(max_log)
     else:
         has_defined_zero = any(entry[0] is not None for entry in entries)
         max_linear = 0.0 if has_defined_zero else None
@@ -1092,64 +980,16 @@ def _scenario_summaries(scenario: Mapping[str, Any], samples: Sequence[Mapping[s
     return region_summary, global_summary
 
 
-def _log2_difference(final: float, initial: float) -> float | int:
-    log_ratio = final - initial
-    if math.isfinite(log_ratio):
-        result = log_ratio / _LN2
-        if math.isfinite(result):
-            return result
-    scale = max(1.0, abs(final), abs(initial))
-    result = ((final / scale) / _LN2 - (initial / scale) / _LN2) * scale
-    if math.isfinite(result):
-        return result
-    with localcontext() as context:
-        context.prec = 80
-        exact = (Decimal.from_float(final) - Decimal.from_float(initial)) / Decimal.from_float(_LN2)
-        as_float = float(exact)
-        return as_float if math.isfinite(as_float) else int(exact)
-
-
-def _comparison_delta(
-    current_linear: float | None,
-    reference_linear: float | None,
-    current_log: float | None,
-    reference_log: float | None,
-    current_underflow: bool,
-    reference_underflow: bool,
-) -> dict[str, Any]:
-    log2_ratio = (
-        _log2_difference(current_log, reference_log)
-        if current_log is not None and reference_log is not None
-        else None
-    )
-    if current_linear is None or reference_linear is None:
-        return {
-            "linear_delta": None,
-            "status": "undefined_zero_regional_total",
-            "log2_ratio": log2_ratio,
-        }
-    if current_underflow or reference_underflow:
-        return {
-            "linear_delta": None,
-            "status": "underflowed_operand",
-            "log2_ratio": log2_ratio,
-        }
-    return {
-        "linear_delta": current_linear - reference_linear,
-        "status": "defined",
-        "log2_ratio": log2_ratio,
-    }
-
-
 def _final_delta(current: Mapping[str, Any], reference: Mapping[str, Any], prefix: str) -> dict[str, Any]:
     period = "final"
-    return _comparison_delta(
+    return comparison_delta(
         current[f"{period}_{prefix}"],
         reference[f"{period}_{prefix}"],
         current[f"{period}_log_{prefix}"],
         reference[f"{period}_log_{prefix}"],
         current[f"{period}_{prefix}_float_underflow"],
         reference[f"{period}_{prefix}_float_underflow"],
+        null_linear_status="undefined_zero_regional_total",
     )
 
 
@@ -1305,8 +1145,15 @@ def simulate_spatial_clonal_dynamics(
     """Run exact global selection followed by synchronous conservative movement."""
     if type(ploidy) is not int or ploidy not in (1, 2):
         raise ValueError("ploidy must be integer 1 (haploid) or 2 (diploid)")
-    horizon, step, step_count = _validate_time(horizon_years, step_years)
-    raw_scenarios = _sequence(scenarios, "scenarios")
+    horizon, step, step_count = validate_time_grid(
+        horizon_years,
+        step_years,
+        horizon_field="horizon_years",
+        step_field="step_years",
+        max_horizon=MAX_HORIZON_YEARS,
+        max_steps=MAX_STEPS,
+    )
+    raw_scenarios = require_sequence(scenarios, "scenarios")
     validated = _validate_scenarios(
         raw_scenarios,
         ploidy=ploidy,
@@ -1364,6 +1211,7 @@ def simulate_spatial_clonal_dynamics(
             }
         )
     comparisons = [_comparison(scenario, scenario_reports[0]) for scenario in scenario_reports[1:]]
+    effective_output_cap = min(MAX_REPORT_BYTES, MAX_OUTPUT_BYTES)
     return {
         "schema_id": SCHEMA_ID,
         "in_silico_only": True,
@@ -1378,10 +1226,14 @@ def simulate_spatial_clonal_dynamics(
         "scenarios": scenario_reports,
         "scenario_comparisons": comparisons,
         "resource_usage": {
-            **active_id_usage,
+            "active_id_references": active_id_usage["active_id_references"],
+            "active_id_characters": active_id_usage["active_id_characters"],
+            "active_id_json_bytes": active_id_usage["active_id_json_bytes"],
             "max_active_id_references": MAX_ACTIVE_ID_REFERENCES,
             "max_active_id_characters": MAX_ACTIVE_ID_CHARACTERS,
-            "max_report_bytes": MAX_REPORT_BYTES,
+            "max_active_id_json_bytes": MAX_ACTIVE_ID_JSON_BYTES,
+            "max_report_bytes": effective_output_cap,
+            "max_output_bytes": MAX_OUTPUT_BYTES,
         },
         "state_representation": (
             "Finite log masses and log-sum-exp normalization preserve positive states through linear underflow; "
@@ -1406,8 +1258,13 @@ def simulate_spatial_clonal_dynamics(
 
 def simulate_spatial_clonal_dynamics_input(document: Mapping[str, Any]) -> dict[str, Any]:
     """Validate a schemaed input object and run the spatial clonal simulator."""
-    document = _mapping(document, "spatial-clonal input")
-    _keys(
+    validate_simulator_input_limits(
+        document,
+        "spatial-clonal input",
+        nesting_error="JSON nesting is too deep",
+    )
+    document = require_mapping(document, "spatial-clonal input")
+    require_keys(
         document,
         required={"schema_id", "horizon_years", "step_years", "ploidy", "scenarios"},
         name="spatial-clonal input",
@@ -1423,13 +1280,9 @@ def simulate_spatial_clonal_dynamics_input(document: Mapping[str, Any]) -> dict[
 
 
 def encode_spatial_clonal_dynamics(report: Mapping[str, Any]) -> bytes:
-    """Incrementally encode bounded deterministic strict JSON plus one newline."""
-    encoder = json.JSONEncoder(indent=2, sort_keys=True, allow_nan=False)
-    encoded = bytearray()
-    for chunk in encoder.iterencode(report):
-        chunk_bytes = chunk.encode("utf-8")
-        if len(encoded) + len(chunk_bytes) + 1 > MAX_REPORT_BYTES:
-            raise ValueError(f"spatial-clonal report exceeds {MAX_REPORT_BYTES} serialized bytes")
-        encoded.extend(chunk_bytes)
-    encoded.extend(b"\n")
-    return bytes(encoded)
+    """Stream deterministic bounded strict-finite JSON plus one newline."""
+    return encode_simulator_report(
+        report,
+        max_bytes=min(MAX_REPORT_BYTES, MAX_OUTPUT_BYTES),
+        label="spatial-clonal report",
+    )

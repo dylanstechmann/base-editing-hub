@@ -67,7 +67,7 @@ the records or their provenance are genuine.
 
 ## Input schema
 
-The root object has exactly these fields; unknown or missing fields fail closed:
+The root object has exactly these 32 required fields (`REQUIRED_INPUT_KEYS` = 32; `OPTIONAL_INPUT_KEYS` = `[]`); unknown or missing fields fail closed. Inspect the machine-generated contract via `basehub schema --contract reproductive_developmental_empirical`.
 
 | Field group | Exact root fields | Native meaning |
 | --- | --- | --- |
@@ -200,10 +200,10 @@ kind above. Its top-level inventory contains:
 - exact `resource_usage`, caller `limitations`, and fixed
   `method_limitations`.
 
-The private emitted-report validator reconstructs the strict input and rebuilds
-all of these mirrors through the private builder. Forged registries, schedules,
-transitions, counts, observations, QC, gates, claims, readiness, or resource
-usage therefore fail exact JSON comparison rather than becoming coverage.
+Emitted-report validation (`verify_emitted_report_v1`) checks structural
+integrity, conservation, schedules, transitions, counts, observations, QC,
+gates, claims, readiness, and resource usage without live `_build_report`
+re-execution. Forged reports fail closed rather than becoming coverage.
 
 ## Eight independent native domains
 
@@ -559,14 +559,15 @@ These modules are complementary, not interchangeable:
 
 `compose-safety-evidence-ledger` accepts only the exact native output schema and
 analysis kind. It requires exact source raw bytes, byte count, lowercase SHA-256,
-and matching report/request scope labels. The adapter calls the native private
-`_validate_emitted_report` **exactly once per reproductive/developmental
-source**; that validator reconstructs the declared input and privately rebuilds
-the complete native report once. The composer never invokes the public
-reproductive assessor, another public assessor, a simulator, or a calibrator.
-Execution flags retain `public_assessment_entrypoints_invoked: false`,
-`simulation_models_rerun: false`, `calibration_rerun: false`, and
-`empirical_assessments_recomputed_for_native_validation: true`.
+and matching report/request scope labels. At ledger ingress, single-pass `SourcePlan`
+(`verify_emitted_report_v1`) structurally verifies each
+reproductive/developmental source and checks native conservation invariants once
+without live `_build_report` re-execution, the public reproductive assessor,
+another public assessor, a simulator, or a calibrator. Execution flags retain
+`public_assessment_entrypoints_invoked: false`, `simulation_models_rerun: false`,
+`calibration_rerun: false`, and the frozen compatibility flag
+`empirical_assessments_recomputed_for_native_validation: true` (no live
+`_build_report` re-execution occurs).
 
 The separate committed request composes the visibly synthetic failing native
 artifact:
@@ -692,6 +693,12 @@ hash or push/publication assertion is embedded here; the external checkpoint
 manifest is the publication and remote-state record. Exact new pins and legacy
 preservation are recorded in
 [`CROSS_MODEL_SAFETY_LEDGER.md`](CROSS_MODEL_SAFETY_LEDGER.md) and
-[`../NEXT.md`](../NEXT.md). This record adds no real measured dataset,
-provenance-authenticated source, biological experiment, safety conclusion, or
-clinical result.
+[`../NEXT.md`](../NEXT.md). Inspect the machine-generated contract (`required_root_keys`,
+enums, `NONCLAIMS`, selectors, and limits) via
+`basehub schema --contract reproductive_developmental_empirical`. Python API
+callers of `assess_reproductive_developmental_empirical_input` may pass exact
+`Decimal` or finite numeric inputs, receive normalized `Decimal` values inside
+returned dictionaries, and should serialize via
+`encode_reproductive_developmental_empirical` rather than `json.dumps`. This
+record adds no real measured dataset, provenance-authenticated source,
+biological experiment, safety conclusion, or clinical result.

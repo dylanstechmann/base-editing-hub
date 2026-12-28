@@ -43,7 +43,10 @@ and learning project.
 ## Command, exact bytes, and no-clobber publication
 
 ```sh
-basehub assess-combination-interaction-evidence --dataset <JSON> [--out <PATH>]
+basehub assess-combination-interaction-evidence --dataset <JSON> [--out <PATH>] [--quiet | --summary]
+
+# Inspect exact required root keys, enums, nonclaims, ledger selectors, and limits:
+basehub schema --contract combination_interaction_empirical
 ```
 
 The loader accepts bounded regular-file UTF-8 strict JSON only. Duplicate keys,
@@ -53,25 +56,34 @@ Integers and decimals remain exact; decimal context precision does not alter
 comparisons or output.
 
 Loading, conservative output preflight, normalization, bounded graph/candidate/
-required-work accounting, assessment, private report reconstruction, exact
-comparison, and bounded canonical encoding finish before destination creation.
-Canonical output is recursively sorted strict-finite UTF-8 JSON with exact
-numbers and one trailing newline. Native CLI bytes go directly to
-`sys.stdout.buffer`, without locale decoding/re-encoding.
+required-work accounting, assessment, structural verification, and bounded
+canonical encoding finish before destination creation. Canonical output is
+recursively sorted strict-finite UTF-8 JSON with exact numbers and one trailing
+newline. CLI stdout routes through `atomic_io.write_stdout_bytes` without locale
+decoding/re-encoding, and `--quiet` / `--summary` flags control stdout when
+writing `--out`.
 
-With `--out`, bytes are written to an invocation-private temporary file in the
-destination parent, fsynced, atomically hard-linked without replacement, and
-revalidated before stdout success. Existing files, dangling symlinks, and race
+Python API callers of `assess_combination_interaction_empirical_input` may pass
+exact `Decimal` or finite numeric inputs, receive normalized `Decimal` values
+inside returned dictionaries, and should serialize via
+`encode_combination_interaction_empirical` rather than `json.dumps`.
+
+With `--out`, bytes are published via `atomic_io.write_exclusive_atomic`
+(private `0o700` temp directory respecting process `umask` with mode `0o666`,
+`fsync`, exclusive `dir_fd` hard link with `O_CREAT | O_EXCL` fallback, and
+two-pass revalidation with inode-checked unlink only if post-link
+`fsync`/revalidation fails). Existing files, dangling symlinks, and race
 winners are never overwritten. Errors return exit 2 without a traceback or
-partial stdout; an already published complete artifact is never unlinked merely
-because stdout later fails.
+partial stdout.
 
-Current in-tree pins for the empty synthetic demonstration are:
+Current in-tree pins for the empty synthetic demonstration (including the H4
+provenance-tally fix counting root/regimen/rechallenge `record_kind_counts` and
+deduplicating `research_completeness.blocking_reasons`):
 
 | Artifact | Bytes | SHA-256 |
 | --- | ---: | --- |
 | Input `examples/combination_interaction_empirical_demo.json` | 10,697 | `af2aeb57c78d624a1522663dff53fa39f6993f24825d541d693d79bb6db36b91` |
-| Complete canonical report | 41,063 | `12556494ef0eb42fb1c12c9ea1a6538913aa9ccba58c24a1f022dddd7d9c553f` |
+| Complete canonical report (`examples/cross_model_safety_ledger/combination_interaction_empirical.json`) | 39,365 | `caa28a358b7e4b206e17125b4da3741efa9af2aa46c241bbfb7359ea4a5eea0b` |
 
 Tests compare the complete document, CLI stdout, and `--out` bytes under
 `PYTHONHASHSEED=0`, `1`, `42`, and `777`, with `PYTHONIOENCODING=ascii`.
@@ -335,6 +347,53 @@ while genuine control/unexposed subrole N/A declarations remain allowed. No
 cross-species, population, regimen, arm, stratum, source, visit, or time-origin
 transfer is inferred.
 
+## Exact input schema, `DOMAIN_ROLES`, `QC_COMPONENTS`, and `NONCLAIMS`
+
+Inspect live contract metadata via `basehub schema --contract combination_interaction_empirical`.
+
+### Root and record schemas
+
+| Object / Array | Exact required keys |
+| --- | --- |
+| Root input (`36` keys) | `schema_id`, `dataset_id`, `scope_id`, `model_class`, `design_class`, `design_structure`, `species_id`, `taxonomic_class`, `model_id`, `population_id`, `population_description`, `unit_kind`, `time_origin_id`, `time_unit`, `maximum_followup`, `claim_target`, `interaction_scale`, `regimen`, `research_scope`, `contrast_support`, `design_reporting`, `observational_design`, `within_unit_design`, `cessation_design`, `provenance`, `strata`, `arms`, `assignment_components`, `units`, `requirements`, `assays`, `qc_records`, `observations`, `adverse_records`, `evidence_ledger`, `limitations` |
+| `arms[]` (`25` keys) | `arm_id`, `stratum_id`, `cohort_id`, `exposure_group`, `control_kind`, `component_keys`, `allocation_basis`, `randomization_declared`, `allocation_blinding_declared`, `exposure_identity`, `role_applicability`, `exposure_window`, `period_index`, `period_start`, `period_end`, `enrolled_unit_ids`, `allocated_unit_ids`, `exclusions`, `analyzed_unit_ids`, `evaluated_unit_ids`, `necropsied_unit_ids`, `unknown_analysis_unit_ids`, `unknown_evaluation_unit_ids`, `provenance`, `description` |
+| `units[]` (`10` keys) | `unit_id`, `stratum_id`, `cohort_id`, `time_origin_id`, `assignment_component_ids`, `terminal_disposition`, `terminal_time`, `necropsied`, `provenance`, `description` |
+| `requirements[]` (`12` keys) | `requirement_id`, `domain`, `role`, `component_key`, `arm_id`, `stratum_id`, `cohort_id`, `assay_id`, `native_unit`, `schedule`, `provenance`, `description` (`schedule[]` items: `time`, `phase`) |
+| `assays[]` (`24` keys) | `assay_id`, `endpoint_kind`, `measurement_class`, `system_context`, `matrix`, `compartment`, `detectable_kinds`, `measured_moieties`, `resolution`, `covered_organ_tissue_ids`, `method`, `unit`, `quantitative`, `lod`, `loq`, `sensitivity_declared`, `qualified`, `blinded`, `multi_organ`, `qc_profile`, `provenance`, `direct_empirical`, `direct_measurement`, `description` |
+| `qc_records[]` (`12` keys) | `qc_id`, `requirement_id`, `assay_id`, `arm_id`, `stratum_id`, `cohort_id`, `component`, `status`, `provenance`, `direct_empirical`, `direct_measurement`, `description` |
+| `observations[]` (`38` keys) | `observation_id`, `domain`, `requirement_id`, `assay_id`, `arm_id`, `stratum_id`, `cohort_id`, `unit_id`, `time_origin_id`, `scheduled_time`, `actual_time`, `phase`, `status`, `status_reason`, `detection_status`, `native_value`, `native_text`, `native_unit`, `lod`, `loq`, `event_count`, `latency_time`, `metastasis_present`, `cause_attribution`, `evidence_layer`, `disease_temporality`, `evaluation_context`, `rechallenge_evidence_role`, `pathology_confirmation_status`, `organism_incidence_status`, `baseline_prevalence_status`, `organ_tissue_ids`, `technical_artifact_kind`, `technical_artifact_count`, `provenance`, `direct_empirical`, `direct_measurement`, `description` |
+| `adverse_records[]` (`52` keys) | `adverse_id`, `domain`, `requirement_id`, `assay_id`, `arm_id`, `stratum_id`, `cohort_id`, `unit_id`, `time_origin_id`, `scheduled_time`, `actual_time`, `phase`, `status`, `status_reason`, `category`, `occurrence_kind`, `endpoint_role`, `harm_outcome`, `severity`, `onset_time`, `duration`, `outcome_status`, `attribution`, `seriousness`, `expectedness`, `at_risk_unit_ids`, `exposed_unit_ids`, `event_unit_ids`, `person_time`, `exposure_time`, `followup_time`, `ascertainment_window`, `treatment_discontinued`, `study_withdrawn`, `post_discontinuation_event`, `all_cause_mortality`, `adverse_event_related_death`, `terminology` (`system`, `version`, `query_scope`, `smq_hit`, `smq_confirmed_event`), `direct_clinical_event`, `direct_function_measured`, `surrogate_only`, `risk_context`, `blinded_adjudicated`, `qualified_adjudicator`, `itt_included`, `native_text`, `technical_artifact_kind`, `technical_artifact_count`, `provenance`, `direct_empirical`, `direct_measurement`, `description` |
+
+### Exact `DOMAIN_ROLES`
+
+- **D1 (`component_resolved_design_allocation_and_exposure_attribution`):** `allocation_and_terminal_conservation_audit`, `component_resolved_exposure_attribution_audit`.
+- **D2 (`component_specific_pharmacology_and_overlap_exposure`):** `component_systemic_exposure`, `component_target_site_exposure`, `cross_target_measurement`, `exposure_timeline_and_overlap`, `pd_target_engagement_measurement`, `pk_toxicokinetic_measurement`.
+- **D3 (`genomic_instability_clonal_expansion_and_neoplasia`):** `baseline_genome_integrity`, `blinded_multi_organ_pathology_metastasis_and_cause`, `clonal_emergence_and_expansion`, `longitudinal_genome_integrity`, `tumor_incidence_latency_multiplicity`.
+- **D4 (`multi_system_adverse_outcomes_and_functional_harm`):** `cardiovascular_thrombotic`, `direct_function_mortality`, `endocrine_gonadal_reproductive`, `hepatic`, `immune_hematologic`, `metabolic`, `musculoskeletal_soft_tissue`, `neurologic`, `renal`.
+- **D5 (`post_cessation_resolution_rechallenge_and_late_onset_surveillance`):** `actual_cessation_and_exposure_persistence`, `late_onset_surveillance`, `post_cessation_resolution_recurrence`, `rechallenge_response`.
+
+### Exact `QC_COMPONENTS` (29)
+
+`adverse_ascertainment`, `assay_specificity`, `blinded_adjudication`,
+`blinded_review`, `calibration`, `cause_attribution`,
+`design_audit_completeness`, `itt_denominator`, `late_surveillance_completeness`,
+`lineage_identity`, `lod_confirmed`, `matrix`, `matrix_blank`,
+`multi_organ_sampling`, `negative_control`, `outcome_ascertainment`,
+`persistence_assay`, `positive_control`, `provenance_chain`,
+`rechallenge_chronology`, `recovery`, `sampling_time_verification`,
+`schedule_adherence`, `sensitivity`, `sensitivity_lod`, `specificity`,
+`target_specificity`, `washout_confirmation`, `withdrawal_chronology`.
+
+### Exact `NONCLAIMS` (14)
+
+`component_attribution_floor`, `declared_provenance_unverified`,
+`independent_unit_floor_not_power`, `negative_genotoxicity_not_safety`,
+`negative_results_retained`, `no_cross_context_transfer`,
+`no_interaction_or_synergy_estimate`, `no_named_compound_claims`,
+`no_proxy_substitution`, `not_recommendation_or_authority`,
+`persistent_controls_not_na`, `persistent_exposure_not_cessation`,
+`scoped_review_only`, `unknown_null_not_zero`.
+
 ## Ledger integration and final verification
 
 The separate read-only safety-ledger adapter is documented in
@@ -345,51 +404,30 @@ and its focused suite is
 [`../tests/test_wave27_combination_interaction_ledger.py`](../tests/test_wave27_combination_interaction_ledger.py).
 The adapter accepts the exact-byte native report, uses 61 exact selectors (7
 source-level) with whole-occurrence conjunction before deduplicated union,
-namespaces derived dose/exposure-interval IDs by exact source digest, and runs
-one private native validation per source without invoking the public assessor,
-a simulator, or a calibrator. Strict symbolic size/Unicode/Decimal parity,
-constructor-free exact/minus-one cap checks, distinct complete aggregate caps,
-exact projection counts, mixed legacy replay, and native-valid
-`rechallenge=None` blocked without a crash are covered by the focused ledger
-suite. The request/artifact pins and composed stdout are recorded in the ledger
-guide and README.
+namespaces derived dose/exposure-interval IDs by exact source digest, and validates
+each source once structurally via single-pass `SourcePlan` ingress without invoking
+`_build_report`, public assessors, simulators, or calibrators. Strict symbolic
+size/Unicode/Decimal parity, constructor-free exact/minus-one cap checks,
+distinct complete aggregate caps, exact projection counts, mixed legacy replay,
+and native-valid `rechallenge=None` blocked without a crash are covered by the
+focused ledger suite.
 
-### Final Wave 27 verification
+### Final Wave 27 verification and pins
 
-- Native focused suite: **41/41 tests passed**.
-- Wave 27 ledger focused suite: **21/21 tests passed**; existing full
-  `tests.test_cross_model_safety_ledger` suite: **153/153 tests passed**.
-- Focused and stable-copy Ruff report `All checks passed`. Independent native
-  semantic/security/documentation audits are **GO**; the independent ledger
-  semantic/resource audit is **GO**.
+- Native focused suite: **41/41 tests passed**; Wave 27 ledger focused suite:
+  **21/21 tests passed**; shared ledger suite: **153/153 tests passed**.
 - All **25 pre-Wave27 artifact/request pins plus 10 pre-Wave27 composed pins**
-  remain unchanged; new inventory is **27 artifact/request pins plus 11 composed
-  pins**.
-- **Final verification — GO** (evidence under `/tmp/kilo/wave27-final-verification/`):
-  full discovery **1,448 tests OK** in **1393.389s** (`02-unittest-full.log`);
-  `scripts/verify_hub.py` **1,448 tests OK** in **1397.779s** with **13
-  modalities**, **20 receipts**, **2 vectors**, `tests_ok=true`, and
-  `web_bundle_status=ok` (`03-verify-hub-full.log`); independent replay **PASS
-  run_count=8** with different `PYTHONHASHSEED` and recursive reorder
-  byte-identical and stdout matching `--out`; CLI edge probe **PASS 10/10 checks
-  across 12 records** (existing, race, dangling, malformed refusal exit 2 +
-  empty stdout, no clobber, nested stdout==file); resource probes passed at
-  exact/minus-one boundaries (composed **202,334/202,333**, strict adapter
-  **15,310,341/15,310,340**), and `rechallenge=None` is deterministically
-  blocked across seeds 0/1/42. Package `0.9.9` sdist/wheel built and inspected;
-  install/import/help/native/composed smoke passed Python 3.12.3 and 3.15.2
-  (native **41,063** bytes SHA-256 `12556494...`; composed **202,334** bytes
-  SHA-256 `804a8cb1...`; stdout==file); the setuptools `project.license`
-  deprecation is a nonfatal historical packaging warning. Scoped
-  `git diff --check` is clean, **187** local links have **0** missing, secret
-  hits were reviewed as descriptive false positives, **16** intended paths
-  changed, and `main`/`origin/main` remain at
-  `4e74ef6ac5e09f4a900bd1d0cf8004ae190bebf8`. Final documentation wording/
-  claim-surface audits and independent native/ledger semantic/resource/
-  implementation audits are **GO**.
-- **Checkpoint configuration for publication:**
-  `checkpoint/wave27-combination-interaction-empirical-2026-12-23` on existing
-  branch `wave/combination-interaction-empirical-2026-12-22`. Publication refs
-  are recorded in the external checkpoint manifests. The `origin/main` baseline
-  remains `4e74ef6ac5e09f4a900bd1d0cf8004ae190bebf8`. This is agent-run research
-  accounting only, not wet-lab work or owner independent review.
+  remain unchanged; Wave 27 H4-remediated pins are:
+  - `examples/cross_model_safety_ledger/combination_interaction_empirical.json`:
+    **39,365 bytes**, SHA-256
+    `caa28a358b7e4b206e17125b4da3741efa9af2aa46c241bbfb7359ea4a5eea0b`;
+  - `examples/combination_interaction_empirical_ledger_demo.json`:
+    **2,503 bytes**, SHA-256
+    `7c9b1d067f0dd81d1ff34f15c624d684ef8aa616148a07461542098967ee362e`;
+  - Composed `/1` ledger stdout: **200,612 bytes**, SHA-256
+    `ded62d6daa7eb7f948f18fda1b4341d80a22412832a077ed413be5ade06ab879`.
+- Historical Wave 27 checkpoint:
+  `checkpoint/wave27-combination-interaction-empirical-2026-12-23` on branch
+  `wave/combination-interaction-empirical-2026-12-22` (`0.9.9`; `main` unchanged).
+  This is agent-run research accounting only, not wet-lab work or owner
+  independent review.

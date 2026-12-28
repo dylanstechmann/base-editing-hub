@@ -8,11 +8,38 @@ edge to signaling or pigment.
 
 from __future__ import annotations
 
-import json
 import math
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
+
+from ._simulator_core import (
+    ACTIVE_ID_JSON_DELIMITER_BYTES as _ACTIVE_ID_JSON_DELIMITER_BYTES,
+)
+from ._simulator_core import (
+    base_simulator_evidence_gate,
+    compensated_add,
+    decay_and_integrated_fraction,
+    encode_simulator_report,
+    finish_simulator_evidence_gate,
+    load_simulator_json,
+    preflight_active_id_budgets,
+    require_boolean,
+    require_count,
+    require_fraction,
+    require_keys,
+    require_mapping,
+    require_nonnegative,
+    require_sequence,
+    require_text,
+    validate_animal_accounting,
+    validate_evidence_provenance,
+    validate_oncogenic_animal_accounting,
+    validate_simulator_input_limits,
+    validate_time_grid,
+    validate_window_bounds,
+)
+from ._strict_json import bounded_repr
 
 SCHEMA_ID = "baseevidence-pigmentation-dynamics-simulation/1"
 INPUT_SCHEMA_ID = "baseevidence-pigmentation-dynamics-input/1"
@@ -30,8 +57,6 @@ MAX_SAMPLED_ACTIVE_ID_REFERENCES = 100_000
 MAX_SAMPLED_ACTIVE_ID_JSON_BYTES = 10_000_000
 MAX_HORIZON_TIME_UNITS = 1_000_000.0
 MAX_EVIDENCE_IDS = 256
-_GRID_TOLERANCE = 1e-9
-_ACTIVE_ID_JSON_DELIMITER_BYTES = 4
 
 RECORD_KINDS = ("synthetic", "measured")
 EVIDENCE_STATUSES = ("not_assessed", "insufficient", "sufficient_for_research_evidence")
@@ -70,202 +95,87 @@ CLAIM_SPECIFICATIONS = {
 }
 
 
-def _reject_constant(value: str) -> None:
-    raise ValueError(f"non-finite JSON number is not allowed: {value}")
-
-
-def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-    result: dict[str, Any] = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError(f"duplicate JSON object key: {key}")
-        result[key] = value
-    return result
-
-
 def load_pigmentation_dynamics_input(path: str | Path) -> dict[str, Any]:
-    """Load bounded UTF-8 JSON, rejecting duplicate keys and NaN/Infinity."""
-    raw = Path(path).read_bytes()
-    if len(raw) > MAX_INPUT_BYTES:
-        raise ValueError(f"pigmentation-dynamics input exceeds {MAX_INPUT_BYTES} bytes")
-    try:
-        document = json.loads(
-            raw.decode("utf-8"),
-            object_pairs_hook=_unique_object,
-            parse_constant=_reject_constant,
-        )
-    except UnicodeDecodeError as error:
-        raise ValueError("pigmentation-dynamics input must be UTF-8 JSON") from error
-    except RecursionError as error:
-        raise ValueError("pigmentation-dynamics input JSON nesting is too deep") from error
-    if not isinstance(document, dict):
-        raise ValueError("pigmentation-dynamics input must be a JSON object")
-    return document
-
-
-def _mapping(value: Any, name: str) -> Mapping[str, Any]:
-    if not isinstance(value, Mapping) or any(not isinstance(key, str) for key in value):
-        raise ValueError(f"{name} must be an object with string keys")
-    return value
-
-
-def _sequence(value: Any, name: str) -> Sequence[Any]:
-    if isinstance(value, (str, bytes, bytearray)) or not isinstance(value, Sequence):
-        raise ValueError(f"{name} must be a sequence")
-    return value
-
-
-def _keys(
-    value: Mapping[str, Any],
-    *,
-    required: set[str],
-    optional: set[str] = frozenset(),
-    name: str,
-) -> None:
-    missing = sorted(required - value.keys())
-    unknown = sorted(value.keys() - required - optional)
-    if missing:
-        raise ValueError(f"{name} is missing required field(s): {', '.join(missing)}")
-    if unknown:
-        raise ValueError(f"{name} has unknown field(s): {', '.join(unknown)}")
-
-
-def _text(value: Any, name: str, *, maximum: int = 200, allow_empty: bool = False) -> str:
-    if not isinstance(value, str) or (not allow_empty and not value.strip()):
-        raise ValueError(f"{name} must be a {'string' if allow_empty else 'nonempty string'}")
-    if len(value) > maximum:
-        raise ValueError(f"{name} exceeds {maximum} characters")
-    return value
-
-
-def _number(value: Any, name: str) -> float:
-    if type(value) not in (int, float):
-        raise ValueError(f"{name} must be a finite number (booleans are not numbers)")
-    try:
-        number = float(value)
-    except (OverflowError, ValueError) as error:
-        raise ValueError(f"{name} must be a finite number") from error
-    if not math.isfinite(number):
-        raise ValueError(f"{name} must be a finite number (booleans are not numbers)")
-    return number
-
-
-def _fraction(value: Any, name: str) -> float:
-    number = _number(value, name)
-    if not 0.0 <= number <= 1.0:
-        raise ValueError(f"{name} must be between 0 and 1")
-    return number
+    """Load bounded UTF-8 JSON, rejecting duplicate keys, pipes/non-regular files, and NaN/Infinity."""
+    return load_simulator_json(
+        path,
+        max_bytes=MAX_INPUT_BYTES,
+        label="pigmentation-dynamics input",
+    )
 
 
 def _nullable_fraction(value: Any, name: str) -> float | None:
-    return None if value is None else _fraction(value, name)
-
-
-def _nonnegative(value: Any, name: str) -> float:
-    number = _number(value, name)
-    if number < 0.0:
-        raise ValueError(f"{name} must be nonnegative")
-    return number
+    return None if value is None else require_fraction(value, name)
 
 
 def _nullable_nonnegative(value: Any, name: str) -> float | None:
-    return None if value is None else _nonnegative(value, name)
-
-
-def _count(value: Any, name: str) -> int | None:
-    if value is None:
-        return None
-    if type(value) is not int or not 0 <= value <= 1_000_000_000_000_000:
-        raise ValueError(f"{name} must be null or an integer from 0 to 1000000000000000")
-    return value
-
-
-def _boolean(value: Any, name: str) -> bool:
-    if type(value) is not bool:
-        raise ValueError(f"{name} must be a boolean")
-    return value
+    return None if value is None else require_nonnegative(value, name)
 
 
 def _provenance(value: Any, name: str) -> dict[str, Any]:
-    provenance = _mapping(value, name)
-    _keys(provenance, required={"record_kind", "source_description"}, name=name)
-    record_kind = provenance["record_kind"]
-    if record_kind not in RECORD_KINDS:
-        raise ValueError(f"{name}.record_kind must be synthetic or measured")
-    return {
-        "record_kind": record_kind,
-        "source_description": _text(
-            provenance["source_description"], f"{name}.source_description", maximum=4000
-        ),
-    }
+    return validate_evidence_provenance(
+        value,
+        name,
+        record_kinds=RECORD_KINDS,
+        invalid_kind_message=f"{name}.record_kind must be synthetic or measured (got {bounded_repr(value.get('record_kind') if isinstance(value, Mapping) else value)})",
+    )
 
 
 def _evidence_status(value: Any, name: str) -> str:
     if value not in EVIDENCE_STATUSES:
-        raise ValueError(f"{name} must be one of {', '.join(EVIDENCE_STATUSES)}")
+        raise ValueError(f"{name} must be one of {', '.join(EVIDENCE_STATUSES)} (got {bounded_repr(value)})")
     return value
 
 
 def _comparator(value: Any, name: str) -> str:
     if value not in COMPARATOR_STATUSES:
-        raise ValueError(f"{name} must be one of {', '.join(COMPARATOR_STATUSES)}")
+        raise ValueError(f"{name} must be one of {', '.join(COMPARATOR_STATUSES)} (got {bounded_repr(value)})")
     return value
 
 
 def _id_list(value: Any, name: str) -> list[str]:
-    items = _sequence(value, name)
+    items = require_sequence(value, name)
     if len(items) > MAX_EVIDENCE_IDS:
         raise ValueError(f"{name} exceeds {MAX_EVIDENCE_IDS} IDs")
-    result = [_text(item, f"{name}[{index}]") for index, item in enumerate(items)]
+    result = [require_text(item, f"{name}[{index}]") for index, item in enumerate(items)]
     if len(set(result)) != len(result):
         raise ValueError(f"{name} must contain unique IDs")
     return result
 
 
-def _grid_index(value: float, step: float, name: str) -> int:
-    quotient = value / step
-    if not math.isfinite(quotient):
-        raise ValueError(f"{name} / step_time_units must be a finite grid index")
-    nearest = round(quotient)
-    if not math.isclose(quotient, nearest, rel_tol=0.0, abs_tol=_GRID_TOLERANCE):
-        raise ValueError(f"{name} must align with the step_time_units grid")
-    return int(nearest)
-
-
 def _validate_time(horizon: Any, step: Any) -> tuple[float, float, int]:
-    horizon_value = _number(horizon, "horizon_time_units")
-    step_value = _number(step, "step_time_units")
-    if not 0.0 < horizon_value <= MAX_HORIZON_TIME_UNITS:
-        raise ValueError(f"horizon_time_units must be greater than 0 and at most {MAX_HORIZON_TIME_UNITS}")
-    if not 0.0 < step_value <= horizon_value:
-        raise ValueError("step_time_units must be greater than 0 and no greater than horizon_time_units")
-    step_count = _grid_index(horizon_value, step_value, "horizon_time_units")
-    if not 1 <= step_count <= MAX_STEPS:
-        raise ValueError(f"horizon_time_units / step_time_units must produce 1..{MAX_STEPS} steps")
-    return horizon_value, step_value, step_count
+    return validate_time_grid(
+        horizon,
+        step,
+        horizon_field="horizon_time_units",
+        step_field="step_time_units",
+        max_horizon=MAX_HORIZON_TIME_UNITS,
+        max_steps=MAX_STEPS,
+    )
 
 
 def _window_bounds(
     window: Mapping[str, Any], *, horizon: float, step: float, step_count: int, name: str
 ) -> tuple[str, float, float, int, int, str]:
-    window_id = _text(window["id"], f"{name}.id")
-    start = _number(window["start_time"], f"{name}.start_time")
-    end = _number(window["end_time"], f"{name}.end_time")
-    if start < 0.0 or end > horizon or not start < end:
-        raise ValueError(f"{name} requires 0 <= start_time < end_time <= horizon_time_units")
-    start_step = _grid_index(start, step, f"{name}.start_time")
-    end_step = _grid_index(end, step, f"{name}.end_time")
-    if not 0 <= start_step < end_step <= step_count:
-        raise ValueError(f"{name} boundaries must describe a nonempty aligned interval")
-    notes = _text(window.get("notes", ""), f"{name}.notes", maximum=4000, allow_empty=True)
+    window_id = require_text(window["id"], f"{name}.id")
+    start, end, start_step, end_step = validate_window_bounds(
+        window,
+        horizon=horizon,
+        step=step,
+        step_count=step_count,
+        name=name,
+        horizon_field="horizon_time_units",
+        step_field="step_time_units",
+    )
+    notes = require_text(window.get("notes", ""), f"{name}.notes", maximum=4000, allow_empty=True)
     return window_id, start, end, start_step, end_step, notes
 
 
 def _validate_uv_window(
     value: Any, *, horizon: float, step: float, step_count: int, name: str
 ) -> dict[str, Any]:
-    window = _mapping(value, name)
-    _keys(
+    window = require_mapping(value, name)
+    require_keys(
         window,
         required={
             "id",
@@ -287,13 +197,13 @@ def _validate_uv_window(
         "end_time": end,
         "start_step": start_step,
         "end_step": end_step,
-        "uv_input_rate_per_time": _nonnegative(
+        "uv_input_rate_per_time": require_nonnegative(
             window["uv_input_rate_per_time"], f"{name}.uv_input_rate_per_time"
         ),
-        "signaling_rate_per_uv_input_unit": _nonnegative(
+        "signaling_rate_per_uv_input_unit": require_nonnegative(
             window["signaling_rate_per_uv_input_unit"], f"{name}.signaling_rate_per_uv_input_unit"
         ),
-        "signaling_target": _fraction(window["signaling_target"], f"{name}.signaling_target"),
+        "signaling_target": require_fraction(window["signaling_target"], f"{name}.signaling_target"),
         "notes": notes,
     }
 
@@ -301,8 +211,8 @@ def _validate_uv_window(
 def _validate_intervention(
     value: Any, *, horizon: float, step: float, step_count: int, name: str
 ) -> dict[str, Any]:
-    window = _mapping(value, name)
-    _keys(
+    window = require_mapping(value, name)
+    require_keys(
         window,
         required={"id", "start_time", "end_time", "rate_per_time_unit", "target"},
         optional={"notes"},
@@ -317,35 +227,35 @@ def _validate_intervention(
         "end_time": end,
         "start_step": start_step,
         "end_step": end_step,
-        "rate_per_time_unit": _nonnegative(window["rate_per_time_unit"], f"{name}.rate_per_time_unit"),
-        "target": _fraction(window["target"], f"{name}.target"),
+        "rate_per_time_unit": require_nonnegative(window["rate_per_time_unit"], f"{name}.rate_per_time_unit"),
+        "target": require_fraction(window["target"], f"{name}.target"),
         "notes": notes,
     }
 
 
 def _validate_spatial_coverage(value: Any, name: str) -> dict[str, Any]:
-    coverage = _mapping(value, name)
-    _keys(coverage, required={"area", "cell_fraction", "cell_fraction_status", "notes"}, name=name)
+    coverage = require_mapping(value, name)
+    require_keys(coverage, required={"area", "cell_fraction", "cell_fraction_status", "notes"}, name=name)
     raw_area = coverage["area"]
     area: dict[str, Any] | None
     if raw_area is None:
         area = None
     else:
         area_name = f"{name}.area"
-        area_value = _mapping(raw_area, area_name)
-        _keys(area_value, required={"value", "unit", "record_kind"}, name=area_name)
+        area_value = require_mapping(raw_area, area_name)
+        require_keys(area_value, required={"value", "unit", "record_kind"}, name=area_name)
         record_kind = area_value["record_kind"]
         if record_kind not in RECORD_KINDS:
-            raise ValueError(f"{area_name}.record_kind must be synthetic or measured")
+            raise ValueError(f"{area_name}.record_kind must be synthetic or measured (got {bounded_repr(record_kind)})")
         area = {
-            "value": _nonnegative(area_value["value"], f"{area_name}.value"),
-            "unit": _text(area_value["unit"], f"{area_name}.unit", maximum=100),
+            "value": require_nonnegative(area_value["value"], f"{area_name}.value"),
+            "unit": require_text(area_value["unit"], f"{area_name}.unit", maximum=100),
             "record_kind": record_kind,
         }
     cell_fraction = _nullable_fraction(coverage["cell_fraction"], f"{name}.cell_fraction")
     status = coverage["cell_fraction_status"]
     if status not in COVERAGE_STATUSES:
-        raise ValueError(f"{name}.cell_fraction_status must be one of {', '.join(COVERAGE_STATUSES)}")
+        raise ValueError(f"{name}.cell_fraction_status must be one of {', '.join(COVERAGE_STATUSES)} (got {bounded_repr(status)})")
     if cell_fraction is None and status not in ("not_assessed", "unevaluable"):
         raise ValueError(f"{name} null cell_fraction requires not_assessed or unevaluable status")
     if cell_fraction is not None and status not in ("synthetic_declared", "measured_declared"):
@@ -354,12 +264,12 @@ def _validate_spatial_coverage(value: Any, name: str) -> dict[str, Any]:
         "area": area,
         "cell_fraction": cell_fraction,
         "cell_fraction_status": status,
-        "notes": _text(coverage["notes"], f"{name}.notes", maximum=4000, allow_empty=True),
+        "notes": require_text(coverage["notes"], f"{name}.notes", maximum=4000, allow_empty=True),
     }
 
 
 def _validate_static_locus(value: Any, name: str) -> dict[str, Any]:
-    locus = _mapping(value, name)
+    locus = require_mapping(value, name)
     fraction_fields = (
         "intended_clean_cell_fraction",
         "bystander_cell_fraction",
@@ -368,31 +278,31 @@ def _validate_static_locus(value: Any, name: str) -> dict[str, Any]:
         "bulk_intended_allele_fraction",
         "bulk_off_target_allele_fraction",
     )
-    _keys(locus, required={"locus_id", "evaluation_status", *fraction_fields, "notes"}, name=name)
+    require_keys(locus, required={"locus_id", "evaluation_status", *fraction_fields, "notes"}, name=name)
     status = locus["evaluation_status"]
     if status not in COVERAGE_STATUSES:
-        raise ValueError(f"{name}.evaluation_status must be one of {', '.join(COVERAGE_STATUSES)}")
+        raise ValueError(f"{name}.evaluation_status must be one of {', '.join(COVERAGE_STATUSES)} (got {bounded_repr(status)})")
     fractions = {field: _nullable_fraction(locus[field], f"{name}.{field}") for field in fraction_fields}
-    any_supplied = any(value is not None for value in fractions.values())
+    any_supplied = any(val is not None for val in fractions.values())
     if any_supplied and status not in ("synthetic_declared", "measured_declared"):
         raise ValueError(f"{name} supplied fractions require a declared evaluation_status")
     if not any_supplied and status not in ("not_assessed", "unevaluable"):
         raise ValueError(f"{name} all-null fractions require not_assessed or unevaluable status")
     return {
-        "locus_id": _text(locus["locus_id"], f"{name}.locus_id"),
+        "locus_id": require_text(locus["locus_id"], f"{name}.locus_id"),
         "evaluation_status": status,
         **fractions,
         "cell_fraction_semantics": "independent_marginal_direct_cell_fractions_not_mutually_exclusive_not_bulk_allele_fractions",
         "bulk_allele_fraction_semantics": "separate_bulk_measurements_not_convertible_to_direct_cell_fractions",
-        "notes": _text(locus["notes"], f"{name}.notes", maximum=4000, allow_empty=True),
+        "notes": require_text(locus["notes"], f"{name}.notes", maximum=4000, allow_empty=True),
     }
 
 
 def _validate_region(
     value: Any, *, horizon: float, step: float, step_count: int, name: str
 ) -> dict[str, Any]:
-    region = _mapping(value, name)
-    _keys(
+    region = require_mapping(value, name)
+    require_keys(
         region,
         required={
             "id",
@@ -410,7 +320,7 @@ def _validate_region(
         optional={"uv_windows", "signaling_intervention_windows"},
         name=name,
     )
-    raw_loci = _sequence(region["static_edit_coverage"], f"{name}.static_edit_coverage")
+    raw_loci = require_sequence(region["static_edit_coverage"], f"{name}.static_edit_coverage")
     if not raw_loci:
         raise ValueError(f"{name}.static_edit_coverage must be nonempty")
     if len(raw_loci) > MAX_LOCI_PER_REGION:
@@ -420,12 +330,12 @@ def _validate_region(
     for index, raw_locus in enumerate(raw_loci):
         locus = _validate_static_locus(raw_locus, f"{name}.static_edit_coverage[{index}]")
         if locus["locus_id"] in locus_ids:
-            raise ValueError(f"{name} has duplicate locus id: {locus['locus_id']}")
+            raise ValueError(f"{name} has duplicate locus id: {bounded_repr(locus['locus_id'])}")
         locus_ids.add(locus["locus_id"])
         loci.append(locus)
 
-    raw_uv = _sequence(region.get("uv_windows", []), f"{name}.uv_windows")
-    raw_interventions = _sequence(
+    raw_uv = require_sequence(region.get("uv_windows", []), f"{name}.uv_windows")
+    raw_interventions = require_sequence(
         region.get("signaling_intervention_windows", []), f"{name}.signaling_intervention_windows"
     )
     if len(raw_uv) > MAX_WINDOWS_PER_REGION or len(raw_interventions) > MAX_WINDOWS_PER_REGION:
@@ -449,25 +359,25 @@ def _validate_region(
     uv_windows.sort(key=lambda item: (item["start_step"], item["end_step"], item["id"]))
     interventions.sort(key=lambda item: (item["start_step"], item["end_step"], item["id"]))
     return {
-        "id": _text(region["id"], f"{name}.id"),
-        "description": _text(region["description"], f"{name}.description", maximum=4000),
-        "initial_signaling": _fraction(region["initial_signaling"], f"{name}.initial_signaling"),
-        "baseline_return_rate_per_time_unit": _nonnegative(
+        "id": require_text(region["id"], f"{name}.id"),
+        "description": require_text(region["description"], f"{name}.description", maximum=4000),
+        "initial_signaling": require_fraction(region["initial_signaling"], f"{name}.initial_signaling"),
+        "baseline_return_rate_per_time_unit": require_nonnegative(
             region["baseline_return_rate_per_time_unit"], f"{name}.baseline_return_rate_per_time_unit"
         ),
-        "initial_old_pigment_pool_index": _fraction(
+        "initial_old_pigment_pool_index": require_fraction(
             region["initial_old_pigment_pool_index"], f"{name}.initial_old_pigment_pool_index"
         ),
-        "clearance_old_per_time_unit": _nonnegative(
+        "clearance_old_per_time_unit": require_nonnegative(
             region["clearance_old_per_time_unit"], f"{name}.clearance_old_per_time_unit"
         ),
-        "initial_new_pigment_pool_index": _fraction(
+        "initial_new_pigment_pool_index": require_fraction(
             region["initial_new_pigment_pool_index"], f"{name}.initial_new_pigment_pool_index"
         ),
-        "new_production_rate_per_time_unit": _nonnegative(
+        "new_production_rate_per_time_unit": require_nonnegative(
             region["new_production_rate_per_time_unit"], f"{name}.new_production_rate_per_time_unit"
         ),
-        "clearance_new_per_time_unit": _nonnegative(
+        "clearance_new_per_time_unit": require_nonnegative(
             region["clearance_new_per_time_unit"], f"{name}.clearance_new_per_time_unit"
         ),
         "spatial_coverage": _validate_spatial_coverage(region["spatial_coverage"], f"{name}.spatial_coverage"),
@@ -489,13 +399,13 @@ def _validate_scenarios(
     scenario_ids: set[str] = set()
     for scenario_index, raw_scenario in enumerate(scenarios):
         name = f"scenarios[{scenario_index}]"
-        scenario = _mapping(raw_scenario, name)
-        _keys(scenario, required={"id", "description", "regions"}, name=name)
-        scenario_id = _text(scenario["id"], f"{name}.id")
+        scenario = require_mapping(raw_scenario, name)
+        require_keys(scenario, required={"id", "description", "regions"}, name=name)
+        scenario_id = require_text(scenario["id"], f"{name}.id")
         if scenario_id in scenario_ids:
-            raise ValueError(f"duplicate scenario id: {scenario_id}")
+            raise ValueError(f"duplicate scenario id: {bounded_repr(scenario_id)}")
         scenario_ids.add(scenario_id)
-        raw_regions = _sequence(scenario["regions"], f"{name}.regions")
+        raw_regions = require_sequence(scenario["regions"], f"{name}.regions")
         if not raw_regions:
             raise ValueError(f"{name}.regions must be nonempty")
         if len(raw_regions) > MAX_REGIONS_PER_SCENARIO:
@@ -512,33 +422,26 @@ def _validate_scenarios(
                 name=f"{name}.regions[{region_index}]",
             )
             if region["id"] in region_ids:
-                raise ValueError(f"{name} has duplicate region id: {region['id']}")
+                raise ValueError(f"{name} has duplicate region id: {bounded_repr(region['id'])}")
             region_ids.add(region["id"])
             for window in (*region["uv_windows"], *region["signaling_intervention_windows"]):
                 if window["id"] in window_ids:
-                    raise ValueError(f"{name} has duplicate window id: {window['id']}")
+                    raise ValueError(f"{name} has duplicate window id: {bounded_repr(window['id'])}")
                 window_ids.add(window["id"])
             regions.append(region)
         validated.append(
             {
                 "id": scenario_id,
-                "description": _text(scenario["description"], f"{name}.description", maximum=4000),
+                "description": require_text(scenario["description"], f"{name}.description", maximum=4000),
                 "regions": regions,
             }
         )
     return validated
 
 
-def _animal_accounting(value: Any, name: str) -> dict[str, Any]:
-    accounting = _mapping(value, name)
-    fields = ("enrolled", "dosed", "surviving", "early_deaths", "necropsied", "excluded")
-    _keys(accounting, required=set(fields), name=name)
-    return {field: _count(accounting[field], f"{name}.{field}") for field in fields}
-
-
 def _validate_evidence_ledger(value: Any, scenarios: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-    ledger = _mapping(value, "evidence_ledger")
-    _keys(
+    ledger = require_mapping(value, "evidence_ledger")
+    require_keys(
         ledger,
         required={"editing_spatial_coverage", "exposure_phenotype_measurement", "oncogenic_outcomes"},
         name="evidence_ledger",
@@ -554,8 +457,8 @@ def _validate_evidence_ledger(value: Any, scenarios: Sequence[Mapping[str, Any]]
     )
 
     coverage_name = "evidence_ledger.editing_spatial_coverage"
-    coverage = _mapping(ledger["editing_spatial_coverage"], coverage_name)
-    _keys(
+    coverage = require_mapping(ledger["editing_spatial_coverage"], coverage_name)
+    require_keys(
         coverage,
         required={
             "status",
@@ -575,25 +478,25 @@ def _validate_evidence_ledger(value: Any, scenarios: Sequence[Mapping[str, Any]]
         "provenance": _provenance(coverage["provenance"], f"{coverage_name}.provenance"),
         "covered_region_ids": _id_list(coverage["covered_region_ids"], f"{coverage_name}.covered_region_ids"),
         "covered_locus_ids": _id_list(coverage["covered_locus_ids"], f"{coverage_name}.covered_locus_ids"),
-        "direct_cell_fraction_measurement_complete": _boolean(
+        "direct_cell_fraction_measurement_complete": require_boolean(
             coverage["direct_cell_fraction_measurement_complete"],
             f"{coverage_name}.direct_cell_fraction_measurement_complete",
         ),
-        "spatial_area_cell_coverage_complete": _boolean(
+        "spatial_area_cell_coverage_complete": require_boolean(
             coverage["spatial_area_cell_coverage_complete"], f"{coverage_name}.spatial_area_cell_coverage_complete"
         ),
-        "bulk_to_cell_conversion_validated": _boolean(
+        "bulk_to_cell_conversion_validated": require_boolean(
             coverage["bulk_to_cell_conversion_validated"], f"{coverage_name}.bulk_to_cell_conversion_validated"
         ),
         "matched_comparator_status": _comparator(
             coverage["matched_comparator_status"], f"{coverage_name}.matched_comparator_status"
         ),
-        "limitations": _text(coverage["limitations"], f"{coverage_name}.limitations", maximum=4000),
+        "limitations": require_text(coverage["limitations"], f"{coverage_name}.limitations", maximum=4000),
     }
 
     exposure_name = "evidence_ledger.exposure_phenotype_measurement"
-    exposure = _mapping(ledger["exposure_phenotype_measurement"], exposure_name)
-    _keys(
+    exposure = require_mapping(ledger["exposure_phenotype_measurement"], exposure_name)
+    require_keys(
         exposure,
         required={
             "status",
@@ -615,17 +518,17 @@ def _validate_evidence_ledger(value: Any, scenarios: Sequence[Mapping[str, Any]]
         "status": _evidence_status(exposure["status"], f"{exposure_name}.status"),
         "provenance": _provenance(exposure["provenance"], f"{exposure_name}.provenance"),
         "covered_region_ids": _id_list(exposure["covered_region_ids"], f"{exposure_name}.covered_region_ids"),
-        "wavelength_resolved_uv_dose_schedule_area_duration_complete": _boolean(
+        "wavelength_resolved_uv_dose_schedule_area_duration_complete": require_boolean(
             exposure["wavelength_resolved_uv_dose_schedule_area_duration_complete"],
             f"{exposure_name}.wavelength_resolved_uv_dose_schedule_area_duration_complete",
         ),
-        "signaling_measurement_complete": _boolean(
+        "signaling_measurement_complete": require_boolean(
             exposure["signaling_measurement_complete"], f"{exposure_name}.signaling_measurement_complete"
         ),
-        "old_new_pigment_measurement_complete": _boolean(
+        "old_new_pigment_measurement_complete": require_boolean(
             exposure["old_new_pigment_measurement_complete"], f"{exposure_name}.old_new_pigment_measurement_complete"
         ),
-        "appearance_measurement_complete": _boolean(
+        "appearance_measurement_complete": require_boolean(
             exposure["appearance_measurement_complete"], f"{exposure_name}.appearance_measurement_complete"
         ),
         "matched_comparator_status": _comparator(
@@ -634,14 +537,18 @@ def _validate_evidence_ledger(value: Any, scenarios: Sequence[Mapping[str, Any]]
         "follow_up_duration_time_units": _nullable_nonnegative(
             exposure["follow_up_duration_time_units"], f"{exposure_name}.follow_up_duration_time_units"
         ),
-        "initial_denominator": _count(exposure["initial_denominator"], f"{exposure_name}.initial_denominator"),
-        "final_denominator": _count(exposure["final_denominator"], f"{exposure_name}.final_denominator"),
-        "limitations": _text(exposure["limitations"], f"{exposure_name}.limitations", maximum=4000),
+        "initial_denominator": require_count(
+            exposure["initial_denominator"], f"{exposure_name}.initial_denominator", nullable=True
+        ),
+        "final_denominator": require_count(
+            exposure["final_denominator"], f"{exposure_name}.final_denominator", nullable=True
+        ),
+        "limitations": require_text(exposure["limitations"], f"{exposure_name}.limitations", maximum=4000),
     }
 
     oncogenic_name = "evidence_ledger.oncogenic_outcomes"
-    oncogenic = _mapping(ledger["oncogenic_outcomes"], oncogenic_name)
-    _keys(
+    oncogenic = require_mapping(ledger["oncogenic_outcomes"], oncogenic_name)
+    require_keys(
         oncogenic,
         required={
             "status",
@@ -663,13 +570,15 @@ def _validate_evidence_ledger(value: Any, scenarios: Sequence[Mapping[str, Any]]
         name=oncogenic_name,
     )
     if oncogenic["unit_kind"] not in ("not_assessed", "cells", "animals"):
-        raise ValueError(f"{oncogenic_name}.unit_kind must be not_assessed, cells, or animals")
+        raise ValueError(
+            f"{oncogenic_name}.unit_kind must be not_assessed, cells, or animals (got {bounded_repr(oncogenic['unit_kind'])})"
+        )
     validated_oncogenic = {
         "status": _evidence_status(oncogenic["status"], f"{oncogenic_name}.status"),
         "provenance": _provenance(oncogenic["provenance"], f"{oncogenic_name}.provenance"),
         "unit_kind": oncogenic["unit_kind"],
-        "independent_biological_unit_count": _count(
-            oncogenic["independent_biological_unit_count"], f"{oncogenic_name}.independent_biological_unit_count"
+        "independent_biological_unit_count": require_count(
+            oncogenic["independent_biological_unit_count"], f"{oncogenic_name}.independent_biological_unit_count", nullable=True
         ),
         "uv_exposure_duration_time_units": _nullable_nonnegative(
             oncogenic["uv_exposure_duration_time_units"], f"{oncogenic_name}.uv_exposure_duration_time_units"
@@ -677,26 +586,32 @@ def _validate_evidence_ledger(value: Any, scenarios: Sequence[Mapping[str, Any]]
         "follow_up_duration_time_units": _nullable_nonnegative(
             oncogenic["follow_up_duration_time_units"], f"{oncogenic_name}.follow_up_duration_time_units"
         ),
-        "wavelength_resolved_uv_dose_schedule_area_duration_complete": _boolean(
+        "wavelength_resolved_uv_dose_schedule_area_duration_complete": require_boolean(
             oncogenic["wavelength_resolved_uv_dose_schedule_area_duration_complete"],
             f"{oncogenic_name}.wavelength_resolved_uv_dose_schedule_area_duration_complete",
         ),
-        "blinded_site_specific_pathology": _boolean(
+        "blinded_site_specific_pathology": require_boolean(
             oncogenic["blinded_site_specific_pathology"], f"{oncogenic_name}.blinded_site_specific_pathology"
         ),
-        "initial_positive_count": _count(
-            oncogenic["initial_positive_count"], f"{oncogenic_name}.initial_positive_count"
+        "initial_positive_count": require_count(
+            oncogenic["initial_positive_count"], f"{oncogenic_name}.initial_positive_count", nullable=True
         ),
-        "final_positive_count": _count(oncogenic["final_positive_count"], f"{oncogenic_name}.final_positive_count"),
-        "initial_denominator": _count(oncogenic["initial_denominator"], f"{oncogenic_name}.initial_denominator"),
-        "final_denominator": _count(oncogenic["final_denominator"], f"{oncogenic_name}.final_denominator"),
-        "animal_accounting": _animal_accounting(
+        "final_positive_count": require_count(
+            oncogenic["final_positive_count"], f"{oncogenic_name}.final_positive_count", nullable=True
+        ),
+        "initial_denominator": require_count(
+            oncogenic["initial_denominator"], f"{oncogenic_name}.initial_denominator", nullable=True
+        ),
+        "final_denominator": require_count(
+            oncogenic["final_denominator"], f"{oncogenic_name}.final_denominator", nullable=True
+        ),
+        "animal_accounting": validate_animal_accounting(
             oncogenic["animal_accounting"], f"{oncogenic_name}.animal_accounting"
         ),
         "matched_control_status": _comparator(
             oncogenic["matched_control_status"], f"{oncogenic_name}.matched_control_status"
         ),
-        "limitations": _text(oncogenic["limitations"], f"{oncogenic_name}.limitations", maximum=4000),
+        "limitations": require_text(oncogenic["limitations"], f"{oncogenic_name}.limitations", maximum=4000),
     }
     return {
         "editing_spatial_coverage": validated_coverage,
@@ -710,59 +625,38 @@ def _validate_evidence_ledger(value: Any, scenarios: Sequence[Mapping[str, Any]]
 def _output_budget(scenarios: Sequence[Mapping[str, Any]], step_count: int) -> dict[str, Any]:
     region_samples = 0
     withdrawal_records = 0
-    active_references = 0
-    active_bytes = 0
+    window_collections = []
     for scenario in scenarios:
         region_samples += (step_count + 1) * len(scenario["regions"])
         for region in scenario["regions"]:
             withdrawal_records += len(region["uv_windows"]) + len(region["signaling_intervention_windows"])
-            for window in (*region["uv_windows"], *region["signaling_intervention_windows"]):
-                duration = window["end_step"] - window["start_step"]
-                active_references += duration
-                active_bytes += duration * (
-                    len(json.dumps(window["id"], ensure_ascii=True)) + _ACTIVE_ID_JSON_DELIMITER_BYTES
-                )
+            window_collections.append(region["uv_windows"])
+            window_collections.append(region["signaling_intervention_windows"])
     if region_samples > MAX_REGION_SAMPLES:
         raise ValueError(f"simulation would exceed {MAX_REGION_SAMPLES} regional samples")
     if withdrawal_records > MAX_POST_WITHDRAWAL_RECORDS:
         raise ValueError(f"simulation would exceed {MAX_POST_WITHDRAWAL_RECORDS} post-withdrawal records")
-    if active_references > MAX_SAMPLED_ACTIVE_ID_REFERENCES:
-        raise ValueError(f"simulation would exceed {MAX_SAMPLED_ACTIVE_ID_REFERENCES} sampled active-ID references")
-    if active_bytes > MAX_SAMPLED_ACTIVE_ID_JSON_BYTES:
-        raise ValueError(f"simulation would exceed {MAX_SAMPLED_ACTIVE_ID_JSON_BYTES} approximate active-ID JSON bytes")
+    id_usage = preflight_active_id_budgets(
+        window_collections,
+        max_references=MAX_SAMPLED_ACTIVE_ID_REFERENCES,
+        max_json_bytes=MAX_SAMPLED_ACTIVE_ID_JSON_BYTES,
+        reference_error=f"simulation would exceed {MAX_SAMPLED_ACTIVE_ID_REFERENCES} sampled active-ID references",
+        json_bytes_error=f"simulation would exceed {MAX_SAMPLED_ACTIVE_ID_JSON_BYTES} approximate active-ID JSON bytes",
+    )
     return {
         "regional_samples": {"used": region_samples, "limit": MAX_REGION_SAMPLES},
         "post_withdrawal_records": {"used": withdrawal_records, "limit": MAX_POST_WITHDRAWAL_RECORDS},
         "sampled_active_id_references": {
-            "used": active_references,
+            "used": id_usage["active_id_references"],
             "limit": MAX_SAMPLED_ACTIVE_ID_REFERENCES,
         },
         "sampled_active_id_approximate_json_bytes": {
-            "used": active_bytes,
+            "used": id_usage["active_id_json_bytes"],
             "limit": MAX_SAMPLED_ACTIVE_ID_JSON_BYTES,
             "delimiter_allowance_per_reference": _ACTIVE_ID_JSON_DELIMITER_BYTES,
         },
         "serialized_report_bytes": {"limit": MAX_OUTPUT_BYTES, "checked_at_encoding": True},
     }
-
-
-def _compensated_add(total: float, compensation: float, value: float) -> tuple[float, float]:
-    updated = total + value
-    if abs(total) >= abs(value):
-        compensation += (total - updated) + value
-    else:
-        compensation += (value - updated) + total
-    return updated, compensation
-
-
-def _decay_and_integrated_fraction(exponent: float) -> tuple[float, float]:
-    """Return exp(-exponent) and (1-exp(-exponent))/exponent without forming lambda."""
-    if math.isinf(exponent):
-        return 0.0, 0.0
-    if exponent == 0.0:
-        return 1.0, 1.0
-    relaxation = -math.expm1(-exponent)
-    return math.exp(-exponent), relaxation / exponent
 
 
 def _advance_signaling(
@@ -779,7 +673,7 @@ def _advance_signaling(
     for window in uv_windows:
         effective_rate = window["uv_input_rate_per_time"] * window["signaling_rate_per_uv_input_unit"]
         if not math.isfinite(effective_rate):
-            raise ValueError(f"non-finite UV signaling rate for region {region['id']} at step {step_index}")
+            raise ValueError(f"non-finite UV signaling rate for region {bounded_repr(region['id'])} at step {step_index}")
         rates_and_targets.append((effective_rate, window["signaling_target"]))
     rates_and_targets.extend(
         (window["rate_per_time_unit"], window["target"]) for window in interventions
@@ -793,21 +687,20 @@ def _advance_signaling(
         normalized_rate * target
         for normalized_rate, (_, target) in zip(normalized_rates, rates_and_targets, strict=True)
     ) / scaled_rate
-    # Form lambda*duration without materializing a potentially infinite lambda.
     exponent = (maximum * duration) * scaled_rate
-    _, integrated_fraction = _decay_and_integrated_fraction(exponent)
+    _, integrated_fraction = decay_and_integrated_fraction(exponent)
     relaxation = 1.0 if math.isinf(exponent) else -math.expm1(-exponent)
     next_value = value + (equilibrium - value) * relaxation
     area = duration * (equilibrium + (value - equilibrium) * integrated_fraction)
     next_value = min(1.0, max(0.0, next_value))
     area = min(duration, max(0.0, area))
     if not math.isfinite(next_value) or not math.isfinite(area):
-        raise ValueError(f"non-finite signaling result for region {region['id']} at step {step_index}")
+        raise ValueError(f"non-finite signaling result for region {bounded_repr(region['id'])} at step {step_index}")
     return next_value, area
 
 
 def _advance_old(value: float, clearance: float, duration: float) -> tuple[float, float]:
-    decay, integrated_fraction = _decay_and_integrated_fraction(clearance * duration)
+    decay, integrated_fraction = decay_and_integrated_fraction(clearance * duration)
     next_value = value * decay
     area = duration * value * integrated_fraction
     next_value = min(1.0, max(0.0, next_value))
@@ -824,9 +717,8 @@ def _advance_new(value: float, production: float, clearance: float, mean_signali
     scaled_clearance = clearance / maximum
     scaled_rate = scaled_driven_production + scaled_clearance
     equilibrium = scaled_driven_production / scaled_rate
-    # Form lambda*duration without materializing a potentially infinite lambda.
     exponent = (maximum * duration) * scaled_rate
-    _, integrated_fraction = _decay_and_integrated_fraction(exponent)
+    _, integrated_fraction = decay_and_integrated_fraction(exponent)
     relaxation = 1.0 if math.isinf(exponent) else -math.expm1(-exponent)
     next_value = value + (equilibrium - value) * relaxation
     area = duration * (equilibrium + (value - equilibrium) * integrated_fraction)
@@ -846,7 +738,7 @@ def _uv_area(uv_windows: Sequence[Mapping[str, Any]], duration: float, region_id
     scaled_sum = math.fsum(window["uv_input_rate_per_time"] / maximum for window in uv_windows)
     area = maximum * duration * scaled_sum
     if not math.isfinite(area) or area < 0.0:
-        raise ValueError(f"non-finite cumulative UV input AUC for region {region_id} at step {step_index}")
+        raise ValueError(f"non-finite cumulative UV input AUC for region {bounded_repr(region_id)} at step {step_index}")
     return area
 
 
@@ -913,9 +805,13 @@ def _region_summary(samples: Sequence[Mapping[str, Any]], horizon: float) -> dic
             "time_averaged_value": integrated / horizon,
             "raw_final_minus_initial": values[-1] - values[0],
         }
+    cumulative_uv_input_auc = samples[-1]["cumulative_uv_input_auc"]
+    mean_uv_rate = cumulative_uv_input_auc / horizon
+    if not math.isfinite(mean_uv_rate):
+        raise ValueError("mean UV rate overflowed finite float bounds")
     summaries["uv_input"] = {
-        "integrated_uv_input_auc": samples[-1]["cumulative_uv_input_auc"],
-        "time_averaged_uv_input_rate": samples[-1]["cumulative_uv_input_auc"] / horizon,
+        "integrated_uv_input_auc": cumulative_uv_input_auc,
+        "time_averaged_uv_input_rate": mean_uv_rate,
     }
     summaries["final_old_fraction"] = samples[-1]["old_fraction"]
     return summaries
@@ -1078,36 +974,24 @@ def _comparison(scenario: Mapping[str, Any], baseline: Mapping[str, Any]) -> dic
 
 
 def _base_gate(entry: Mapping[str, Any], name: str, synthetic_root: bool) -> tuple[dict[str, Any], list[str]]:
-    reasons: list[str] = []
-    provenance = entry["provenance"]
-    status = entry["status"]
-    if synthetic_root:
-        reasons.append("Scenario provenance is synthetic; model output cannot pass an empirical evidence gate.")
-    if provenance["record_kind"] != "measured":
-        reasons.append(f"{name} provenance is synthetic, not an independent measured record.")
-    if status == "not_assessed":
-        reasons.append(f"{name} is not_assessed; missing evidence is not a pass.")
-    elif status == "insufficient":
-        reasons.append(f"{name} is declared insufficient; weak evidence is not a pass.")
-    if status in ("not_assessed", "insufficient"):
-        evidence_status = status
-    elif synthetic_root or provenance["record_kind"] == "synthetic":
-        evidence_status = "synthetic_only"
-    else:
-        evidence_status = "insufficient"
-    return {
-        "evidence_status": evidence_status,
-        "source_provenance": provenance,
-        "gate_passed_for_research_evidence": False,
-        "blocking_reasons": reasons,
-    }, reasons
+    return base_simulator_evidence_gate(
+        entry,
+        name,
+        synthetic_root=synthetic_root,
+        synthetic_root_reason="Scenario provenance is synthetic; model output cannot pass an empirical evidence gate.",
+        synthetic_provenance_reason=f"{name} provenance is synthetic, not an independent measured record.",
+        sufficient_status="sufficient_for_research_evidence",
+        passed_key="gate_passed_for_research_evidence",
+    )
 
 
 def _finish_gate(gate: dict[str, Any], reasons: list[str]) -> dict[str, Any]:
-    gate["gate_passed_for_research_evidence"] = not reasons
-    if not reasons:
-        gate["evidence_status"] = "measured_complete_for_research_evidence"
-    return gate
+    return finish_simulator_evidence_gate(
+        gate,
+        reasons,
+        passed_key="gate_passed_for_research_evidence",
+        passed_status="measured_complete_for_research_evidence",
+    )
 
 
 def _positive(value: Any) -> bool:
@@ -1178,22 +1062,14 @@ def _evidence_gates(ledger: Mapping[str, Any], synthetic_root: bool) -> dict[str
         denominator = oncogenic[f"{period}_denominator"]
         if not _nonnegative_count(count) or not _positive(denominator) or count > denominator:
             reasons.append(f"Oncogenic {period} positive count is null or exceeds its denominator.")
-    accounting = oncogenic["animal_accounting"]
-    if any(value is None for value in accounting.values()):
-        reasons.append("Animal enrolled, dosed, surviving, early-death, necropsied, and excluded accounting is incomplete.")
-    else:
-        if accounting["enrolled"] <= 0 or accounting["dosed"] <= 0 or accounting["necropsied"] <= 0:
-            reasons.append("Animal enrolled, dosed, and necropsied counts must be positive.")
-        if accounting["dosed"] > accounting["enrolled"]:
-            reasons.append("Dosed animals exceed enrolled animals.")
-        if accounting["enrolled"] != accounting["surviving"] + accounting["early_deaths"] + accounting["excluded"]:
-            reasons.append("Animal accounting does not reconcile enrolled with surviving plus early deaths plus excluded.")
-        if accounting["necropsied"] > accounting["surviving"] + accounting["early_deaths"]:
-            reasons.append("Necropsied animals exceed surviving plus early-death animals.")
-        if oncogenic["initial_denominator"] != accounting["dosed"]:
-            reasons.append("Initial oncogenic denominator must equal dosed animals.")
-        if oncogenic["final_denominator"] != accounting["necropsied"]:
-            reasons.append("Final oncogenic denominator must equal necropsied animals.")
+    validate_oncogenic_animal_accounting(
+        oncogenic,
+        reasons,
+        incomplete_message="Animal enrolled, dosed, surviving, early-death, necropsied, and excluded accounting is incomplete.",
+        positive_message="Animal enrolled, dosed, and necropsied counts must be positive.",
+        initial_denom_message="Initial oncogenic denominator must equal dosed animals.",
+        final_denom_message="Final oncogenic denominator must equal necropsied animals.",
+    )
     if oncogenic["matched_control_status"] != "declared_matched":
         reasons.append("Oncogenic evidence lacks declared matched controls.")
     gates["oncogenic_outcome_evidence"] = _finish_gate(gate, reasons)
@@ -1223,11 +1099,11 @@ def simulate_pigmentation_dynamics(
 ) -> dict[str, Any]:
     """Run exact regional signaling/old/new-pool constant-segment arithmetic."""
     horizon, step, step_count = _validate_time(horizon_time_units, step_time_units)
-    validated_time_unit = _text(time_unit, "time_unit", maximum=100)
-    validated_uv_unit = _text(uv_input_unit, "uv_input_unit", maximum=100)
+    validated_time_unit = require_text(time_unit, "time_unit", maximum=100)
+    validated_uv_unit = require_text(uv_input_unit, "uv_input_unit", maximum=100)
     validated_provenance = _provenance(provenance, "provenance")
     validated = _validate_scenarios(
-        _sequence(scenarios, "scenarios"), horizon=horizon, step=step, step_count=step_count
+        require_sequence(scenarios, "scenarios"), horizon=horizon, step=step, step_count=step_count
     )
     ledger = _validate_evidence_ledger(evidence_ledger, validated)
     budget = _output_budget(validated, step_count)
@@ -1280,7 +1156,7 @@ def simulate_pigmentation_dynamics(
                     "uv_input": uv_area,
                 }
                 for metric, interval_area in interval_areas.items():
-                    totals[metric], compensations[metric] = _compensated_add(
+                    totals[metric], compensations[metric] = compensated_add(
                         totals[metric], compensations[metric], interval_area
                     )
                 values = {
@@ -1294,7 +1170,7 @@ def simulate_pigmentation_dynamics(
                     areas[metric] = min(elapsed, max(0.0, totals[metric] + compensations[metric]))
                 areas["uv_input"] = totals["uv_input"] + compensations["uv_input"]
                 if not math.isfinite(areas["uv_input"]):
-                    raise ValueError(f"non-finite cumulative UV input AUC for region {region_id}")
+                    raise ValueError(f"non-finite cumulative UV input AUC for region {bounded_repr(region_id)}")
                 samples.append(
                     _sample_region(
                         values,
@@ -1394,8 +1270,9 @@ def simulate_pigmentation_dynamics(
 
 def simulate_pigmentation_dynamics_input(document: Mapping[str, Any]) -> dict[str, Any]:
     """Validate one schemaed scenario document and run the regional simulator."""
-    document = _mapping(document, "pigmentation-dynamics input")
-    _keys(
+    validate_simulator_input_limits(document, "pigmentation-dynamics input")
+    document = require_mapping(document, "pigmentation-dynamics input")
+    require_keys(
         document,
         required={
             "schema_id",
@@ -1423,8 +1300,9 @@ def simulate_pigmentation_dynamics_input(document: Mapping[str, Any]) -> dict[st
 
 
 def encode_pigmentation_dynamics(report: Mapping[str, Any]) -> bytes:
-    """Encode deterministic strict-finite JSON with an actual output-byte cap."""
-    encoded = (json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
-    if len(encoded) > MAX_OUTPUT_BYTES:
-        raise ValueError(f"pigmentation-dynamics report exceeds {MAX_OUTPUT_BYTES} bytes")
-    return encoded
+    """Stream deterministic strict-finite JSON with an actual output-byte cap."""
+    return encode_simulator_report(
+        report,
+        max_bytes=MAX_OUTPUT_BYTES,
+        label="pigmentation-dynamics report",
+    )

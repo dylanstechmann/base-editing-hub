@@ -11,14 +11,15 @@ from __future__ import annotations
 import copy
 import json
 import math
-import os
-import stat
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from . import _empirical_core, _strict_json
+
 SCHEMA_ID = "baseevidence-chromatin-multiomic-empirical/1"
 INPUT_SCHEMA_ID = "baseevidence-chromatin-multiomic-empirical-input/1"
+ANALYSIS_KIND = "offline_deterministic_chromatin_multiomic_independent_unit_evidence_accounting"  # SECRETS-GUARD-IGNORE: public analysis vocabulary
 
 CHROMATIN_STATE_DOMAIN = "chromatin_multiomic_empirical.chromatin_state"  # SECRETS-GUARD-IGNORE: schema vocabulary
 OFF_TARGET_DOMAIN = "chromatin_multiomic_empirical.off_target_chromatin_changes"  # SECRETS-GUARD-IGNORE: schema vocabulary
@@ -40,7 +41,6 @@ EMPIRICAL_DOMAINS = (
 MAX_INPUT_BYTES = 32_000_000
 MAX_OUTPUT_BYTES = 64_000_000
 MAX_JSON_NESTING = 128
-READ_CHUNK_BYTES = 1_048_576
 MAX_UNITS = 128
 MAX_PERTURBATIONS = 128
 MAX_PERTURBATION_UNITS = 2048
@@ -149,40 +149,27 @@ OUTCOME_NAMES = ("neoplasia", "teratoma", "dysplasia", "tumor")
 
 
 def _mapping(value: Any, name: str) -> Mapping[str, Any]:
-    if not isinstance(value, Mapping) or any(not isinstance(key, str) for key in value):
-        raise ValueError(f"{name} must be an object with string keys")
-    return value
+    return _empirical_core.require_mapping(value, name)
 
 
 def _sequence(value: Any, name: str) -> Sequence[Any]:
-    if isinstance(value, (str, bytes, bytearray)) or not isinstance(value, Sequence):
-        raise ValueError(f"{name} must be an array")
-    return value
+    return _empirical_core.require_sequence(value, name)
 
 
 def _keys(value: Mapping[str, Any], *, required: set[str], name: str, optional: set[str] = frozenset()) -> None:
-    missing = sorted(required - value.keys())
-    unknown = sorted(value.keys() - required - optional)
-    if missing:
-        raise ValueError(f"{name} is missing required field(s): {', '.join(missing)}")
-    if unknown:
-        raise ValueError(f"{name} has unknown field(s): {', '.join(unknown)}")
+    _empirical_core.require_keys(value, required=required, optional=optional, name=name)
 
 
 def _text(value: Any, name: str, *, maximum: int = 200) -> str:
-    if not isinstance(value, str) or not value.strip() or len(value) > maximum:
-        raise ValueError(f"{name} must be a nonempty string of at most {maximum} characters")
-    return value
+    return _empirical_core.require_text(value, name, maximum=maximum)
 
 
 def _boolean(value: Any, name: str) -> bool:
-    if type(value) is not bool:
-        raise ValueError(f"{name} must be a boolean")
-    return value
+    return _empirical_core.require_boolean(value, name)
 
 
 def _nullable_boolean(value: Any, name: str) -> bool | None:
-    return None if value is None else _boolean(value, name)
+    return _empirical_core.require_nullable_boolean(value, name)
 
 
 def _number(value: Any, name: str, *, nullable: bool = False, positive: bool = False) -> float | None:
@@ -252,75 +239,19 @@ def _native_value(value: Any, name: str) -> Any:
     return _text(value, name, maximum=4000)
 
 
-def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-    result: dict[str, Any] = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError(f"duplicate JSON object key: {key}")
-        result[key] = value
-    return result
-
-
-def _reject_constant(value: str) -> None:
-    raise ValueError(f"non-finite JSON number is not allowed: {value}")
-
-
-def _finite_float(value: str) -> float:
-    number = float(value)
-    if not math.isfinite(number):
-        raise ValueError(f"non-finite JSON number is not allowed: {value}")
-    return number
-
-
 def _json_exact_equal(left: Any, right: Any) -> bool:
-    if type(left) is not type(right):
-        return False
-    if isinstance(left, dict):
-        return left.keys() == right.keys() and all(_json_exact_equal(left[key], right[key]) for key in left)
-    if isinstance(left, list):
-        return len(left) == len(right) and all(_json_exact_equal(a, b) for a, b in zip(left, right, strict=True))
-    return left == right
+    return _strict_json.json_exact_equal(left, right, max_nesting=MAX_JSON_NESTING)
 
 
 def load_chromatin_multiomic_empirical_input(path: str | Path) -> dict[str, Any]:
     """Read a regular file in bounded chunks as strict finite UTF-8 JSON."""
-    try:
-        resolved = Path(path).resolve(strict=True)
-        if not stat.S_ISREG(resolved.stat().st_mode):
-            raise ValueError("chromatin/multi-omic input must be a regular file")
-        with resolved.open("rb") as handle:
-            if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
-                raise ValueError("chromatin/multi-omic input must be a regular file")
-            chunks = []
-            total = 0
-            while total <= MAX_INPUT_BYTES:
-                chunk = handle.read(min(READ_CHUNK_BYTES, MAX_INPUT_BYTES + 1 - total))
-                if not chunk:
-                    break
-                chunks.append(chunk)
-                total += len(chunk)
-    except (OSError, RuntimeError) as error:
-        raise ValueError(f"cannot read chromatin/multi-omic empirical input: {error}") from error
-    raw = b"".join(chunks)
-    if len(raw) > MAX_INPUT_BYTES:
-        raise ValueError(f"chromatin/multi-omic empirical input exceeds {MAX_INPUT_BYTES} bytes")
-    try:
-        document = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object, parse_constant=_reject_constant, parse_float=_finite_float)
-    except UnicodeDecodeError as error:
-        raise ValueError("chromatin/multi-omic empirical input must be UTF-8 JSON") from error
-    except json.JSONDecodeError as error:
-        raise ValueError(f"chromatin/multi-omic empirical input must be valid strict JSON: {error.msg}") from error
-    except RecursionError as error:
-        raise ValueError("chromatin/multi-omic empirical input JSON nesting is too deep") from error
-    pending = [(document, 1)]
-    while pending:
-        value, depth = pending.pop()
-        if depth > MAX_JSON_NESTING:
-            raise ValueError(f"chromatin/multi-omic empirical input JSON nesting exceeds {MAX_JSON_NESTING}")
-        if isinstance(value, dict):
-            pending.extend((child, depth + 1) for child in value.values())
-        elif isinstance(value, list):
-            pending.extend((child, depth + 1) for child in value)
+    raw = _strict_json.read_regular_bounded(path, MAX_INPUT_BYTES, "chromatin/multi-omic empirical input")
+    document = _strict_json.loads_strict_json(
+        raw,
+        "chromatin/multi-omic empirical input",
+        max_nesting=MAX_JSON_NESTING,
+        parse_mode="float",
+    )
     if not isinstance(document, dict):
         raise ValueError("chromatin/multi-omic empirical input must be a JSON object")
     return document
@@ -1273,10 +1204,17 @@ def _function_and_durability(root_kind: str, registries: Mapping[str, Any], obse
                 reasons.append("Durability endpoint identity/description does not exactly match tissue function.")
             if not entry["washout_declared"] or not entry["washout_duration_time_units"] or not entry["follow_up_duration_time_units"]:
                 reasons.append("Durability requires declared washout, a positive washout duration, and positive follow-up duration.")
-            washout_end = None
+            washout_end_dec = None
             if function["follow_up_duration_time_units"] is not None and entry["washout_duration_time_units"] is not None:
-                washout_end = function["follow_up_duration_time_units"] + entry["washout_duration_time_units"]
-                if entry["follow_up_duration_time_units"] is not None and entry["follow_up_duration_time_units"] < washout_end:
+                washout_end_dec = (
+                    _empirical_core.to_exact_decimal(function["follow_up_duration_time_units"])
+                    + _empirical_core.to_exact_decimal(entry["washout_duration_time_units"])
+                )
+                if entry["follow_up_duration_time_units"] is not None and not _empirical_core.decimal_ge_gap(
+                    entry["follow_up_duration_time_units"],
+                    function["follow_up_duration_time_units"],
+                    entry["washout_duration_time_units"],
+                ):
                     reasons.append("Durability follow-up must extend beyond the function final horizon plus positive washout duration.")
             schedule = entry["schedule"]
             if not schedule["prespecified"] or not entry["rebound_definition"]["prespecified"] or not schedule["required_times"]:
@@ -1287,7 +1225,7 @@ def _function_and_durability(root_kind: str, registries: Mapping[str, Any], obse
                 reasons.append("The final required horizon exceeds declared follow-up.")
             if entry["follow_up_duration_time_units"] is not None and any(time > entry["follow_up_duration_time_units"] for time in schedule["required_times"]):
                 reasons.append("One or more prespecified durability schedule times exceed declared follow-up.")
-            if washout_end is not None and any(time < washout_end for time in schedule["required_times"]):
+            if washout_end_dec is not None and any(_empirical_core.to_exact_decimal(time) < washout_end_dec for time in schedule["required_times"]):
                 reasons.append("Every prespecified durability time must be at or after the function final horizon plus declared washout duration.")
             if set(by_pair) != {(row["unit_id"], row["arm_id"]) for row in function["units"]}:
                 reasons.append("Durability and tissue-function ITT unit/arm cohorts do not match.")
@@ -1366,7 +1304,7 @@ def _function_and_durability(root_kind: str, registries: Mapping[str, Any], obse
             for item in domain_observations:
                 if entry["follow_up_duration_time_units"] is not None and item["time"] > entry["follow_up_duration_time_units"]:
                     reasons.append(f"Durability observation {item['observation_id']} exceeds declared follow-up.")
-                if washout_end is not None and item["time"] < washout_end:
+                if washout_end_dec is not None and _empirical_core.to_exact_decimal(item["time"]) < washout_end_dec:
                     reasons.append(f"Durability observation {item['observation_id']} occurs before the declared function-final-plus-washout boundary.")
         summary = {
             "initial_denominator": len(declared_units),
@@ -1528,7 +1466,7 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
     registry_output = {key: registries[key] for key in ("independent_units", "perturbations", "perturbation_units", "arms", "features", "assays", "batches")}
     return {
         "schema_id": SCHEMA_ID,
-        "analysis_kind": "offline_deterministic_chromatin_multiomic_independent_unit_evidence_accounting",
+        "analysis_kind": ANALYSIS_KIND,
         "research_only": True,
         "dataset_id": dataset_id, "scope_id": scope_id, "scope_provenance": "declared_unverified", "scope_authenticated": False,
         "tissue_id": tissue_id, "time_unit": time_unit, "dataset_provenance": provenance, "biological_validation_status": "not_established_by_this_tool",
@@ -1578,46 +1516,273 @@ def _build_report(document: Mapping[str, Any]) -> dict[str, Any]:
 
 def assess_chromatin_multiomic_empirical_input(document: Mapping[str, Any]) -> dict[str, Any]:
     """Validate declared native records and return fail-closed research accounting."""
-    try:
-        return _build_report(document)
-    except (TypeError, AttributeError, KeyError) as error:
-        raise ValueError(f"invalid chromatin/multi-omic empirical structure: {error}") from error
+    return _build_report(document)
+
+
+def _verify_chromatin_mirrors(report: Mapping[str, Any]) -> None:
+    label = "chromatin/multi-omic native identities"
+    for left_key, right_key in (("features", "feature_registry"), ("assays", "assay_registry"), ("batches", "batch_registry")):
+        if not _json_exact_equal(report.get(left_key), report.get(right_key)):
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: {left_key} vs {right_key} mismatch")
+    units_by_id: dict[str, Mapping[str, Any]] = {}
+    for idx, item in enumerate(report["independent_units"]):
+        uid = _text(item.get("unit_id"), f"independent_units[{idx}].unit_id")
+        _text(item.get("cell_type_id"), f"independent_units[{idx}].cell_type_id")
+        units_by_id[uid] = item
+    pus: dict[str, Mapping[str, Any]] = {}
+    for idx, item in enumerate(report["perturbation_units"]):
+        pu_id = _text(item.get("perturbation_unit_id"), f"perturbation_units[{idx}].perturbation_unit_id")
+        _text(item.get("perturbation_id"), f"perturbation_units[{idx}].perturbation_id")
+        _text(item.get("unit_id"), f"perturbation_units[{idx}].unit_id")
+        pus[pu_id] = item
+    assays: dict[str, Mapping[str, Any]] = {}
+    for idx, item in enumerate(report["assay_registry"]):
+        assay_id = _text(item.get("assay_id"), f"assay_registry[{idx}].assay_id")
+        _text(item.get("cell_type_id"), f"assay_registry[{idx}].cell_type_id")
+        assays[assay_id] = item
+    features: dict[str, Mapping[str, Any]] = {}
+    for idx, item in enumerate(report["feature_registry"]):
+        feature_id = _text(item.get("feature_id"), f"feature_registry[{idx}].feature_id")
+        _text(item.get("domain"), f"feature_registry[{idx}].domain")
+        features[feature_id] = item
+    obs_assess_by_id: dict[str, Mapping[str, Any]] = {}
+    for idx, row in enumerate(report["observation_assessments"]):
+        obs_id = _text(row.get("observation_id"), f"observation_assessments[{idx}].observation_id")
+        obs_assess_by_id[obs_id] = row
+    for idx, obs in enumerate(report["observations"]):
+        obs_id = _text(obs.get("observation_id"), f"observations[{idx}].observation_id")
+        _text(obs.get("domain"), f"observations[{idx}].domain")
+        feature_id = _text(obs.get("feature_id"), f"observations[{idx}].feature_id")
+        assay_id = _text(obs.get("assay_id"), f"observations[{idx}].assay_id")
+        cell_type_id = _text(obs.get("cell_type_id"), f"observations[{idx}].cell_type_id")
+        pu_id = _text(obs.get("perturbation_unit_id"), f"observations[{idx}].perturbation_unit_id")
+        unit_id = _text(obs.get("unit_id"), f"observations[{idx}].unit_id")
+        if feature_id not in features or assay_id not in assays or pu_id not in pus or unit_id not in units_by_id:
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: observation reference invalid")
+        if unit_id != pus[pu_id]["unit_id"]:
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: observation unit_id mismatch")
+        if cell_type_id != units_by_id[unit_id]["cell_type_id"]:
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: observation cell_type_id mismatch")
+        row = obs_assess_by_id.get(obs_id)
+        exp_status = _occurrence_status(obs, assays[assay_id])
+        if (
+            row is None
+            or row.get("empirical_status") != exp_status
+            or row.get("record_kind") != obs["provenance"]["record_kind"]
+        ):
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: observation_assessments mismatch")
+    qc_assess_by_id: dict[str, Mapping[str, Any]] = {}
+    for idx, row in enumerate(report["qc_assessments"]):
+        qc_id = _text(row.get("qc_id"), f"qc_assessments[{idx}].qc_id")
+        qc_assess_by_id[qc_id] = row
+    for idx, qc in enumerate(report["qc_records"]):
+        qc_id = _text(qc.get("qc_id"), f"qc_records[{idx}].qc_id")
+        qc_assay_id = _text(qc.get("assay_id"), f"qc_records[{idx}].assay_id")
+        if qc_assay_id not in assays:
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: qc_records assay_id invalid")
+        row = qc_assess_by_id.get(qc_id)
+        exp_status = _occurrence_status(qc, assays[qc_assay_id])
+        if row is None or row.get("empirical_status") != exp_status or row.get("record_kind") != qc["provenance"]["record_kind"]:
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: qc_assessments mismatch")
+    gates = report["evidence_gates"]
+    expected_reasons = [f"{domain}: {reason}" for domain in EMPIRICAL_DOMAINS for reason in gates[domain]["blocking_reasons"]]
+    if list(report["research_completeness"].get("blocking_reasons", ())) != expected_reasons:
+        raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: research_completeness.blocking_reasons mismatch")
+    expected_hr = "eligible_for_scoped_human_review" if report["research_completeness"].get("gate_passed_for_research_evidence") else "not_eligible"
+    if report["research_completeness"].get("human_review_status") != expected_hr:
+        raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: human_review_status mismatch")
+    arms_map, arm_units = _arm_maps(report)
+    unit_kinds = {item["unit_id"]: item["provenance"]["record_kind"] for item in report["independent_units"]}
+    summaries = report["domain_summaries"]
+    ledger = report["evidence_ledger"]
+    ledger_keys = _report_spec().domain_ledger_keys or {}
+    for domain in (CHROMATIN_STATE_DOMAIN, OFF_TARGET_DOMAIN, TRANSCRIPTION_DOMAIN, LINEAGE_DOMAIN):
+        entry = ledger[ledger_keys[domain]]
+        arm_ids = sorted(entry["treated_arm_ids"] + entry["comparator_arm_ids"])
+        expected_unit_count = len(set().union(*(arm_units[a] for a in arm_ids))) if arm_ids else 0
+        summary = summaries[domain]
+        if summary.get("independent_unit_count") != expected_unit_count:
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: domain_summaries.{domain}.independent_unit_count mismatch")
+        expected_arm_acc = [
+            {
+                "arm_id": arm_id,
+                "independent_unit_count": len(arm_units[arm_id]),
+                "measured_independent_unit_count": sum(unit_kinds[uid] == "measured" for uid in arm_units[arm_id]),
+                "perturbation_unit_count": len(arms_map[arm_id]["perturbation_unit_ids"]),
+            }
+            for arm_id in arm_ids
+        ]
+        if not _json_exact_equal(summary.get("arm_accounting"), expected_arm_acc):
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: domain_summaries.{domain}.arm_accounting mismatch")
+        domain_obs = [item for item in report["observations"] if item["domain"] == domain]
+        if summary.get("observation_count") != len(domain_obs):
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: domain_summaries.{domain}.observation_count mismatch")
+        expected_status_counts = {
+            st: sum(obs_assess_by_id[item["observation_id"]]["empirical_status"] == st for item in domain_obs)
+            for st in ("measured_declared", "synthetic_declared", "inferred_only", "not_assessed", "unevaluable", "insufficient")
+        }
+        if not _json_exact_equal(summary.get("occurrence_status_counts"), expected_status_counts):
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: domain_summaries.{domain}.occurrence_status_counts mismatch")
+    oncogenic_animals = ledger["oncogenic_outcomes"]["animals"]
+    oncogenic_summary = summaries[ONCOGENIC_DOMAIN]
+    if (
+        oncogenic_summary.get("initial_denominator") != sum(row.get("dosed") is True for row in oncogenic_animals)
+        or oncogenic_summary.get("final_denominator") != sum(row.get("excluded") is False and row.get("necropsied") is True for row in oncogenic_animals)
+    ):
+        raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: domain_summaries.{ONCOGENIC_DOMAIN} denominator mismatch")
+    for domain in (FUNCTION_DOMAIN, DURABILITY_DOMAIN):
+        entry = ledger[ledger_keys[domain]]
+        arm_ids = entry["treated_arm_ids"] + entry["comparator_arm_ids"]
+        declared_units = set().union(*(arm_units[a] for a in arm_ids)) if arm_ids else set()
+        summary = summaries[domain]
+        if summary.get("initial_denominator") != len(declared_units):
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: domain_summaries.{domain}.initial_denominator mismatch")
+        domain_obs = [item for item in report["observations"] if item["domain"] == domain]
+        expected_final_units = {
+            row["unit_id"]
+            for row in entry["units"]
+            if any(
+                item.get("native_value") is not None
+                and (domain == DURABILITY_DOMAIN or item.get("phase") == "final")
+                for item in domain_obs
+                if item.get("unit_id") == row["unit_id"] and item.get("arm_id") == row["arm_id"]
+            )
+        }
+        if summary.get("final_denominator") != len(expected_final_units):
+            raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: domain_summaries.{domain}.final_denominator mismatch")
+    input_summary = report["input_summary"]
+    if (
+        input_summary.get("oncogenic_unit_count") != len(ledger["oncogenic_outcomes"]["animals"])
+        or input_summary.get("tissue_function_unit_count") != len(ledger["tissue_function"]["units"])
+        or input_summary.get("durability_unit_count") != len(ledger["post_withdrawal_durability"]["units"])
+        or input_summary.get("technical_observations_are_independent_units") is not False
+        or input_summary.get("population_effects_estimated") is not False
+    ):
+        raise ValueError(f"source native report {label} structural/mirror invariants are inconsistent: input_summary mismatch")
+
+
+def _report_spec() -> _empirical_core.EmpiricalReportSpec:
+    return _empirical_core.EmpiricalReportSpec(
+        schema_id=SCHEMA_ID,
+        label="chromatin/multi-omic native identities",
+        analysis_kind=ANALYSIS_KIND,
+        domains=EMPIRICAL_DOMAINS,
+        domain_ledger_keys={
+            CHROMATIN_STATE_DOMAIN: "chromatin_state",
+            OFF_TARGET_DOMAIN: "off_target_chromatin_changes",
+            TRANSCRIPTION_DOMAIN: "transcriptional_translational_effects",
+            LINEAGE_DOMAIN: "lineage_specificity",
+            ONCOGENIC_DOMAIN: "oncogenic_outcomes",
+            FUNCTION_DOMAIN: "tissue_function",
+            DURABILITY_DOMAIN: "post_withdrawal_durability",
+        },
+        required_report_keys=(
+            "dataset_id",
+            "scope_id",
+            "tissue_id",
+            "time_unit",
+            "dataset_provenance",
+            "independent_units",
+            "perturbations",
+            "perturbation_units",
+            "arms",
+            "feature_registry",
+            "assay_registry",
+            "batch_registry",
+            "multiomic_links",
+            "qc_records",
+            "observations",
+            "evidence_ledger",
+            "limitations",
+        ),
+        registry_fields=(
+            "independent_units",
+            "perturbations",
+            "perturbation_units",
+            "arms",
+            "feature_registry",
+            "assay_registry",
+            "batch_registry",
+            "multiomic_links",
+            "qc_records",
+            "observations",
+        ),
+        object_fields=("dataset_provenance", "evidence_ledger"),
+        claim_keys=tuple(sorted(READINESS_KEYS)),
+        expected_claim_gate_reasons=(
+            NONCLAIMS["declared_measured_provenance_is_unverified"],
+            NONCLAIMS["no_clinical_safety_efficacy_or_readiness"],
+        ),
+        input_summary_count_keys={
+            "independent_unit_count": "independent_units",
+            "perturbation_unit_count": "perturbation_units",
+            "feature_count": "feature_registry",
+            "assay_count": "assay_registry",
+            "observation_count": "observations",
+            "qc_record_count": "qc_records",
+            "multiomic_link_count": "multiomic_links",
+        },
+        resource_usage_count_keys={
+            "independent_units": "independent_units",
+            "perturbation_units": "perturbation_units",
+            "arms": "arms",
+            "features": "feature_registry",
+            "assays": "assay_registry",
+            "batches": "batch_registry",
+            "observations": "observations",
+            "qc_records": "qc_records",
+            "multiomic_links": "multiomic_links",
+        },
+        limit_keys={
+            "input_bytes": "MAX_INPUT_BYTES",
+            "json_nesting": "MAX_JSON_NESTING",
+            "independent_units": "MAX_UNITS",
+            "perturbation_units": "MAX_PERTURBATION_UNITS",
+            "arms": "MAX_ARMS",
+            "features": "MAX_FEATURES",
+            "assays": "MAX_ASSAYS",
+            "batches": "MAX_BATCHES",
+            "observations": "MAX_OBSERVATIONS",
+            "observations_per_unit": "MAX_OBSERVATIONS_PER_UNIT",
+            "qc_records": "MAX_QC_RECORDS",
+            "multiomic_links": "MAX_MULTIOMIC_LINKS",
+            "blocking_reasons": "MAX_BLOCKING_REASONS",
+            "serialized_output_bytes": "MAX_OUTPUT_BYTES",
+        },
+        era="era_a",
+        extra_verifier=_verify_chromatin_mirrors,
+    )
 
 
 def _validate_emitted_report(document: Mapping[str, Any], *, source_id: str = "native report") -> dict[str, Any]:
-    """Recompute every native mirror through the private builder, never the public assessor."""
-    report = _mapping(document, f"source {source_id}")
-    if report.get("schema_id") != SCHEMA_ID:
-        raise ValueError(f"source {source_id} has unsupported chromatin/multi-omic empirical schema")
-    required = {
-        "dataset_id", "scope_id", "tissue_id", "time_unit", "dataset_provenance", "independent_units", "perturbations", "perturbation_units", "arms",
-        "feature_registry", "assay_registry", "batch_registry", "multiomic_links", "qc_records", "observations", "evidence_ledger", "limitations",
-    }
-    missing = sorted(required - report.keys())
-    if missing:
-        raise ValueError(f"source {source_id} is missing native report fields: {', '.join(missing)}")
-    observations = []
-    for index, observation in enumerate(_sequence(report["observations"], f"source {source_id}.observations")):
-        item = _mapping(observation, f"source {source_id}.observations[{index}]")
-        reconstructed_observation = {key: value for key, value in item.items() if key != "unit_id"}
-        observations.append(reconstructed_observation)
-    reconstructed = {
-        "schema_id": INPUT_SCHEMA_ID, "dataset_id": report["dataset_id"], "scope_id": report["scope_id"], "tissue_id": report["tissue_id"], "time_unit": report["time_unit"],
-        "provenance": report["dataset_provenance"], "independent_units": report["independent_units"], "perturbations": report["perturbations"],
-        "perturbation_units": report["perturbation_units"], "arms": report["arms"], "features": report["feature_registry"],
-        "assays": report["assay_registry"], "batches": report["batch_registry"], "multiomic_links": report["multiomic_links"],
-        "qc_records": report["qc_records"], "observations": observations, "evidence_ledger": report["evidence_ledger"], "limitations": report["limitations"],
-    }
-    try:
-        expected = _build_report(reconstructed)
-    except (TypeError, AttributeError, KeyError) as error:
-        raise ValueError(f"source {source_id} has invalid native reconstruction structure: {error}") from error
-    if not _json_exact_equal(report, expected):
-        raise ValueError(f"source {source_id} chromatin/multi-omic native identities, linkages, counts, gates, claims, or readiness mirrors are inconsistent")
-    return report
+    """Structurally verify an emitted chromatin/multi-omic report without invoking ``_build_report``."""
+    _empirical_core.verify_emitted_report_v1(
+        document,
+        _report_spec(),
+        source_id=source_id,
+        limits={
+            "MAX_INPUT_BYTES": MAX_INPUT_BYTES,
+            "MAX_JSON_NESTING": MAX_JSON_NESTING,
+            "MAX_UNITS": MAX_UNITS,
+            "MAX_PERTURBATION_UNITS": MAX_PERTURBATION_UNITS,
+            "MAX_ARMS": MAX_ARMS,
+            "MAX_FEATURES": MAX_FEATURES,
+            "MAX_ASSAYS": MAX_ASSAYS,
+            "MAX_BATCHES": MAX_BATCHES,
+            "MAX_OBSERVATIONS": MAX_OBSERVATIONS,
+            "MAX_OBSERVATIONS_PER_UNIT": MAX_OBSERVATIONS_PER_UNIT,
+            "MAX_QC_RECORDS": MAX_QC_RECORDS,
+            "MAX_MULTIOMIC_LINKS": MAX_MULTIOMIC_LINKS,
+            "MAX_BLOCKING_REASONS": MAX_BLOCKING_REASONS,
+            "MAX_OUTPUT_BYTES": MAX_OUTPUT_BYTES,
+        },
+        nonclaims=NONCLAIMS,
+        limitations=LIMITATIONS,
+    )
+    return document
 
 
-def encode_chromatin_multiomic_empirical(report: Mapping[str, Any]) -> bytes:
+def encode_chromatin_multiomic_empirical(report: Mapping[str, Any], *, validate: bool = False) -> bytes:
     """Encode bounded deterministic sorted strict-finite JSON plus one newline."""
     encoder = json.JSONEncoder(indent=2, sort_keys=True, allow_nan=False)
     encoded = bytearray()
@@ -1627,4 +1792,6 @@ def encode_chromatin_multiomic_empirical(report: Mapping[str, Any]) -> bytes:
             raise ValueError(f"chromatin/multi-omic empirical report exceeds {MAX_OUTPUT_BYTES} serialized bytes")
         encoded.extend(chunk_bytes)
     encoded.extend(b"\n")
+    if validate and isinstance(report, Mapping) and "schema_id" in report:
+        _validate_emitted_report(report)
     return bytes(encoded)

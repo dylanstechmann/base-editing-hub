@@ -57,7 +57,7 @@ never overwritten. Errors use exit 2 without a traceback or partial stdout.
 
 ## Exact input envelope
 
-Unknown or missing fields fail closed. The root has exactly:
+Unknown or missing fields fail closed (`REQUIRED_INPUT_KEYS` = 29; `OPTIONAL_INPUT_KEYS` = `[]`). Inspect the machine-generated contract via `basehub schema --contract longevity_aging_empirical`. The root has exactly:
 
 | Field group | Exact fields |
 | --- | --- |
@@ -406,20 +406,44 @@ reversal, resilience/recovery benefit, safety, efficacy, clinical readiness, or
 intervention authorization is established, and no progeroid, non-mammalian,
 ordinary-aging mammalian, animal, or human evidence is transferred across scopes.
 
-## Proposed checkpoint record — not executed
+## Contract discovery, `QC_COMPONENTS`, `NONCLAIMS`, and `Decimal` API
+
+Inspect exact required root keys, enums, nonclaims, selectors, and limits via:
+
+```sh
+basehub schema --contract longevity_aging_empirical
+```
+
+- **Python `Decimal` API contract:** `assess_longevity_aging_empirical_input`
+  accepts exact `Decimal` or finite numeric inputs, preserves arbitrary-precision
+  finite `Decimal` arithmetic throughout, and returns normalized `Decimal`
+  values inside returned dictionaries; use `encode_longevity_aging_empirical`
+  for JSON serialization rather than `json.dumps`.
+- **Controlled `QC_COMPONENTS` (25):** `blinded_qualified_review`,
+  `cause_adjudication`, `challenge_dose_run_validity`,
+  `challenge_mortality_ascertainment`, `competing_outcome_ascertainment`,
+  `durability_outcome_validity`, `frailty_item_validity`, `lod`,
+  `longitudinal_identity`, `matrix`, `mirror_identity`, `necropsy_coverage`,
+  `negative_controls`, `organ_identity`, `positive_controls`, `precision`,
+  `provenance_chain`, `recovery_horizon_validity`, `risk_set_conservation`,
+  `sensitivity`, `specificity`, `stability`, `survival_identity`,
+  `terminal_disposition_validity`, `withdrawal_time_validity`.
+- **Exact `NONCLAIMS` (13, each `claim_supported: false`):**
+  `accounting_not_survival_or_frailty_model`, `acute_nadir_not_recovery`,
+  `declared_provenance_unverified`, `direct_function_not_proxy`,
+  `independence_floor_not_power`, `independent_organisms_only`,
+  `negative_outcomes_retained`, `no_cross_scope_conversion_or_pooling`,
+  `right_censoring_and_time_origin_retained`, `scoped_review_only`,
+  `terminal_lesions_not_incidence_or_cause`, `unknown_null_not_zero`,
+  `withdrawal_not_single_dose_exemption`.
+
+## Historical Wave 25 checkpoint record
 
 - Branch: `wave/longevity-aging-empirical-2026-12-21`.
-- Proposed annotated tag:
-  `checkpoint/wave25-longevity-aging-empirical-2026-12-21`.
-- Proposed external manifest:
-  `/workspace/checkpoint-manifest-base-editing-hub-wave25-longevity-aging-empirical-2026-12-21.json`.
-
-**No checkpoint commit, annotated tag, manifest, or push has been created or
-performed; the proposed tag has not been created or pushed.**
+- Annotated tag: `checkpoint/wave25-longevity-aging-empirical-2026-12-21`.
+- Version: `0.9.7` (`main` unchanged).
 
 ## Final Wave 25 post-remediation verification — GO
-
-**FINAL TREE VERIFIED AFTER THE LATE-LIFE LOWER-BOUND REMEDIATION.**
 
 - `uvx ruff check src tests scripts`: **PASS** (wall **1.441s**).
 - `PYTHONPATH=src python3 -B -m unittest discover -s tests -v`: **1,277 tests OK** (test **931.370s**; wall **933.637s**).
@@ -428,7 +452,4 @@ performed; the proposed tag has not been created or pushed.**
 - Independent CLI replay under `PYTHONHASHSEED=0`, `1`, and `42`: stdout equaled file bytes and outputs were cross-seed exact. Native artifact `examples/cross_model_safety_ledger/longevity_aging_empirical.json` is **33,160 bytes**, SHA-256 `c66c966113e8dabfca5e55a7c26645a6bf8b76844e1fc830420bdffdbdc109e2`; request `examples/cross_model_safety_ledger/request_longevity_aging.json` is **2,169 bytes**, SHA-256 `e8c9537b434b77620df100cc31cd80761e73a8cf0458559524f9d97c90e26cde`; deterministic composed output is **129,002 bytes**, SHA-256 `81eacf6ae1a4953694d5784b3df414554bba7dbe894a475ed09670833e032f5d`. No-clobber returned **exit 2** with **zero stdout** and an unchanged destination.
 - All **21 legacy artifact/request pins plus 8 legacy composed pins** are unchanged; current inventory is **23 artifact/request pins plus 9 composed pins**. No-longevity exact bytes and vocabulary are preserved.
 - `git diff --check` is clean, with **160 local link targets and 0 missing** and **0 whitespace issues**. The secrets scan had only descriptive `ANALYSIS_KIND` and `PREFIX` false positives; **no credentials** were found.
-- Logs: `/tmp/kilo/wave25-final-readonly-XUiygx` and `/tmp/kilo/wave25-final-readonly-XUiygx/replay-p49hhwp2`.
 - Final release-candidate re-audit is **GO after the inclusive D4/D5 late-life lower-bound fix**, with **49 native tests** and **5/5 targeted closure probes**.
-
-The proposed checkpoint remains **not created or pushed** until the publication step; it is **not complete**.

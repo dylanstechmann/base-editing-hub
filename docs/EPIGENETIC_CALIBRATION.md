@@ -260,7 +260,10 @@ basehub calibrate-epigenetic-dynamics \
 ```
 
 The command performs no network access and has no browser or web-parity path.
-Output is also printed to stdout. `--out` uses the existing same-directory
-temporary-file, flush/fsync, and hard-link no-overwrite helper, so an existing
-report is never clobbered, including a racing writer. Validation and output
-errors use the normal bounded CLI error path rather than a traceback.
+Output is also printed to stdout (unless `--quiet` is given alongside `--out`;
+`--summary` emits a compact status JSON summary). `--out` uses
+`atomic_io.write_exclusive_atomic` (respecting process `umask`, with exclusive
+hard-link and `O_CREAT | O_EXCL` fallback), so an existing report is never
+clobbered, including a racing writer. Validation and output errors use the
+normal bounded CLI error path rather than a traceback. Inspect the
+machine-generated contract via `basehub schema --contract epigenetic_calibration`.

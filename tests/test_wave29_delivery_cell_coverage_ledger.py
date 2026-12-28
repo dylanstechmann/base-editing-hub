@@ -1,10 +1,10 @@
 import copy
 import hashlib
+import importlib
 import io
 import json
 import os
 import random
-import runpy
 import shutil
 import subprocess
 import sys
@@ -16,19 +16,25 @@ from pathlib import Path
 from types import MappingProxyType
 from unittest import mock
 
+from baseevidence import _strict_json
 from baseevidence import cross_model_safety_ledger as ledger_module
 from baseevidence import delivery_cell_coverage_empirical as empirical
 from baseevidence.cli import main
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 TEST_DIR = Path(__file__).resolve().parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 EXAMPLE_DIR = REPO_ROOT / "examples" / "cross_model_safety_ledger"
 NEW_ARTIFACT = EXAMPLE_DIR / "delivery_cell_coverage_empirical.json"
 NEW_REQUEST = REPO_ROOT / "examples" / "delivery_cell_coverage_empirical_ledger_demo.json"
 SCOPE = "SYNTHETIC-TEST-ONLY-scope-not-biological"
 DOMAINS = tuple(ledger_module.DELIVERY_CELL_COVERAGE_EMPIRICAL_DOMAINS.values())
 SELECTORS = tuple(ledger_module.DELIVERY_SELECTOR_KINDS)
-NATIVE = runpy.run_path(str(TEST_DIR / "test_delivery_cell_coverage_empirical.py"))
+NATIVE = vars(
+    sys.modules.get("test_delivery_cell_coverage_empirical")
+    or importlib.import_module("tests.test_delivery_cell_coverage_empirical")
+)
 
 
 class CountingList(list):
@@ -396,7 +402,7 @@ class Wave29DeliveryCellCoverageLedgerTests(unittest.TestCase):
             mock.patch.object(ledger_module, "_validate_delivery_cell_coverage_empirical_report", wraps=empirical._validate_emitted_report) as validator,
         ):
             report = ledger_module.compose_safety_evidence_ledger(NEW_REQUEST)
-            self.assertEqual(validator.call_count, 3)
+            self.assertEqual(validator.call_count, 1)
             encoded = ledger_module.encode_safety_evidence_ledger(report)
             self.assertEqual(len(encoded), 368454)
             self.assertEqual(hashlib.sha256(encoded).hexdigest(), "213578128ea12a94bdc1165e3c38fdcbec3de60ef7a68e59aea075e0ba54d4ff")
@@ -513,8 +519,8 @@ class Wave29DeliveryCellCoverageLedgerTests(unittest.TestCase):
             "chromatin_multiomic_empirical.json": "108f9eacf549265d397b01bd831f9b18761bae2712e240443c707f4f99f687ab",
             "clonal.json": "82b2c9a8d0c964e2362e370b4f4232cb1965a40bacbc982fb74fb81d71bca900",
             "clonal_spatial_empirical.json": "f82108b4c621b5702226181640dae464236b5a219598bcc72e7125a0ba51dc08",
-            "combination_interaction_empirical.json": "12556494ef0eb42fb1c12c9ea1a6538913aa9ccba58c24a1f022dddd7d9c553f",
-            "combination_interaction_empirical_ledger_demo.json": "1be424167c6d04b8392611ee229c772c1bb87b159d3309a420d6ea0004af7652",
+            "combination_interaction_empirical.json": "caa28a358b7e4b206e17125b4da3741efa9af2aa46c241bbfb7359ea4a5eea0b",
+            "combination_interaction_empirical_ledger_demo.json": "7c9b1d067f0dd81d1ff34f15c624d684ef8aa616148a07461542098967ee362e",
             "epigenetic.json": "7737c956a50afce7331e3425ebe8099a1cc4ae764861c97c0cfef20547a613f5",
             "immune_pathology_empirical.json": "40dc8fc0ce96bbba1363ea1408e9e0ee8b5b3cf357dd89694ef85725a95e38e2",
             "organismal_exposure_empirical.json": "452f543d3d2b99ff6ba2e9e5d84c058e7e7a25aa9b1cf4754e6e42ac5e1c9070",
@@ -536,8 +542,8 @@ class Wave29DeliveryCellCoverageLedgerTests(unittest.TestCase):
             "request_longevity_aging.json": "e8c9537b434b77620df100cc31cd80761e73a8cf0458559524f9d97c90e26cde",
             "regenerative_repair_empirical.json": "b10067c0f0e8da21cae5b06b098d963fd3845a5bd06155448575fdfa79bc3bf4",
             "regenerative_repair_empirical_ledger_demo.json": "d0b6c51e917d56629211627c085eac5375fef0fdea2a7da20b0b303b995b710a",
-            "genomic_instability_oncogenic_empirical.json": "b680d4366f73bb87e761e518639be8a211049ad67419efeb310c595e6708c5d1",
-            "genomic_instability_oncogenic_empirical_ledger_demo.json": "c2eaabc53ab660038f46d0d1f3737fec38a3a805034b988a07cdcc012f3e04b0",
+            "genomic_instability_oncogenic_empirical.json": "87d846aedf217ed24807e9b5d620a1879cfb2c99c19e68c6e0c9973278ba084d",
+            "genomic_instability_oncogenic_empirical_ledger_demo.json": "7e24c5a88ef7d735c0d0a767f928edd67f137bcbd641442a94f551c7aebb2fc5",
         }
         wave29_artifact_request_pins = {
             "delivery_cell_coverage_empirical.json": "3b5765c2d119609a03caa3c2ca7e649d5077b9aabf872dc5e898e7f5be1666da",
@@ -582,9 +588,9 @@ class Wave29DeliveryCellCoverageLedgerTests(unittest.TestCase):
             "request_reproductive_developmental.json": "4abec5bb42d125b7a927d041a21189751d0e632d298301afd884e70f1446dd64",
             "request_plant_regeneration_generational.json": "56dfa42fb950f968b7dc4fb8069b941c867088620b7fe1752918e75eeb15c0ea",
             "request_longevity_aging.json": "81eacf6ae1a4953694d5784b3df414554bba7dbe894a475ed09670833e032f5d",
-            "combination_interaction_empirical_ledger_demo.json": "804a8cb14541f27081dddf96384ebd677d64723bbbdba45e4b208d32c3b4d344",
+            "combination_interaction_empirical_ledger_demo.json": "ded62d6daa7eb7f948f18fda1b4341d80a22412832a077ed413be5ade06ab879",
             "regenerative_repair_empirical_ledger_demo.json": "d699aa60a477db8921be7c7b1d60ac70dfcde7d94a1a67cf137507a41913d84e",
-            "genomic_instability_oncogenic_empirical_ledger_demo.json": "8bfdc34f183beaab821a6d24613b2f1d51c22b2603c4249d2157ae00092d4109",
+            "genomic_instability_oncogenic_empirical_ledger_demo.json": "8b00f8f519b59662e275003b6b79a56f1681bba49bf9438fffb22f9e90dc6579",
         }
         wave29_composed_pins = {
             "delivery_cell_coverage_empirical_ledger_demo.json": "213578128ea12a94bdc1165e3c38fdcbec3de60ef7a68e59aea075e0ba54d4ff",
@@ -784,22 +790,22 @@ class Wave29DeliveryCellCoverageLedgerTests(unittest.TestCase):
             ledger_module._canonical_request(request({"domain": domain, "region_ids": ["TEST-REGION"], "locus_ids": ["TEST-LOCUS"], "axis_ids": []}))[2][0]["requirements"][0]["region_ids"],
             ["TEST-REGION"],
         )
-        with self.assertRaises(ValueError) as raised:
+        with self.assertRaisesRegex(
+            ValueError,
+            rf"claims\[0\]\.requirements\[0\]\.axis_ids is not supported for domain {domain} \(delivery-coverage empirical\); supported only for ",
+        ):
             ledger_module._canonical_request(request({"domain": domain, "axis_ids": ["TEST-AXIS"]}))
-        self.assertEqual(
-            str(raised.exception),
-            "delivery-coverage requirements support only an empty axis_ids list",
-        )
-        delivery_message = "delivery-coverage requirements accept only their native whole-occurrence target population/cell identity, region/compartment, assay, coverage, comparator, time/redose/withdrawal, and persistence selectors"
         for unsupported in (
             "feature_ids", "clone_ids", "lesion_class_ids", "mutation_class_ids",
             "lineage_ids", "late_risk_set_ids", "terminal_disposition_mirror_ids",
             "parent_ids", "offspring_ids", "antigen_ids", "analyte_ids",
         ):
             with self.subTest(unsupported=unsupported):
-                with self.assertRaises(ValueError) as raised:
+                with self.assertRaisesRegex(
+                    ValueError,
+                    rf"claims\[0\]\.requirements\[0\]\.{unsupported} is not supported for domain {domain} \(delivery-coverage empirical\); supported only for ",
+                ):
                     ledger_module._canonical_request(request({"domain": domain, unsupported: ["TEST-UNSUPPORTED"]}))
-                self.assertIn(delivery_message, str(raised.exception))
         legacy_selector_names = {
             "clone_ids", "lesion_class_ids", "mutation_class_ids", "lineage_ids",
             "late_risk_set_ids", "terminal_disposition_mirror_ids",
@@ -2148,6 +2154,241 @@ class Wave29DeliveryCellCoverageLedgerTests(unittest.TestCase):
         composed = json.loads(stdout)
         self.assertEqual(composed["sources"][0]["schema_id"], empirical.SCHEMA_ID)
         self.assertEqual(set(composed["sources"][0]["native_nonclaims"]), set(empirical.NONCLAIMS))
+
+    def test_h3_1_single_pass_parse_hash_and_zero_build_report(self):
+        demo_len = len(NEW_ARTIFACT.read_bytes())
+        raw_sha_calls = []
+        orig_sha256 = hashlib.sha256
+
+        def tracking_sha256(data=b"", *args, **kwargs):
+            if len(data) == demo_len:
+                raw_sha_calls.append(len(data))
+            return orig_sha256(data, *args, **kwargs)
+
+        with (
+            mock.patch.object(_strict_json, "parse_bounded_json", wraps=_strict_json.parse_bounded_json) as parse_spy,
+            mock.patch.object(hashlib, "sha256", side_effect=tracking_sha256),
+            mock.patch.object(empirical, "_build_report", side_effect=AssertionError("_build_report must not run")),
+        ):
+            report = ledger_module.compose_safety_evidence_ledger(NEW_REQUEST)
+        self.assertEqual(parse_spy.call_count, 1)
+        self.assertEqual(len(raw_sha_calls), 1)
+        self.assertEqual(report["sources"][0]["schema_id"], empirical.SCHEMA_ID)
+
+    def test_h2_1_h2_2_combined_wave28_wave29_tightest_output_cap_fails_closed(self):
+        genomic_raw = (EXAMPLE_DIR / "genomic_instability_oncogenic_empirical.json").read_bytes()
+        delivery_raw = NEW_ARTIFACT.read_bytes()
+        genomic_scope = json.loads(genomic_raw)["scope_id"]
+        delivery_scope = json.loads(delivery_raw)["scope_id"]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "genomic.json").write_bytes(genomic_raw)
+            (root / "delivery.json").write_bytes(delivery_raw)
+            request = {
+                "schema_id": ledger_module.INPUT_SCHEMA_ID,
+                "ledger_id": "TEST-WAVE28-29-CAP",
+                "reports": [
+                    {
+                        "source_id": "SRC-GENOMIC", "path": "genomic.json",
+                        "bytes": len(genomic_raw), "sha256": hashlib.sha256(genomic_raw).hexdigest(),
+                        "scope_id": genomic_scope,
+                    },
+                    {
+                        "source_id": "SRC-DELIVERY", "path": "delivery.json",
+                        "bytes": len(delivery_raw), "sha256": hashlib.sha256(delivery_raw).hexdigest(),
+                        "scope_id": delivery_scope,
+                    },
+                ],
+                "claims": [
+                    {
+                        "claim_id": "CLAIM-G", "claim_kind": "research_evidence_completeness",
+                        "scope_id": genomic_scope,
+                        "requirements": [{"domain": ledger_module.GENOMIC_INSTABILITY_ONCOGENIC_EMPIRICAL_DOMAINS["exposure_persistence_baseline_and_independent_unit_denominator"]}],
+                    },
+                    {
+                        "claim_id": "CLAIM-D", "claim_kind": "research_evidence_completeness",
+                        "scope_id": delivery_scope,
+                        "requirements": [{"domain": empirical.D1}],
+                    },
+                ],
+            }
+            req_path = root / "req.json"
+            req_path.write_text(json.dumps(request))
+            with mock.patch.object(ledger_module, "MAX_GENOMIC_OUTPUT_BYTES", 200_000):
+                with self.assertRaisesRegex(ValueError, r"200000"):
+                    ledger_module.compose_safety_evidence_ledger(req_path)
+
+    def test_h8_2_end_to_end_aggregate_output_selector_caps_and_non_ascii_cli(self):
+        doc = NATIVE["measured_document"](model_class="animal")
+        scope_id = doc["scope_id"]
+        _rep, raw = native_report(doc)
+        obs_ids = [item["observation_id"] for item in doc["observations"][:4]]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "report.json").write_bytes(raw)
+            req_path = root / "request.json"
+            req_path.write_text(json.dumps(request_for(
+                "TEST-WAVE29-E2E-CAP", "report.json", raw, scope_id,
+                [{"domain": empirical.D1, "observation_ids": obs_ids}],
+            )))
+            for const_name, value, expected_msg in (
+                ("MAX_DELIVERY_OUTPUT_BYTES", 100, "projected serialized output exceeds 100 bytes"),
+                ("MAX_DELIVERY_SELECTOR_OCCURRENCES", 1, "selector occurrence work exceeds"),
+                ("MAX_DELIVERY_SELECTOR_GAP_WORK", 1, "selector/gap work exceeds"),
+            ):
+                with self.subTest(cap=const_name), mock.patch.object(ledger_module, const_name, value):
+                    with self.assertRaisesRegex(ValueError, expected_msg):
+                        ledger_module.compose_safety_evidence_ledger(req_path)
+
+            # Aggregate preflight through compose_safety_evidence_ledger
+            one_status_records = ledger_module.compose_safety_evidence_ledger(req_path)["sources"][0]["delivery_adapter_resource_usage"]["preflight_status_records"]["used"]
+            agg_req = root / "agg_request.json"
+            agg_req.write_text(json.dumps({
+                "schema_id": ledger_module.INPUT_SCHEMA_ID,
+                "ledger_id": "TEST-WAVE29-AGG-E2E",
+                "reports": [
+                    {"source_id": "SRC-1", "path": "report.json", "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest(), "scope_id": scope_id},
+                    {"source_id": "SRC-2", "path": "report.json", "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest(), "scope_id": scope_id},
+                ],
+                "claims": [{
+                    "claim_id": "CLAIM-AGG", "claim_kind": "research_evidence_completeness",
+                    "scope_id": scope_id, "requirements": [{"domain": empirical.D1}],
+                }],
+            }))
+            with mock.patch.object(ledger_module, "MAX_DELIVERY_ADAPTER_STATUS_RECORDS", 2 * one_status_records - 1):
+                with self.assertRaisesRegex(ValueError, "aggregate delivery-coverage adapter status records exceed"):
+                    ledger_module.compose_safety_evidence_ledger(agg_req)
+
+            # Non-ASCII UTF-8 input in PYTHONIOENCODING=ascii CLI run
+            nonascii_doc = copy.deepcopy(doc)
+            nonascii_doc["provenance"]["source_description"] = "SYNTHETIC TEST-ONLY Δ漢字🙂 provenance"
+            _na_rep, nonascii_raw = native_report(nonascii_doc)
+            (root / "nonascii.json").write_bytes(nonascii_raw)
+            na_req = root / "na_request.json"
+            na_req.write_text(json.dumps(request_for(
+                "TEST-WAVE29-NONASCII", "nonascii.json", nonascii_raw, scope_id,
+                [{"domain": empirical.D1}],
+            )))
+            na_out = root / "na_out.json"
+            env = dict(os.environ, PYTHONPATH=str(REPO_ROOT / "src"), PYTHONIOENCODING="ascii")
+            completed = subprocess.run(
+                [sys.executable, "-B", "-m", "baseevidence.cli", "compose-safety-evidence-ledger",
+                 "--request", str(na_req), "--out", str(na_out)],
+                cwd=REPO_ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False,
+            )
+            self.assertEqual(0, completed.returncode, completed.stderr.decode("utf-8", "replace"))
+            self.assertEqual(completed.stdout, na_out.read_bytes())
+            self.assertEqual(json.loads(completed.stdout)["sources"][0]["dataset_provenance"]["source_description"], "SYNTHETIC TEST-ONLY Δ漢字🙂 provenance")
+
+    def test_m2_2_m2_4_and_m4_1_cross_source_projection_and_error_context(self):
+        # M2.2: source A eligible + source B synthetic_only blocks; same-source failed blocks
+        doc_a = NATIVE["measured_document"](model_class="animal")
+        scope_a = doc_a["scope_id"]
+        _rep_a, raw_a = native_report(doc_a)
+        obs_id = doc_a["observations"][0]["observation_id"]
+
+        doc_b = copy.deepcopy(doc_a)
+        doc_b["observations"][0]["provenance"]["record_kind"] = "synthetic"
+        _rep_b, raw_b = native_report(doc_b)
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "a.json").write_bytes(raw_a)
+            (root / "b.json").write_bytes(raw_b)
+            req_m22 = root / "m22.json"
+            req_m22.write_text(json.dumps({
+                "schema_id": ledger_module.INPUT_SCHEMA_ID,
+                "ledger_id": "TEST-WAVE29-M22",
+                "reports": [
+                    {"source_id": "SRC-A", "path": "a.json", "bytes": len(raw_a), "sha256": hashlib.sha256(raw_a).hexdigest(), "scope_id": scope_a},
+                    {"source_id": "SRC-B", "path": "b.json", "bytes": len(raw_b), "sha256": hashlib.sha256(raw_b).hexdigest(), "scope_id": scope_a},
+                ],
+                "claims": [{
+                    "claim_id": "CLAIM-M22", "claim_kind": "research_evidence_completeness",
+                    "scope_id": scope_a, "requirements": [{"domain": empirical.D1, "observation_ids": [obs_id]}],
+                }],
+            }))
+            mixed = ledger_module.compose_safety_evidence_ledger(req_m22)
+            self.assertNotEqual(mixed["coverage"][0]["status"], "satisfied_measured_complete")
+            self.assertIn("unresolved_evidence_status_conflict", mixed["coverage"][0]["blocking_codes"])
+
+            doc_fail = copy.deepcopy(doc_a)
+            doc_fail["observations"][0].update(
+                status="unevaluable",
+                status_reason="TEST-ONLY unevaluable assay",
+                detection_status="not_applicable",
+                native_value=None,
+                native_text=None,
+                lod=None,
+                loq=None,
+            )
+            _rep_f, raw_f = native_report(doc_fail)
+            failed = compose_single(raw_f, scope_a, [{"domain": empirical.D1, "observation_ids": [obs_id]}])
+            self.assertEqual(failed["coverage"][0]["status"], "blocked_unevaluable")
+
+            # M2.4: mixed Wave 20 + Wave 29 with unobserved region_ids projected bytes >= serialized bytes
+            pig_raw = (EXAMPLE_DIR / "pigmentation_empirical.json").read_bytes()
+            pig_scope = json.loads(pig_raw)["scope_id"]
+            deliv_raw = NEW_ARTIFACT.read_bytes()
+            deliv_scope = json.loads(deliv_raw)["scope_id"]
+            (root / "pig.json").write_bytes(pig_raw)
+            (root / "deliv.json").write_bytes(deliv_raw)
+            req_m24 = root / "m24.json"
+            req_m24.write_text(json.dumps({
+                "schema_id": ledger_module.INPUT_SCHEMA_ID,
+                "ledger_id": "TEST-WAVE20-29-M24",
+                "reports": [
+                    {"source_id": "SRC-PIG", "path": "pig.json", "bytes": len(pig_raw), "sha256": hashlib.sha256(pig_raw).hexdigest(), "scope_id": pig_scope},
+                    {"source_id": "SRC-DELIV", "path": "deliv.json", "bytes": len(deliv_raw), "sha256": hashlib.sha256(deliv_raw).hexdigest(), "scope_id": deliv_scope},
+                ],
+                "claims": [
+                    {
+                        "claim_id": "CLAIM-PIG", "claim_kind": "research_evidence_completeness",
+                        "scope_id": pig_scope,
+                        "requirements": [{
+                            "domain": next(iter(ledger_module.PIGMENTATION_EMPIRICAL_DOMAINS.values())),
+                            "region_ids": [f"TEST-UNOBSERVED-REGION-{i:03d}" for i in range(12)],
+                        }],
+                    },
+                    {
+                        "claim_id": "CLAIM-DELIV", "claim_kind": "research_evidence_completeness",
+                        "scope_id": deliv_scope, "requirements": [{"domain": empirical.D1}],
+                    },
+                ],
+            }))
+            mixed_20_29 = ledger_module.compose_safety_evidence_ledger(req_m24)
+            encoded_20_29 = ledger_module.encode_safety_evidence_ledger(mixed_20_29)
+            projected = mixed_20_29["resource_usage"]["delivery_projected_serialized_output_bytes"]["used"]
+            self.assertGreaterEqual(projected, len(encoded_20_29))
+
+            # M4.1: rich error context (source_id, actual opened_stat.st_size, expected/actual SHA-256)
+            bad_len_req = root / "bad_len.json"
+            bad_len_req.write_text(json.dumps({
+                "schema_id": ledger_module.INPUT_SCHEMA_ID,
+                "ledger_id": "TEST-M41-LEN",
+                "reports": [{
+                    "source_id": "SRC-M41-LEN", "path": "a.json",
+                    "bytes": len(raw_a) - 5, "sha256": hashlib.sha256(raw_a).hexdigest(), "scope_id": scope_a,
+                }],
+                "claims": [{"claim_id": "C", "claim_kind": "research_evidence_completeness", "scope_id": scope_a, "requirements": [{"domain": empirical.D1}]}],
+            }))
+            with self.assertRaisesRegex(ValueError, rf"SRC-M41-LEN.*declared {len(raw_a) - 5}, actual {len(raw_a)}"):
+                ledger_module.compose_safety_evidence_ledger(bad_len_req)
+
+            bad_sha = "0" * 64
+            actual_sha = hashlib.sha256(raw_a).hexdigest()
+            bad_sha_req = root / "bad_sha.json"
+            bad_sha_req.write_text(json.dumps({
+                "schema_id": ledger_module.INPUT_SCHEMA_ID,
+                "ledger_id": "TEST-M41-SHA",
+                "reports": [{
+                    "source_id": "SRC-M41-SHA", "path": "a.json",
+                    "bytes": len(raw_a), "sha256": bad_sha, "scope_id": scope_a,
+                }],
+                "claims": [{"claim_id": "C", "claim_kind": "research_evidence_completeness", "scope_id": scope_a, "requirements": [{"domain": empirical.D1}]}],
+            }))
+            with self.assertRaisesRegex(ValueError, rf"SRC-M41-SHA.*expected {bad_sha}, actual {actual_sha}"):
+                ledger_module.compose_safety_evidence_ledger(bad_sha_req)
 
 
 if __name__ == "__main__":
