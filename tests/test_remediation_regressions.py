@@ -25,6 +25,7 @@ from baseevidence import (
     chromatin_multiomic_empirical,
     clonal_dynamics,
     clonal_spatial_empirical,
+    combination_interaction_empirical,
     cross_model_safety_ledger,
     delivery_cell_coverage_empirical,
     epigenetic_calibration,
@@ -36,6 +37,7 @@ from baseevidence import (
     pigmentation_dynamics,
     pigmentation_empirical,
     plant_regeneration_generational_empirical,
+    regenerative_repair_empirical,
     reproductive_developmental_empirical,
     spatial_clonal_dynamics,
 )
@@ -52,6 +54,9 @@ try:
     )
     from tests import (
         test_clonal_spatial_empirical as t17,
+    )
+    from tests import (
+        test_combination_interaction_empirical as t27,
     )
     from tests import (
         test_epigenetic_calibration as t13c,
@@ -78,6 +83,9 @@ try:
         test_plant_regeneration_generational_empirical as t24,
     )
     from tests import (
+        test_regenerative_repair_empirical as t26,
+    )
+    from tests import (
         test_reproductive_developmental_empirical as t23,
     )
     from tests._ledger_test_helpers import (
@@ -94,6 +102,7 @@ except ModuleNotFoundError:
     import test_chromatin_multiomic_empirical as t18
     import test_clonal_dynamics as t11
     import test_clonal_spatial_empirical as t17
+    import test_combination_interaction_empirical as t27
     import test_epigenetic_calibration as t13c
     import test_epigenetic_dynamics as t13d
     import test_immune_pathology_empirical as t22
@@ -102,6 +111,7 @@ except ModuleNotFoundError:
     import test_organismal_function_empirical as t19
     import test_pigmentation_dynamics as t14
     import test_plant_regeneration_generational_empirical as t24
+    import test_regenerative_repair_empirical as t26
     import test_reproductive_developmental_empirical as t23
     from _ledger_test_helpers import (
         ARTIFACT_REQUEST_PIN_RECORDS,
@@ -742,6 +752,27 @@ class RemediationRegressionTests(unittest.TestCase):
                     self.assertIn("append-only", stderr.getvalue())
                     self.assertTrue(dangling.is_symlink())
 
+    def test_m5_3_legacy_cli_optional_and_csv_outputs_reject_dangling_symlinks(self):
+        invocations = (
+            ("design-oligos", "--locus", "hbb-e6v-rs334", "--mode", "guide", "--guide-type", "epegRNA", "--out"),
+            ("design-oligos", "--locus", "hbb-e6v-rs334", "--mode", "guide", "--guide-type", "epegRNA", "--csv-out"),
+            ("batch-analyze", "--input", str(EXAMPLES_DIR / "batch_targets_demo.json"), "--json", "--out"),
+            ("batch-analyze", "--input", str(EXAMPLES_DIR / "batch_targets_demo.json"), "--json", "--csv-out"),
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for idx, invocation in enumerate(invocations):
+                with self.subTest(invocation=invocation):
+                    missing = root / f"missing-target-{idx}"
+                    dangling = root / f"dangling-{idx}"
+                    dangling.symlink_to(missing)
+                    with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as stderr, self.assertRaises(SystemExit) as caught:
+                        main([*invocation, str(dangling)])
+                    self.assertEqual(caught.exception.code, 2)
+                    self.assertIn("already exists", stderr.getvalue())
+                    self.assertTrue(dangling.is_symlink())
+                    self.assertFalse(missing.exists())
+
     # ------------------------------------------------------------------
     # M6.1 - M6.4 & L1 (Doc consistency & L1 scrub)
     # ------------------------------------------------------------------
@@ -814,6 +845,96 @@ class RemediationRegressionTests(unittest.TestCase):
             digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
             for doc_path, text in zip(pin_docs, pin_texts, strict=True):
                 self.assertIn(digest, text, f"Digest {digest} of {artifact.name} missing from {doc_path.name}")
+
+    # ------------------------------------------------------------------
+    # Structural verifier: one-sided blocking metadata
+    # ------------------------------------------------------------------
+    def test_structural_verifier_rejects_one_sided_blocking_codes_or_reasons(self):
+        spec = organismal_exposure_empirical._report_spec()
+        cases = (
+            (
+                "observation-codes-only",
+                {
+                    "observations": [{"observation_id": "o1"}],
+                    "observation_assessments": [{"observation_id": "o1", "blocking_codes": ["forged"]}],
+                },
+            ),
+            (
+                "observation-reasons-only",
+                {
+                    "observations": [{"observation_id": "o1"}],
+                    "observation_assessments": [{"observation_id": "o1", "blocking_reasons": ["forged"]}],
+                },
+            ),
+            (
+                "administration-codes-only",
+                {
+                    "administration_records": [{"administration_id": "a1"}],
+                    "administration_assessments": [{"administration_id": "a1", "blocking_codes": ["forged"]}],
+                },
+            ),
+            (
+                "administration-reasons-only",
+                {
+                    "administration_records": [{"administration_id": "a1"}],
+                    "administration_assessments": [{"administration_id": "a1", "blocking_reasons": ["forged"]}],
+                },
+            ),
+        )
+        for label, report in cases:
+            with self.subTest(case=label):
+                report["resource_usage"] = {}
+                with self.assertRaisesRegex(ValueError, "blocking_codes vs blocking_reasons mismatch"):
+                    _empirical_core._verify_conservation_and_assessments(report, spec, "test", {})
+
+        valid = {
+            "observations": [{"observation_id": "o1"}],
+            "observation_assessments": [{"observation_id": "o1", "blocking_codes": [], "blocking_reasons": []}],
+            "administration_records": [{"administration_id": "a1"}],
+            "administration_assessments": [
+                {"administration_id": "a1", "blocking_codes": [], "blocking_reasons": []},
+            ],
+            "resource_usage": {},
+        }
+        _empirical_core._verify_conservation_and_assessments(valid, spec, "test", {})
+
+    def test_structural_verifier_rejects_forged_adverse_assessments_on_complete_reports(self):
+        def eligible_with_reasons(rows):
+            rows[0]["blocking_reasons"] = ["forged"]
+
+        def eligible_with_reasons_and_no_codes_key(rows):
+            rows[0]["blocking_reasons"] = ["forged"]
+            del rows[0]["blocking_codes"]
+
+        def duplicate_hides_another_record(rows):
+            rows[1] = copy.deepcopy(rows[0])
+
+        def downgraded_with_codes_only(rows):
+            rows[0].update(empirical_status="not_measured_or_ineligible", blocking_codes=["forged"])
+
+        def altered_mirrored_field(rows):
+            rows[0]["domain"] = "forged"
+
+        workflows = (
+            (regenerative_repair_empirical, regenerative_repair_empirical.assess_regenerative_repair_empirical_input, t26),
+            (combination_interaction_empirical, combination_interaction_empirical.assess_combination_interaction_empirical_input, t27),
+        )
+        for module, assess, fixtures in workflows:
+            report = assess(fixtures.measured_document())
+            self.assertGreater(len(report["adverse_assessments"]), 1)
+            module._validate_emitted_report(report)
+            for forge in (
+                eligible_with_reasons,
+                eligible_with_reasons_and_no_codes_key,
+                duplicate_hides_another_record,
+                downgraded_with_codes_only,
+                altered_mirrored_field,
+            ):
+                with self.subTest(module=module.__name__, forgery=forge.__name__):
+                    forged = copy.deepcopy(report)
+                    forge(forged["adverse_assessments"])
+                    with self.assertRaisesRegex(ValueError, "adverse_assessments"):
+                        module._validate_emitted_report(forged)
 
     # ------------------------------------------------------------------
     # M7.2 (Internal AttributeError not masked as ValueError)

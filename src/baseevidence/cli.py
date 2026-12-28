@@ -1719,10 +1719,11 @@ def _write_optional_out(out_arg: str | None, encoded: bytes, *, message: str | N
     if out_arg is None:
         return
     target = Path(out_arg)
-    if target.exists():
-        raise ValueError(message or f"Output path already exists: {target}")
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_bytes(encoded)
+    atomic_io.write_exclusive_atomic(
+        target,
+        encoded,
+        exists_message=message or f"Output path already exists: {target}",
+    )
 
 
 def main(argv=None):
@@ -1996,9 +1997,6 @@ def main(argv=None):
             _write_optional_out(args.out, encoded)
             if args.csv_out is not None:
                 target = Path(args.csv_out)
-                if target.exists():
-                    raise ValueError(f"CSV output path already exists: {target}")
-                target.parent.mkdir(parents=True, exist_ok=True)
                 csv_design = report
                 if args.mode != "all":
                     csv_design = dict(report)
@@ -2010,7 +2008,11 @@ def main(argv=None):
                             "strategy": "amplicon PCR" if args.mode == "primer" else "guide insert",
                         },
                     )
-                target.write_bytes(format_oligo_order_csv(csv_design).encode("utf-8"))
+                atomic_io.write_exclusive_atomic(
+                    target,
+                    format_oligo_order_csv(csv_design).encode("utf-8"),
+                    exists_message=f"CSV output path already exists: {target}",
+                )
             print(encoded.decode("utf-8"), end="")
             return 0
         if args.command == "scan-offtargets":
@@ -2160,10 +2162,11 @@ def main(argv=None):
             _write_optional_out(args.out, encoded)
             if args.csv_out is not None:
                 csv_target = Path(args.csv_out)
-                if csv_target.exists():
-                    raise ValueError(f"Output path already exists: {csv_target}")
-                csv_target.parent.mkdir(parents=True, exist_ok=True)
-                csv_target.write_bytes(format_batch_csv(report).encode("utf-8"))
+                atomic_io.write_exclusive_atomic(
+                    csv_target,
+                    format_batch_csv(report).encode("utf-8"),
+                    exists_message=f"Output path already exists: {csv_target}",
+                )
             if args.json:
                 print(encoded.decode("utf-8"), end="")
             else:

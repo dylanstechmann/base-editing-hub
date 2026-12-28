@@ -2860,3 +2860,25 @@ This Wave 25 work adds agent-run research accounting only: no real measured data
   `4e74ef6ac5e09f4a900bd1d0cf8004ae190bebf8`. This Wave 29 work adds agent-run
   research accounting only: no real measured dataset, wet-lab work, owner
   independent source review, biological validation, or clinical result.
+
+## 2026-12-28 follow-up review of the Waves 11–29 remediation (agent-run)
+
+- **Adverse-event assessment forgeries now fail closed.** The shared emitted-
+  report verifier accepted Wave 26/27 `adverse_assessments` rows that were
+  `measured_eligible` while carrying blocking reasons, that duplicated one
+  adverse ID and so hid another record, or that carried blocking codes without
+  reasons (or the reverse). It now requires unique adverse IDs, paired
+  codes/reasons, no blockers on eligible rows, and exact equality for every
+  field copied from the source adverse record.
+- **One-sided blocking metadata.** Observation and administration assessments
+  now reject codes without reasons (or the reverse) even when the other key is
+  absent.
+- **Legacy CLI outputs.** Optional `--out` files and the `design-oligos` /
+  `batch-analyze` `--csv-out` files use the shared exclusive atomic writer, so
+  dangling symlinks and existing-file races are refused. Error text is unchanged.
+- **Known limits.** The emitted-report verifier checks structure and mirrored
+  fields; it does not re-run the assessment, so a forged report that is
+  internally consistent throughout can still pass. Older settlement, fetch and
+  plant-addendum writers still check for an existing file before writing directly.
+- No committed artifact, pin, catalog or evidence record changed. These are
+  software checks only and establish no biological or clinical claim.

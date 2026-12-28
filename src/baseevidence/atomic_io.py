@@ -338,10 +338,15 @@ def write_exclusive_atomic(
     label: str = "artifact",
     revalidate: bool = False,
     temp_prefix: str | None = None,
+    exists_message: str | None = None,
 ) -> None:
     """Atomically and exclusively publish *data* to *path* without overwriting or bypassing umask."""
     target = Path(path)
-    exists_msg = f"Output path already exists; {label} are append-only: {target}"
+    exists_msg = (
+        exists_message
+        if exists_message is not None
+        else f"Output path already exists; {label} are append-only: {target}"
+    )
     if target.exists() or target.is_symlink():
         raise ValueError(exists_msg)
     target.parent.mkdir(parents=True, exist_ok=True)

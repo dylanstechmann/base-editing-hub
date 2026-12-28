@@ -786,9 +786,8 @@ def _verify_conservation_and_assessments(
                 uid = orig.get(spec.unit_id_field)
                 if emp_status == "measured_eligible" and uid in unit_prov_map and unit_prov_map[uid] != "measured":
                     raise _inconsistent(source_id, spec.label, "measured_eligible row references non-measured unit")
-            if (codes is not None and bool(codes)) != (reasons is not None and bool(reasons)):
-                if codes is not None and reasons is not None:
-                    raise _inconsistent(source_id, spec.label, "observation_assessments blocking_codes vs blocking_reasons mismatch")
+            if bool(codes) != bool(reasons):
+                raise _inconsistent(source_id, spec.label, "observation_assessments blocking_codes vs blocking_reasons mismatch")
 
     if "administration_assessments" in report and "administration_records" in report:
         admin_list = report["administration_records"]
@@ -819,7 +818,7 @@ def _verify_conservation_and_assessments(
             reasons = row.get("blocking_reasons")
             if emp_status in ("measured_eligible", "measured_declared") and (codes or reasons):
                 raise _inconsistent(source_id, spec.label, f"{emp_status} administration row cannot have blocking codes/reasons")
-            if codes is not None and reasons is not None and bool(codes) != bool(reasons):
+            if bool(codes) != bool(reasons):
                 raise _inconsistent(source_id, spec.label, "administration_assessments blocking_codes vs blocking_reasons mismatch")
 
     if "qc_assessments" in report and "qc_records" in report:
@@ -855,14 +854,23 @@ def _verify_conservation_and_assessments(
         if len(adv_assess) != len(adv_list):
             raise _inconsistent(source_id, spec.label, "adverse_assessments count mismatch")
         adv_by_id = {a["adverse_id"]: a for a in adv_list if isinstance(a, Mapping) and "adverse_id" in a}
+        seen_adv: set[str] = set()
         for raw_row in adv_assess:
             row = require_mapping(raw_row, "adverse_assessments[]")
             aid = row.get("adverse_id")
-            if aid not in adv_by_id:
+            if aid not in adv_by_id or aid in seen_adv:
                 raise _inconsistent(source_id, spec.label, "adverse_assessments adverse_id mismatch")
+            seen_adv.add(aid)
             orig = adv_by_id[aid]
-            if row.get("empirical_status") == "measured_eligible" and (orig.get("status") != "measured" or row.get("blocking_codes")):
+            for mirrored in sorted(row.keys() & orig.keys()):
+                if not json_exact_equal(row[mirrored], orig[mirrored]):
+                    raise _inconsistent(source_id, spec.label, f"adverse_assessments.{mirrored} mismatch")
+            codes = row.get("blocking_codes")
+            reasons = row.get("blocking_reasons")
+            if row.get("empirical_status") == "measured_eligible" and (orig.get("status") != "measured" or codes or reasons):
                 raise _inconsistent(source_id, spec.label, "adverse_assessments.empirical_status mismatch")
+            if bool(codes) != bool(reasons):
+                raise _inconsistent(source_id, spec.label, "adverse_assessments blocking_codes vs blocking_reasons mismatch")
 
     resource_usage = require_mapping(report.get("resource_usage"), "resource_usage")
     if "independent_unit_floor" in resource_usage and resource_usage["independent_unit_floor"] != 2:
