@@ -31,6 +31,11 @@ from baseevidence.combination_interaction_empirical import (
     load_combination_interaction_empirical_input,
 )
 
+try:
+    from tests._ledger_test_helpers import ARTIFACT_REQUEST_PINS, NATIVE_DEMO_INPUT_PINS
+except ModuleNotFoundError:
+    from _ledger_test_helpers import ARTIFACT_REQUEST_PINS, NATIVE_DEMO_INPUT_PINS
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
@@ -40,9 +45,9 @@ NativeOutputPublicationRegressionMixin = _CLI_WIRING_MOD.NativeOutputPublication
 EXAMPLE_PATH = REPO_ROOT / "examples" / "combination_interaction_empirical_demo.json"
 TEST_ORGAN_IDS = ["TEST-organ-1", "TEST-organ-2"]
 DEMO_INPUT_SIZE = 10697
-DEMO_INPUT_SHA256 = "af2aeb57c78d624a1522663dff53fa39f6993f24825d541d693d79bb6db36b91"
+DEMO_INPUT_SHA256 = NATIVE_DEMO_INPUT_PINS["combination_interaction_empirical_demo.json"]
 DEMO_REPORT_SIZE = 39365
-DEMO_REPORT_SHA256 = "caa28a358b7e4b206e17125b4da3741efa9af2aa46c241bbfb7359ea4a5eea0b"
+DEMO_REPORT_SHA256 = ARTIFACT_REQUEST_PINS["combination_interaction_empirical.json"]
 
 
 def provenance(kind="measured"):

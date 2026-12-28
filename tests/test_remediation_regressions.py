@@ -42,42 +42,77 @@ from baseevidence import (
 from baseevidence.cli import main
 from baseevidence.ledger import vocab as ledger_vocab
 from baseevidence.ledger.registry import ADAPTER_REGISTRY
-from tests import (
-    test_chromatin_multiomic_empirical as t18,
-)
-from tests import (
-    test_clonal_dynamics as t11,
-)
-from tests import (
-    test_clonal_spatial_empirical as t17,
-)
-from tests import (
-    test_epigenetic_calibration as t13c,
-)
-from tests import (
-    test_epigenetic_dynamics as t13d,
-)
-from tests import (
-    test_immune_pathology_empirical as t22,
-)
-from tests import (
-    test_longevity_aging_empirical as t25,
-)
-from tests import (
-    test_organismal_exposure_empirical as t21,
-)
-from tests import (
-    test_organismal_function_empirical as t19,
-)
-from tests import (
-    test_pigmentation_dynamics as t14,
-)
-from tests import (
-    test_plant_regeneration_generational_empirical as t24,
-)
-from tests import (
-    test_reproductive_developmental_empirical as t23,
-)
+
+try:
+    from tests import (
+        test_chromatin_multiomic_empirical as t18,
+    )
+    from tests import (
+        test_clonal_dynamics as t11,
+    )
+    from tests import (
+        test_clonal_spatial_empirical as t17,
+    )
+    from tests import (
+        test_epigenetic_calibration as t13c,
+    )
+    from tests import (
+        test_epigenetic_dynamics as t13d,
+    )
+    from tests import (
+        test_immune_pathology_empirical as t22,
+    )
+    from tests import (
+        test_longevity_aging_empirical as t25,
+    )
+    from tests import (
+        test_organismal_exposure_empirical as t21,
+    )
+    from tests import (
+        test_organismal_function_empirical as t19,
+    )
+    from tests import (
+        test_pigmentation_dynamics as t14,
+    )
+    from tests import (
+        test_plant_regeneration_generational_empirical as t24,
+    )
+    from tests import (
+        test_reproductive_developmental_empirical as t23,
+    )
+    from tests._ledger_test_helpers import (
+        ARTIFACT_REQUEST_PIN_RECORDS,
+        ARTIFACT_REQUEST_PINS,
+        COMPOSED_PIN_RECORDS,
+        COMPOSED_PINS,
+        NATIVE_DEMO_INPUT_PINS,
+        artifact_request_pins_through,
+        composed_pins_through,
+        ledger_example_path,
+    )
+except ModuleNotFoundError:
+    import test_chromatin_multiomic_empirical as t18
+    import test_clonal_dynamics as t11
+    import test_clonal_spatial_empirical as t17
+    import test_epigenetic_calibration as t13c
+    import test_epigenetic_dynamics as t13d
+    import test_immune_pathology_empirical as t22
+    import test_longevity_aging_empirical as t25
+    import test_organismal_exposure_empirical as t21
+    import test_organismal_function_empirical as t19
+    import test_pigmentation_dynamics as t14
+    import test_plant_regeneration_generational_empirical as t24
+    import test_reproductive_developmental_empirical as t23
+    from _ledger_test_helpers import (
+        ARTIFACT_REQUEST_PIN_RECORDS,
+        ARTIFACT_REQUEST_PINS,
+        COMPOSED_PIN_RECORDS,
+        COMPOSED_PINS,
+        NATIVE_DEMO_INPUT_PINS,
+        artifact_request_pins_through,
+        composed_pins_through,
+        ledger_example_path,
+    )
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES_DIR = REPO_ROOT / "examples"
@@ -836,6 +871,45 @@ class RemediationRegressionTests(unittest.TestCase):
             with self.subTest(loader=loader.__name__):
                 with self.assertRaises(ValueError):
                     loader(missing)
+
+    # ------------------------------------------------------------------
+    # M7.1 (Centralized SHA-256 pin registry without duplicate literals)
+    # ------------------------------------------------------------------
+    def test_m7_1_centralized_ledger_pin_registry_has_no_duplicate_literals(self):
+        self.assertEqual(len(ARTIFACT_REQUEST_PIN_RECORDS), 31)
+        self.assertEqual(len(ARTIFACT_REQUEST_PINS), 31)
+        self.assertEqual(len(COMPOSED_PIN_RECORDS), 13)
+        self.assertEqual(len(COMPOSED_PINS), 13)
+        self.assertEqual(len(artifact_request_pins_through(29)), 31)
+        self.assertEqual(len(composed_pins_through(29)), 13)
+
+        for name, expected_sha in ARTIFACT_REQUEST_PINS.items():
+            path = ledger_example_path(name)
+            self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), expected_sha, name)
+        for name, expected_sha in NATIVE_DEMO_INPUT_PINS.items():
+            path = EXAMPLES_DIR / name
+            self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), expected_sha, name)
+
+        centralized_hashes = set(ARTIFACT_REQUEST_PINS.values()) | set(COMPOSED_PINS.values()) | set(NATIVE_DEMO_INPUT_PINS.values())
+        refactored_test_files = (
+            "test_cross_model_safety_ledger.py",
+            "test_wave26_regenerative_repair_ledger.py",
+            "test_wave27_combination_interaction_ledger.py",
+            "test_wave28_genomic_instability_oncogenic_ledger.py",
+            "test_wave29_delivery_cell_coverage_ledger.py",
+            "test_organismal_function_empirical.py",
+            "test_combination_interaction_empirical.py",
+            "test_genomic_instability_oncogenic_empirical.py",
+        )
+        tests_dir = REPO_ROOT / "tests"
+        for filename in refactored_test_files:
+            text = (tests_dir / filename).read_text(encoding="utf-8")
+            for digest in centralized_hashes:
+                self.assertNotIn(
+                    digest,
+                    text,
+                    f"Duplicate committed pin literal {digest[:12]}... still hardcoded in tests/{filename}",
+                )
 
 
 if __name__ == "__main__":

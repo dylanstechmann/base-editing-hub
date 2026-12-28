@@ -45,6 +45,11 @@ from baseevidence.genomic_instability_oncogenic_empirical import (
     load_genomic_instability_oncogenic_empirical_input,
 )
 
+try:
+    from tests._ledger_test_helpers import ARTIFACT_REQUEST_PINS, NATIVE_DEMO_INPUT_PINS
+except ModuleNotFoundError:
+    from _ledger_test_helpers import ARTIFACT_REQUEST_PINS, NATIVE_DEMO_INPUT_PINS
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
@@ -54,9 +59,9 @@ NativeOutputPublicationRegressionMixin = _CLI_WIRING_MOD.NativeOutputPublication
 EXAMPLE_PATH = REPO_ROOT / "examples" / "genomic_instability_oncogenic_empirical_demo.json"
 TEST_ONLY = "SYNTHETIC TEST-ONLY"
 DEMO_INPUT_SIZE = 11250
-DEMO_INPUT_SHA256 = "a3b20feebec186a22406e2e2e391611b75386230243a5bce25859455ccaecac0"
+DEMO_INPUT_SHA256 = NATIVE_DEMO_INPUT_PINS["genomic_instability_oncogenic_empirical_demo.json"]
 DEMO_REPORT_SIZE = 41525
-DEMO_REPORT_SHA256 = "87d846aedf217ed24807e9b5d620a1879cfb2c99c19e68c6e0c9973278ba084d"
+DEMO_REPORT_SHA256 = ARTIFACT_REQUEST_PINS["genomic_instability_oncogenic_empirical.json"]
 
 
 def reverse_arrays(value):

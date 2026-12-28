@@ -19,6 +19,11 @@ from baseevidence import cross_model_safety_ledger as ledger_module
 from baseevidence import regenerative_repair_empirical as empirical
 from baseevidence.cli import main
 
+try:
+    from tests._ledger_test_helpers import ARTIFACT_REQUEST_PINS, COMPOSED_PINS
+except ModuleNotFoundError:
+    from _ledger_test_helpers import ARTIFACT_REQUEST_PINS, COMPOSED_PINS
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 TEST_DIR = Path(__file__).resolve().parent
 if str(REPO_ROOT) not in sys.path:
@@ -248,12 +253,18 @@ class Wave26RegenerativeLedgerChecks(unittest.TestCase):
         demo_report, demo_raw = native_report(self.demo_input)
         self.assertEqual(demo_raw, NEW_ARTIFACT.read_bytes())
         self.assertEqual(len(demo_raw), 59541)
-        self.assertEqual(hashlib.sha256(demo_raw).hexdigest(), "b10067c0f0e8da21cae5b06b098d963fd3845a5bd06155448575fdfa79bc3bf4")
+        self.assertEqual(
+            hashlib.sha256(demo_raw).hexdigest(),
+            ARTIFACT_REQUEST_PINS["regenerative_repair_empirical.json"],
+        )
         self.assertEqual(NEW_ARTIFACT.read_bytes(), demo_raw)
 
         request_raw = NEW_REQUEST.read_bytes()
         self.assertEqual(len(request_raw), 2795)
-        self.assertEqual(hashlib.sha256(request_raw).hexdigest(), "d0b6c51e917d56629211627c085eac5375fef0fdea2a7da20b0b303b995b710a")
+        self.assertEqual(
+            hashlib.sha256(request_raw).hexdigest(),
+            ARTIFACT_REQUEST_PINS["regenerative_repair_empirical_ledger_demo.json"],
+        )
         request_document = json.loads(request_raw)
         self.assertEqual(request_document["schema_id"], ledger_module.INPUT_SCHEMA_ID)
         self.assertEqual(len(request_document["reports"]), 1)
@@ -269,7 +280,10 @@ class Wave26RegenerativeLedgerChecks(unittest.TestCase):
         code, composed, stderr = invoke_cli(["compose-safety-evidence-ledger", "--request", str(NEW_REQUEST)])
         self.assertEqual(code, 0, stderr)
         self.assertEqual(len(composed), 277957)
-        self.assertEqual(hashlib.sha256(composed).hexdigest(), "d699aa60a477db8921be7c7b1d60ac70dfcde7d94a1a67cf137507a41913d84e")
+        self.assertEqual(
+            hashlib.sha256(composed).hexdigest(),
+            COMPOSED_PINS["regenerative_repair_empirical_ledger_demo.json"],
+        )
         self.assertTrue(composed.endswith(b"\n"))
         json.loads(composed, parse_float=Decimal, parse_constant=lambda token: (_ for _ in ()).throw(ValueError(token)))
         self.assertNotIn(b"NaN", composed)
@@ -497,7 +511,10 @@ class Wave26RegenerativeLedgerChecks(unittest.TestCase):
             code, expected, stderr = invoke_cli(["compose-safety-evidence-ledger", "--request", str(request_path)])
             self.assertEqual(code, 0, stderr)
             self.assertEqual(len(expected), 277957)
-            self.assertEqual(hashlib.sha256(expected).hexdigest(), "d699aa60a477db8921be7c7b1d60ac70dfcde7d94a1a67cf137507a41913d84e")
+            self.assertEqual(
+                hashlib.sha256(expected).hexdigest(),
+                COMPOSED_PINS["regenerative_repair_empirical_ledger_demo.json"],
+            )
             output = root / "out.json"
             code, printed, stderr = invoke_cli(["compose-safety-evidence-ledger", "--request", str(request_path), "--out", str(output)])
             self.assertEqual(code, 0, stderr)

@@ -80,6 +80,21 @@ from baseevidence.reproductive_developmental_empirical import (
     encode_reproductive_developmental_empirical,
 )
 
+try:
+    from tests._ledger_test_helpers import (
+        ARTIFACT_REQUEST_PINS,
+        COMPOSED_PINS,
+        artifact_request_pins_through,
+        composed_pins_through,
+    )
+except ModuleNotFoundError:
+    from _ledger_test_helpers import (
+        ARTIFACT_REQUEST_PINS,
+        COMPOSED_PINS,
+        artifact_request_pins_through,
+        composed_pins_through,
+    )
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE_DIR = REPO_ROOT / "examples" / "cross_model_safety_ledger"
 TEST_DIR = Path(__file__).resolve().parent
@@ -1557,7 +1572,10 @@ class CrossModelSafetyLedgerChecks(unittest.TestCase):
                 self.assertEqual(target.read_bytes(), stdout.getvalue().encode("utf-8"))
                 outputs.append(target.read_bytes())
             self.assertEqual(outputs[0], outputs[1])
-            self.assertEqual(hashlib.sha256(outputs[0]).hexdigest(), "69ed6d5f8eb50e6d0641c3f4f6d567fcb983a98d7eace7597c4796166f26b162")
+            self.assertEqual(
+                hashlib.sha256(outputs[0]).hexdigest(),
+                COMPOSED_PINS["request_chromatin_multiomic.json"],
+            )
             report = json.loads(outputs[0])
             claims = {claim["claim_kind"]: claim for claim in report["claims"]}
             self.assertEqual(claims["research_evidence_completeness"]["status"], "blocked_synthetic")
@@ -2595,8 +2613,14 @@ class OrganismalFunctionLedgerChecks(unittest.TestCase):
         native_raw = native_path.read_bytes()
         self.assertEqual(request_document["reports"][0]["bytes"], len(native_raw))
         self.assertEqual(request_document["reports"][0]["sha256"], hashlib.sha256(native_raw).hexdigest())
-        self.assertEqual(hashlib.sha256(native_raw).hexdigest(), "619adaec0c36aa7063137aabc29d814be0073af075c13ea3420dd1770e572184")
-        self.assertEqual(hashlib.sha256(request_path.read_bytes()).hexdigest(), "538f84287c4cbe1bf4310aed0cb9c57b749ad4f11e557106c1727a644c0670f9")
+        self.assertEqual(
+            hashlib.sha256(native_raw).hexdigest(),
+            ARTIFACT_REQUEST_PINS["organismal_function_empirical.json"],
+        )
+        self.assertEqual(
+            hashlib.sha256(request_path.read_bytes()).hexdigest(),
+            ARTIFACT_REQUEST_PINS["request_organismal_function.json"],
+        )
         self.assertEqual(native_raw, self.synthetic_raw)
         self.assertEqual(
             {item["domain"] for claim in request_document["claims"] for item in claim["requirements"]},
@@ -2616,7 +2640,10 @@ class OrganismalFunctionLedgerChecks(unittest.TestCase):
                 self.assertEqual(target.read_bytes(), stdout.getvalue().encode("utf-8"))
                 outputs.append(target.read_bytes())
             self.assertEqual(outputs[0], outputs[1])
-            self.assertEqual(hashlib.sha256(outputs[0]).hexdigest(), "418cc80b58e6a38a8cc6b5feec22b995b8eaae2d9e83e7d7c76f21c23c00c71c")
+            self.assertEqual(
+                hashlib.sha256(outputs[0]).hexdigest(),
+                COMPOSED_PINS["request_organismal_function.json"],
+            )
             report = json.loads(outputs[0])
             claims = {claim["claim_kind"]: claim for claim in report["claims"]}
             self.assertEqual(claims["research_evidence_completeness"]["status"], "blocked_synthetic")
@@ -2648,12 +2675,12 @@ class OrganismalFunctionLedgerChecks(unittest.TestCase):
         existing_request = compose_safety_evidence_ledger(EXAMPLE_DIR / "request.json")
         self.assertEqual(
             hashlib.sha256(encode_safety_evidence_ledger(existing_request)).hexdigest(),
-            "ee91631f935e47c2722877b3bdfe7467bc09ecea72c13449d78aa2d02de358ac",
+            COMPOSED_PINS["request.json"],
         )
         existing_chromatin = compose_safety_evidence_ledger(EXAMPLE_DIR / "request_chromatin_multiomic.json")
         self.assertEqual(
             hashlib.sha256(encode_safety_evidence_ledger(existing_chromatin)).hexdigest(),
-            "69ed6d5f8eb50e6d0641c3f4f6d567fcb983a98d7eace7597c4796166f26b162",
+            COMPOSED_PINS["request_chromatin_multiomic.json"],
         )
 
 
@@ -3475,30 +3502,11 @@ class OrganismalExposureLedgerChecks(unittest.TestCase):
                     compose_safety_evidence_ledger(first_request)
 
     def test_exposure_all_legacy_artifact_request_and_composed_hashes_are_preserved(self):
-        legacy_pins = {
-            "calibration.json": "e9c2321db31c112eca9b499bf7824860d4f850096e0a3d78925137bf546828f8",
-            "chromatin_multiomic_empirical.json": "108f9eacf549265d397b01bd831f9b18761bae2712e240443c707f4f99f687ab",
-            "clonal.json": "82b2c9a8d0c964e2362e370b4f4232cb1965a40bacbc982fb74fb81d71bca900",
-            "clonal_spatial_empirical.json": "f82108b4c621b5702226181640dae464236b5a219598bcc72e7125a0ba51dc08",
-            "epigenetic.json": "7737c956a50afce7331e3425ebe8099a1cc4ae764861c97c0cfef20547a613f5",
-            "organismal_function_empirical.json": "619adaec0c36aa7063137aabc29d814be0073af075c13ea3420dd1770e572184",
-            "pigmentation.json": "1917b36f776a3cd408e3776328f738724e587b3461d8f08a3a53c8a0d74adc9d",
-            "pigmentation_empirical.json": "fc4fa2d0dcf4e984195234b177dfbd78a9b34d81402c333adec96d7e0e44c881",
-            "request.json": "70c85766e50246e632600f6a1aa6e1fa5256a7ed087dd68195fe14bf2049e376",
-            "request_chromatin_multiomic.json": "d365587a2a8fa240dd2e9c36052e2163c3696169dbeba3fceb47d1f69e148436",
-            "request_organismal_function.json": "538f84287c4cbe1bf4310aed0cb9c57b749ad4f11e557106c1727a644c0670f9",
-            "request_pigmentation_empirical.json": "a7bcbcbaba5d86e4a885a9baa37e9110ed46f9866f28775908d37708e59a6aaf",
-            "spatial.json": "e9b97a266f557396252ca3f1b0c0092c185d0ad13197cabeb9944984c1cd1608",
-        }
+        legacy_pins = artifact_request_pins_through(20)
         self.assertEqual(len(legacy_pins), 13)
         for name, digest in legacy_pins.items():
             self.assertEqual(hashlib.sha256((EXAMPLE_DIR / name).read_bytes()).hexdigest(), digest, name)
-        composed_pins = {
-            "request.json": "ee91631f935e47c2722877b3bdfe7467bc09ecea72c13449d78aa2d02de358ac",
-            "request_chromatin_multiomic.json": "69ed6d5f8eb50e6d0641c3f4f6d567fcb983a98d7eace7597c4796166f26b162",
-            "request_organismal_function.json": "418cc80b58e6a38a8cc6b5feec22b995b8eaae2d9e83e7d7c76f21c23c00c71c",
-            "request_pigmentation_empirical.json": "e1c97974a2f0bcb19fa61215cd9dd84c83dd87cb85f0d0747f7eae655e677c07",
-        }
+        composed_pins = composed_pins_through(20)
         for name, digest in composed_pins.items():
             report = compose_safety_evidence_ledger(EXAMPLE_DIR / name)
             output = encode_safety_evidence_ledger(report)
@@ -3512,9 +3520,15 @@ class OrganismalExposureLedgerChecks(unittest.TestCase):
         native_raw = native_path.read_bytes()
         request_raw = request_path.read_bytes()
         self.assertEqual(len(native_raw), 33391)
-        self.assertEqual(hashlib.sha256(native_raw).hexdigest(), "452f543d3d2b99ff6ba2e9e5d84c058e7e7a25aa9b1cf4754e6e42ac5e1c9070")
+        self.assertEqual(
+            hashlib.sha256(native_raw).hexdigest(),
+            ARTIFACT_REQUEST_PINS["organismal_exposure_empirical.json"],
+        )
         self.assertEqual(len(request_raw), 2183)
-        self.assertEqual(hashlib.sha256(request_raw).hexdigest(), "6f34cfe0ccac4f614db017f5173004016a821bcbaf078c8c9561d878263efc6a")
+        self.assertEqual(
+            hashlib.sha256(request_raw).hexdigest(),
+            ARTIFACT_REQUEST_PINS["request_organismal_exposure.json"],
+        )
         self.assertEqual(native_raw, self.synthetic_raw)
         self.assertEqual(native_raw, self.committed_synthetic_raw)
         request_document = json.loads(request_raw)
@@ -3541,7 +3555,10 @@ class OrganismalExposureLedgerChecks(unittest.TestCase):
                 outputs.append(target.read_bytes())
             self.assertEqual(outputs[0], outputs[1])
             self.assertEqual(len(outputs[0]), 101035)
-            self.assertEqual(hashlib.sha256(outputs[0]).hexdigest(), "e9a59ae2e652d5f524af3382d846182e8d46913c8f674699785d31bc4dc2c374")
+            self.assertEqual(
+                hashlib.sha256(outputs[0]).hexdigest(),
+                COMPOSED_PINS["request_organismal_exposure.json"],
+            )
             report = json.loads(outputs[0], parse_float=Decimal)
             claims = {claim["claim_kind"]: claim for claim in report["claims"]}
             self.assertEqual(claims["research_evidence_completeness"]["status"], "blocked_missing")
@@ -4838,30 +4855,21 @@ class PigmentationEmpiricalLedgerChecks(unittest.TestCase):
         self.assertEqual(request_document["reports"][0]["path"], "pigmentation_empirical.json")
         native_raw = native_path.read_bytes()
         self.assertEqual(native_raw, self.synthetic_raw)
-        self.assertEqual(hashlib.sha256(native_raw).hexdigest(), "fc4fa2d0dcf4e984195234b177dfbd78a9b34d81402c333adec96d7e0e44c881")
+        self.assertEqual(
+            hashlib.sha256(native_raw).hexdigest(),
+            ARTIFACT_REQUEST_PINS["pigmentation_empirical.json"],
+        )
         self.assertEqual(request_document["reports"][0]["bytes"], len(native_raw))
         self.assertEqual(request_document["reports"][0]["sha256"], hashlib.sha256(native_raw).hexdigest())
         self.assertEqual(
             hashlib.sha256(request_path.read_bytes()).hexdigest(),
-            "a7bcbcbaba5d86e4a885a9baa37e9110ed46f9866f28775908d37708e59a6aaf",
+            ARTIFACT_REQUEST_PINS["request_pigmentation_empirical.json"],
         )
         self.assertEqual(
             {item["domain"] for claim in request_document["claims"] for item in claim["requirements"]},
             set(PIGMENTATION_EMPIRICAL_DOMAINS),
         )
-        prior_pins = {
-            "calibration.json": "e9c2321db31c112eca9b499bf7824860d4f850096e0a3d78925137bf546828f8",
-            "chromatin_multiomic_empirical.json": "108f9eacf549265d397b01bd831f9b18761bae2712e240443c707f4f99f687ab",
-            "clonal.json": "82b2c9a8d0c964e2362e370b4f4232cb1965a40bacbc982fb74fb81d71bca900",
-            "clonal_spatial_empirical.json": "f82108b4c621b5702226181640dae464236b5a219598bcc72e7125a0ba51dc08",
-            "epigenetic.json": "7737c956a50afce7331e3425ebe8099a1cc4ae764861c97c0cfef20547a613f5",
-            "organismal_function_empirical.json": "619adaec0c36aa7063137aabc29d814be0073af075c13ea3420dd1770e572184",
-            "pigmentation.json": "1917b36f776a3cd408e3776328f738724e587b3461d8f08a3a53c8a0d74adc9d",
-            "request.json": "70c85766e50246e632600f6a1aa6e1fa5256a7ed087dd68195fe14bf2049e376",
-            "request_chromatin_multiomic.json": "d365587a2a8fa240dd2e9c36052e2163c3696169dbeba3fceb47d1f69e148436",
-            "request_organismal_function.json": "538f84287c4cbe1bf4310aed0cb9c57b749ad4f11e557106c1727a644c0670f9",
-            "spatial.json": "e9b97a266f557396252ca3f1b0c0092c185d0ad13197cabeb9944984c1cd1608",
-        }
+        prior_pins = artifact_request_pins_through(19)
         for name, digest in prior_pins.items():
             self.assertEqual(hashlib.sha256((EXAMPLE_DIR / name).read_bytes()).hexdigest(), digest, name)
         with tempfile.TemporaryDirectory() as directory:
@@ -4876,7 +4884,7 @@ class PigmentationEmpiricalLedgerChecks(unittest.TestCase):
             self.assertEqual(outputs[0], outputs[1])
             self.assertEqual(
                 hashlib.sha256(outputs[0]).hexdigest(),
-                "e1c97974a2f0bcb19fa61215cd9dd84c83dd87cb85f0d0747f7eae655e677c07",
+                COMPOSED_PINS["request_pigmentation_empirical.json"],
             )
             report = json.loads(outputs[0])
             committed_lookups = report["sources"][0]["native_resource_usage"]["observation_lookups"]
@@ -4910,11 +4918,7 @@ class PigmentationEmpiricalLedgerChecks(unittest.TestCase):
             with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                 main(["compose-safety-evidence-ledger", "--request", str(request_path), "--out", str(Path(directory) / "first.json")])
             self.assertEqual((Path(directory) / "first.json").read_bytes(), original)
-        for request_name, expected_hash in (
-            ("request.json", "ee91631f935e47c2722877b3bdfe7467bc09ecea72c13449d78aa2d02de358ac"),
-            ("request_chromatin_multiomic.json", "69ed6d5f8eb50e6d0641c3f4f6d567fcb983a98d7eace7597c4796166f26b162"),
-            ("request_organismal_function.json", "418cc80b58e6a38a8cc6b5feec22b995b8eaae2d9e83e7d7c76f21c23c00c71c"),
-        ):
+        for request_name, expected_hash in composed_pins_through(19).items():
             existing_report = compose_safety_evidence_ledger(EXAMPLE_DIR / request_name)
             self.assertEqual(
                 hashlib.sha256(encode_safety_evidence_ledger(existing_report)).hexdigest(),
@@ -5552,9 +5556,15 @@ class ImmunePathologyLedgerChecks(unittest.TestCase):
         native_raw = native_path.read_bytes()
         request_raw = request_path.read_bytes()
         self.assertEqual(len(native_raw), 44441)
-        self.assertEqual(hashlib.sha256(native_raw).hexdigest(), "40dc8fc0ce96bbba1363ea1408e9e0ee8b5b3cf357dd89694ef85725a95e38e2")
+        self.assertEqual(
+            hashlib.sha256(native_raw).hexdigest(),
+            ARTIFACT_REQUEST_PINS["immune_pathology_empirical.json"],
+        )
         self.assertEqual(len(request_raw), 2383)
-        self.assertEqual(hashlib.sha256(request_raw).hexdigest(), "f3468a9a17931143a3204f7913f3becae2edbe84008436f5bbfaf839aa0601da")
+        self.assertEqual(
+            hashlib.sha256(request_raw).hexdigest(),
+            ARTIFACT_REQUEST_PINS["request_immune_pathology.json"],
+        )
         self.assertEqual(native_raw, encode_immune_pathology_empirical(assess_immune_pathology_empirical_input(self.synthetic_input)))
         request_document = json.loads(request_raw)
         self.assertEqual(request_document["reports"][0]["bytes"], len(native_raw))
@@ -5562,23 +5572,7 @@ class ImmunePathologyLedgerChecks(unittest.TestCase):
         for claim in request_document["claims"]:
             self.assertEqual({item["domain"] for item in claim["requirements"]}, set(IMMUNE_DOMAINS))
             self.assertEqual(len(claim["requirements"]), 6)
-        prior_pins = {
-            "calibration.json": "e9c2321db31c112eca9b499bf7824860d4f850096e0a3d78925137bf546828f8",
-            "chromatin_multiomic_empirical.json": "108f9eacf549265d397b01bd831f9b18761bae2712e240443c707f4f99f687ab",
-            "clonal.json": "82b2c9a8d0c964e2362e370b4f4232cb1965a40bacbc982fb74fb81d71bca900",
-            "clonal_spatial_empirical.json": "f82108b4c621b5702226181640dae464236b5a219598bcc72e7125a0ba51dc08",
-            "epigenetic.json": "7737c956a50afce7331e3425ebe8099a1cc4ae764861c97c0cfef20547a613f5",
-            "organismal_exposure_empirical.json": "452f543d3d2b99ff6ba2e9e5d84c058e7e7a25aa9b1cf4754e6e42ac5e1c9070",
-            "organismal_function_empirical.json": "619adaec0c36aa7063137aabc29d814be0073af075c13ea3420dd1770e572184",
-            "pigmentation.json": "1917b36f776a3cd408e3776328f738724e587b3461d8f08a3a53c8a0d74adc9d",
-            "pigmentation_empirical.json": "fc4fa2d0dcf4e984195234b177dfbd78a9b34d81402c333adec96d7e0e44c881",
-            "request.json": "70c85766e50246e632600f6a1aa6e1fa5256a7ed087dd68195fe14bf2049e376",
-            "request_chromatin_multiomic.json": "d365587a2a8fa240dd2e9c36052e2163c3696169dbeba3fceb47d1f69e148436",
-            "request_organismal_exposure.json": "6f34cfe0ccac4f614db017f5173004016a821bcbaf078c8c9561d878263efc6a",
-            "request_organismal_function.json": "538f84287c4cbe1bf4310aed0cb9c57b749ad4f11e557106c1727a644c0670f9",
-            "request_pigmentation_empirical.json": "a7bcbcbaba5d86e4a885a9baa37e9110ed46f9866f28775908d37708e59a6aaf",
-            "spatial.json": "e9b97a266f557396252ca3f1b0c0092c185d0ad13197cabeb9944984c1cd1608",
-        }
+        prior_pins = artifact_request_pins_through(21)
         self.assertEqual(len(prior_pins), 15)
         for name, digest in prior_pins.items():
             self.assertEqual(hashlib.sha256((EXAMPLE_DIR / name).read_bytes()).hexdigest(), digest, name)
@@ -5595,7 +5589,10 @@ class ImmunePathologyLedgerChecks(unittest.TestCase):
                 outputs.append(target.read_bytes())
             self.assertEqual(outputs[0], outputs[1])
             self.assertEqual(len(outputs[0]), 119949)
-            self.assertEqual(hashlib.sha256(outputs[0]).hexdigest(), "2b70e8526d9b15d5d813d41d9b905ba2f958c50194e2ae79ff09898b26fb3072")
+            self.assertEqual(
+                hashlib.sha256(outputs[0]).hexdigest(),
+                COMPOSED_PINS["request_immune_pathology.json"],
+            )
             report = json.loads(outputs[0], parse_float=Decimal)
             claims = {claim["claim_kind"]: claim for claim in report["claims"]}
             self.assertEqual(claims["research_evidence_completeness"]["status"], "blocked_missing")
@@ -5616,13 +5613,7 @@ class ImmunePathologyLedgerChecks(unittest.TestCase):
             self.assertEqual((Path(directory) / "first.json").read_bytes(), original)
         after = {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in EXAMPLE_DIR.glob("*.json")}
         self.assertEqual(before, after)
-        composed_pins = {
-            "request.json": "ee91631f935e47c2722877b3bdfe7467bc09ecea72c13449d78aa2d02de358ac",
-            "request_chromatin_multiomic.json": "69ed6d5f8eb50e6d0641c3f4f6d567fcb983a98d7eace7597c4796166f26b162",
-            "request_organismal_function.json": "418cc80b58e6a38a8cc6b5feec22b995b8eaae2d9e83e7d7c76f21c23c00c71c",
-            "request_pigmentation_empirical.json": "e1c97974a2f0bcb19fa61215cd9dd84c83dd87cb85f0d0747f7eae655e677c07",
-            "request_organismal_exposure.json": "e9a59ae2e652d5f524af3382d846182e8d46913c8f674699785d31bc4dc2c374",
-        }
+        composed_pins = composed_pins_through(21)
         for name, digest in composed_pins.items():
             output = encode_safety_evidence_ledger(compose_safety_evidence_ledger(EXAMPLE_DIR / name))
             self.assertEqual(hashlib.sha256(output).hexdigest(), digest, name)
@@ -6546,9 +6537,15 @@ class ReproductiveDevelopmentalLedgerChecks(unittest.TestCase):
         native_raw = native_path.read_bytes()
         request_raw = request_path.read_bytes()
         self.assertEqual(len(native_raw), 101914)
-        self.assertEqual(hashlib.sha256(native_raw).hexdigest(), "7fbbb72c63eedc51235ceedf091daa387f39ecc63a8a907fb56e2855994170b5")
+        self.assertEqual(
+            hashlib.sha256(native_raw).hexdigest(),
+            ARTIFACT_REQUEST_PINS["reproductive_developmental_empirical.json"],
+        )
         self.assertEqual(len(request_raw), 3047)
-        self.assertEqual(hashlib.sha256(request_raw).hexdigest(), "69bb8161c3213c5ace920f2cac93499139c1730c8f2de5cf9e233134bbba0637")
+        self.assertEqual(
+            hashlib.sha256(request_raw).hexdigest(),
+            ARTIFACT_REQUEST_PINS["request_reproductive_developmental.json"],
+        )
         self.assertEqual(native_raw, encode_reproductive_developmental_empirical(assess_reproductive_developmental_empirical_input(self.synthetic_input)))
         request_document = json.loads(request_raw)
         self.assertEqual(request_document["reports"][0]["bytes"], len(native_raw))
@@ -6556,25 +6553,7 @@ class ReproductiveDevelopmentalLedgerChecks(unittest.TestCase):
         for claim in request_document["claims"]:
             self.assertEqual({item["domain"] for item in claim["requirements"]}, set(REPRODUCTIVE_DOMAINS))
             self.assertEqual(len(claim["requirements"]), 8)
-        prior_pins = {
-            "calibration.json": "e9c2321db31c112eca9b499bf7824860d4f850096e0a3d78925137bf546828f8",
-            "chromatin_multiomic_empirical.json": "108f9eacf549265d397b01bd831f9b18761bae2712e240443c707f4f99f687ab",
-            "clonal.json": "82b2c9a8d0c964e2362e370b4f4232cb1965a40bacbc982fb74fb81d71bca900",
-            "clonal_spatial_empirical.json": "f82108b4c621b5702226181640dae464236b5a219598bcc72e7125a0ba51dc08",
-            "epigenetic.json": "7737c956a50afce7331e3425ebe8099a1cc4ae764861c97c0cfef20547a613f5",
-            "immune_pathology_empirical.json": "40dc8fc0ce96bbba1363ea1408e9e0ee8b5b3cf357dd89694ef85725a95e38e2",
-            "organismal_exposure_empirical.json": "452f543d3d2b99ff6ba2e9e5d84c058e7e7a25aa9b1cf4754e6e42ac5e1c9070",
-            "organismal_function_empirical.json": "619adaec0c36aa7063137aabc29d814be0073af075c13ea3420dd1770e572184",
-            "pigmentation.json": "1917b36f776a3cd408e3776328f738724e587b3461d8f08a3a53c8a0d74adc9d",
-            "pigmentation_empirical.json": "fc4fa2d0dcf4e984195234b177dfbd78a9b34d81402c333adec96d7e0e44c881",
-            "request.json": "70c85766e50246e632600f6a1aa6e1fa5256a7ed087dd68195fe14bf2049e376",
-            "request_chromatin_multiomic.json": "d365587a2a8fa240dd2e9c36052e2163c3696169dbeba3fceb47d1f69e148436",
-            "request_immune_pathology.json": "f3468a9a17931143a3204f7913f3becae2edbe84008436f5bbfaf839aa0601da",
-            "request_organismal_exposure.json": "6f34cfe0ccac4f614db017f5173004016a821bcbaf078c8c9561d878263efc6a",
-            "request_organismal_function.json": "538f84287c4cbe1bf4310aed0cb9c57b749ad4f11e557106c1727a644c0670f9",
-            "request_pigmentation_empirical.json": "a7bcbcbaba5d86e4a885a9baa37e9110ed46f9866f28775908d37708e59a6aaf",
-            "spatial.json": "e9b97a266f557396252ca3f1b0c0092c185d0ad13197cabeb9944984c1cd1608",
-        }
+        prior_pins = artifact_request_pins_through(22)
         self.assertEqual(len(prior_pins), 17)
         for name, digest in prior_pins.items():
             self.assertEqual(hashlib.sha256((EXAMPLE_DIR / name).read_bytes()).hexdigest(), digest, name)
@@ -6591,7 +6570,10 @@ class ReproductiveDevelopmentalLedgerChecks(unittest.TestCase):
                 outputs.append(target.read_bytes())
             self.assertEqual(outputs[0], outputs[1])
             self.assertEqual(len(outputs[0]), 213127)
-            self.assertEqual(hashlib.sha256(outputs[0]).hexdigest(), "4abec5bb42d125b7a927d041a21189751d0e632d298301afd884e70f1446dd64")
+            self.assertEqual(
+                hashlib.sha256(outputs[0]).hexdigest(),
+                COMPOSED_PINS["request_reproductive_developmental.json"],
+            )
             report = json.loads(outputs[0], parse_float=Decimal)
             claims = {claim["claim_kind"]: claim for claim in report["claims"]}
             self.assertEqual(claims["research_evidence_completeness"]["status"], "blocked_missing")
@@ -6614,14 +6596,7 @@ class ReproductiveDevelopmentalLedgerChecks(unittest.TestCase):
             self.assertEqual((Path(directory) / "first.json").read_bytes(), original)
         after = {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in EXAMPLE_DIR.glob("*.json")}
         self.assertEqual(before, after)
-        composed_pins = {
-            "request.json": "ee91631f935e47c2722877b3bdfe7467bc09ecea72c13449d78aa2d02de358ac",
-            "request_chromatin_multiomic.json": "69ed6d5f8eb50e6d0641c3f4f6d567fcb983a98d7eace7597c4796166f26b162",
-            "request_organismal_function.json": "418cc80b58e6a38a8cc6b5feec22b995b8eaae2d9e83e7d7c76f21c23c00c71c",
-            "request_pigmentation_empirical.json": "e1c97974a2f0bcb19fa61215cd9dd84c83dd87cb85f0d0747f7eae655e677c07",
-            "request_organismal_exposure.json": "e9a59ae2e652d5f524af3382d846182e8d46913c8f674699785d31bc4dc2c374",
-            "request_immune_pathology.json": "2b70e8526d9b15d5d813d41d9b905ba2f958c50194e2ae79ff09898b26fb3072",
-        }
+        composed_pins = composed_pins_through(22)
         forbidden = (
             b"reproductive_developmental_empirical",
             b"reproductive/developmental",
@@ -7730,7 +7705,10 @@ class PlantRegenerationGenerationalLedgerChecks(unittest.TestCase):
         native_raw = native_path.read_bytes()
         request_raw = request_path.read_bytes()
         self.assertEqual(len(native_raw), 93721)
-        self.assertEqual(hashlib.sha256(native_raw).hexdigest(), "4e32df7f1961486cd31f10645dfded6489cf8cb4c30cae8cec65ce6c64495f02")
+        self.assertEqual(
+            hashlib.sha256(native_raw).hexdigest(),
+            ARTIFACT_REQUEST_PINS["plant_regeneration_generational_empirical.json"],
+        )
         self.assertEqual(native_raw, encode_plant_regeneration_generational_empirical(
             assess_plant_regeneration_generational_empirical_input(self.synthetic_input)
         ))
@@ -7740,27 +7718,7 @@ class PlantRegenerationGenerationalLedgerChecks(unittest.TestCase):
         for claim in request_document["claims"]:
             self.assertEqual({item["domain"] for item in claim["requirements"]}, set(PLANT_DOMAINS))
             self.assertEqual(len(claim["requirements"]), 7)
-        prior_pins = {
-            "calibration.json": "e9c2321db31c112eca9b499bf7824860d4f850096e0a3d78925137bf546828f8",
-            "chromatin_multiomic_empirical.json": "108f9eacf549265d397b01bd831f9b18761bae2712e240443c707f4f99f687ab",
-            "clonal.json": "82b2c9a8d0c964e2362e370b4f4232cb1965a40bacbc982fb74fb81d71bca900",
-            "clonal_spatial_empirical.json": "f82108b4c621b5702226181640dae464236b5a219598bcc72e7125a0ba51dc08",
-            "epigenetic.json": "7737c956a50afce7331e3425ebe8099a1cc4ae764861c97c0cfef20547a613f5",
-            "immune_pathology_empirical.json": "40dc8fc0ce96bbba1363ea1408e9e0ee8b5b3cf357dd89694ef85725a95e38e2",
-            "organismal_exposure_empirical.json": "452f543d3d2b99ff6ba2e9e5d84c058e7e7a25aa9b1cf4754e6e42ac5e1c9070",
-            "organismal_function_empirical.json": "619adaec0c36aa7063137aabc29d814be0073af075c13ea3420dd1770e572184",
-            "pigmentation.json": "1917b36f776a3cd408e3776328f738724e587b3461d8f08a3a53c8a0d74adc9d",
-            "pigmentation_empirical.json": "fc4fa2d0dcf4e984195234b177dfbd78a9b34d81402c333adec96d7e0e44c881",
-            "reproductive_developmental_empirical.json": "7fbbb72c63eedc51235ceedf091daa387f39ecc63a8a907fb56e2855994170b5",
-            "request.json": "70c85766e50246e632600f6a1aa6e1fa5256a7ed087dd68195fe14bf2049e376",
-            "request_chromatin_multiomic.json": "d365587a2a8fa240dd2e9c36052e2163c3696169dbeba3fceb47d1f69e148436",
-            "request_immune_pathology.json": "f3468a9a17931143a3204f7913f3becae2edbe84008436f5bbfaf839aa0601da",
-            "request_organismal_exposure.json": "6f34cfe0ccac4f614db017f5173004016a821bcbaf078c8c9561d878263efc6a",
-            "request_organismal_function.json": "538f84287c4cbe1bf4310aed0cb9c57b749ad4f11e557106c1727a644c0670f9",
-            "request_pigmentation_empirical.json": "a7bcbcbaba5d86e4a885a9baa37e9110ed46f9866f28775908d37708e59a6aaf",
-            "request_reproductive_developmental.json": "69bb8161c3213c5ace920f2cac93499139c1730c8f2de5cf9e233134bbba0637",
-            "spatial.json": "e9b97a266f557396252ca3f1b0c0092c185d0ad13197cabeb9944984c1cd1608",
-        }
+        prior_pins = artifact_request_pins_through(23)
         self.assertEqual(len(prior_pins), 19)
         for name, digest in prior_pins.items():
             self.assertEqual(hashlib.sha256((EXAMPLE_DIR / name).read_bytes()).hexdigest(), digest, name)
@@ -7771,7 +7729,10 @@ class PlantRegenerationGenerationalLedgerChecks(unittest.TestCase):
                 outputs.append(stdout.getvalue().encode("utf-8"))
         self.assertEqual(outputs[0], outputs[1])
         self.assertEqual(len(outputs[0]), 205019)
-        self.assertEqual(hashlib.sha256(outputs[0]).hexdigest(), "56dfa42fb950f968b7dc4fb8069b941c867088620b7fe1752918e75eeb15c0ea")
+        self.assertEqual(
+            hashlib.sha256(outputs[0]).hexdigest(),
+            COMPOSED_PINS["request_plant_regeneration_generational.json"],
+        )
         report = json.loads(outputs[0], parse_float=Decimal)
         claims = {claim["claim_kind"]: claim for claim in report["claims"]}
         self.assertEqual(claims["research_evidence_completeness"]["status"], "blocked_missing")
@@ -7782,15 +7743,7 @@ class PlantRegenerationGenerationalLedgerChecks(unittest.TestCase):
         self.assertTrue(all(item["evidence_status"] == "not_assessed" for item in report["sources"][0]["native_domains"]))
         self.assertTrue(all(value is False for value in report["sources"][0]["native_readiness"].values()))
         self.assertFalse(report["composition"]["public_assessment_entrypoints_invoked"])
-        composed_pins = {
-            "request.json": "ee91631f935e47c2722877b3bdfe7467bc09ecea72c13449d78aa2d02de358ac",
-            "request_chromatin_multiomic.json": "69ed6d5f8eb50e6d0641c3f4f6d567fcb983a98d7eace7597c4796166f26b162",
-            "request_organismal_function.json": "418cc80b58e6a38a8cc6b5feec22b995b8eaae2d9e83e7d7c76f21c23c00c71c",
-            "request_pigmentation_empirical.json": "e1c97974a2f0bcb19fa61215cd9dd84c83dd87cb85f0d0747f7eae655e677c07",
-            "request_organismal_exposure.json": "e9a59ae2e652d5f524af3382d846182e8d46913c8f674699785d31bc4dc2c374",
-            "request_immune_pathology.json": "2b70e8526d9b15d5d813d41d9b905ba2f958c50194e2ae79ff09898b26fb3072",
-            "request_reproductive_developmental.json": "4abec5bb42d125b7a927d041a21189751d0e632d298301afd884e70f1446dd64",
-        }
+        composed_pins = composed_pins_through(23)
         self.assertEqual(len(composed_pins), 7)
         forbidden = (
             b"plant_regeneration_generational_empirical", b"plant_candidate_scopes",
@@ -7802,7 +7755,10 @@ class PlantRegenerationGenerationalLedgerChecks(unittest.TestCase):
             for vocabulary in forbidden:
                 self.assertNotIn(vocabulary, output, name)
         self.assertEqual(len(request_raw), 2928)
-        self.assertEqual(hashlib.sha256(request_raw).hexdigest(), "e4fda03e5a002f94a218e65831c76410d1798b161a7338f43c05f58cf2f88927")
+        self.assertEqual(
+            hashlib.sha256(request_raw).hexdigest(),
+            ARTIFACT_REQUEST_PINS["request_plant_regeneration_generational.json"],
+        )
 
 
 class LongevityAgingLedgerChecks(unittest.TestCase):
@@ -8970,7 +8926,10 @@ class LongevityAgingLedgerChecks(unittest.TestCase):
             self.assertEqual(main(["compose-safety-evidence-ledger", "--request", str(request_path)]), 0)
         expected = composed_stdout.getvalue().encode("utf-8")
         self.assertEqual(len(expected), 129002)
-        self.assertEqual(hashlib.sha256(expected).hexdigest(), "81eacf6ae1a4953694d5784b3df414554bba7dbe894a475ed09670833e032f5d")
+        self.assertEqual(
+            hashlib.sha256(expected).hexdigest(),
+            COMPOSED_PINS["request_longevity_aging.json"],
+        )
         before = {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in EXAMPLE_DIR.glob("*.json")}
         with tempfile.TemporaryDirectory() as directory:
             first = Path(directory) / "first.json"
@@ -9024,7 +8983,10 @@ class LongevityAgingLedgerChecks(unittest.TestCase):
         native_raw = native_path.read_bytes()
         request_raw = request_path.read_bytes()
         self.assertEqual(len(native_raw), 33160)
-        self.assertEqual(hashlib.sha256(native_raw).hexdigest(), "c66c966113e8dabfca5e55a7c26645a6bf8b76844e1fc830420bdffdbdc109e2")
+        self.assertEqual(
+            hashlib.sha256(native_raw).hexdigest(),
+            ARTIFACT_REQUEST_PINS["longevity_aging_empirical.json"],
+        )
         self.assertEqual(native_raw, encode_longevity_aging_empirical(
             assess_longevity_aging_empirical_input(self.synthetic_input)
         ))
@@ -9037,35 +8999,16 @@ class LongevityAgingLedgerChecks(unittest.TestCase):
         for claim in request_document["claims"]:
             self.assertEqual({item["domain"] for item in claim["requirements"]}, set(LONGEVITY_DOMAINS))
             self.assertEqual(len(claim["requirements"]), 5)
-        prior_pins = {
-            "calibration.json": "e9c2321db31c112eca9b499bf7824860d4f850096e0a3d78925137bf546828f8",
-            "chromatin_multiomic_empirical.json": "108f9eacf549265d397b01bd831f9b18761bae2712e240443c707f4f99f687ab",
-            "clonal.json": "82b2c9a8d0c964e2362e370b4f4232cb1965a40bacbc982fb74fb81d71bca900",
-            "clonal_spatial_empirical.json": "f82108b4c621b5702226181640dae464236b5a219598bcc72e7125a0ba51dc08",
-            "epigenetic.json": "7737c956a50afce7331e3425ebe8099a1cc4ae764861c97c0cfef20547a613f5",
-            "immune_pathology_empirical.json": "40dc8fc0ce96bbba1363ea1408e9e0ee8b5b3cf357dd89694ef85725a95e38e2",
-            "organismal_exposure_empirical.json": "452f543d3d2b99ff6ba2e9e5d84c058e7e7a25aa9b1cf4754e6e42ac5e1c9070",
-            "organismal_function_empirical.json": "619adaec0c36aa7063137aabc29d814be0073af075c13ea3420dd1770e572184",
-            "pigmentation.json": "1917b36f776a3cd408e3776328f738724e587b3461d8f08a3a53c8a0d74adc9d",
-            "pigmentation_empirical.json": "fc4fa2d0dcf4e984195234b177dfbd78a9b34d81402c333adec96d7e0e44c881",
-            "reproductive_developmental_empirical.json": "7fbbb72c63eedc51235ceedf091daa387f39ecc63a8a907fb56e2855994170b5",
-            "plant_regeneration_generational_empirical.json": "4e32df7f1961486cd31f10645dfded6489cf8cb4c30cae8cec65ce6c64495f02",
-            "request.json": "70c85766e50246e632600f6a1aa6e1fa5256a7ed087dd68195fe14bf2049e376",
-            "request_chromatin_multiomic.json": "d365587a2a8fa240dd2e9c36052e2163c3696169dbeba3fceb47d1f69e148436",
-            "request_immune_pathology.json": "f3468a9a17931143a3204f7913f3becae2edbe84008436f5bbfaf839aa0601da",
-            "request_organismal_exposure.json": "6f34cfe0ccac4f614db017f5173004016a821bcbaf078c8c9561d878263efc6a",
-            "request_organismal_function.json": "538f84287c4cbe1bf4310aed0cb9c57b749ad4f11e557106c1727a644c0670f9",
-            "request_pigmentation_empirical.json": "a7bcbcbaba5d86e4a885a9baa37e9110ed46f9866f28775908d37708e59a6aaf",
-            "request_reproductive_developmental.json": "69bb8161c3213c5ace920f2cac93499139c1730c8f2de5cf9e233134bbba0637",
-            "request_plant_regeneration_generational.json": "e4fda03e5a002f94a218e65831c76410d1798b161a7338f43c05f58cf2f88927",
-            "spatial.json": "e9b97a266f557396252ca3f1b0c0092c185d0ad13197cabeb9944984c1cd1608",
-        }
+        prior_pins = artifact_request_pins_through(24)
         self.assertEqual(len(prior_pins), 21)
         for name, digest in prior_pins.items():
             self.assertEqual(hashlib.sha256((EXAMPLE_DIR / name).read_bytes()).hexdigest(), digest, name)
         self.assertEqual(len(native_raw), 33160)
         self.assertEqual(len(request_raw), 2169)
-        self.assertEqual(hashlib.sha256(request_raw).hexdigest(), "e8c9537b434b77620df100cc31cd80761e73a8cf0458559524f9d97c90e26cde")
+        self.assertEqual(
+            hashlib.sha256(request_raw).hexdigest(),
+            ARTIFACT_REQUEST_PINS["request_longevity_aging.json"],
+        )
         outputs = []
         for _ in range(2):
             with redirect_stdout(io.StringIO()) as stdout:
@@ -9073,7 +9016,10 @@ class LongevityAgingLedgerChecks(unittest.TestCase):
                 outputs.append(stdout.getvalue().encode("utf-8"))
         self.assertEqual(outputs[0], outputs[1])
         self.assertEqual(len(outputs[0]), 129002)
-        self.assertEqual(hashlib.sha256(outputs[0]).hexdigest(), "81eacf6ae1a4953694d5784b3df414554bba7dbe894a475ed09670833e032f5d")
+        self.assertEqual(
+            hashlib.sha256(outputs[0]).hexdigest(),
+            COMPOSED_PINS["request_longevity_aging.json"],
+        )
         report = json.loads(outputs[0], parse_float=Decimal)
         claims = {claim["claim_kind"]: claim for claim in report["claims"]}
         self.assertEqual(claims["research_evidence_completeness"]["status"], "blocked_missing")
@@ -9085,16 +9031,7 @@ class LongevityAgingLedgerChecks(unittest.TestCase):
         self.assertFalse(report["composition"]["simulation_models_rerun"])
         self.assertFalse(report["composition"]["calibration_rerun"])
         self.assertTrue(report["composition"]["empirical_assessments_recomputed_for_native_validation"])
-        composed_pins = {
-            "request.json": "ee91631f935e47c2722877b3bdfe7467bc09ecea72c13449d78aa2d02de358ac",
-            "request_chromatin_multiomic.json": "69ed6d5f8eb50e6d0641c3f4f6d567fcb983a98d7eace7597c4796166f26b162",
-            "request_organismal_function.json": "418cc80b58e6a38a8cc6b5feec22b995b8eaae2d9e83e7d7c76f21c23c00c71c",
-            "request_pigmentation_empirical.json": "e1c97974a2f0bcb19fa61215cd9dd84c83dd87cb85f0d0747f7eae655e677c07",
-            "request_organismal_exposure.json": "e9a59ae2e652d5f524af3382d846182e8d46913c8f674699785d31bc4dc2c374",
-            "request_immune_pathology.json": "2b70e8526d9b15d5d813d41d9b905ba2f958c50194e2ae79ff09898b26fb3072",
-            "request_reproductive_developmental.json": "4abec5bb42d125b7a927d041a21189751d0e632d298301afd884e70f1446dd64",
-            "request_plant_regeneration_generational.json": "56dfa42fb950f968b7dc4fb8069b941c867088620b7fe1752918e75eeb15c0ea",
-        }
+        composed_pins = composed_pins_through(24)
         self.assertEqual(len(composed_pins), 8)
         forbidden = (
             b"longevity_aging_empirical", b"longevity_candidate_scopes", b"longevity_selector_occurrences",
@@ -9105,15 +9042,8 @@ class LongevityAgingLedgerChecks(unittest.TestCase):
             self.assertEqual(hashlib.sha256(output).hexdigest(), digest, name)
             for vocabulary in forbidden:
                 self.assertNotIn(vocabulary, output, name)
-        all_artifact_request_pins = {
-            **prior_pins,
-            "longevity_aging_empirical.json": "c66c966113e8dabfca5e55a7c26645a6bf8b76844e1fc830420bdffdbdc109e2",
-            "request_longevity_aging.json": "e8c9537b434b77620df100cc31cd80761e73a8cf0458559524f9d97c90e26cde",
-        }
-        all_composed_pins = {
-            **composed_pins,
-            "request_longevity_aging.json": "81eacf6ae1a4953694d5784b3df414554bba7dbe894a475ed09670833e032f5d",
-        }
+        all_artifact_request_pins = artifact_request_pins_through(25)
+        all_composed_pins = composed_pins_through(25)
         self.assertEqual(len(all_artifact_request_pins), 23)
         self.assertEqual(len(all_composed_pins), 9)
 

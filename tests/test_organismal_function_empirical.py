@@ -28,6 +28,11 @@ from baseevidence.organismal_function_empirical import (
     load_organismal_function_empirical_input,
 )
 
+try:
+    from tests._ledger_test_helpers import ARTIFACT_REQUEST_PINS
+except ModuleNotFoundError:
+    from _ledger_test_helpers import ARTIFACT_REQUEST_PINS
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE_PATH = REPO_ROOT / "examples" / "organismal_function_empirical_demo.json"
 
@@ -2583,7 +2588,7 @@ class OrganismalFunctionEmpiricalChecks(unittest.TestCase):
             self.assertEqual(arms[arm_id]["final_completer_denominator"], 1)
 
 
-DEMO_REPORT_SHA256 = "619adaec0c36aa7063137aabc29d814be0073af075c13ea3420dd1770e572184"
+DEMO_REPORT_SHA256 = ARTIFACT_REQUEST_PINS["organismal_function_empirical.json"]
 MEASURED_REPORT_SHA256 = "7885b97e8d45e0a0d306d459bd1f452704ef26d70cc95945f137138f10e4c2ad"
 
 
