@@ -1,0 +1,67 @@
+{
+  "schema_id": "baseevidence-longevity-aging-empirical-input/1",
+  "dataset_id": "SYNTHETIC-TEST-ONLY-longevity-aging-empty-not-biological-evidence",
+  "scope_id": "SYNTHETIC-TEST-ONLY-empty-longevity-aging-scope",
+  "species_id": "SYNTHETIC-TEST-ONLY-not-a-species",
+  "taxonomic_class": "SYNTHETIC-TEST-ONLY-not-a-taxonomic-class",
+  "model_class": "animal",
+  "intervention": {
+    "intervention_id": "SYNTHETIC-TEST-ONLY-no-intervention",
+    "formulation_id": "SYNTHETIC-TEST-ONLY-no-formulation",
+    "editor_used": false,
+    "vector_used": false,
+    "payload_used": false,
+    "description": "SYNTHETIC TEST-ONLY placeholder; no intervention, organism, exposure, or biological record exists."
+  },
+  "time_origin": "SYNTHETIC-TEST-ONLY-no-native-time-origin",
+  "time_unit": "SYNTHETIC-TEST-ONLY-native-time-unit",
+  "maximum_primary_followup": 1,
+  "research_scope": {
+    "description": "SYNTHETIC TEST-ONLY empty failing longevity/aging research scope; no survival, healthspan, resilience, pathology, durability, biological, or clinical evidence exists.",
+    "required_control_kinds": [],
+    "domain_applicability": {
+      "D1": {"applicable": true, "rationale": "SYNTHETIC TEST-ONLY D1 core scope declared empty and not_assessed; no lifespan or survival result.", "arm_ids": [], "stratum_ids": [], "challenge_ids": [], "durable_domain_codes": []},
+      "D2": {"applicable": true, "rationale": "SYNTHETIC TEST-ONLY D2 core scope declared empty and not_assessed; no healthspan or frailty result.", "arm_ids": [], "stratum_ids": [], "challenge_ids": [], "durable_domain_codes": []},
+      "D3": {"applicable": false, "rationale": "SYNTHETIC TEST-ONLY prospective not_applicable rationale: no challenge was designed, named, administered, or assessed; no resilience or recovery result.", "arm_ids": [], "stratum_ids": [], "challenge_ids": [], "durable_domain_codes": []},
+      "D4": {"applicable": true, "rationale": "SYNTHETIC TEST-ONLY D4 core scope declared empty and not_assessed; no pathology or cause-of-death result.", "arm_ids": [], "stratum_ids": [], "challenge_ids": [], "durable_domain_codes": []},
+      "D5": {"applicable": false, "rationale": "SYNTHETIC TEST-ONLY prospective not_applicable rationale: no withdrawal or final-administration durability design exists; no durable result.", "arm_ids": [], "stratum_ids": [], "challenge_ids": [], "durable_domain_codes": []}
+    },
+    "rationale": "SYNTHETIC TEST-ONLY core scopes are empty and failing; conditional scopes have structured prospective N/A rationales and no observations."
+  },
+  "provenance": {
+    "record_kind": "synthetic",
+    "source_description": "SYNTHETIC TEST-ONLY software demo; no organism, husbandry, assay, observation, pathology, QC, or biological evidence exists.",
+    "source_locator": "SYNTHETIC-TEST-ONLY://examples/longevity_aging_empirical_demo.json; nonbiological and not assessed"
+  },
+  "strata": [],
+  "arms": [],
+  "assignment_components": [],
+  "independent_units": [],
+  "terminal_dispositions": [],
+  "risk_intervals": [],
+  "source_aggregates": [],
+  "challenges": [],
+  "pathology_protocol": {
+    "prespecified_disease_ids": [],
+    "target_organ_kinds": [],
+    "late_life_window_start": 0,
+    "late_life_window_end": 0,
+    "multi_organ_safety_scope": false,
+    "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC TEST-ONLY empty pathology protocol; no organ was assessed.", "source_locator": "SYNTHETIC-TEST-ONLY://pathology/not-assessed"},
+    "rationale": "SYNTHETIC TEST-ONLY no disease, organ, late-life window, necropsy, clinical ascertainment, or multi-organ safety scope exists."
+  },
+  "pathology_records": [],
+  "withdrawal_design": null,
+  "requirements": [],
+  "assays": [],
+  "qc_records": [],
+  "observations": [],
+  "evidence_ledger": {
+    "full_survival_and_lifespan": {"status": "not_assessed", "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC TEST-ONLY no survival record.", "source_locator": "SYNTHETIC-TEST-ONLY://d1/not-assessed"}, "design": {"mode": "parallel_independent", "description": "SYNTHETIC TEST-ONLY no organisms or allocations."}, "treated_arm_ids": [], "comparator_arm_ids": [], "required_requirement_ids": [], "requirements_prespecified": false, "declared_common_completer_unit_ids": [], "limitations": "SYNTHETIC TEST-ONLY D1 empty, failing, not_assessed."},
+    "longitudinal_healthspan_and_frailty": {"status": "not_assessed", "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC TEST-ONLY no function or frailty record.", "source_locator": "SYNTHETIC-TEST-ONLY://d2/not-assessed"}, "design": {"mode": "parallel_independent", "description": "SYNTHETIC TEST-ONLY no longitudinal units."}, "treated_arm_ids": [], "comparator_arm_ids": [], "required_requirement_ids": [], "requirements_prespecified": false, "declared_common_completer_unit_ids": [], "limitations": "SYNTHETIC TEST-ONLY D2 empty, failing, not_assessed."},
+    "challenge_specific_resilience_and_recovery": {"status": "not_assessed", "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC TEST-ONLY no challenge or recovery record.", "source_locator": "SYNTHETIC-TEST-ONLY://d3/not-assessed"}, "design": {"mode": "parallel_independent", "description": "SYNTHETIC TEST-ONLY no challenge cells."}, "treated_arm_ids": [], "comparator_arm_ids": [], "required_requirement_ids": [], "requirements_prespecified": false, "declared_common_completer_unit_ids": [], "limitations": "SYNTHETIC TEST-ONLY D3 prospectively not_applicable with no observations."},
+    "late_life_pathology_and_cause_of_death": {"status": "not_assessed", "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC TEST-ONLY no pathology or cause record.", "source_locator": "SYNTHETIC-TEST-ONLY://d4/not-assessed"}, "design": {"mode": "parallel_independent", "description": "SYNTHETIC TEST-ONLY no pathology units."}, "treated_arm_ids": [], "comparator_arm_ids": [], "required_requirement_ids": [], "requirements_prespecified": false, "declared_common_completer_unit_ids": [], "limitations": "SYNTHETIC TEST-ONLY D4 empty, failing, not_assessed."},
+    "post_withdrawal_durability_with_survival_and_pathology": {"status": "not_assessed", "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC TEST-ONLY no withdrawal or durability record.", "source_locator": "SYNTHETIC-TEST-ONLY://d5/not-assessed"}, "design": {"mode": "parallel_independent", "description": "SYNTHETIC TEST-ONLY no withdrawal units."}, "treated_arm_ids": [], "comparator_arm_ids": [], "required_requirement_ids": [], "requirements_prespecified": false, "declared_common_completer_unit_ids": [], "limitations": "SYNTHETIC TEST-ONLY D5 prospectively not_applicable with no observations."}
+  },
+  "limitations": "ENTIRELY SYNTHETIC TEST-ONLY FAILING SOFTWARE DEMO. Empty registries and observations; core scopes not_assessed; conditional scopes prospectively not_applicable; maximum claim none. No measured-looking biological result, efficacy, safety, durability, human relevance, or readiness claim exists."
+}

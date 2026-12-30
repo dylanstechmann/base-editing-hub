@@ -1,0 +1,18 @@
+{
+  "kind": "dataset",
+  "fetch": "url_file",
+  "dataset": "guideseq-kleinstiver2015",
+  "source_url": "https://raw.githubusercontent.com/dagrate/public_data_crisprCas9/fb642df5a74f3f4d76e643224e1161a1fc6400dd/data/kleinstiver2015/Kleinstiver_5gRNA_wholeDataset.csv",
+  "queries": [
+    "https://raw.githubusercontent.com/dagrate/public_data_crisprCas9/fb642df5a74f3f4d76e643224e1161a1fc6400dd/data/kleinstiver2015/Kleinstiver_5gRNA_wholeDataset.csv"
+  ],
+  "retrieved_utc": "2026-12-13T21:39:07.855197+00:00",
+  "row_count": 1,
+  "bytes": 4983208,
+  "auth": "none",
+  "rows_sha256": "2bd3860b7a78af42b1c1a29c13c16263d519e54b5b7829921d9e4fc8bba81049",
+  "raw_path": "raw/Kleinstiver_5gRNA_wholeDataset.csv",
+  "raw_sha256": "2bd3860b7a78af42b1c1a29c13c16263d519e54b5b7829921d9e4fc8bba81049",
+  "scope": "One streamed HTTPS GET of https://raw.githubusercontent.com/dagrate/public_data_crisprCas9/fb642df5a74f3f4d76e643224e1161a1fc6400dd/data/kleinstiver2015/Kleinstiver_5gRNA_wholeDataset.csv retained byte-for-byte as the single raw file raw/Kleinstiver_5gRNA_wholeDataset.csv; one receipt documents one retrieval event. Bytes are not decompressed, re-encoded, or interpreted, and no source-truth claim is made.",
+  "limits": "row_count counts one raw file, not one record. rows_sha256 and raw_sha256 bind the same retained bytes. Only the named file is retrieved; the containing dataset/release is not enumerated, and upstream server state can change after retrieved_utc. Content-Length is enforced against the received byte count unless the response is chunked. The receipt proves which bytes were retained, not that they are complete, current, or correctly interpreted. Server-declared Content-Length: 4983208 bytes; received 4983208 bytes."
+}

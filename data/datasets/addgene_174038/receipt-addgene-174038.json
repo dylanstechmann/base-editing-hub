@@ -1,0 +1,18 @@
+{
+  "kind": "dataset",
+  "fetch": "url_file",
+  "dataset": "addgene-174038",
+  "source_url": "https://www.addgene.org/174038/sequences/",
+  "queries": [
+    "https://www.addgene.org/174038/sequences/"
+  ],
+  "retrieved_utc": "2026-12-10T20:30:00+00:00",
+  "row_count": 1,
+  "bytes": 8328,
+  "auth": "none",
+  "rows_sha256": "a30639faaabf17e793bcc43664176df2128095912b9ac77ef4842dd9b72e1eff",
+  "raw_path": "raw/174038.gbk",
+  "raw_sha256": "a30639faaabf17e793bcc43664176df2128095912b9ac77ef4842dd9b72e1eff",
+  "scope": "One streamed HTTPS GET of https://www.addgene.org/174038/sequences/ retained byte-for-byte as the single raw file raw/174038.gbk; one receipt documents one retrieval event. Bytes are not decompressed, re-encoded, or interpreted, and no source-truth claim is made. Retrieved by a logged-in manual browser download from the Addgene sequence page (SnapGene server GenBank export), not by the CLI fetcher.",
+  "limits": "row_count counts one raw file, not one record. rows_sha256 and raw_sha256 bind the same retained bytes. Only the named file is retrieved; the containing dataset/release is not enumerated, and upstream server state can change after retrieved_utc. Content-Length is enforced against the received byte count when sent. The receipt proves which bytes were retained, not that they are complete, current, or correctly interpreted. Retained 8328 bytes from the logged-in manual download; no live Content-Length was captured."
+}

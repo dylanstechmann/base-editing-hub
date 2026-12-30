@@ -1,0 +1,112 @@
+{
+  "schema_id": "baseevidence-immune-pathology-empirical-input/1",
+  "dataset_id": "SYNTHETIC-TEST-ONLY-immune-pathology-empty-not-biological-evidence",
+  "scope_id": "SYNTHETIC-TEST-ONLY-empty-immune-pathology-scope",
+  "species_id": "SYNTHETIC-TEST-ONLY-not-a-species",
+  "model_class": "animal",
+  "intervention": {
+    "intervention_id": "SYNTHETIC-TEST-ONLY-no-intervention",
+    "formulation_id": "SYNTHETIC-TEST-ONLY-no-formulation",
+    "graft_id": null,
+    "graft_organ_id": null,
+    "delivery_kind": "non_graft",
+    "editor_used": false,
+    "vector_used": false,
+    "payload_used": false,
+    "description": "SYNTHETIC TEST-ONLY placeholder; no intervention, formulation, graft, organism, or biological record exists."
+  },
+  "administration_route": {
+    "route_id": "SYNTHETIC-TEST-ONLY-no-route",
+    "description": "SYNTHETIC TEST-ONLY route placeholder; no administration occurred."
+  },
+  "target_site": {
+    "site_id": "SYNTHETIC-TEST-ONLY-no-target-site",
+    "organ_id": "SYNTHETIC-TEST-ONLY-unassessed-organ",
+    "description": "SYNTHETIC TEST-ONLY target placeholder; no organ or tissue was assessed."
+  },
+  "time_unit": "SYNTHETIC-TEST-ONLY-native-time-unit",
+  "research_scope": {
+    "description": "SYNTHETIC TEST-ONLY empty failing immune-pathology research scope; not human, animal, plant, clinical, or biological evidence.",
+    "required_control_kinds": ["vehicle"],
+    "required_organ_ids": ["SYNTHETIC-TEST-ONLY-unassessed-organ"],
+    "clinical_tissue_applicable": false,
+    "clinical_tissue_justification": null,
+    "rationale": "SYNTHETIC TEST-ONLY rechallenge is not applicable to a declared single-exposure design; late follow-up and every native domain remain not_assessed."
+
+  },
+  "regimen": {
+    "regimen_id": "SYNTHETIC-TEST-ONLY-no-regimen",
+    "design": "single_exposure",
+    "administration_times": [1],
+    "rechallenge_applicable": false,
+    "rechallenge_time": null,
+    "rationale": "SYNTHETIC TEST-ONLY coherent single-exposure placeholder only; no dose, rechallenge, late assessment, or resolution record exists."
+  },
+  "provenance": {
+    "record_kind": "synthetic",
+    "source_description": "SYNTHETIC TEST-ONLY software demo; no organism, recipient, immune measurement, pathology, adjudication, QC, or biological evidence exists.",
+    "source_locator": "SYNTHETIC-TEST-ONLY://examples/immune_pathology_empirical_demo.json; nonbiological and not assessed"
+  },
+  "strata": [],
+  "independent_units": [],
+  "arms": [],
+  "antigens": [],
+  "matrices": [],
+  "requirements": [],
+  "assays": [],
+  "qc_records": [],
+  "administration_records": [],
+  "observations": [],
+  "evidence_ledger": {
+    "acute_systemic_and_local_reactogenicity": {
+      "status": "not_assessed",
+      "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC TEST-ONLY no clinical, physiological, cytokine, complement, or innate observation.", "source_locator": "SYNTHETIC-TEST-ONLY://d1/not-assessed"},
+      "design": {"mode": "parallel_independent", "description": "SYNTHETIC TEST-ONLY no allocated units."},
+      "treated_arm_ids": [], "comparator_arm_ids": [], "required_requirement_ids": [],
+      "requirements_prespecified": false, "declared_common_completer_unit_ids": [], "units": [],
+      "limitations": "SYNTHETIC TEST-ONLY D1 is empty, failing, and not_assessed."
+    },
+    "antigen_specific_humoral_immunogenicity": {
+      "status": "not_assessed",
+      "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC TEST-ONLY no binding or neutralizing antibody observation.", "source_locator": "SYNTHETIC-TEST-ONLY://d2/not-assessed"},
+      "design": {"mode": "parallel_independent", "description": "SYNTHETIC TEST-ONLY no allocated units."},
+      "treated_arm_ids": [], "comparator_arm_ids": [], "required_requirement_ids": [],
+      "requirements_prespecified": false, "declared_common_completer_unit_ids": [], "units": [],
+      "limitations": "SYNTHETIC TEST-ONLY D2 is empty, failing, and not_assessed."
+    },
+    "antigen_specific_cellular_and_graft_immunity": {
+      "status": "not_assessed",
+      "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC TEST-ONLY no antigen-specific cellular, alloreactivity, or graft observation.", "source_locator": "SYNTHETIC-TEST-ONLY://d3/not-assessed"},
+      "design": {"mode": "parallel_independent", "description": "SYNTHETIC TEST-ONLY no allocated units."},
+      "treated_arm_ids": [], "comparator_arm_ids": [], "required_requirement_ids": [],
+      "requirements_prespecified": false, "declared_common_completer_unit_ids": [], "units": [],
+      "limitations": "SYNTHETIC TEST-ONLY D3 is empty, failing, and not_assessed."
+    },
+    "hematologic_and_lymphoid_injury": {
+      "status": "not_assessed",
+      "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC TEST-ONLY no hematology, smear, cytopenia, depletion, or lymphoid tissue observation.", "source_locator": "SYNTHETIC-TEST-ONLY://d4/not-assessed"},
+      "design": {"mode": "parallel_independent", "description": "SYNTHETIC TEST-ONLY no allocated units."},
+      "treated_arm_ids": [], "comparator_arm_ids": [], "required_requirement_ids": [],
+      "requirements_prespecified": false, "declared_common_completer_unit_ids": [], "units": [],
+      "limitations": "SYNTHETIC TEST-ONLY D4 is empty, failing, and not_assessed."
+    },
+    "immune_mediated_organ_pathology": {
+      "status": "not_assessed",
+      "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC TEST-ONLY no clinical surveillance, pathology, necropsy, specialty review, or cause adjudication.", "source_locator": "SYNTHETIC-TEST-ONLY://d5/not-assessed"},
+      "design": {"mode": "parallel_independent", "description": "SYNTHETIC TEST-ONLY no allocated units."},
+      "treated_arm_ids": [], "comparator_arm_ids": [], "required_requirement_ids": [],
+      "requirements_prespecified": false, "declared_common_completer_unit_ids": [], "units": [],
+      "limitations": "SYNTHETIC TEST-ONLY D5 is empty, failing, and not_assessed."
+    },
+    "post_cessation_resolution_and_rechallenge": {
+      "status": "not_assessed",
+      "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC TEST-ONLY no late persistence, resolution, post-cessation response, or rechallenge outcome.", "source_locator": "SYNTHETIC-TEST-ONLY://d6/not-assessed"},
+      "design": {"mode": "parallel_independent", "description": "SYNTHETIC TEST-ONLY no allocated units."},
+      "treated_arm_ids": [], "comparator_arm_ids": [], "required_requirement_ids": [],
+      "requirements_prespecified": false, "declared_common_completer_unit_ids": [], "units": [],
+      "last_administration_time": null, "cessation_time": null, "final_horizon": null,
+      "limitations": "SYNTHETIC TEST-ONLY D6 is empty, failing, and not_assessed; rechallenge-not-applicable never omits late follow-up."
+    }
+  },
+  "limitations": "ENTIRELY SYNTHETIC TEST-ONLY FAILING SOFTWARE DEMO. Empty registries, no observations, all six domains not_assessed, nonbiological, and not evidence of safety, harm, tolerance, efficacy, resolution, or clinical readiness."
+}

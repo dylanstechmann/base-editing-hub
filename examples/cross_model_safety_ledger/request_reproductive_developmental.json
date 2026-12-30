@@ -1,0 +1,77 @@
+{
+  "claims": [
+    {
+      "claim_id": "SYNTHETIC-TEST-ONLY-reproductive-developmental-research-completeness-not-safety-harm-or-readiness",
+      "claim_kind": "research_evidence_completeness",
+      "requirements": [
+        {
+          "domain": "reproductive_developmental_empirical.parental_fertility_and_reproductive_function"
+        },
+        {
+          "domain": "reproductive_developmental_empirical.germline_editing_and_reproductive_lineage"
+        },
+        {
+          "domain": "reproductive_developmental_empirical.mating_conception_and_in_utero_pregnancy"
+        },
+        {
+          "domain": "reproductive_developmental_empirical.ex_utero_embryo_and_fetal_support"
+        },
+        {
+          "domain": "reproductive_developmental_empirical.pregnancy_loss_and_developmental_attrition"
+        },
+        {
+          "domain": "reproductive_developmental_empirical.birth_and_litter_outcomes"
+        },
+        {
+          "domain": "reproductive_developmental_empirical.offspring_growth_and_development"
+        },
+        {
+          "domain": "reproductive_developmental_empirical.offspring_fertility_and_multigenerational_reproduction"
+        }
+      ],
+      "scope_id": "SYNTHETIC-TEST-ONLY-empty-artificial-womb-scope"
+    },
+    {
+      "claim_id": "SYNTHETIC-TEST-ONLY-reproductive-developmental-biological-clinical-claim-permanently-blocked",
+      "claim_kind": "biological_or_clinical",
+      "requirements": [
+        {
+          "domain": "reproductive_developmental_empirical.parental_fertility_and_reproductive_function"
+        },
+        {
+          "domain": "reproductive_developmental_empirical.germline_editing_and_reproductive_lineage"
+        },
+        {
+          "domain": "reproductive_developmental_empirical.mating_conception_and_in_utero_pregnancy"
+        },
+        {
+          "domain": "reproductive_developmental_empirical.ex_utero_embryo_and_fetal_support"
+        },
+        {
+          "domain": "reproductive_developmental_empirical.pregnancy_loss_and_developmental_attrition"
+        },
+        {
+          "domain": "reproductive_developmental_empirical.birth_and_litter_outcomes"
+        },
+        {
+          "domain": "reproductive_developmental_empirical.offspring_growth_and_development"
+        },
+        {
+          "domain": "reproductive_developmental_empirical.offspring_fertility_and_multigenerational_reproduction"
+        }
+      ],
+      "scope_id": "SYNTHETIC-TEST-ONLY-empty-artificial-womb-scope"
+    }
+  ],
+  "ledger_id": "SYNTHETIC-TEST-ONLY-reproductive-developmental-empirical-safety-ledger-nonbiological-unverified",
+  "reports": [
+    {
+      "bytes": 101914,
+      "path": "reproductive_developmental_empirical.json",
+      "scope_id": "SYNTHETIC-TEST-ONLY-empty-artificial-womb-scope",
+      "sha256": "7fbbb72c63eedc51235ceedf091daa387f39ecc63a8a907fb56e2855994170b5",
+      "source_id": "SYNTHETIC-TEST-ONLY-reproductive-developmental-empirical-nonbiological-unverified"
+    }
+  ],
+  "schema_id": "baseevidence-cross-model-safety-ledger-input/1"
+}

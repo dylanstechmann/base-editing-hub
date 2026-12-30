@@ -1,0 +1,65 @@
+{
+  "claims": [
+    {
+      "claim_id": "SYNTHETIC-TEST-ONLY-delivery-cell-coverage-research-completeness-not-validation-safety-or-readiness",
+      "claim_kind": "research_evidence_completeness",
+      "requirements": [
+        {
+          "domain": "delivery_cell_coverage_empirical.target_population_sampling_frame_and_scope_binding"
+        },
+        {
+          "domain": "delivery_cell_coverage_empirical.direct_target_cell_reach_primary_time"
+        },
+        {
+          "domain": "delivery_cell_coverage_empirical.cell_resolved_intended_edit"
+        },
+        {
+          "domain": "delivery_cell_coverage_empirical.intended_only_target_partition"
+        },
+        {
+          "domain": "delivery_cell_coverage_empirical.spatial_regional_uniformity_mosaicism"
+        },
+        {
+          "domain": "delivery_cell_coverage_empirical.longitudinal_coverage_redosing_durability"
+        }
+      ],
+      "scope_id": "SYNTHETIC-TEST-ONLY-SCOPE-NONBIOLOGICAL"
+    },
+    {
+      "claim_id": "SYNTHETIC-TEST-ONLY-delivery-cell-coverage-biological-clinical-claim-permanently-blocked",
+      "claim_kind": "biological_or_clinical",
+      "requirements": [
+        {
+          "domain": "delivery_cell_coverage_empirical.target_population_sampling_frame_and_scope_binding"
+        },
+        {
+          "domain": "delivery_cell_coverage_empirical.direct_target_cell_reach_primary_time"
+        },
+        {
+          "domain": "delivery_cell_coverage_empirical.cell_resolved_intended_edit"
+        },
+        {
+          "domain": "delivery_cell_coverage_empirical.intended_only_target_partition"
+        },
+        {
+          "domain": "delivery_cell_coverage_empirical.spatial_regional_uniformity_mosaicism"
+        },
+        {
+          "domain": "delivery_cell_coverage_empirical.longitudinal_coverage_redosing_durability"
+        }
+      ],
+      "scope_id": "SYNTHETIC-TEST-ONLY-SCOPE-NONBIOLOGICAL"
+    }
+  ],
+  "ledger_id": "SYNTHETIC-TEST-ONLY-delivery-cell-coverage-empirical-safety-ledger-nonbiological-unverified",
+  "reports": [
+    {
+      "bytes": 44166,
+      "path": "cross_model_safety_ledger/delivery_cell_coverage_empirical.json",
+      "scope_id": "SYNTHETIC-TEST-ONLY-SCOPE-NONBIOLOGICAL",
+      "sha256": "3b5765c2d119609a03caa3c2ca7e649d5077b9aabf872dc5e898e7f5be1666da",
+      "source_id": "SYNTHETIC-TEST-ONLY-delivery-cell-coverage-empirical-nonbiological-unverified"
+    }
+  ],
+  "schema_id": "baseevidence-cross-model-safety-ledger-input/1"
+}

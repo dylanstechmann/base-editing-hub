@@ -1,0 +1,581 @@
+{
+  "cache_retained": false,
+  "driver": {
+    "index_verified": true,
+    "max_mismatches": 4,
+    "pam_pattern": "NGG",
+    "score_model": "both",
+    "seed_length": 8
+  },
+  "hits": [
+    {
+      "alignment_vs_spacer": "...T...G.........C..",
+      "cfd_score": 0.251429,
+      "distal_mismatches": 2,
+      "forward_span": [
+        129542718,
+        129542737
+      ],
+      "mismatch_positions": [
+        4,
+        8,
+        18
+      ],
+      "mit_score": 0.006176,
+      "pam": "TGG",
+      "pam_forward_span": [
+        129542738,
+        129542740
+      ],
+      "reference": "chr3",
+      "risk_tier": "moderate_risk",
+      "seed_mismatches": 1,
+      "site_sequence": "TGATTGAGGGGCATGTGCTC",
+      "strand": "+",
+      "total_mismatches": 3,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": false
+    },
+    {
+      "alignment_vs_spacer": "G..G...G...A........",
+      "cfd_score": 0.250518,
+      "distal_mismatches": 4,
+      "forward_span": [
+        124602594,
+        124602613
+      ],
+      "mismatch_positions": [
+        1,
+        4,
+        8,
+        12
+      ],
+      "mit_score": 0.007273,
+      "pam": "AGG",
+      "pam_forward_span": [
+        124602614,
+        124602616
+      ],
+      "reference": "chr3",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 0,
+      "site_sequence": "GGAGTGAGGGGAATGTGTTC",
+      "strand": "+",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": false
+    },
+    {
+      "alignment_vs_spacer": "A...A....T.........G",
+      "cfd_score": 0.023897,
+      "distal_mismatches": 3,
+      "forward_span": [
+        156327264,
+        156327283
+      ],
+      "mismatch_positions": [
+        1,
+        5,
+        10,
+        20
+      ],
+      "mit_score": 0.006546,
+      "pam": "AGG",
+      "pam_forward_span": [
+        156327284,
+        156327286
+      ],
+      "reference": "chr3",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 1,
+      "site_sequence": "AGACAGAAGTGCATGTGTTG",
+      "strand": "+",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": "CT...T..T...........",
+      "cfd_score": 0.193939,
+      "distal_mismatches": 4,
+      "forward_span": [
+        10859159,
+        10859178
+      ],
+      "mismatch_positions": [
+        1,
+        2,
+        6,
+        9
+      ],
+      "mit_score": 0.005205,
+      "pam": "TGG",
+      "pam_forward_span": [
+        10859156,
+        10859158
+      ],
+      "reference": "chr3",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 0,
+      "site_sequence": "CTACTTAATGGCATGTGTTC",
+      "strand": "-",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": "G.....C..T..T.......",
+      "cfd_score": 0.102004,
+      "distal_mismatches": 3,
+      "forward_span": [
+        62894032,
+        62894051
+      ],
+      "mismatch_positions": [
+        1,
+        7,
+        10,
+        13
+      ],
+      "mit_score": 0.003659,
+      "pam": "AGG",
+      "pam_forward_span": [
+        62894029,
+        62894031
+      ],
+      "reference": "chr3",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 1,
+      "site_sequence": "GGACTGCAGTGCTTGTGTTC",
+      "strand": "-",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": ".A....C...C.......A.",
+      "cfd_score": 0.04533,
+      "distal_mismatches": 3,
+      "forward_span": [
+        130569824,
+        130569843
+      ],
+      "mismatch_positions": [
+        2,
+        7,
+        11,
+        19
+      ],
+      "mit_score": 0.00196,
+      "pam": "AGG",
+      "pam_forward_span": [
+        130569821,
+        130569823
+      ],
+      "reference": "chr3",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 1,
+      "site_sequence": "TAACTGCAGGCCATGTGTAC",
+      "strand": "-",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": ".T...C...A.....A....",
+      "cfd_score": 0.368144,
+      "distal_mismatches": 3,
+      "forward_span": [
+        61936378,
+        61936397
+      ],
+      "mismatch_positions": [
+        2,
+        6,
+        10,
+        16
+      ],
+      "mit_score": 0.001491,
+      "pam": "TGG",
+      "pam_forward_span": [
+        61936375,
+        61936377
+      ],
+      "reference": "chr3",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 1,
+      "site_sequence": "TTACTCAAGAGCATGAGTTC",
+      "strand": "-",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": ".C...T....C....C....",
+      "cfd_score": 0.131868,
+      "distal_mismatches": 3,
+      "forward_span": [
+        130100285,
+        130100304
+      ],
+      "mismatch_positions": [
+        2,
+        6,
+        11,
+        16
+      ],
+      "mit_score": 0.000898,
+      "pam": "AGG",
+      "pam_forward_span": [
+        130100282,
+        130100284
+      ],
+      "reference": "chr3",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 1,
+      "site_sequence": "TCACTTAAGGCCATGCGTTC",
+      "strand": "-",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": "...T...T......T..G..",
+      "cfd_score": 0.016327,
+      "distal_mismatches": 2,
+      "forward_span": [
+        140514527,
+        140514546
+      ],
+      "mismatch_positions": [
+        4,
+        8,
+        15,
+        18
+      ],
+      "mit_score": 0.000817,
+      "pam": "TGG",
+      "pam_forward_span": [
+        140514547,
+        140514549
+      ],
+      "reference": "chr3",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 2,
+      "site_sequence": "TGATTGATGGGCATTTGGTC",
+      "strand": "+",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": false
+    },
+    {
+      "alignment_vs_spacer": ".....T...AT....A....",
+      "cfd_score": 0.21756,
+      "distal_mismatches": 3,
+      "forward_span": [
+        135773784,
+        135773803
+      ],
+      "mismatch_positions": [
+        6,
+        10,
+        11,
+        16
+      ],
+      "mit_score": 0.000773,
+      "pam": "TGG",
+      "pam_forward_span": [
+        135773781,
+        135773783
+      ],
+      "reference": "chr3",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 1,
+      "site_sequence": "TGACTTAAGATCATGAGTTC",
+      "strand": "-",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": "..G..A.........GC...",
+      "cfd_score": 0.049774,
+      "distal_mismatches": 2,
+      "forward_span": [
+        141463579,
+        141463598
+      ],
+      "mismatch_positions": [
+        3,
+        6,
+        16,
+        17
+      ],
+      "mit_score": 0.000615,
+      "pam": "AGG",
+      "pam_forward_span": [
+        141463599,
+        141463601
+      ],
+      "reference": "chr3",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 2,
+      "site_sequence": "TGGCTAAAGGGCATGGCTTC",
+      "strand": "+",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": "A..........A.A..T...",
+      "cfd_score": 0.110544,
+      "distal_mismatches": 2,
+      "forward_span": [
+        116462837,
+        116462856
+      ],
+      "mismatch_positions": [
+        1,
+        12,
+        14,
+        17
+      ],
+      "mit_score": 0.000455,
+      "pam": "TGG",
+      "pam_forward_span": [
+        116462857,
+        116462859
+      ],
+      "reference": "chr3",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 2,
+      "site_sequence": "AGACTGAAGGGAAAGTTTTC",
+      "strand": "+",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": "...........AG.A.C...",
+      "cfd_score": 0.103161,
+      "distal_mismatches": 1,
+      "forward_span": [
+        145352459,
+        145352478
+      ],
+      "mismatch_positions": [
+        12,
+        13,
+        15,
+        17
+      ],
+      "mit_score": 0.000264,
+      "pam": "TGG",
+      "pam_forward_span": [
+        145352456,
+        145352458
+      ],
+      "reference": "chr3",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 3,
+      "site_sequence": "TGACTGAAGGGAGTATCTTC",
+      "strand": "-",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": ".......T......T..CG.",
+      "cfd_score": 0.00656,
+      "distal_mismatches": 1,
+      "forward_span": [
+        78538747,
+        78538766
+      ],
+      "mismatch_positions": [
+        8,
+        15,
+        18,
+        19
+      ],
+      "mit_score": 0.000245,
+      "pam": "TGG",
+      "pam_forward_span": [
+        78538744,
+        78538746
+      ],
+      "reference": "chr3",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 3,
+      "site_sequence": "TGACTGATGGGCATTTGCGC",
+      "strand": "-",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": ".......T......T..GG.",
+      "cfd_score": 0.005102,
+      "distal_mismatches": 1,
+      "forward_span": [
+        58228653,
+        58228672
+      ],
+      "mismatch_positions": [
+        8,
+        15,
+        18,
+        19
+      ],
+      "mit_score": 0.000245,
+      "pam": "TGG",
+      "pam_forward_span": [
+        58228650,
+        58228652
+      ],
+      "reference": "chr3",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 3,
+      "site_sequence": "TGACTGATGGGCATTTGGGC",
+      "strand": "-",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": ".......T......T..GG.",
+      "cfd_score": 0.005102,
+      "distal_mismatches": 1,
+      "forward_span": [
+        153128546,
+        153128565
+      ],
+      "mismatch_positions": [
+        8,
+        15,
+        18,
+        19
+      ],
+      "mit_score": 0.000245,
+      "pam": "TGG",
+      "pam_forward_span": [
+        153128566,
+        153128568
+      ],
+      "reference": "chr3",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 3,
+      "site_sequence": "TGACTGATGGGCATTTGGGC",
+      "strand": "+",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": ".......T......T..GG.",
+      "cfd_score": 0.005102,
+      "distal_mismatches": 1,
+      "forward_span": [
+        164313825,
+        164313844
+      ],
+      "mismatch_positions": [
+        8,
+        15,
+        18,
+        19
+      ],
+      "mit_score": 0.000245,
+      "pam": "TGG",
+      "pam_forward_span": [
+        164313822,
+        164313824
+      ],
+      "reference": "chr3",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 3,
+      "site_sequence": "TGACTGATGGGCATTTGGGC",
+      "strand": "-",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    },
+    {
+      "alignment_vs_spacer": ".C........T..G.A....",
+      "cfd_score": 0.0,
+      "distal_mismatches": 2,
+      "forward_span": [
+        184035913,
+        184035932
+      ],
+      "mismatch_positions": [
+        2,
+        11,
+        14,
+        16
+      ],
+      "mit_score": 0.000221,
+      "pam": "AGG",
+      "pam_forward_span": [
+        184035910,
+        184035912
+      ],
+      "reference": "chr3",
+      "risk_tier": "low_risk_seed_disrupted",
+      "seed_mismatches": 2,
+      "site_sequence": "TCACTGAAGGTCAGGAGTTC",
+      "strand": "-",
+      "total_mismatches": 4,
+      "window_4_8_has_a": true,
+      "window_4_8_has_c": true
+    }
+  ],
+  "in_silico_only": true,
+  "index": {
+    "cache_path": "/content/cache/chr3.507244f777.ngg.idx.sqlite",
+    "candidate_fraction_of_positions": 0.004424,
+    "candidate_sites_examined": 1754621,
+    "duplicate_seed_rows": 66654,
+    "format": "baseevidence-offtarget-index/2",
+    "index_digest": "211db01c5a849f22a78d699729408b05f743146291757f31b2566e755bbe559d",
+    "indexed_pam_sites": 19283406,
+    "positions_both_strands": 396591074,
+    "record_count": 1,
+    "reference_bases": 198295559,
+    "seed_lookup_rows": 1821275,
+    "seed_queries": 5,
+    "seed_rows": 134983731,
+    "seed_rows_fetched": 1821275,
+    "seedless_site_count": 1,
+    "source_digest": "ec84900245544ddcf29e9864f575c6f8865246d96e4571404363e2905750bba4"
+  },
+  "index_verified": true,
+  "max_mismatches": 4,
+  "notes": [
+    "Seed-indexed candidate scan over every supplied FASTA record and both strands; only PAM-adjacent sites enter the index and no seed-recoverable hit is dropped (mismatch chunks are pigeonhole-complete). Indexed-reference specificity remains bounded and is not a whole-genome Cas-OFFinder parity guarantee.",
+    "Still in-silico: no chromatin context, no bulges/indels, no Cas-independent DNA/RNA deamination, and no wet-lab or CHANGE-seq validation; candidate prioritization only.",
+    "CFD scores use Doench et al. (2016) Supplementary Table 19 percent-active mismatch penalties multiplied by the final-two-base PAM activity; CFD is undefined for bulges/indels."
+  ],
+  "pam_pattern": "NGG",
+  "protospacer": "TGACTGAAGGGCATGTGTTC",
+  "references_scanned": {
+    "chr3": 198295559
+  },
+  "schema_id": "baseevidence-offtarget-scan-indexed/1",
+  "scope": "indexed_reference_genome_scan",
+  "score_model": "both",
+  "seed_length": 8,
+  "source_file_sha256": "8085449fc0da498712ce08476ebe06dfc885a5421cb742eebacf35bcf1c9fce1",
+  "source_url": "https://hgdownload.soe.ucsc.edu/goldenPath/hg38/chromosomes/chr3.fa.gz",
+  "summary": {
+    "cfd_specificity_score": 34.65,
+    "counts_by_risk_tier": {
+      "low_risk_seed_disrupted": 17,
+      "moderate_risk": 1
+    },
+    "local_specificity_score": 96.4,
+    "offtarget_hits_with_window_a": 18,
+    "offtarget_hits_with_window_c": 15,
+    "total_hits": 18
+  }
+}

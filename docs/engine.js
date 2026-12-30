@@ -159,24 +159,37 @@ const DNA_NN = {
   GC: [-9.8, -24.4], GG: [-8.0, -19.9],
 };
 const RNA_DNA_NN = {
-  AA: [-7.8, -21.9], AT: [-8.3, -23.9], TA: [-7.8, -23.2], CA: [-9.0, -26.1],
-  GT: [-7.8, -21.6], CT: [-7.0, -19.7], GA: [-5.5, -13.5], CG: [-16.3, -47.1],
-  GC: [-8.0, -17.1], GG: [-12.8, -31.9], AC: [-5.9, -12.3], AG: [-9.1, -23.5],
-  TC: [-8.6, -22.9], CC: [-9.3, -23.2], TG: [-10.4, -28.4],
+  AA: [-7.8, -21.9], AC: [-5.9, -12.3], AG: [-9.1, -23.5], AT: [-8.3, -23.9],
+  CA: [-9.0, -26.1], CC: [-9.3, -23.2], CG: [-16.3, -47.1], CT: [-7.0, -19.7],
+  GA: [-5.5, -13.5], GC: [-8.0, -17.1], GG: [-12.8, -31.9], GT: [-7.8, -21.6],
+  TA: [-7.8, -23.2], TC: [-8.6, -22.9], TG: [-10.4, -28.4], TT: [-11.5, -36.4],
 };
+const DNA_TERMINAL_AT = [2.2, 6.9];
+// SantaLucia & Hicks (Annu Rev Biophys Biomol Struct 2004, Table 4) DNA hairpin loop
+// initiation penalties (kcal/mol at 1 M Na+), linearly interpolated between published knots.
+const HAIRPIN_LOOP_DG37 = {
+  3: 3.5, 4: 3.5, 5: 3.3, 6: 4.0, 7: 4.2, 8: 4.3, 9: 4.5,
+  10: 4.6, 11: 4.8, 12: 5.0, 13: 5.05, 14: 5.1, 15: 5.2,
+  16: 5.3, 17: 5.4, 18: 5.5, 19: 5.6, 20: 5.7, 21: 5.78,
+  22: 5.86, 23: 5.94, 24: 6.02, 25: 6.1, 26: 6.14, 27: 6.18,
+  28: 6.22, 29: 6.26, 30: 6.3,
+};
+const HAIRPIN_TRILOOP_CLOSING_AT_DG37 = 0.5;
 const GAS_CONSTANT = 1.98720425864083;
 const REFERENCE_TEMPERATURE_K = 310.15;
 
-function stepParameters(table, step) {
+function stepParameters(table, step, symmetric = true) {
   const normalized = step.replaceAll("U", "T");
-  return table[normalized] || table[reverseComplement(normalized)];
+  if (Object.prototype.hasOwnProperty.call(table, normalized)) return table[normalized];
+  if (!symmetric) throw new Error(`Missing asymmetric nearest-neighbour step: ${step}`);
+  return table[reverseComplement(normalized)];
 }
 
 function duplexTerms(sequence, polymer) {
-  let table; let strand; let deltaH; let deltaS;
+  let table; let symmetric; let deltaH; let deltaS;
   if (polymer === "dna_dna") {
     table = DNA_NN;
-    strand = sequence;
+    symmetric = true;
     deltaH = 0;
     deltaS = 0;
     for (const base of [sequence[0], sequence[sequence.length - 1]]) {
@@ -187,15 +200,59 @@ function duplexTerms(sequence, polymer) {
     if (sequence === reverseComplement(sequence)) deltaS += -1.4;
   } else {
     table = RNA_DNA_NN;
-    strand = reverseComplement(sequence).replaceAll("T", "U");
+    symmetric = false;
     [deltaH, deltaS] = [1.9, -3.9];
   }
-  for (let i = 0; i < strand.length - 1; i += 1) {
-    const [stepH, stepS] = stepParameters(table, strand.slice(i, i + 2));
+  for (let i = 0; i < sequence.length - 1; i += 1) {
+    const [stepH, stepS] = stepParameters(table, sequence.slice(i, i + 2), symmetric);
     deltaH += stepH;
     deltaS += stepS;
   }
   return [deltaH, deltaS];
+}
+
+function hairpinLoopDg37(loopLength) {
+  if (loopLength < 3) throw new Error("hairpin loop_length must be at least 3 nt");
+  if (Object.prototype.hasOwnProperty.call(HAIRPIN_LOOP_DG37, loopLength)) return HAIRPIN_LOOP_DG37[loopLength];
+  return 6.3 + 2.44 * (GAS_CONSTANT / 1000) * REFERENCE_TEMPERATURE_K * Math.log(loopLength / 30);
+}
+
+function hairpinThermo(stemSequence, loopLength, {
+  naMm = 50.0,
+  mgMm = 1.5,
+  dntpMm = 0.0,
+  kMm = 0.0,
+  trisMm = 0.0,
+} = {}) {
+  const naEqMm = naMm + kMm + trisMm / 2 + 120 * Math.sqrt(Math.max(0, mgMm - dntpMm));
+  let deltaH = 0;
+  let deltaS = 0;
+  for (let i = 0; i < stemSequence.length - 1; i += 1) {
+    const [stepH, stepS] = stepParameters(DNA_NN, stemSequence.slice(i, i + 2), true);
+    deltaH += stepH;
+    deltaS += stepS;
+  }
+  if (stemSequence[0] === "A" || stemSequence[0] === "T") {
+    deltaH += DNA_TERMINAL_AT[0];
+    deltaS += DNA_TERMINAL_AT[1];
+  }
+  if (naEqMm > 0) deltaS += 0.368 * (stemSequence.length - 1) * Math.log(naEqMm / 1000);
+  let loopDg37 = hairpinLoopDg37(loopLength);
+  const closingBase = stemSequence[stemSequence.length - 1];
+  if (loopLength === 3 && (closingBase === "A" || closingBase === "T")) {
+    loopDg37 += HAIRPIN_TRILOOP_CLOSING_AT_DG37;
+  }
+  deltaS += -(loopDg37 * 1000) / REFERENCE_TEMPERATURE_K;
+  const deltaG37 = deltaH - (REFERENCE_TEMPERATURE_K * deltaS) / 1000;
+  const tmC = deltaS !== 0 ? (deltaH * 1000) / deltaS - 273.15 : null;
+  return {
+    delta_h_kcal: roundTo(deltaH, 3),
+    delta_s_cal: roundTo(deltaS, 3),
+    delta_g37_kcal: roundTo(deltaG37, 3),
+    loop_penalty_kcal: roundTo(loopDg37, 3),
+    tm_c: tmC === null ? null : roundTo(tmC, 2),
+    model: "santalucia_2004_unimolecular",
+  };
 }
 
 export function duplexThermo(sequence, {
@@ -210,9 +267,9 @@ export function duplexThermo(sequence, {
   if (polymer !== "dna_dna" && polymer !== "rna_dna") throw new Error("polymer must be dna_dna or rna_dna");
   const seq = normalizeDna(sequence);
   for (const value of [naMm, mgMm, dntpMm, kMm, trisMm]) {
-    if (typeof value !== "number" || value < 0) throw new Error("salt inputs must be non-negative numbers");
+    if (typeof value !== "number" || !Number.isFinite(value) || value < 0) throw new Error("salt inputs must be non-negative finite numbers");
   }
-  if (typeof oligoEachNm !== "number" || oligoEachNm <= 0) throw new Error("oligoEachNm must be positive");
+  if (typeof oligoEachNm !== "number" || !Number.isFinite(oligoEachNm) || oligoEachNm <= 0) throw new Error("oligoEachNm must be positive finite");
   const naEqMm = naMm + kMm + trisMm / 2 + 120 * Math.sqrt(Math.max(0, mgMm - dntpMm));
   let [deltaH, deltaS] = duplexTerms(seq, polymer);
   if (naEqMm > 0) deltaS += 0.368 * (seq.length - 1) * Math.log(naEqMm / 1000);
@@ -563,8 +620,8 @@ export function analyzeSite({ sequence, position, alt, editors = null, frame = n
     } else if (aybeContext) {
       aybeContext.purity_caution = true;
       aybeContext.purity_note = "No AYBE PAM/window candidate; A>G byproduct and lower purity remain expected if a guide is found.";
+      aybeContext.pam_class_weakness = editorsChecked.length > 0 && editorsChecked.every((name) => name.startsWith("spg"));
     }
-    if (aybeContext) aybeContext.pam_class_weakness = editorsChecked.some((name) => name.startsWith("spg"));
   }
 
   return {
@@ -1146,7 +1203,59 @@ export function computeMitScore(mismatchPositions1Based, spacerLength) {
   return roundTo(prod * damping * density, 6);
 }
 
-export function scanOfftargets({ protospacer, references, pam = "NGG", maxMismatches = 4, seedLength = 8 }) {
+const CFD_MISMATCH_PENALTIES = {
+  "A|A": [1.0, 0.727272727, 0.705882353, 0.636363636, 0.363636364, 0.714285714, 0.4375, 0.428571429, 0.6, 0.882352941, 0.307692308, 0.333333333, 0.3, 0.533333333, 0.2, 0.0, 0.133333333, 0.5, 0.538461538, 0.6],
+  "A|C": [1.0, 0.8, 0.611111111, 0.625, 0.72, 0.714285714, 0.705882353, 0.733333333, 0.666666667, 0.555555556, 0.65, 0.722222222, 0.652173913, 0.466666667, 0.65, 0.192307692, 0.176470588, 0.4, 0.375, 0.764705882],
+  "A|G": [0.857142857, 0.785714286, 0.428571429, 0.352941176, 0.5, 0.454545455, 0.4375, 0.428571429, 0.571428571, 0.333333333, 0.4, 0.263157895, 0.210526316, 0.214285714, 0.272727273, 0.0, 0.176470588, 0.19047619, 0.206896552, 0.227272727],
+  "C|A": [1.0, 0.909090909, 0.6875, 0.8, 0.636363636, 0.928571429, 0.8125, 0.875, 0.875, 0.941176471, 0.307692308, 0.538461538, 0.7, 0.733333333, 0.066666667, 0.307692308, 0.466666667, 0.642857143, 0.461538462, 0.3],
+  "C|C": [0.913043478, 0.695652174, 0.5, 0.5, 0.6, 0.5, 0.470588235, 0.642857143, 0.619047619, 0.388888889, 0.25, 0.444444444, 0.136363636, 0.0, 0.05, 0.153846154, 0.058823529, 0.133333333, 0.125, 0.058823529],
+  "C|T": [1.0, 0.727272727, 0.866666667, 0.842105263, 0.571428571, 0.928571429, 0.75, 0.65, 0.857142857, 0.866666667, 0.75, 0.714285714, 0.384615385, 0.35, 0.222222222, 1.0, 0.466666667, 0.538461538, 0.428571429, 0.5],
+  "G|A": [1.0, 0.636363636, 0.5, 0.363636364, 0.3, 0.666666667, 0.571428571, 0.625, 0.533333333, 0.8125, 0.384615385, 0.384615385, 0.3, 0.266666667, 0.142857143, 0.0, 0.25, 0.666666667, 0.666666667, 0.7],
+  "G|G": [0.714285714, 0.692307692, 0.384615385, 0.529411765, 0.785714286, 0.681818182, 0.6875, 0.615384615, 0.538461538, 0.4, 0.428571429, 0.529411765, 0.421052632, 0.428571429, 0.272727273, 0.0, 0.235294118, 0.476190476, 0.448275862, 0.428571429],
+  "G|T": [0.9, 0.846153846, 0.75, 0.9, 0.866666667, 1.0, 1.0, 1.0, 0.642857143, 0.933333333, 1.0, 0.933333333, 0.923076923, 0.75, 0.941176471, 1.0, 0.933333333, 0.692307692, 0.714285714, 0.9375],
+  "U|C": [0.956521739, 0.84, 0.5, 0.625, 0.64, 0.571428571, 0.588235294, 0.733333333, 0.619047619, 0.5, 0.4, 0.5, 0.260869565, 0.0, 0.05, 0.346153846, 0.117647059, 0.333333333, 0.25, 0.176470588],
+  "U|G": [0.857142857, 0.857142857, 0.428571429, 0.647058824, 1.0, 0.909090909, 0.6875, 1.0, 0.923076923, 0.533333333, 0.666666667, 0.947368421, 0.789473684, 0.285714286, 0.272727273, 0.666666667, 0.705882353, 0.428571429, 0.275862069, 0.090909091],
+  "U|T": [1.0, 0.846153846, 0.714285714, 0.476190476, 0.5, 0.866666667, 0.875, 0.8, 0.928571429, 0.857142857, 0.75, 0.8, 0.692307692, 0.619047619, 0.578947368, 0.909090909, 0.533333333, 0.666666667, 0.285714286, 0.5625],
+};
+
+const CFD_PAM_SCORES = {
+  AA: 0.0, AC: 0.0, AG: 0.259259259, AT: 0.0,
+  CA: 0.0, CC: 0.0, CG: 0.107142857, CT: 0.0,
+  GA: 0.069444444, GC: 0.022222222, GG: 1.0, GT: 0.016129032,
+  TA: 0.0, TC: 0.0, TG: 0.038961039, TT: 0.0,
+};
+
+const CFD_WT_SPCAS9_PAM_PATTERNS = new Set(["NGG", "NRG"]);
+
+function isWtSpcas9CfdPam(pamPattern) {
+  if (pamPattern === null || pamPattern === undefined) return true;
+  return CFD_WT_SPCAS9_PAM_PATTERNS.has(String(pamPattern).trim().toUpperCase());
+}
+
+export function computeCfdScore(spacer, siteSequence, pamSequence, { pamPattern = null } = {}) {
+  let penalty = 1.0;
+  const spacerLength = spacer.length;
+  for (let ix = 0; ix < spacerLength; ix += 1) {
+    const guideBase = spacer[ix];
+    const siteBase = siteSequence[ix];
+    if (guideBase === siteBase) continue;
+    const tableIndex = 20 - (spacerLength - (ix + 1) + 1);
+    if (tableIndex < 0 || tableIndex > 19) continue;
+    const dnaBase = COMPLEMENT[siteBase];
+    const row = CFD_MISMATCH_PENALTIES[`${guideBase === "T" ? "U" : guideBase}|${dnaBase || ""}`];
+    if (!row) continue;
+    penalty *= row[tableIndex];
+  }
+  let pamWeight = 1.0;
+  if (isWtSpcas9CfdPam(pamPattern)) {
+    const lookedUp = CFD_PAM_SCORES[pamSequence.toUpperCase().slice(-2)];
+    pamWeight = lookedUp === undefined ? 1.0 : lookedUp;
+  }
+  return roundTo(penalty * pamWeight, 6);
+}
+
+export function scanOfftargets({ protospacer, references, pam = "NGG", maxMismatches = 4, seedLength = 8, scoreModel = "mit" }) {
+  if (!["mit", "cfd", "both"].includes(scoreModel)) throw new Error("scoreModel must be mit, cfd, or both");
   const spacer = normalizeDna(protospacer);
   const pamClean = pam.trim().toUpperCase();
   const refMap = typeof references === "string" ? { reference: normalizeDna(references) } : references;
@@ -1154,6 +1263,7 @@ export function scanOfftargets({ protospacer, references, pam = "NGG", maxMismat
   const pamLen = pamClean.length;
   const seedStart = pLen - seedLength + 1;
   const hits = [];
+  const withCfd = scoreModel !== "mit";
 
   for (const [refName, rawSeq] of Object.entries(refMap)) {
     const refSeq = normalizeDna(rawSeq);
@@ -1173,13 +1283,14 @@ export function scanOfftargets({ protospacer, references, pam = "NGG", maxMismat
         const riskTier =
           totalMm === 0 ? "exact_match" :
           seedMm === 0 && totalMm <= 2 ? "high_risk_seed_match" :
-          seedMm <= 1 && totalMm <= 3 ? "moderate_risk" : "low_risk_seed_disrupted";
+          seedMm <= 1 && totalMm <= 3 ? "moderate_risk" :
+          seedMm === 0 ? "low_risk_distal_mismatches" : "low_risk_seed_disrupted";
         const fwdSpan = strand === "+" ? [pStart + 1, pEnd] : [refLen - pEnd + 1, refLen - pStart];
         const pamSpan = strand === "+" ? [pEnd + 1, pEnd + pamLen] : [refLen - (pEnd + pamLen) + 1, refLen - pEnd];
         const align = [...siteSeq].map((ch, idx) => (ch === spacer[idx] ? "." : ch)).join("");
         const mitScore = computeMitScore(mmPos, pLen);
         const winSlice = siteSeq.slice(3, 8);
-        hits.push({
+        const hit = {
           reference: refName,
           strand,
           site_sequence: siteSeq,
@@ -1195,7 +1306,9 @@ export function scanOfftargets({ protospacer, references, pam = "NGG", maxMismat
           window_4_8_has_a: winSlice.includes("A"),
           window_4_8_has_c: winSlice.includes("C"),
           risk_tier: riskTier,
-        });
+        };
+        if (withCfd) hit.cfd_score = computeCfdScore(spacer, siteSeq, pamSeq, { pamPattern: pamClean });
+        hits.push(hit);
       }
     }
   }
@@ -1203,6 +1316,7 @@ export function scanOfftargets({ protospacer, references, pam = "NGG", maxMismat
   hits.sort((a, b) => {
     if (a.total_mismatches !== b.total_mismatches) return a.total_mismatches - b.total_mismatches;
     if (a.mit_score !== b.mit_score) return b.mit_score - a.mit_score;
+    if (withCfd && a.cfd_score !== b.cfd_score) return b.cfd_score - a.cfd_score;
     if (a.seed_mismatches !== b.seed_mismatches) return a.seed_mismatches - b.seed_mismatches;
     if (a.reference !== b.reference) return a.reference < b.reference ? -1 : 1;
     if (a.forward_span[0] !== b.forward_span[0]) return a.forward_span[0] - b.forward_span[0];
@@ -1210,6 +1324,7 @@ export function scanOfftargets({ protospacer, references, pam = "NGG", maxMismat
   });
 
   let offtargetMitSum = 0;
+  let offtargetCfdSum = 0;
   let winACount = 0;
   let winCCount = 0;
   const tierCounts = {};
@@ -1217,26 +1332,37 @@ export function scanOfftargets({ protospacer, references, pam = "NGG", maxMismat
     tierCounts[h.risk_tier] = (tierCounts[h.risk_tier] || 0) + 1;
     if (h.total_mismatches > 0) {
       offtargetMitSum += h.mit_score;
+      if (withCfd) offtargetCfdSum += h.cfd_score;
       if (h.window_4_8_has_a) winACount += 1;
       if (h.window_4_8_has_c) winCCount += 1;
     }
   }
   const localSpec = roundTo(100.0 / (1.0 + offtargetMitSum), 2);
+  const summary = {
+    total_hits: hits.length,
+    local_specificity_score: localSpec,
+    offtarget_hits_with_window_a: winACount,
+    offtarget_hits_with_window_c: winCCount,
+    counts_by_risk_tier: Object.fromEntries(Object.entries(tierCounts).sort(([a], [b]) => (a < b ? -1 : 1))),
+  };
+  if (withCfd) summary.cfd_specificity_score = roundTo(100.0 / (1.0 + offtargetCfdSum), 2);
 
-  return {
+  const report = {
     schema_id: "baseevidence-offtarget-scan/1",
     scope: "local_reference_scan_not_whole_genome",
     protospacer: spacer,
     pam_pattern: pamClean,
-    hits,
-    summary: {
-      total_hits: hits.length,
-      local_specificity_score: localSpec,
-      offtarget_hits_with_window_a: winACount,
-      offtarget_hits_with_window_c: winCCount,
-      counts_by_risk_tier: Object.fromEntries(Object.entries(tierCounts).sort(([a], [b]) => (a < b ? -1 : 1))),
-    },
+    max_mismatches: maxMismatches,
+    seed_length: seedLength,
   };
+  if (scoreModel !== "mit") report.score_model = scoreModel;
+  if (withCfd) {
+    report.cfd_pam_model = isWtSpcas9CfdPam(pamClean) ? "spcas9_wt_ngg" : "spcas9_wt_ngg_inapplicable";
+  }
+  report.references_scanned = Object.fromEntries(Object.entries(refMap).map(([name, seq]) => [name, normalizeDna(seq).length]));
+  report.hits = hits;
+  report.summary = summary;
+  return report;
 }
 
 function allocateLargestRemainder(fractions, total) {
@@ -2381,9 +2507,16 @@ export const TWINPE_PAYLOAD_PRESETS = {
 function buildTwinPeSide({
   editorName, casScaffold, strand, protospacer, pam, pamPattern,
   protoFwdSpan, pamFwdSpan, nickFwdPos, pbsSequence, rttSequence, epegMotif,
+  pbsThermoCache = null, linkerCache = null,
 }) {
-  const pbsGc = gcFraction(pbsSequence);
-  const pbsThermo = calculateDuplexTmC({ sequence: pbsSequence, polymer: "rna_dna" });
+  let pbsGc; let pbsThermo;
+  if (pbsThermoCache !== null && pbsThermoCache.has(pbsSequence)) {
+    [pbsGc, pbsThermo] = pbsThermoCache.get(pbsSequence);
+  } else {
+    pbsGc = gcFraction(pbsSequence);
+    pbsThermo = calculateDuplexTmC({ sequence: pbsSequence, polymer: "rna_dna" });
+    if (pbsThermoCache !== null) pbsThermoCache.set(pbsSequence, [pbsGc, pbsThermo]);
+  }
   const pbsTm = pbsThermo.tm_c;
   const rttStartsWithC = rttSequence.length > 0 && rttSequence[0] === "C";
   const ext3p = rttSequence + pbsSequence;
@@ -2420,7 +2553,14 @@ function buildTwinPeSide({
   };
   if (epegMotif !== null && epegMotif !== undefined) {
     const motifSeq = EPEG_MOTIFS[epegMotif];
-    const [linker, pbsMm, spMm] = selectEpegLinker(pbsSequence, protospacer, motifSeq);
+    const cacheKey = `${pbsSequence}|${protospacer}|${motifSeq}`;
+    let linker; let pbsMm; let spMm;
+    if (linkerCache !== null && linkerCache.has(cacheKey)) {
+      [linker, pbsMm, spMm] = linkerCache.get(cacheKey);
+    } else {
+      [linker, pbsMm, spMm] = selectEpegLinker(pbsSequence, protospacer, motifSeq);
+      if (linkerCache !== null) linkerCache.set(cacheKey, [linker, pbsMm, spMm]);
+    }
     const fullExt = ext3p + linker + motifSeq;
     side.epeg_motif = epegMotif;
     side.epeg_linker = linker;
@@ -2542,6 +2682,9 @@ export function analyzeTwinPe({
     }
   }
 
+  const pbsThermoCache = new Map();
+  const linkerCache = new Map();
+  const overlapThermoCache = new Map();
   let candidates = [];
   for (const a of pegASites) {
     for (const b of pegBSites) {
@@ -2574,8 +2717,14 @@ export function analyzeTwinPe({
 
       const rttA = reverseComplement(flapAFwd);
       const rttB = flapBFwd;
-      const ovGc = gcFraction(overlapSeq);
-      const overlapThermo = calculateDuplexTmC({ sequence: overlapSeq, polymer: "dna_dna" });
+      let ovGc; let overlapThermo;
+      if (overlapThermoCache.has(overlapSeq)) {
+        [ovGc, overlapThermo] = overlapThermoCache.get(overlapSeq);
+      } else {
+        ovGc = gcFraction(overlapSeq);
+        overlapThermo = calculateDuplexTmC({ sequence: overlapSeq, polymer: "dna_dna" });
+        overlapThermoCache.set(overlapSeq, [ovGc, overlapThermo]);
+      }
       const overlapTm = overlapThermo.tm_c;
       if (ovGc < 0.35 || ovGc > 0.7) {
         pairWarnings.push(`Flap overlap GC (${ovGc.toFixed(2)}) lies outside typical 0.35-0.70 annealing range.`);
@@ -2597,6 +2746,8 @@ export function analyzeTwinPe({
         pbsSequence: a.pbs,
         rttSequence: rttA,
         epegMotif,
+        pbsThermoCache,
+        linkerCache,
       });
       const [sideB, warnB] = buildTwinPeSide({
         editorName: b.editor,
@@ -2611,6 +2762,8 @@ export function analyzeTwinPe({
         pbsSequence: b.pbs,
         rttSequence: rttB,
         epegMotif,
+        pbsThermoCache,
+        linkerCache,
       });
       candidates.push({
         inter_nick_distance: interNick,
@@ -2679,7 +2832,7 @@ export function analyzeTwinPe({
  * ------------------------------------------------------------------------- */
 
 export const OLIGO_SCHEMA_ID = "baseevidence-oligo-design/1";
-export const OLIGO_PROFILE_SCHEMA_ID = "baseevidence-oligo-vector-profiles/1";
+export const OLIGO_PROFILE_SCHEMA_ID = "baseevidence-oligo-vector-profiles/2";
 export const GUIDE_TYPES = ["sgRNA", "pegRNA", "epegRNA", "twinPE"];
 export const OLIGO_ROLES = [
   "spacer_top", "spacer_bottom", "scaffold_top", "scaffold_bottom",
@@ -2751,9 +2904,26 @@ function alignmentRecord(seqA, seqB, offset, aLo, aHi, bLo, bHi) {
   const runEnd = runStart + runLen;
   const pairedSegmentA = aSegment.slice(runStart, runEnd);
   const pairedSegmentB = reverseComplement(bSegment.slice(runStart, runEnd));
-  const aThreePrimePaired = aHi === seqA.length && runEnd === aSegment.length;
-  const bThreePrimePaired = bLo === 0 && runStart === 0;
-  const extendable = (aThreePrimePaired && runLen >= 3) || (bThreePrimePaired && runLen >= 3);
+  let threePrimeRunA = 0;
+  if (aHi === seqA.length) {
+    let idx = aSegment.length - 1;
+    while (idx >= 0 && aSegment[idx] === bSegment[idx]) {
+      threePrimeRunA += 1;
+      idx -= 1;
+    }
+  }
+  let threePrimeRunB = 0;
+  if (bLo === 0) {
+    let idx = 0;
+    while (idx < aSegment.length && aSegment[idx] === bSegment[idx]) {
+      threePrimeRunB += 1;
+      idx += 1;
+    }
+  }
+  const aThreePrimePaired = threePrimeRunA >= 1;
+  const bThreePrimePaired = threePrimeRunB >= 1;
+  const threePrimePairedBases = Math.max(threePrimeRunA, threePrimeRunB);
+  const extendable = threePrimePairedBases >= 3;
   return {
     offset,
     a_span_1based: [aLo + 1, aHi],
@@ -2768,6 +2938,9 @@ function alignmentRecord(seqA, seqB, offset, aLo, aHi, bLo, bHi) {
     three_prime_paired_b: bThreePrimePaired,
     three_prime_paired: aThreePrimePaired || bThreePrimePaired,
     both_three_prime_paired: aThreePrimePaired && bThreePrimePaired,
+    three_prime_paired_bases_a: threePrimeRunA,
+    three_prime_paired_bases_b: threePrimeRunB,
+    three_prime_paired_bases: threePrimePairedBases,
     extendable,
   };
 }
@@ -2781,10 +2954,11 @@ function compareKey(a, b) {
 }
 
 function bestDimerAlignment(seqA, seqB, { minPaired, requireExtendable = false }) {
-  if (minPaired < 1) throw new Error("min_paired must be at least 1");
+  if (!Number.isInteger(minPaired) || minPaired < 1) throw new Error("min_paired must be at least 1");
   const bRc = reverseComplement(seqB);
   let best = null;
   let bestKey = null;
+  const min3p = Math.max(3, minPaired);
   for (let offset = -(seqA.length - 1); offset < bRc.length; offset += 1) {
     const aLo = Math.max(0, -offset);
     const bLo = Math.max(0, offset);
@@ -2794,16 +2968,27 @@ function bestDimerAlignment(seqA, seqB, { minPaired, requireExtendable = false }
     const bHi = bLo + overlap;
     const record = alignmentRecord(seqA, seqB, offset, aLo, aHi, bLo, bHi);
     if (record.paired_bases < minPaired) continue;
-    if (requireExtendable && !record.extendable) continue;
-    const key = [
-      -record.paired_bases,
-      record.extendable ? 0 : 1,
-      -record.total_paired_bases,
-      record.mismatches,
-      -record.overlap_length,
-      Math.abs(offset),
-      offset,
-    ];
+    if (requireExtendable && (!record.extendable || record.three_prime_paired_bases < min3p)) continue;
+    const key = requireExtendable
+      ? [
+        -record.three_prime_paired_bases,
+        -record.paired_bases,
+        -record.total_paired_bases,
+        record.mismatches,
+        -record.overlap_length,
+        Math.abs(offset),
+        offset,
+      ]
+      : [
+        -record.paired_bases,
+        record.extendable ? 0 : 1,
+        -record.three_prime_paired_bases,
+        -record.total_paired_bases,
+        record.mismatches,
+        -record.overlap_length,
+        Math.abs(offset),
+        offset,
+      ];
     if (bestKey === null || compareKey(key, bestKey) < 0) {
       bestKey = key;
       best = record;
@@ -2830,6 +3015,12 @@ export function bestThreePrimeSelfDimer(sequence) {
   return bestDimerAlignment(seq, seq, { minPaired: 3, requireExtendable: true });
 }
 
+export function bestThreePrimeCrossDimer(seqA, seqB) {
+  const a = normalizeDna(seqA);
+  const b = normalizeDna(seqB);
+  return bestDimerAlignment(a, b, { minPaired: 3, requireExtendable: true });
+}
+
 export function bestHairpin(sequence) {
   const seq = normalizeDna(sequence);
   let best = null;
@@ -2845,18 +3036,21 @@ export function bestHairpin(sequence) {
       if (stem < 3) continue;
       const leftArm = seq.slice(left - stem + 1, left + 1);
       const rightArm = seq.slice(right, right + stem);
-      const thermo = calculateDuplexTmC({ sequence: leftArm, polymer: "dna_dna" });
+      const loopLength = right - left - 1;
+      const thermo = hairpinThermo(leftArm, loopLength);
       const record = {
         left_arm_start_1based: left - stem + 2,
         left_arm_end_1based: left + 1,
         right_arm_start_1based: right + 1,
         right_arm_end_1based: right + stem,
-        loop_length: right - left - 1,
+        loop_length: loopLength,
         stem_length: stem,
         stem_sequence: leftArm,
         stem_reverse_complement: rightArm,
         delta_g37_kcal: thermo.delta_g37_kcal,
+        loop_penalty_kcal: thermo.loop_penalty_kcal,
         tm_c: thermo.tm_c,
+        model: thermo.model,
       };
       const key = [record.delta_g37_kcal, -record.stem_length, record.loop_length, record.left_arm_start_1based];
       if (best === null) {
@@ -2887,10 +3081,12 @@ export function assessOligo(sequence, { partner = null } = {}) {
   if (hairpin !== null) warnings.push("Hairpin with a stem of at least 3 bp.");
 
   let crossDimer = null;
+  let threePrimeCrossDimer = null;
   if (partner !== null) {
     const partnerSeq = normalizeDna(partner);
     crossDimer = bestDuplexAlignment(seq, partnerSeq, { minPaired: 3 });
-    if (crossDimer !== null && crossDimer.extendable) warnings.push("Extendable cross-dimer with the partner oligo.");
+    threePrimeCrossDimer = bestThreePrimeCrossDimer(seq, partnerSeq);
+    if (threePrimeCrossDimer !== null) warnings.push("Extendable cross-dimer with the partner oligo.");
   }
 
   return {
@@ -2909,6 +3105,7 @@ export function assessOligo(sequence, { partner = null } = {}) {
     three_prime_self_dimer: threePrime,
     hairpin,
     cross_dimer: crossDimer,
+    three_prime_cross_dimer: threePrimeCrossDimer,
     warnings,
     checks: {
       length_18_to_30: seq.length >= 18 && seq.length <= 30,
@@ -2920,14 +3117,43 @@ export function assessOligo(sequence, { partner = null } = {}) {
   };
 }
 
+function validateSiteBlock(vectorName, vector, sizeBp) {
+  const sites = vector.bsai_sites_1based;
+  requireTrue(Array.isArray(sites) && sites.length > 0,
+    `Vector ${vectorName} bsai_sites_1based must be a non-empty list`);
+  requireTrue(sites.length === vector.bsai_site_count,
+    `Vector ${vectorName} bsai_site_count does not match bsai_sites_1based`);
+  requireTrue(vector.extra_bsai_sites === (sites.length > 2),
+    `Vector ${vectorName} extra_bsai_sites is inconsistent with the site table`);
+  let previous = 0;
+  for (const site of sites) {
+    requireTrue(site !== null && typeof site === "object", `Vector ${vectorName} has a malformed BsaI site entry`);
+    const start = site.start;
+    requireTrue(Number.isInteger(start) && start > previous,
+      `Vector ${vectorName} BsaI sites must be strictly ascending 1-based starts`);
+    requireTrue(start >= 1 && start <= sizeBp,
+      `Vector ${vectorName} BsaI start ${start} is outside 1..${sizeBp}`);
+    const recognition = site.recognition;
+    requireTrue(recognition === "GGTCTC" || recognition === "GAGACC",
+      `Vector ${vectorName} BsaI recognition must be GGTCTC or GAGACC`);
+    const expectedTopCut = recognition === "GGTCTC" ? start + 6 : start - 6;
+    requireTrue(site.top_cut === expectedTopCut,
+      `Vector ${vectorName} BsaI top_cut must be ${expectedTopCut} for ${recognition} at ${start}`);
+    requireTrue(site.bottom_cut === expectedTopCut + 4,
+      `Vector ${vectorName} BsaI bottom_cut must be ${expectedTopCut + 4}`);
+    previous = start;
+  }
+}
+
 export function validateVectorProfiles(document) {
   requireTrue(document !== null && typeof document === "object" && !Array.isArray(document),
     "Vector profile document must be a JSON object");
   requireTrue(document.schema_id === OLIGO_PROFILE_SCHEMA_ID,
     `Vector profile schema_id must be ${OLIGO_PROFILE_SCHEMA_ID}`);
   requireTrue(document.in_silico_only === true, "Vector profiles must declare in_silico_only: true");
-  requireTrue(typeof document.access_note === "string" && document.access_note.toLowerCase().includes("login"),
-    "Vector profile access_note must record the Addgene login gate");
+  requireTrue(typeof document.access_note === "string" &&
+    ["login", "portal", "api", "token"].some((marker) => document.access_note.toLowerCase().includes(marker)),
+    "Vector profile access_note must record the Addgene login/portal/API/token gate");
 
   const rules = document.enzyme_rules;
   requireTrue(rules !== null && typeof rules === "object", "Vector profiles need enzyme_rules");
@@ -3016,6 +3242,29 @@ export function validateVectorProfiles(document) {
       requireTrue(typeof digest === "string" && /^[0-9a-f]{64}$/.test(digest),
         `Vector ${name} has a malformed SHA-256`);
     }
+    if (Object.prototype.hasOwnProperty.call(vector, "bsai_sites_1based")) {
+      requireTrue(Number.isInteger(vector.size_bp) && vector.size_bp > 0,
+        `Vector ${name} needs a positive size_bp for its BsaI site table`);
+      validateSiteBlock(name, vector, vector.size_bp);
+    }
+    if (vector.excised_stuffer_bp !== null && vector.excised_stuffer_bp !== undefined) {
+      requireTrue(Number.isInteger(vector.excised_stuffer_bp) && vector.excised_stuffer_bp >= 0 && vector.excised_stuffer_bp < vector.size_bp,
+        `Vector ${name} excised_stuffer_bp must be an integer in 0..size_bp-1`);
+      if (Array.isArray(vector.bsai_sites_1based) && vector.bsai_sites_1based.length === 2) {
+        const expectedStuffer = vector.bsai_sites_1based[1].top_cut - vector.bsai_sites_1based[0].top_cut;
+        requireTrue(vector.excised_stuffer_bp === expectedStuffer,
+          `Vector ${name} excised_stuffer_bp ${vector.excised_stuffer_bp} does not match BsaI cut span ${expectedStuffer}`);
+      }
+    }
+    if (vector.sequence_canonical_sha256 !== null && vector.sequence_canonical_sha256 !== undefined) {
+      requireTrue(typeof vector.sequence_canonical_sha256 === "string" &&
+        /^[0-9a-f]{64}$/.test(vector.sequence_canonical_sha256),
+        `Vector ${name} has a malformed sequence_canonical_sha256`);
+    }
+    requireTrue(vector.depositor_to_map_rotation_bp === null ||
+      vector.depositor_to_map_rotation_bp === undefined ||
+      (Number.isInteger(vector.depositor_to_map_rotation_bp) && vector.depositor_to_map_rotation_bp >= 0),
+      `Vector ${name} has a bad depositor_to_map_rotation_bp`);
   }
 
   for (const [name, vector] of Object.entries(vectors)) {
@@ -3221,21 +3470,67 @@ function junction(leftPart, rightPart, leftOverhang, rightOverhang, {
   };
 }
 
-function buildLigation({ parts, junctions, vector, rightOverhang }) {
+function scanEnzymeSites(sequence, recognition) {
+  requireTrue(isDna(sequence), "sequence must contain only A/C/G/T");
+  requireTrue(typeof recognition === "string" && recognition.length >= 4 && recognition.length <= 8 && isDna(recognition),
+    "recognition must be a short ACGT motif");
+  const starts = new Set();
+  for (const pattern of new Set([recognition, reverseComplement(recognition)])) {
+    let offset = sequence.indexOf(pattern);
+    while (offset !== -1) {
+      starts.add(offset + 1);
+      offset = sequence.indexOf(pattern, offset + 1);
+    }
+  }
+  return [...starts].sort((a, b) => a - b);
+}
+
+function buildLigation({ parts, junctions, vector, rightOverhang, rule = null }) {
   const top = parts.map((part) => part.top).join("");
   const bottom = [...parts].reverse().map((part) => part.bottom).join("");
   requireTrue(isDna(top) && isDna(bottom), "Assembled insert is not ACGT");
   requireTrue(junctions.every((j) => j.paired), "A ligation junction is unpaired");
   const rcBottom = reverseComplement(bottom);
   const leftOverhang = junctions[0].expected_overhang;
+  const leftActual = junctions[0].actual_overhang;
   const right = rightOverhang;
   requireTrue(rcBottom.endsWith(right),
     "Bottom terminal overhang does not encode the vector-right overhang");
-  requireTrue(top.startsWith(junctions[0].actual_overhang) || parts[0].name !== "spacer",
+  requireTrue(top.startsWith(leftActual) || parts[0].name !== "spacer",
     "Top does not start with its left overhang");
+  requireTrue(top.length === rcBottom.length,
+    "Assembled insert top and bottom strands have mismatched lengths");
+  requireTrue(top.slice(leftActual.length) === rcBottom.slice(0, -right.length),
+    "Assembled insert interior strands are not Watson-Crick complementary");
+  if (rule !== null) {
+    const leftCtx = vector.left_junction_context_top || "";
+    const rightCtx = vector.right_junction_context_top || "";
+    const assembledContext = leftCtx + top + right + rightCtx;
+    const junctionSites = scanEnzymeSites(assembledContext, rule.recognition);
+    requireTrue(junctionSites.length === 0,
+      `Assembled insert/vector junction creates an unintended ${vector.cloning_enzyme || "cloning"} site at offset(s) [${junctionSites.join(", ")}]`);
+  }
   const insertLength = top.length;
   const vectorSize = vector.size_bp;
   requireTrue(Number.isInteger(vectorSize) && vectorSize > 0, "Selected vector has no size_bp");
+  let excisedStuffer = vector.excised_stuffer_bp;
+  if (excisedStuffer === null || excisedStuffer === undefined) {
+    if (Array.isArray(vector.bsai_sites_1based) && vector.bsai_sites_1based.length === 2) {
+      excisedStuffer = vector.bsai_sites_1based[1].top_cut - vector.bsai_sites_1based[0].top_cut;
+    } else {
+      excisedStuffer = null;
+    }
+  }
+  let circularSize;
+  let includesUnexcised;
+  if (Number.isInteger(excisedStuffer) && excisedStuffer >= 0 && excisedStuffer < vectorSize) {
+    circularSize = vectorSize - excisedStuffer + insertLength;
+    includesUnexcised = false;
+  } else {
+    excisedStuffer = null;
+    circularSize = vectorSize + insertLength;
+    includesUnexcised = true;
+  }
   return {
     assembled_insert_top_5to3: top,
     assembled_insert_bottom_5to3: bottom,
@@ -3246,7 +3541,10 @@ function buildLigation({ parts, junctions, vector, rightOverhang }) {
     junction_count: junctions.length,
     insert_length_bp: insertLength,
     vector_size_bp: vectorSize,
-    circular_size_bp: vectorSize + insertLength,
+    excised_stuffer_bp: excisedStuffer,
+    circular_size_bp: circularSize,
+    circular_size_includes_unexcised_stuffer: includesUnexcised,
+    junction_enzyme_sites_clean: true,
     reconstruction_round_trip: true,
   };
 }
@@ -3355,6 +3653,8 @@ function buildNickGuide({ nick, vector, scaffold, enzyme, rule, prefix }) {
   let spacer = nick.protospacer;
   [spacer] = applyU6G(spacer);
   validateSpacer(spacer, enzyme, rule, { label: "nick spacer" });
+  requireTrue(vector.addgene_id !== "174038",
+    "PE3 nicking sgRNAs must not be cloned into #174038 (which appends tevopreQ1); route to #132777 or a BbsI/BsmBI sgRNA vector");
   let parts; let junctions; let rightOverhang;
   if (enzyme === "BsaI") {
     const terminal = vector.extension_bottom_overhang_5to3;
@@ -3630,6 +3930,12 @@ export function designGuideOligos({
   };
   report.warnings.push(...(analysis.warnings || []));
 
+  const [pe3VectorName, pe3Vector] = vector.addgene_id === "174038"
+    ? ["pU6-pegRNA-GG-acceptor", profiles.vectors["pU6-pegRNA-GG-acceptor"]]
+    : [vectorName, vector];
+  const pe3Enzyme = pe3Vector.cloning_enzyme || enzyme;
+  const pe3Rule = enzymeRule(profiles, pe3Enzyme);
+
   if (guideType === "twinPE") {
     const pair = candidate;
     report.warnings.push(...(pair.warnings || []));
@@ -3640,16 +3946,21 @@ export function designGuideOligos({
       validateSpacer(spacer, enzyme, rule, { label: `${sideName} spacer` });
       const fullExtension = fullEpegExtension(side);
       requireTrue(typeof fullExtension === "string" && fullExtension, "twinPE side has no epeg extension");
-      const extension = vector.addgene_id === "174038" ? side.extension_3p_sequence : fullExtension;
-      validateExtension(extension, enzyme, rule);
+      let extension;
       if (vector.addgene_id === "174038") {
+        extension = side.extension_3p_sequence + (side.epeg_linker || "");
         requireTrue(!extension.includes("CGCGGTTCTAT"), "#174038 insert extension must exclude the vector-supplied motif");
+        requireTrue(extension + EPEG_MOTIFS.tevopreQ1 === fullExtension,
+          "#174038 insert extension plus vector tevopreQ1 must match full epegRNA extension");
+      } else {
+        extension = fullExtension;
       }
+      validateExtension(extension, enzyme, rule);
       const [oligos, ligParts] = buildThreePartInsert({
         spacer, extension, vector, scaffold, prefix: sideName,
       });
       const ligation = buildLigation({
-        parts: ligParts.parts, junctions: ligParts.junctions, vector, rightOverhang: ligParts.right_overhang,
+        parts: ligParts.parts, junctions: ligParts.junctions, vector, rightOverhang: ligParts.right_overhang, rule,
       });
       const syntheticSeq = spacer + scaffold.sequence_5to3 + fullExtension;
       const flags = syntheticFlags(syntheticSeq.length);
@@ -3674,7 +3985,7 @@ export function designGuideOligos({
     report.ligation = { kind: "twinPE_two_vector_inserts", inserts: pairInserts };
     if (includePe3) {
       report.pe3_guides = twinpePe3Guides(
-        seq, editStart, editorList, vector, scaffold, enzyme, rule, report, pbs, rtt,
+        seq, editStart, editorList, pe3Vector, scaffold, pe3Enzyme, pe3Rule, report, pbs, rtt,
       );
     }
   } else {
@@ -3687,7 +3998,7 @@ export function designGuideOligos({
         spacer, vector, scaffold, enzyme, prefix: "",
       });
       const ligation = buildLigation({
-        parts: ligParts.parts, junctions: ligParts.junctions, vector, rightOverhang: ligParts.right_overhang,
+        parts: ligParts.parts, junctions: ligParts.junctions, vector, rightOverhang: ligParts.right_overhang, rule,
       });
       const syntheticSeq = spacer + scaffold.sequence_5to3;
       report.oligos.push(...oligos);
@@ -3707,9 +4018,13 @@ export function designGuideOligos({
           requireTrue(motif === null || motif === "tevopreQ1", "#174038 supplies tevopreQ1; choose mpknot with #132777");
         }
         syntheticExtension = fullExtension;
-        extension = vector.addgene_id === "174038" ? candidate.extension_3p_sequence : fullExtension;
         if (vector.addgene_id === "174038") {
+          extension = candidate.extension_3p_sequence + (candidate.epeg_linker || "");
           requireTrue(!extension.includes("CGCGGTTCTAT"), "#174038 insert extension must exclude the vector-supplied motif");
+          requireTrue(extension + EPEG_MOTIFS.tevopreQ1 === fullExtension,
+            "#174038 insert extension plus vector tevopreQ1 must match full epegRNA extension");
+        } else {
+          extension = fullExtension;
         }
       } else {
         extension = candidate.extension_3p_sequence;
@@ -3721,7 +4036,7 @@ export function designGuideOligos({
         spacer, extension, vector, scaffold, prefix: "",
       });
       const ligation = buildLigation({
-        parts: ligParts.parts, junctions: ligParts.junctions, vector, rightOverhang: ligParts.right_overhang,
+        parts: ligParts.parts, junctions: ligParts.junctions, vector, rightOverhang: ligParts.right_overhang, rule,
       });
       const syntheticSeq = spacer + scaffold.sequence_5to3 + syntheticExtension;
       report.oligos.push(...oligos);
@@ -3734,7 +4049,7 @@ export function designGuideOligos({
       report.ligation = ligation;
       if (includePe3 && (candidate.pe3_nick_guides || []).length) {
         report.pe3_guides = buildPe3Guides(
-          candidate.pe3_nick_guides.slice(0, 2), vector, scaffold, enzyme, rule, report,
+          candidate.pe3_nick_guides.slice(0, 2), pe3Vector, scaffold, pe3Enzyme, pe3Rule, report,
         );
       } else if (includePe3) {
         report.warnings.push("No PE3 nicking guide found within the configured distance.");
@@ -3762,14 +4077,29 @@ export function designGuideOligos({
       "Ligate, transform, and sequence-verify all junctions.",
     ],
   };
+  if (includePe3 && report.pe3_guides && report.pe3_guides.length) {
+    report.order_route.pe3_vector = pe3VectorName;
+    report.order_route.pe3_vector_addgene_id = pe3Vector.addgene_id;
+  }
   report.notes.push(
     `Vector ${vectorName} (#${vector.addgene_id}); enzyme ${enzyme}; route ${report.order_route.strategy}.`,
     "All coordinates are in-silico; confirm the vector map and sequence before ordering.",
   );
-  if (["pegRNA", "epegRNA", "twinPE"].includes(guideType) && vector.addgene_id === "174038") {
+  if (["epegRNA", "twinPE"].includes(guideType) && vector.addgene_id === "174038") {
     report.notes.push(
-      "#174038 supplies the trimmed tevopreQ1 after CGCG: the insert extension is RTT+PBS only, " +
-      "while the standalone synthetic RNA appends the selected linker+motif.",
+      "#174038 supplies the 37-nt tevopreQ1 motif starting at the CGCG overhang (no linker): " +
+      "the insert extension carries RTT+PBS+linker so the cloned plasmid transcribes the same " +
+      "epegRNA as the standalone synthetic RNA.",
+    );
+  } else if (guideType === "pegRNA" && vector.addgene_id === "174038") {
+    report.notes.push(
+      "#174038 supplies tevopreQ1 after CGCG; use #132777 for plain pegRNAs without a 3' motif.",
+    );
+  }
+  if (includePe3 && report.pe3_guides && report.pe3_guides.length && vector.addgene_id === "174038") {
+    report.notes.push(
+      "PE3 nicking sgRNAs are routed to pU6-pegRNA-GG-acceptor (#132777, AAAA/TTTT junction) " +
+      "instead of #174038 so they do not acquire a 3' tevopreQ1 motif.",
     );
   }
   Object.assign(report.verification, {
@@ -3856,16 +4186,32 @@ function buildPe3Guides(nicks, vector, scaffold, enzyme, rule, report) {
   return built;
 }
 
-function primerRecord(sequence, start0, end0, role) {
-  const seq = role === "primer_forward" ? sequence.slice(start0, end0) : reverseComplement(sequence.slice(start0, end0));
+function screenPrimer(sequence, start0, end0, role) {
+  const length = end0 - start0;
+  if (length < PRIMER_MIN_NT || length > PRIMER_MAX_NT) return null;
+  let seq;
+  if (role === "primer_forward") {
+    if (!"GC".includes(sequence[end0 - 1])) return null;
+    seq = sequence.slice(start0, end0);
+  } else {
+    if (!"GC".includes(sequence[start0])) return null;
+    seq = reverseComplement(sequence.slice(start0, end0));
+  }
+  let gcCount = 0;
+  for (const base of seq) if (base === "G" || base === "C") gcCount += 1;
+  const gcPct = roundTo((100 * gcCount) / length, 2);
+  if (gcPct < PRIMER_GC_MIN || gcPct > PRIMER_GC_MAX) return null;
+  const homo = longestHomopolymer(seq);
+  if (homo > PRIMER_MAX_HOMOPOLYMER) return null;
   const thermo = calculateDuplexTmC({ sequence: seq });
-  return {
+  if (thermo.tm_c === null || thermo.tm_c < 50 || thermo.tm_c > 70) return null;
+  const record = {
     name: role,
     sequence_5to3: seq,
     scale: "25nmol",
     purification: "desalted",
     role,
-    length_nt: seq.length,
+    length_nt: length,
     tm_c: thermo.tm_c,
     gc_pct: thermo.gc_pct,
     orientation: role === "primer_forward" ? "top" : "bottom",
@@ -3876,15 +4222,8 @@ function primerRecord(sequence, start0, end0, role) {
     end_1based: end0,
     thermo_inputs: thermo.inputs,
   };
-}
-
-function primerOk(record) {
-  if (record.length_nt < PRIMER_MIN_NT || record.length_nt > PRIMER_MAX_NT) return false;
-  if (record.gc_pct < PRIMER_GC_MIN || record.gc_pct > PRIMER_GC_MAX) return false;
-  if (record.tm_c === null || record.tm_c < 50 || record.tm_c > 70) return false;
-  if (assessOligo(record.sequence_5to3).longest_homopolymer > PRIMER_MAX_HOMOPOLYMER) return false;
-  if (!"GC".includes(record.sequence_5to3[record.sequence_5to3.length - 1])) return false;
-  return true;
+  const has3pDimer = bestThreePrimeSelfDimer(seq) !== null;
+  return [record, homo, has3pDimer];
 }
 
 export function designAmpliconPrimers({
@@ -3900,33 +4239,47 @@ export function designAmpliconPrimers({
   requireTrue(editStart >= 1 && editStart <= editEnd && editEnd <= seq.length,
     "Require 1 <= edit_start <= edit_end <= sequence length");
   requireTrue(Number.isInteger(topN) && topN >= 1 && topN <= 20, "top_n must be an integer between 1 and 20");
+  requireTrue(compactWindowMode === null || typeof compactWindowMode === "boolean",
+    "compact_window_mode must be True, False, or None");
+
+  const fwdEndLimit = compactWindowMode === false
+    ? editStart - 1 - PRIMER_MIN_CLEARANCE_BP
+    : editStart - 1;
+  const revStartMin = compactWindowMode === false
+    ? editEnd + PRIMER_MIN_CLEARANCE_BP
+    : editEnd;
 
   const fwdCache = new Map();
+  for (let start = 0; start < Math.max(0, fwdEndLimit - PRIMER_MIN_NT + 1); start += 1) {
+    const maxEnd = Math.min(fwdEndLimit, start + PRIMER_MAX_NT);
+    for (let end = start + PRIMER_MIN_NT; end <= maxEnd; end += 1) {
+      const screened = screenPrimer(seq, start, end, "primer_forward");
+      if (screened !== null) fwdCache.set(`${start}|${end}`, screened);
+    }
+  }
+
   const revCache = new Map();
-  for (let start = 0; start < seq.length; start += 1) {
-    for (let length = PRIMER_MIN_NT; length <= PRIMER_MAX_NT; length += 1) {
-      const end = start + length;
-      if (end > seq.length) break;
-      const forward = primerRecord(seq, start, end, "primer_forward");
-      if (primerOk(forward)) fwdCache.set(`${start}|${end}`, [forward, assessOligo(forward.sequence_5to3)]);
-      const reverse = primerRecord(seq, start, end, "primer_reverse");
-      if (primerOk(reverse)) revCache.set(`${start}|${end}`, [reverse, assessOligo(reverse.sequence_5to3)]);
+  for (let start = revStartMin; start < Math.max(revStartMin, seq.length - PRIMER_MIN_NT + 1); start += 1) {
+    const maxEnd = Math.min(seq.length, start + PRIMER_MAX_NT);
+    for (let end = start + PRIMER_MIN_NT; end <= maxEnd; end += 1) {
+      const screened = screenPrimer(seq, start, end, "primer_reverse");
+      if (screened !== null) revCache.set(`${start}|${end}`, screened);
     }
   }
 
   function evaluate(fStart, fEnd, rStart, rEnd, compact) {
-    const fKey = `${fStart}|${fEnd}`;
-    const rKey = `${rStart}|${rEnd}`;
-    if (!fwdCache.has(fKey) || !revCache.has(rKey)) return null;
-    const [forward, fAssess] = fwdCache.get(fKey);
-    const [reverse, rAssess] = revCache.get(rKey);
+    const fEntry = fwdCache.get(`${fStart}|${fEnd}`);
+    const rEntry = revCache.get(`${rStart}|${rEnd}`);
+    if (!fEntry || !rEntry) return null;
+    const [forward, fHomo, fDimer] = fEntry;
+    const [reverse, rHomo, rDimer] = rEntry;
     const dimerFlags = [];
-    if (fAssess.three_prime_self_dimer) dimerFlags.push("forward");
-    if (rAssess.three_prime_self_dimer) dimerFlags.push("reverse");
+    if (fDimer) dimerFlags.push("forward");
+    if (rDimer) dimerFlags.push("reverse");
     const tmDiff = roundTo(Math.abs(forward.tm_c - reverse.tm_c), 2);
     const gcDev = roundTo(Math.abs(forward.gc_pct - 50) + Math.abs(reverse.gc_pct - 50), 2);
-    const homoMax = Math.max(fAssess.longest_homopolymer, rAssess.longest_homopolymer);
-    const leftClear = editStart - fEnd;
+    const homoMax = Math.max(fHomo, rHomo);
+    const leftClear = editStart - 1 - fEnd;
     const rightClear = rStart - editEnd;
     const clearanceOk = leftClear >= PRIMER_MIN_CLEARANCE_BP && rightClear >= PRIMER_MIN_CLEARANCE_BP;
     const productLength = rEnd - fStart;
@@ -3964,34 +4317,37 @@ export function designAmpliconPrimers({
   }
 
   const standard = [];
-  const standardFStartMax = Math.max(0, editStart - 1 - PRIMER_MIN_CLEARANCE_BP - PRIMER_MIN_NT + 1);
-  for (let fStart = 0; fStart <= standardFStartMax; fStart += 1) {
-    for (let fLen = PRIMER_MIN_NT; fLen <= PRIMER_MAX_NT; fLen += 1) {
-      const fEnd = fStart + fLen;
-      if (fEnd > editStart - 1 - PRIMER_MIN_CLEARANCE_BP) break;
-      for (let productLen = PRIMER_STANDARD_MIN_BP; productLen <= PRIMER_STANDARD_MAX_BP; productLen += 1) {
-        const rEnd = fStart + productLen;
-        if (rEnd > seq.length) break;
-        for (let rLen = PRIMER_MIN_NT; rLen <= PRIMER_MAX_NT; rLen += 1) {
-          const rStart = rEnd - rLen;
-          if (rStart < editEnd + PRIMER_MIN_CLEARANCE_BP) continue;
-          if (rStart <= fEnd) continue;
-          const pair = evaluate(fStart, fEnd, rStart, rEnd, false);
-          if (pair !== null) standard.push(pair);
+  if (compactWindowMode !== true) {
+    const stdFLimit = editStart - 1 - PRIMER_MIN_CLEARANCE_BP;
+    const stdRMin = editEnd + PRIMER_MIN_CLEARANCE_BP;
+    for (let fStart = 0; fStart < Math.max(0, stdFLimit - PRIMER_MIN_NT + 1); fStart += 1) {
+      for (let fLen = PRIMER_MIN_NT; fLen <= PRIMER_MAX_NT; fLen += 1) {
+        const fEnd = fStart + fLen;
+        if (fEnd > stdFLimit) break;
+        if (!fwdCache.has(`${fStart}|${fEnd}`)) continue;
+        for (let productLen = PRIMER_STANDARD_MIN_BP; productLen <= PRIMER_STANDARD_MAX_BP; productLen += 1) {
+          const rEnd = fStart + productLen;
+          if (rEnd > seq.length) break;
+          for (let rLen = PRIMER_MIN_NT; rLen <= PRIMER_MAX_NT; rLen += 1) {
+            const rStart = rEnd - rLen;
+            if (rStart < stdRMin || rStart <= fEnd) continue;
+            const pair = evaluate(fStart, fEnd, rStart, rEnd, false);
+            if (pair !== null) standard.push(pair);
+          }
         }
       }
     }
   }
 
   const autoCompact = compactWindowMode === null && !standard.length;
-  const useCompact = compactWindowMode === true || autoCompact || !standard.length;
+  const useCompact = compactWindowMode === true || autoCompact;
   const compactPairs = [];
   if (useCompact) {
-    const compactFStartMax = Math.max(0, editStart - 1);
-    for (let fStart = 0; fStart <= compactFStartMax; fStart += 1) {
+    for (let fStart = 0; fStart < Math.max(0, editStart - 1 - PRIMER_MIN_NT + 1); fStart += 1) {
       for (let fLen = PRIMER_MIN_NT; fLen <= PRIMER_MAX_NT; fLen += 1) {
         const fEnd = fStart + fLen;
-        if (fEnd > editStart) break;
+        if (fEnd > editStart - 1) break;
+        if (!fwdCache.has(`${fStart}|${fEnd}`)) continue;
         for (let rLen = PRIMER_MIN_NT; rLen <= PRIMER_MAX_NT; rLen += 1) {
           for (let rEnd = seq.length; rEnd > editEnd + rLen - 1; rEnd -= 1) {
             const rStart = rEnd - rLen;
@@ -4006,14 +4362,13 @@ export function designAmpliconPrimers({
       }
     }
   }
-  let candidates = (compactWindowMode === true || autoCompact) ? compactPairs : standard;
-  if (!candidates.length) candidates = [...standard, ...compactPairs];
+  const candidates = useCompact ? compactPairs : standard;
   const rankCompare = (a, b) => compareKey(a._rank, b._rank);
   candidates.sort(rankCompare);
   const shortlist = candidates.slice(0, 50);
   for (const pair of shortlist) {
-    const cross = assessOligo(pair.forward.sequence_5to3, { partner: pair.reverse.sequence_5to3 });
-    if (cross.cross_dimer && cross.cross_dimer.extendable) {
+    const cross = bestThreePrimeCrossDimer(pair.forward.sequence_5to3, pair.reverse.sequence_5to3);
+    if (cross !== null) {
       pair.warnings.push("Dimer caution (cross).");
       pair._rank[6] = 1;
     }

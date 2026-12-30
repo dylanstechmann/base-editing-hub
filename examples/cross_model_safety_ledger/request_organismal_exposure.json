@@ -1,0 +1,65 @@
+{
+  "claims": [
+    {
+      "claim_id": "SYNTHETIC-organismal-exposure-research-completeness-not-pk-safety-harm-or-readiness",
+      "claim_kind": "research_evidence_completeness",
+      "requirements": [
+        {
+          "domain": "organismal_exposure_empirical.administered_dose_accounting"
+        },
+        {
+          "domain": "organismal_exposure_empirical.whole_organism_exposure"
+        },
+        {
+          "domain": "organismal_exposure_empirical.target_site_exposure"
+        },
+        {
+          "domain": "organismal_exposure_empirical.off_target_biodistribution"
+        },
+        {
+          "domain": "organismal_exposure_empirical.persistence_and_clearance"
+        },
+        {
+          "domain": "organismal_exposure_empirical.excretion_shedding_and_environmental_release"
+        }
+      ],
+      "scope_id": "SYNTHETIC-exposure-empty-scope"
+    },
+    {
+      "claim_id": "SYNTHETIC-organismal-exposure-biological-claim-always-blocked",
+      "claim_kind": "biological_or_clinical",
+      "requirements": [
+        {
+          "domain": "organismal_exposure_empirical.administered_dose_accounting"
+        },
+        {
+          "domain": "organismal_exposure_empirical.whole_organism_exposure"
+        },
+        {
+          "domain": "organismal_exposure_empirical.target_site_exposure"
+        },
+        {
+          "domain": "organismal_exposure_empirical.off_target_biodistribution"
+        },
+        {
+          "domain": "organismal_exposure_empirical.persistence_and_clearance"
+        },
+        {
+          "domain": "organismal_exposure_empirical.excretion_shedding_and_environmental_release"
+        }
+      ],
+      "scope_id": "SYNTHETIC-exposure-empty-scope"
+    }
+  ],
+  "ledger_id": "SYNTHETIC-organismal-exposure-empirical-safety-ledger-unverified",
+  "reports": [
+    {
+      "bytes": 33391,
+      "path": "organismal_exposure_empirical.json",
+      "scope_id": "SYNTHETIC-exposure-empty-scope",
+      "sha256": "452f543d3d2b99ff6ba2e9e5d84c058e7e7a25aa9b1cf4754e6e42ac5e1c9070",
+      "source_id": "SYNTHETIC-organismal-exposure-empirical-unverified"
+    }
+  ],
+  "schema_id": "baseevidence-cross-model-safety-ledger-input/1"
+}

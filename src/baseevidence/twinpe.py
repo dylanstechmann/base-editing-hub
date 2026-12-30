@@ -39,9 +39,16 @@ def _build_peg_side(
     pbs_sequence: str,
     rtt_sequence: str,
     epeg_motif: str | None,
+    pbs_thermo_cache: dict[str, tuple[float, dict[str, Any]]] | None = None,
+    linker_cache: dict[tuple[str, str, str], tuple[str, int, int]] | None = None,
 ) -> tuple[dict[str, Any], list[str]]:
-    pbs_gc = _gc_fraction(pbs_sequence)
-    pbs_thermo = calculate_duplex_tm_c(pbs_sequence, polymer="rna_dna")
+    if pbs_thermo_cache is not None and pbs_sequence in pbs_thermo_cache:
+        pbs_gc, pbs_thermo = pbs_thermo_cache[pbs_sequence]
+    else:
+        pbs_gc = _gc_fraction(pbs_sequence)
+        pbs_thermo = calculate_duplex_tm_c(pbs_sequence, polymer="rna_dna")
+        if pbs_thermo_cache is not None:
+            pbs_thermo_cache[pbs_sequence] = (pbs_gc, pbs_thermo)
     pbs_tm = pbs_thermo["tm_c"]
     rtt_starts_with_c = len(rtt_sequence) > 0 and rtt_sequence[0] == "C"
     ext_3p = rtt_sequence + pbs_sequence
@@ -79,7 +86,13 @@ def _build_peg_side(
     }
     if epeg_motif is not None:
         motif_seq = EPEG_MOTIFS[epeg_motif]
-        linker, pbs_mm, sp_mm = _select_epeg_linker(pbs_sequence, protospacer, motif_seq)
+        cache_key = (pbs_sequence, protospacer, motif_seq)
+        if linker_cache is not None and cache_key in linker_cache:
+            linker, pbs_mm, sp_mm = linker_cache[cache_key]
+        else:
+            linker, pbs_mm, sp_mm = _select_epeg_linker(pbs_sequence, protospacer, motif_seq)
+            if linker_cache is not None:
+                linker_cache[cache_key] = (linker, pbs_mm, sp_mm)
         full_ext = ext_3p + linker + motif_seq
         side["epeg_motif"] = epeg_motif
         side["epeg_linker"] = linker
@@ -221,6 +234,9 @@ def analyze_twinpe(
             )
 
     # 3. Pair pegRNA_A + pegRNA_B and synthesize complementary 3' flaps
+    pbs_thermo_cache: dict[str, tuple[float, dict[str, Any]]] = {}
+    linker_cache: dict[tuple[str, str, str], tuple[str, int, int]] = {}
+    overlap_thermo_cache: dict[str, tuple[float, dict[str, Any]]] = {}
     candidates: list[dict[str, Any]] = []
     for a in peg_a_sites:
         for b in peg_b_sites:
@@ -253,8 +269,12 @@ def analyze_twinpe(
 
             rtt_a = reverse_complement(flap_a_fwd)
             rtt_b = flap_b_fwd  # antiparallel to (-)-strand synthesized flap reverse_complement(flap_b_fwd)
-            ov_gc = _gc_fraction(overlap_seq)
-            overlap_thermo = calculate_duplex_tm_c(overlap_seq, polymer="dna_dna")
+            if overlap_seq in overlap_thermo_cache:
+                ov_gc, overlap_thermo = overlap_thermo_cache[overlap_seq]
+            else:
+                ov_gc = _gc_fraction(overlap_seq)
+                overlap_thermo = calculate_duplex_tm_c(overlap_seq, polymer="dna_dna")
+                overlap_thermo_cache[overlap_seq] = (ov_gc, overlap_thermo)
             overlap_tm = overlap_thermo["tm_c"]
             if ov_gc < 0.35 or ov_gc > 0.70:
                 pair_warnings.append(f"Flap overlap GC ({ov_gc:.2f}) lies outside typical 0.35-0.70 annealing range.")
@@ -274,6 +294,8 @@ def analyze_twinpe(
                 pbs_sequence=a["pbs"],
                 rtt_sequence=rtt_a,
                 epeg_motif=epeg_motif,
+                pbs_thermo_cache=pbs_thermo_cache,
+                linker_cache=linker_cache,
             )
             side_b, warn_b = _build_peg_side(
                 editor_name=b["editor"],
@@ -288,6 +310,8 @@ def analyze_twinpe(
                 pbs_sequence=b["pbs"],
                 rtt_sequence=rtt_b,
                 epeg_motif=epeg_motif,
+                pbs_thermo_cache=pbs_thermo_cache,
+                linker_cache=linker_cache,
             )
             all_warnings = pair_warnings + warn_a + warn_b
             candidates.append(

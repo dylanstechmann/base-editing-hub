@@ -1,0 +1,71 @@
+{
+  "claims": [
+    {
+      "claim_id": "SYNTHETIC-TEST-ONLY-regenerative-repair-research-completeness-not-validation-safety-or-readiness",
+      "claim_kind": "research_evidence_completeness",
+      "requirements": [
+        {
+          "domain": "regenerative_repair_empirical.macroscopic_wound_closure_and_epithelial_coverage"
+        },
+        {
+          "domain": "regenerative_repair_empirical.reepithelialization_and_tissue_architecture"
+        },
+        {
+          "domain": "regenerative_repair_empirical.appendage_neogenesis_and_patterning"
+        },
+        {
+          "domain": "regenerative_repair_empirical.vascular_and_neural_integration"
+        },
+        {
+          "domain": "regenerative_repair_empirical.tissue_specific_function_and_mechanical_competence"
+        },
+        {
+          "domain": "regenerative_repair_empirical.scar_fibrosis_contracture_and_adverse_remodeling"
+        },
+        {
+          "domain": "regenerative_repair_empirical.post_withdrawal_repair_durability_and_reinjury_response"
+        }
+      ],
+      "scope_id": "SYNTHETIC-TEST-ONLY-empty-regenerative-repair-scope"
+    },
+    {
+      "claim_id": "SYNTHETIC-TEST-ONLY-regenerative-repair-biological-clinical-claim-permanently-blocked",
+      "claim_kind": "biological_or_clinical",
+      "requirements": [
+        {
+          "domain": "regenerative_repair_empirical.macroscopic_wound_closure_and_epithelial_coverage"
+        },
+        {
+          "domain": "regenerative_repair_empirical.reepithelialization_and_tissue_architecture"
+        },
+        {
+          "domain": "regenerative_repair_empirical.appendage_neogenesis_and_patterning"
+        },
+        {
+          "domain": "regenerative_repair_empirical.vascular_and_neural_integration"
+        },
+        {
+          "domain": "regenerative_repair_empirical.tissue_specific_function_and_mechanical_competence"
+        },
+        {
+          "domain": "regenerative_repair_empirical.scar_fibrosis_contracture_and_adverse_remodeling"
+        },
+        {
+          "domain": "regenerative_repair_empirical.post_withdrawal_repair_durability_and_reinjury_response"
+        }
+      ],
+      "scope_id": "SYNTHETIC-TEST-ONLY-empty-regenerative-repair-scope"
+    }
+  ],
+  "ledger_id": "SYNTHETIC-TEST-ONLY-regenerative-repair-empirical-safety-ledger-nonbiological-unverified",
+  "reports": [
+    {
+      "bytes": 59541,
+      "path": "cross_model_safety_ledger/regenerative_repair_empirical.json",
+      "scope_id": "SYNTHETIC-TEST-ONLY-empty-regenerative-repair-scope",
+      "sha256": "b10067c0f0e8da21cae5b06b098d963fd3845a5bd06155448575fdfa79bc3bf4",
+      "source_id": "SYNTHETIC-TEST-ONLY-regenerative-repair-empirical-nonbiological-unverified"
+    }
+  ],
+  "schema_id": "baseevidence-cross-model-safety-ledger-input/1"
+}

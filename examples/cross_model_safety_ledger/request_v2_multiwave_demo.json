@@ -1,0 +1,230 @@
+{
+  "claims": [
+    {
+      "claim_id": "SYNTHETIC-v2-waves11-16-completeness",
+      "claim_kind": "research_evidence_completeness",
+      "requirements": [
+        {
+          "domain": "clonal_dynamics.model_output"
+        },
+        {
+          "domain": "spatial_clonal_dynamics.model_output"
+        },
+        {
+          "domain": "epigenetic_dynamics.model_output"
+        },
+        {
+          "domain": "epigenetic_calibration.oncogenic_safety"
+        },
+        {
+          "domain": "pigmentation_dynamics.oncogenic_outcomes"
+        },
+        {
+          "domain": "clonal_spatial_empirical.clone_cell_counts",
+          "selectors": {
+            "locus_ids": [
+              "SYNTHETIC-locus-1"
+            ],
+            "region_ids": [
+              "SYNTHETIC-region-A"
+            ]
+          }
+        }
+      ],
+      "scope_id": "SYNTHETIC-cross-model-unverified-scope"
+    },
+    {
+      "claim_id": "SYNTHETIC-v2-waves17-25-completeness",
+      "claim_kind": "research_evidence_completeness",
+      "requirements": [
+        {
+          "domain": "chromatin_multiomic_empirical.chromatin_state"
+        },
+        {
+          "domain": "organismal_function_empirical.cardiopulmonary_reserve"
+        },
+        {
+          "domain": "pigmentation_evidence.visible_color_phenotype"
+        },
+        {
+          "domain": "organismal_exposure_empirical.whole_organism_exposure"
+        },
+        {
+          "domain": "immune_pathology_empirical.acute_systemic_and_local_reactogenicity"
+        },
+        {
+          "domain": "reproductive_developmental_empirical.mating_conception_and_in_utero_pregnancy"
+        },
+        {
+          "domain": "plant_regeneration_generational_empirical.clonal_propagation_and_cycle_stability"
+        },
+        {
+          "domain": "longevity_aging_empirical.full_survival_and_lifespan"
+        }
+      ],
+      "scope_id": "SYNTHETIC-TEST-ONLY-empty-longevity-aging-scope"
+    },
+    {
+      "claim_id": "SYNTHETIC-v2-waves26-29-completeness",
+      "claim_kind": "research_evidence_completeness",
+      "requirements": [
+        {
+          "domain": "regenerative_repair_empirical.macroscopic_wound_closure_and_epithelial_coverage"
+        },
+        {
+          "domain": "combination_interaction_empirical.component_resolved_design_allocation_and_exposure_attribution"
+        },
+        {
+          "domain": "genomic_instability_oncogenic_empirical.chromosomal_structural_instability"
+        },
+        {
+          "domain": "delivery_cell_coverage_empirical.target_population_sampling_frame_and_scope_binding"
+        }
+      ],
+      "scope_id": "SYNTHETIC-TEST-ONLY-SCOPE-NONBIOLOGICAL"
+    },
+    {
+      "claim_id": "SYNTHETIC-v2-biological-clinical-nonclaim",
+      "claim_kind": "biological_or_clinical",
+      "requirements": [
+        {
+          "domain": "genomic_instability_oncogenic_empirical.pathology_confirmed_neoplasia_and_tissue_incidence"
+        },
+        {
+          "domain": "delivery_cell_coverage_empirical.direct_target_cell_reach_primary_time"
+        }
+      ],
+      "scope_id": "SYNTHETIC-TEST-ONLY-scope-not-biological"
+    }
+  ],
+  "ledger_id": "SYNTHETIC-v2-multiwave-18-schema-demo",
+  "reports": [
+    {
+      "bytes": 11871,
+      "path": "clonal.json",
+      "scope_id": "SYNTHETIC-cross-model-unverified-scope",
+      "sha256": "82b2c9a8d0c964e2362e370b4f4232cb1965a40bacbc982fb74fb81d71bca900",
+      "source_id": "SYNTHETIC-clonal"
+    },
+    {
+      "bytes": 23823,
+      "path": "spatial.json",
+      "scope_id": "SYNTHETIC-cross-model-unverified-scope",
+      "sha256": "e9b97a266f557396252ca3f1b0c0092c185d0ad13197cabeb9944984c1cd1608",
+      "source_id": "SYNTHETIC-spatial"
+    },
+    {
+      "bytes": 4635,
+      "path": "epigenetic.json",
+      "scope_id": "SYNTHETIC-cross-model-unverified-scope",
+      "sha256": "7737c956a50afce7331e3425ebe8099a1cc4ae764861c97c0cfef20547a613f5",
+      "source_id": "SYNTHETIC-epigenetic"
+    },
+    {
+      "bytes": 26776,
+      "path": "calibration.json",
+      "scope_id": "SYNTHETIC-cross-model-unverified-scope",
+      "sha256": "e9c2321db31c112eca9b499bf7824860d4f850096e0a3d78925137bf546828f8",
+      "source_id": "SYNTHETIC-calibration"
+    },
+    {
+      "bytes": 22350,
+      "path": "pigmentation.json",
+      "scope_id": "SYNTHETIC-cross-model-unverified-scope",
+      "sha256": "1917b36f776a3cd408e3776328f738724e587b3461d8f08a3a53c8a0d74adc9d",
+      "source_id": "SYNTHETIC-pigmentation"
+    },
+    {
+      "bytes": 36703,
+      "path": "clonal_spatial_empirical.json",
+      "scope_id": "SYNTHETIC-cross-model-unverified-scope",
+      "sha256": "f82108b4c621b5702226181640dae464236b5a219598bcc72e7125a0ba51dc08",
+      "source_id": "SYNTHETIC-clonal_spatial_empirical"
+    },
+    {
+      "bytes": 49699,
+      "path": "chromatin_multiomic_empirical.json",
+      "scope_id": "SYNTHETIC-chromatin-multiomic-unverified-scope",
+      "sha256": "108f9eacf549265d397b01bd831f9b18761bae2712e240443c707f4f99f687ab",
+      "source_id": "SYNTHETIC-chromatin_multiomic_empirical"
+    },
+    {
+      "bytes": 90246,
+      "path": "organismal_function_empirical.json",
+      "scope_id": "SYNTHETIC-organismal-function-unverified-scope",
+      "sha256": "619adaec0c36aa7063137aabc29d814be0073af075c13ea3420dd1770e572184",
+      "source_id": "SYNTHETIC-organismal_function_empirical"
+    },
+    {
+      "bytes": 131033,
+      "path": "pigmentation_empirical.json",
+      "scope_id": "SYNTHETIC-pigmentation-evidence-unverified-scope",
+      "sha256": "fc4fa2d0dcf4e984195234b177dfbd78a9b34d81402c333adec96d7e0e44c881",
+      "source_id": "SYNTHETIC-pigmentation_empirical"
+    },
+    {
+      "bytes": 33391,
+      "path": "organismal_exposure_empirical.json",
+      "scope_id": "SYNTHETIC-exposure-empty-scope",
+      "sha256": "452f543d3d2b99ff6ba2e9e5d84c058e7e7a25aa9b1cf4754e6e42ac5e1c9070",
+      "source_id": "SYNTHETIC-organismal_exposure_empirical"
+    },
+    {
+      "bytes": 44441,
+      "path": "immune_pathology_empirical.json",
+      "scope_id": "SYNTHETIC-TEST-ONLY-empty-immune-pathology-scope",
+      "sha256": "40dc8fc0ce96bbba1363ea1408e9e0ee8b5b3cf357dd89694ef85725a95e38e2",
+      "source_id": "SYNTHETIC-immune_pathology_empirical"
+    },
+    {
+      "bytes": 101914,
+      "path": "reproductive_developmental_empirical.json",
+      "scope_id": "SYNTHETIC-TEST-ONLY-empty-artificial-womb-scope",
+      "sha256": "7fbbb72c63eedc51235ceedf091daa387f39ecc63a8a907fb56e2855994170b5",
+      "source_id": "SYNTHETIC-reproductive_developmental_empirical"
+    },
+    {
+      "bytes": 93721,
+      "path": "plant_regeneration_generational_empirical.json",
+      "scope_id": "SYNTHETIC-TEST-ONLY-empty-native-plant-scope",
+      "sha256": "4e32df7f1961486cd31f10645dfded6489cf8cb4c30cae8cec65ce6c64495f02",
+      "source_id": "SYNTHETIC-plant_regeneration_generational_empirical"
+    },
+    {
+      "bytes": 33160,
+      "path": "longevity_aging_empirical.json",
+      "scope_id": "SYNTHETIC-TEST-ONLY-empty-longevity-aging-scope",
+      "sha256": "c66c966113e8dabfca5e55a7c26645a6bf8b76844e1fc830420bdffdbdc109e2",
+      "source_id": "SYNTHETIC-longevity_aging_empirical"
+    },
+    {
+      "bytes": 59541,
+      "path": "regenerative_repair_empirical.json",
+      "scope_id": "SYNTHETIC-TEST-ONLY-empty-regenerative-repair-scope",
+      "sha256": "b10067c0f0e8da21cae5b06b098d963fd3845a5bd06155448575fdfa79bc3bf4",
+      "source_id": "SYNTHETIC-regenerative_repair_empirical"
+    },
+    {
+      "bytes": 39365,
+      "path": "combination_interaction_empirical.json",
+      "scope_id": "SYNTHETIC-TEST-ONLY-empty-combination-interaction-scope",
+      "sha256": "caa28a358b7e4b206e17125b4da3741efa9af2aa46c241bbfb7359ea4a5eea0b",
+      "source_id": "SYNTHETIC-combination_interaction_empirical"
+    },
+    {
+      "bytes": 41525,
+      "path": "genomic_instability_oncogenic_empirical.json",
+      "scope_id": "SYNTHETIC-TEST-ONLY-scope-not-biological",
+      "sha256": "87d846aedf217ed24807e9b5d620a1879cfb2c99c19e68c6e0c9973278ba084d",
+      "source_id": "SYNTHETIC-genomic_instability_oncogenic_empirical"
+    },
+    {
+      "bytes": 44166,
+      "path": "delivery_cell_coverage_empirical.json",
+      "scope_id": "SYNTHETIC-TEST-ONLY-SCOPE-NONBIOLOGICAL",
+      "sha256": "3b5765c2d119609a03caa3c2ca7e649d5077b9aabf872dc5e898e7f5be1666da",
+      "source_id": "SYNTHETIC-delivery_cell_coverage_empirical"
+    }
+  ],
+  "schema_id": "baseevidence-cross-model-safety-ledger-input/2"
+}

@@ -260,6 +260,149 @@ def audit_modalities_supplement(repo_root: str | Path | None = None) -> dict[str
     }
 
 
+def _summarize_empirical_benchmarks(root: Path, vector_profiles: dict[str, Any]) -> tuple[dict[str, Any], dict[str, str]]:
+    """Compile compact, deterministic summaries of committed empirical benchmark artifacts."""
+    extra_digests: dict[str, str] = {}
+    benchmarks: dict[str, Any] = {}
+
+    behive_path = root / "results" / "behive-window-benchmark" / "report.json"
+    if behive_path.is_file():
+        extra_digests["results/behive-window-benchmark/report.json"] = _sha256_file(behive_path)
+        behive = json.loads(behive_path.read_text(encoding="utf-8"))
+        strat = behive.get("stratified_calibration") or {}
+        benchmarks["behive_window_benchmark"] = {
+            "schema_id": behive.get("schema_id"),
+            "provenance_class": "pinned_empirical_dataset",
+            "receipt_verified": bool((behive.get("inputs") or {}).get("receipt_verified")),
+            "records_used": (behive.get("coverage") or {}).get("records_used_after_mapping_fix"),
+            "overall": {
+                "n_in_window": (behive.get("overall") or {}).get("n_in_window"),
+                "n_out_of_window": (behive.get("overall") or {}).get("n_out_of_window"),
+                "mean_in_window": (behive.get("overall") or {}).get("mean_in_window"),
+                "mean_out_of_window": (behive.get("overall") or {}).get("mean_out_of_window"),
+                "auc_in_window": (behive.get("overall") or {}).get("auc_in_window"),
+                "cohens_d": (behive.get("overall") or {}).get("cohens_d"),
+            },
+            "by_subfamily_editable_base": [
+                {
+                    "subfamily": entry["subfamily"],
+                    "editable_base": entry["editable_base"],
+                    "window_1based": entry["window_1based"],
+                    "n_in_window": entry["n_in_window"],
+                    "n_out_of_window": entry["n_out_of_window"],
+                    "mean_in_window": entry["mean_in_window"],
+                    "mean_out_of_window": entry["mean_out_of_window"],
+                    "auc_in_window": entry["auc_in_window"],
+                    "cohens_d": entry["cohens_d"],
+                }
+                for entry in strat.get("by_subfamily_editable_base", [])
+            ],
+            "five_prime_context_priors": [
+                {
+                    "subfamily": subfam,
+                    "preferred_motif": entry.get("preferred_motif"),
+                    "preferred_mean": (entry.get("preferred_vs_other_in_window") or {}).get("mean_in_window"),
+                    "other_mean": (entry.get("preferred_vs_other_in_window") or {}).get("mean_out_of_window"),
+                    "auc_preferred_vs_other": (entry.get("preferred_vs_other_in_window") or {}).get("auc_in_window"),
+                    "by_dinucleotide": {
+                        k: {"n": v.get("n"), "mean": v.get("mean")}
+                        for k, v in sorted((entry.get("motifs") or {}).items())
+                        if isinstance(v, dict)
+                    },
+                }
+                for subfam, entry in sorted((strat.get("context_priors_in_window") or {}).items())
+                if isinstance(entry, dict)
+            ],
+        }
+
+    scan_path = root / "results" / "genome-wide-scan" / "all-chromosomes" / "aggregate.json"
+    if scan_path.is_file():
+        extra_digests["results/genome-wide-scan/all-chromosomes/aggregate.json"] = _sha256_file(scan_path)
+        scan = json.loads(scan_path.read_text(encoding="utf-8"))
+        hits = scan.get("hits") or []
+        by_mm: dict[str, int] = {}
+        seed_intact_4mm = 0
+        mit_off_sum = 0.0
+        cfd_off_sum = 0.0
+        for h in hits:
+            mm = int(h["total_mismatches"])
+            by_mm[str(mm)] = by_mm.get(str(mm), 0) + 1
+            if mm == 4 and int(h["seed_mismatches"]) == 0:
+                seed_intact_4mm += 1
+            if mm > 0:
+                mit_off_sum += float(h.get("mit_score", 0.0))
+                cfd_off_sum += float(h.get("cfd_score", 0.0))
+        totals = scan.get("totals") or {}
+        benchmarks["genome_wide_scan_all"] = {
+            "schema_id": scan.get("schema_id"),
+            "provenance_class": "in_silico_whole_genome_scan",
+            "protospacer": scan.get("protospacer"),
+            "pam_pattern": scan.get("pam_pattern"),
+            "max_mismatches": scan.get("max_mismatches"),
+            "score_model": scan.get("score_model"),
+            "chromosomes_completed": totals.get("chromosomes_completed"),
+            "chromosomes_expected": len(scan.get("chromosomes_expected") or []),
+            "indexed_sites": totals.get("indexed_sites"),
+            "reference_bases": totals.get("reference_bases"),
+            "total_hits": totals.get("total_hits", len(hits)),
+            "exact_hits": totals.get("exact_hits"),
+            "counts_by_mismatches": dict(sorted(by_mm.items(), key=lambda kv: int(kv[0]))),
+            "counts_by_risk_tier_committed": totals.get("counts_by_risk_tier"),
+            "seed_intact_4mm_count": seed_intact_4mm,
+            "whole_genome_mit_specificity_score": round(100.0 / (1.0 + mit_off_sum), 2),
+            "whole_genome_cfd_specificity_score": round(100.0 / (1.0 + cfd_off_sum), 2),
+            "chr21_hits": (scan.get("per_chromosome") or {}).get("chr21", {}).get("hits"),
+        }
+
+    cal_path = root / "results" / "offtarget-calibration" / "report.json"
+    if cal_path.is_file():
+        extra_digests["results/offtarget-calibration/report.json"] = _sha256_file(cal_path)
+        cal = json.loads(cal_path.read_text(encoding="utf-8"))
+        ds = cal.get("datasets") or {}
+        kl = ds.get("guideseq_kleinstiver2015") or {}
+        ts = ds.get("guideseq_tsai2015") or {}
+        kl_strata = kl.get("classification_strata") or {}
+        benchmarks["offtarget_calibration"] = {
+            "schema_id": cal.get("schema_id"),
+            "provenance_class": "pinned_empirical_dataset",
+            "tsai2015_receipt_verified": bool((cal.get("inputs") or {}).get("guideseq_tsai2015", {}).get("receipt_verified")),
+            "kleinstiver2015_receipt_verified": bool((cal.get("inputs") or {}).get("guideseq_kleinstiver2015", {}).get("receipt_verified")),
+            "kleinstiver_sites": kl.get("scored_sites"),
+            "kleinstiver_active": kl.get("active_sites"),
+            "kleinstiver_1_to_4mm_all_pams": kl_strata.get("offtarget_1_to_4mm_all_pams"),
+            "kleinstiver_1_to_4mm_ngg_only": kl_strata.get("offtarget_1_to_4mm_ngg_only"),
+            "kleinstiver_1_to_6mm_all_pams": kl_strata.get("offtarget_1_to_6mm_all_pams"),
+            "kleinstiver_cfd_zero_collapse_count": kl.get("cfd_zero_collapse_active_count"),
+            "tsai_canonical_sites": ts.get("scored_canonical_20nt_sites"),
+            "tsai_offtarget_sites": ts.get("scored_offtarget_sites"),
+            "tsai_offtarget_only": ts.get("offtarget_only"),
+            "tsai_seed_intact": (ts.get("offtarget_by_seed_status") or {}).get("seed_intact_0mm"),
+            "tsai_non_ngg": (ts.get("offtarget_by_pam_class") or {}).get("non_NGG"),
+            "tsai_cfd_zero_collapse_count": ts.get("cfd_zero_collapse_offtarget_count"),
+            "key_findings": cal.get("key_findings") or [],
+        }
+
+    vector_status = []
+    for name, vec in vector_profiles.get("vectors", {}).items():
+        verified = bool(vec.get("sequence_canonical_sha256"))
+        vector_status.append(
+            {
+                "name": name,
+                "addgene_id": vec.get("addgene_id"),
+                "cloning_enzyme": vec.get("cloning_enzyme"),
+                "sequence_verified": verified,
+                "sequence_access_date": vec.get("sequence_access_date"),
+                "size_bp": vec.get("size_bp"),
+                "circular_size_bp": vec.get("size_bp"),
+                "excised_stuffer_bp": vec.get("excised_stuffer_bp"),
+                "status_label": "Sequence-verified (SHA-256 pinned)" if verified else "Protocol-only (login-gated Addgene sequence pending)",
+                "access_note": vec.get("access_note") or vector_profiles.get("access_note"),
+            }
+        )
+    benchmarks["vector_verification_status"] = vector_status
+    return benchmarks, extra_digests
+
+
 def build_web_bundle(repo_root: str | Path | None = None) -> dict[str, Any]:
     """Compile the deterministic JSON bundle consumed by docs/index.html."""
     root = Path(repo_root).resolve() if repo_root is not None else Path(__file__).resolve().parents[2]
@@ -339,6 +482,8 @@ def build_web_bundle(repo_root: str | Path | None = None) -> dict[str, Any]:
         for p in EDITOR_PRESETS.values()
     ]
 
+    empirical_benchmarks, benchmark_digests = _summarize_empirical_benchmarks(root, vector_profiles_public)
+
     return {
         "schema_id": BUNDLE_SCHEMA_ID,
         "repo": "base-editing-hub",
@@ -350,6 +495,7 @@ def build_web_bundle(repo_root: str | Path | None = None) -> dict[str, Any]:
             "data/modalities_supplement.json": _sha256_file(mod_supp_path),
             "data/plant_addendum.json": _sha256_file(plant_path),
             "data/oligo_vector_profiles.json": _sha256_file(vector_profiles_path),
+            **benchmark_digests,
         },
         "ensembl_release": loci_doc.get("ensembl_release"),
         "assembly": loci_doc.get("assembly"),
@@ -362,9 +508,11 @@ def build_web_bundle(repo_root: str | Path | None = None) -> dict[str, Any]:
             "loci": len(loci_doc["loci"]),
             "plant_errata_records": len(plant_doc.get("corrections", plant_doc.get("errata", []))),
             "oligo_vector_profiles": len(vector_profiles["vectors"]),
+            "verified_oligo_vectors": sum(1 for v in empirical_benchmarks["vector_verification_status"] if v["sequence_verified"]),
         },
         "editor_presets": presets_out,
         "oligo_vector_profiles": vector_profiles_public,
+        "empirical_benchmarks": empirical_benchmarks,
         "loci": loci_doc["loci"],
         "modalities": MODALITY_MATRIX,
         "modality_supplement_studies": [

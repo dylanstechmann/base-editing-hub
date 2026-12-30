@@ -52,3 +52,68 @@ basehub analyze-promoter --locus ar-promoter-tss --mode crispri
 basehub analyze-promoter --locus dkk1-promoter-tss --mode crispri
 basehub simulate-multiplex --loci 2 --efficiency 0.65 --purity 0.88 --confidence 0.95
 ```
+
+---
+
+## 5. Immune-Pathology, Graft, and Cosmetic Evidence Boundary
+
+`basehub assess-immune-pathology-evidence --dataset
+examples/immune_pathology_empirical_demo.json` is a separate declared-record
+human/animal accounting command for acute reactogenicity, antigen-specific
+humoral and cellular/graft immunity, hematologic/lymphoid injury, immune-mediated
+organ pathology, and post-cessation resolution/rechallenge. It is not a hair
+growth, follicle neogenesis, pigmentation, exposure, or rejuvenation model. Its
+demo is **SYNTHETIC TEST-ONLY animal, empty/failing/`not_assessed`, and not
+biological evidence**.
+
+For follicular organoids, DP/HFSC constructs, and other cell/tissue grafts,
+ex-vivo cytolysis, polyclonal stimulation, bulk cytokines, editing efficiency,
+and construct maturation cannot establish in-vivo alloreactivity, clinical or
+functional graft rejection, immune-mediated graft pathology, or allograft
+acceptance. Applicable graft reports require native graft antigen and
+unmodified-graft comparator scope, direct graft-specific cellular/rejection/
+function/pathology records, independent-organism cohorts, matched controls,
+and exact D6 mirrors. The separate `basehub compose-safety-evidence-ledger
+--request examples/cross_model_safety_ledger/request_immune_pathology.json`
+adapter retains those native boundaries and never turns selector coverage into
+a biological or clinical claim.
+
+Hair color, visible appearance, melanocyte/melanin state, and post-withdrawal
+pigmentation durability remain in
+[`../docs/PIGMENTATION_EMPIRICAL.md`](../docs/PIGMENTATION_EMPIRICAL.md);
+ocular/skin pigmentation and iris-specific durability boundaries are also
+explained in [`iris-color-change.md`](iris-color-change.md). Immune D5
+`ocular_skin_immune_injury` is not skin or hair pigmentation evidence, and D6
+resolution/rechallenge is not cosmetic or pigmentation durability. Exposure or
+persistence is not a host immune response, and immune competence is not immune
+pathology.
+
+Neither native review eligibility nor ledger composition establishes **hair or
+cosmetic efficacy, follicle regeneration, pigmentation change, safety,
+tolerability, immunological inertness, graft acceptance, durable function,
+clinical readiness, or intervention authorization**. See
+[`../docs/IMMUNE_PATHOLOGY_EMPIRICAL.md`](../docs/IMMUNE_PATHOLOGY_EMPIRICAL.md)
+for the exact six-domain, cohort, output, selector, and nonclaim contract.
+
+## 6. Delivery-Cell Coverage Prerequisite (Wave 29)
+
+`basehub assess-delivery-coverage-evidence --dataset examples/delivery_cell_coverage_empirical_demo.json [--out <PATH>]`
+adds a separate six-domain declared-record prerequisite D1–D6 for target
+population/sampling/scope binding, direct target-cell reach, diploid
+cell-resolved intended edit, exclusive intended-only target partition,
+regional/spatial mosaicism, and longitudinal/redosing/withdrawal/turnover
+durability. Animal, human observational/interventional, and ex-vivo modified-
+cell product branches stay separate; for ex-vivo grafts the D1–D4 modified-
+product chain and D5–D6 post-administration recipient chain cannot substitute
+for each other; multiplex fails closed pending per-locus joint evidence; no
+plant/crop scope or cross-species transfer is added; independent-unit/donor/lot
+clustering and the two-unit/two-component floor are completeness, not power.
+Baseline ITT denominators, below-LOD vs observed-zero, direct cell/nucleus
+genotype vs bulk VAF, per-arm×stratum controls/regions/times, unresolved
+regions, and longitudinal denominators/clocks fail closed. The demo and ledger
+request are SYNTHETIC TEST-ONLY empty/failing controls; maximum claim is exactly
+`eligible_for_scoped_human_review` (otherwise `none`), establishing no hair
+growth, follicle regeneration, graft acceptance, safety, cosmetic benefit,
+clinical readiness, anti-aging, human translation, or commercialization claim.
+See [`../docs/DELIVERY_CELL_COVERAGE_EMPIRICAL.md`](../docs/DELIVERY_CELL_COVERAGE_EMPIRICAL.md)
+and [`../docs/CROSS_MODEL_SAFETY_LEDGER.md`](../docs/CROSS_MODEL_SAFETY_LEDGER.md).

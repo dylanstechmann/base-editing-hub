@@ -1,0 +1,17 @@
+{
+  "kind": "dataset",
+  "fetch": "url_file",
+  "dataset": "grch38_chr21",
+  "source_url": "https://hgdownload.soe.ucsc.edu/goldenPath/hg38/chromosomes/chr21.fa.gz",
+  "queries": [
+    "https://hgdownload.soe.ucsc.edu/goldenPath/hg38/chromosomes/chr21.fa.gz"
+  ],
+  "retrieved_utc": "2026-12-08T18:20:39.867037+00:00",
+  "row_count": 1,
+  "bytes": 12709705,
+  "rows_sha256": "c979ca1e5065c2521a50773473e0d0cc018fd6f3e9bb3aa90493fe7b45d57d1b",
+  "raw_path": "raw/chr21.fa.gz",
+  "raw_sha256": "c979ca1e5065c2521a50773473e0d0cc018fd6f3e9bb3aa90493fe7b45d57d1b",
+  "scope": "One streamed HTTPS GET of https://hgdownload.soe.ucsc.edu/goldenPath/hg38/chromosomes/chr21.fa.gz retained byte-for-byte as the single raw file raw/chr21.fa.gz; one receipt documents one retrieval event. Bytes are not decompressed, re-encoded, or interpreted, and no source-truth claim is made.",
+  "limits": "row_count counts one raw file, not one record. rows_sha256 and raw_sha256 bind the same retained bytes. Only the named file is retrieved; the containing dataset/release is not enumerated, and upstream server state can change after retrieved_utc. Content-Length is echoed when sent but is not enforced. The receipt proves which bytes were retained, not that they are complete, current, or correctly interpreted. Server-declared Content-Length: 12709705 bytes; received 12709705 bytes."
+}

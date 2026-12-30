@@ -1,0 +1,248 @@
+{
+  "generated_utc": "2026-12-29T22:35:17Z",
+  "runtime": {
+    "captured_utc": "2026-12-29T17:05:16Z",
+    "cpu_count": 2,
+    "cuda_available": true,
+    "cuda_version": "13.0",
+    "disk_free_gb": 244.85,
+    "gpu_name": "Tesla T4",
+    "gpu_sm_capability": "7.5",
+    "gpu_vram_gb": 14.56,
+    "hostname": "5dc604bc671f",
+    "nvidia_smi": "Tesla T4, 580.82.07, 15360 MiB",
+    "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "python_version": "3.13.18",
+    "ram_gb": 12.67,
+    "torch_version": "2.14.1+cu130"
+  },
+  "schema_id": "baseevidence-gpu-wave-summary/1",
+  "stage_a_hg38_parity": {
+    "gpu_wall_seconds": 264.3219,
+    "hits_baseline": 290,
+    "hits_gpu": 290,
+    "pam_sites_gpu": 303669021,
+    "parity_ok": true,
+    "wall_speedup_vs_cpu_baseline": 17.19
+  },
+  "stage_b_hg38_human24": {
+    "pam_families": {
+      "NGG": {
+        "backend": "torch",
+        "device": "cuda",
+        "guide_count": 24,
+        "pam_pattern": "NGG",
+        "pam_side": "3prime",
+        "pam_sites_scanned": 303669022,
+        "spacer_length": 20,
+        "wall_seconds": 368.2456
+      },
+      "NGN": {
+        "backend": "torch",
+        "device": "cuda",
+        "guide_count": 24,
+        "pam_pattern": "NGN",
+        "pam_side": "3prime",
+        "pam_sites_scanned": 1200558184,
+        "spacer_length": 20,
+        "wall_seconds": 1241.6041
+      },
+      "NNGRRT": {
+        "backend": "torch",
+        "device": "cuda",
+        "guide_count": 23,
+        "pam_pattern": "NNGRRT",
+        "pam_side": "3prime",
+        "pam_sites_scanned": 85049283,
+        "spacer_length": 21,
+        "wall_seconds": 157.8875
+      },
+      "NRN": {
+        "backend": "torch",
+        "device": "cuda",
+        "guide_count": 24,
+        "pam_pattern": "NRN",
+        "pam_side": "3prime",
+        "pam_sites_scanned": 2937653721,
+        "spacer_length": 20,
+        "wall_seconds": 3014.3432
+      },
+      "NYN": {
+        "backend": "torch",
+        "device": "cuda",
+        "guide_count": 24,
+        "pam_pattern": "NYN",
+        "pam_side": "3prime",
+        "pam_sites_scanned": 2937653713,
+        "spacer_length": 20,
+        "wall_seconds": 3009.5067
+      },
+      "TTTV": {
+        "backend": "torch",
+        "device": "cuda",
+        "guide_count": 18,
+        "pam_pattern": "TTTV",
+        "pam_side": "5prime",
+        "pam_sites_scanned": 135869230,
+        "spacer_length": 20,
+        "wall_seconds": 290.4378
+      }
+    },
+    "total_reference_bases": 3088286401,
+    "wall_seconds": 8336.384
+  },
+  "stage_c_t2t_chm13v2": {
+    "benchmark_delta_total_hits": -3,
+    "benchmark_t2t_total_hits": 287,
+    "pam_families": {
+      "NGG": {
+        "backend": "torch",
+        "device": "cuda",
+        "guide_count": 24,
+        "pam_pattern": "NGG",
+        "pam_side": "3prime",
+        "pam_sites_scanned": 323392107,
+        "spacer_length": 20,
+        "wall_seconds": 490.5125
+      },
+      "NGN": {
+        "backend": "torch",
+        "device": "cuda",
+        "guide_count": 24,
+        "pam_pattern": "NGN",
+        "pam_side": "3prime",
+        "pam_sites_scanned": 1270419239,
+        "spacer_length": 20,
+        "wall_seconds": 1693.0243
+      },
+      "NNGRRT": {
+        "backend": "torch",
+        "device": "cuda",
+        "guide_count": 23,
+        "pam_pattern": "NNGRRT",
+        "pam_side": "3prime",
+        "pam_sites_scanned": 99696711,
+        "spacer_length": 21,
+        "wall_seconds": 207.4046
+      },
+      "NRN": {
+        "backend": "torch",
+        "device": "cuda",
+        "guide_count": 24,
+        "pam_pattern": "NRN",
+        "pam_side": "3prime",
+        "pam_sites_scanned": 3117291688,
+        "spacer_length": 20,
+        "wall_seconds": 3630.4049
+      },
+      "NYN": {
+        "backend": "torch",
+        "device": "cuda",
+        "guide_count": 24,
+        "pam_pattern": "NYN",
+        "pam_side": "3prime",
+        "pam_sites_scanned": 3117291402,
+        "spacer_length": 20,
+        "wall_seconds": 3624.3555
+      },
+      "TTTV": {
+        "backend": "torch",
+        "device": "cuda",
+        "guide_count": 18,
+        "pam_pattern": "TTTV",
+        "pam_side": "5prime",
+        "pam_sites_scanned": 141511524,
+        "spacer_length": 20,
+        "wall_seconds": 349.6213
+      }
+    },
+    "total_reference_bases": 3117292070,
+    "wall_seconds": 10371.597
+  },
+  "stage_d_irgsp1_rice2": {
+    "locus_sequence_verifications": [
+      {
+        "chromosome": "1",
+        "exact_forward_match": true,
+        "exact_revcomp_match": false,
+        "genomic_end": 38383084,
+        "genomic_start": 38382964,
+        "locus_id": "ossd1-exon1-splice",
+        "observed_length": 121
+      },
+      {
+        "chromosome": "2",
+        "exact_forward_match": true,
+        "exact_revcomp_match": false,
+        "genomic_end": 18236690,
+        "genomic_start": 18236570,
+        "locus_id": "osals-p171-cbe",
+        "observed_length": 121
+      }
+    ],
+    "pam_families": {
+      "NGG": {
+        "backend": "torch",
+        "device": "cuda",
+        "guide_count": 2,
+        "pam_pattern": "NGG",
+        "pam_side": "3prime",
+        "pam_sites_scanned": 38988977,
+        "spacer_length": 20,
+        "wall_seconds": 17.7251
+      },
+      "NGN": {
+        "backend": "torch",
+        "device": "cuda",
+        "guide_count": 2,
+        "pam_pattern": "NGN",
+        "pam_side": "3prime",
+        "pam_sites_scanned": 162816646,
+        "spacer_length": 20,
+        "wall_seconds": 71.8606
+      },
+      "NNGRRT": {
+        "backend": "torch",
+        "device": "cuda",
+        "guide_count": 2,
+        "pam_pattern": "NNGRRT",
+        "pam_side": "3prime",
+        "pam_sites_scanned": 9886242,
+        "spacer_length": 21,
+        "wall_seconds": 5.5797
+      },
+      "NRN": {
+        "backend": "torch",
+        "device": "cuda",
+        "guide_count": 2,
+        "pam_pattern": "NRN",
+        "pam_side": "3prime",
+        "pam_sites_scanned": 373752087,
+        "spacer_length": 20,
+        "wall_seconds": 149.6587
+      },
+      "NYN": {
+        "backend": "torch",
+        "device": "cuda",
+        "guide_count": 2,
+        "pam_pattern": "NYN",
+        "pam_side": "3prime",
+        "pam_sites_scanned": 373752058,
+        "spacer_length": 20,
+        "wall_seconds": 161.3196
+      },
+      "TTTV": {
+        "backend": "torch",
+        "device": "cuda",
+        "guide_count": 1,
+        "pam_pattern": "TTTV",
+        "pam_side": "5prime",
+        "pam_sites_scanned": 14900427,
+        "spacer_length": 20,
+        "wall_seconds": 10.5661
+      }
+    },
+    "total_reference_bases": 373870564,
+    "wall_seconds": 431.985
+  }
+}

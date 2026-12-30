@@ -1,0 +1,56 @@
+{
+  "cache_retained": false,
+  "driver": {
+    "index_verified": true,
+    "max_mismatches": 4,
+    "pam_pattern": "NGG",
+    "score_model": "both",
+    "seed_length": 8
+  },
+  "hits": [],
+  "in_silico_only": true,
+  "index": {
+    "cache_path": "/content/cache/chrM.507244f777.ngg.idx.sqlite",
+    "candidate_fraction_of_positions": 0.005832,
+    "candidate_sites_examined": 193,
+    "duplicate_seed_rows": 6,
+    "format": "baseevidence-offtarget-index/2",
+    "index_digest": "8c29a4b23c9829c220196aecc0d8ba1fc452b2292a4b7f117d7fbf06778184cf",
+    "indexed_pam_sites": 2194,
+    "positions_both_strands": 33094,
+    "record_count": 1,
+    "reference_bases": 16569,
+    "seed_lookup_rows": 199,
+    "seed_queries": 5,
+    "seed_rows": 15357,
+    "seed_rows_fetched": 199,
+    "seedless_site_count": 0,
+    "source_digest": "806fb6c72a5d09b60d093b120641bd470e8c8d9f189a580b1ba314bf82498619"
+  },
+  "index_verified": true,
+  "max_mismatches": 4,
+  "notes": [
+    "Seed-indexed candidate scan over every supplied FASTA record and both strands; only PAM-adjacent sites enter the index and no seed-recoverable hit is dropped (mismatch chunks are pigeonhole-complete). Indexed-reference specificity remains bounded and is not a whole-genome Cas-OFFinder parity guarantee.",
+    "Still in-silico: no chromatin context, no bulges/indels, no Cas-independent DNA/RNA deamination, and no wet-lab or CHANGE-seq validation; candidate prioritization only.",
+    "CFD scores use Doench et al. (2016) Supplementary Table 19 percent-active mismatch penalties multiplied by the final-two-base PAM activity; CFD is undefined for bulges/indels."
+  ],
+  "pam_pattern": "NGG",
+  "protospacer": "TGACTGAAGGGCATGTGTTC",
+  "references_scanned": {
+    "chrM": 16569
+  },
+  "schema_id": "baseevidence-offtarget-scan-indexed/1",
+  "scope": "indexed_reference_genome_scan",
+  "score_model": "both",
+  "seed_length": 8,
+  "source_file_sha256": "4f7735feca8d21054553df68ce6bdca8f188dbcc5f4fba9a5778393be6446581",
+  "source_url": "https://hgdownload.soe.ucsc.edu/goldenPath/hg38/chromosomes/chrM.fa.gz",
+  "summary": {
+    "cfd_specificity_score": 100.0,
+    "counts_by_risk_tier": {},
+    "local_specificity_score": 100.0,
+    "offtarget_hits_with_window_a": 0,
+    "offtarget_hits_with_window_c": 0,
+    "total_hits": 0
+  }
+}

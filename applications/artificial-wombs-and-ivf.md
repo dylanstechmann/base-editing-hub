@@ -54,3 +54,65 @@ Even without double-strand breaks, embryo-stage base editing faces three hard te
   basehub analyze-prime --locus cftr-f508del-prime --epeg-motif tevopreQ1
   basehub analyze-twinpe --locus pah-r408w-prime --edit-start 55 --edit-end 65 --payload-preset bxb1_attb_38bp
   ```
+
+---
+
+## 5. Reproductive/Developmental Research Evidence Intake
+
+[`../docs/REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL.md`](../docs/REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL.md)
+adds an offline, human/animal declared-record accounting contract across eight
+separate domains: parental fertility, germline lineage, mating/in-utero
+pregnancy, ex-utero support, developmental attrition, birth/litter outcomes,
+offspring development, and multigenerational reproduction. It preserves typed
+parent/conceptus/support/offspring/generation lineages, F0 founding exposure and
+F1+ origins, independent recipient/litter/rearing/device/culture components,
+exact schedules/common completers, stage-transition conservation, and unknown,
+destructive, and negative outcomes. Two independent clusters are only a
+record-completeness floor, not statistical power.
+
+```sh
+basehub assess-reproductive-developmental-evidence \
+  --dataset examples/reproductive_developmental_empirical_demo.json
+
+basehub compose-safety-evidence-ledger \
+  --request examples/cross_model_safety_ledger/request_reproductive_developmental.json
+```
+
+The committed demo is visibly **SYNTHETIC TEST-ONLY animal**, empty/failing/
+`not_assessed`, and not biological evidence. This is **research evidence intake,
+not an embryo-culture, artificial-womb, IVF, animal, or human protocol and not a
+human intervention recommendation**. Gonadal exposure, hormones, and gametes do
+not establish fertility; genotype, PGT, editing, or transmission does not
+establish development or heritable safety; and support survival does not
+establish birth, offspring health, complete ectogenesis, or equivalent
+gestation. Artificial-womb and embryo-culture records remain research models
+and never imply human pregnancy readiness or clinical use. There are no plant,
+risk-estimate, cross-species/generation/stage/support pooling, or developmental-
+age conversion claims. Maximum research status is exactly
+`eligible_for_scoped_human_review`; every biological, clinical, ectogenesis,
+gestational-equivalence, pregnancy-readiness, and authorization flag remains
+false. Somatic aging/function/exposure/immune modules and bioprinting or cosmetic
+applications do not substitute for these reproductive/descendant outcomes.
+
+## 6. Delivery-Cell Coverage Prerequisite (Wave 29)
+
+`basehub assess-delivery-coverage-evidence --dataset examples/delivery_cell_coverage_empirical_demo.json [--out <PATH>]`
+is a separate six-domain declared-record prerequisite D1–D6 for target
+population/sampling/scope binding, direct target-cell reach, diploid
+cell-resolved intended edit, exclusive intended-only target partition,
+regional/spatial mosaicism, and longitudinal/redosing/withdrawal/turnover
+durability. Animal, human observational/interventional, and ex-vivo modified-
+cell product branches stay separate; ex-vivo product and recipient chains are
+distinct; multiplex fails closed pending per-locus joint evidence; no plant/crop
+scope or cross-species transfer is added; independent-unit/donor/lot clustering
+and the two-unit/two-component floor are completeness, not power. Baseline ITT
+denominators, below-LOD vs observed-zero, direct cell/nucleus genotype vs bulk
+VAF, per-arm×stratum controls/regions/times, unresolved regions, and
+longitudinal denominators/clocks fail closed. The demo and ledger request are
+SYNTHETIC TEST-ONLY empty/failing controls; maximum claim is exactly
+`eligible_for_scoped_human_review` (otherwise `none`), establishing no embryo,
+gestation, fertility, pregnancy, birth, ectogenesis, safety, efficacy, clinical
+readiness, anti-aging, human translation, or commercialization claim. Somatic
+delivery/cell-coverage evidence does not substitute for reproductive/
+developmental outcomes. See [`../docs/DELIVERY_CELL_COVERAGE_EMPIRICAL.md`](../docs/DELIVERY_CELL_COVERAGE_EMPIRICAL.md)
+and [`../docs/CROSS_MODEL_SAFETY_LEDGER.md`](../docs/CROSS_MODEL_SAFETY_LEDGER.md).

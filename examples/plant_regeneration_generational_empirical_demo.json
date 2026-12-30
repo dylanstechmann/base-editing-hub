@@ -1,0 +1,71 @@
+{
+  "schema_id": "baseevidence-plant-regeneration-generational-empirical-input/1",
+  "dataset_id": "SYNTHETIC-TEST-ONLY-plant-regeneration-generational-empty-not-plant-evidence",
+  "scope_id": "SYNTHETIC-TEST-ONLY-empty-native-plant-scope",
+  "species_id": "SYNTHETIC-TEST-ONLY-not-a-species",
+  "genotype_id": "SYNTHETIC-TEST-ONLY-not-a-genotype",
+  "environment_id": "SYNTHETIC-TEST-ONLY-no-environment",
+  "protocol_id": "SYNTHETIC-TEST-ONLY-no-protocol",
+  "intervention": {
+    "editor_used": false,
+    "vector_used": false,
+    "guide_used": false,
+    "delivery_used": false,
+    "delivery_route": "not_applicable",
+    "direct_exposure_sexual_generation_index": 0,
+    "direct_exposure_clonal_cycle_index": 0,
+    "description": "SYNTHETIC TEST-ONLY placeholder. No editor, vector, guide, delivery, donor, plant, or biological record exists."
+  },
+  "research_scope": {
+    "description": "SYNTHETIC TEST-ONLY empty failing plant regeneration/clonal/generational evidence scope; no biological or plant evidence is supplied.",
+    "multigenerational_scope": true,
+    "establishment_horizon": 1,
+    "domain_applicability": {
+      "D1": {"applicable": true, "rationale": "SYNTHETIC TEST-ONLY D1 empty and not_assessed; no direct or callus path is inferred.", "arm_ids": ["SYNTHETIC-TEST-ONLY-no-arm"], "species_ids": ["SYNTHETIC-TEST-ONLY-not-a-species"], "genotype_ids": ["SYNTHETIC-TEST-ONLY-not-a-genotype"], "environment_ids": ["SYNTHETIC-TEST-ONLY-no-environment"], "protocol_ids": ["SYNTHETIC-TEST-ONLY-no-protocol"], "scopes": [{"sexual_generation_index": 0, "clonal_cycle_index": 0, "apomictic_cycle_index": 0, "reproductive_mode": "sexual"}], "required_control_kinds": ["tissue_culture_only_regeneration"], "required_roles_by_arm": {"SYNTHETIC-TEST-ONLY-no-arm": []}},
+      "D2": {"applicable": true, "rationale": "SYNTHETIC TEST-ONLY D2 empty and not_assessed; roots alone are not establishment.", "arm_ids": ["SYNTHETIC-TEST-ONLY-no-arm"], "species_ids": ["SYNTHETIC-TEST-ONLY-not-a-species"], "genotype_ids": ["SYNTHETIC-TEST-ONLY-not-a-genotype"], "environment_ids": ["SYNTHETIC-TEST-ONLY-no-environment"], "protocol_ids": ["SYNTHETIC-TEST-ONLY-no-protocol"], "scopes": [{"sexual_generation_index": 0, "clonal_cycle_index": 0, "apomictic_cycle_index": 0, "reproductive_mode": "sexual"}], "required_control_kinds": ["tissue_culture_only_regeneration"], "required_roles_by_arm": {"SYNTHETIC-TEST-ONLY-no-arm": []}},
+      "D3": {"applicable": true, "rationale": "SYNTHETIC TEST-ONLY D3 empty and not_assessed; WGS non-detection is not genomic/epigenomic stability.", "arm_ids": ["SYNTHETIC-TEST-ONLY-no-arm"], "species_ids": ["SYNTHETIC-TEST-ONLY-not-a-species"], "genotype_ids": ["SYNTHETIC-TEST-ONLY-not-a-genotype"], "environment_ids": ["SYNTHETIC-TEST-ONLY-no-environment"], "protocol_ids": ["SYNTHETIC-TEST-ONLY-no-protocol"], "scopes": [{"sexual_generation_index": 0, "clonal_cycle_index": 0, "apomictic_cycle_index": 0, "reproductive_mode": "sexual"}], "required_control_kinds": ["uncultured_donor_baseline"], "required_roles_by_arm": {"SYNTHETIC-TEST-ONLY-no-arm": []}},
+      "D4": {"applicable": true, "rationale": "SYNTHETIC TEST-ONLY D4 empty and not_assessed; no whole-plant phenotype or function is inferred.", "arm_ids": ["SYNTHETIC-TEST-ONLY-no-arm"], "species_ids": ["SYNTHETIC-TEST-ONLY-not-a-species"], "genotype_ids": ["SYNTHETIC-TEST-ONLY-not-a-genotype"], "environment_ids": ["SYNTHETIC-TEST-ONLY-no-environment"], "protocol_ids": ["SYNTHETIC-TEST-ONLY-no-protocol"], "scopes": [{"sexual_generation_index": 0, "clonal_cycle_index": 0, "apomictic_cycle_index": 0, "reproductive_mode": "sexual"}], "required_control_kinds": ["uncultured_donor_baseline"], "required_roles_by_arm": {"SYNTHETIC-TEST-ONLY-no-arm": []}},
+      "D5": {"applicable": true, "rationale": "SYNTHETIC TEST-ONLY D5 empty and not_assessed; no flower, fruit, seed, fertility, or germination evidence exists.", "arm_ids": ["SYNTHETIC-TEST-ONLY-no-arm"], "species_ids": ["SYNTHETIC-TEST-ONLY-not-a-species"], "genotype_ids": ["SYNTHETIC-TEST-ONLY-not-a-genotype"], "environment_ids": ["SYNTHETIC-TEST-ONLY-no-environment"], "protocol_ids": ["SYNTHETIC-TEST-ONLY-no-protocol"], "scopes": [{"sexual_generation_index": 0, "clonal_cycle_index": 0, "apomictic_cycle_index": 0, "reproductive_mode": "sexual"}], "required_control_kinds": ["fertile_tester", "reciprocal_cross"], "required_roles_by_arm": {"SYNTHETIC-TEST-ONLY-no-arm": []}},
+      "D6": {"applicable": true, "rationale": "SYNTHETIC TEST-ONLY D6 empty and not_assessed; one cycle is not multi-cycle stability.", "arm_ids": ["SYNTHETIC-TEST-ONLY-no-arm"], "species_ids": ["SYNTHETIC-TEST-ONLY-not-a-species"], "genotype_ids": ["SYNTHETIC-TEST-ONLY-not-a-genotype"], "environment_ids": ["SYNTHETIC-TEST-ONLY-no-environment"], "protocol_ids": ["SYNTHETIC-TEST-ONLY-no-protocol"], "scopes": [{"sexual_generation_index": 0, "clonal_cycle_index": 0, "apomictic_cycle_index": 0, "reproductive_mode": "sexual"}, {"sexual_generation_index": 0, "clonal_cycle_index": 1, "apomictic_cycle_index": 0, "reproductive_mode": "sexual"}, {"sexual_generation_index": 0, "clonal_cycle_index": 2, "apomictic_cycle_index": 0, "reproductive_mode": "sexual"}], "required_control_kinds": ["conventional_clonal_reference"], "required_roles_by_arm": {"SYNTHETIC-TEST-ONLY-no-arm": []}},
+      "D7": {"applicable": true, "rationale": "SYNTHETIC TEST-ONLY D7 empty and not_assessed; T1 detection is not T2+ descendant reproduction.", "arm_ids": ["SYNTHETIC-TEST-ONLY-no-arm"], "species_ids": ["SYNTHETIC-TEST-ONLY-not-a-species"], "genotype_ids": ["SYNTHETIC-TEST-ONLY-not-a-genotype"], "environment_ids": ["SYNTHETIC-TEST-ONLY-no-environment"], "protocol_ids": ["SYNTHETIC-TEST-ONLY-no-protocol"], "scopes": [{"sexual_generation_index": 1, "clonal_cycle_index": 0, "apomictic_cycle_index": 0, "reproductive_mode": "sexual"}, {"sexual_generation_index": 2, "clonal_cycle_index": 0, "apomictic_cycle_index": 0, "reproductive_mode": "sexual"}], "required_control_kinds": ["fertile_tester", "reciprocal_cross"], "required_roles_by_arm": {"SYNTHETIC-TEST-ONLY-no-arm": []}}
+    },
+    "rationale": "SYNTHETIC TEST-ONLY all seven domains are declared applicable placeholders, empty, failing, and not_assessed; no completeness or applicability is fabricated."
+  },
+  "provenance": {
+    "record_kind": "synthetic",
+    "source_description": "SYNTHETIC TEST-ONLY software demo. No donor, explant, callus, vessel, regeneration event, plant, ramet, cross, seed, progeny, assay, QC, or plant evidence exists.",
+    "source_locator": "SYNTHETIC-TEST-ONLY://examples/plant_regeneration_generational_empirical_demo.json; nonbiological and not assessed"
+  },
+  "arms": [],
+  "assignment_clusters": [],
+  "process_batches": [],
+  "donors": [],
+  "explants": [],
+  "cultures": [],
+  "vessel_runs": [],
+  "regeneration_events": [],
+  "mosaic_sectors": [],
+  "t0_plants": [],
+  "founding_lines": [],
+  "ramets": [],
+  "propagation_cycles": [],
+  "crosses": [],
+  "seed_lots": [],
+  "progeny_lines": [],
+  "lineage_links": [],
+  "transitions": [],
+  "requirements": [],
+  "assays": [],
+  "qc_records": [],
+  "observations": [],
+  "evidence_ledger": {
+    "explant_callus_and_regeneration": {"status": "not_assessed", "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC TEST-ONLY no regeneration observation.", "source_locator": "SYNTHETIC-TEST-ONLY://d1/not-assessed"}, "treated_arm_ids": [], "comparator_arm_ids": [], "required_requirement_ids": [], "requirements_prespecified": false, "limitations": "SYNTHETIC TEST-ONLY D1 empty, failing, not_assessed."},
+    "plantlet_rooting_acclimatization_and_establishment": {"status": "not_assessed", "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC TEST-ONLY no plantlet or establishment observation.", "source_locator": "SYNTHETIC-TEST-ONLY://d2/not-assessed"}, "treated_arm_ids": [], "comparator_arm_ids": [], "required_requirement_ids": [], "requirements_prespecified": false, "limitations": "SYNTHETIC TEST-ONLY D2 empty, failing, not_assessed."},
+    "somaclonal_genomic_and_epigenomic_instability": {"status": "not_assessed", "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC TEST-ONLY no genomic or direct epigenomic observation.", "source_locator": "SYNTHETIC-TEST-ONLY://d3/not-assessed"}, "treated_arm_ids": [], "comparator_arm_ids": [], "required_requirement_ids": [], "requirements_prespecified": false, "limitations": "SYNTHETIC TEST-ONLY D3 empty, failing, not_assessed."},
+    "regenerated_plant_phenotype_and_function": {"status": "not_assessed", "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC TEST-ONLY no whole-plant phenotype or function observation.", "source_locator": "SYNTHETIC-TEST-ONLY://d4/not-assessed"}, "treated_arm_ids": [], "comparator_arm_ids": [], "required_requirement_ids": [], "requirements_prespecified": false, "limitations": "SYNTHETIC TEST-ONLY D4 empty, failing, not_assessed."},
+    "reproductive_development_and_fertility": {"status": "not_assessed", "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC TEST-ONLY no reproductive or fertility observation.", "source_locator": "SYNTHETIC-TEST-ONLY://d5/not-assessed"}, "treated_arm_ids": [], "comparator_arm_ids": [], "required_requirement_ids": [], "requirements_prespecified": false, "limitations": "SYNTHETIC TEST-ONLY D5 empty, failing, not_assessed."},
+    "clonal_propagation_and_cycle_stability": {"status": "not_assessed", "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC TEST-ONLY no clonal-cycle or fidelity observation.", "source_locator": "SYNTHETIC-TEST-ONLY://d6/not-assessed"}, "treated_arm_ids": [], "comparator_arm_ids": [], "required_requirement_ids": [], "requirements_prespecified": false, "limitations": "SYNTHETIC TEST-ONLY D6 empty, failing, not_assessed."},
+    "sexual_transmission_and_generational_outcomes": {"status": "not_assessed", "provenance": {"record_kind": "synthetic", "source_description": "SYNTHETIC TEST-ONLY no sexual transmission or descendant outcome observation.", "source_locator": "SYNTHETIC-TEST-ONLY://d7/not-assessed"}, "treated_arm_ids": [], "comparator_arm_ids": [], "required_requirement_ids": [], "requirements_prespecified": false, "limitations": "SYNTHETIC TEST-ONLY D7 empty, failing, not_assessed."}
+  },
+  "limitations": "ENTIRELY SYNTHETIC TEST-ONLY FAILING SOFTWARE DEMO. Empty registries, no observations, all seven domains not_assessed. This supplies no plant evidence and no claim of regeneration, establishment, genomic/epigenomic stability, phenotype, fertility, clonal fidelity, transmission, multigenerational reproduction, agronomic/field efficacy, ecological/heritable safety, environmental release, clinical readiness, human relevance, lifespan, rejuvenation, or intervention authorization."
+}

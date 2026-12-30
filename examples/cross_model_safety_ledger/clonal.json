@@ -1,0 +1,261 @@
+{
+  "comparison_basis": "Compatible identities report linear deltas only when neither operand underflowed; otherwise linear_delta is null with underflowed_operand status. Each initial/final/max clone, role, and aggregate metric also reports a log2_ratio for non-null log operands. Unmatched or incompatible identities have explicit metadata and null deltas; no safety or clinical ranking.",
+  "in_silico_only": true,
+  "inputs": {
+    "detection_threshold_cell_fraction": {
+      "synthetic-locus": 0.1
+    },
+    "horizon_years": 1.0,
+    "ploidy": 2,
+    "step_count": 1,
+    "step_years": 1.0
+  },
+  "limitations": [
+    "Fixed total population: all values are normalized fractions, never absolute cell counts.",
+    "No mutation acquisition: a clone with zero initial fraction remains zero; no spontaneous clones are generated.",
+    "No spatial structure, tissue architecture, spatial extent, or delivery model.",
+    "No immune surveillance or immune-mediated clearance.",
+    "No differentiation, dedifferentiation, or lineage transitions.",
+    "No epigenetic state model; epigenetic reprogramming requires a separate state model.",
+    "No malignant-conversion model, cancer probability, or clinical cancer-risk inference.",
+    "No tissue-function model and no inference from clone expansion to neoplasia.",
+    "Growth rates and exposure multipliers are hypothetical unless externally calibrated; no compound-specific numerical defaults are supplied.",
+    "Clone-cell thresholds are not variant-assay or bulk-sequencing sensitivity; non-detection is not absence.",
+    "Linear floats can underflow positive fractions to display zero; finite logs preserve state, flags mark underflow, and affected comparison deltas are null with log2 ratios instead of misleading numeric zeros.",
+    "Permanent DNA clone dynamics are distinct from reversible epigenetic/transcriptional editing and cosmetic pigmentation models.",
+    "Outputs are deterministic scenario arithmetic and arithmetic scenario deltas, not safe/unsafe rankings."
+  ],
+  "model_kind": "deterministic_fixed_population_clonal_dynamics_scenario_arithmetic",
+  "scenario_comparisons": [],
+  "scenarios": [
+    {
+      "clone_summary": {
+        "SYNTHETIC-resident": {
+          "cell_fraction_fold_change": 1.0,
+          "cell_fraction_fold_change_status": "defined",
+          "final_cell_fraction": 1.0,
+          "final_cell_fraction_float_underflow": false,
+          "final_locus_variant_allele_fraction": 0.0,
+          "final_locus_variant_allele_fraction_float_underflow": false,
+          "final_log_cell_fraction": 0.0,
+          "final_log_locus_variant_allele_fraction": null,
+          "first_sampled_clone_threshold_year": 0.0,
+          "initial_cell_fraction": 1.0,
+          "initial_cell_fraction_float_underflow": false,
+          "initial_locus_variant_allele_fraction": 0.0,
+          "initial_locus_variant_allele_fraction_float_underflow": false,
+          "initial_log_cell_fraction": 0.0,
+          "initial_log_locus_variant_allele_fraction": null,
+          "locus_variant_allele_fraction_fold_change": null,
+          "locus_variant_allele_fraction_fold_change_status": "undefined_zero_denominator",
+          "log2_cell_fraction_fold_change": 0.0,
+          "log2_locus_variant_allele_fraction_fold_change": null,
+          "max_cell_fraction": 1.0,
+          "max_cell_fraction_float_underflow": false,
+          "max_locus_variant_allele_fraction": 0.0,
+          "max_locus_variant_allele_fraction_float_underflow": false,
+          "max_log_cell_fraction": 0.0,
+          "max_log_locus_variant_allele_fraction": null
+        }
+      },
+      "clones": [
+        {
+          "altered_alleles_per_cell": 0,
+          "baseline_net_growth_per_year": 0.0,
+          "id": "SYNTHETIC-resident",
+          "initial_cell_fraction": 1.0,
+          "locus": "synthetic-locus",
+          "notes": "Synthetic value only.",
+          "role": "resident"
+        }
+      ],
+      "description": "VISIBLY SYNTHETIC unverified resident-only arithmetic fixture; not biology.",
+      "exposure_windows": [],
+      "id": "SYNTHETIC-clonal-resident-only",
+      "role_summary": {
+        "intended_clean": {
+          "cell_fraction_fold_change": null,
+          "cell_fraction_fold_change_status": "undefined_zero_denominator",
+          "final_cell_fraction": 0.0,
+          "final_cell_fraction_float_underflow": false,
+          "final_log_cell_fraction": null,
+          "initial_cell_fraction": 0.0,
+          "initial_cell_fraction_float_underflow": false,
+          "initial_log_cell_fraction": null,
+          "log2_cell_fraction_fold_change": null,
+          "max_cell_fraction": 0.0,
+          "max_cell_fraction_float_underflow": false,
+          "max_log_cell_fraction": null
+        },
+        "other_engineered": {
+          "cell_fraction_fold_change": null,
+          "cell_fraction_fold_change_status": "undefined_zero_denominator",
+          "final_cell_fraction": 0.0,
+          "final_cell_fraction_float_underflow": false,
+          "final_log_cell_fraction": null,
+          "initial_cell_fraction": 0.0,
+          "initial_cell_fraction_float_underflow": false,
+          "initial_log_cell_fraction": null,
+          "log2_cell_fraction_fold_change": null,
+          "max_cell_fraction": 0.0,
+          "max_cell_fraction_float_underflow": false,
+          "max_log_cell_fraction": null
+        },
+        "preexisting_somatic": {
+          "cell_fraction_fold_change": null,
+          "cell_fraction_fold_change_status": "undefined_zero_denominator",
+          "final_cell_fraction": 0.0,
+          "final_cell_fraction_float_underflow": false,
+          "final_log_cell_fraction": null,
+          "initial_cell_fraction": 0.0,
+          "initial_cell_fraction_float_underflow": false,
+          "initial_log_cell_fraction": null,
+          "log2_cell_fraction_fold_change": null,
+          "max_cell_fraction": 0.0,
+          "max_cell_fraction_float_underflow": false,
+          "max_log_cell_fraction": null
+        },
+        "resident": {
+          "cell_fraction_fold_change": 1.0,
+          "cell_fraction_fold_change_status": "defined",
+          "final_cell_fraction": 1.0,
+          "final_cell_fraction_float_underflow": false,
+          "final_log_cell_fraction": 0.0,
+          "initial_cell_fraction": 1.0,
+          "initial_cell_fraction_float_underflow": false,
+          "initial_log_cell_fraction": 0.0,
+          "log2_cell_fraction_fold_change": 0.0,
+          "max_cell_fraction": 1.0,
+          "max_cell_fraction_float_underflow": false,
+          "max_log_cell_fraction": 0.0
+        },
+        "unintended_bystander": {
+          "cell_fraction_fold_change": null,
+          "cell_fraction_fold_change_status": "undefined_zero_denominator",
+          "final_cell_fraction": 0.0,
+          "final_cell_fraction_float_underflow": false,
+          "final_log_cell_fraction": null,
+          "initial_cell_fraction": 0.0,
+          "initial_cell_fraction_float_underflow": false,
+          "initial_log_cell_fraction": null,
+          "log2_cell_fraction_fold_change": null,
+          "max_cell_fraction": 0.0,
+          "max_cell_fraction_float_underflow": false,
+          "max_log_cell_fraction": null
+        },
+        "unintended_off_target": {
+          "cell_fraction_fold_change": null,
+          "cell_fraction_fold_change_status": "undefined_zero_denominator",
+          "final_cell_fraction": 0.0,
+          "final_cell_fraction_float_underflow": false,
+          "final_log_cell_fraction": null,
+          "initial_cell_fraction": 0.0,
+          "initial_cell_fraction_float_underflow": false,
+          "initial_log_cell_fraction": null,
+          "log2_cell_fraction_fold_change": null,
+          "max_cell_fraction": 0.0,
+          "max_cell_fraction_float_underflow": false,
+          "max_log_cell_fraction": null
+        }
+      },
+      "samples": [
+        {
+          "active_exposure_window_ids": [],
+          "clones": {
+            "SYNTHETIC-resident": {
+              "cell_fraction": 1.0,
+              "cell_fraction_float_underflow": false,
+              "clone_threshold_met": true,
+              "clone_threshold_observable_cell_fraction": 1.0,
+              "clone_threshold_observable_locus_variant_allele_fraction": 0.0,
+              "locus_variant_allele_fraction": 0.0,
+              "locus_variant_allele_fraction_float_underflow": false,
+              "log_cell_fraction": 0.0,
+              "log_locus_variant_allele_fraction": null
+            }
+          },
+          "intended_clean_cell_fraction": 0.0,
+          "intended_clean_cell_fraction_float_underflow": false,
+          "log_intended_clean_cell_fraction": null,
+          "log_role_cell_fractions": {
+            "intended_clean": null,
+            "other_engineered": null,
+            "preexisting_somatic": null,
+            "resident": 0.0,
+            "unintended_bystander": null,
+            "unintended_off_target": null
+          },
+          "log_unintended_edit_cell_fraction": null,
+          "role_cell_fraction_float_underflow": {
+            "intended_clean": false,
+            "other_engineered": false,
+            "preexisting_somatic": false,
+            "resident": false,
+            "unintended_bystander": false,
+            "unintended_off_target": false
+          },
+          "role_cell_fractions": {
+            "intended_clean": 0.0,
+            "other_engineered": 0.0,
+            "preexisting_somatic": 0.0,
+            "resident": 1.0,
+            "unintended_bystander": 0.0,
+            "unintended_off_target": 0.0
+          },
+          "time_years": 0.0,
+          "unintended_edit_cell_fraction": 0.0,
+          "unintended_edit_cell_fraction_float_underflow": false
+        },
+        {
+          "active_exposure_window_ids": [],
+          "clones": {
+            "SYNTHETIC-resident": {
+              "cell_fraction": 1.0,
+              "cell_fraction_float_underflow": false,
+              "clone_threshold_met": true,
+              "clone_threshold_observable_cell_fraction": 1.0,
+              "clone_threshold_observable_locus_variant_allele_fraction": 0.0,
+              "locus_variant_allele_fraction": 0.0,
+              "locus_variant_allele_fraction_float_underflow": false,
+              "log_cell_fraction": 0.0,
+              "log_locus_variant_allele_fraction": null
+            }
+          },
+          "intended_clean_cell_fraction": 0.0,
+          "intended_clean_cell_fraction_float_underflow": false,
+          "log_intended_clean_cell_fraction": null,
+          "log_role_cell_fractions": {
+            "intended_clean": null,
+            "other_engineered": null,
+            "preexisting_somatic": null,
+            "resident": 0.0,
+            "unintended_bystander": null,
+            "unintended_off_target": null
+          },
+          "log_unintended_edit_cell_fraction": null,
+          "role_cell_fraction_float_underflow": {
+            "intended_clean": false,
+            "other_engineered": false,
+            "preexisting_somatic": false,
+            "resident": false,
+            "unintended_bystander": false,
+            "unintended_off_target": false
+          },
+          "role_cell_fractions": {
+            "intended_clean": 0.0,
+            "other_engineered": 0.0,
+            "preexisting_somatic": 0.0,
+            "resident": 1.0,
+            "unintended_bystander": 0.0,
+            "unintended_off_target": 0.0
+          },
+          "time_years": 1.0,
+          "unintended_edit_cell_fraction": 0.0,
+          "unintended_edit_cell_fraction_float_underflow": false
+        }
+      ]
+    }
+  ],
+  "schema_id": "baseevidence-clonal-dynamics-simulation/1",
+  "state_representation": "Internal log-fractions and log-sum-exp normalization preserve every positive initial clone; linear float underflow is flagged and is not structural extinction."
+}

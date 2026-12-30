@@ -159,7 +159,7 @@ EDITOR_PRESETS: dict[str, EditorPreset] = {
         window_start=5,
         window_end=8,
         chemistries=("AYBE",),
-        notes="AYBEv3 TadA-8e-nCas9(D10A)-MPGv3 (Tong et al., 2023; Addgene #193967); window 5-8 with position-dependent A>C/A>T bias.",
+        notes="AYBEv3 TadA-8e-nCas9(D10A)-MPGv3 (Tong et al., 2023; Addgene #193967, AYBEv3 packaging plasmid; external reference, not a bundled cloning-vector profile); window 5-8 with position-dependent A>C/A>T bias.",
     ),
     "spg_aybe_v3": EditorPreset(
         name="spg_aybe_v3",
@@ -169,7 +169,7 @@ EDITOR_PRESETS: dict[str, EditorPreset] = {
         window_start=5,
         window_end=8,
         chemistries=("AYBE",),
-        notes="SpG-PAM extrapolation of the AYBEv3 TadA-8e-nCas9(D10A)-MPGv3 architecture (Addgene #193967); SpG is an architecture extrapolation, not a separately published SpG-AYBE.",
+        notes="SpG-PAM extrapolation of the AYBEv3 TadA-8e-nCas9(D10A)-MPGv3 architecture (Addgene #193967, AYBEv3 packaging plasmid; external reference, not a bundled cloning-vector profile); SpG is an architecture extrapolation, not a separately published SpG-AYBE.",
     ),
 }
 
@@ -200,8 +200,11 @@ def get_locus(locus_id: str, path: str | Path | None = None) -> dict[str, Any]:
     raise ValueError(f"Unknown locus '{locus_id}'. Available: {available}")
 
 
+_COMPLEMENT_TRANS = str.maketrans(COMPLEMENT)
+
+
 def reverse_complement(seq: str) -> str:
-    return "".join(COMPLEMENT[base] for base in reversed(seq))
+    return seq.translate(_COMPLEMENT_TRANS)[::-1]
 
 
 def _matches_iupac(candidate: str, pattern: str) -> bool:
@@ -568,8 +571,7 @@ def analyze_site(
         elif aybe_context is not None:
             aybe_context["purity_caution"] = True
             aybe_context["purity_note"] = "No AYBE PAM/window candidate; A>G byproduct and lower purity remain expected if a guide is found."
-        if aybe_context is not None:
-            aybe_context["pam_class_weakness"] = any(name.startswith("spg") for name in editors_checked)
+            aybe_context["pam_class_weakness"] = bool(editors_checked) and all(name.startswith("spg") for name in editors_checked)
 
     return {
         "schema_id": SCHEMA_ID,

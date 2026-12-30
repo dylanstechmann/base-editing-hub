@@ -1,0 +1,46 @@
+{
+  "current_score_site_risk_tier_mismatch_count": 0,
+  "extra_in_gpu_count": 0,
+  "field_mismatch_count": 0,
+  "field_mismatches_sample": [],
+  "generated_utc": "2026-12-29T17:09:48Z",
+  "gpu_summary": {
+    "cfd_specificity_score": 5.22,
+    "counts_by_risk_tier": {
+      "exact_match": 2,
+      "low_risk_distal_mismatches": 16,
+      "low_risk_seed_disrupted": 258,
+      "moderate_risk": 14
+    },
+    "local_specificity_score": 65.5,
+    "offtarget_hits_with_window_a": 284,
+    "offtarget_hits_with_window_c": 210,
+    "total_hits": 290
+  },
+  "hits_baseline": 290,
+  "hits_gpu": 290,
+  "max_mismatches": 4,
+  "missing_in_gpu_count": 0,
+  "pam_pattern": "NGG",
+  "pam_sites_baseline": 303669021,
+  "pam_sites_gpu": 303669021,
+  "parity_ok": true,
+  "per_chromosome_hits_match": true,
+  "protospacer": "TGACTGAAGGGCATGTGTTC",
+  "reference_bases_baseline": 3088286401,
+  "reference_bases_gpu": 3088286401,
+  "schema_id": "baseevidence-gpu-hg38-parity/1",
+  "timing": {
+    "backend": "torch",
+    "baseline_a100_cpu_wall_seconds": 4544.0,
+    "baseline_a100_cpu_worker_seconds": 51187.713,
+    "baseline_a100_cu_delta": 17.44,
+    "device": "cuda",
+    "gpu_cu_delta": null,
+    "gpu_wall_seconds": 264.3219,
+    "wall_speedup_vs_cpu_baseline": 17.19,
+    "worker_cpu_seconds_speedup": 193.66
+  },
+  "wave_a_risk_tier_reclassification_count": 16,
+  "wave_a_risk_tier_reclassification_note": "Wave A updated offtarget_scanner._classify_risk to label 4-mm seed-intact sites as 'low_risk_distal_mismatches' instead of v0.9.4's 'low_risk_seed_disrupted'; all 290/290 hits match current baseevidence.offtarget_scanner.score_site identically."
+}

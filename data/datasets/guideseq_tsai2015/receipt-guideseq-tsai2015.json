@@ -1,0 +1,18 @@
+{
+  "kind": "dataset",
+  "fetch": "url_file",
+  "dataset": "guideseq-tsai2015",
+  "source_url": "https://raw.githubusercontent.com/maximilianh/crisporPaper/33a8225c7bc3be7f937786f6b151ffa7d7e29e84/origData/Tsai2015/nbt.3117-S2.txt",
+  "queries": [
+    "https://raw.githubusercontent.com/maximilianh/crisporPaper/33a8225c7bc3be7f937786f6b151ffa7d7e29e84/origData/Tsai2015/nbt.3117-S2.txt"
+  ],
+  "retrieved_utc": "2026-12-13T21:39:06.607976+00:00",
+  "row_count": 1,
+  "bytes": 57901,
+  "auth": "none",
+  "rows_sha256": "ad9fcdb2d79aef53ef9040e8be6c1815db26fbd4eff883109dca5af38abd2200",
+  "raw_path": "raw/nbt.3117-S2.txt",
+  "raw_sha256": "ad9fcdb2d79aef53ef9040e8be6c1815db26fbd4eff883109dca5af38abd2200",
+  "scope": "One streamed HTTPS GET of https://raw.githubusercontent.com/maximilianh/crisporPaper/33a8225c7bc3be7f937786f6b151ffa7d7e29e84/origData/Tsai2015/nbt.3117-S2.txt retained byte-for-byte as the single raw file raw/nbt.3117-S2.txt; one receipt documents one retrieval event. Bytes are not decompressed, re-encoded, or interpreted, and no source-truth claim is made.",
+  "limits": "row_count counts one raw file, not one record. rows_sha256 and raw_sha256 bind the same retained bytes. Only the named file is retrieved; the containing dataset/release is not enumerated, and upstream server state can change after retrieved_utc. Content-Length is enforced against the received byte count unless the response is chunked. The receipt proves which bytes were retained, not that they are complete, current, or correctly interpreted. Server-declared Content-Length: 57901 bytes; received 57901 bytes."
+}

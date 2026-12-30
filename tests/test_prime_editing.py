@@ -40,8 +40,8 @@ class PrimeEditingChecks(unittest.TestCase):
         self.assertEqual(len(cand["pbs_sequence"]), 13)
         # Flap 13 nt ending at pos 22 (0-based indices 9..22): seq[9:22] = "GATGCTGCTGCTG" -> revcomp = "CAGCAGCAGCATC"
         self.assertEqual(cand["pbs_sequence"], "CAGCAGCAGCATC")
-        self.assertEqual(cand["pbs_tm_c"], 50.8)
-        self.assertEqual(cand["pbs_delta_g37_kcal"], -13.992)
+        self.assertEqual(cand["pbs_tm_c"], 50.93)
+        self.assertEqual(cand["pbs_delta_g37_kcal"], -14.194)
         self.assertEqual(cand["pbs_na_eq_mm"], 197)
         self.assertEqual(cand["pbs_thermo_inputs"]["polymer"], "rna_dna")
         self.assertFalse(any("PBS RNA:DNA Tm" in warning for warning in cand["warnings"]))
@@ -54,7 +54,7 @@ class PrimeEditingChecks(unittest.TestCase):
     def test_pbs_tm_warning_outside_band(self):
         seq = "AAAAA" + "GCTG" + "T" * 13 + "CGG" + "TGG" + "AACCGGTTAACCGGTTAACC"
         report = analyze_prime_site(seq, position=25, alt="T", editors=("spcas9_ngg",))
-        cand = [c for c in report["candidates"] if c["strand"] == "+"][0]
+        cand = next(c for c in report["candidates"] if c["strand"] == "+" and c["pbs_sequence"] == "AAAAAAAAAAAAA")
         self.assertEqual(cand["pbs_sequence"], "AAAAAAAAAAAAA")
         self.assertLess(cand["pbs_tm_c"], 32.0)
         self.assertTrue(any("PBS RNA:DNA Tm" in warning for warning in cand["warnings"]))

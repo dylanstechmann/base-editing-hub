@@ -53,8 +53,12 @@ for future source-qualified intake work.
 
 The tools validate schema and arithmetic, not source acquisition, causal variant
 classification, cell-level assay truth or clinical benefit. No genomic coordinate
-normalizer, ClinVar pathogenicity inference, off-target predictor, lineage
-tracker or allele-to-cell deconvolution is implemented.
+normalizer, ClinVar pathogenicity inference, lineage tracker or allele-to-cell
+deconvolution is implemented. Off-target prediction here is sequence-level only:
+local MIT/CFD scoring over supplied references and, since 2026-12-08, a
+seed-indexed genome-scale candidate scan (below). Neither is a whole-genome
+Cas-OFFinder parity claim, a chromatin-aware predictor, or a CHANGE-seq/wet-lab
+substitute.
 
 `audit-outcomes` binds declared observations to the validated study catalog,
 retaining hashes of both inputs. Stage, model, source URL and access level come
@@ -403,12 +407,17 @@ rank 1 for the `HBB` `A>T` target.
 schema ID, accession, access date, enzyme offsets/sites, left/right overhang
 pairs, scaffold split, phosphorylation rules and source URLs. The designer
 loads and validates this document and **refuses unknown or inconsistent
-profiles instead of falling back to scattered constants**. Addgene `#132777`
-and `#174038` full-sequence downloads are **login-gated**; sequences and
-junction geometry were cross-checked against public plasmid pages, public
-SnapGene map/sequence data, published spacer/scaffold/extension protocols and
-NEB BsaI/BbsI/BsmBI cut geometry, with access dates recorded in the profile
-file. The verified left vector overhang is `GGTG` (reverse complement of the
+profiles instead of falling back to scattered constants**. The full sequences
+of Addgene `#132777` and `#174038` were downloaded through a logged-in free
+Addgene account on 2026-12-10, retained byte-for-byte under
+`data/datasets/addgene_<id>/raw/` with `url_file` receipts, and checked against
+the pinned SHA-256 digests and BsaI cut sites with `verify-vector-sequence`; the
+refresh steps are in [`docs/ADDGENE_ACCESS.md`](docs/ADDGENE_ACCESS.md). The
+earlier provenance (public plasmid pages, public SnapGene map/sequence assets,
+published spacer/scaffold/extension protocols and NEB BsaI/BbsI/BsmBI cut
+geometry) remains the basis of the pinned tables. Anonymous download is still
+login-gated, and pX459, lentiCRISPR v2 and pCMV-PE2 stay page/protocol-only.
+The verified left vector overhang is `GGTG` (reverse complement of the
 spacer `CACC`), and `#174038` reuses `CGCG` at the extension/vector-right
 junction instead of `AAAA`.
 
@@ -421,3 +430,41 @@ internal BsaI site that blocks one twinPE route**, while CCR5 twinPE completes.
 Primer output is limited to local amplicon geometry with Primer-BLAST /
 in-silico-PCR follow-up advice; no specificity screen, synthesis yield,
 editing efficiency or clinical claim is attached to any exported order.
+
+## Genome-scale seed-index off-target candidate scan — 2026-12-08
+
+`src/baseevidence/offtarget_index.py` adds a pure-stdlib streaming FASTA reader
+(plain or gzip, IUPAC-aware), deterministic both-strand PAM-adjacent chunk
+extraction, and a SQLite build/query cache. For a spacer split into
+`max_mismatches + 1` fixed chunks, at most `max_mismatches` mismatches force at
+least one chunk to be exact (pigeonhole), so querying the first `m + 1` chunk
+seeds can never lose a seed-recoverable hit. Candidate rows are then rescored by
+the same `score_site` function used by the local brute-force scanner; the indexed
+mode reports `scope: "indexed_reference_genome_scan"` and candidate/seed
+instrumentation. Streaming overlaps `spacer + PAM - 1` bases across block bounds
+so boundary-spanning sites are kept. Index builds are deterministic
+(content/index SHA-256, no timestamps) and verify the source FASTA digest before
+reuse.
+
+Scoring provenance: MIT uses the Hsu et al. (*Nat Biotechnol* 2013) position
+weights already present in the local mode. CFD adds the Doench et al.
+(*Nat Biotechnol* 2016, `doi:10.1038/nbt.3437`) Supplementary Table 19
+percent-active matrix, transcribed via the CRISPRseek mirror, multiplied by the
+final-two-base PAM activity from the same CFD release; it is rounded to six
+decimals and uses the same 5'→3' PAM-distal→PAM-proximal indexing as MIT.
+
+Verification: `tests/test_offtarget_index.py` builds a deterministic multi-Mb
+pseudo-genome with implanted exact, 1–4 mismatch, reverse-strand, NGG/NGN, and
+seed-disrupted sites plus block-boundary and multi-record/gzip cases. The central
+oracle asserts the indexed hit list is **field-identical** to brute-force
+`scan_offtargets` over the same bytes, including reverse coordinates, and also
+asserts deterministic rebuild/reload digests, gzip parity, and fewer examined
+seeds than all positions. `tests/test_offtarget_scanner.py` pins the default local
+output (no CFD keys, unchanged scope) and Doench's published rG:dA position-6
+example. The Python↔JS parity suite covers `score_model: "both"`.
+
+Honest limits: PAM-adjacent ungapped DNA candidates only; no chromatin,
+accessibility, methylation, bulge/indel modeling, or Cas-independent deamination;
+MIT/CFD are trained/human-cell-derived sequence priors, not measured cutting in a
+given cell type. Genome mode is CLI-only; the browser remains a local-window
+check.

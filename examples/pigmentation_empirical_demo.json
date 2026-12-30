@@ -1,0 +1,300 @@
+{
+  "schema_id": "baseevidence-pigmentation-evidence-input/1",
+  "dataset_id": "SYNTHETIC-pigmentation-evidence-demo-unverified",
+  "scope_id": "SYNTHETIC-pigmentation-evidence-unverified-scope",
+  "species_id": "SYNTHETIC-species-not-a-biological-organism",
+  "model_class": "animal",
+  "intended_use": "cosmetic_pigmentation",
+  "time_unit": "day",
+  "provenance": {
+    "record_kind": "synthetic",
+    "source_description": "SYNTHETIC TEST-ONLY empty pigmentation evidence fixture; no organism, tissue, color measurement, or clinical record exists.",
+    "source_locator": "SYNTHETIC://examples/pigmentation_empirical_demo.json; unverified software fixture only"
+  },
+  "intervention_metadata": {
+    "description": "SYNTHETIC no intervention is declared; all modality triggers are false.",
+    "cell_delivery": false,
+    "pluripotent_or_reprogramming_derived": false,
+    "dna_editing": false,
+    "epigenetic_or_transcriptional_editing": false,
+    "sequence_modifying_editor_used": false,
+    "integrating_vector": false,
+    "uv_exposure": false,
+    "systemic_exposure": false,
+    "withdrawal": {
+      "applicable": false,
+      "withdrawal_start_time": null,
+      "last_administration_time": null,
+      "maintenance_after_withdrawal": false,
+      "description": "SYNTHETIC no withdrawal is declared."
+    }
+  },
+  "target_tissue": {
+    "tissue_id": "SYNTHETIC-tissue-skin",
+    "tissue_kind": "skin",
+    "description": "SYNTHETIC declared target tissue placeholder; no biological skin sample exists."
+  },
+  "target_site": {
+    "site_id": "SYNTHETIC-site-skin-patch",
+    "anatomical_location": "SYNTHETIC-location-not-anatomical",
+    "description": "SYNTHETIC declared target site placeholder; no anatomical site exists."
+  },
+  "sites": [
+    {
+      "site_id": "SYNTHETIC-site-skin-patch",
+      "anatomical_location": "SYNTHETIC-location-not-anatomical",
+      "description": "SYNTHETIC declared target site placeholder; no anatomical site exists."
+    }
+  ],
+  "compartments": [],
+  "independent_units": [],
+  "arms": [],
+  "endpoints": [],
+  "assays": [],
+  "clones": [],
+  "qc_records": [],
+  "observations": [],
+  "evidence_ledger": {
+    "visible_color_phenotype": {
+      "status": "not_assessed",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC visible-color domain metadata; no tissue, treatment, calibrated assay, or color vector exists.",
+        "source_locator": "SYNTHETIC://pigmentation-evidence/visible-color-not-measured"
+      },
+      "design": {
+        "mode": "parallel_independent",
+        "description": "SYNTHETIC declaration only; no allocated independent units."
+      },
+      "treated_arm_ids": [],
+      "comparator_arm_ids": [],
+      "required_endpoint_ids": [],
+      "endpoint_prespecified": false,
+      "follow_up_duration_time_units": null,
+      "schedule": {
+        "prespecified": false,
+        "required_assessments": [],
+        "final_required_horizon": 1,
+        "description": "SYNTHETIC placeholder schedule/horizon only; no visible-color assessment exists."
+      },
+      "color_claim": {
+        "claim_made": false,
+        "claim_kind": "none",
+        "primary_color_channels": [],
+        "direction": "none",
+        "research_relevance_threshold": null,
+        "target_color_values": null,
+        "description": "SYNTHETIC no directional or target-color claim is declared."
+      },
+      "limitations": "SYNTHETIC status text cannot create measured visible-color evidence."
+    },
+    "melanocyte_and_melanin_state": {
+      "status": "not_assessed",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC melanocyte/melanin domain metadata; no melanocyte or melanin chemistry record exists.",
+        "source_locator": "SYNTHETIC://pigmentation-evidence/melanin-not-measured"
+      },
+      "design": {
+        "mode": "parallel_independent",
+        "description": "SYNTHETIC declaration only; no allocated independent units."
+      },
+      "treated_arm_ids": [],
+      "comparator_arm_ids": [],
+      "required_endpoint_ids": [],
+      "endpoint_prespecified": false,
+      "follow_up_duration_time_units": null,
+      "schedule": {
+        "prespecified": false,
+        "required_assessments": [],
+        "final_required_horizon": 1,
+        "description": "SYNTHETIC placeholder schedule/horizon only; no melanocyte or melanin assessment exists."
+      },
+      "old_new_claim_made": false,
+      "limitations": "SYNTHETIC declaration only; empty evidence remains unknown for the melanocyte/melanin domain."
+    },
+    "clonal_spatial_distribution": {
+      "status": "not_assessed",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC clonal/spatial domain metadata; no compartment or clone record exists.",
+        "source_locator": "SYNTHETIC://pigmentation-evidence/clonal-spatial-not-measured"
+      },
+      "design": {
+        "mode": "parallel_independent",
+        "description": "SYNTHETIC declaration only; no allocated independent units or clones."
+      },
+      "treated_arm_ids": [],
+      "comparator_arm_ids": [],
+      "required_endpoint_ids": [],
+      "endpoint_prespecified": false,
+      "follow_up_duration_time_units": null,
+      "schedule": {
+        "prespecified": false,
+        "required_assessments": [],
+        "final_required_horizon": 1,
+        "description": "SYNTHETIC placeholder schedule/horizon only; no clonal or spatial assessment exists."
+      },
+      "clonal_applicability": false,
+      "clonal_applicability_rationale": "SYNTHETIC placeholder only; no clonal intervention or clone exists.",
+      "limitations": "SYNTHETIC declaration only; empty evidence remains unknown for the clonal/spatial domain."
+    },
+    "genomic_chromatin_safety": {
+      "status": "not_assessed",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC genomic/chromatin domain metadata; no DNA, chromatin, or QC record exists.",
+        "source_locator": "SYNTHETIC://pigmentation-evidence/genomic-chromatin-not-measured"
+      },
+      "design": {
+        "mode": "parallel_independent",
+        "description": "SYNTHETIC declaration only; no allocated independent units."
+      },
+      "treated_arm_ids": [],
+      "comparator_arm_ids": [],
+      "required_endpoint_ids": [],
+      "endpoint_prespecified": false,
+      "follow_up_duration_time_units": null,
+      "schedule": {
+        "prespecified": false,
+        "required_assessments": [],
+        "final_required_horizon": 1,
+        "description": "SYNTHETIC placeholder schedule/horizon only; no genomic or chromatin assessment exists."
+      },
+      "uv_exposure_details": {
+        "applicable": false,
+        "wavelength_resolved": false,
+        "wavelengths_nm": [],
+        "dose_schedule": null,
+        "exposed_area": null,
+        "duration_time_units": null,
+        "description": "SYNTHETIC no UV exposure is declared."
+      },
+      "limitations": "SYNTHETIC declaration only; empty evidence remains unknown for the genomic/chromatin domain."
+    },
+    "tissue_specific_function": {
+      "status": "not_assessed",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC tissue-function domain metadata; no barrier, follicle, or visual function record exists.",
+        "source_locator": "SYNTHETIC://pigmentation-evidence/tissue-function-not-measured"
+      },
+      "design": {
+        "mode": "parallel_independent",
+        "description": "SYNTHETIC declaration only; no allocated independent units."
+      },
+      "treated_arm_ids": [],
+      "comparator_arm_ids": [],
+      "required_endpoint_ids": [],
+      "endpoint_prespecified": false,
+      "follow_up_duration_time_units": null,
+      "schedule": {
+        "prespecified": false,
+        "required_assessments": [],
+        "final_required_horizon": 1,
+        "description": "SYNTHETIC placeholder schedule/horizon only; no tissue-function assessment exists."
+      },
+      "subgate_details": {
+        "barrier_methods": "tewl_and_barrier_recovery",
+        "tewl_conditions": "SYNTHETIC placeholder TEWL conditions; no device or measurement exists.",
+        "barrier_challenge_protocol": "SYNTHETIC placeholder barrier challenge; no challenge exists.",
+        "blinded_assessment": false,
+        "device_description": "SYNTHETIC placeholder device; no device exists.",
+        "protocol_description": "SYNTHETIC placeholder function protocol; no function protocol exists.",
+        "uv_challenge": {
+          "applicable": false,
+          "wavelength_resolved": false,
+          "wavelengths_nm": [],
+          "uv_source": null,
+          "dose": null,
+          "schedule": null,
+          "exposed_area": null,
+          "blinded_erythema_or_med_assessment": false,
+          "description": "SYNTHETIC no UV challenge is declared."
+        }
+      },
+      "limitations": "SYNTHETIC declaration only; empty evidence remains unknown for the tissue-function domain."
+    },
+    "oncogenic_outcomes": {
+      "status": "not_assessed",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC oncogenic-outcome domain metadata; no surveillance, histopathology, or lesion record exists.",
+        "source_locator": "SYNTHETIC://pigmentation-evidence/oncogenic-not-measured"
+      },
+      "design": {
+        "mode": "parallel_independent",
+        "description": "SYNTHETIC declaration only; no allocated independent units."
+      },
+      "treated_arm_ids": [],
+      "comparator_arm_ids": [],
+      "required_endpoint_ids": [],
+      "endpoint_prespecified": false,
+      "follow_up_duration_time_units": null,
+      "exposure_duration_time_units": null,
+      "schedule": {
+        "prespecified": false,
+        "required_assessments": [],
+        "final_required_horizon": 1,
+        "description": "SYNTHETIC placeholder schedule/horizon only; no oncogenic surveillance exists."
+      },
+      "lesion_definitions": [],
+      "surveillance_details": {
+        "modality": "animal_necroscopy_pathology",
+        "organ_grid": [],
+        "blinded_review": false,
+        "cause_adjudication_performed": false,
+        "target_tissue_pathology_included": false,
+        "description": "SYNTHETIC placeholder animal pathology grid; no organ or animal exists."
+      },
+      "arm_accounting": [],
+      "units": [],
+      "limitations": "SYNTHETIC declaration only; empty evidence remains unknown for the oncogenic-outcomes domain."
+    },
+    "post_withdrawal_durability": {
+      "status": "not_assessed",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC post-withdrawal durability metadata; no withdrawal or post-withdrawal record exists.",
+        "source_locator": "SYNTHETIC://pigmentation-evidence/durability-not-measured"
+      },
+      "design": {
+        "mode": "parallel_independent",
+        "description": "SYNTHETIC declaration only; no allocated independent units."
+      },
+      "treated_arm_ids": [],
+      "comparator_arm_ids": [],
+      "required_endpoint_ids": [],
+      "endpoint_prespecified": false,
+      "follow_up_duration_time_units": null,
+      "schedule": {
+        "prespecified": false,
+        "required_assessments": [],
+        "final_required_horizon": 1,
+        "description": "SYNTHETIC placeholder post-withdrawal schedule; no durability assessment exists."
+      },
+      "washout_duration_time_units": null,
+      "genomic_chromatin_persistence_claim_made": false,
+      "withdrawal_control": {
+        "off_active_treatment_during_durability": false,
+        "same_schedule_as_treated": false,
+        "control_matches_intervention": false,
+        "applicability_rationale": "SYNTHETIC placeholder rationale; no intervention or withdrawal control exists.",
+        "description": "SYNTHETIC placeholder withdrawal control; no control exists."
+      },
+      "outcome_definitions": {
+        "prespecified": false,
+        "nonresponse_definition": "SYNTHETIC placeholder nonresponse definition; no outcome exists.",
+        "rebound_definition": "SYNTHETIC placeholder rebound definition; no outcome exists.",
+        "loss_of_effect_definition": "SYNTHETIC placeholder loss-of-effect definition; no outcome exists.",
+        "description": "SYNTHETIC placeholder outcome definitions; not prespecified."
+      },
+      "attrition_accounting": {
+        "arms": [],
+        "units": []
+      },
+      "limitations": "SYNTHETIC declaration only; empty evidence remains unknown for the post-withdrawal durability domain."
+    }
+  },
+  "limitations": "ENTIRE DATASET IS SYNTHETIC, TEST-ONLY, DECLARED, AND UNVERIFIED. Empty registries, synthetic placeholders, and null evidence remain unknown; all seven native pigmentation gates hold only fail-closed empty evidence. No color change, melanin change, durability, oncogenic safety, cosmetic efficacy, or clinical claim is supported."
+}

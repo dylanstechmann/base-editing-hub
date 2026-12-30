@@ -1,0 +1,71 @@
+{
+  "claims": [
+    {
+      "claim_id": "SYNTHETIC-TEST-ONLY-plant-regeneration-generational-research-completeness-not-validation-safety-or-readiness",
+      "claim_kind": "research_evidence_completeness",
+      "requirements": [
+        {
+          "domain": "plant_regeneration_generational_empirical.explant_callus_and_regeneration"
+        },
+        {
+          "domain": "plant_regeneration_generational_empirical.plantlet_rooting_acclimatization_and_establishment"
+        },
+        {
+          "domain": "plant_regeneration_generational_empirical.somaclonal_genomic_and_epigenomic_instability"
+        },
+        {
+          "domain": "plant_regeneration_generational_empirical.regenerated_plant_phenotype_and_function"
+        },
+        {
+          "domain": "plant_regeneration_generational_empirical.reproductive_development_and_fertility"
+        },
+        {
+          "domain": "plant_regeneration_generational_empirical.clonal_propagation_and_cycle_stability"
+        },
+        {
+          "domain": "plant_regeneration_generational_empirical.sexual_transmission_and_generational_outcomes"
+        }
+      ],
+      "scope_id": "SYNTHETIC-TEST-ONLY-empty-native-plant-scope"
+    },
+    {
+      "claim_id": "SYNTHETIC-TEST-ONLY-plant-regeneration-generational-biological-clinical-claim-permanently-blocked",
+      "claim_kind": "biological_or_clinical",
+      "requirements": [
+        {
+          "domain": "plant_regeneration_generational_empirical.explant_callus_and_regeneration"
+        },
+        {
+          "domain": "plant_regeneration_generational_empirical.plantlet_rooting_acclimatization_and_establishment"
+        },
+        {
+          "domain": "plant_regeneration_generational_empirical.somaclonal_genomic_and_epigenomic_instability"
+        },
+        {
+          "domain": "plant_regeneration_generational_empirical.regenerated_plant_phenotype_and_function"
+        },
+        {
+          "domain": "plant_regeneration_generational_empirical.reproductive_development_and_fertility"
+        },
+        {
+          "domain": "plant_regeneration_generational_empirical.clonal_propagation_and_cycle_stability"
+        },
+        {
+          "domain": "plant_regeneration_generational_empirical.sexual_transmission_and_generational_outcomes"
+        }
+      ],
+      "scope_id": "SYNTHETIC-TEST-ONLY-empty-native-plant-scope"
+    }
+  ],
+  "ledger_id": "SYNTHETIC-TEST-ONLY-plant-regeneration-generational-empirical-safety-ledger-nonbiological-unverified",
+  "reports": [
+    {
+      "bytes": 93721,
+      "path": "plant_regeneration_generational_empirical.json",
+      "scope_id": "SYNTHETIC-TEST-ONLY-empty-native-plant-scope",
+      "sha256": "4e32df7f1961486cd31f10645dfded6489cf8cb4c30cae8cec65ce6c64495f02",
+      "source_id": "SYNTHETIC-TEST-ONLY-plant-regeneration-generational-empirical-nonbiological-unverified"
+    }
+  ],
+  "schema_id": "baseevidence-cross-model-safety-ledger-input/1"
+}

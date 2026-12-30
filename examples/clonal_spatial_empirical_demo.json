@@ -1,0 +1,334 @@
+{
+  "schema_id": "baseevidence-clonal-spatial-empirical-input/1",
+  "dataset_id": "SYNTHETIC-clonal-spatial-empirical-demo-unverified",
+  "scope_id": "SYNTHETIC-cross-model-unverified-scope",
+  "tissue_id": "SYNTHETIC-tissue-not-a-biological-sample",
+  "provenance": {
+    "record_kind": "synthetic",
+    "source_description": "SYNTHETIC TEST-ONLY simulator-style fixture with invented integers; no measured cells, animals, donors, patients, pathology, function, or clinical evidence exists.",
+    "source_locator": "SYNTHETIC://examples/clonal_spatial_empirical_demo.json; unverified software fixture only",
+    "time_unit": "day"
+  },
+  "required_region_ids": [
+    "SYNTHETIC-region-A",
+    "SYNTHETIC-region-B"
+  ],
+  "clone_definitions": [
+    {
+      "clone_id": "SYNTHETIC-clone-1",
+      "role": "SYNTHETIC declared target clone for denominator tests only",
+      "locus_id": "SYNTHETIC-locus-1",
+      "description": "Invented clone and locus labels; no biological sequence, prevalence, spatial extent, or clinical interpretation."
+    }
+  ],
+  "assays": [
+    {
+      "assay_id": "SYNTHETIC-lod10-model-assay",
+      "kind": "clone_cell_counts",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC model-inference output; never a measured assay or measured sensitivity.",
+        "source_locator": "SYNTHETIC://model-only/lod10",
+        "time_unit": "day"
+      },
+      "measurement_kind": "model_inference",
+      "source_kind": "simulator",
+      "lod_status": "declared",
+      "lod_clone_cells": 10,
+      "native_lod_text": "SYNTHETIC declared 10 clone cells in this regional sample input; arithmetic metadata only",
+      "limitations": "Simulator surveillance is not measured assay sensitivity; native units are never converted into cells."
+    },
+    {
+      "assay_id": "SYNTHETIC-lod5-model-assay",
+      "kind": "clone_cell_counts",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC model-inference output; never a measured assay or measured sensitivity.",
+        "source_locator": "SYNTHETIC://model-only/lod5",
+        "time_unit": "day"
+      },
+      "measurement_kind": "model_inference",
+      "source_kind": "simulator",
+      "lod_status": "declared",
+      "lod_clone_cells": 5,
+      "native_lod_text": "SYNTHETIC declared 5 clone cells in this regional sample input; arithmetic metadata only",
+      "limitations": "Synthetic LOD declarations do not establish population absence, prevalence, spatial extent, or sensitivity."
+    },
+    {
+      "assay_id": "SYNTHETIC-native-context-assay",
+      "kind": "other",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC native spatial-context value retained outside every cell partition.",
+        "source_locator": "SYNTHETIC://native-context-only",
+        "time_unit": "day"
+      },
+      "measurement_kind": "model_inference",
+      "source_kind": "simulator",
+      "lod_status": "not_applicable",
+      "lod_clone_cells": null,
+      "native_lod_text": "not applicable to this native non-cell measurement",
+      "limitations": "Native values remain text and are never converted to clone-cell counts."
+    }
+  ],
+  "evidence_ledger": {
+    "clonal_spatial": {
+      "status": "sufficient_for_research_evidence",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC complete-looking direct-count-shaped input used to prove that simulator output remains synthetic_only/inferred_only.",
+        "source_locator": "SYNTHETIC://clonal-ledger/model-only",
+        "time_unit": "day"
+      },
+      "independent_units": [
+        {
+          "unit_id": "SYNTHETIC-unit-A",
+          "observations": [
+            {
+              "time": 0,
+              "total_sampled_cells": 1500,
+              "unresolved_cells": 100,
+              "resolved_other_cells": 1400,
+              "regions": [
+                {
+                  "region_id": "SYNTHETIC-region-A",
+                  "total_sampled_cells": 1000,
+                  "unresolved_cells": 100,
+                  "resolved_other_cells": 900,
+                  "clone_cell_counts": [
+                    {
+                      "clone_id": "SYNTHETIC-clone-1",
+                      "assay_id": "SYNTHETIC-lod10-model-assay",
+                      "status": "measured",
+                      "count": 0
+                    }
+                  ],
+                  "other_measurements": [
+                    {
+                      "measurement_id": "SYNTHETIC-native-measurement-A",
+                      "assay_id": "SYNTHETIC-native-context-assay",
+                      "native_value_text": "SYNTHETIC native value 2.5 arbitrary spatial-intensity units; not cells",
+                      "native_unit": "arbitrary_spatial_intensity_unit",
+                      "limitations": "Descriptive native context only; excluded from direct clone sum and all cell denominators."
+                    }
+                  ]
+                },
+                {
+                  "region_id": "SYNTHETIC-region-B",
+                  "total_sampled_cells": 500,
+                  "unresolved_cells": 0,
+                  "resolved_other_cells": 500,
+                  "clone_cell_counts": [
+                    {
+                      "clone_id": "SYNTHETIC-clone-1",
+                      "assay_id": "SYNTHETIC-lod5-model-assay",
+                      "status": "measured",
+                      "count": 0
+                    }
+                  ],
+                  "other_measurements": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "unit_id": "SYNTHETIC-unit-B",
+          "observations": [
+            {
+              "time": 0,
+              "total_sampled_cells": 300,
+              "unresolved_cells": 20,
+              "resolved_other_cells": 280,
+              "regions": [
+                {
+                  "region_id": "SYNTHETIC-region-A",
+                  "total_sampled_cells": 200,
+                  "unresolved_cells": 20,
+                  "resolved_other_cells": 180,
+                  "clone_cell_counts": [
+                    {
+                      "clone_id": "SYNTHETIC-clone-1",
+                      "assay_id": "SYNTHETIC-lod10-model-assay",
+                      "status": "measured",
+                      "count": 0
+                    }
+                  ],
+                  "other_measurements": []
+                },
+                {
+                  "region_id": "SYNTHETIC-region-B",
+                  "total_sampled_cells": 100,
+                  "unresolved_cells": 0,
+                  "resolved_other_cells": 100,
+                  "clone_cell_counts": [
+                    {
+                      "clone_id": "SYNTHETIC-clone-1",
+                      "assay_id": "SYNTHETIC-lod5-model-assay",
+                      "status": "measured",
+                      "count": 0
+                    }
+                  ],
+                  "other_measurements": []
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "limitations": "All rows are invented synthetic model-shaped records; repeated or complete-looking rows create no biological evidence."
+    },
+    "oncogenic_outcomes": {
+      "status": "sufficient_for_research_evidence",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC animal-row-shaped accounting only; no animals were enrolled, dosed, followed, or necropsied.",
+        "source_locator": "SYNTHETIC://oncogenic/model-only",
+        "time_unit": "day"
+      },
+      "unit_kind": "animals",
+      "exposure_duration_time_units": 10,
+      "follow_up_duration_time_units": 30,
+      "pathology": {
+        "site_specific": true,
+        "blinded": true
+      },
+      "comparator_status": "declared_matched",
+      "comparator_description": "SYNTHETIC declared matched comparator label only; no comparator experiment or authentication exists.",
+      "animals": [
+        {
+          "unit_id": "SYNTHETIC-animal-A",
+          "dosed": true,
+          "surviving": true,
+          "early_death": false,
+          "necropsied": true,
+          "excluded": false,
+          "initial": {
+            "neoplasia": false,
+            "teratoma": false,
+            "dysplasia": false,
+            "tumor": false
+          },
+          "final": {
+            "neoplasia": false,
+            "teratoma": false,
+            "dysplasia": false,
+            "tumor": false
+          }
+        },
+        {
+          "unit_id": "SYNTHETIC-animal-B",
+          "dosed": true,
+          "surviving": true,
+          "early_death": false,
+          "necropsied": true,
+          "excluded": false,
+          "initial": {
+            "neoplasia": false,
+            "teratoma": false,
+            "dysplasia": false,
+            "tumor": false
+          },
+          "final": {
+            "neoplasia": false,
+            "teratoma": false,
+            "dysplasia": false,
+            "tumor": false
+          }
+        }
+      ],
+      "limitations": "False synthetic outcomes are fixture values, not observations of safety or absence of tumors."
+    },
+    "tissue_function": {
+      "status": "sufficient_for_research_evidence",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC function-row-shaped accounting only; no tissue function was measured.",
+        "source_locator": "SYNTHETIC://function/model-only",
+        "time_unit": "day"
+      },
+      "endpoint_id": "SYNTHETIC-function-endpoint",
+      "endpoint_description": "SYNTHETIC prespecified software-fixture endpoint; not a physiological or clinical endpoint.",
+      "endpoint_prespecified": true,
+      "exposure_duration_time_units": 10,
+      "follow_up_duration_time_units": 30,
+      "comparator_status": "declared_matched",
+      "comparator_description": "SYNTHETIC matched-comparator declaration only; no experimental comparator exists.",
+      "units": [
+        {
+          "unit_id": "SYNTHETIC-function-unit-A",
+          "initial_functional": true,
+          "final_functional": true,
+          "attrited": false,
+          "excluded": false
+        },
+        {
+          "unit_id": "SYNTHETIC-function-unit-B",
+          "initial_functional": true,
+          "final_functional": true,
+          "attrited": false,
+          "excluded": false
+        }
+      ],
+      "limitations": "Synthetic booleans test cohort reconciliation only and never demonstrate restoration."
+    },
+    "post_withdrawal_durability": {
+      "status": "sufficient_for_research_evidence",
+      "provenance": {
+        "record_kind": "synthetic",
+        "source_description": "SYNTHETIC post-withdrawal-row-shaped accounting only; no withdrawal experiment or functional measurement occurred.",
+        "source_locator": "SYNTHETIC://durability/model-only",
+        "time_unit": "day"
+      },
+      "endpoint_id": "SYNTHETIC-function-endpoint",
+      "endpoint_description": "SYNTHETIC prespecified software-fixture endpoint; not a physiological or clinical endpoint.",
+      "endpoint_prespecified": true,
+      "rebound_definition": {
+        "prespecified": true,
+        "description": "SYNTHETIC rebound declaration used only to exercise schema and accounting; no biological rebound definition is validated."
+      },
+      "exposure_duration_time_units": 10,
+      "post_withdrawal_duration_time_units": 14,
+      "comparator_status": "declared_matched",
+      "comparator_description": "SYNTHETIC matched-comparator declaration only; no washout comparator exists.",
+      "units": [
+        {
+          "unit_id": "SYNTHETIC-function-unit-A",
+          "initial_functional": true,
+          "attrited": false,
+          "excluded": false,
+          "rebound": false,
+          "measurements": [
+            {
+              "time": 7,
+              "functional": true
+            },
+            {
+              "time": 14,
+              "functional": true
+            }
+          ]
+        },
+        {
+          "unit_id": "SYNTHETIC-function-unit-B",
+          "initial_functional": true,
+          "attrited": false,
+          "excluded": false,
+          "rebound": false,
+          "measurements": [
+            {
+              "time": 7,
+              "functional": true
+            },
+            {
+              "time": 14,
+              "functional": true
+            }
+          ]
+        }
+      ],
+      "limitations": "Two invented timepoints per synthetic unit test durability gating only and establish no physiological durability."
+    }
+  },
+  "limitations": "ENTIRE DATASET IS SYNTHETIC, TEST-ONLY, DECLARED, AND UNVERIFIED. It contains no real measured data and supports no biological validation, safety, efficacy, restoration, durability, intervention, or clinical claim."
+}

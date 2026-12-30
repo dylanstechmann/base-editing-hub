@@ -53,6 +53,86 @@ Editor chemistry is only half the problem — the cell fraction reached in the t
 
 Use `basehub compare-delivery --modality <mod> --tissue <tissue>`, `basehub recommend-strategy --locus <id>`, `basehub batch-analyze --input examples/batch_targets_demo.json`, `basehub scan-knockout --locus <id>`, `basehub analyze-twinpe --locus <id>`, `basehub design-oligos --locus <id> --guide-type {sgRNA,pegRNA,epegRNA,twinPE} --csv-out <order.csv>` (bench oligo / synthetic-RNA / primer orders with a deterministic ligation record), or `basehub simulate-multiplex` (grounded in [Webber 2019](../case-studies/MULTIPLEX_TCELL_WEBBER_2019_REVIEW.md)) to compare packaging limits (4.7 kb single AAV), delivery barriers, reversibility conflicts, and multi-locus translocation counts directly.
 
+### Empirical immune-pathology evidence boundary
+
+Delivery route and cargo do not by themselves establish a host immune response,
+immune safety, or graft compatibility. The pure-standard-library, offline
+`basehub assess-immune-pathology-evidence --dataset
+examples/immune_pathology_empirical_demo.json` command separately accounts six
+human/animal declared-record domains: acute systemic/local reactogenicity;
+antigen-specific humoral immunogenicity; antigen-specific cellular/graft
+immunity; hematologic/lymphoid injury; immune-mediated organ pathology; and
+post-cessation resolution/rechallenge. It performs no biological modeling,
+immune-risk estimation, incidence comparison, composite scoring, provenance
+authentication, or biological-evidence creation.
+
+The native contract derives editor/vector/payload/graft antigen and matched
+comparator scope from the intervention and preserves exact route, target,
+regimen, native time, matrix, cell, organ, assay, QC, and independent-organism
+cohorts. Binding antibody is not neutralization; ex-vivo cellular proxies are
+not in-vivo rejection; exposure/persistence is not immune response; immune
+competence is not immune pathology; and D6 late resolution/rechallenge is not
+functional or cosmetic durability. Plants remain in the separate
+exposure/environmental-release guide and are excluded from this human/animal
+module. The demo is visibly **SYNTHETIC TEST-ONLY animal**, empty/failing/
+`not_assessed`, and not biological evidence.
+
+```sh
+basehub assess-immune-pathology-evidence \
+  --dataset examples/immune_pathology_empirical_demo.json
+
+# Read-only composition of the separately pinned native report; no public assessor/simulator/calibrator runs.
+basehub compose-safety-evidence-ledger \
+  --request examples/cross_model_safety_ledger/request_immune_pathology.json
+```
+
+Even complete measured-looking declarations permit at most
+`eligible_for_scoped_human_review`. They do not establish immune safety,
+immunological inertness, tolerability, allograft acceptance, functional
+rejuvenation, clinical safety/efficacy/readiness, or intervention authorization.
+Cosmetic iris and hair applications likewise gain no efficacy, safety,
+tolerability, or graft-acceptance claim. See
+[`../docs/IMMUNE_PATHOLOGY_EMPIRICAL.md`](../docs/IMMUNE_PATHOLOGY_EMPIRICAL.md)
+for exact cohort, human clinically obtained-tissue, D6, resource, selector,
+nonclaim, and verified pin boundaries. The Wave 22 checkpoint configuration is
+branch `wave/immune-pathology-empirical-2026-12-18` with annotated tag
+`checkpoint/wave22-immune-pathology-empirical-2026-12-18`; no commit hash or
+remote-publication assertion is embedded here, and the external checkpoint
+manifest is the publication and remote-state record. The nonduplication links are [`../docs/ORGANISMAL_FUNCTION_EMPIRICAL.md`](../docs/ORGANISMAL_FUNCTION_EMPIRICAL.md),
+[`../docs/CLONAL_SPATIAL_EMPIRICAL.md`](../docs/CLONAL_SPATIAL_EMPIRICAL.md),
+[`../docs/ORGANISMAL_EXPOSURE_EMPIRICAL.md`](../docs/ORGANISMAL_EXPOSURE_EMPIRICAL.md),
+and [`../docs/PIGMENTATION_EMPIRICAL.md`](../docs/PIGMENTATION_EMPIRICAL.md).
+
+### Reproductive/developmental evidence boundary
+
+Editor chemistry, delivery, gonadal exposure, hormone or gamete measurements,
+PGT/genotype, editing, and germline transmission answer different questions and
+do not by themselves establish fertility, development, or heritable safety.
+[`../docs/REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL.md`](../docs/REPRODUCTIVE_DEVELOPMENTAL_EMPIRICAL.md)
+separately accounts eight human/animal domains from parental reproductive
+function through descendants' own multigenerational reproduction. It requires
+typed lifecycle/lineage records, F0 founding exposure and F1+ origins, direct
+assay/QC, conserved stage transitions, independent assignment and lifecycle
+components, exact schedules/common completers, and native birth/offspring
+outcomes. Two independent clusters are a record-completeness floor, not power.
+
+```sh
+basehub assess-reproductive-developmental-evidence \
+  --dataset examples/reproductive_developmental_empirical_demo.json
+
+basehub compose-safety-evidence-ledger \
+  --request examples/cross_model_safety_ledger/request_reproductive_developmental.json
+```
+
+The demo is visibly **SYNTHETIC TEST-ONLY animal**, empty/failing/`not_assessed`.
+Artificial-womb and embryo-culture records remain research models; support
+survival is not birth, offspring health, complete ectogenesis, equivalent
+gestation, human pregnancy readiness, or clinical use. Somatic aging/function/
+exposure/immune modules do not establish reproductive or descendant outcomes,
+and cosmetic and bioprinting claims are unchanged. Maximum status is exactly
+`eligible_for_scoped_human_review`; all biological/clinical/readiness flags
+remain false.
+
 ---
 
 ## 4. Mapping to Sibling Repositories
@@ -76,9 +156,12 @@ See [`../applications/`](../applications/) for domain-specific analyses linking 
   string. Every guide design carries its own in-silico ligation reconstruction
   and vector/enzyme route from
   [`data/oligo_vector_profiles.json`](../data/oligo_vector_profiles.json).
-  Addgene `#132777` / `#174038` full sequences are login-gated, so junctions
-  are checked against public maps, published protocols and NEB enzyme geometry;
-  an internal BsaI site in the AAVS1 window blocks one twinPE route by design.
+  Addgene `#132777` / `#174038` full sequences were downloaded through a free
+  logged-in account and verified against pinned digests and BsaI cut sites on
+  2026-12-10 ([runbook](../docs/ADDGENE_ACCESS.md)); junctions are also checked
+  against public maps, published protocols and NEB enzyme geometry, and
+  anonymous download remains login-gated. An internal BsaI site in the AAVS1
+  window blocks one twinPE route by design.
 - **Two different duplex chemistries.** pegRNA PBS binding to the nicked DNA
   flap is **RNA:DNA (Sugimoto 1995)**; twinPE 3′-flap overlap annealing is
   **DNA:DNA (SantaLucia 1998)**. A DNA:DNA Tm for PBS overestimates it by about
@@ -93,3 +176,65 @@ See [`../applications/`](../applications/) for domain-specific analyses linking 
   for `HBB` `A>T`. All of this is in-silico modeling for a personal hobby and
   learning project, with AI-assisted implementation and no wet-lab or clinical
   claim.
+
+---
+
+## 6. Plant Regeneration and Generational Evidence Are Not Modality Proxies
+
+Editor chemistry, transformation route, regeneration, establishment, somaclonal
+instability, whole-plant function, fertility, clonal propagation, and descendant
+outcomes are separate evidence questions. The additive
+[`../docs/PLANT_REGENERATION_GENERATIONAL_EMPIRICAL.md`](../docs/PLANT_REGENERATION_GENERATIONAL_EMPIRICAL.md)
+contract uses input schema
+`baseevidence-plant-regeneration-generational-empirical-input/1`, output schema
+`baseevidence-plant-regeneration-generational-empirical/1`, and analysis kind
+`offline_deterministic_plant_regeneration_generational_independent_unit_evidence_accounting`.
+
+```sh
+basehub assess-plant-regeneration-generational-evidence --dataset examples/plant_regeneration_generational_empirical_demo.json [--out <PATH>]
+basehub compose-safety-evidence-ledger --request examples/cross_model_safety_ledger/request_plant_regeneration_generational.json [--out <PATH>]
+```
+
+Seven domains under `plant_regeneration_generational_empirical.` retain direct
+organogenesis, direct somatic embryogenesis, callus-mediated organogenesis, and
+callus-mediated embryogenesis without fictitious callus; explicit in-planta/
+in-vitro/ex-vitro delivery; rooting/acclimatization/establishment; genomic and
+direct epigenomic instability; regenerated-plant phenotype/function;
+reproduction/fertility; clonal-cycle stability; and sexual/apomictic generational
+outcomes. Native transitions conserve allocated subjects across advanced,
+resolved-loss, validly-excluded, and unknown categories. Viable off-types,
+null segregants, destructive samples, nonresponse, and infertility cannot be
+silently removed.
+
+Molecular event identity is not process independence. Shared donor/culture/
+process/founding/seed-family components and exact per-scope controls/QC/
+provenance remain visible, and two independent connected components is a
+completeness floor, not power. Polyploid homeolog/haplotype/dosage and sector
+resolution, ongoing editor/vector integration/expression, self/reciprocal/
+fertile-reference controls, and descendants' own reproduction cannot be replaced
+by proxies. Autonomous apomixis is not a sexual generation; T1 detection is not
+T2+ reproduction; populated-domain N/A declarations fail closed.
+
+The committed input is visibly synthetic and all seven domains are
+`not_assessed`, with maximum claim `none`. Complete measured-looking custom
+records can reach only `eligible_for_scoped_human_review`; biological/clinical
+composition remains `blocked_biological_or_clinical_nonclaim`. No biological
+validation, agronomic/field efficacy, ecological/heritable or food/feed safety,
+cultivar/commercial/environmental-release readiness, human clinical claim,
+lifespan/rejuvenation result, or authorization is inferred. Wave 21 exposure/
+persistence/release and Wave 23 human/animal reproductive accounting remain
+separate, as do field/multi-season and food/feed assessments.
+
+The three existing plant catalog records remain abstract-only; no denominator or
+outcome is inferred. The guide links the required correction, source-scope, and
+abstract-only boundaries, exact 15-kind selector contract and resource ceilings.
+After final remediation, `uvx ruff check src tests scripts` passed; full discovery
+and `verify_hub.py` each reported **1,209 tests OK** in **1167.041s** and
+**1152.387s**, respectively, including native **116/116**, plant ledger
+**17/17**, and full ledger **134/134**, with **20 receipts**, **13 modalities**,
+**2 vectors**, and web bundle OK in hub verification. Independent seed-0/1
+replay, exact pins, no-clobber, all 19 prior artifact/request plus 7 prior
+composed hashes, and no-plant vocabulary checks passed. The 21-path secrets
+review found only the descriptive `ANALYSIS_KIND` false positive and no
+credentials. Final logs are recorded in the guide. This section is agent-run
+research accounting only, not a wet-lab protocol or owner independent review.

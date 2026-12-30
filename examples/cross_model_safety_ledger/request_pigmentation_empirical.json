@@ -1,0 +1,71 @@
+{
+  "claims": [
+    {
+      "claim_id": "SYNTHETIC-pigmentation-empirical-research-completeness-not-efficacy-safety-readiness",
+      "claim_kind": "research_evidence_completeness",
+      "requirements": [
+        {
+          "domain": "pigmentation_evidence.visible_color_phenotype"
+        },
+        {
+          "domain": "pigmentation_evidence.melanocyte_and_melanin_state"
+        },
+        {
+          "domain": "pigmentation_evidence.clonal_spatial_distribution"
+        },
+        {
+          "domain": "pigmentation_evidence.genomic_chromatin_safety"
+        },
+        {
+          "domain": "pigmentation_evidence.tissue_specific_function"
+        },
+        {
+          "domain": "pigmentation_evidence.oncogenic_outcomes"
+        },
+        {
+          "domain": "pigmentation_evidence.post_withdrawal_durability"
+        }
+      ],
+      "scope_id": "SYNTHETIC-pigmentation-evidence-unverified-scope"
+    },
+    {
+      "claim_id": "SYNTHETIC-pigmentation-empirical-biological-claim-always-blocked",
+      "claim_kind": "biological_or_clinical",
+      "requirements": [
+        {
+          "domain": "pigmentation_evidence.visible_color_phenotype"
+        },
+        {
+          "domain": "pigmentation_evidence.melanocyte_and_melanin_state"
+        },
+        {
+          "domain": "pigmentation_evidence.clonal_spatial_distribution"
+        },
+        {
+          "domain": "pigmentation_evidence.genomic_chromatin_safety"
+        },
+        {
+          "domain": "pigmentation_evidence.tissue_specific_function"
+        },
+        {
+          "domain": "pigmentation_evidence.oncogenic_outcomes"
+        },
+        {
+          "domain": "pigmentation_evidence.post_withdrawal_durability"
+        }
+      ],
+      "scope_id": "SYNTHETIC-pigmentation-evidence-unverified-scope"
+    }
+  ],
+  "ledger_id": "SYNTHETIC-pigmentation-empirical-safety-ledger-unverified",
+  "reports": [
+    {
+      "bytes": 131033,
+      "path": "pigmentation_empirical.json",
+      "scope_id": "SYNTHETIC-pigmentation-evidence-unverified-scope",
+      "sha256": "fc4fa2d0dcf4e984195234b177dfbd78a9b34d81402c333adec96d7e0e44c881",
+      "source_id": "SYNTHETIC-pigmentation-empirical-unverified"
+    }
+  ],
+  "schema_id": "baseevidence-cross-model-safety-ledger-input/1"
+}
