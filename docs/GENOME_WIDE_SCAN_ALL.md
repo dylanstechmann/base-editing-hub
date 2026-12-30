@@ -282,7 +282,7 @@ Subsequent updates to `scripts/genome_scan_all.py` and `offtarget_index.py` (wit
 - **Concurrency & worker cleanup:** terminated worker processes are reaped (`SIGTERM` → `join` → `SIGKILL` fallback) and broken pools shut down cleanly before spawning replacement pools.
 - **Scanner & index throughput:** single-pass FASTA ingestion during index build (avoiding redundant gzip re-reads), C-speed translation/PAM literal scanning, PK-order streaming index digest (`pk_v2`, avoiding multi-billion-row SQLite external merge sorts), and configurable `--chunk-count` (e.g., 5 chunks of 4 nt for `max_mismatches <= 4`).
 - **Multi-guide & configurable-PAM scans:** `--pam`, `--max-mismatches`, `--score-model`, `--seed-length`, `--chunk-count`, `--protospacers`, and `--locus-panel` / `--locus-track` batch support, plus `whole_genome_mit_specificity_score` and `whole_genome_cfd_specificity_score` in newly built aggregates.
-- **Optional standalone GPU script:** [`scripts/genome_scan_gpu.py`](../scripts/genome_scan_gpu.py) implements a 2-bit bit-parallel scanner (PyTorch CUDA GPU + pure-stdlib CPU backend) verified for field-for-field hit parity against `offtarget_scanner.py` on CPU fixtures; live remote A100 GPU timing has not yet been run.
+- **Optional standalone GPU script:** [`scripts/genome_scan_gpu.py`](../scripts/genome_scan_gpu.py) implements a 2-bit bit-parallel scanner (PyTorch CUDA GPU + pure-stdlib CPU backend) verified for field-for-field hit parity against `offtarget_scanner.py` on CPU fixtures; a live Colab run on a Tesla T4 (not an A100/H100) reproduced all 290 committed hits exactly; see [`GPU_GENOME_SCAN_WAVE.md`](GPU_GENOME_SCAN_WAVE.md). A100/H100 timing has still not been measured.
 
 ## Resume rule
 

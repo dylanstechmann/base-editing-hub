@@ -1,0 +1,102 @@
+[wave] runtime: {"captured_utc": "2026-12-29T17:05:16Z", "hostname": "5dc604bc671f", "platform": "Linux-6.6.159+-x86_64-with-glibc2.39", "python_version": "3.13.18", "cpu_count": 2, "torch_version": "2.14.1+cu130", "cuda_available": true, "cuda_version": "13.0", "gpu_name": "Tesla T4", "gpu_vram_gb": 14.56, "gpu_sm_capability": "7.5", "nvidia_smi": "Tesla T4, 580.82.07, 15360 MiB", "ram_gb": 12.67, "disk_free_gb": 244.85}
+[wave] Fetching & SHA-256 verifying 25 UCSC hg38 chromosomes...
+[wave] hg38 25/25 SHA-256 verified in 3.7s
+[wave] === STAGE A: hg38 25-chromosome exact CPU-vs-GPU parity benchmark ===
+[Stage A hg38 parity] chr1 : 248,956,422 bp | 24,958,061 NGG |  10.63s
+[Stage A hg38 parity] chr2 : 242,193,529 bp | 24,131,048 NGG |   7.30s
+[Stage A hg38 parity] chr3 : 198,295,559 bp | 19,283,406 NGG |   6.76s
+[Stage A hg38 parity] chr4 : 190,214,555 bp | 17,094,350 NGG |   6.94s
+[Stage A hg38 parity] chr5 : 181,538,259 bp | 17,406,823 NGG |   6.65s
+[Stage A hg38 parity] chr6 : 170,805,979 bp | 16,504,399 NGG |   6.10s
+[Stage A hg38 parity] chr7 : 159,345,973 bp | 16,246,103 NGG |   5.74s
+[Stage A hg38 parity] chr8 : 145,138,636 bp | 14,385,836 NGG |   5.08s
+[Stage A hg38 parity] chr9 : 138,394,717 bp | 12,876,965 NGG |   3.48s
+[Stage A hg38 parity] chr10: 133,797,422 bp | 14,203,988 NGG |   3.58s
+[Stage A hg38 parity] chr11: 135,086,622 bp | 14,409,297 NGG |   3.71s
+[Stage A hg38 parity] chr12: 133,275,309 bp | 13,701,732 NGG |   5.34s
+[Stage A hg38 parity] chr13: 114,364,328 bp |  8,915,399 NGG |   2.62s
+[Stage A hg38 parity] chr14: 107,043,718 bp |  9,359,755 NGG |   2.71s
+[Stage A hg38 parity] chr15: 101,991,189 bp |  9,229,439 NGG |   2.56s
+[Stage A hg38 parity] chr16:  90,338,345 bp | 10,002,905 NGG |   2.36s
+[Stage A hg38 parity] chr17:  83,257,441 bp | 10,496,088 NGG |   2.34s
+[Stage A hg38 parity] chr18:  80,373,285 bp |  7,680,989 NGG |   1.93s
+[Stage A hg38 parity] chr19:  58,617,616 bp |  8,248,885 NGG |   1.77s
+[Stage A hg38 parity] chr20:  64,444,167 bp |  7,555,261 NGG |   2.60s
+[Stage A hg38 parity] chr21:  46,709,983 bp |  4,106,080 NGG |   1.05s
+[Stage A hg38 parity] chr22:  50,818,468 bp |  5,295,096 NGG |   1.19s
+[Stage A hg38 parity] chrX : 156,040,895 bp | 14,972,562 NGG |   4.04s
+[Stage A hg38 parity] chrY :  57,227,415 bp |  2,602,360 NGG |   0.95s
+[Stage A hg38 parity] chrM :      16,569 bp |      2,194 NGG |   0.01s
+[Stage A] parity_ok=True | hits=290/290 | wall=264.3219s | speedup=17.19x
+[wave] === STAGE B: hg38 24-human-locus x 6 PAMs x (<=4 mm + 1 bp DNA/RNA bulges) ===
+[hg38] chr1  : 248,956,422 bp | 6 PAM group(s) | 381.46s
+[hg38] chr2  : 242,193,529 bp | 6 PAM group(s) | 404.17s
+[hg38] chr3  : 198,295,559 bp | 6 PAM group(s) | 377.19s
+[hg38] chr4  : 190,214,555 bp | 6 PAM group(s) | 360.35s
+[hg38] chr5  : 181,538,259 bp | 6 PAM group(s) | 385.13s
+[hg38] chr6  : 170,805,979 bp | 6 PAM group(s) | 390.12s
+[hg38] chr7  : 159,345,973 bp | 6 PAM group(s) | 386.43s
+[hg38] chr8  : 145,138,636 bp | 6 PAM group(s) | 620.15s
+[hg38] chr9  : 138,394,717 bp | 6 PAM group(s) | 432.42s
+[hg38] chr10 : 133,797,422 bp | 6 PAM group(s) | 462.55s
+[hg38] chr11 : 135,086,622 bp | 6 PAM group(s) | 514.51s
+[hg38] chr12 : 133,275,309 bp | 6 PAM group(s) | 507.48s
+[hg38] chr13 : 114,364,328 bp | 6 PAM group(s) | 324.93s
+[hg38] chr14 : 107,043,718 bp | 6 PAM group(s) | 293.28s
+[hg38] chr15 : 101,991,189 bp | 6 PAM group(s) | 294.23s
+[hg38] chr16 :  90,338,345 bp | 6 PAM group(s) | 227.05s
+[hg38] chr17 :  83,257,441 bp | 6 PAM group(s) | 126.51s
+[hg38] chr18 :  80,373,285 bp | 6 PAM group(s) | 130.31s
+[hg38] chr19 :  58,617,616 bp | 6 PAM group(s) | 195.87s
+[hg38] chr20 :  64,444,167 bp | 6 PAM group(s) | 276.40s
+[hg38] chr21 :  46,709,983 bp | 6 PAM group(s) | 136.03s
+[hg38] chr22 :  50,818,468 bp | 6 PAM group(s) | 140.85s
+[hg38] chrX  : 156,040,895 bp | 6 PAM group(s) | 652.50s
+[hg38] chrY  :  57,227,415 bp | 6 PAM group(s) |  97.26s
+[hg38] chrM  :      16,569 bp | 6 PAM group(s) |   1.20s
+[wave] === STAGE C: T2T-CHM13v2.0 (hs1) complete human assembly ===
+[fetch] trying ucsc_hs1: https://hgdownload.soe.ucsc.edu/goldenPath/hs1/bigZips/hs1.fa.gz
+[fetch] ok ucsc_hs1: 974,842,401 B, sha256=402413ddb5c328a3...
+[T2T-CHM13v2.0] chr1  : 248,387,328 bp | 6 PAM group(s) | 1117.10s
+[T2T-CHM13v2.0] chr2  : 242,696,752 bp | 6 PAM group(s) | 1204.19s
+[T2T-CHM13v2.0] chr3  : 201,105,948 bp | 6 PAM group(s) | 775.59s
+[T2T-CHM13v2.0] chr4  : 193,574,945 bp | 6 PAM group(s) | 645.40s
+[T2T-CHM13v2.0] chr5  : 182,045,439 bp | 6 PAM group(s) | 698.94s
+[T2T-CHM13v2.0] chr6  : 172,126,628 bp | 6 PAM group(s) | 665.21s
+[T2T-CHM13v2.0] chr7  : 160,567,428 bp | 6 PAM group(s) | 412.62s
+[T2T-CHM13v2.0] chrX  : 154,259,566 bp | 6 PAM group(s) | 521.36s
+[T2T-CHM13v2.0] chr9  : 150,617,247 bp | 6 PAM group(s) | 505.55s
+[T2T-CHM13v2.0] chr8  : 146,259,331 bp | 6 PAM group(s) | 440.74s
+[T2T-CHM13v2.0] chr11 : 135,127,769 bp | 6 PAM group(s) | 356.35s
+[T2T-CHM13v2.0] chr10 : 134,758,134 bp | 6 PAM group(s) | 360.59s
+[T2T-CHM13v2.0] chr12 : 133,324,548 bp | 6 PAM group(s) | 365.70s
+[T2T-CHM13v2.0] chr13 : 113,566,686 bp | 6 PAM group(s) | 311.47s
+[T2T-CHM13v2.0] chr14 : 101,161,492 bp | 6 PAM group(s) | 286.82s
+[T2T-CHM13v2.0] chr15 :  99,753,195 bp | 6 PAM group(s) | 280.64s
+[T2T-CHM13v2.0] chr16 :  96,330,374 bp | 6 PAM group(s) | 245.45s
+[T2T-CHM13v2.0] chr17 :  84,276,897 bp | 6 PAM group(s) | 234.09s
+[T2T-CHM13v2.0] chr18 :  80,542,538 bp | 6 PAM group(s) | 196.30s
+[T2T-CHM13v2.0] chr20 :  66,210,255 bp | 6 PAM group(s) | 174.99s
+[T2T-CHM13v2.0] chrY  :  62,460,029 bp | 6 PAM group(s) | 111.25s
+[T2T-CHM13v2.0] chr19 :  61,707,364 bp | 6 PAM group(s) |  88.66s
+[T2T-CHM13v2.0] chr22 :  51,324,926 bp | 6 PAM group(s) |  77.08s
+[T2T-CHM13v2.0] chr21 :  45,090,682 bp | 6 PAM group(s) |  64.81s
+[T2T-CHM13v2.0] chrM  :      16,569 bp | 6 PAM group(s) |   0.11s
+[wave] === STAGE D: Oryza sativa IRGSP-1.0 complete rice assembly ===
+[fetch] trying ensembl_plants_current_irgsp1: https://ftp.ensemblgenomes.ebi.ac.uk/pub/plants/current/fasta/oryza_sativa/dna/Oryza_sativa.IRGSP-1.0.dna.toplevel.fa.gz
+[fetch] ok ensembl_plants_current_irgsp1: 114,731,629 B, sha256=abe7b2ecd9eb545f...
+[IRGSP-1.0] 1     :  43,270,923 bp | 6 PAM group(s) |  38.52s
+[IRGSP-1.0] Mt    :     490,520 bp | 6 PAM group(s) |   0.90s
+[IRGSP-1.0] Pt    :     134,525 bp | 6 PAM group(s) |   0.33s
+[IRGSP-1.0] 2     :  35,937,250 bp | 6 PAM group(s) |  52.16s
+[IRGSP-1.0] 3     :  36,413,819 bp | 6 PAM group(s) |  52.11s
+[IRGSP-1.0] 4     :  35,502,694 bp | 6 PAM group(s) |  32.25s
+[IRGSP-1.0] 5     :  29,958,434 bp | 6 PAM group(s) |  34.07s
+[IRGSP-1.0] 6     :  31,248,787 bp | 6 PAM group(s) |  29.86s
+[IRGSP-1.0] 7     :  29,697,621 bp | 6 PAM group(s) |  39.84s
+[IRGSP-1.0] 8     :  28,443,022 bp | 6 PAM group(s) |  24.49s
+[IRGSP-1.0] 9     :  23,012,720 bp | 6 PAM group(s) |  17.35s
+[IRGSP-1.0] 10    :  23,207,287 bp | 6 PAM group(s) |  27.38s
+[IRGSP-1.0] 11    :  29,021,106 bp | 6 PAM group(s) |  36.65s
+[IRGSP-1.0] 12    :  27,531,856 bp | 6 PAM group(s) |  32.89s
+[wave] DONE! Bundle: /content/beh-gpu-out/gpu-wave-results.tgz (3,167,955 B)

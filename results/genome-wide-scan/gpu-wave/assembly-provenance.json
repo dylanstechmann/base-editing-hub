@@ -1,0 +1,56 @@
+{
+  "assemblies": {
+    "IRGSP-1.0": {
+      "bytes": 114731629,
+      "cached": false,
+      "download_seconds": 310.22,
+      "excluded_contigs": 49,
+      "locus_sequence_verifications": [
+        {
+          "chromosome": "1",
+          "exact_forward_match": true,
+          "exact_revcomp_match": false,
+          "genomic_end": 38383084,
+          "genomic_start": 38382964,
+          "locus_id": "ossd1-exon1-splice",
+          "observed_length": 121
+        },
+        {
+          "chromosome": "2",
+          "exact_forward_match": true,
+          "exact_revcomp_match": false,
+          "genomic_end": 18236690,
+          "genomic_start": 18236570,
+          "locus_id": "osals-p171-cbe",
+          "observed_length": 121
+        }
+      ],
+      "mirror_label": "ensembl_plants_current_irgsp1",
+      "path": "/content/beh-gpu-work/genomes/irgsp1.fa.gz",
+      "primary_bases": 373870564,
+      "primary_chromosomes": 14,
+      "sha256": "abe7b2ecd9eb545f106886063c79a7b39a764e4394a36688da4621c3a00158b2",
+      "url": "https://ftp.ensemblgenomes.ebi.ac.uk/pub/plants/current/fasta/oryza_sativa/dna/Oryza_sativa.IRGSP-1.0.dna.toplevel.fa.gz"
+    },
+    "T2T-CHM13v2.0": {
+      "bytes": 974842401,
+      "cached": false,
+      "download_seconds": 76.19,
+      "excluded_contigs": 0,
+      "mirror_label": "ucsc_hs1",
+      "path": "/content/beh-gpu-work/genomes/t2t-chm13v2.fa.gz",
+      "primary_bases": 3117292070,
+      "primary_chromosomes": 25,
+      "sha256": "402413ddb5c328a31b776f898d8ccde35296e8b244e45e4daf60625b8d38e279",
+      "url": "https://hgdownload.soe.ucsc.edu/goldenPath/hs1/bigZips/hs1.fa.gz"
+    },
+    "hg38": {
+      "chromosomes_verified": 25,
+      "fetch_wall_seconds": 3.7,
+      "hashes_matched_committed_manifest": true,
+      "source": "https://hgdownload.soe.ucsc.edu/goldenPath/hg38/chromosomes",
+      "total_compressed_bytes": 948008082
+    }
+  },
+  "generated_utc": "2026-12-29T17:05:20Z"
+}

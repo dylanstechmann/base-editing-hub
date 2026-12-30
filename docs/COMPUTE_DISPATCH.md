@@ -78,8 +78,12 @@ it. `--list-templates` finds stored templates under `notebooks/`, then
 3. **Optional GPU-native scanner (`scripts/genome_scan_gpu.py`):** Wave B added a standalone
    optional 2-bit bit-parallel scanner (PyTorch CUDA GPU with a pure-stdlib CPU parity backend)
    that reuses `baseevidence.offtarget_scanner.score_site` for field-identical hits. CPU parity
-   is verified in `tests/test_genome_scan_gpu.py`; live remote A100 CUDA execution remains
-   pending when a GPU runtime is next dispatched.
+   is verified in `tests/test_genome_scan_gpu.py`.
+4. **Live GPU wave (2026-12-29, Colab Tesla T4):** `A100`/`H100`/`L4` assignments returned HTTP 503, so the
+   upgraded scanner (5' PAM Cas12a `TTTV`, 1 bp DNA/RNA bulges, GEMM kernel) ran on a T4 (about 16 CU in total,
+   including one lost run). Result: exact `hg38` parity (290/290), a `T2T-CHM13v2.0` delta, and 6-PAM sweeps for
+   26 loci. Observed receipt is the last line of `data/colab_dispatch_receipts.jsonl`; details and caveats in
+   [`GPU_GENOME_SCAN_WAVE.md`](GPU_GENOME_SCAN_WAVE.md). A100/H100 timing remains unmeasured.
 
 ## Rules
 
