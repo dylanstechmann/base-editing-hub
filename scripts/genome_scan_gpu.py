@@ -1248,7 +1248,6 @@ def _scan_strand_torch(
 
             for b_start in range(0, count, max_pam_batch):
                 b_end = min(count, b_start + max_pam_batch)
-                b_len = b_end - b_start
                 b_pam_local = pam_local[b_start:b_end]
                 b_pam_global_cpu = pam_global_cpu[b_start:b_end]
 
